@@ -1,0 +1,360 @@
+/// Custom properties and `var()`, by CSS Custom Properties for Cascading Variables Level 1, and `@property`, by
+/// CSS Properties and Values API Level 1. Nothing is computed that no `var()` asks for.
+namespace bvideo.css
+
+/// Longest text that a value can grow to, in bytes. Values can double what they use, again and again.
+pub const MAX_VALUE: u64 = 65536
+/// Most custom properties that can use each other in a row, together with the fallbacks around them.
+pub const MAX_CHAIN: u64 = 128
+
+/// Numbers for the names of custom properties, from 0.
+priv struct CustomNames { places: Map<str, u32> }
+
+priv fn number_of(mut n: CustomNames, name: str) -> u32 {
+    if n.places.lookup(name) is .Some(place) { return place }
+    let place = n.places.len().to_u32()
+    n.places.insert(name.clone(), place)
+    place
+}
+
+/// A value with `var()`, split at them. `fallback` is another template.
+priv enum Piece { Text(str), Var { name: u32, fallback: Option<u64> } }
+
+/// Templates by their numbers.
+priv struct Templates { list: Vec<Vec<Piece>> }
+
+/// Splits a value. None if it has no `var()`. Fails if one is wrong, so that a browser drops the declaration.
+priv fn add_template(mut t: Templates, value: str, mut names: CustomNames) -> Option<u64> fails { BadVariable } {
+    if !has_variable(value) { return .None }
+    let Tokens { text, list } = tokens_of(value) catch { _ => fail BadVariable {} }
+    let split = Split { text, list }
+    if !split.uses(0, split.list.len()) { return .None }
+    .Some(split.template(0, split.list.len(), mut t, mut names)?)
+}
+
+@derive(Copy)
+priv struct BadVariable {}
+
+/// Fast, and true too often.
+priv fn has_variable(value: str) -> bool { value.contains("(") && ascii_lower(value).contains("var") || value.contains("\\") }
+
+priv struct Split { text: str, list: Vec<Token> }
+
+priv fn Split.is_var(s: Split, i: u64) -> bool {
+    let t = s.list[i]
+    t.kind == .Function && ascii_lower(name_of(std.bytes.of_str(s.text[t.start..t.end - 1]))) == "var"
+}
+
+priv fn Split.uses(s: Split, from: u64, end: u64) -> bool {
+    for i in from..end { if s.is_var(i) { return true } }
+    false
+}
+
+priv fn Split.after_space(s: Split, from: u64, end: u64) -> u64 {
+    let i = from
+    while i < end && (s.list[i].kind == .Space || s.list[i].kind == .Comment) { i += 1 }
+    i
+}
+
+priv fn Split.template(s: Split, from: u64, end: u64, mut t: Templates, mut names: CustomNames) -> u64 fails { BadVariable } {
+    let pieces: Vec<Piece> = []
+    let start = from
+    let i = from
+    while i < end {
+        if !s.is_var(i) {
+            i += 1
+            continue
+        }
+        if start < i { pieces.push(.Text(s.text[s.list[start].start..s.list[i].start].clone())) }
+        let close = s.list[i].pair
+        let word = s.after_space(i + 1, close)
+        if word == close || s.list[word].kind != .Word { fail BadVariable {} }
+        let name = name_of(std.bytes.of_str(s.text[s.list[word].start..s.list[word].end]))
+        if !is_custom_name(name) { fail BadVariable {} }
+        let next = s.after_space(word + 1, close)
+        let fallback: Option<u64> = .None
+        if next < close {
+            if s.list[next].kind != .Comma || !s.is_fallback(next + 1, close) { fail BadVariable {} }
+            fallback = .Some(s.template(next + 1, close, mut t, mut names)?)
+        }
+        pieces.push(.Var { name: number_of(mut names, name), fallback })
+        i = close + 1
+        start = i
+    }
+    if start < end { pieces.push(.Text(s.text[s.list[start].start..s.list[end - 1].end].clone())) }
+    t.list.push(pieces)
+    t.list.len() - 1
+}
+
+/// Whether nothing is in there that a fallback cannot have, outside of brackets.
+priv fn Split.is_fallback(s: Split, from: u64, end: u64) -> bool {
+    let i = from
+    while i < end {
+        let t = s.list[i]
+        if is_bad(t) || t.kind == .Semicolon || (t.kind == .Other && s.text.byte(t.start) == '!') { return false }
+        i = if t.kind == .Open || t.kind == .Function { t.pair + 1 } else { i + 1 }
+    }
+    true
+}
+
+/// What a `var()` gives, or a value with some.
+@derive(Eq)
+priv enum Value {
+    Known(str)
+    /// The guaranteed-invalid value.
+    Invalid
+    /// A rule with another value might match.
+    Doubted(Doubt)
+    /// It is not worked out here.
+    Unsupported
+}
+
+/// An `@property`.
+priv struct Registered { syntax: str, inherits: bool, initial: Option<str> }
+
+/// Reads the descriptors. None if a browser drops the rule, as section 2 says.
+priv fn registered(rule: Rule) -> Option<Registered> {
+    let syntax: Option<str> = .None
+    let inherits: Option<bool> = .None
+    let initial: Option<str> = .None
+    for item in rule.body {
+        let .Declaration(d) = item else { continue }
+        match d.name {
+            "syntax" => {
+                let b = std.bytes.of_str(d.value)
+                if b.len() < 2 || (b[0] != '"' && b[0] != '\'') || b[b.len() - 1] != b[0] { return .None }
+                syntax = .Some(text_of(b[1..b.len() - 1]).trim())
+            },
+            "inherits" => inherits = match ascii_lower(d.value) { "true" => .Some(true), "false" => .Some(false), _ => return .None },
+            "initial-value" => initial = .Some(without_comments_in(d.value)),
+            _ => {},
+        }
+    }
+    let one = Registered { syntax: syntax?, inherits: inherits?, initial }
+    if one.syntax != "*" && one.initial.is_none() { return .None }
+    .Some(one)
+}
+
+/// A value of a property with a type is computed where it is set: `1em` is a number of pixels then. Only values that
+/// mean the same everywhere are known here. Whether a word is a colour stays open: if not, the value is reported.
+priv fn typed(syntax: str, value: str) -> Value {
+    if syntax == "*" { return .Known(value.clone()) }
+    let .Ok(Tokens { text, list }) = try tokens_of(value) else { return .Unsupported }
+    if list.is_empty() { return .Unsupported }
+    let b = std.bytes.of_str(text)
+    let fits = [part.trim() for part in syntax.split("|")].any({ part => match part {
+        "<number>" => list.len() == 1 && list[0].kind == .Number && is_plain_number(b),
+        "<length>" => list.len() == 1 && list[0].kind == .Number && is_length(b),
+        "<percentage>" => list.len() == 1 && list[0].kind == .Number && text.ends_with("%"),
+        "<length-percentage>" => list.len() == 1 && list[0].kind == .Number && (is_length(b) || text.ends_with("%")),
+        "<color>" => (list.len() == 1 && list[0].kind is .Hash | .Word) || (list[0].kind == .Function && list[0].pair == list.len() - 1 && !text.contains("em")),
+        _ => false,
+    } })
+    if fits { .Known(value.clone()) } else { .Unsupported }
+}
+
+priv fn is_plain_number(b: [u8]) -> bool { is_digit(b[b.len() - 1]) && !b.any({ c => c == 'e' || c == 'E' }) }
+
+/// In pixels, or 0.
+priv fn is_length(b: [u8]) -> bool {
+    let n = b.len()
+    if n > 2 && (b[n - 2] | 32) == 'p' && (b[n - 1] | 32) == 'x' { return is_plain_number(b[0..n - 2]) }
+    is_plain_number(b) && !b.any({ c => c >= '1' && c <= '9' })
+}
+
+/// The custom properties that the rules give an element, the weakest first.
+priv struct Scope { parent: u64, list: Vec<Candidate> }
+
+/// How far the value of a custom property of an element is known. The numbers are places in the chain of those that
+/// wait for each other.
+priv enum Known {
+    Waiting(u64)
+    /// It is invalid because it uses itself, together with the one at this place, which still waits.
+    Open(u64)
+    Done(Value)
+}
+
+/// What the custom properties of all elements of a page are, as far as somebody has asked.
+priv struct Variables {
+    /// For each place in the page.
+    scopes: Vec<Scope>
+    known: Map<u64, Known>
+    /// Those that are `Open`.
+    open: Vec<u64>
+    depth: u64
+    /// For the `style` attributes. Their numbers go on from those of the style sheets.
+    names: CustomNames
+    templates: Templates
+    texts: Vec<str>
+}
+
+priv fn no_variables() -> Variables { Variables { scopes: [], known: Map.new(), open: [], depth: 0, names: CustomNames { places: Map.new() }, templates: Templates { list: [] }, texts: [] } }
+
+/// Not in a circle with anything.
+priv const NOWHERE: u64 = 0xFFFF_FFFF_FFFF
+
+/// The value of a custom property of the element at `at`, and the first in the chain that it uses again.
+priv fn Cascader.variable(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Value, u64) fails { TooMuchWork } {
+    let registered = s.registered.lookup(name)
+    let place = at
+    let inherits = if registered is .Some(one) { one.inherits } else { true }
+    // The parents that say nothing about it pass on what theirs have.
+    while inherits && !c.variables.scopes[place].list.any({ one => one.own.property == name }) {
+        c.matcher.step()?
+        place = c.variables.scopes[place].parent
+        if place == NONE { return (initial_value(s, name), NOWHERE) }
+    }
+    let key = place * 4294967296 + name.to_u64()
+    match c.variables.known.lookup(key) {
+        .Some(.Waiting(depth)) => return (.Invalid, depth),
+        .Some(.Open(depth)) => return (.Invalid, depth),
+        .Some(.Done(value)) => return (value.clone(), NOWHERE),
+        .None => {},
+    }
+    if c.variables.depth == MAX_CHAIN { return (.Unsupported, NOWHERE) }
+    let depth = c.variables.depth
+    c.variables.known.insert(key, .Waiting(depth))
+    c.variables.depth += 1
+    let (value, first) = c.declared(s, place, name)?
+    c.variables.depth -= 1
+    if first < depth {
+        c.variables.known.insert(key, .Open(first))
+        c.variables.open.push(key)
+        return (.Invalid, first)
+    }
+    if first == depth {
+        // All that have come here since then are in circles that end at this one.
+        value = .Invalid
+        while c.variables.open.try_pop() is .Some(one) {
+            if !(c.variables.known.lookup(one) is .Some(.Open(to)) && to >= depth) {
+                c.variables.open.push(one)
+                break
+            }
+            let instead = c.unset(s, one / 4294967296, (one % 4294967296).to_u32())?
+            c.variables.known.insert(one, .Done(instead))
+        }
+    }
+    // Only a property with a type has something else then: section 2.4 of the standard for `@property`.
+    if value == .Invalid { value = c.unset(s, place, name)? }
+    c.variables.known.insert(key, .Done(value.clone()))
+    (value, NOWHERE)
+}
+
+priv fn initial_value(s: Styles, name: u32) -> Value {
+    if s.registered.lookup(name) is .Some(one) && one.initial is .Some(text) { typed(one.syntax, text) } else { .Invalid }
+}
+
+/// What a property has in place of a value that is invalid.
+priv fn Cascader.unset(mut c: Cascader, s: Styles, at: u64, name: u32) -> Value fails { TooMuchWork } {
+    let .Some(one) = s.registered.lookup(name) else { return .Invalid }
+    if one.syntax == "*" { return .Invalid }
+    let up = c.variables.scopes[at].parent
+    // What the parent has does not use anything that still waits.
+    if one.inherits && up != NONE { c.variable(s, up, name)?.0 } else { initial_value(s, name) }
+}
+
+/// The value from the declarations of the element at `at`.
+priv fn Cascader.declared(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Value, u64) fails { TooMuchWork } {
+    let skips: Vec<(u32, Skip)> = []
+    let first = NOWHERE
+    let list = [one for one in c.variables.scopes[at].list if one.own.property == name]
+    for back in 0..list.len() {
+        let one = list[list.len() - 1 - back]
+        c.matcher.step()?
+        if is_skipped(skips, s, name, one) { continue }
+        if !one.is_sure && one.from is .Sheet(declaration) { return (.Doubted(doubt_of(s, declaration)), first) }
+        let (value, to) = c.value_of(s, at, one)?
+        first = std.num.min(first, to)
+        let .Known(text) = value else { return (value, first) }
+        match ascii_lower(text) {
+            "initial" => return (initial_value(s, name), first),
+            "inherit" => return c.inherited(s, at, name, first)?,
+            "unset" => break,
+            "revert" => skips.push((name, .Project)),
+            "revert-layer" => skips.push((name, .Layer(one.layer))),
+            "revert-rule" => skips.push((name, .Rule(rule_of(s, one.from)))),
+            _ => {
+                let syntax = if s.registered.lookup(name) is .Some(r) { r.syntax } else { "*" }
+                return (typed(syntax, text), first)
+            },
+        }
+    }
+    if s.registered.lookup(name) is .Some(r) && !r.inherits { return (initial_value(s, name), first) }
+    c.inherited(s, at, name, first)?
+}
+
+priv fn Cascader.inherited(mut c: Cascader, s: Styles, at: u64, name: u32, first: u64) -> (Value, u64) fails { TooMuchWork } {
+    let up = c.variables.scopes[at].parent
+    if up == NONE { return (initial_value(s, name), first) }
+    let (value, to) = c.variable(s, up, name)?
+    (value, std.num.min(first, to))
+}
+
+/// The text of a declaration, with the values of all `var()` in it.
+fn Cascader.value_of(mut c: Cascader, s: Styles, at: u64, one: Candidate) -> (Value, u64) fails { TooMuchWork } {
+    if one.own.template != NO_TEMPLATE {
+        if one.own.template == BAD_TEMPLATE { return (.Unsupported, NOWHERE) }
+        let (value, first) = c.filled(s, at, one.own.template.to_u64(), 0)?
+        return (if value is .Known(text) { .Known(text.trim()) } else { value }, first)
+    }
+    let text = match one.from {
+        .Sheet(declaration) => s.declarations[declaration].value.clone(),
+        .Inline(i) => c.variables.texts[i].clone(),
+        .Browser(_) => "",
+    }
+    (.Known(text), NOWHERE)
+}
+
+/// Puts the values into a template. One that is invalid does not end it, because those after it can be in a circle.
+priv fn Cascader.filled(mut c: Cascader, s: Styles, at: u64, template: u64, inside: u64) -> (Value, u64) fails { TooMuchWork } {
+    if inside == MAX_CHAIN { return (.Unsupported, NOWHERE) }
+    let own = s.templates.list.len()
+    let n = if template < own { s.templates.list[template].len() } else { c.variables.templates.list[template - own].len() }
+    let out = ""
+    let other: Option<Value> = .None
+    let first = NOWHERE
+    for i in 0..n {
+        c.matcher.step()?
+        let piece = if template < own { s.templates.list[template][i].clone() } else { c.variables.templates.list[template - own][i].clone() }
+        let value = Value.Invalid
+        match piece {
+            .Text(text) => value = .Known(text.clone()),
+            .Var { name, fallback } => {
+                let (got, to) = c.variable(s, at, name)?
+                value = move got
+                first = std.num.min(first, to)
+                // Recorded: what the fallback of one in a circle uses is not in that circle too.
+                if value == .Invalid && to == NOWHERE && fallback is .Some(fallback_at) {
+                    // Its number is that among its own.
+                    let number = if template < own { fallback_at } else { own + fallback_at }
+                    let (instead, to) = c.filled(s, at, number, inside + 1)?
+                    value = move instead
+                    first = std.num.min(first, to)
+                }
+            },
+        }
+        match value {
+            .Known(text) => {
+                if out.len() + text.len() > MAX_VALUE { return (.Unsupported, first) }
+                add_apart(mut out, text)
+            },
+            // One that is surely invalid counts more than any that is not known.
+            .Invalid => other = .Some(.Invalid),
+            .Doubted(doubt) => if other != .Some(.Invalid) { other = .Some(.Doubted(doubt)) },
+            .Unsupported => if other is .None { other = .Some(.Unsupported) },
+        }
+    }
+    (other ?? .Known(out), first)
+}
+
+/// Adds text without making one token of two. A comment between them keeps them apart, and is no white space.
+priv fn add_apart(mut out: str, text: str) {
+    if out.is_empty() || text.is_empty() {
+        out.push(text)
+        return
+    }
+    let (a, b) = (out.byte(out.len() - 1), text.byte(0))
+    let is_apart = is_space(a) || is_space(b) || a == '(' || a == ',' || b == ')' || b == ','
+    if !is_apart { out.push("/**/") }
+    out.push(text)
+}
