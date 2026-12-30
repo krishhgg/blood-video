@@ -208,7 +208,7 @@ test("two folders with the same project give identical bytes and leak no path", 
   }
   const first = succeeded(await run(installSample(join(temp, "one"))));
   const second = succeeded(await run(installSample(join(temp, "deeper/folder/two")), { apiPackage: elsewhere }));
-  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css"] as const) {
+  for (const name of ["bundle.json", "bundle.js", "bundle.js.map", "styles.css", "styles.css.map"] as const) {
     assert.ok(Buffer.from(first.files[name]).equals(second.files[name]), `${name} differs`);
     for (const secret of [temp, tmpdir(), resolve(import.meta.dirname, "../../..")]) {
       assert.ok(!text(first.files[name]).includes(`${secret}/`), `${name} contains ${secret}`);
@@ -251,11 +251,12 @@ test("bundle.json follows the contract and every listed file is in the folder", 
     sha256: string;
   }
   const json = readFileSync(join(out, "bundle.json"), "utf8");
-  const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: Listed[]; assets: { url: string; file: Listed }[] };
+  const manifest = JSON.parse(json) as { version: number; script: Listed; source_map: Listed; stylesheets: { file: Listed; source_map: Listed }[]; assets: { url: string; file: Listed }[] };
   assert.equal(json, JSON.stringify(manifest), "canonical: no space, no final newline");
   assert.deepEqual(Object.keys(manifest), ["version", "script", "source_map", "stylesheets", "assets"]);
   assert.equal(manifest.version, 0);
-  for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets, ...manifest.assets.map((asset) => asset.file)]) {
+  assert.deepEqual(manifest.stylesheets.map((sheet) => [Object.keys(sheet), sheet.file.path, sheet.source_map.path]), [[["file", "source_map"], "styles.css", "styles.css.map"]]);
+  for (const file of [manifest.script, manifest.source_map, ...manifest.stylesheets.flatMap((sheet) => [sheet.file, sheet.source_map]), ...manifest.assets.map((asset) => asset.file)]) {
     assert.deepEqual(Object.keys(file), ["path", "bytes", "sha256"]);
     assert.doesNotMatch(file.path, /[:\\\u0000-\u001f\u007f-\u009f]|\.\.|^\//);
     const contents = readFileSync(join(out, file.path));
@@ -413,7 +414,7 @@ test("files outside the project root are errors", async (t) => {
       for (const [at, to] of links) symlinkSync(to, join(temp, at));
       const result = await run(root);
       assert.deepEqual([result.ok, result.diagnostics.map(place)], [false, [expected]]);
-      if (expected.code === "BV1020") assert.match(result.diagnostics[0]?.fix ?? "", /--root/);
+      if (expected.code === "BV1020") assert.match(result.diagnostics[0]?.fix ?? "", /--also-read "\.\.[^"]*"/);
     });
   }
   await t.test("the fix works: a larger root", async (t) => {
@@ -432,6 +433,86 @@ test("files outside the project root are errors", async (t) => {
       assert.deepEqual((await run(root)).diagnostics.map(place), [{ code, file: "public", line: 1, column: 1 }]);
     }
   });
+});
+
+test("another folder can be allowed, and all settings stay those of the project", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "apps/video"), {
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
+    "src/words.ts": 'export const words = "from the alias";',
+    "src/index.ts": 'import data from "../../../examples/a/data.json";\nimport { words } from "@/words";\nimport "./styles/reset.css";\nglobalThis.found = [data, words];\n',
+    "src/styles/reset.css": "a { background: url(../../../../examples/b/a.png) }",
+    "public/own.txt": "own",
+  });
+  // Settings of the folder around it must not count.
+  write(temp, {
+    "examples/a/data.json": '"from outside"',
+    "examples/b/a.png": "a",
+    "examples/c/linked.txt": "linked",
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./gone/*"] } } }',
+    "package.json": "{}",
+    "public/wrong.txt": "wrong",
+  });
+  symlinkSync("../../../examples/c", join(root, "public/c"));
+
+  const refused = await run(root);
+  const folders = refused.diagnostics.map(({ code, fix }) => [code, /--also-read "(.*)"/.exec(fix)?.[1] ?? fix]);
+  assert.deepEqual(folders.sort(), [["BV1020", "../../examples/a"], ["BV1020", "../../examples/b"], ["BV1020", "../../examples/c"]]);
+
+  const plain = succeeded(await run(root, { alsoRead: folders.map(([, folder]) => folder ?? "") }));
+  assert.deepEqual(plain.diagnostics, []);
+  assert.equal(await engines.QuickJS("", text(plain.files["bundle.js"]), "found.join()"), "from outside,from the alias");
+  const urls = plain.assets.map(({ url }) => url);
+  assert.ok(urls.includes("/public/own.txt") && urls.includes("/public/c/linked.txt") && urls.some((url) => /^\/imported\/.*a\.png$/.test(url)), urls.join());
+  assert.ok(!urls.some((url) => url.includes("wrong")), "public/ of the folder around it");
+  // One folder above all three gives the same bytes.
+  const once = succeeded(await run(root, { alsoRead: ["../../examples"] }));
+  assert.deepEqual(once.files, plain.files);
+});
+
+test("an allowed folder does not allow the npm packages that are refused elsewhere, or a folder beside it", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  write(temp, { "shared/node_modules/remotion/index.js": DECOY, "shared/node_modules/react-dom/package.json": '{ "name": "react-dom" }', "shared/node_modules/react-dom/index.js": DECOY, "shared-too/a.js": "" });
+  for (const [path, code] of [["shared/node_modules/remotion/index.js", "BV1003"], ["shared/node_modules/react-dom/index.js", "BV1006"], ["shared-too/a.js", "BV1020"]] as const) {
+    write(root, { "src/index.ts": `import "../../${path}";\n` });
+    assert.deepEqual((await run(root, { alsoRead: ["../shared"] })).diagnostics.map((d) => d.code), [code], path);
+  }
+  for (const [folder, message] of [["../gone", "this folder to read from does not exist"], ["../shared-too/a.js", "this path to read from is not a folder"]] as const) {
+    assert.deepEqual((await run(root, { alsoRead: [folder] })).diagnostics.map((d) => [d.code, d.feature, d.message]), [["BV1018", folder, message]]);
+  }
+});
+
+test("no link and no .. leads out of an allowed folder", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"));
+  write(temp, {
+    "shared/up.js": 'import "../beside/a.js";\n',
+    "shared/through-link.js": 'import "./link.js";\n',
+    "shared/through-folder.js": 'import "./folder/a.js";\n',
+    "beside/a.js": "globalThis.found = 1;\n",
+  });
+  symlinkSync("../beside/a.js", join(temp, "shared/link.js"));
+  symlinkSync("../beside", join(temp, "shared/folder"));
+  for (const path of ["shared/up.js", "shared/through-link.js", "shared/through-folder.js", "shared/link.js", "shared/../beside/a.js"]) {
+    write(root, { "src/index.ts": `import "../../${path}";\n` });
+    const { ok, diagnostics } = await run(root, { alsoRead: ["../shared"] });
+    assert.deepEqual([ok, diagnostics.map((d) => [d.code, /--also-read "(.*)"/.exec(d.fix)?.[1]])], [false, [["BV1020", "../beside"]]], path);
+    succeeded(await run(root, { alsoRead: ["../shared", "../beside"] }));
+  }
+});
+
+test("a folder allowed by its absolute path gives the same bundle, and the bundle names no path of this machine", async (t) => {
+  const temp = tempFolder(t);
+  const root = installSample(join(temp, "project"), { "src/index.ts": 'import { found } from "../../shared/a.ts";\nglobalThis.found = found;\n' });
+  write(temp, { "shared/a.ts": "export const found: number = 1;\n" });
+  const relativePath = succeeded(await run(root, { alsoRead: ["../shared"] }));
+  const absolutePath = succeeded(await run(root, { alsoRead: [join(temp, "shared")] }));
+  assert.deepEqual(absolutePath.files, relativePath.files);
+  assert.deepEqual(succeeded(await run(root, { alsoRead: ["/"] })).files, relativePath.files);
+  const { sources } = JSON.parse(text(absolutePath.files["bundle.js.map"])) as { sources: string[] };
+  assert.ok(sources.includes("../shared/a.ts"), sources.join());
+  for (const [name, contents] of Object.entries(absolutePath.files)) assert.ok(!text(contents).includes(temp), name);
 });
 
 test("installed packages may lie outside the project root", async (t) => {

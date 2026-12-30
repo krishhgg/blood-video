@@ -3,15 +3,16 @@
 //   node tools/reference/capture-project.mjs --project harbour-notes --composition Small [--out DIR] [--concurrency N]
 //
 // It renders three times: as the project is, with a reporter that says where the browser put the text, and with all text
-// transparent. The third shows whether the reporter missed any text. --out must be new or empty. Writes:
+// transparent. The third shows whether the reporter missed any text. --out must be new or empty. Without it, the script takes a new
+// folder in out/projects/. Writes:
 //   frames/frame-00.png ...  the second render as lossless PNG
 //   text.json                for each frame the hash of its PNG in the first two renders, and its lines of text
 //   environment.json         versions, browser flags and command
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
-import { REPO, save, sha256 } from "./lib/files.mjs";
+import { finishFolder, outputFolder, REPO, save, sha256 } from "./lib/files.mjs";
 import { decode } from "./lib/compare.mjs";
 import { proveLines, textLines } from "./lib/text-lines.mjs";
 
@@ -24,9 +25,7 @@ if (!/^[\w-]+$/.test(args.project) || !existsSync(join(REPO, "fixtures", args.pr
 }
 const concurrency = Number(args.concurrency);
 if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a whole number from 1");
-const out = resolve(args.out ?? join("out/projects", `${args.project}-${args.composition}`));
-// Nothing that was there before is ever deleted.
-if (existsSync(out) && (!statSync(out).isDirectory() || readdirSync(out).length > 0)) throw new Error(`${out} already exists and is not an empty folder. Choose a new one`);
+const out = outputFolder(args.out, join("out/projects", `${args.project}-${args.composition}`));
 const lab = await import("./lib/remotion.mjs"); // Only now: it needs the installed packages.
 process.chdir(lab.FIXTURES); // Remotion keeps its browser in the node_modules of the current folder.
 
@@ -92,6 +91,7 @@ try {
     changedFromRemotionDefaults: ["--disable-lcd-text"],
     browserFlags,
   });
+  finishFolder(out);
   const differ = frames.flatMap((f, n) => (f.sha256 === f.again ? [] : [n]));
   console.log(`${frames.length} frames, ${frames.reduce((sum, f) => sum + f.lines.length, 0)} lines of text in ${out}`);
   const missed = frames.flatMap((f, n) => (f.loose > 0 ? [n] : []));
