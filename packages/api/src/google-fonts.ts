@@ -1,7 +1,7 @@
 // What `import … from "@remotion/google-fonts/Inter"` gets. The fonts are files of the project, listed in its font lock file
 // (docs/contracts/font-lock.md). Nothing comes from the network.
 // Sources: https://www.remotion.dev/docs/google-fonts/load-font, and get-info and load-variable-font beside it.
-import { FontFace, fontSet, keep } from "./environment.ts";
+import { FontFace, fontSet, keep, waitForFonts } from "./environment.ts";
 import { type Diagnostic, problem, refusal } from "./problem.ts";
 
 /** A file from the lock file, with the URL that the bundle gives it. */
@@ -113,7 +113,7 @@ export function googleFont(name: string, family: string | null, files: readonly 
     const described = describe();
     // This loads them too. A font that is there already stays where it is.
     for (const face of faces) fontSet.add(face);
-    return { ...described, waitUntilDone: () => Promise.all(faces.map((face) => face.loaded)).then(() => undefined) };
+    return { ...described, waitUntilDone: () => waitForFonts(faces, false, () => undefined) };
   }
 
   return {

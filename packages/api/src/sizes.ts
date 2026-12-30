@@ -32,7 +32,8 @@ export interface Measured {
   version: number;
   /** Whether React is just changing them. */
   isChanging: boolean;
-  fonts: FontRequest[];
+  /** `waited` says whether the project has waited for the font before it asked. */
+  fonts: (FontRequest & { waited: boolean })[];
   /** What is in the picture now. */
   children: readonly HostNode[];
   /** Everything since the last message, as a message. Null if it does not fit. The next one has only what comes after it. */
