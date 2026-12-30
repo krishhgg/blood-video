@@ -110,6 +110,8 @@ pub struct TextStyle {
     /// Whether an element up to here has a size that is more than a share of its parent's: in `px` or `rem`, or a
     /// `calc()` with a length.
     pub has_size: bool = false
+    /// Whether `initial` gave the size just now. Only while a style is read, see `fit_mono`.
+    pub is_initial_size: bool = false
     pub weight: u32 = 400
     pub italic: bool = false
     pub line_height: LineHeight = .Normal

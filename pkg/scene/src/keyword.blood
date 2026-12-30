@@ -23,7 +23,7 @@ priv fn is_inherited(name: str) -> bool {
 
 /// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
 /// of the page and not of the standard.
-priv fn initial_style() -> Style { Style { border_box: false } }
+priv fn initial_style() -> Style { Style { border_box: false, text: TextStyle { is_initial_size: true } } }
 
 fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, parent: Style) -> () fails { BadValue, UnknownProperty } {
     if pair_of(name) is .Some((first, second)) {
@@ -71,6 +71,7 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "font-size" => {
             to.text.size = from.text.size
             to.text.has_size = from.text.has_size
+            to.text.is_initial_size = from.text.is_initial_size
         },
         "font-family" => to.text.families = from.text.families.clone(),
         "font-weight" => to.text.weight = from.text.weight,

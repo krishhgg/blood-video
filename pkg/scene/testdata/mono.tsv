@@ -1,0 +1,2057 @@
+ > font-family: monospace	13px	13px	normal
+font-family: monospace > font-family: monospace	13px	13px	normal
+font-size: 20px > font-family: monospace	20px	20px	normal
+font-family: Poppins > font-family: monospace	13px	13px	normal
+ > font-family: MONOSPACE	13px	13px	normal
+font-family: monospace > font-family: MONOSPACE	13px	13px	normal
+font-size: 20px > font-family: MONOSPACE	20px	20px	normal
+font-family: Poppins > font-family: MONOSPACE	13px	13px	normal
+ > font-family: "monospace"	16px	16px	normal
+font-family: monospace > font-family: "monospace"	16px	16px	normal
+font-size: 20px > font-family: "monospace"	20px	20px	normal
+font-family: Poppins > font-family: "monospace"	16px	16px	normal
+ > font-family: 'monospace'	16px	16px	normal
+font-family: monospace > font-family: 'monospace'	16px	16px	normal
+font-size: 20px > font-family: 'monospace'	20px	20px	normal
+font-family: Poppins > font-family: 'monospace'	16px	16px	normal
+ > font-family: monospace, monospace	16px	16px	normal
+font-family: monospace > font-family: monospace, monospace	16px	16px	normal
+font-size: 20px > font-family: monospace, monospace	20px	20px	normal
+font-family: Poppins > font-family: monospace, monospace	16px	16px	normal
+ > font-family: monospace, serif	16px	16px	normal
+font-family: monospace > font-family: monospace, serif	16px	16px	normal
+font-size: 20px > font-family: monospace, serif	20px	20px	normal
+font-family: Poppins > font-family: monospace, serif	16px	16px	normal
+ > font-family: Poppins, monospace	16px	16px	normal
+font-family: monospace > font-family: Poppins, monospace	16px	16px	normal
+font-size: 20px > font-family: Poppins, monospace	20px	20px	normal
+font-family: Poppins > font-family: Poppins, monospace	16px	16px	normal
+ > font-family: serif	16px	16px	normal
+font-family: monospace > font-family: serif	16px	16px	normal
+font-size: 20px > font-family: serif	20px	20px	normal
+font-family: Poppins > font-family: serif	16px	16px	normal
+ > font-family: sans-serif	16px	16px	normal
+font-family: monospace > font-family: sans-serif	16px	16px	normal
+font-size: 20px > font-family: sans-serif	20px	20px	normal
+font-family: Poppins > font-family: sans-serif	16px	16px	normal
+ > font-family: ui-monospace	16px	16px	normal
+font-family: monospace > font-family: ui-monospace	16px	16px	normal
+font-size: 20px > font-family: ui-monospace	20px	20px	normal
+font-family: Poppins > font-family: ui-monospace	16px	16px	normal
+ > font-family: Menlo	16px	16px	normal
+font-family: monospace > font-family: Menlo	16px	16px	normal
+font-size: 20px > font-family: Menlo	20px	20px	normal
+font-family: Poppins > font-family: Menlo	16px	16px	normal
+ > font-family: initial	16px	16px	normal
+font-family: monospace > font-family: initial	16px	16px	normal
+font-size: 20px > font-family: initial	20px	20px	normal
+font-family: Poppins > font-family: initial	16px	16px	normal
+ > font-family: inherit	16px	16px	normal
+font-family: monospace > font-family: inherit	13px	13px	normal
+font-size: 20px > font-family: inherit	20px	20px	normal
+font-family: Poppins > font-family: inherit	16px	16px	normal
+font-family: monospace	13px	13px	normal
+font-family: monospace > 	13px	13px	normal
+font-family: monospace > font-family: Poppins > 	16px	16px	normal
+font-family: monospace > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font-family: monospace > 	13px	13px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > 	13px	13px	normal
+ > font-family: monospace; font-size: 1em	13px	13px	normal
+font-family: monospace > font-size: 1em	13px	13px	normal
+font-family: monospace > font-family: Poppins; font-size: 1em	16px	16px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	normal
+ > font-family: monospace; font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace > font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace > font-family: Poppins; font-size: 1.5em	24px	24px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	normal
+ > font-family: monospace; font-size: 80%	10.4px	10.4px	normal
+font-family: monospace > font-size: 80%	10.4px	10.4px	normal
+font-family: monospace > font-family: Poppins; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	normal
+ > font-family: monospace; font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace > font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	normal
+ > font-family: monospace; font-size: larger	15.6px	15.6px	normal
+font-family: monospace > font-size: larger	15.6px	15.6px	normal
+font-family: monospace > font-family: Poppins; font-size: larger	19.2px	19.2px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	normal
+ > font-family: monospace; font-size: inherit	13px	13px	normal
+font-family: monospace > font-size: inherit	13px	13px	normal
+font-family: monospace > font-family: Poppins; font-size: inherit	16px	16px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	normal
+ > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace > font-size: initial	13px	13px	normal
+font-family: monospace > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+ > font-family: monospace; font-size: unset	13px	13px	normal
+font-family: monospace > font-size: unset	13px	13px	normal
+font-family: monospace > font-family: Poppins; font-size: unset	16px	16px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	normal
+ > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace > font-size: 1rem	16px	16px	normal
+font-family: monospace > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+ > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace > font-size: 20px	20px	20px	normal
+font-family: monospace > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+ > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace > font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	normal
+ > font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	normal
+ > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace > font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	normal
+ > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	normal
+ > font-family: monospace; font-size: 0.2em	6px	2.6px	normal
+font-family: monospace > font-size: 0.2em	6px	2.6px	normal
+font-family: monospace > font-family: Poppins; font-size: 0.2em	6px	3.2px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	normal
+ > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace > font-size: 0	0px	0px	normal
+font-family: monospace > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+ > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace > line-height: 2	13px	13px	26px
+font-family: monospace > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+ > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+ > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace > line-height: 150%	13px	13px	19.5px
+font-family: monospace > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+ > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: 1em	13px	13px	normal
+font-size: 1em; font-family: monospace	13px	13px	normal
+font-size: 1em > font-family: monospace	13px	13px	normal
+font-family: monospace > font-family: Poppins > font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font-family: monospace; font-size: 1em > font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: 1em > 	13px	13px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > 	13px	13px	normal
+font-size: 1em > font-family: monospace; font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: 1em > font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	normal
+font-size: 1em > font-family: monospace; font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: 1em > font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	normal
+font-size: 1em > font-family: monospace; font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: 1em > font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	normal
+font-size: 1em > font-family: monospace; font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: 1em > font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	normal
+font-size: 1em > font-family: monospace; font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: 1em > font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	normal
+font-size: 1em > font-family: monospace; font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: 1em > font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	normal
+font-size: 1em > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 1em > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: 1em > font-family: monospace; font-size: unset	13px	13px	normal
+font-family: monospace; font-size: 1em > font-size: unset	13px	13px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	normal
+font-size: 1em > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1em > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: 1em > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1em > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: 1em > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: 1em > font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	normal
+font-size: 1em > font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: 1em > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-size: 1em > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: 1em > font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	normal
+font-size: 1em > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: 1em > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-size: 1em > font-family: monospace; font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: 1em > font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: 0.2em	6px	3.2px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	normal
+font-size: 1em > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1em > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: 1em > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; font-size: 1em > line-height: 2	13px	13px	26px
+font-family: monospace; font-size: 1em > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+font-size: 1em > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: 1em > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: 1em > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+font-size: 1em > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: 1em > line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: 1em > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+font-size: 1em > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: 1em > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: 1em > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: 1em > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: 1.5em	19.5px	19.5px	normal
+font-size: 1.5em; font-family: monospace	19.5px	19.5px	normal
+font-size: 1.5em > font-family: monospace	19.5px	19.5px	normal
+font-family: monospace > font-family: Poppins > font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins	24px	24px	normal
+font-family: Poppins > font-family: monospace; font-size: 1.5em > font-size: 1.5em	29.25px	29.25px	normal
+font-family: monospace; font-size: 1.5em > 	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > 	19.5px	19.5px	normal
+font-size: 1.5em > font-family: monospace; font-size: 1em	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-size: 1em	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: 1em	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: 1em	19.5px	19.5px	normal
+font-size: 1.5em > font-family: monospace; font-size: 1.5em	29.25px	29.25px	normal
+font-family: monospace; font-size: 1.5em > font-size: 1.5em	29.25px	29.25px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: 1.5em	36px	36px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: 1.5em	29.25px	29.25px	normal
+font-size: 1.5em > font-family: monospace; font-size: 80%	15.6px	15.6px	normal
+font-family: monospace; font-size: 1.5em > font-size: 80%	15.6px	15.6px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: 80%	19.2px	19.2px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: 80%	15.6px	15.6px	normal
+font-size: 1.5em > font-family: monospace; font-size: smaller	16.25px	16.25px	normal
+font-family: monospace; font-size: 1.5em > font-size: smaller	16.25px	16.25px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: smaller	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: smaller	16.25px	16.25px	normal
+font-size: 1.5em > font-family: monospace; font-size: larger	23.4px	23.4px	normal
+font-family: monospace; font-size: 1.5em > font-size: larger	23.4px	23.4px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: larger	28.8px	28.8px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: larger	23.4px	23.4px	normal
+font-size: 1.5em > font-family: monospace; font-size: inherit	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-size: inherit	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: inherit	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: inherit	19.5px	19.5px	normal
+font-size: 1.5em > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 1.5em > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: 1.5em > font-family: monospace; font-size: unset	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-size: unset	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: unset	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: unset	19.5px	19.5px	normal
+font-size: 1.5em > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1.5em > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: 1.5em > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: 1.5em > font-family: monospace; font-size: calc(1em + 2px)	26px	26px	normal
+font-family: monospace; font-size: 1.5em > font-size: calc(1em + 2px)	21.5px	21.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: calc(1em + 2px)	21.5px	21.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	21.5px	21.5px	normal
+font-size: 1.5em > font-family: monospace; font-size: calc(1.5em)	36px	36px	normal
+font-family: monospace; font-size: 1.5em > font-size: calc(1.5em)	29.25px	29.25px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: calc(1.5em)	29.25px	29.25px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	29.25px	29.25px	normal
+font-size: 1.5em > font-family: monospace; font-size: calc(80%)	15.6px	15.6px	normal
+font-family: monospace; font-size: 1.5em > font-size: calc(80%)	15.6px	15.6px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: calc(80%)	19.2px	19.2px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(80%)	15.6px	15.6px	normal
+font-size: 1.5em > font-family: monospace; font-size: calc(50% + 0.5em)	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font-size: calc(50% + 0.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: calc(50% + 0.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	19.5px	19.5px	normal
+font-size: 1.5em > font-family: monospace; font-size: 0.2em	6px	3.9px	normal
+font-family: monospace; font-size: 1.5em > font-size: 0.2em	6px	3.9px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: 0.2em	6px	4.8px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	3.9px	normal
+font-size: 1.5em > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1.5em > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: 1.5em > font-family: monospace; line-height: 2	19.5px	19.5px	39px
+font-family: monospace; font-size: 1.5em > line-height: 2	19.5px	19.5px	39px
+font-family: monospace; font-size: 1.5em > font-family: Poppins; line-height: 2	24px	24px	48px
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > line-height: 2	19.5px	19.5px	39px
+font-size: 1.5em > font-family: monospace; line-height: 1.5em	19.5px	19.5px	29.25px
+font-family: monospace; font-size: 1.5em > line-height: 1.5em	19.5px	19.5px	29.25px
+font-family: monospace; font-size: 1.5em > font-family: Poppins; line-height: 1.5em	24px	24px	36px
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > line-height: 1.5em	19.5px	19.5px	29.25px
+font-size: 1.5em > font-family: monospace; line-height: 150%	19.5px	19.5px	29.25px
+font-family: monospace; font-size: 1.5em > line-height: 150%	19.5px	19.5px	29.25px
+font-family: monospace; font-size: 1.5em > font-family: Poppins; line-height: 150%	24px	24px	36px
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > line-height: 150%	19.5px	19.5px	29.25px
+font-size: 1.5em > font-family: monospace; line-height: 20px	19.5px	19.5px	20px
+font-family: monospace; font-size: 1.5em > line-height: 20px	19.5px	19.5px	20px
+font-family: monospace; font-size: 1.5em > font-family: Poppins; line-height: 20px	24px	24px	20px
+font-family: monospace; font-size: 1.5em > font-family: Poppins > font-family: monospace > line-height: 20px	19.5px	19.5px	20px
+font-family: monospace; font-size: 80%	10.4px	10.4px	normal
+font-size: 80%; font-family: monospace	10.4px	10.4px	normal
+font-size: 80% > font-family: monospace	10.4px	10.4px	normal
+font-family: monospace > font-family: Poppins > font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins	12.8px	12.8px	normal
+font-family: Poppins > font-family: monospace; font-size: 80% > font-size: 80%	8.32px	8.32px	normal
+font-family: monospace; font-size: 80% > 	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > 	10.4px	10.4px	normal
+font-size: 80% > font-family: monospace; font-size: 1em	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-size: 1em	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: 1em	12.8px	12.8px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: 1em	10.4px	10.4px	normal
+font-size: 80% > font-family: monospace; font-size: 1.5em	15.6px	15.6px	normal
+font-family: monospace; font-size: 80% > font-size: 1.5em	15.6px	15.6px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: 1.5em	19.2px	19.2px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: 1.5em	15.6px	15.6px	normal
+font-size: 80% > font-family: monospace; font-size: 80%	8.32px	8.32px	normal
+font-family: monospace; font-size: 80% > font-size: 80%	8.32px	8.32px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: 80%	10.24px	10.24px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: 80%	8.32px	8.32px	normal
+font-size: 80% > font-family: monospace; font-size: smaller	8.66667px	8.66667px	normal
+font-family: monospace; font-size: 80% > font-size: smaller	8.66667px	8.66667px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: smaller	10.6667px	10.6667px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: smaller	8.66667px	8.66667px	normal
+font-size: 80% > font-family: monospace; font-size: larger	12.48px	12.48px	normal
+font-family: monospace; font-size: 80% > font-size: larger	12.48px	12.48px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: larger	15.36px	15.36px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: larger	12.48px	12.48px	normal
+font-size: 80% > font-family: monospace; font-size: inherit	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-size: inherit	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: inherit	12.8px	12.8px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: inherit	10.4px	10.4px	normal
+font-size: 80% > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 80% > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: 80% > font-family: monospace; font-size: unset	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-size: unset	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: unset	12.8px	12.8px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: unset	10.4px	10.4px	normal
+font-size: 80% > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 80% > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: 80% > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 80% > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: 80% > font-family: monospace; font-size: calc(1em + 2px)	14.8px	14.8px	normal
+font-family: monospace; font-size: 80% > font-size: calc(1em + 2px)	12.4px	12.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: calc(1em + 2px)	12.4px	12.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	12.4px	12.4px	normal
+font-size: 80% > font-family: monospace; font-size: calc(1.5em)	19.2px	19.2px	normal
+font-family: monospace; font-size: 80% > font-size: calc(1.5em)	15.6px	15.6px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: calc(1.5em)	15.6px	15.6px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	15.6px	15.6px	normal
+font-size: 80% > font-family: monospace; font-size: calc(80%)	8.32px	8.32px	normal
+font-family: monospace; font-size: 80% > font-size: calc(80%)	8.32px	8.32px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: calc(80%)	10.24px	10.24px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: calc(80%)	8.32px	8.32px	normal
+font-size: 80% > font-family: monospace; font-size: calc(50% + 0.5em)	12.8px	12.8px	normal
+font-family: monospace; font-size: 80% > font-size: calc(50% + 0.5em)	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: calc(50% + 0.5em)	10.4px	10.4px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	10.4px	10.4px	normal
+font-size: 80% > font-family: monospace; font-size: 0.2em	6px	2.08px	normal
+font-family: monospace; font-size: 80% > font-size: 0.2em	6px	2.08px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: 0.2em	6px	2.56px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.08px	normal
+font-size: 80% > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 80% > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: 80% > font-family: monospace; line-height: 2	10.4px	10.4px	20.8px
+font-family: monospace; font-size: 80% > line-height: 2	10.4px	10.4px	20.8px
+font-family: monospace; font-size: 80% > font-family: Poppins; line-height: 2	12.8px	12.8px	25.6px
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > line-height: 2	10.4px	10.4px	20.8px
+font-size: 80% > font-family: monospace; line-height: 1.5em	10.4px	10.4px	15.6px
+font-family: monospace; font-size: 80% > line-height: 1.5em	10.4px	10.4px	15.6px
+font-family: monospace; font-size: 80% > font-family: Poppins; line-height: 1.5em	12.8px	12.8px	19.2px
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > line-height: 1.5em	10.4px	10.4px	15.6px
+font-size: 80% > font-family: monospace; line-height: 150%	10.4px	10.4px	15.6px
+font-family: monospace; font-size: 80% > line-height: 150%	10.4px	10.4px	15.6px
+font-family: monospace; font-size: 80% > font-family: Poppins; line-height: 150%	12.8px	12.8px	19.2px
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > line-height: 150%	10.4px	10.4px	15.6px
+font-size: 80% > font-family: monospace; line-height: 20px	10.4px	10.4px	20px
+font-family: monospace; font-size: 80% > line-height: 20px	10.4px	10.4px	20px
+font-family: monospace; font-size: 80% > font-family: Poppins; line-height: 20px	12.8px	12.8px	20px
+font-family: monospace; font-size: 80% > font-family: Poppins > font-family: monospace > line-height: 20px	10.4px	10.4px	20px
+font-family: monospace; font-size: smaller	10.8333px	10.8333px	normal
+font-size: smaller; font-family: monospace	10.8333px	10.8333px	normal
+font-size: smaller > font-family: monospace	10.8333px	10.8333px	normal
+font-family: monospace > font-family: Poppins > font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins	13.3333px	13.3333px	normal
+font-family: Poppins > font-family: monospace; font-size: smaller > font-size: smaller	9.02778px	9.02778px	normal
+font-family: monospace; font-size: smaller > 	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > 	10.8333px	10.8333px	normal
+font-size: smaller > font-family: monospace; font-size: 1em	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-size: 1em	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: 1em	13.3333px	13.3333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: 1em	10.8333px	10.8333px	normal
+font-size: smaller > font-family: monospace; font-size: 1.5em	16.25px	16.25px	normal
+font-family: monospace; font-size: smaller > font-size: 1.5em	16.25px	16.25px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: 1.5em	20px	20px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: 1.5em	16.25px	16.25px	normal
+font-size: smaller > font-family: monospace; font-size: 80%	8.66667px	8.66667px	normal
+font-family: monospace; font-size: smaller > font-size: 80%	8.66667px	8.66667px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: 80%	10.6667px	10.6667px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: 80%	8.66667px	8.66667px	normal
+font-size: smaller > font-family: monospace; font-size: smaller	9.02778px	9.02778px	normal
+font-family: monospace; font-size: smaller > font-size: smaller	9.02778px	9.02778px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: smaller	11.1111px	11.1111px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: smaller	9.02778px	9.02778px	normal
+font-size: smaller > font-family: monospace; font-size: larger	13px	13px	normal
+font-family: monospace; font-size: smaller > font-size: larger	13px	13px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: larger	16px	16px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: larger	13px	13px	normal
+font-size: smaller > font-family: monospace; font-size: inherit	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-size: inherit	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: inherit	13.3333px	13.3333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: inherit	10.8333px	10.8333px	normal
+font-size: smaller > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: smaller > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: smaller > font-family: monospace; font-size: unset	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-size: unset	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: unset	13.3333px	13.3333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: unset	10.8333px	10.8333px	normal
+font-size: smaller > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: smaller > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: smaller > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: smaller > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: smaller > font-family: monospace; font-size: calc(1em + 2px)	15.3333px	15.3333px	normal
+font-family: monospace; font-size: smaller > font-size: calc(1em + 2px)	12.8333px	12.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: calc(1em + 2px)	12.8333px	12.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	12.8333px	12.8333px	normal
+font-size: smaller > font-family: monospace; font-size: calc(1.5em)	20px	20px	normal
+font-family: monospace; font-size: smaller > font-size: calc(1.5em)	16.25px	16.25px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: calc(1.5em)	16.25px	16.25px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	16.25px	16.25px	normal
+font-size: smaller > font-family: monospace; font-size: calc(80%)	8.66667px	8.66667px	normal
+font-family: monospace; font-size: smaller > font-size: calc(80%)	8.66667px	8.66667px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: calc(80%)	10.6667px	10.6667px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: calc(80%)	8.66667px	8.66667px	normal
+font-size: smaller > font-family: monospace; font-size: calc(50% + 0.5em)	13.3333px	13.3333px	normal
+font-family: monospace; font-size: smaller > font-size: calc(50% + 0.5em)	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: calc(50% + 0.5em)	10.8333px	10.8333px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	10.8333px	10.8333px	normal
+font-size: smaller > font-family: monospace; font-size: 0.2em	6px	2.16667px	normal
+font-family: monospace; font-size: smaller > font-size: 0.2em	6px	2.16667px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: 0.2em	6px	2.66667px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.16667px	normal
+font-size: smaller > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: smaller > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: smaller > font-family: monospace; line-height: 2	10.8333px	10.8333px	21.6667px
+font-family: monospace; font-size: smaller > line-height: 2	10.8333px	10.8333px	21.6667px
+font-family: monospace; font-size: smaller > font-family: Poppins; line-height: 2	13.3333px	13.3333px	26.6667px
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > line-height: 2	10.8333px	10.8333px	21.6667px
+font-size: smaller > font-family: monospace; line-height: 1.5em	10.8333px	10.8333px	16.25px
+font-family: monospace; font-size: smaller > line-height: 1.5em	10.8333px	10.8333px	16.25px
+font-family: monospace; font-size: smaller > font-family: Poppins; line-height: 1.5em	13.3333px	13.3333px	20px
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > line-height: 1.5em	10.8333px	10.8333px	16.25px
+font-size: smaller > font-family: monospace; line-height: 150%	10.8333px	10.8333px	16.25px
+font-family: monospace; font-size: smaller > line-height: 150%	10.8333px	10.8333px	16.25px
+font-family: monospace; font-size: smaller > font-family: Poppins; line-height: 150%	13.3333px	13.3333px	20px
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > line-height: 150%	10.8333px	10.8333px	16.25px
+font-size: smaller > font-family: monospace; line-height: 20px	10.8333px	10.8333px	20px
+font-family: monospace; font-size: smaller > line-height: 20px	10.8333px	10.8333px	20px
+font-family: monospace; font-size: smaller > font-family: Poppins; line-height: 20px	13.3333px	13.3333px	20px
+font-family: monospace; font-size: smaller > font-family: Poppins > font-family: monospace > line-height: 20px	10.8333px	10.8333px	20px
+font-family: monospace; font-size: larger	15.6px	15.6px	normal
+font-size: larger; font-family: monospace	15.6px	15.6px	normal
+font-size: larger > font-family: monospace	15.6px	15.6px	normal
+font-family: monospace > font-family: Poppins > font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: larger > font-family: Poppins	19.2px	19.2px	normal
+font-family: Poppins > font-family: monospace; font-size: larger > font-size: larger	18.72px	18.72px	normal
+font-family: monospace; font-size: larger > 	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > 	15.6px	15.6px	normal
+font-size: larger > font-family: monospace; font-size: 1em	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-size: 1em	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: 1em	19.2px	19.2px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: 1em	15.6px	15.6px	normal
+font-size: larger > font-family: monospace; font-size: 1.5em	23.4px	23.4px	normal
+font-family: monospace; font-size: larger > font-size: 1.5em	23.4px	23.4px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: 1.5em	28.8px	28.8px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: 1.5em	23.4px	23.4px	normal
+font-size: larger > font-family: monospace; font-size: 80%	12.48px	12.48px	normal
+font-family: monospace; font-size: larger > font-size: 80%	12.48px	12.48px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: 80%	15.36px	15.36px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: 80%	12.48px	12.48px	normal
+font-size: larger > font-family: monospace; font-size: smaller	13px	13px	normal
+font-family: monospace; font-size: larger > font-size: smaller	13px	13px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: smaller	16px	16px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: smaller	13px	13px	normal
+font-size: larger > font-family: monospace; font-size: larger	18.72px	18.72px	normal
+font-family: monospace; font-size: larger > font-size: larger	18.72px	18.72px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: larger	23.04px	23.04px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: larger	18.72px	18.72px	normal
+font-size: larger > font-family: monospace; font-size: inherit	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-size: inherit	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: inherit	19.2px	19.2px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: inherit	15.6px	15.6px	normal
+font-size: larger > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: larger > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: larger > font-family: monospace; font-size: unset	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-size: unset	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: unset	19.2px	19.2px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: unset	15.6px	15.6px	normal
+font-size: larger > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: larger > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: larger > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: larger > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: larger > font-family: monospace; font-size: calc(1em + 2px)	21.2px	21.2px	normal
+font-family: monospace; font-size: larger > font-size: calc(1em + 2px)	17.6px	17.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: calc(1em + 2px)	17.6px	17.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	17.6px	17.6px	normal
+font-size: larger > font-family: monospace; font-size: calc(1.5em)	28.8px	28.8px	normal
+font-family: monospace; font-size: larger > font-size: calc(1.5em)	23.4px	23.4px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: calc(1.5em)	23.4px	23.4px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	23.4px	23.4px	normal
+font-size: larger > font-family: monospace; font-size: calc(80%)	12.48px	12.48px	normal
+font-family: monospace; font-size: larger > font-size: calc(80%)	12.48px	12.48px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: calc(80%)	15.36px	15.36px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: calc(80%)	12.48px	12.48px	normal
+font-size: larger > font-family: monospace; font-size: calc(50% + 0.5em)	19.2px	19.2px	normal
+font-family: monospace; font-size: larger > font-size: calc(50% + 0.5em)	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: calc(50% + 0.5em)	15.6px	15.6px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	15.6px	15.6px	normal
+font-size: larger > font-family: monospace; font-size: 0.2em	6px	3.12px	normal
+font-family: monospace; font-size: larger > font-size: 0.2em	6px	3.12px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: 0.2em	6px	3.84px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	3.12px	normal
+font-size: larger > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: larger > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: larger > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: larger > font-family: monospace; line-height: 2	15.6px	15.6px	31.2px
+font-family: monospace; font-size: larger > line-height: 2	15.6px	15.6px	31.2px
+font-family: monospace; font-size: larger > font-family: Poppins; line-height: 2	19.2px	19.2px	38.4px
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > line-height: 2	15.6px	15.6px	31.2px
+font-size: larger > font-family: monospace; line-height: 1.5em	15.6px	15.6px	23.4px
+font-family: monospace; font-size: larger > line-height: 1.5em	15.6px	15.6px	23.4px
+font-family: monospace; font-size: larger > font-family: Poppins; line-height: 1.5em	19.2px	19.2px	28.8px
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > line-height: 1.5em	15.6px	15.6px	23.4px
+font-size: larger > font-family: monospace; line-height: 150%	15.6px	15.6px	23.4px
+font-family: monospace; font-size: larger > line-height: 150%	15.6px	15.6px	23.4px
+font-family: monospace; font-size: larger > font-family: Poppins; line-height: 150%	19.2px	19.2px	28.8px
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > line-height: 150%	15.6px	15.6px	23.4px
+font-size: larger > font-family: monospace; line-height: 20px	15.6px	15.6px	20px
+font-family: monospace; font-size: larger > line-height: 20px	15.6px	15.6px	20px
+font-family: monospace; font-size: larger > font-family: Poppins; line-height: 20px	19.2px	19.2px	20px
+font-family: monospace; font-size: larger > font-family: Poppins > font-family: monospace > line-height: 20px	15.6px	15.6px	20px
+font-family: monospace; font-size: inherit	13px	13px	normal
+font-size: inherit; font-family: monospace	13px	13px	normal
+font-size: inherit > font-family: monospace	13px	13px	normal
+font-family: monospace > font-family: Poppins > font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font-family: monospace; font-size: inherit > font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: inherit > 	13px	13px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > 	13px	13px	normal
+font-size: inherit > font-family: monospace; font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: inherit > font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	normal
+font-size: inherit > font-family: monospace; font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: inherit > font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	normal
+font-size: inherit > font-family: monospace; font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: inherit > font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	normal
+font-size: inherit > font-family: monospace; font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: inherit > font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	normal
+font-size: inherit > font-family: monospace; font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: inherit > font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	normal
+font-size: inherit > font-family: monospace; font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: inherit > font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	normal
+font-size: inherit > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: inherit > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: inherit > font-family: monospace; font-size: unset	13px	13px	normal
+font-family: monospace; font-size: inherit > font-size: unset	13px	13px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	normal
+font-size: inherit > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: inherit > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: inherit > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: inherit > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: inherit > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: inherit > font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	normal
+font-size: inherit > font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: inherit > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-size: inherit > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: inherit > font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	normal
+font-size: inherit > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: inherit > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-size: inherit > font-family: monospace; font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: inherit > font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: 0.2em	6px	3.2px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	normal
+font-size: inherit > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: inherit > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: inherit > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; font-size: inherit > line-height: 2	13px	13px	26px
+font-family: monospace; font-size: inherit > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+font-size: inherit > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: inherit > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: inherit > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+font-size: inherit > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: inherit > line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: inherit > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+font-size: inherit > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: inherit > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: inherit > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: inherit > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: initial	13px	13px	normal
+font-size: initial; font-family: monospace	13px	13px	normal
+font-size: initial > font-family: monospace	13px	13px	normal
+font-family: monospace > font-family: Poppins > font-size: initial	16px	16px	normal
+font-family: monospace; font-size: initial > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font-family: monospace; font-size: initial > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: initial > 	13px	13px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > 	13px	13px	normal
+font-size: initial > font-family: monospace; font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: initial > font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	normal
+font-size: initial > font-family: monospace; font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: initial > font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	normal
+font-size: initial > font-family: monospace; font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: initial > font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	normal
+font-size: initial > font-family: monospace; font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: initial > font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	normal
+font-size: initial > font-family: monospace; font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: initial > font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	normal
+font-size: initial > font-family: monospace; font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: initial > font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	normal
+font-size: initial > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: initial > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: initial > font-family: monospace; font-size: unset	13px	13px	normal
+font-family: monospace; font-size: initial > font-size: unset	13px	13px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	normal
+font-size: initial > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: initial > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: initial > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: initial > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: initial > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: initial > font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	normal
+font-size: initial > font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: initial > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-size: initial > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: initial > font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	normal
+font-size: initial > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: initial > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-size: initial > font-family: monospace; font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: initial > font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: 0.2em	6px	3.2px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	normal
+font-size: initial > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: initial > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: initial > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: initial > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; font-size: initial > line-height: 2	13px	13px	26px
+font-family: monospace; font-size: initial > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+font-size: initial > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: initial > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: initial > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+font-size: initial > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: initial > line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: initial > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+font-size: initial > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: initial > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: initial > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: initial > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: unset	13px	13px	normal
+font-size: unset; font-family: monospace	13px	13px	normal
+font-size: unset > font-family: monospace	13px	13px	normal
+font-family: monospace > font-family: Poppins > font-size: unset	16px	16px	normal
+font-family: monospace; font-size: unset > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font-family: monospace; font-size: unset > font-size: unset	13px	13px	normal
+font-family: monospace; font-size: unset > 	13px	13px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > 	13px	13px	normal
+font-size: unset > font-family: monospace; font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: unset > font-size: 1em	13px	13px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	normal
+font-size: unset > font-family: monospace; font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: unset > font-size: 1.5em	19.5px	19.5px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	normal
+font-size: unset > font-family: monospace; font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: unset > font-size: 80%	10.4px	10.4px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	normal
+font-size: unset > font-family: monospace; font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: unset > font-size: smaller	10.8333px	10.8333px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	normal
+font-size: unset > font-family: monospace; font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: unset > font-size: larger	15.6px	15.6px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	normal
+font-size: unset > font-family: monospace; font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: unset > font-size: inherit	13px	13px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	normal
+font-size: unset > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: unset > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: unset > font-family: monospace; font-size: unset	13px	13px	normal
+font-family: monospace; font-size: unset > font-size: unset	13px	13px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	normal
+font-size: unset > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: unset > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: unset > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: unset > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: unset > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: unset > font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	normal
+font-size: unset > font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: unset > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	normal
+font-size: unset > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: unset > font-size: calc(80%)	10.4px	10.4px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	normal
+font-size: unset > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: unset > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	normal
+font-size: unset > font-family: monospace; font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: unset > font-size: 0.2em	6px	2.6px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: 0.2em	6px	3.2px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	normal
+font-size: unset > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: unset > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: unset > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: unset > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; font-size: unset > line-height: 2	13px	13px	26px
+font-family: monospace; font-size: unset > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+font-size: unset > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: unset > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; font-size: unset > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+font-size: unset > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: unset > line-height: 150%	13px	13px	19.5px
+font-family: monospace; font-size: unset > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+font-size: unset > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: unset > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: unset > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: unset > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; font-size: 1rem	16px	16px	normal
+font-size: 1rem; font-family: monospace	16px	16px	normal
+font-size: 1rem > font-family: monospace	16px	16px	normal
+font-family: monospace > font-family: Poppins > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font-family: monospace; font-size: 1rem > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1rem > 	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > 	16px	16px	normal
+font-size: 1rem > font-family: monospace; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: 1em	16px	16px	normal
+font-size: 1rem > font-family: monospace; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: 1rem > font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: 1.5em	24px	24px	normal
+font-size: 1rem > font-family: monospace; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: 1rem > font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: 80%	12.8px	12.8px	normal
+font-size: 1rem > font-family: monospace; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: 1rem > font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: smaller	13.3333px	13.3333px	normal
+font-size: 1rem > font-family: monospace; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: 1rem > font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: larger	19.2px	19.2px	normal
+font-size: 1rem > font-family: monospace; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: inherit	16px	16px	normal
+font-size: 1rem > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 1rem > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: 1rem > font-family: monospace; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-size: unset	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: unset	16px	16px	normal
+font-size: 1rem > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: 1rem > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1rem > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: 1rem > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: 1rem > font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	18px	18px	normal
+font-size: 1rem > font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: 1rem > font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	24px	24px	normal
+font-size: 1rem > font-family: monospace; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: 1rem > font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: calc(80%)	12.8px	12.8px	normal
+font-size: 1rem > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	16px	16px	normal
+font-size: 1rem > font-family: monospace; font-size: 0.2em	3.2px	3.2px	normal
+font-family: monospace; font-size: 1rem > font-size: 0.2em	3.2px	3.2px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: 0.2em	3.2px	3.2px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: 0.2em	3.2px	3.2px	normal
+font-size: 1rem > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1rem > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: 1rem > font-family: monospace; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: 1rem > line-height: 2	16px	16px	32px
+font-family: monospace; font-size: 1rem > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > line-height: 2	16px	16px	32px
+font-size: 1rem > font-family: monospace; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: 1rem > line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: 1rem > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > line-height: 1.5em	16px	16px	24px
+font-size: 1rem > font-family: monospace; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: 1rem > line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: 1rem > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > line-height: 150%	16px	16px	24px
+font-size: 1rem > font-family: monospace; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: 1rem > line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: 1rem > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: 1rem > font-family: Poppins > font-family: monospace > line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: 20px	20px	20px	normal
+font-size: 20px; font-family: monospace	20px	20px	normal
+font-family: monospace > font-family: Poppins > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins	20px	20px	normal
+font-family: Poppins > font-family: monospace; font-size: 20px > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 20px > 	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > 	20px	20px	normal
+font-size: 20px > font-family: monospace; font-size: 1em	20px	20px	normal
+font-family: monospace; font-size: 20px > font-size: 1em	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: 1em	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: 1em	20px	20px	normal
+font-size: 20px > font-family: monospace; font-size: 1.5em	30px	30px	normal
+font-family: monospace; font-size: 20px > font-size: 1.5em	30px	30px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: 1.5em	30px	30px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: 1.5em	30px	30px	normal
+font-size: 20px > font-family: monospace; font-size: 80%	16px	16px	normal
+font-family: monospace; font-size: 20px > font-size: 80%	16px	16px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: 80%	16px	16px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: 80%	16px	16px	normal
+font-size: 20px > font-family: monospace; font-size: smaller	16.6667px	16.6667px	normal
+font-family: monospace; font-size: 20px > font-size: smaller	16.6667px	16.6667px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: smaller	16.6667px	16.6667px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: smaller	16.6667px	16.6667px	normal
+font-size: 20px > font-family: monospace; font-size: larger	24px	24px	normal
+font-family: monospace; font-size: 20px > font-size: larger	24px	24px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: larger	24px	24px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: larger	24px	24px	normal
+font-size: 20px > font-family: monospace; font-size: inherit	20px	20px	normal
+font-family: monospace; font-size: 20px > font-size: inherit	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: inherit	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: inherit	20px	20px	normal
+font-size: 20px > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 20px > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: 20px > font-family: monospace; font-size: unset	20px	20px	normal
+font-family: monospace; font-size: 20px > font-size: unset	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: unset	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: unset	20px	20px	normal
+font-size: 20px > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 20px > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: 20px > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 20px > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: 20px > font-family: monospace; font-size: calc(1em + 2px)	22px	22px	normal
+font-family: monospace; font-size: 20px > font-size: calc(1em + 2px)	22px	22px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: calc(1em + 2px)	22px	22px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	22px	22px	normal
+font-size: 20px > font-family: monospace; font-size: calc(1.5em)	30px	30px	normal
+font-family: monospace; font-size: 20px > font-size: calc(1.5em)	30px	30px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: calc(1.5em)	30px	30px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	30px	30px	normal
+font-size: 20px > font-family: monospace; font-size: calc(80%)	16px	16px	normal
+font-family: monospace; font-size: 20px > font-size: calc(80%)	16px	16px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: calc(80%)	16px	16px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: calc(80%)	16px	16px	normal
+font-size: 20px > font-family: monospace; font-size: calc(50% + 0.5em)	20px	20px	normal
+font-family: monospace; font-size: 20px > font-size: calc(50% + 0.5em)	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: calc(50% + 0.5em)	20px	20px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	20px	20px	normal
+font-size: 20px > font-family: monospace; font-size: 0.2em	4px	4px	normal
+font-family: monospace; font-size: 20px > font-size: 0.2em	4px	4px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: 0.2em	4px	4px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: 0.2em	4px	4px	normal
+font-size: 20px > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 20px > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: 20px > font-family: monospace; line-height: 2	20px	20px	40px
+font-family: monospace; font-size: 20px > line-height: 2	20px	20px	40px
+font-family: monospace; font-size: 20px > font-family: Poppins; line-height: 2	20px	20px	40px
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > line-height: 2	20px	20px	40px
+font-size: 20px > font-family: monospace; line-height: 1.5em	20px	20px	30px
+font-family: monospace; font-size: 20px > line-height: 1.5em	20px	20px	30px
+font-family: monospace; font-size: 20px > font-family: Poppins; line-height: 1.5em	20px	20px	30px
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > line-height: 1.5em	20px	20px	30px
+font-size: 20px > font-family: monospace; line-height: 150%	20px	20px	30px
+font-family: monospace; font-size: 20px > line-height: 150%	20px	20px	30px
+font-family: monospace; font-size: 20px > font-family: Poppins; line-height: 150%	20px	20px	30px
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > line-height: 150%	20px	20px	30px
+font-size: 20px > font-family: monospace; line-height: 20px	20px	20px	20px
+font-family: monospace; font-size: 20px > line-height: 20px	20px	20px	20px
+font-family: monospace; font-size: 20px > font-family: Poppins; line-height: 20px	20px	20px	20px
+font-family: monospace; font-size: 20px > font-family: Poppins > font-family: monospace > line-height: 20px	20px	20px	20px
+font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-size: calc(1em + 2px); font-family: monospace	18px	18px	normal
+font-size: calc(1em + 2px) > font-family: monospace	18px	18px	normal
+font-family: monospace > font-family: Poppins > font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins	18px	18px	normal
+font-family: Poppins > font-family: monospace; font-size: calc(1em + 2px) > font-size: calc(1em + 2px)	20px	20px	normal
+font-family: monospace; font-size: calc(1em + 2px) > 	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > 	18px	18px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: 1em	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: 1em	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: 1em	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: 1em	18px	18px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: 1.5em	27px	27px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: 1.5em	27px	27px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: 1.5em	27px	27px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: 1.5em	27px	27px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: 80%	14.4px	14.4px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: 80%	14.4px	14.4px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: 80%	14.4px	14.4px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: 80%	14.4px	14.4px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: smaller	15px	15px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: smaller	15px	15px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: smaller	15px	15px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: smaller	15px	15px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: larger	21.6px	21.6px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: larger	21.6px	21.6px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: larger	21.6px	21.6px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: larger	21.6px	21.6px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: inherit	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: inherit	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: inherit	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: inherit	18px	18px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: unset	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: unset	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: unset	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: unset	18px	18px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: calc(1em + 2px)	20px	20px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: calc(1em + 2px)	20px	20px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: calc(1em + 2px)	20px	20px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	20px	20px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: calc(1.5em)	27px	27px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: calc(1.5em)	27px	27px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: calc(1.5em)	27px	27px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	27px	27px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: calc(80%)	14.4px	14.4px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: calc(80%)	14.4px	14.4px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: calc(80%)	14.4px	14.4px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: calc(80%)	14.4px	14.4px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: calc(50% + 0.5em)	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: calc(50% + 0.5em)	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: calc(50% + 0.5em)	18px	18px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	18px	18px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: 0.2em	3.6px	3.6px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: 0.2em	3.6px	3.6px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: 0.2em	3.6px	3.6px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: 0.2em	3.6px	3.6px	normal
+font-size: calc(1em + 2px) > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: calc(1em + 2px) > font-family: monospace; line-height: 2	18px	18px	36px
+font-family: monospace; font-size: calc(1em + 2px) > line-height: 2	18px	18px	36px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; line-height: 2	18px	18px	36px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > line-height: 2	18px	18px	36px
+font-size: calc(1em + 2px) > font-family: monospace; line-height: 1.5em	18px	18px	27px
+font-family: monospace; font-size: calc(1em + 2px) > line-height: 1.5em	18px	18px	27px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; line-height: 1.5em	18px	18px	27px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > line-height: 1.5em	18px	18px	27px
+font-size: calc(1em + 2px) > font-family: monospace; line-height: 150%	18px	18px	27px
+font-family: monospace; font-size: calc(1em + 2px) > line-height: 150%	18px	18px	27px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; line-height: 150%	18px	18px	27px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > line-height: 150%	18px	18px	27px
+font-size: calc(1em + 2px) > font-family: monospace; line-height: 20px	18px	18px	20px
+font-family: monospace; font-size: calc(1em + 2px) > line-height: 20px	18px	18px	20px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins; line-height: 20px	18px	18px	20px
+font-family: monospace; font-size: calc(1em + 2px) > font-family: Poppins > font-family: monospace > line-height: 20px	18px	18px	20px
+font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-size: calc(1.5em); font-family: monospace	24px	24px	normal
+font-size: calc(1.5em) > font-family: monospace	24px	24px	normal
+font-family: monospace > font-family: Poppins > font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins	24px	24px	normal
+font-family: Poppins > font-family: monospace; font-size: calc(1.5em) > font-size: calc(1.5em)	36px	36px	normal
+font-family: monospace; font-size: calc(1.5em) > 	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > 	24px	24px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: 1em	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: 1em	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: 1em	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: 1em	24px	24px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: 1.5em	36px	36px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: 1.5em	36px	36px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: 1.5em	36px	36px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: 1.5em	36px	36px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: 80%	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: 80%	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: 80%	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: 80%	19.2px	19.2px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: smaller	20px	20px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: smaller	20px	20px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: smaller	20px	20px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: smaller	20px	20px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: larger	28.8px	28.8px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: larger	28.8px	28.8px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: larger	28.8px	28.8px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: larger	28.8px	28.8px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: inherit	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: inherit	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: inherit	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: inherit	24px	24px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: unset	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: unset	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: unset	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: unset	24px	24px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: calc(1em + 2px)	26px	26px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: calc(1em + 2px)	26px	26px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: calc(1em + 2px)	26px	26px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	26px	26px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: calc(1.5em)	36px	36px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: calc(1.5em)	36px	36px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: calc(1.5em)	36px	36px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	36px	36px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: calc(80%)	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: calc(80%)	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: calc(80%)	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: calc(80%)	19.2px	19.2px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: calc(50% + 0.5em)	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: calc(50% + 0.5em)	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: calc(50% + 0.5em)	24px	24px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	24px	24px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: 0.2em	4.8px	4.8px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: 0.2em	4.8px	4.8px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: 0.2em	4.8px	4.8px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: 0.2em	4.8px	4.8px	normal
+font-size: calc(1.5em) > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(1.5em) > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: calc(1.5em) > font-family: monospace; line-height: 2	24px	24px	48px
+font-family: monospace; font-size: calc(1.5em) > line-height: 2	24px	24px	48px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; line-height: 2	24px	24px	48px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > line-height: 2	24px	24px	48px
+font-size: calc(1.5em) > font-family: monospace; line-height: 1.5em	24px	24px	36px
+font-family: monospace; font-size: calc(1.5em) > line-height: 1.5em	24px	24px	36px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; line-height: 1.5em	24px	24px	36px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > line-height: 1.5em	24px	24px	36px
+font-size: calc(1.5em) > font-family: monospace; line-height: 150%	24px	24px	36px
+font-family: monospace; font-size: calc(1.5em) > line-height: 150%	24px	24px	36px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; line-height: 150%	24px	24px	36px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > line-height: 150%	24px	24px	36px
+font-size: calc(1.5em) > font-family: monospace; line-height: 20px	24px	24px	20px
+font-family: monospace; font-size: calc(1.5em) > line-height: 20px	24px	24px	20px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins; line-height: 20px	24px	24px	20px
+font-family: monospace; font-size: calc(1.5em) > font-family: Poppins > font-family: monospace > line-height: 20px	24px	24px	20px
+font-family: monospace; font-size: calc(80%)	10.4px	10.4px	normal
+font-size: calc(80%); font-family: monospace	10.4px	10.4px	normal
+font-size: calc(80%) > font-family: monospace	10.4px	10.4px	normal
+font-family: monospace > font-family: Poppins > font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins	12.8px	12.8px	normal
+font-family: Poppins > font-family: monospace; font-size: calc(80%) > font-size: calc(80%)	8.32px	8.32px	normal
+font-family: monospace; font-size: calc(80%) > 	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > 	10.4px	10.4px	normal
+font-size: calc(80%) > font-family: monospace; font-size: 1em	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-size: 1em	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: 1em	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: 1em	10.4px	10.4px	normal
+font-size: calc(80%) > font-family: monospace; font-size: 1.5em	15.6px	15.6px	normal
+font-family: monospace; font-size: calc(80%) > font-size: 1.5em	15.6px	15.6px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: 1.5em	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: 1.5em	15.6px	15.6px	normal
+font-size: calc(80%) > font-family: monospace; font-size: 80%	8.32px	8.32px	normal
+font-family: monospace; font-size: calc(80%) > font-size: 80%	8.32px	8.32px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: 80%	10.24px	10.24px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: 80%	8.32px	8.32px	normal
+font-size: calc(80%) > font-family: monospace; font-size: smaller	8.66667px	8.66667px	normal
+font-family: monospace; font-size: calc(80%) > font-size: smaller	8.66667px	8.66667px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: smaller	10.6667px	10.6667px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: smaller	8.66667px	8.66667px	normal
+font-size: calc(80%) > font-family: monospace; font-size: larger	12.48px	12.48px	normal
+font-family: monospace; font-size: calc(80%) > font-size: larger	12.48px	12.48px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: larger	15.36px	15.36px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: larger	12.48px	12.48px	normal
+font-size: calc(80%) > font-family: monospace; font-size: inherit	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-size: inherit	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: inherit	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: inherit	10.4px	10.4px	normal
+font-size: calc(80%) > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(80%) > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: calc(80%) > font-family: monospace; font-size: unset	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-size: unset	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: unset	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: unset	10.4px	10.4px	normal
+font-size: calc(80%) > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(80%) > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: calc(80%) > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(80%) > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: calc(80%) > font-family: monospace; font-size: calc(1em + 2px)	14.8px	14.8px	normal
+font-family: monospace; font-size: calc(80%) > font-size: calc(1em + 2px)	12.4px	12.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: calc(1em + 2px)	12.4px	12.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	12.4px	12.4px	normal
+font-size: calc(80%) > font-family: monospace; font-size: calc(1.5em)	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(80%) > font-size: calc(1.5em)	15.6px	15.6px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: calc(1.5em)	15.6px	15.6px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	15.6px	15.6px	normal
+font-size: calc(80%) > font-family: monospace; font-size: calc(80%)	8.32px	8.32px	normal
+font-family: monospace; font-size: calc(80%) > font-size: calc(80%)	8.32px	8.32px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: calc(80%)	10.24px	10.24px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: calc(80%)	8.32px	8.32px	normal
+font-size: calc(80%) > font-family: monospace; font-size: calc(50% + 0.5em)	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(80%) > font-size: calc(50% + 0.5em)	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: calc(50% + 0.5em)	10.4px	10.4px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	10.4px	10.4px	normal
+font-size: calc(80%) > font-family: monospace; font-size: 0.2em	6px	2.08px	normal
+font-family: monospace; font-size: calc(80%) > font-size: 0.2em	6px	2.08px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: 0.2em	6px	2.56px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.08px	normal
+font-size: calc(80%) > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(80%) > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: calc(80%) > font-family: monospace; line-height: 2	10.4px	10.4px	20.8px
+font-family: monospace; font-size: calc(80%) > line-height: 2	10.4px	10.4px	20.8px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; line-height: 2	12.8px	12.8px	25.6px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > line-height: 2	10.4px	10.4px	20.8px
+font-size: calc(80%) > font-family: monospace; line-height: 1.5em	10.4px	10.4px	15.6px
+font-family: monospace; font-size: calc(80%) > line-height: 1.5em	10.4px	10.4px	15.6px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; line-height: 1.5em	12.8px	12.8px	19.2px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > line-height: 1.5em	10.4px	10.4px	15.6px
+font-size: calc(80%) > font-family: monospace; line-height: 150%	10.4px	10.4px	15.6px
+font-family: monospace; font-size: calc(80%) > line-height: 150%	10.4px	10.4px	15.6px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; line-height: 150%	12.8px	12.8px	19.2px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > line-height: 150%	10.4px	10.4px	15.6px
+font-size: calc(80%) > font-family: monospace; line-height: 20px	10.4px	10.4px	20px
+font-family: monospace; font-size: calc(80%) > line-height: 20px	10.4px	10.4px	20px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins; line-height: 20px	12.8px	12.8px	20px
+font-family: monospace; font-size: calc(80%) > font-family: Poppins > font-family: monospace > line-height: 20px	10.4px	10.4px	20px
+font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-size: calc(50% + 0.5em); font-family: monospace	16px	16px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace	16px	16px	normal
+font-family: monospace > font-family: Poppins > font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font-family: monospace; font-size: calc(50% + 0.5em) > font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > 	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > 	16px	16px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: 1em	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: 1em	16px	16px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: 1.5em	24px	24px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: 1.5em	24px	24px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: 80%	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: 80%	12.8px	12.8px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: smaller	13.3333px	13.3333px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: larger	19.2px	19.2px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: larger	19.2px	19.2px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: inherit	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: inherit	16px	16px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: unset	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: unset	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: unset	16px	16px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: calc(1em + 2px)	18px	18px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	18px	18px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: calc(1.5em)	24px	24px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	24px	24px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: calc(80%)	12.8px	12.8px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: calc(50% + 0.5em)	16px	16px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	16px	16px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: 0.2em	3.2px	3.2px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: 0.2em	3.2px	3.2px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: 0.2em	3.2px	3.2px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: 0.2em	3.2px	3.2px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: calc(50% + 0.5em) > font-family: monospace; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: calc(50% + 0.5em) > line-height: 2	16px	16px	32px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > line-height: 2	16px	16px	32px
+font-size: calc(50% + 0.5em) > font-family: monospace; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: calc(50% + 0.5em) > line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > line-height: 1.5em	16px	16px	24px
+font-size: calc(50% + 0.5em) > font-family: monospace; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: calc(50% + 0.5em) > line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > line-height: 150%	16px	16px	24px
+font-size: calc(50% + 0.5em) > font-family: monospace; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: calc(50% + 0.5em) > line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: calc(50% + 0.5em) > font-family: Poppins > font-family: monospace > line-height: 20px	16px	16px	20px
+font-family: monospace; font-size: 0.2em	6px	2.6px	normal
+font-size: 0.2em; font-family: monospace	6px	2.6px	normal
+font-size: 0.2em > font-family: monospace	6px	2.6px	normal
+font-family: monospace > font-family: Poppins > font-size: 0.2em	6px	3.2px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins	6px	3.2px	normal
+font-family: Poppins > font-family: monospace; font-size: 0.2em > font-size: 0.2em	6px	0.52px	normal
+font-family: monospace; font-size: 0.2em > 	6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > 	6px	2.6px	normal
+font-size: 0.2em > font-family: monospace; font-size: 1em	6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-size: 1em	6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: 1em	6px	3.2px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: 1em	6px	2.6px	normal
+font-size: 0.2em > font-family: monospace; font-size: 1.5em	6px	3.9px	normal
+font-family: monospace; font-size: 0.2em > font-size: 1.5em	6px	3.9px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: 1.5em	6px	4.8px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: 1.5em	6px	3.9px	normal
+font-size: 0.2em > font-family: monospace; font-size: 80%	6px	2.08px	normal
+font-family: monospace; font-size: 0.2em > font-size: 80%	6px	2.08px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: 80%	6px	2.56px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: 80%	6px	2.08px	normal
+font-size: 0.2em > font-family: monospace; font-size: smaller	6px	2.16667px	normal
+font-family: monospace; font-size: 0.2em > font-size: smaller	6px	2.16667px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: smaller	6px	2.66667px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: smaller	6px	2.16667px	normal
+font-size: 0.2em > font-family: monospace; font-size: larger	6px	3.12px	normal
+font-family: monospace; font-size: 0.2em > font-size: larger	6px	3.12px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: larger	6px	3.84px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: larger	6px	3.12px	normal
+font-size: 0.2em > font-family: monospace; font-size: inherit	6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-size: inherit	6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: inherit	6px	3.2px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: inherit	6px	2.6px	normal
+font-size: 0.2em > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 0.2em > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: 0.2em > font-family: monospace; font-size: unset	6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-size: unset	6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: unset	6px	3.2px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: unset	6px	2.6px	normal
+font-size: 0.2em > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 0.2em > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: 0.2em > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 0.2em > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: 0.2em > font-family: monospace; font-size: calc(1em + 2px)	5.2px	5.2px	normal
+font-family: monospace; font-size: 0.2em > font-size: calc(1em + 2px)	4.6px	4.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: calc(1em + 2px)	4.6px	4.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	4.6px	4.6px	normal
+font-size: 0.2em > font-family: monospace; font-size: calc(1.5em)	4.8px	4.8px	normal
+font-family: monospace; font-size: 0.2em > font-size: calc(1.5em)	3.9px	3.9px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: calc(1.5em)	3.9px	3.9px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	3.9px	3.9px	normal
+font-size: 0.2em > font-family: monospace; font-size: calc(80%)	6px	2.08px	normal
+font-family: monospace; font-size: 0.2em > font-size: calc(80%)	6px	2.08px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: calc(80%)	6px	2.56px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: calc(80%)	6px	2.08px	normal
+font-size: 0.2em > font-family: monospace; font-size: calc(50% + 0.5em)	3.2px	3.2px	normal
+font-family: monospace; font-size: 0.2em > font-size: calc(50% + 0.5em)	2.6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: calc(50% + 0.5em)	2.6px	2.6px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	2.6px	2.6px	normal
+font-size: 0.2em > font-family: monospace; font-size: 0.2em	6px	0.52px	normal
+font-family: monospace; font-size: 0.2em > font-size: 0.2em	6px	0.52px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: 0.2em	6px	0.64px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	0.52px	normal
+font-size: 0.2em > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0.2em > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: 0.2em > font-family: monospace; line-height: 2	6px	2.6px	12px
+font-family: monospace; font-size: 0.2em > line-height: 2	6px	2.6px	12px
+font-family: monospace; font-size: 0.2em > font-family: Poppins; line-height: 2	6px	3.2px	12px
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > line-height: 2	6px	2.6px	12px
+font-size: 0.2em > font-family: monospace; line-height: 1.5em	6px	2.6px	3.9px
+font-family: monospace; font-size: 0.2em > line-height: 1.5em	6px	2.6px	3.9px
+font-family: monospace; font-size: 0.2em > font-family: Poppins; line-height: 1.5em	6px	3.2px	4.8px
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > line-height: 1.5em	6px	2.6px	3.9px
+font-size: 0.2em > font-family: monospace; line-height: 150%	6px	2.6px	9px
+font-family: monospace; font-size: 0.2em > line-height: 150%	6px	2.6px	9px
+font-family: monospace; font-size: 0.2em > font-family: Poppins; line-height: 150%	6px	3.2px	9px
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > line-height: 150%	6px	2.6px	9px
+font-size: 0.2em > font-family: monospace; line-height: 20px	6px	2.6px	20px
+font-family: monospace; font-size: 0.2em > line-height: 20px	6px	2.6px	20px
+font-family: monospace; font-size: 0.2em > font-family: Poppins; line-height: 20px	6px	3.2px	20px
+font-family: monospace; font-size: 0.2em > font-family: Poppins > font-family: monospace > line-height: 20px	6px	2.6px	20px
+font-family: monospace; font-size: 0	0px	0px	normal
+font-size: 0; font-family: monospace	0px	0px	normal
+font-size: 0 > font-family: monospace	0px	0px	normal
+font-family: monospace > font-family: Poppins > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins	0px	0px	normal
+font-family: Poppins > font-family: monospace; font-size: 0 > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0 > 	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > 	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: 1em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: 1em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: 1em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: 1em	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: 1.5em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: 1.5em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: 1.5em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: 1.5em	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: 80%	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: 80%	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: 80%	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: 80%	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: smaller	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: smaller	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: smaller	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: smaller	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: larger	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: larger	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: larger	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: larger	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: inherit	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: inherit	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: inherit	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: inherit	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 0 > font-size: initial	13px	13px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: initial	16px	16px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	normal
+font-size: 0 > font-family: monospace; font-size: unset	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: unset	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: unset	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: unset	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 0 > font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: 1rem	16px	16px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	normal
+font-size: 0 > font-family: monospace; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 0 > font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: 20px	20px	20px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	normal
+font-size: 0 > font-family: monospace; font-size: calc(1em + 2px)	2px	2px	normal
+font-family: monospace; font-size: 0 > font-size: calc(1em + 2px)	2px	2px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: calc(1em + 2px)	2px	2px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	2px	2px	normal
+font-size: 0 > font-family: monospace; font-size: calc(1.5em)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: calc(1.5em)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: calc(1.5em)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: calc(80%)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: calc(80%)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: calc(80%)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: calc(80%)	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: calc(50% + 0.5em)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: calc(50% + 0.5em)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: calc(50% + 0.5em)	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: 0.2em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: 0.2em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: 0.2em	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: 0.2em	0px	0px	normal
+font-size: 0 > font-family: monospace; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0 > font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins; font-size: 0	0px	0px	normal
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	normal
+font-size: 0 > font-family: monospace; line-height: 2	0px	0px	0px
+font-family: monospace; font-size: 0 > line-height: 2	0px	0px	0px
+font-family: monospace; font-size: 0 > font-family: Poppins; line-height: 2	0px	0px	0px
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > line-height: 2	0px	0px	0px
+font-size: 0 > font-family: monospace; line-height: 1.5em	0px	0px	0px
+font-family: monospace; font-size: 0 > line-height: 1.5em	0px	0px	0px
+font-family: monospace; font-size: 0 > font-family: Poppins; line-height: 1.5em	0px	0px	0px
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > line-height: 1.5em	0px	0px	0px
+font-size: 0 > font-family: monospace; line-height: 150%	0px	0px	0px
+font-family: monospace; font-size: 0 > line-height: 150%	0px	0px	0px
+font-family: monospace; font-size: 0 > font-family: Poppins; line-height: 150%	0px	0px	0px
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > line-height: 150%	0px	0px	0px
+font-size: 0 > font-family: monospace; line-height: 20px	0px	0px	20px
+font-family: monospace; font-size: 0 > line-height: 20px	0px	0px	20px
+font-family: monospace; font-size: 0 > font-family: Poppins; line-height: 20px	0px	0px	20px
+font-family: monospace; font-size: 0 > font-family: Poppins > font-family: monospace > line-height: 20px	0px	0px	20px
+font-family: monospace; line-height: 2	13px	13px	26px
+line-height: 2; font-family: monospace	13px	13px	26px
+line-height: 2 > font-family: monospace	13px	13px	26px
+font-family: monospace > font-family: Poppins > line-height: 2	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins	16px	16px	32px
+font-family: Poppins > font-family: monospace; line-height: 2 > line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 2 > 	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > 	13px	13px	26px
+line-height: 2 > font-family: monospace; font-size: 1em	13px	13px	26px
+font-family: monospace; line-height: 2 > font-size: 1em	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: 1em	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	26px
+line-height: 2 > font-family: monospace; font-size: 1.5em	19.5px	19.5px	39px
+font-family: monospace; line-height: 2 > font-size: 1.5em	19.5px	19.5px	39px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: 1.5em	24px	24px	48px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	39px
+line-height: 2 > font-family: monospace; font-size: 80%	10.4px	10.4px	20.8px
+font-family: monospace; line-height: 2 > font-size: 80%	10.4px	10.4px	20.8px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: 80%	12.8px	12.8px	25.6px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	20.8px
+line-height: 2 > font-family: monospace; font-size: smaller	10.8333px	10.8333px	21.6667px
+font-family: monospace; line-height: 2 > font-size: smaller	10.8333px	10.8333px	21.6667px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	26.6667px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	21.6667px
+line-height: 2 > font-family: monospace; font-size: larger	15.6px	15.6px	31.2px
+font-family: monospace; line-height: 2 > font-size: larger	15.6px	15.6px	31.2px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: larger	19.2px	19.2px	38.4px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	31.2px
+line-height: 2 > font-family: monospace; font-size: inherit	13px	13px	26px
+font-family: monospace; line-height: 2 > font-size: inherit	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: inherit	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	26px
+line-height: 2 > font-family: monospace; font-size: initial	13px	13px	26px
+font-family: monospace; line-height: 2 > font-size: initial	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: initial	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	26px
+line-height: 2 > font-family: monospace; font-size: unset	13px	13px	26px
+font-family: monospace; line-height: 2 > font-size: unset	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: unset	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	26px
+line-height: 2 > font-family: monospace; font-size: 1rem	16px	16px	32px
+font-family: monospace; line-height: 2 > font-size: 1rem	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: 1rem	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	32px
+line-height: 2 > font-family: monospace; font-size: 20px	20px	20px	40px
+font-family: monospace; line-height: 2 > font-size: 20px	20px	20px	40px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: 20px	20px	20px	40px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	40px
+line-height: 2 > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	36px
+font-family: monospace; line-height: 2 > font-size: calc(1em + 2px)	15px	15px	30px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	30px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	30px
+line-height: 2 > font-family: monospace; font-size: calc(1.5em)	24px	24px	48px
+font-family: monospace; line-height: 2 > font-size: calc(1.5em)	19.5px	19.5px	39px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	39px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	39px
+line-height: 2 > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	20.8px
+font-family: monospace; line-height: 2 > font-size: calc(80%)	10.4px	10.4px	20.8px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	25.6px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	20.8px
+line-height: 2 > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	32px
+font-family: monospace; line-height: 2 > font-size: calc(50% + 0.5em)	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	26px
+line-height: 2 > font-family: monospace; font-size: 0.2em	6px	2.6px	12px
+font-family: monospace; line-height: 2 > font-size: 0.2em	6px	2.6px	12px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: 0.2em	6px	3.2px	12px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	12px
+line-height: 2 > font-family: monospace; font-size: 0	0px	0px	0px
+font-family: monospace; line-height: 2 > font-size: 0	0px	0px	0px
+font-family: monospace; line-height: 2 > font-family: Poppins; font-size: 0	0px	0px	0px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	0px
+line-height: 2 > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 2 > line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 2 > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+line-height: 2 > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 2 > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 2 > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+line-height: 2 > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 2 > line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 2 > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+line-height: 2 > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 2 > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 2 > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; line-height: 2 > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+line-height: 1.5em; font-family: monospace	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace	13px	13px	24px
+font-family: monospace > font-family: Poppins > line-height: 1.5em	16px	16px	24px
+font-family: monospace; line-height: 1.5em > font-family: Poppins	16px	16px	19.5px
+font-family: Poppins > font-family: monospace; line-height: 1.5em > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > 	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > 	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: 1em	13px	13px	24px
+font-family: monospace; line-height: 1.5em > font-size: 1em	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: 1em	16px	16px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: 1.5em	19.5px	19.5px	24px
+font-family: monospace; line-height: 1.5em > font-size: 1.5em	19.5px	19.5px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: 1.5em	24px	24px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: 80%	10.4px	10.4px	24px
+font-family: monospace; line-height: 1.5em > font-size: 80%	10.4px	10.4px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: 80%	12.8px	12.8px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: smaller	10.8333px	10.8333px	24px
+font-family: monospace; line-height: 1.5em > font-size: smaller	10.8333px	10.8333px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: larger	15.6px	15.6px	24px
+font-family: monospace; line-height: 1.5em > font-size: larger	15.6px	15.6px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: larger	19.2px	19.2px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: inherit	13px	13px	24px
+font-family: monospace; line-height: 1.5em > font-size: inherit	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: inherit	16px	16px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: initial	13px	13px	24px
+font-family: monospace; line-height: 1.5em > font-size: initial	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: initial	16px	16px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: unset	13px	13px	24px
+font-family: monospace; line-height: 1.5em > font-size: unset	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: unset	16px	16px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: 1rem	16px	16px	24px
+font-family: monospace; line-height: 1.5em > font-size: 1rem	16px	16px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: 1rem	16px	16px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: 20px	20px	20px	24px
+font-family: monospace; line-height: 1.5em > font-size: 20px	20px	20px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: 20px	20px	20px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	24px
+font-family: monospace; line-height: 1.5em > font-size: calc(1em + 2px)	15px	15px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: calc(1.5em)	24px	24px	24px
+font-family: monospace; line-height: 1.5em > font-size: calc(1.5em)	19.5px	19.5px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	24px
+font-family: monospace; line-height: 1.5em > font-size: calc(80%)	10.4px	10.4px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	24px
+font-family: monospace; line-height: 1.5em > font-size: calc(50% + 0.5em)	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: 0.2em	6px	2.6px	24px
+font-family: monospace; line-height: 1.5em > font-size: 0.2em	6px	2.6px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: 0.2em	6px	3.2px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	19.5px
+line-height: 1.5em > font-family: monospace; font-size: 0	0px	0px	24px
+font-family: monospace; line-height: 1.5em > font-size: 0	0px	0px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; font-size: 0	0px	0px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	19.5px
+line-height: 1.5em > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 1.5em > line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+line-height: 1.5em > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+line-height: 1.5em > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 1.5em > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 1.5em > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; line-height: 1.5em > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 150%	13px	13px	19.5px
+line-height: 150%; font-family: monospace	13px	13px	19.5px
+line-height: 150% > font-family: monospace	13px	13px	24px
+font-family: monospace > font-family: Poppins > line-height: 150%	16px	16px	24px
+font-family: monospace; line-height: 150% > font-family: Poppins	16px	16px	19.5px
+font-family: Poppins > font-family: monospace; line-height: 150% > line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 150% > 	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > 	13px	13px	19.5px
+line-height: 150% > font-family: monospace; font-size: 1em	13px	13px	24px
+font-family: monospace; line-height: 150% > font-size: 1em	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: 1em	16px	16px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	19.5px
+line-height: 150% > font-family: monospace; font-size: 1.5em	19.5px	19.5px	24px
+font-family: monospace; line-height: 150% > font-size: 1.5em	19.5px	19.5px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: 1.5em	24px	24px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	19.5px
+line-height: 150% > font-family: monospace; font-size: 80%	10.4px	10.4px	24px
+font-family: monospace; line-height: 150% > font-size: 80%	10.4px	10.4px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: 80%	12.8px	12.8px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	19.5px
+line-height: 150% > font-family: monospace; font-size: smaller	10.8333px	10.8333px	24px
+font-family: monospace; line-height: 150% > font-size: smaller	10.8333px	10.8333px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	19.5px
+line-height: 150% > font-family: monospace; font-size: larger	15.6px	15.6px	24px
+font-family: monospace; line-height: 150% > font-size: larger	15.6px	15.6px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: larger	19.2px	19.2px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	19.5px
+line-height: 150% > font-family: monospace; font-size: inherit	13px	13px	24px
+font-family: monospace; line-height: 150% > font-size: inherit	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: inherit	16px	16px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	19.5px
+line-height: 150% > font-family: monospace; font-size: initial	13px	13px	24px
+font-family: monospace; line-height: 150% > font-size: initial	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: initial	16px	16px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	19.5px
+line-height: 150% > font-family: monospace; font-size: unset	13px	13px	24px
+font-family: monospace; line-height: 150% > font-size: unset	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: unset	16px	16px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	19.5px
+line-height: 150% > font-family: monospace; font-size: 1rem	16px	16px	24px
+font-family: monospace; line-height: 150% > font-size: 1rem	16px	16px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: 1rem	16px	16px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	19.5px
+line-height: 150% > font-family: monospace; font-size: 20px	20px	20px	24px
+font-family: monospace; line-height: 150% > font-size: 20px	20px	20px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: 20px	20px	20px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	19.5px
+line-height: 150% > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	24px
+font-family: monospace; line-height: 150% > font-size: calc(1em + 2px)	15px	15px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	19.5px
+line-height: 150% > font-family: monospace; font-size: calc(1.5em)	24px	24px	24px
+font-family: monospace; line-height: 150% > font-size: calc(1.5em)	19.5px	19.5px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	19.5px
+line-height: 150% > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	24px
+font-family: monospace; line-height: 150% > font-size: calc(80%)	10.4px	10.4px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	19.5px
+line-height: 150% > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	24px
+font-family: monospace; line-height: 150% > font-size: calc(50% + 0.5em)	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	19.5px
+line-height: 150% > font-family: monospace; font-size: 0.2em	6px	2.6px	24px
+font-family: monospace; line-height: 150% > font-size: 0.2em	6px	2.6px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: 0.2em	6px	3.2px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	19.5px
+line-height: 150% > font-family: monospace; font-size: 0	0px	0px	24px
+font-family: monospace; line-height: 150% > font-size: 0	0px	0px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; font-size: 0	0px	0px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	19.5px
+line-height: 150% > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 150% > line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 150% > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+line-height: 150% > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 150% > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+line-height: 150% > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 150% > line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 150% > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+line-height: 150% > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 150% > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 150% > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; line-height: 150% > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 20px	13px	13px	20px
+line-height: 20px; font-family: monospace	13px	13px	20px
+line-height: 20px > font-family: monospace	13px	13px	20px
+font-family: monospace > font-family: Poppins > line-height: 20px	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins	16px	16px	20px
+font-family: Poppins > font-family: monospace; line-height: 20px > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 20px > 	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > 	13px	13px	20px
+line-height: 20px > font-family: monospace; font-size: 1em	13px	13px	20px
+font-family: monospace; line-height: 20px > font-size: 1em	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: 1em	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: 1em	13px	13px	20px
+line-height: 20px > font-family: monospace; font-size: 1.5em	19.5px	19.5px	20px
+font-family: monospace; line-height: 20px > font-size: 1.5em	19.5px	19.5px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: 1.5em	24px	24px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: 1.5em	19.5px	19.5px	20px
+line-height: 20px > font-family: monospace; font-size: 80%	10.4px	10.4px	20px
+font-family: monospace; line-height: 20px > font-size: 80%	10.4px	10.4px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: 80%	12.8px	12.8px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: 80%	10.4px	10.4px	20px
+line-height: 20px > font-family: monospace; font-size: smaller	10.8333px	10.8333px	20px
+font-family: monospace; line-height: 20px > font-size: smaller	10.8333px	10.8333px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: smaller	13.3333px	13.3333px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: smaller	10.8333px	10.8333px	20px
+line-height: 20px > font-family: monospace; font-size: larger	15.6px	15.6px	20px
+font-family: monospace; line-height: 20px > font-size: larger	15.6px	15.6px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: larger	19.2px	19.2px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: larger	15.6px	15.6px	20px
+line-height: 20px > font-family: monospace; font-size: inherit	13px	13px	20px
+font-family: monospace; line-height: 20px > font-size: inherit	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: inherit	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: inherit	13px	13px	20px
+line-height: 20px > font-family: monospace; font-size: initial	13px	13px	20px
+font-family: monospace; line-height: 20px > font-size: initial	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: initial	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: initial	13px	13px	20px
+line-height: 20px > font-family: monospace; font-size: unset	13px	13px	20px
+font-family: monospace; line-height: 20px > font-size: unset	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: unset	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: unset	13px	13px	20px
+line-height: 20px > font-family: monospace; font-size: 1rem	16px	16px	20px
+font-family: monospace; line-height: 20px > font-size: 1rem	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: 1rem	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: 1rem	16px	16px	20px
+line-height: 20px > font-family: monospace; font-size: 20px	20px	20px	20px
+font-family: monospace; line-height: 20px > font-size: 20px	20px	20px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: 20px	20px	20px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: 20px	20px	20px	20px
+line-height: 20px > font-family: monospace; font-size: calc(1em + 2px)	18px	18px	20px
+font-family: monospace; line-height: 20px > font-size: calc(1em + 2px)	15px	15px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: calc(1em + 2px)	15px	15px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: calc(1em + 2px)	15px	15px	20px
+line-height: 20px > font-family: monospace; font-size: calc(1.5em)	24px	24px	20px
+font-family: monospace; line-height: 20px > font-size: calc(1.5em)	19.5px	19.5px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: calc(1.5em)	19.5px	19.5px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: calc(1.5em)	19.5px	19.5px	20px
+line-height: 20px > font-family: monospace; font-size: calc(80%)	10.4px	10.4px	20px
+font-family: monospace; line-height: 20px > font-size: calc(80%)	10.4px	10.4px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: calc(80%)	12.8px	12.8px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: calc(80%)	10.4px	10.4px	20px
+line-height: 20px > font-family: monospace; font-size: calc(50% + 0.5em)	16px	16px	20px
+font-family: monospace; line-height: 20px > font-size: calc(50% + 0.5em)	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: calc(50% + 0.5em)	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: calc(50% + 0.5em)	13px	13px	20px
+line-height: 20px > font-family: monospace; font-size: 0.2em	6px	2.6px	20px
+font-family: monospace; line-height: 20px > font-size: 0.2em	6px	2.6px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: 0.2em	6px	3.2px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: 0.2em	6px	2.6px	20px
+line-height: 20px > font-family: monospace; font-size: 0	0px	0px	20px
+font-family: monospace; line-height: 20px > font-size: 0	0px	0px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; font-size: 0	0px	0px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > font-size: 0	0px	0px	20px
+line-height: 20px > font-family: monospace; line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 20px > line-height: 2	13px	13px	26px
+font-family: monospace; line-height: 20px > font-family: Poppins; line-height: 2	16px	16px	32px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > line-height: 2	13px	13px	26px
+line-height: 20px > font-family: monospace; line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 20px > line-height: 1.5em	13px	13px	19.5px
+font-family: monospace; line-height: 20px > font-family: Poppins; line-height: 1.5em	16px	16px	24px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > line-height: 1.5em	13px	13px	19.5px
+line-height: 20px > font-family: monospace; line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 20px > line-height: 150%	13px	13px	19.5px
+font-family: monospace; line-height: 20px > font-family: Poppins; line-height: 150%	16px	16px	24px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > line-height: 150%	13px	13px	19.5px
+line-height: 20px > font-family: monospace; line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 20px > line-height: 20px	13px	13px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins; line-height: 20px	16px	16px	20px
+font-family: monospace; line-height: 20px > font-family: Poppins > font-family: monospace > line-height: 20px	13px	13px	20px
+ > font: 20px monospace	20px	20px	normal
+ > font: 20px monospace > font-family: monospace	20px	20px	normal
+ > font: 20px monospace > font-family: Poppins	20px	20px	normal
+ > font: 20px monospace; font-family: monospace	20px	20px	normal
+font-family: monospace > font: 20px monospace	20px	20px	normal
+font-family: monospace > font: 20px monospace > font-family: monospace	20px	20px	normal
+font-family: monospace > font: 20px monospace > font-family: Poppins	20px	20px	normal
+font-family: monospace > font: 20px monospace; font-family: monospace	20px	20px	normal
+font-family: Poppins > font: 20px monospace	20px	20px	normal
+font-family: Poppins > font: 20px monospace > font-family: monospace	20px	20px	normal
+font-family: Poppins > font: 20px monospace > font-family: Poppins	20px	20px	normal
+font-family: Poppins > font: 20px monospace; font-family: monospace	20px	20px	normal
+font-size: 20px > font: 20px monospace	20px	20px	normal
+font-size: 20px > font: 20px monospace > font-family: monospace	20px	20px	normal
+font-size: 20px > font: 20px monospace > font-family: Poppins	20px	20px	normal
+font-size: 20px > font: 20px monospace; font-family: monospace	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font: 20px monospace	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font: 20px monospace > font-family: monospace	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font: 20px monospace > font-family: Poppins	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font: 20px monospace; font-family: monospace	20px	20px	normal
+ > font: 1em monospace	13px	13px	normal
+ > font: 1em monospace > font-family: monospace	13px	13px	normal
+ > font: 1em monospace > font-family: Poppins	16px	16px	normal
+ > font: 1em monospace; font-family: monospace	13px	13px	normal
+font-family: monospace > font: 1em monospace	13px	13px	normal
+font-family: monospace > font: 1em monospace > font-family: monospace	13px	13px	normal
+font-family: monospace > font: 1em monospace > font-family: Poppins	16px	16px	normal
+font-family: monospace > font: 1em monospace; font-family: monospace	13px	13px	normal
+font-family: Poppins > font: 1em monospace	13px	13px	normal
+font-family: Poppins > font: 1em monospace > font-family: monospace	13px	13px	normal
+font-family: Poppins > font: 1em monospace > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font: 1em monospace; font-family: monospace	13px	13px	normal
+font-size: 20px > font: 1em monospace	20px	20px	normal
+font-size: 20px > font: 1em monospace > font-family: monospace	20px	20px	normal
+font-size: 20px > font: 1em monospace > font-family: Poppins	20px	20px	normal
+font-size: 20px > font: 1em monospace; font-family: monospace	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font: 1em monospace	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font: 1em monospace > font-family: monospace	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font: 1em monospace > font-family: Poppins	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font: 1em monospace; font-family: monospace	19.5px	19.5px	normal
+ > font: 1.5em/2 monospace	19.5px	19.5px	39px
+ > font: 1.5em/2 monospace > font-family: monospace	19.5px	19.5px	39px
+ > font: 1.5em/2 monospace > font-family: Poppins	24px	24px	48px
+ > font: 1.5em/2 monospace; font-family: monospace	19.5px	19.5px	39px
+font-family: monospace > font: 1.5em/2 monospace	19.5px	19.5px	39px
+font-family: monospace > font: 1.5em/2 monospace > font-family: monospace	19.5px	19.5px	39px
+font-family: monospace > font: 1.5em/2 monospace > font-family: Poppins	24px	24px	48px
+font-family: monospace > font: 1.5em/2 monospace; font-family: monospace	19.5px	19.5px	39px
+font-family: Poppins > font: 1.5em/2 monospace	19.5px	19.5px	39px
+font-family: Poppins > font: 1.5em/2 monospace > font-family: monospace	19.5px	19.5px	39px
+font-family: Poppins > font: 1.5em/2 monospace > font-family: Poppins	24px	24px	48px
+font-family: Poppins > font: 1.5em/2 monospace; font-family: monospace	19.5px	19.5px	39px
+font-size: 20px > font: 1.5em/2 monospace	30px	30px	60px
+font-size: 20px > font: 1.5em/2 monospace > font-family: monospace	30px	30px	60px
+font-size: 20px > font: 1.5em/2 monospace > font-family: Poppins	30px	30px	60px
+font-size: 20px > font: 1.5em/2 monospace; font-family: monospace	30px	30px	60px
+font-family: monospace; font-size: 1.5em > font: 1.5em/2 monospace	29.25px	29.25px	58.5px
+font-family: monospace; font-size: 1.5em > font: 1.5em/2 monospace > font-family: monospace	29.25px	29.25px	58.5px
+font-family: monospace; font-size: 1.5em > font: 1.5em/2 monospace > font-family: Poppins	36px	36px	72px
+font-family: monospace; font-size: 1.5em > font: 1.5em/2 monospace; font-family: monospace	29.25px	29.25px	58.5px
+ > font: 80%/1.5em monospace	10.4px	10.4px	15.6px
+ > font: 80%/1.5em monospace > font-family: monospace	10.4px	10.4px	15.6px
+ > font: 80%/1.5em monospace > font-family: Poppins	12.8px	12.8px	15.6px
+ > font: 80%/1.5em monospace; font-family: monospace	10.4px	10.4px	15.6px
+font-family: monospace > font: 80%/1.5em monospace	10.4px	10.4px	15.6px
+font-family: monospace > font: 80%/1.5em monospace > font-family: monospace	10.4px	10.4px	15.6px
+font-family: monospace > font: 80%/1.5em monospace > font-family: Poppins	12.8px	12.8px	15.6px
+font-family: monospace > font: 80%/1.5em monospace; font-family: monospace	10.4px	10.4px	15.6px
+font-family: Poppins > font: 80%/1.5em monospace	10.4px	10.4px	15.6px
+font-family: Poppins > font: 80%/1.5em monospace > font-family: monospace	10.4px	10.4px	15.6px
+font-family: Poppins > font: 80%/1.5em monospace > font-family: Poppins	12.8px	12.8px	15.6px
+font-family: Poppins > font: 80%/1.5em monospace; font-family: monospace	10.4px	10.4px	15.6px
+font-size: 20px > font: 80%/1.5em monospace	16px	16px	24px
+font-size: 20px > font: 80%/1.5em monospace > font-family: monospace	16px	16px	24px
+font-size: 20px > font: 80%/1.5em monospace > font-family: Poppins	16px	16px	24px
+font-size: 20px > font: 80%/1.5em monospace; font-family: monospace	16px	16px	24px
+font-family: monospace; font-size: 1.5em > font: 80%/1.5em monospace	15.6px	15.6px	23.4px
+font-family: monospace; font-size: 1.5em > font: 80%/1.5em monospace > font-family: monospace	15.6px	15.6px	23.4px
+font-family: monospace; font-size: 1.5em > font: 80%/1.5em monospace > font-family: Poppins	19.2px	19.2px	23.4px
+font-family: monospace; font-size: 1.5em > font: 80%/1.5em monospace; font-family: monospace	15.6px	15.6px	23.4px
+ > font: 1em Poppins	16px	16px	normal
+ > font: 1em Poppins > font-family: monospace	13px	13px	normal
+ > font: 1em Poppins > font-family: Poppins	16px	16px	normal
+ > font: 1em Poppins; font-family: monospace	13px	13px	normal
+font-family: monospace > font: 1em Poppins	16px	16px	normal
+font-family: monospace > font: 1em Poppins > font-family: monospace	13px	13px	normal
+font-family: monospace > font: 1em Poppins > font-family: Poppins	16px	16px	normal
+font-family: monospace > font: 1em Poppins; font-family: monospace	13px	13px	normal
+font-family: Poppins > font: 1em Poppins	16px	16px	normal
+font-family: Poppins > font: 1em Poppins > font-family: monospace	13px	13px	normal
+font-family: Poppins > font: 1em Poppins > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font: 1em Poppins; font-family: monospace	13px	13px	normal
+font-size: 20px > font: 1em Poppins	20px	20px	normal
+font-size: 20px > font: 1em Poppins > font-family: monospace	20px	20px	normal
+font-size: 20px > font: 1em Poppins > font-family: Poppins	20px	20px	normal
+font-size: 20px > font: 1em Poppins; font-family: monospace	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font: 1em Poppins	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font: 1em Poppins > font-family: monospace	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font: 1em Poppins > font-family: Poppins	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font: 1em Poppins; font-family: monospace	19.5px	19.5px	normal
+ > font: 1em/1.5em Poppins	16px	16px	24px
+ > font: 1em/1.5em Poppins > font-family: monospace	13px	13px	24px
+ > font: 1em/1.5em Poppins > font-family: Poppins	16px	16px	24px
+ > font: 1em/1.5em Poppins; font-family: monospace	13px	13px	19.5px
+font-family: monospace > font: 1em/1.5em Poppins	16px	16px	24px
+font-family: monospace > font: 1em/1.5em Poppins > font-family: monospace	13px	13px	24px
+font-family: monospace > font: 1em/1.5em Poppins > font-family: Poppins	16px	16px	24px
+font-family: monospace > font: 1em/1.5em Poppins; font-family: monospace	13px	13px	19.5px
+font-family: Poppins > font: 1em/1.5em Poppins	16px	16px	24px
+font-family: Poppins > font: 1em/1.5em Poppins > font-family: monospace	13px	13px	24px
+font-family: Poppins > font: 1em/1.5em Poppins > font-family: Poppins	16px	16px	24px
+font-family: Poppins > font: 1em/1.5em Poppins; font-family: monospace	13px	13px	19.5px
+font-size: 20px > font: 1em/1.5em Poppins	20px	20px	30px
+font-size: 20px > font: 1em/1.5em Poppins > font-family: monospace	20px	20px	30px
+font-size: 20px > font: 1em/1.5em Poppins > font-family: Poppins	20px	20px	30px
+font-size: 20px > font: 1em/1.5em Poppins; font-family: monospace	20px	20px	30px
+font-family: monospace; font-size: 1.5em > font: 1em/1.5em Poppins	24px	24px	36px
+font-family: monospace; font-size: 1.5em > font: 1em/1.5em Poppins > font-family: monospace	19.5px	19.5px	36px
+font-family: monospace; font-size: 1.5em > font: 1em/1.5em Poppins > font-family: Poppins	24px	24px	36px
+font-family: monospace; font-size: 1.5em > font: 1em/1.5em Poppins; font-family: monospace	19.5px	19.5px	29.25px
+ > font: inherit	16px	16px	normal
+ > font: inherit > font-family: monospace	13px	13px	normal
+ > font: inherit > font-family: Poppins	16px	16px	normal
+ > font: inherit; font-family: monospace	13px	13px	normal
+font-family: monospace > font: inherit	13px	13px	normal
+font-family: monospace > font: inherit > font-family: monospace	13px	13px	normal
+font-family: monospace > font: inherit > font-family: Poppins	16px	16px	normal
+font-family: monospace > font: inherit; font-family: monospace	13px	13px	normal
+font-family: Poppins > font: inherit	16px	16px	normal
+font-family: Poppins > font: inherit > font-family: monospace	13px	13px	normal
+font-family: Poppins > font: inherit > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font: inherit; font-family: monospace	13px	13px	normal
+font-size: 20px > font: inherit	20px	20px	normal
+font-size: 20px > font: inherit > font-family: monospace	20px	20px	normal
+font-size: 20px > font: inherit > font-family: Poppins	20px	20px	normal
+font-size: 20px > font: inherit; font-family: monospace	20px	20px	normal
+font-family: monospace; font-size: 1.5em > font: inherit	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font: inherit > font-family: monospace	19.5px	19.5px	normal
+font-family: monospace; font-size: 1.5em > font: inherit > font-family: Poppins	24px	24px	normal
+font-family: monospace; font-size: 1.5em > font: inherit; font-family: monospace	19.5px	19.5px	normal
+ > font: initial	16px	16px	normal
+ > font: initial > font-family: monospace	13px	13px	normal
+ > font: initial > font-family: Poppins	16px	16px	normal
+ > font: initial; font-family: monospace	13px	13px	normal
+font-family: monospace > font: initial	16px	16px	normal
+font-family: monospace > font: initial > font-family: monospace	13px	13px	normal
+font-family: monospace > font: initial > font-family: Poppins	16px	16px	normal
+font-family: monospace > font: initial; font-family: monospace	13px	13px	normal
+font-family: Poppins > font: initial	16px	16px	normal
+font-family: Poppins > font: initial > font-family: monospace	13px	13px	normal
+font-family: Poppins > font: initial > font-family: Poppins	16px	16px	normal
+font-family: Poppins > font: initial; font-family: monospace	13px	13px	normal
+font-size: 20px > font: initial	16px	16px	normal
+font-size: 20px > font: initial > font-family: monospace	13px	13px	normal
+font-size: 20px > font: initial > font-family: Poppins	16px	16px	normal
+font-size: 20px > font: initial; font-family: monospace	13px	13px	normal
+font-family: monospace; font-size: 1.5em > font: initial	16px	16px	normal
+font-family: monospace; font-size: 1.5em > font: initial > font-family: monospace	13px	13px	normal
+font-family: monospace; font-size: 1.5em > font: initial > font-family: Poppins	16px	16px	normal
+font-family: monospace; font-size: 1.5em > font: initial; font-family: monospace	13px	13px	normal

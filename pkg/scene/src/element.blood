@@ -92,9 +92,6 @@ priv fn instead_of(tag: str) -> str {
     }
 }
 
-/// Whether the size of a text is another one because of its font.
-/// In quotes it counts too, because we have not recorded whether a browser tells the two apart here.
-priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && (s.families[0].lower() == "monospace" || s.families[0].lower() == "\"monospace\"") }
 
 /// The style of an element at `place`, given that of its parent.
 priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes: bool, mut found: Findings) -> Style {
@@ -117,8 +114,6 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
     }
     report_doubts(m.elements[place], m, n.source, mut found)
     s.is_button = n.text == "button"
-    // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
-    if is_plain_mono(s.text) && !is_plain_mono(parent.text) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.
     if n.text == "br" {
         s.position = .Static

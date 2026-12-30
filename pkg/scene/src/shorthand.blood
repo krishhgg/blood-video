@@ -77,7 +77,7 @@ priv fn read_flow(mut v: Values, mut s: Style) -> () fails { BadValue } {
 /// The parts of `font` that we have. The others, such as `font-stretch`, can only have their initial value.
 priv const FONT: [str; 6] = ["font-size", "font-family", "font-weight", "font-style", "font-kerning", "line-height"]
 
-/// CSS Fonts 4, section 2.7. It is read twice. The size counts only with `first`, and the others the second time, when
+/// CSS Fonts 4, section 2.7. It is read twice. The size and the families count only with `first`, and the others the second time, when
 /// the size that wins is known, because `em` in the line height means that one. Not read: `oblique`, `small-caps`, `condensed` and the like, sizes as
 /// words, and the fonts of the system, such as `caption`.
 fn read_font(mut c: Cascade, mut v: Values, first: bool) -> () fails { BadValue } {
@@ -101,17 +101,18 @@ fn read_font(mut c: Cascade, mut v: Values, first: bool) -> () fails { BadValue 
         if weight.is_some() { fail BadValue {} }
         weight = .Some(read_any_weight(mut v, c.weight)?)
     }
-    let (size, has_size) = (c.style.text.size, c.style.text.has_size)
+    let (size, has_size, is_initial) = (c.style.text.size, c.style.text.has_size, c.style.text.is_initial_size)
     read_font_size(mut v, mut c)?
     if !first {
         c.style.text.size = size
         c.style.text.has_size = has_size
+        c.style.text.is_initial_size = is_initial
     }
     let line = if v.take(.Slash) { read_line_height(mut v, c.style.text.size, c.style.text.letter_size())? } else { LineHeight.Normal }
     let families = read_families(mut v)?
     c.style.text.weight = weight ?? 400
     c.style.text.italic = italic
     c.style.text.line_height = line
-    c.style.text.families = move families
+    if first { c.style.text.families = move families }
     c.style.text.kerning = .None
 }

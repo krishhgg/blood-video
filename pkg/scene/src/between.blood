@@ -11,6 +11,11 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
     match name {
         // What `em` means in all other values would change too.
         "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
+        // A size of its own for `monospace`, see `fit_mono`, would change what `em` means too.
+        "font-family" => {
+            if !to.text.has_size && (is_plain_mono(a.text) != is_plain_mono(to.text) || is_plain_mono(b.text) != is_plain_mono(to.text)) { fail BadValue {} }
+            to.text.families = (if p < 0.5 { a } else { b }).text.families.clone()
+        },
         "display" => if a.display != b.display || a.display != to.display || a.is_list_item != to.is_list_item { fail BadValue {} },
         "background-image" => {
             if a.gradient != b.gradient { fail BadValue {} }
