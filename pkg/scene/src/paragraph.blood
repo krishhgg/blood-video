@@ -35,6 +35,9 @@ priv struct Look {
     is_framed: bool = false
     /// Whether it has `position: relative`. The box around the lines does not count.
     is_moved: bool = false
+    /// Whether it starts with a space without effect and is not at the start of the text. For Chromium, that can
+    /// still be on the line before.
+    starts_blank: bool = false
     /// Place in the list of faces of the first file that is for the space. It gives the element its
     /// height.
     face: u64 = 0
@@ -148,6 +151,7 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
     p.after = after_elements(p.parts)
+    find_blank_starts(mut p)
     check_images(p, mut b)
     check_frames(p, mut b.found)
     b.boxes[at].paragraph = move p
@@ -169,6 +173,21 @@ priv fn after_elements(parts: Vec<Part>) -> Vec<u64> {
     }
     for start in open { out[start] = parts.len() }
     out
+}
+
+/// Finds the elements that start with a space without effect.
+priv fn find_blank_starts(mut p: Paragraph) {
+    // The open elements with nothing in them so far.
+    let fresh: Vec<u64> = []
+    for part in p.parts.clone() {
+        match part {
+            .Open { look, .. } => fresh.push(look),
+            .Blank { at } => for look in std.mem.take(mut fresh) { p.looks[look].starts_blank = at > 0 },
+            .Text { .. } | .Image { .. } => fresh = [],
+            .Close { .. } => { let _ = fresh.pop() ?? 0 },
+            .Box { .. } => {},
+        }
+    }
 }
 
 /// Reports what is not supported for an image in a line and depends on the text around it.

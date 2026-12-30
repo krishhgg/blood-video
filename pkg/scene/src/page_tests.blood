@@ -491,6 +491,21 @@ test "the work of a line grows evenly with the sides of its elements" {
     }
 }
 
+test "the work of a line grows evenly with inline blocks" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let block = "<div style=\"display: inline-block; padding: 1px\">b</div>"
+        for one in ["$block", "a $block", "<span>$block</span>", "<span style=\"position: relative\">a$ONE_BOX</span> "] {
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        // All in one element with as many parts.
+        for one in ["$block<br />", "a $block", "<div style=\"display: inline-block; position: relative\">b$ONE_BOX</div><br />"] {
+            assert_grows_evenly_in(fonts, "width: 90px", "<span style=\"position: relative\">", one, "</span>")?
+        }
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]

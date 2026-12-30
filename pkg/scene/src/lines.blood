@@ -75,14 +75,17 @@ pub fn Lines.pieces_of(l: Lines, node: u64) -> Vec<u64> {
 }
 
 /// Where the parts of an inline element are in `fragments`, in rising order. Empty if it has none.
-pub fn Lines.fragments_of(l: Lines, look: u64) -> Vec<u64> {
+pub fn Lines.fragments_of(l: Lines, look: u64) -> Vec<u64> { l.first_fragments(look, l.by_look.len()) }
+
+/// Not more than `most` of them.
+fn Lines.first_fragments(l: Lines, look: u64, most: u64) -> Vec<u64> {
     let (first, end) = (0u64, l.by_look.len())
     while first < end {
         let middle = (first + end) / 2
         if l.fragments[l.by_look[middle]].look < look { first = middle + 1 } else { end = middle }
     }
     let out: Vec<u64> = []
-    while first < l.by_look.len() && l.fragments[l.by_look[first]].look == look {
+    while out.len() < most && first < l.by_look.len() && l.fragments[l.by_look[first]].look == look {
         out.push(l.by_look[first])
         first += 1
     }
