@@ -44,14 +44,15 @@ priv fn set_height_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, wi
     grown
 }
 
-/// The width of the border box of `height`, in the same way. `base` is the width that percentages refer to, if it is known.
-priv fn width_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: i64, base: Option<i64>, base_height: Option<i64>, mut l: Layout) -> i64 fails { TooComplex } {
+/// The width of the border box of `height`, in the same way. `base` is the width that percentages refer to, if it is known,
+/// and `known` the height of the content box that the contents can count from.
+priv fn width_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: i64, known: Option<i64>, base: Option<i64>, base_height: Option<i64>, mut l: Layout) -> i64 fails { TooComplex } {
     let s = boxes[at].style
     let padding = paddings(s, base ?? 0)
     let (across, down) = (borders(s).across() + padding.across(), borders(s).down() + padding.down())
     let (w, h) = s.ratio ?? (1.0, 1.0)
     let width = by_ratio(height, h, w, s.border_box, down, across)
-    if s.min_width == .Auto && !s.clips { width = std.num.max(width, widths_of(boxes, faces, at, .Some(height - down), mut l)?.0 + across) }
+    if s.min_width == .Auto && !s.clips { width = std.num.max(width, widths_of(boxes, faces, at, known, mut l)?.0 + across) }
     fit_width(s, width, base, across)
 }
 
@@ -82,9 +83,11 @@ priv fn by_other_limits(s: Style, width: i64, base_height: Option<i64>, across: 
 priv fn refuse_growth(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
     let s = boxes[at].style
     let has_gap = boxes[at].content == .Flex && s.row_gap.is_share()
-    if !s.height.is_share() && !has_gap && !has_shares(boxes, at) { return }
+    // How the lines of a column break then is not known either.
+    let has_lines = boxes[at].content == .Flex && s.direction.column && s.wrap != .NoWrap
+    if !s.height.is_share() && !has_gap && !has_lines && !has_shares(boxes, at) { return }
     if l.found.list.any({ d => d.feature == "aspect-ratio" && d.source == boxes[at].source }) { return }
-    l.found.error("BV5001", "aspect-ratio", "the contents are higher than the ratio allows, and how high the box is then depends on a share of a height", boxes[at].source, "Give the box `min-height: 0`, or use lengths without %.")
+    l.found.error("BV5001", "aspect-ratio", "the contents are higher than the ratio allows, and how they are placed then depends on a share of a height or on `flex-wrap`", boxes[at].source, "Give the box `min-height: 0`, use lengths without %, or remove `flex-wrap`.")
 }
 
 /// Whether something in the flow of a box counts from its height, itself or through boxes without a height of their own.

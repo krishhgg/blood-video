@@ -5,6 +5,7 @@ inline-size	order among plain boxes	same
 inline-size	contents beyond the box are seen	same
 inline-size	fixed children	same
 inline-size	absolute children	same
+inline-size	offsetParent of a child	same
 inline-size	baseline of a block in a line	same
 inline-size	baseline of a flex box in a line	same
 inline-size	baseline of an item in a row	same
@@ -18,6 +19,7 @@ size	order among plain boxes	same
 size	contents beyond the box are seen	same
 size	fixed children	same
 size	absolute children	same
+size	offsetParent of a child	same
 size	baseline of a block in a line	same
 size	baseline of a flex box in a line	same
 size	baseline of an item in a row	same

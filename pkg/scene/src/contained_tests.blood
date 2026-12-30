@@ -3,7 +3,7 @@ namespace bvideo.scene
 test "layouts with container-type are as in Chromium" {
     provide { std.sys.Host } {
         let (refused, inexact) = compare("containers.txt")?
-        assert "$refused refused, $inexact not exact" == "85 refused, 4 not exact"
+        assert "$refused refused, $inexact not exact" == "86 refused, 4 not exact"
     }
 }
 
@@ -37,4 +37,114 @@ test "a container in a keyframe or around the video is refused" {
     assert codes_with("@keyframes a { from { container-type: size } to { container-type: size } }")? == "BV2006"
     assert codes_with("@keyframes a { from { opacity: 0 } } body { container-type: inline-size }")? == "BV2013"
     assert codes_with("@keyframes a { from { opacity: 0 } } body { container-type: normal; container-name: page }")? == ""
+}
+
+test "layouts with the units of containers are as in Chromium" {
+    provide { std.sys.Host } {
+        let (refused, inexact) = compare("shares.txt")?
+        assert "$refused refused, $inexact not exact" == "145 refused, 3 not exact"
+    }
+}
+
+/// The style of the last element, one box in the other. What is in them can use the size of those before.
+priv fn innermost(styles: Vec<str>, sheet: str = "", time: Option<f64> = .None) -> (Style, str) fails { BadScene } {
+    let t = Tree.new()
+    for i in 0..styles.len() { t.apply(div(i.to_u32(), i.to_u32() + 1, styles[i]))? }
+    let sheets = Sheets.read([("1.css", sheet.clone())], false, 640, 360)
+    // An animation starts with the first frame that has it.
+    let before: Option<Styled> = if time.is_some() { .Some(lay_out(t, [], [], 640, 360, sheets, true, .Some(0.0)).styled(t)) } else { .None }
+    let laid = lay_out(t, [], [], 640, 360, sheets, true, time, before)
+    let codes = std.text.join([d.code.clone() for d in laid.found.list], " ")
+    (laid.boxes[laid.boxes.len() - 1].style.clone(), codes)
+}
+
+priv fn units_in(size: Size) -> str { if size is .Set(.Px(p)) { "${(p * 64.0).to_i64()}" } else { "?" } }
+
+/// What each of the six units makes of 100 in these boxes, in 1/64 px.
+priv fn shares_in(outer: Vec<str>) -> str fails { BadScene } {
+    let list = outer.clone()
+    list.push("width: 100cqw; height: 100cqh; top: 100cqi; left: 100cqb; min-width: 100cqmin; min-height: 100cqmax")
+    let (s, codes) = innermost(list)?
+    let all: Vec<str> = [units_in(s.width), units_in(s.height), units_in(s.inset.a), units_in(s.inset.d), units_in(s.min_width), units_in(s.min_height)]
+    "${std.text.join(all, " ")}$codes"
+}
+
+test "the units of containers count from the nearest one in each direction" {
+    // As recorded: without a container it is the view, and a container is not its own.
+    assert shares_in([])? == "40960 23040 40960 23040 23040 40960"
+    let whole = "container-type: size; width: 200px; height: 100px"
+    assert shares_in([whole.clone()])? == "12800 6400 12800 6400 6400 12800"
+    assert shares_in(["container-type: inline-size; width: 200px; height: 100px"])? == "12800 23040 12800 23040 12800 23040"
+    assert shares_in([whole.clone(), "container-type: inline-size; width: 50px; height: 20px"])? == "3200 6400 3200 6400 3200 6400"
+    // The content box, on whole 1/64 px.
+    assert shares_in(["$whole; padding: 7px; border: 3px solid; box-sizing: border-box"])? == "11520 5120 11520 5120 5120 11520"
+    assert shares_in(["container-type: size; width: 33.337px; height: 0"])? == "2133 0 2133 0 0 2133"
+    let half = "container-type: inline-size; width: 50cqw"
+    assert shares_in(["container-type: inline-size; width: 200px", half.clone(), half])? == "3200 23040 3200 23040 3200 23040"
+}
+
+test "containers whose sizes count from each other in too many levels are refused" {
+    let half = "container-type: inline-size; width: 90cqw"
+    assert innermost([half.clone() for _ in 0..7])?.1 == ""
+    assert innermost([half.clone() for _ in 0..12])?.1 == "BV5001"
+}
+
+test "the size of a container that gets it late is refused" {
+    let column = "display: flex; flex-direction: column; flex-wrap: wrap; width: 200px"
+    let holder = "container-type: inline-size; width: 100px"
+    assert innermost([column.clone(), holder.clone(), "width: 50cqw"])?.1 == "BV5001"
+    assert innermost([column.clone(), "width: 100px", holder.clone(), "font-size: 1cqw"])?.1 == "BV5001"
+    // An item with a ratio that is as wide as its contents ask for, and a container in one.
+    let middle = "display: flex; flex-direction: column; align-items: center; width: 200px"
+    assert innermost([middle.clone(), "container-type: inline-size; aspect-ratio: 2", "padding: 5cqw"])?.1 == "BV5001"
+    assert innermost([middle.clone(), "aspect-ratio: 2; min-width: 9px", "container-type: inline-size", "padding: 5cqw"])?.1 == "BV5001"
+    assert innermost([middle.clone(), "container-type: inline-size; aspect-ratio: 2; width: 50px", "padding: 5cqw"])?.1 == ""
+    assert innermost([middle.replace("center", "stretch"), "container-type: inline-size; aspect-ratio: 2", "padding: 5cqw"])?.1 == ""
+    // A row that stretches one with only a `min-height`.
+    let row = "display: flex; width: 200px"
+    let low = "container-type: size; width: 90px; min-height: 30px"
+    assert innermost([row.clone(), low.clone(), "height: 50cqh"])?.1 == "BV5001"
+    assert innermost(["$row; align-items: center", low.clone(), "height: 50cqh"])?.1 == ""
+    assert innermost([row, "$low; height: 40px", "height: 50cqh"])?.1 == ""
+    // And in a column, where it is the size that the column gives.
+    let stack = "display: flex; flex-direction: column; width: 200px"
+    assert innermost([stack.clone(), "$low; flex-basis: 30%", "height: 50cqh"])?.1 == "BV5001"
+    assert innermost([stack, "$low; height: 40px", "height: 50cqh"])?.1 == ""
+    // Nobody asks, or for the size of what is around the column.
+    assert innermost([column.clone(), holder.clone(), "width: 50px"])?.1 == ""
+    assert innermost([holder.clone(), column, "width: 50cqw"])?.1 == ""
+    assert innermost(["display: flex; flex-direction: column; width: 200px", holder, "width: 50cqw"])?.1 == ""
+}
+
+test "a column with several lines and a height from elsewhere is refused in a column" {
+    let around = "display: flex; flex-direction: column; width: 200px"
+    let lines = "display: flex; flex-direction: column; flex-wrap: wrap; width: 90px"
+    for more in ["aspect-ratio: 2", "container-type: size"] {
+        assert "$more ${innermost([around.clone(), "$lines; $more"])?.1}" == "$more BV5001"
+        assert "$more ${innermost(["width: 200px", "$lines; $more"])?.1}" == "$more "
+        assert "$more ${innermost([around.clone(), "width: 90px", "$lines; $more"])?.1}" == "$more "
+    }
+    assert innermost([around, lines])?.1 == ""
+}
+
+test "the units of containers work in text, transforms and keyframes" {
+    let whole = "container-type: size; width: 200px; height: 100px"
+    assert innermost([whole.clone(), "font-size: 10cqw; width: 2em"])?.0.width == .Set(.Px(40.0))
+    assert innermost([whole.clone(), "width: calc(100cqw - 10CQH)"])?.0.width == .Set(.Px(190.0))
+    assert innermost([whole.clone(), "transform: translateX(-50%) translateY(100cqmax)"])? == innermost([whole.clone(), "transform: translateX(-50%) translateY(200px)"])?
+    let grow = "@keyframes a { from { width: 0px } to { width: 100cqw } }"
+    let half_way = innermost([whole, "animation: a 1s linear"], grow, .Some(500.0))?
+    assert half_way.1 == "" && half_way.0.width == .Set(.Px(100.0))
+}
+
+test "a frame that is not drawn has the same styles with the units of containers" {
+    let t = Tree.new()
+    t.apply(div(0, 1, "container-type: size; width: 200px; height: 100px"))?
+    t.apply(div(1, 2, "width: 50cqw"))?
+    let sheets = Sheets.read([], false, 640, 360)
+    let kept = style_only(t, [], [], 640, 360, sheets, 0.0)
+    let drawn = lay_out(t, [], [], 640, 360, sheets, true, .Some(0.0)).styled(t)
+    for key in drawn.order {
+        assert kept.elements.lookup(key).map({ move k => k.style.clone() }) == drawn.elements.lookup(key).map({ move k => k.style.clone() })
+    }
 }

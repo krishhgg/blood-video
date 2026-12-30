@@ -22,6 +22,8 @@ priv struct Item {
     cross_at: i64
     align: Align
     is_stretched: bool
+    /// It is stretched, but only to the height that it had anyway.
+    is_kept: bool = false
     /// In a column, the width that its contents were measured with.
     first: Option<i64> = .None
     /// The basis is a length, and then percentages can refer to the size.
@@ -124,6 +126,15 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
 
 priv fn swapped<T: Copy>(pair: (T, T), swaps: bool) -> (T, T) { if swaps { (pair.1, pair.0) } else { pair } }
 
+/// An item in a column that is itself a column with several lines, and whose height comes from elsewhere than from its
+/// contents. How its lines break while its height is not decided yet is not known. The recordings had other boxes here.
+priv fn refuse_known_height(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
+    let s = boxes[at].style
+    if boxes[at].content != .Flex || !s.direction.column || s.wrap == .NoWrap || !(s.ratio.is_some() || s.contained == .Size) { return }
+    if l.found.list.any({ d => d.feature == "flex-wrap" && d.source == boxes[at].source }) { return }
+    l.found.error("BV5001", "flex-wrap", "it is not supported on a column with an `aspect-ratio` or with `container-type: size` that is itself in a column", boxes[at].source, "Remove `flex-wrap`, or put an element around it that is no flex box.")
+}
+
 priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> Item fails { TooComplex } {
     let column = boxes[parent].style.direction.column
     let s = boxes[at].style
@@ -157,6 +168,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
         baseline: .None
     }
 
+    if column { refuse_known_height(boxes, at, mut l) }
     let limit_size = if column { s.min_height } else { s.min_width }
     let is_loose = limit_size == .Auto && !s.clips
     let narrow = 0i64
@@ -204,7 +216,14 @@ priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item:
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
     if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_free_width(s, free, .Some(inside.width), base_height(inside), frame, borders(s).down() + paddings(s, inside.width).down())) }
     if boxes[item.at].content is .Image { .. } { return .None }
-    .Some(fit_free_width(s, shrink_to_fit(child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), base_height(inside), frame, borders(s).down() + paddings(s, inside.width).down()))
+    let down = borders(s).down() + paddings(s, inside.width).down()
+    let is_unset = outer(s.height, base_height(inside), s.border_box, down).is_none()
+    let widths = if s.ratio.is_some() && height is .Some(h) && is_unset {
+        // Recorded: the contents only know the height if `height` sets it, not if it comes from `flex-basis`.
+        let width = width_by_ratio(boxes, faces, item.at, h + down, .None, .Some(inside.width), base_height(inside), mut l)?
+        (width, width)
+    } else { child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)? }
+    .Some(fit_free_width(s, shrink_to_fit(widths, free), .Some(inside.width), base_height(inside), frame, down))
 }
 
 priv fn split(items: Vec<Item>, room: Option<i64>, gap: i64) -> Vec<Line> {
@@ -396,11 +415,14 @@ priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u6
     if item.align == .Stretch && !is_auto && (if column { s.width } else { s.height }) == .Auto {
         item.is_stretched = true
         let size = line.cross - item.cross_margin.0 - item.cross_margin.1
+        let own = item.cross
         item.cross = if column {
             fit_width(s, size, .Some(inside.width), border.across() + padding.across())
         } else {
             fit_height(s, size, base_height(inside), border.down() + padding.down())
         }
+        // Recorded: only in a row without `flex-wrap` that has a height, the item knows its own height from the start.
+        item.is_kept = !column && item.cross == own && (parent.wrap != .NoWrap || base_height(inside).is_none())
     }
     if column && line.cross > inside.width && !item.is_stretched {
         // In a line that is wider than the container, the item has more space than it was given.
@@ -421,7 +443,8 @@ priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u6
     item.cross_at = line.at + item.cross_margin.0 + shift
 }
 
-/// The space of an item when all sizes are final. Recorded: with a ratio, shares in a column's item count from its height.
+/// The space of an item when all sizes are final. Recorded: with a ratio, shares in a column's item count from its height,
+/// and an item of a row that keeps its height is not laid out again. Then its contents count from the height by the ratio.
 priv fn item_space(item: Item, s: Style, inside: Inside, has_ratio: bool) -> Space {
     let base_height = base_height(inside)
     if s.direction.column {
@@ -429,7 +452,7 @@ priv fn item_space(item: Item, s: Style, inside: Inside, has_ratio: bool) -> Spa
         let is_same = !is_definite && item.first == .Some(item.cross) && item.main == item.base
         return Space { width: .Some(item.cross), height: .Some(item.main), is_definite, is_same, base: inside.width, base_height }
     }
-    Space { width: .Some(item.main), height: if item.is_stretched { .Some(item.cross) } else { .None }, base: inside.width, base_height }
+    Space { width: .Some(item.main), height: if item.is_stretched && !(item.is_kept && has_ratio) { .Some(item.cross) } else { .None }, base: inside.width, base_height }
 }
 
 /// Whether there is an image anywhere in a box whose height, or a limit for it, is in %.
