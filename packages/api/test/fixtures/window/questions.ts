@@ -218,3 +218,19 @@ export const LISTS: [code: string, answer: unknown][] = [
   ["['NodeList', 'DOMTokenList'].map((name) => ['keys', 'values', 'entries', 'forEach'].every((method) => window[name].prototype[method] === Array.prototype[method]))", [true, true]],
   ["[() => new NodeList(), () => new DOMTokenList()].map((make) => { try { make(); } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
 ];
+
+/** A cue for subtitles, which hls.js makes while it loads: https://w3c.github.io/webvtt/#the-vttcue-interface and https://html.spec.whatwg.org/multipage/media.html#texttrackcue */
+export const CUES: [code: string, answer: unknown][] = [
+  ["(() => { const c = new VTTCue(0, 0, ''); return [c.startTime, c.endTime, c.text, c.id, c.pauseOnExit, c.track, c.region, c.vertical, c.snapToLines, c.line, c.lineAlign, c.position, c.positionAlign, c.size, c.align, c.onenter, c.onexit]; })()", [0, 0, "", "", false, null, null, "", true, "auto", "start", "auto", "auto", 100, "center", null, null]],
+  ["(() => { const c = new VTTCue('1.5', Infinity, 7); return [c.startTime, c.endTime === Infinity, c.text, Object.prototype.toString.call(c), c instanceof VTTCue, c instanceof TextTrackCue, c instanceof EventTarget]; })()", [1.5, true, "7", "[object VTTCue]", true, true, true]],
+  ["[[], [0, 1], [NaN, 1, ''], [Infinity, 1, ''], [0, NaN, ''], [0, -Infinity, '']].map((given) => { try { new VTTCue(...given); return 'made'; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError", "TypeError", "TypeError"]],
+  ["[() => VTTCue(0, 0, ''), () => new TextTrackCue()].map((run) => { try { run(); return 'made'; } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
+  ["(() => { const c = new VTTCue(1, 2, 'a'); c.startTime = 3; c.endTime = '4'; c.text = null; c.id = 5; c.pauseOnExit = 1; c.vertical = 'rl'; c.line = 2; c.position = 30; c.size = 40; c.align = 'left'; c.lineAlign = 'end'; c.positionAlign = 'line-left'; c.snapToLines = 0; return [c.startTime, c.endTime, c.text, c.id, c.pauseOnExit, c.vertical, c.line, c.position, c.size, c.align, c.lineAlign, c.positionAlign, c.snapToLines]; })()", [3, 4, "null", "5", true, "rl", 2, 30, 40, "left", "end", "line-left", false]],
+  // A word that is not in the list is left out, and a number outside of 0 to 100 is an error.
+  ["(() => { const c = new VTTCue(1, 2, 'a'); c.align = 'middle'; c.vertical = 'up'; c.lineAlign = 'x'; c.positionAlign = 'x'; const said = ['position', 'size', 'line', 'startTime'].map((name) => { try { c[name] = name === 'line' || name === 'startTime' ? NaN : 101; return 'set'; } catch (error) { return error.name; } }); return [...said, c.align, c.vertical, c.lineAlign, c.positionAlign, c.position, c.size, c.startTime]; })()", ["IndexSizeError", "IndexSizeError", "TypeError", "TypeError", "center", "", "start", "auto", "auto", 100, 1]],
+];
+/** core-js asks for the names in the window while it loads. */
+export const NAMES: [code: string, answer: unknown][] = [
+  ["(() => { const all = Object.getOwnPropertyNames(window); return [all.includes('Array'), all.includes('fetch'), all.includes('localStorage'), all.includes('innerWidth'), all.includes('document'), all.includes('NaN'), all.includes('addEventListener'), all.includes('toString'), all.includes('madeUp'), new Set(all).size === all.length]; })()", [true, true, true, true, true, true, false, false, false, true]],
+  ["(window.madeUp = 1, globalThis.madeUpToo = 1, [Object.getOwnPropertyNames(window).filter((name) => name.startsWith('madeUp')).sort(), delete window.madeUp, delete window.madeUpToo, Object.getOwnPropertyNames(window).some((name) => name.startsWith('madeUp'))])", [["madeUp", "madeUpToo"], true, true, false]],
+];
