@@ -100,7 +100,7 @@ priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop
     let project = bvideo.render.open_project(folder)?
     defer bvideo.render.Project.close(move project)
     let bvideo.render.Chosen { video, warnings: all } = project.composition(props, o.composition)?
-    video.fonts = .Computer { settings: "" }
+    video.fonts = if o.strict_fonts { .Refused } else { .Computer { settings: "" } }
     let (first, end) = o.frames ?? (0, .None)
     let last = end ?? video.duration - 1
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
