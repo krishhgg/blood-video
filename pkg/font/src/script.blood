@@ -8,7 +8,11 @@ priv const DFLT: u32 = 0x44464C54
 priv const MONG: u32 = 0x6D6F6E67
 priv const COPT: u32 = 0x636F7074
 priv const LISU: u32 = 0x6C697375
+priv const CHER: u32 = 0x63686572
+priv const ARMN: u32 = 0x61726D6E
 priv const COMMON: u32 = 0
+/// Text without letters whose marks bring different scripts. Which one Chromium takes follows no rule we know.
+priv const MIXED: u32 = 1
 
 /// The writing system of some text. `scripts_of` gives it.
 @derive(Copy, Eq, Show)
@@ -80,6 +84,19 @@ priv fn fits(c: u32, script: u32) -> bool {
     }
 }
 
+/// Whether a mark can follow a letter of this script, or a character without a script if `is_shared`. Marks
+/// have the script of the letter before them. After a character without one, some marks bring their own,
+/// which was measured only for whole texts of one kind, so those are refused.
+priv fn mark_fits(c: u32, script: u32, is_shared: bool) -> bool {
+    if c == 0x483 || c == 0x484 || (c >= 0x487 && c <= 0x489) || c == 0xFE2E || c == 0xFE2F { return script == CYRL }
+    if !is_shared { return true }
+    let own: [u32; 28] = [
+        0x303, 0x305, 0x306, 0x307, 0x309, 0x30A, 0x30C, 0x30D, 0x30E, 0x310, 0x311, 0x313, 0x323, 0x324
+        0x325, 0x32D, 0x32E, 0x330, 0x331, 0x342, 0x345, 0x358, 0x35E, 0x1DC0, 0x1DC1, 0x1DF8, 0x1DFA, 0x20F0
+    ]
+    !lists(own, c) && !(c >= 0x363 && c <= 0x36F) && c != 0x485 && c != 0x486
+}
+
 /// The narrow space in "1 000".
 priv const NARROW_SPACE: u32 = 0x202F
 /// As in "a · b".
@@ -88,15 +105,17 @@ priv const LOW_MACRON: u32 = 0x2CD
 priv const GREEK_NUMERAL: u32 = 0x375
 
 /// The scripts that a stretch of text can still have, one bit for each.
-priv const ANY: u32 = 63
+priv const ANY: u32 = 255
 priv const SOME_LATIN: u32 = 1
 priv const SOME_GREEK: u32 = 2
 priv const SOME_CYRILLIC: u32 = 4
 priv const SOME_COPTIC: u32 = 8
 priv const SOME_MONGOLIAN: u32 = 16
 priv const SOME_LISU: u32 = 32
+priv const SOME_CHEROKEE: u32 = 64
+priv const SOME_ARMENIAN: u32 = 128
 /// Those that we cannot set.
-priv const SOME_FOREIGN: u32 = 56
+priv const SOME_FOREIGN: u32 = 248
 
 /// Which scripts a character can have, and which one it takes if no letter decides.
 priv fn choices(c: Char) -> (u32, u32) {
@@ -114,6 +133,34 @@ priv fn choices(c: Char) -> (u32, u32) {
     }
 }
 
+/// The same for the character at `i` of a text. The first mark after a character without a script brings its
+/// own scripts. The others bring none, and neither do those that the text starts with. `mark_fits` refuses more marks that do. Recorded in `testdata/accents.tsv`.
+priv fn choices_at(chars: [Char], i: u64) -> (u32, u32) {
+    let (allowed, script) = choices(chars[i])
+    if mark_class(chars[i].code).is_some() || allowed != ANY || i + 1 == chars.len() { return (allowed, script) }
+    match chars[i + 1].code {
+        0x300 | 0x304 => (SOME_LATIN | SOME_GREEK | SOME_CYRILLIC | SOME_COPTIC | SOME_CHEROKEE, CHER),
+        0x301 => (SOME_LATIN | SOME_GREEK | SOME_CYRILLIC | SOME_CHEROKEE, CHER),
+        0x302 | 0x30B => (SOME_LATIN | SOME_CYRILLIC | SOME_CHEROKEE, CHER),
+        0x308 => (SOME_LATIN | SOME_GREEK | SOME_CYRILLIC | SOME_ARMENIAN, ARMN),
+        _ => (ANY, COMMON),
+    }
+}
+
+/// The script of a stretch when only some of its scripts are left.
+priv fn narrowed(allowed: u32, script: u32) -> u32 {
+    let own = match script {
+        COPT => SOME_COPTIC,
+        MONG => SOME_MONGOLIAN,
+        LISU => SOME_LISU,
+        CHER => SOME_CHEROKEE,
+        ARMN => SOME_ARMENIAN,
+        GREK => SOME_GREEK,
+        _ => 0,
+    }
+    only_script(allowed) ?? if allowed & own != 0 { script } else { MIXED }
+}
+
 /// The script that is left if there is only one.
 priv fn only_script(allowed: u32) -> Option<u32> {
     match allowed {
@@ -125,7 +172,7 @@ priv fn only_script(allowed: u32) -> Option<u32> {
 }
 
 /// Whether it is one of the scripts that we cannot set.
-priv fn is_foreign(script: u32) -> bool { script == MONG || script == COPT || script == LISU }
+priv fn is_foreign(script: u32) -> bool { script == MONG || script == COPT || script == LISU || script == CHER || script == ARMN || script == MIXED }
 
 /// Whether text of nothing but such characters counts as Latin in Chromium.
 priv fn is_plain(c: u32) -> bool { c <= 0xFF || (c >= 0x2010 && c <= 0x2027) }

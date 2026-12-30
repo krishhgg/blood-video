@@ -37,10 +37,10 @@ priv fn substitute(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], mut li
         find_starters(mut starters, d, t, l, 7, 5, mut work)?
         if starters.list.is_empty() { continue }
         let joins: Vec<Join> = []
-        let found = if l.flags & 6 == 0 {
+        let found = if !may_skip(l, line) {
             replaced(d, t, gdef, l, line, line, starters, mut joins, mut work)?
         } else {
-            replaced(d, t, gdef, l, seen_by(d, t, gdef, l.flags, line, mut work)?, line, starters, mut joins, mut work)?
+            replaced(d, t, gdef, l, seen_by(d, t, gdef, l, line, mut work)?, line, starters, mut joins, mut work)?
         }
         if r.system != 0 {
             // Up to here the line is the same in both languages.
@@ -100,21 +100,24 @@ priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, seen: Runs, 
 /// Puts the ligatures into the line, each at the place of its first glyph. `joins` are in order.
 priv fn put_ligatures(mut line: Runs, joins: [Join]) {
     let old = move line
-    line = Runs { ids: [], places: [], slots: [], joined: [], spans: [] }
+    line = Runs { ids: [], places: [], slots: [], joined: [], marks: [], rows: [], spans: [], has_marks: old.has_marks }
     let next = 0u64
     for (start, end) in old.spans {
         let from = line.ids.len()
         let i = start
         while i < end {
             line.places.push(old.places[i])
+            line.rows.push(line.rows.len())
             if next < joins.len() && joins[next].from == i {
                 line.ids.push(joins[next].glyph)
                 line.joined.push(joins[next].parts > 1)
+                line.marks.push(false)
                 i += joins[next].parts
                 next += 1
             } else {
                 line.ids.push(old.ids[i])
                 line.joined.push(old.joined[i])
+                line.marks.push(old.marks[i])
                 i += 1
             }
         }

@@ -190,8 +190,8 @@ test "damaged changes of kerning do what they do in Chromium, or fail" {
 
 test "damage in any part of GDEF does what it does in Chromium, or fails" {
     provide { std.sys.Host } {
-        assert damage("pairs_full", "GDEF", "parts_damage")? == "607 387 "
-        assert damage("pairs_ranges", "GDEF", "parts_damage")? == "1032 388 "
+        assert damage("pairs_full", "GDEF", "parts_damage")? == "626 368 "
+        assert damage("pairs_ranges", "GDEF", "parts_damage")? == "1058 362 "
     }
 }
 

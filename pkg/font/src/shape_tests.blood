@@ -91,7 +91,7 @@ test "text this package cannot set is named" {
     assert width_of(f, "A\n", ShapeOptions {}) == "Feature.ControlCharacter 1 "
     assert width_of(f, "שלום", ShapeOptions {}) == "Feature.BidirectionalText 0 "
     assert width_of(f, "e\u{301}", ShapeOptions {}) == "Feature.MissingGlyph 0 "
-    assert width_of(f, "A\u{301}", ShapeOptions {}) == "Feature.CombiningMark 1 "
+    assert width_of(f, "A\u{1ACF}", ShapeOptions {}) == "Feature.CombiningMark 1 "
     assert width_of(f, "A\u{200D}", ShapeOptions {}) == "Feature.InvisibleCharacter 1 "
     assert width_of(f, "नमस्ते", ShapeOptions {}) == "Feature.Script 0 "
     assert width_of(f, "😀", ShapeOptions {}) == "Feature.Script 0 "
@@ -201,6 +201,9 @@ test "a paragraph is cut where its script changes" {
     assert starts_of("11\n→")? == [(0u64, COMMON)]
     assert starts_of("от 1\u{202F}000 a")? == [(0u64, CYRL), (6, LATN)]
     assert starts_of("от 1\u{202F}000")? == [(0u64, CYRL), (6, MONG)]
+    // A letter and its marks stay together. U+0301 after "1" does not go with Armenian, but with Cherokee.
+    assert starts_of("а\u{301}б\u{301} 1")? == [(0u64, CYRL)]
+    assert starts_of("1\u{301}")? == [(0u64, CHER)]
     assert (try scripts_of("a\tb")).is_err()
     assert (try scripts_of("a日")).is_err()
 }

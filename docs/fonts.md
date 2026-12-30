@@ -76,6 +76,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
 - Ligatures, such as fi in PT Serif: every GSUB rule that puts one glyph in the place of several (lookup type 4, also through extension lookups), in any feature that browsers apply by default, and for the language of the text. `ligatures: false` turns off liga, clig and calt.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
+- Combining marks, placed by the font's GPOS rules on letters, ligatures and other marks. See "Letters with marks" below.
 
 ## Reported as unsupported
 
@@ -83,16 +84,17 @@ In fonts: CFF outlines, variable fonts with another axis than the weight, font c
 
 In text:
 
-- Other scripts, right-to-left text, emoji, combining marks, control characters and invisible formatting characters.
+- Other scripts, right-to-left text, emoji, control characters and invisible formatting characters.
 - Characters the font lacks. A browser would try the next font.
+- Combining marks in a font without a GPOS table, a mark that becomes a part of a new ligature, and one right after a new ligature.
 - Any other glyph substitution that browsers apply by default, such as contextual alternates (calt) and most local forms (locl). The check follows the font's own rules, so "Ţara" in PT Serif is reported in Romanian and fine in English.
 - A ligature that its font calls a mark, and one around glyphs that its rule passes over.
 - Digits next to U+2044, if the font can set fractions.
-- Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning is applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
+- Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning and the placement of marks are applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
 
 The checks use one list of default features, because a font may put any feature in GSUB or in GPOS: abvm, blwm, calt, ccmp, chws, clig, curs, dist, kern, liga, locl, ltra, ltrm, mark, mkmk, rand, rclt, rlig and rvrn, and HarfBuzz's test features Harf, HARF, Buzz and BUZZ. It was measured in Chromium 161.0.8219.4 with a small font for each feature and table (`testdata/feature_fonts.py` and `testdata/capture_features.mjs` in `pkg/font`). HarfBuzz 15.0.0 has the same list without chws.
 
-Some reports are stricter than needed. Fonts with only one of the numr and dnom features are reported at fractions. So are other positioning rules that happen to move nothing, and marks in lookups that pass over bases or ligatures.
+Some reports are stricter than needed. Fonts with only one of the numr and dnom features are reported at fractions. So are other positioning rules that happen to move nothing.
 
 ### Languages
 
@@ -101,6 +103,49 @@ A font can have rules for one language. PT Serif has other forms of Ş and Ţ fo
 - `shape` uses the font's rules for that language, or the script's default ones if it has none. Kerning is applied. Ligatures are too. Any other substitution is reported, with the tag `locl` for local forms, and only if the text contains such a glyph.
 - Which rules belong to a tag was measured: all two-letter codes, with common scripts and regions. For Chinese only plain `zh` counts, because there regions and scripts change the rules. For other tags, such as `fil`, `zh-TW` or `el-polyton`, we do not know the browser's choice. If any language's rules would change the text, `shape` reports `Feature.Language`.
 - Without a language, text counts as English. Chromium takes the language it runs in when a page has no `lang`, or an empty one: English with `LANG` unset, C or English, and Romanian with `LANG=ro_RO.UTF-8`. We fix it to English, so that all machines agree. Page settings such as `navigator.language` do not matter. A `Content-Language` meta tag does, and counts as `lang` on the page.
+
+### Letters with marks
+
+"ā" can be one character or an "a" and a mark, and a font can have one glyph for it or two. `shape` takes the same glyphs as Chromium for both:
+
+1. Characters are taken apart into letter and marks where the font has all parts. One that stands without further marks stays whole if the font has it.
+2. Marks are sorted by their combining class. Chromium leaves rows of more than 32 marks as they are.
+3. Letters and marks are put together again, one mark after the other, where the font has the result.
+
+So "ā" works in Google's files for Latin text, many of which have the "a" and the mark but no "ā".
+
+Then the glyphs are placed:
+
+- A mark takes no room, whatever its advance is. A glyph is a mark if `GDEF` says so. If that has no list of kinds, the combining marks of Unicode are, except those that enclose a letter.
+- GPOS puts a mark on the last glyph before it that is not a mark (kinds 4 and 5), or on the mark before it (kind 6). On a ligature it takes the place for the last letter. The last rule that applies wins. An anchor that is left out passes the question on to the next subtable. Chromium scales the point on the mark and the one on the glyph each by itself, in 32 bits and with what the weight adds, and rounds only the distance between the two, to 1/65536 px.
+- A mark that no rule places stays where the glyph before it ends.
+- Lookups can pass over all marks, over those outside of a set, or over those of another class. If a lookup names a set that `GDEF` does not have, Chromium goes by the class, and passes over no mark if the lookup names none. The old kern table always does, and sets half of a pair's kerning before the marks and half after them, which together are as wide as without marks.
+- All glyphs of a letter with marks have the same `at`. Letter spacing goes once after them, not between them.
+
+A mark has the script of its letter. A few belong to one script only, and are refused with letters of others.
+
+After a character without a script, such as "1" or "(", some marks decide the script. Only the first mark after it counts:
+
+| Mark | Goes with | Next to none of their letters |
+|---|---|---|
+| U+0300, U+0304 | Latin, Greek, Cyrillic, Coptic, Cherokee | Cherokee |
+| U+0301 | Latin, Greek, Cyrillic, Cherokee | Cherokee |
+| U+0302, U+030B | Latin, Cyrillic, Cherokee | Cherokee |
+| U+0308 | Latin, Greek, Cyrillic, Armenian | Armenian |
+
+So "1" with U+0301 takes the font's rules for Cherokee. `shape` refuses that text if the font has some, as DejaVu Sans does. Else it takes the default rules, or those for Latin if there are none. Where such marks meet and more than one script is left, we found no clear order, and `shape` refuses the text. A mark at the very start of a text brings no script. A closing bracket takes the script of an opening one in an earlier part of the text, also if a mark on it does not go with that. `testdata/accents.tsv` has 2,800 texts, 300 of them with several lines. Of the other 2,500 in six fonts 13,502 results are the same, 1,498 are refused and none is wrong. `cut_tests.blood` checks them, and compares the scripts of all 2,800.
+
+In a font without any GPOS table Chromium computes places for marks from their outlines. `shape` does not, and refuses such text.
+
+`testdata/marks_font.py` builds 14 fonts for these rules, and `testdata/capture_marks.mjs` records them in Chromium 161.0.8219.4 on Linux x86-64. It prints the text to PDF, which holds the id and place of each glyph. `marks_tests.blood` checks all 3,279 texts: 3,136 have the same glyphs, places within 1/64 px and the same widths, and 143 are refused.
+
+A PDF does not show how the places are rounded. So `testdata/capture_anchors.mjs` measures the picture of a mark on a canvas, in two fonts with 10,000 units per em, at 39 sizes up to 1,000 px, and in the font with an axis at six weights. In 5,712 of 6,552 rows the mark is less than 256 px away from the start of the text, the end of its letter and the baseline. There it is where `shape` puts it, to 1/65536 px. In the other 840 it is within 1/8192 px. Chromium's own numbers are less exact there, because 32 bits do not hold 1/65536 px from 256 px on.
+
+300 families from Google Fonts were compared in the same way, with 723 texts in each full file and 173 texts at three weights in 119 variable files for Latin. 148,849 texts are the same, and we found none that differs. In a few, the PDF could not be read. 126,252 were refused: 99,676 because the font lacks a character, 24,261 because of the font's `ccmp` rules, and the rest because of other rules. Many fonts use `ccmp` to take the dot off the "i" or to choose flatter marks for capitals. In another check of 29 families, that refused "ǐ" in 15, as in Pinyin, and some Lithuanian letters in 22.
+
+Drawing needs no new rule. In 288 texts at 12 sizes, the marks have the same pixels as if each were drawn alone at its place, rounded as under "What a renderer does".
+
+If a part of GPOS or GDEF is damaged, Chromium ignores the whole table. `parse` fails if an anchor for marks is cut off, and `shape` if another part that it reads is damaged. Else it goes on, for kerning as for marks, and can give another result than Chromium without a report. Before `parse` checked the anchors, about 940 of 5,202 fonts with one byte of these tables changed did. `testdata/marks_damage.tsv` has 954 texts with cut-off anchors and with all ways to pass over marks, and `marks_tests.blood` checks them.
 
 ## What layout must do
 

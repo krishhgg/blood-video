@@ -145,6 +145,8 @@ priv struct Lookup {
     kind: u64
     flags: u64
     count: u64
+    /// The set of marks in `GDEF` that it sees, if its flags have bit 4.
+    set: u64
 }
 
 priv fn read_lookup(d: [u8], t: Table, index: u64, mut work: u64) -> Lookup fails { Malformed } {
@@ -152,7 +154,10 @@ priv fn read_lookup(d: [u8], t: Table, index: u64, mut work: u64) -> Lookup fail
     let list = u16_at(d, t, 8)?
     if index >= u16_at(d, t, list)? { fail malformed(t, list, .BadValue) }
     let at = part_at(d, t, list, list + 2 + index * 2)?
-    Lookup { at, kind: u16_at(d, t, at)?, flags: u16_at(d, t, at + 2)?, count: u16_at(d, t, at + 4)? }
+    let flags = u16_at(d, t, at + 2)?
+    let count = u16_at(d, t, at + 4)?
+    let set = if flags & 16 != 0 { u16_at(d, t, at + 6 + 2 * count)? } else { 0 }
+    Lookup { at, kind: u16_at(d, t, at)?, flags, count, set }
 }
 
 @derive(Copy)
@@ -183,12 +188,9 @@ priv fn coverage(d: [u8], t: Table, at: u64, glyph: u64, mut work: u64) -> Optio
         return if i < count && u16_at(d, t, at + 4 + i * 2)? == glyph { .Some(i) } else { .None }
     }
     if format != 2 { fail malformed(t, at, .BadValue) }
-    // Ranges are start, end, first index. Find the first range that ends at or after the glyph.
-    let i = search(d, t, at + 6, 6, count, glyph, mut work)?
-    if i == count { return .None }
-    let start = u16_at(d, t, at + 4 + i * 6)?
-    if glyph < start { return .None }
-    .Some(u16_at(d, t, at + 8 + i * 6)? + (glyph - start))
+    // Ranges are start, end, first index.
+    let .Some(i) = find_range(d, t, at + 4, count, glyph, mut work)? else { return .None }
+    .Some(u16_at(d, t, at + 8 + i * 6)? + (glyph - u16_at(d, t, at + 4 + i * 6)?))
 }
 
 /// Class of a glyph. Glyphs that are not listed are in class 0. Without a table, `at` is 0 and all
@@ -203,10 +205,28 @@ priv fn class_of(d: [u8], t: Table, at: u64, glyph: u64, mut work: u64) -> u64 f
         return u16_at(d, t, at + 6 + (glyph - start) * 2)?
     }
     if format != 2 { fail malformed(t, at, .BadValue) }
-    let count = u16_at(d, t, at + 2)?
-    let i = search(d, t, at + 6, 6, count, glyph, mut work)?
-    if i == count || glyph < u16_at(d, t, at + 4 + i * 6)? { return 0 }
+    let .Some(i) = find_range(d, t, at + 4, u16_at(d, t, at + 2)?, glyph, mut work)? else { return 0 }
     u16_at(d, t, at + 8 + i * 6)?
+}
+
+/// Index of the range with this glyph, of `count` sorted ones with a start, an end and a value. In a damaged
+/// font several can have it. Then the order of the search matters, and it is
+/// Chromium's: with an even number left, the lower one of the middle two first. Recorded in `testdata/ranges.tsv`.
+priv fn find_range(d: [u8], t: Table, at: u64, count: u64, glyph: u64, mut work: u64) -> Option<u64> fails { Malformed } {
+    let lo = 0u64
+    let hi = count
+    while lo < hi {
+        spend(mut work, 1, t, at)?
+        let mid = (lo + hi - 1) / 2
+        if glyph < u16_at(d, t, at + mid * 6)? {
+            hi = mid
+        } else if glyph > u16_at(d, t, at + 2 + mid * 6)? {
+            lo = mid + 1
+        } else {
+            return .Some(mid)
+        }
+    }
+    .None
 }
 
 /// Index of the first of `count` sorted values, `step` bytes apart, that is not below `v`.
@@ -228,9 +248,17 @@ priv fn lists(tags: [u32], tag: u32) -> bool {
     false
 }
 
-/// What a font calls a glyph in GDEF: 1 base, 2 ligature, 3 mark, 0 if it does not say.
+/// What a font calls a glyph in GDEF: 1 base, 2 ligature, 3 mark, 0 if it does not say. If it does not say
+/// so for any glyph, all count as bases. Which ones are marks then depends on the characters.
 priv fn glyph_kind(d: [u8], gdef: Option<Table>, glyph: u64, mut work: u64) -> u64 fails { Malformed } {
-    let .Some(t) = gdef else { return 0 }
+    let .Some(t) = gdef else { return 1 }
     let classes = u16_at(d, t, 4)?
+    if classes == 0 { return 1 }
     class_of(d, t, classes, glyph, mut work)?
+}
+
+/// Whether the font says what kind its glyphs are.
+priv fn has_kinds(d: [u8], gdef: Option<Table>) -> bool fails { Malformed } {
+    let .Some(t) = gdef else { return false }
+    u16_at(d, t, 4)? != 0
 }

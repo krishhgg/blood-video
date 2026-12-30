@@ -1,0 +1,121 @@
+namespace font
+
+/// Anchors in one font. Noto Sans has fewer than 100,000.
+priv const TABLE_WORK: u64 = 20_000_000
+
+// Placement of marks such as accents: kinds 4 to 6 of GPOS. Measured in Chromium 161. A mark that no rule
+// places stays at the end of the glyph before it.
+
+/// The glyph that a rule would put the glyph at `i` of the line on: the last one before it that is not a mark,
+/// or for kind 6 the mark before it.
+priv fn mark_base(d: [u8], gdef: Option<Table>, t: Table, l: Lookup, sub: Subtable, line: Runs, i: u64, mut work: u64) -> Option<u64> fails { Malformed } {
+    // The run that it is in.
+    let lo = 0u64
+    let hi = line.spans.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if line.spans[mid].1 <= i { lo = mid + 1 } else { hi = mid }
+    }
+    let j = i
+    while j > line.spans[lo].0 {
+        j -= 1
+        spend(mut work, 1, t, sub.at)?
+        if !line.marks[j] { return if sub.kind == 6 { .None } else { .Some(j) } }
+        // Only the flags about marks count here.
+        if sub.kind == 6 && !skips_mark(d, gdef, l, line.ids[j], mut work)? { return .Some(j) }
+    }
+    .None
+}
+
+/// Where a mark goes on another glyph, or `.None` if the rule does not know the two.
+priv fn mark_rule(d: [u8], t: Table, sub: Subtable, drift: Drift, mark: u64, base: u64, mut work: u64) -> Option<Shift> fails { Malformed } {
+    let at = sub.at
+    if u16_at(d, t, at)? != 1 { fail malformed(t, at, .BadValue) }
+    let .Some(index) = coverage(d, t, follow(d, t, at, at + 2)?, mark, mut work)? else { return .None }
+    let .Some(row) = coverage(d, t, follow(d, t, at, at + 4)?, base, mut work)? else { return .None }
+    spend(mut work, 4, t, at)?
+    let classes = u16_at(d, t, at + 6)?
+    let marks = part_at(d, t, at, at + 8)?
+    let bases = part_at(d, t, at, at + 10)?
+    if index >= u16_at(d, t, marks)? { fail malformed(t, marks, .BadValue) }
+    if row >= u16_at(d, t, bases)? { fail malformed(t, bases, .BadValue) }
+    let class = u16_at(d, t, marks + 2 + index * 4)?
+    if class >= classes { fail malformed(t, marks, .BadValue) }
+    let (rows, line) = (bases, row)
+    if sub.kind == 5 {
+        // A ligature has a row for each of its letters. The mark belongs to the last one.
+        let ligature = part_at(d, t, bases, bases + 2 + row * 2)?
+        let letters = u16_at(d, t, ligature)?
+        if letters == 0 { return .None }
+        rows = ligature
+        line = letters - 1
+    }
+    let to = follow(d, t, rows, rows + 2 + (line * classes + class) * 2)?
+    if to == 0 { return .None }
+    let on = anchor(d, t, to, drift, mut work)?
+    let own = anchor(d, t, part_at(d, t, marks, marks + 4 + index * 4)?, drift, mut work)?
+    // Chromium scales each point by itself, in 32 bits, and rounds the distance between the two.
+    .Some(Shift { x_change: to_steps(on.0 - own.0), y_change: to_steps(on.1 - own.1) })
+}
+
+/// Pixels in 1/65536 px, halves up.
+priv fn to_steps(v: f32) -> i64 { (v.to_f64() * 65536.0 + 0.5).floor().to_i64() }
+
+/// A point of a glyph in pixels, with how far the weight moves it. `check_marks` has checked it.
+priv fn anchor(d: [u8], t: Table, at: u64, drift: Drift, mut work: u64) -> (f32, f32) fails { Malformed } {
+    let format = u16_at(d, t, at)?
+    let (x, y) = (i16_at(d, t, at + 2)?.to_f32() * drift.unit, i16_at(d, t, at + 4)?.to_f32() * drift.unit)
+    if format == 3 {
+        x += exact_drift(d, t, at, at + 6, drift, mut work)?
+        y += exact_drift(d, t, at, at + 8, drift, mut work)?
+    }
+    (x, y)
+}
+
+/// Fails if a rule for marks has an anchor that is cut off, or if there are too many of them. Chromium then ignores all of GPOS, also for text
+/// without marks. Recorded in `testdata/marks_damage.tsv`.
+priv fn check_marks(d: [u8], t: Table) fails { Malformed } {
+    let work = TABLE_WORK
+    let lookups = follow(d, t, 0, 8)?
+    if lookups == 0 { return }
+    for i in 0..u16_at(d, t, lookups)? {
+        let l = read_lookup(d, t, i, mut work)?
+        if l.kind != 9 && (l.kind < 4 || l.kind > 6) { continue }
+        for k in 0..l.count {
+            spend(mut work, 4, t, l.at)?
+            let sub = read_subtable(d, t, l, k, 9)?
+            if sub.kind < 4 || sub.kind > 6 { continue }
+            if u16_at(d, t, sub.at)? != 1 { fail malformed(t, sub.at, .BadValue) }
+            let classes = u16_at(d, t, sub.at + 6)?
+            let marks = part_at(d, t, sub.at, sub.at + 8)?
+            for m in 0..u16_at(d, t, marks)? { check_anchor(d, t, marks, marks + 4 + 4 * m, mut work)? }
+            let bases = part_at(d, t, sub.at, sub.at + 10)?
+            if sub.kind != 5 {
+                check_rows(d, t, bases, classes, mut work)?
+                continue
+            }
+            for m in 0..u16_at(d, t, bases)? { check_rows(d, t, part_at(d, t, bases, bases + 2 + 2 * m)?, classes, mut work)? }
+        }
+    }
+}
+
+/// Checks the anchors of some glyphs, or of the letters of a ligature.
+priv fn check_rows(d: [u8], t: Table, at: u64, classes: u64, mut work: u64) fails { Malformed } {
+    // Without classes there are no anchors to count.
+    spend(mut work, 2, t, at)?
+    for i in 0..u16_at(d, t, at)? * classes { check_anchor(d, t, at, at + 2 + 2 * i, mut work)? }
+}
+
+priv fn check_anchor(d: [u8], t: Table, base: u64, field: u64, mut work: u64) fails { Malformed } {
+    spend(mut work, 1, t, field)?
+    let at = follow(d, t, base, field)?
+    if at == 0 { return }
+    // The second format also names a point of the outline, which only counts in hinted text.
+    let format = u16_at(d, t, at)?
+    if format < 1 || format > 3 { fail malformed(t, at, .BadValue) }
+    need(t, at, 4 + 2 * format)?
+    if format == 3 {
+        check_device(d, t, at, at + 6)?
+        check_device(d, t, at, at + 8)?
+    }
+}

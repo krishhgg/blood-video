@@ -145,7 +145,7 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
 priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Result<u64, str> {
     choices.searches += 1
     for i in k.files {
-        if sets(faces[i], c) { return .Ok(i) }
+        if sets(faces[i], c) || is_composed(faces[i], c) { return .Ok(i) }
         if c == 0x20 && is_for(faces[i], c) { return .Err("the file of \"${faces[i].family}\" for the space has no glyph for it") }
         if may_replace(faces[i], c) { return .Err("a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it") }
     }
@@ -162,7 +162,8 @@ priv fn has_glyph(face: Face, c: u32) -> bool {
 /// Chromium 161 in `testdata/singles.txt`, for all characters that `font.shape` can set and that Unicode makes of
 /// others. A file that is for the character and has its glyph always sets it. Else it does so with the character that
 /// this one stands for, or with a letter and marks, if it is for them and has them. If its range does not have the
-/// character itself, that is only so after text from the same file. We do not tell these apart.
+/// character itself, that is only so after text from the same file. We do not tell these apart. See `is_composed`
+/// for the case that is certain.
 priv fn may_replace(face: Face, c: u32) -> bool {
     if c < 0xA0 { return false }
     if c == 0xA0 || c == 0x202F || c == 0x205F || (c >= 0x2000 && c <= 0x200A) { return is_for(face, c) || sets(face, 0x20) }
@@ -171,6 +172,13 @@ priv fn may_replace(face: Face, c: u32) -> bool {
     if other_of(c) is .Some(to) { return sets(face, to) || may_replace(face, to) }
     let .Some((letter, mark)) = parts_of(c) else { return false }
     sets(face, mark) && (sets(face, letter) || may_replace(face, letter))
+}
+
+/// Whether the file is for the character, and for a letter and marks that `font.shape` makes it from.
+priv fn is_composed(face: Face, c: u32) -> bool {
+    if !is_for(face, c) || has_glyph(face, c) { return false }
+    let .Some((letter, mark)) = parts_of(c) else { return false }
+    sets(face, mark) && (sets(face, letter) || is_composed(face, letter))
 }
 
 /// Whether the file is for the character and has a glyph for it.

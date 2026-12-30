@@ -416,11 +416,18 @@ priv fn add_up(p: Paragraph, mut s: Shaped, is_cut_before: bool, is_cut_after: b
     s.width = (sum.to_f64() * 64.0).ceil().to_i64()
 }
 
+/// Whether the next glyph belongs to another letter. Letter spacing goes after a letter and its marks.
+priv fn ends_cluster(glyphs: [font.Glyph], i: u64) -> bool { i + 1 >= glyphs.len() || glyphs[i + 1].at != glyphs[i].at }
+
 /// The width of a part of the text if there is nothing around it. None if the font cannot set it.
 priv fn width_between(faces: Vec<Face>, p: Paragraph, k: Look, from: u64, to: u64) -> Option<i64> {
     try {
         let run = set_text(p, faces, k, from, to)?
-        .Some(run.width + k.spacing * run.glyphs.count({ g => !p.is_joined[from + g.at] }).to_i64())
+        let spaces = 0i64
+        for i in 0..run.glyphs.len() {
+            if ends_cluster(run.glyphs, i) && !p.is_joined[from + run.glyphs[i].at] { spaces += 1 }
+        }
+        .Some(run.width + k.spacing * spaces)
     } catch {
         font.Unsupported { .. } | font.Malformed { .. } => .None
         font.OutOfRange.Size | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => .None
@@ -555,15 +562,19 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
         let (at, pen) = (0u64, 0i64)
         for i in first..out.len() {
             let (start, added) = (pen, 0i64)
+            // How wide a letter is with the marks so far.
+            let letter = 0i64
             while at < run.glyphs.len() && from + run.glyphs[at].at < out[i].to {
                 let g = run.glyphs[at]
                 let around = if from + g.at < line.reset { look } else { line.reset_look }
-                let space = if p.is_joined[from + g.at] { 0 } else { p.looks[around].spacing }
+                let space = if p.is_joined[from + g.at] || !ends_cluster(run.glyphs, at) { 0 } else { p.looks[around].spacing }
+                letter += g.advance
                 // Chromium limits a letter to 32,768 px, and breaks text with letters below 0 elsewhere.
-                if space != 0 && (g.advance + space < 0 || g.advance + space >= 32768 * font.ONE) {
+                if space != 0 && (letter + space < 0 || letter + space >= 32768 * font.ONE) {
                     found.error("BV5001", "letter-spacing: ${(space.to_f64() / 655.36).round() / 100.0}px", "with it a letter ends before it starts, or is wider than 32,768 px", p.looks[around].source, "Use a value nearer to 0.")
                     return false
                 }
+                if ends_cluster(run.glyphs, at) { letter = 0 }
                 out[i].glyphs.push(font.Glyph { id: g.id, at: from + g.at - out[i].from, x: g.x - start + added, y: g.y, advance: g.advance + space })
                 pen += g.advance
                 added += space

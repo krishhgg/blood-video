@@ -148,7 +148,10 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     }
 
     if gsub is .Some(t) { check_swaps(d, t)? }
-    if gpos is .Some(t) { check_swaps(d, t)? }
+    if gpos is .Some(t) {
+        check_swaps(d, t)?
+        check_marks(d, t)?
+    }
     let line = Line {
         ascent: i16_at(d, hhea, 4)?
         descent: i16_at(d, hhea, 6)?
