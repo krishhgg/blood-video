@@ -1,6 +1,6 @@
 # Reading SVG shapes
 
-`pkg/svg` turns path data, lists of points and the basic shapes into segments. It does not draw, and nothing uses it yet.
+`pkg/svg` turns path data, lists of points and the basic shapes into segments. It does not draw. `pkg/scene` uses it for the shapes of an [inline `<svg>`](css.md#inline-svg).
 
 ```blood
 let path = bvideo.svg.parse_path("M4 12a8 8 0 0116 0z")?     // segments, and where the first mistake is

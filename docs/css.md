@@ -212,13 +212,14 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | | Supported |
 |---|---|
 | Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
-| Shapes that are drawn | `<rect>`, `<circle>`, `<ellipse>`, in one colour. A `stroke` only around a `<circle>`, if it is wider than 1 px on the page, narrower than the circle and has no dashes. |
-| Read, but reported as soon as something of it would show (BV5010) | `<path>`, `<line>`, `<polyline>`, `<polygon>`, and all other strokes |
+| Shapes that are drawn | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, filled and with a `stroke`, each in one colour. `fill-rule`, `stroke-linecap`, `stroke-linejoin` and `stroke-miterlimit` count. |
+| Read, but reported as soon as something of it would show (BV5010) | A `stroke` that is 1 px wide or thinner on the page, and one with dashes |
 | Around shapes | `<g>`. What is in `<defs>`, `<title>`, `<desc>` and `<metadata>` draws nothing. |
-| As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, and what only matters for the shapes that are not drawn yet: `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
+| As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
 - An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
 - Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` is one of them, except as a style of the `<svg>` itself.
+- After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
 - A padding, a border, a background, round corners, a shadow or `overflow: visible` on the `<svg>` itself is reported. An element around it can have them.
 
 ## What elements start with
