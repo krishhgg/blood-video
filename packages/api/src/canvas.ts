@@ -57,8 +57,8 @@ export class Drawing {
     }
     this.#wholes[at * 2] = place;
     this.#wholes[at * 2 + 1] = kind;
-    this.#numbers[at + 1] = a;
-    this.#numbers[at + 2] = b;
+    this.#numbers[at + 1] = a + 0; // The contract has no negative zero.
+    this.#numbers[at + 2] = b + 0;
     this.#numbers[at + 3] = c;
     this.#numbers[at + 4] = d;
     this.count++;
@@ -152,6 +152,7 @@ class Context {
   }
   #add(kind: number, a: number, b: number, c: number, d: number): void {
     if (this.#color >>> 24 === 0) return; // #dom-context-2d-globalcompositeoperation: with source-over, nothing changes.
+    if (![a, b, c, d].every(Number.isFinite)) this.stop("fill", "a shape is too large or too far away for a number", "Use smaller numbers.");
     if (this.#drawing.count === MOST_SHAPES) this.stop("fill", `more than ${MOST_SHAPES} shapes are on it`, "Clear the whole canvas before each frame with clearRect(), or draw fewer shapes.");
     this.#drawing.add(kind, this.#color, a, b, c, d);
   }
