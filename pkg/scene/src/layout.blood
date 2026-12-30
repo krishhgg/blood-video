@@ -226,6 +226,12 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         l.placed[at].height = height
         l.is_uncertain[at] = boxes[at].holds_blocks && (boxes[at].has_lines || is_flat || top.sum() != 0 || bottom.sum() != 0)
         // Its height counts in the parent.
+        if s.is_table && (margin.left < 0 || margin.right < 0) {
+            // A block gets wider then, and a table only as wide as its content.
+            l.found.error("BV5001", "display: table", "it is not supported with a negative margin at the left or right", boxes[at].source, "Remove the margin, or use `display: block`.")
+        } else if s.is_table && child_widths(boxes, faces, at, inside.height, space.base_height, .Some(space.base), mut l)?.0 > width {
+            l.found.error("BV5001", "display: table", "its content is wider than the box around it, and then a table grows", boxes[at].source, "Make the content narrower, or use `display: block`.")
+        }
         check_reach(boxes, at, width + frame.across() + margin.left.abs() + margin.right.abs(), mut l)
     }
     // Of a box that clips, the baseline stays inside.

@@ -148,6 +148,8 @@ pub struct Style {
     pub display: Display = .Inline
     /// `display: list-item`, which is a block with a marker.
     pub is_list_item: bool = false
+    /// `display: table`, which is only supported where it is like a block. See `check_tables`.
+    pub is_table: bool = false
     pub position: Position = .Static
     /// Without an effect on blocks and flex items.
     pub vertical_align: Alignment = .Baseline
