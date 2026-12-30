@@ -134,9 +134,7 @@ test "sums have the values that Chromium computes" {
         // Each of them is reported: more than numbers, lengths and `%`, one share more, or no end.
         let gaps: Vec<str> = []
         for line in missed { gaps.push(line.split("\t")[1].clone()) }
-        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "-webkit-calc(5px + 1px)",
-            // `letter-spacing` can have a `%` in a browser.
-            "max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "clamp(0%, 12px, 0%)", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)"]
+        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "-webkit-calc(5px + 1px)"]
     }
 }
 
