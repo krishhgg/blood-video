@@ -138,10 +138,12 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
             if transform.is_empty() {
                 out[child] = Site { x, y, clips, is_turned: out[at].is_turned }
             } else {
-                // A box that is only moved keeps its fraction of a pixel.
-                let moves = is_move(transform)
+                // A box that is only moved keeps its fraction of a pixel. One that is scaled in one direction
+                // keeps it in the other, but one that is turned or skewed keeps none. As recorded in
+                // one-way-scales.html and one-way-scales-2.html of fixtures/layout.
+                let (keeps_x, keeps_y) = unscaled(transform)
                 let (left, top) = (snap(x), snap(y))
-                out[child] = Site { x: if moves { x - left * PX } else { 0 }, y: if moves { y - top * PX } else { 0 }, start_x: left, start_y: top, clips, is_turned: out[at].is_turned || !moves }
+                out[child] = Site { x: if keeps_x { x - left * PX } else { 0 }, y: if keeps_y { y - top * PX } else { 0 }, start_x: left, start_y: top, clips, is_turned: out[at].is_turned || !(keeps_x && keeps_y) }
             }
             next.push((child, around.clone()))
         }
@@ -344,10 +346,13 @@ fn Painter.inside(p: Painter, at: u64) -> bvideo.contract.RoundedRect {
     less(p.shape(at), b.a.width.to_f64(), b.b.width.to_f64(), b.c.width.to_f64(), b.d.width.to_f64())
 }
 
-/// Whether a transform changes nothing but the place.
-priv fn is_move(transform: Vec<Transform>) -> bool {
+/// Whether a transform leaves widths as they are, and heights. Not with a turn or a skew. In Chromium a scale is 1 if it
+/// is that after rounding to 32 bits, as recorded in `fixtures/layout/near-one-scales.html`: 1.00000005 is, and 1.000005 is
+/// not. For what lies between, see docs/reference-lab.md.
+priv fn unscaled(transform: Vec<Transform>) -> (bool, bool) {
     let m = product([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], transform, 0.0, 0.0)
-    m[0] == 1.0 && m[1] == 0.0 && m[2] == 0.0 && m[3] == 1.0
+    let is_straight = m[1] == 0.0 && m[2] == 0.0
+    (is_straight && m[0].to_f32() == 1.0, is_straight && m[3].to_f32() == 1.0)
 }
 
 /// `start`, and then a transform on a box of this size.
