@@ -189,7 +189,7 @@ For the kind Still, neither 5, 6 nor 7 happens.
 
 **For the writer.** The command comes inside of the PushTransform and the PushLayer of the element, and around all that it draws. PushPicture is no backdrop root. An element that is not in the table gets no command.
 
-`pkg/draw` refuses the command by name for an element that is skewed, mirrored, or scaled more in one direction than in the other, and inside of another picture, of a `blur()`, a `drop-shadow()` or a PushBackdrop that is moved. The writer leaves it out there and warns. It also warns for the kind Filter in a turned element, whose edges are up to 103 of 255 steps off, and for the images that rule 7 names. [The numbers](../drawing.md#elements-with-a-picture-of-their-own) are in drawing.md.
+`pkg/draw` refuses the command by name for an element that is skewed, mirrored, or scaled more in one direction than in the other, and inside of another picture, of a `blur()`, a `drop-shadow()` or a PushBackdrop that is moved. The writer leaves it out there and warns. It also warns for the kind Filter in a turned element, whose edges are up to 103 of 255 steps off, for the images that rule 7 names, and for opaque images: if images whose files have no alpha channel, alone or together with the opaque square boxes of the element, leave nothing of `box` free, and something else is drawn in it too. A part of an image counts there like a whole one, as with `object-fit: cover`. An image with an opacity or in a round clip does not count. [The numbers](../drawing.md#elements-with-a-picture-of-their-own) are in drawing.md.
 
 ## Backdrops
 

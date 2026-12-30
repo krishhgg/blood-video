@@ -1,6 +1,7 @@
 // Records elements that are finished pictures of their own in Chromium, because an animation runs on them.
 //   node pkg/draw/testdata/capture_pictures.mjs            chosen drawings: pictures.png and pictures.tsv
 //   node pkg/draw/testdata/capture_pictures.mjs SEED       400 random ones: pictures-SEED.png and pictures-SEED.tsv. With TURN=1 they are turned, with TURN=half every second one
+//   OPAQUE=1 with a seed has images over a coloured box, whose files have an alpha channel or not, and which cover the element or not
 //   AGAIN=1 with a seed has other ones: boxes over a text, turned pictures with a whole number of pixels, and turned opaque ones with a text that are cut
 // OUT is the folder to write to. The parts of a drawing are those of capture_filters.mjs, and this one:
 //   picture X Y WIDTH HEIGHT KIND WAY LEFT TOP ACROSS DOWN    the box around all boxes in the element, the kind of the contract, the animated
@@ -22,6 +23,7 @@ const rows = (size) => [Math.round(1.05 * size), Math.round(0.35 * size)];
 const around = (at, inside) => {
   let [left, top, right, bottom] = [at[0], at[1], at[0] + at[2], at[1] + at[3]];
   for (const part of inside) {
+    if (part === "end") continue;
     const [kind, ...v] = part.split(" "), [x, y, w, h] = v.map(Number), [up, down] = kind === "text" ? rows(w) : [0, h];
     [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y - up), Math.max(right, Math.ceil(x + (kind === "text" ? WIDTHS[v[4]] * w : w))), Math.max(bottom, y + down)];
   }
@@ -62,6 +64,17 @@ const random = (seed) => {
       const [a, b] = [5 + below(w), 5 + below(h)], [left, top] = below(3) ? [x + below(Math.max(w - a, 0) + 1), y + below(Math.max(h - b, 0) + 1)] : [x - 5 + below(w), y - 4 + below(h)], r = `${left} ${top} ${Math.min(a, 56)} ${b}`;
       return pick([`fill ${r} ${color()} 0`, `fill ${r} ${color()} 0`, `fill ${r} ${color()} ${pick([2, 2.5])}`, `run ${r} ${color()} ${color()}`, `image ${r} even`, `text ${x + 2} ${y + 15 + below(8)} ${pick([14, 14, 20])} ${color()} ${pick(["H", "Ha"])}`]);
     });
+    if (process.env.OPAQUE) {
+      const what = ["whole", "whole", "fit", "parts", "over", "channel", "alpha", "round", "short", "none"][(i >> 1) % 10], all = at.join(" "), [w, h] = [at[2], at[3]];
+      const under = () => pick([`fill ${all} ${color().replace(/[^,]*$/, "0.75")} 0`, `fill ${all} ${color().replace(/[^,]*$/, "1")} 7`, `fill ${x} ${y} ${w - 3 - below(6)} ${h} ${color().replace(/[^,]*$/, "1")} 0`]);
+      const high = Math.min(36, (48 * h) / w), wide = (high * w) / h, first = Math.ceil(w / 2);
+      const image = {
+        fit: [`crop ${all} ${(48 - wide) / 2} ${(36 - high) / 2} ${wide} ${high} even`], parts: [`image ${x} ${y} ${first} ${h} even`, `fill ${x + first} ${y} ${w - first} ${h} ${color().replace(/[^,]*$/, "1")} 0`],
+        over: [`image ${all} even`, pick([`text ${x + 3} ${y + 17} 14 ${color()} Ha`, `fill ${x + 4} ${y + 3} 9 8 ${color()} 0`])], channel: [`image ${all} channel`], alpha: [`image ${all} alpha`],
+        round: [`clip ${all} 6`, `image ${all} even`, "end"], short: [`image ${x} ${y} ${w - 1} ${h} even`],
+      }[what] ?? [`image ${all} even`];
+      return [`${what} ${seed} ${i}`, element({ at, way: pick(WAYS), turn: turned ? part(-30, 30) : 0, scale: below(3) ? part(0.8, 1.3) : 1, x: part(-4, 4), y: part(-3, 3), own: "", inside: [what === "none" ? `fill ${x + 2} ${y + 2} 9 9 ${color()} 0` : under(), ...image] })];
+    }
     if (process.env.AGAIN) {
       const [own, turn, scale, text] = [`${color().replace(/[^,]*$/, "1")} 0`, below(2) ? part(-30, 30) : 0, part(0.8, 1.3), `text ${x + 2} ${y + 17} 14 ${color()} ${pick(["H", "Ha"])}`];
       if (i % 3 === 0) return [`cover ${seed} ${i}`, element({ at, way, turn, scale, x: part(-4, 4), y: part(-3, 3), inside: [text, ...inside, `fill ${at.join(" ")} ${own}`].filter((p) => i % 2 || !p.startsWith("image")) })];
@@ -80,6 +93,8 @@ const random = (seed) => {
 const seed = process.argv[2], cases = seed ? random(Number(seed)) : chosen(), name = seed ? `pictures-${seed}` : "pictures";
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = data("image/png", `${FOLDER}/noise-even.png`).slice(4, -1);
+// `channel` has the pixels of `even`, and an alpha channel in which all are 255.
+const files = { even: picture, alpha: data("image/png", `${FOLDER}/noise-alpha.png`).slice(4, -1), channel: `data:image/png;base64,${PNG.sync.write(PNG.sync.read(readFileSync(`${FOLDER}/noise-even.png`)), { colorType: 6 }).toString("base64")}` };
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
 // The transform and the opacity of an element are on itself, and not on boxes around it.
 const html = (drawing) => {
@@ -90,6 +105,7 @@ const html = (drawing) => {
     if (kind === "move") { transform = `translate(${v[4]}px,${v[5]}px)${+v[6] ? ` rotate(${v[6]}deg)` : ""} scale(${v[7]})`; inGroup = true; ends.push(""); return ""; }
     if (kind === "group" && later && (inGroup || all[i + 1].startsWith("picture "))) { own = v[0]; ends.push(""); return ""; }
     if (kind === "group") { ends.push("</div>"); return box(0, 0, 0, 0, `opacity:${v[0]}`); }
+    if (kind === "clip" && all[i + 1].startsWith(`image ${v.slice(0, 4).join(" ")} `)) { ends.push(""); return ""; }
     if (kind === "clip") { ends.push("</div></div>"); return box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`, box(-v[0], -v[1], 0, 0, "")); }
     if (kind === "picture") {
       const [way, x, y, w, h] = v.slice(5), value = { opacity: own, transform, filter: "brightness(1)" }[way], [ground, color, radius] = /^fill/.test(all[i + 1]) && all[i + 1].startsWith(`fill ${x} ${y} ${w} ${h} `) ? ["own", ...all[i + 1].split(" ").slice(5)] : [];
@@ -98,7 +114,9 @@ const html = (drawing) => {
     }
     if (kind === "fill") return i && all[i - 1].startsWith("picture ") && p.startsWith(`fill ${all[i - 1].split(" ").slice(7).join(" ")} `) ? "" : box(...v.slice(0, 4), `background:rgba(${v[4]});border-radius:${v[5]}px`, "</div>");
     if (kind === "run") return box(...v.slice(0, 4), `background:linear-gradient(90deg,rgba(${v[4]}),rgba(${v[5]}))`, "</div>");
-    if (kind === "image") return `<img src="${picture}" style="left:${v[0]}px;top:${v[1]}px;width:${v[2]}px;height:${v[3]}px">`;
+    // An image that fills a round clip has the round corners itself, and a part of an image is that of `object-fit: cover`.
+    const cut = i && all[i - 1].startsWith(`clip ${v.slice(0, 4).join(" ")} `) ? `;border-radius:${all[i - 1].split(" ")[5]}px` : "";
+    if (kind === "image" || kind === "crop") return `<img src="${files[v.at(-1)]}" style="left:${v[0]}px;top:${v[1]}px;width:${v[2]}px;height:${v[3]}px${kind === "crop" ? ";object-fit:cover" : ""}${cut}">`;
     if (kind === "text") return box(v[0], v[1] - rows(+v[2])[0], 0, 0, `font:${v[2]}px/${rows(+v[2])[0] + rows(+v[2])[1]}px Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
     return ends.pop();
   }).join("");

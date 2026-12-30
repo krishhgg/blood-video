@@ -201,7 +201,7 @@ So these numbers are not fresh for the final rules. A last set of 400 was, and n
 What is behind the misses of all sets:
 
 - **The last two rows** of both tables are classes that whoever writes the list has to warn about.
-- **An opaque image that covers the whole element, over a coloured box.** Chromium fills the last row and column then, and we do not, because our rule only looks at boxes and gradients. This is the upright one with 0.967.
+- **An opaque image that covers the whole element, over a coloured box.** Chromium fills the last row and column then, and we do not, because our rule only looks at boxes and gradients. This is the upright one with 0.967. Whoever writes the list has to warn about these too. The next table says why the rule does not count images.
 - **Upright, and the page cuts off less than 1 px.** Our other edges are hard then, where Chromium's are soft. This is the upright one with 0.989.
 - **The two upright ones below 0.99 in seed 4801** are ties: a text whose baseline, and an edge that, lies exactly between two pixels.
 - **Turned, more steps:** mostly single pixels at the corners and edges.
@@ -209,6 +209,22 @@ What is behind the misses of all sets:
 - **Upright, scaled by 1, with an opaque background and a text:** the last row and column are up to 50 steps off, with an SSIM of 0.9936. In the new sets it did not come up.
 - **An image that is alone, evenly scaled and smaller than its element:** its own edges are up to 44 steps off, with an SSIM of at least 0.998.
 - **Letters that reach out of the element, scaled:** a few pixels at their edges are up to 62 steps off, with an SSIM of at least 0.9983.
+
+**A rule for opaque images was tried, and missed.** We wrote it down first: an image whose file has no alpha channel counts as an opaque box. Then 400 new drawings (`OPAQUE=1 TURN=half`, seed 4805) were recorded on Linux x86-64 and compared once, with the bounds from above. 109 were outside, so the rule is not in `pkg/draw`:
+
+| Kind | The rule fills | Drawings | Outside of the bounds |
+| --- | --- | --- | --- |
+| An image without an alpha channel covers the element | yes | 80 | 29 |
+| A part of one does, by `object-fit: cover` | yes | 40 | 30 |
+| One and a box cover it together | yes | 40 | 22 |
+| One covers it, and something small lies on top | yes | 40 | 7 |
+| One covers it, and no colour has half of the size | no | 40 | 8 |
+| The file has an alpha channel, and all of it is 255 | no | 40 | 7 |
+| The image has clear pixels | no | 40 | 2 |
+| The image has round corners | no | 40 | 2 |
+| The image is 1 px too short | no | 40 | 2 |
+
+Of the 80 in the first row, all 21 over an opaque box with round corners are inside of the bounds. 11 of 36 over a smaller opaque box are outside, and 18 of 23 over a translucent one. We saw that only after the comparison, so it is a guess and no rule. The set has no control without the rule, so it does not say how much of a miss comes from the rule and how much from drawing an image in a picture.
 
 **Where these rules come from.** All of them were read from recordings, each against other forms: which elements get such a picture, what counts for its box, the whole number of its pixels, the colour in its last pixels, a box alone, an image alone, and the 2 px of a turned one that is cut. That Chromium counts with 32 bits here was tried because 25 px at 1.2 have 31 pixels, and it then held for 142 of 142 sizes.
 
