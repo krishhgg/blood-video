@@ -15,6 +15,9 @@
 //    program of pkg/encode_frames, makes from the PNG frames in their order. It passes check-video but for the order, see docs/vp9.md:
 //    hardly anything moves in some of its frames, and the encoder saves bits there. How many pictures that are is printed.
 //  - A film with a sound that begins late becomes a video that is silent until then, and then has the samples of the file.
+//  - A film with a flash and a click in the first, the middle and the last frame: the flashes are in exactly these pictures, each click begins at
+//    most 1 sample beside its picture, both tracks are 3 s long, and 1, 4 and 8 workers give the same bytes. ffmpeg decodes both.
+//  - A film with trims, a loop, a volume that changes and another speed has the samples that follow from its files, see tools/check-video.
 //  - Ctrl-C and --overwrite=false leave an older video as it was, the second one also if it appears during the render. All of this needs ffmpeg.
 //
 // Exit code: 0 passed, 1 failed.
@@ -23,6 +26,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readd
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
+import { soundOf, soundProblems } from "../check-video/sound.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { encoder: { type: "string" }, update: { type: "boolean", default: false } } });
@@ -256,6 +260,77 @@ async function withSound() {
   return problems;
 }
 
+/** Left and right in turn, from -1 to 1. The files of this film have a header of 44 bytes. */
+function samplesOf(name) {
+  const file = readFileSync(join(root, "tools/end-to-end/sound/public", name)).subarray(44);
+  return Float64Array.from({ length: file.length / 2 }, (_, i) => file.readInt16LE(i * 2) / 32768);
+}
+
+const SOUND = join(root, "tools/end-to-end/sound/index.ts");
+/** Samples in one frame, at 30 frames a second. */
+const STEP = 1600;
+
+/** Pictures and sound belong together at the start, in the middle and at the end. */
+async function clicks() {
+  const at = join(folder, "clicks");
+  const videos = [];
+  for (const workers of [1, 4, 8]) videos.push(await film(join(at, `${workers}`), SOUND, "Clicks", `--workers=${workers}`));
+  const problems = [];
+  const [one, four, eight] = videos.map((name) => readFileSync(name));
+  if (!one.equals(four) || !one.equals(eight)) problems.push("1, 4 and 8 workers give files with different bytes");
+
+  const [video] = videos;
+  const probe = await run("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time:format=duration", "-of", "json", video]);
+  const { packets, format } = JSON.parse(probe.stdout);
+  const times = packets.map((p) => Number(p.pts_time)).sort((a, b) => a - b);
+  // WebM has whole milliseconds.
+  if (times.length !== 90 || times.some((t, i) => Math.abs(t - i / 30) > 0.001)) problems.push(`the pictures are not at their 90 times: ${times.join(", ")}`);
+  if (Math.abs(Number(format.duration) - 3) > 0.001) problems.push(`the file is ${format.duration} s long, not 3`);
+  const decoder = spawn("ffmpeg", ["-v", "error", "-i", video, "-map", "0:v", "-vf", "scale=1:1:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-fps_mode", "passthrough", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+  const light = [];
+  for await (const part of decoder.stdout) light.push(...part);
+  const flashes = light.flatMap((y, n) => (y > 128 ? [n] : []));
+  if (light.length !== 90 || !isDeepStrictEqual(flashes, [0, 45, 89])) problems.push(`of ${light.length} pictures these are bright: ${flashes.join(", ")}`);
+
+  const heard = soundOf(video);
+  const click = samplesOf("click.wav");
+  if (heard.length !== 90 * STEP * 2) problems.push(`the sound has ${heard.length / 2} samples, not ${90 * STEP}`);
+  const shifts = [0, 45, 89].map((frame) => {
+    let [best, shift] = [0, undefined];
+    for (let s = -960; s <= 960; s++) {
+      let sum = 0;
+      for (let i = 0; i < click.length; i++) sum += click[i] * (heard[(frame * STEP + s) * 2 + i] ?? 0);
+      if (sum > best) [best, shift] = [sum, s];
+    }
+    return shift;
+  });
+  console.log(`     the clicks are ${shifts.join(", ")} samples beside their pictures`);
+  if (!shifts.every((s) => Math.abs(s) <= 1)) problems.push("a click is more than 1 sample beside its picture");
+  // The encoder works in blocks of 20 ms, so a click can be heard a little before and after.
+  const quiet = (i) => [0, 45, 89].every((frame) => i < frame * STEP - 960 || i >= frame * STEP + 480 + 960);
+  let loudest = 0;
+  for (let i = 0; i < heard.length / 2; i++) if (quiet(i)) loudest = Math.max(loudest, Math.abs(heard[i * 2]), Math.abs(heard[i * 2 + 1]));
+  console.log(`     ${loudest.toFixed(6)} is the loudest sample away from the clicks`);
+  if (loudest > 0.01) problems.push(`away from the clicks it is not silent: ${loudest}`);
+  return problems;
+}
+
+/** The sounds of the second film, from their files alone. */
+async function settings() {
+  const video = await film(join(folder, "settings"), SOUND, "Settings", "--workers=4");
+  const [music, wanted] = [samplesOf("music.wav"), new Float64Array(90 * STEP * 2)];
+  /** `from`, `count` in frames of the film. `place` and `volume` get the samples since the start of the sound. */
+  const play = (from, count, place, volume) => {
+    for (let i = 0; i < count * STEP; i++) for (const side of [0, 1]) wanted[(from * STEP + i) * 2 + side] += music[place(i) * 2 + side] * volume(i);
+  };
+  play(0, 9, (i) => 4 * STEP + i, () => 0.5);
+  play(20, 25, (i) => 3 * STEP + (i % (8 * STEP)), () => 0.4);
+  play(40, 15, (i) => i, (i) => Math.floor(i / STEP) / 15);
+  // At 1.5 times the speed the tone of 440 Hz is one of 660, and half a second takes a third.
+  for (let i = 0; i < 16000; i++) for (const side of [0, 1]) wanted[(70 * STEP + i) * 2 + side] += 0.5 * Math.sin((2 * Math.PI * 660 * i) / 48000);
+  return soundProblems(soundOf(video), wanted);
+}
+
 /** An older file stays if the render may not replace it, and after Ctrl-C. A whole render replaces it. */
 async function olderVideo() {
   const at = join(folder, "older");
@@ -368,6 +443,8 @@ try {
       await part("a video of the title card", video);
       await part("a video over an older file", olderVideo);
       await part("a video of a film with sound", withSound);
+      await part("clicks and flashes together", clicks);
+      await part("trims, a loop, a volume that changes and a speed", settings);
     }
   }
 } finally {

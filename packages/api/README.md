@@ -97,7 +97,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
-| `Audio`, `Html5Audio`, and `Audio` from `@remotion/media` | Draw nothing. Each one that is heard is a [record](../../docs/contracts/audio-timeline.md) in the message of the frame. There is no mixer yet: the [render command](../../docs/render.md) leaves the sound out of a folder of pictures, with one warning, and stops if the file is missing. See [sound](#sound). |
+| `Audio`, `Html5Audio`, and `Audio` from `@remotion/media` | Draw nothing. Each one that is heard is a [record](../../docs/contracts/audio-timeline.md) in the message of the frame. The [render command](../../docs/render.md) puts WAV files into a WebM video. It leaves the sound out of a folder of pictures, with one warning, and stops if a file is missing. See [sound](#sound). |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
 
