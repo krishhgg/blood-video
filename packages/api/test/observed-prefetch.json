@@ -1,0 +1,43 @@
+{
+"packages": "remotion and @remotion/preload 4.0.550, in a render with Chrome",
+"how": "Each call was made twice, while the project loads and in a component, with the same result. BASE is a server of our own. microtasks says whether the promise was settled within 20 turns of the queue of promises. afterFree is a new waitUntilDone() after free(), and freedFirst one after a free() that came first.",
+"addresses": {"local": "staticFile(\"dot.png\")", "missingLocal": "staticFile(\"none.png\")", "remote": "BASE/ok.png", "redirect": "BASE/redirect, which leads to BASE/ok.png", "noCors": "BASE/nocors.png, without Access-Control-Allow-Origin", "none": "BASE/404", "dead": "an address without a server", "hash": "BASE/ok.png#t=1", "data": "data:image/png;base64,AAAA", "empty": "", "relative": "dot.png"},
+"prefetch": [
+{"name": "local", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "missingLocal", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "remote", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "redirect", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "noCors", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "none", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "dead", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "hash", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "BASE/ok.png", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "BASE/ok.png", "freedFirst": "BASE/ok.png", "progress": 0},
+{"name": "data", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "empty", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "relative", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "undefined", "throws": true, "progress": 0},
+{"name": "number", "throws": true, "progress": 0},
+{"name": "null", "throws": true, "progress": 0},
+{"name": "option base64", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "option blob", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "option odd", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "option type", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0},
+{"name": "option nullOptions", "keys": ["free", "waitUntilDone"], "samePromise": false, "microtasks": "within 20", "value": "#same src", "free": "#undefined", "freeAgain": "#undefined", "afterFree": "#same src", "freedFirst": "#same src", "progress": 0}
+],
+"hints": {"names": ["preloadAudio", "preloadFont", "preloadImage", "preloadVideo"], "addresses": ["local", "missingLocal", "remote", "redirect", "noCors", "none", "dead", "hash", "data", "empty", "relative", "undefined", "number", "null"], "each": {"returns": "#function", "undo": "#undefined", "again": "#undefined"}},
+"resolveRedirect": [
+{"key": "local", "end": "http://localhost:3000/public/dot.png"},
+{"key": "missingLocal", "end": "http://localhost:3000/public/none.png"},
+{"key": "remote", "end": "#same src"},
+{"key": "redirect", "end": "BASE/ok.png"},
+{"key": "noCors", "end": "#rejects"},
+{"key": "none", "end": "#same src"},
+{"key": "dead", "end": "#rejects"},
+{"key": "hash", "end": "BASE/ok.png"},
+{"key": "data", "end": "#same src"},
+{"key": "empty", "end": "http://localhost:3000/index.html"},
+{"key": "relative", "end": "http://localhost:3000/dot.png"},
+{"key": "undefined", "end": "http://localhost:3000/undefined"},
+{"key": "number", "end": "http://localhost:3000/5"},
+{"key": "null", "end": "http://localhost:3000/null"}
+]
+}

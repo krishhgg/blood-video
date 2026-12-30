@@ -97,6 +97,9 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
+| `prefetch` | Everything. As documented for a render, it loads nothing, and `waitUntilDone()` gives the address back at once, without a part such as `#t=1`. |
+| `preloadImage`, `preloadVideo`, `preloadAudio`, `preloadFont` of `@remotion/preload` | Everything. They are hints and do nothing. |
+| `resolveRedirect` of `@remotion/preload` | Only for a file in `public/`, an imported file and a `data:` URL, which lead nowhere else. An address of a server is an error (BV3003), because a render does not load anything from the network. |
 | `Audio` | Always refused, at the place where it is written |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.

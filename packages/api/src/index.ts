@@ -13,6 +13,8 @@ export { Easing } from "./easing.ts";
 export type { EasingFunction } from "./easing.ts";
 export { interpolate } from "./interpolate.ts";
 export type { ExtrapolateType, InterpolateOptions } from "./interpolate.ts";
+export { prefetch } from "./prefetch.ts";
+export type { PrefetchOnProgress } from "./prefetch.ts";
 export { measureSpring, spring } from "./spring.ts";
 export type { SpringConfig } from "./spring.ts";
 export { staticFile } from "./static-file.ts";
