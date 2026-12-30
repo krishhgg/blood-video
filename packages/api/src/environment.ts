@@ -9,6 +9,7 @@ import { observerFor } from "./mutation-observer.ts";
 import { callLoadListener, type Place } from "./load-events.ts";
 import { missingFunction } from "./missing-function.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
+import { TextDecoder, TextEncoder } from "./text-coding.ts";
 import { listKey } from "./text.ts";
 import { START, VideoTime } from "./video-time.ts";
 import { DOCUMENT_METHODS } from "./window-names.ts";
@@ -819,6 +820,8 @@ export function installEnvironment(): void {
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
+    TextEncoder,
+    TextDecoder,
     Intl: only("Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });

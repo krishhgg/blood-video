@@ -101,3 +101,33 @@ export const IN_BODY: [code: string, answer: unknown][] = [
  */
 export const LOADING = ["DOMContentLoaded", "load", "pageshow"];
 export const HEARD = ["DOMContentLoaded document document", "DOMContentLoaded document window", "load document window", "pageshow document window"];
+/** https://encoding.spec.whatwg.org/. Asked in the test of the writing API too. Bytes are written as numbers, and a character that is lost is U+FFFD. */
+export const CODING: [code: string, answer: unknown][] = [
+  ["[[...new TextEncoder().encode('a\\u00e9\\u20ac\\u{1f600}')], new TextEncoder().encoding, new TextEncoder().encode().length]", [[97, 195, 169, 226, 130, 172, 240, 159, 152, 128], "utf-8", 0]],
+  // Half of a pair, and what is no text.
+  ["[[...new TextEncoder().encode('\\ud83d')], [...new TextEncoder().encode('\\ude00a')], [...new TextEncoder().encode(null)], new TextEncoder().encode(undefined).length]", [[239, 191, 189], [239, 191, 189, 97], [110, 117, 108, 108], 0]],
+  // Only whole characters are written.
+  ["((to) => [new TextEncoder().encodeInto('a\\u{1f600}b', to), [...to]])(new Uint8Array(4))", [{ read: 1, written: 1 }, [97, 0, 0, 0]]],
+  ["((to) => [new TextEncoder().encodeInto('a\\u{1f600}b', to), [...to]])(new Uint8Array(6))", [{ read: 4, written: 6 }, [97, 240, 159, 152, 128, 98]]],
+  ["['TextEncoder()', 'new TextEncoder().encodeInto(\"a\")', 'new TextEncoder().encodeInto(\"a\", [])', 'TextDecoder()', 'new TextDecoder().decode(\"a\")', 'new TextDecoder().decode(null)', 'new TextDecoder().decode([97])', 'new TextDecoder(\"utf-8\", 1)'].map((code) => { try { return (0, eval)(code); } catch (error) { return error.name; } })", Array(8).fill("TypeError")],
+  ["((d) => [d.encoding, d.fatal, d.ignoreBOM, String(d), String(new TextEncoder())])(new TextDecoder())", ["utf-8", false, false, "[object TextDecoder]", "[object TextEncoder]"]],
+  ["((d) => [d.fatal, d.ignoreBOM])(new TextDecoder('utf-8', { fatal: 1, ignoreBOM: 'a' }))", [true, true]],
+  // Without bytes, and from each kind of a view.
+  ["[new TextDecoder().decode(), new TextDecoder().decode(new Uint8Array([97, 98, 99]).subarray(1)), new TextDecoder().decode(new Uint16Array([0x6261])), new TextDecoder().decode(new Uint8Array([97]).buffer), new TextDecoder().decode(new DataView(new Uint8Array([97, 98]).buffer, 1))]", ["", "bc", "ab", "a", "b"]],
+  // The mark at the start goes away once.
+  ["[[], [{ ignoreBOM: true }]].map((more) => [...new TextDecoder('utf-8', ...more).decode(new Uint8Array([239, 187, 191, 239, 187, 191, 97]))].map((c) => c.codePointAt(0)))", [[65279, 97], [65279, 65279, 97]]],
+  // Wrong bytes: how many are lost at a time. https://encoding.spec.whatwg.org/#utf-8-decoder
+  ["[[0x80], [0xc0, 0xaf], [0xe0, 0x80, 0x80], [0xed, 0xa0, 0x80], [0xf0, 0x9f, 0x98], [0xf0, 0x9f, 0x98, 0x61], [0xf4, 0x90, 0x80, 0x80], [0xe2, 0x82, 0xe2, 0x82, 0xac], [0xff, 0x61], [0xc3]].map((bytes) => new TextDecoder().decode(new Uint8Array(bytes)))", ["\ufffd", "\ufffd\ufffd", "\ufffd\ufffd\ufffd", "\ufffd\ufffd\ufffd", "\ufffd", "\ufffda", "\ufffd\ufffd\ufffd\ufffd", "\ufffd\u20ac", "\ufffda", "\ufffd"]],
+  ["[[0x80], [0xe2, 0x82], [0x61]].map((bytes) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)); } catch (error) { return error.name; } })", ["TypeError", "TypeError", "a"]],
+  // In parts.
+  ["((d) => [d.decode(new Uint8Array([0xf0, 0x9f]), { stream: true }), d.decode(new Uint8Array([0x98]), { stream: true }), d.decode(new Uint8Array([0x80, 0xe2]), { stream: true }), d.decode(), d.decode(new Uint8Array([0x82]))])(new TextDecoder())", ["", "", "\u{1f600}", "\ufffd", "\ufffd"]],
+  ["((d) => [d.decode(new Uint8Array([239, 187]), { stream: true }), d.decode(new Uint8Array([191, 97]), { stream: true }), [...d.decode(new Uint8Array([239, 187, 191]))].length, d.decode(new Uint8Array([239, 187, 191, 98]))])(new TextDecoder())", ["", "a", 1, "b"]],
+  // The names of the two encodings that we have.
+  ["['utf8', ' UTF-8\\n', 'unicode-1-1-utf-8', 'unicode11utf8', 'unicode20utf8', 'x-unicode20utf8'].map((name) => new TextDecoder(name).encoding)", Array(6).fill("utf-8")],
+  ["['ansi_x3.4-1968', 'ascii', 'cp1252', 'cp819', 'csisolatin1', 'ibm819', 'iso-8859-1', 'iso-ir-100', 'iso8859-1', 'iso88591', 'iso_8859-1', 'iso_8859-1:1987', 'l1', 'latin1', 'us-ascii', 'windows-1252', 'x-cp1252'].map((name) => new TextDecoder(name).encoding)", Array(17).fill("windows-1252")],
+  // Every byte in windows-1252.
+  ["new TextDecoder('ascii').decode(Uint8Array.from({ length: 128 }, (_, i) => i + 128))", `\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178${String.fromCharCode(...Array.from({ length: 96 }, (_, i) => i + 160))}`],
+  ["new TextDecoder('latin1', { fatal: true }).decode(Uint8Array.from({ length: 128 }, (_, i) => i)) === String.fromCharCode(...Array.from({ length: 128 }, (_, i) => i))", true],
+  // What comes after an error in a part.
+  ["((d) => { const out = []; for (const bytes of [[97, 255, 98], [99]]) try { out.push(d.decode(new Uint8Array(bytes), { stream: true })); } catch (error) { out.push(error.name); } return out; })(new TextDecoder('utf-8', { fatal: true }))", ["TypeError", "bc"]],
+];
