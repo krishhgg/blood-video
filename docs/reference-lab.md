@@ -166,6 +166,29 @@ node tools/reference/compare.mjs REFERENCE CANDIDATE \
 
 The SSIM values agree with scikit-image (`gaussian_weights=True, sigma=1.5, use_sample_covariance=False`) to 12 decimal places on four of the layout pages.
 
+## Judging whole projects
+
+`judge.mjs` compares our renders of whole projects with Remotion's frames and gives every project one verdict.
+
+```sh
+node tools/reference/judge.mjs LIST.json [--jobs N] [--json FILE] [--diff DIR]
+```
+
+The head of the file shows what `LIST.json` holds: both browser versions, and for each project its size, the reference frames, the places of its text, and our renders with 1, 4 and 8 workers.
+
+| Verdict | Meaning |
+| --- | --- |
+| passed | Every frame is inside all three lines, and the pixels are the same with 1, 4 and 8 workers |
+| stopped | Our renderer refused the project with a named error and left no frames. This is an honest refusal, not a pass |
+| failed | A frame is missing, has another size or is outside a line, the workers disagree, or the render crashed |
+| not compared | Something that a verdict needs is missing, such as a reference frame, the places of the text or a flat area. It says nothing about our renderer |
+
+- The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it, in both pictures.
+- The last line counts all four verdicts, over all projects in the list. Warnings of a project are printed beside it, also if it passed.
+- What our drawing cannot match yet is under [known differences](drawing.md#known-differences). The judge makes no exception for it, so a project that uses it can fail.
+- It does not check the video file or the sound, and says so in every result.
+- Exit codes: 0 all passed, 1 one failed, 2 one was not compared or the call was wrong, 4 nothing worse than a stop.
+
 ## Remotion references
 
 `capture-remotion.mjs` runs the pinned Remotion 4.0.550 through its documented API. It writes the 150 title card frames as lossless PNG, an MP4 with the default H.264 settings, and the observed values.

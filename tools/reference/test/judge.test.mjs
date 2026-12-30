@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import pngjs from "pngjs";
+import { encode } from "../lib/compare.mjs";
+import { save } from "../lib/files.mjs";
+import { compareFlat, judgeFrame, judgeProject, LINES } from "../lib/judge.mjs";
+import { temporaryFolder } from "./folder.mjs";
+
+const W = 240;
+const H = 160;
+const paint = (colour, width = W, height = H) => {
+  const data = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data.set([...colour(x, y), 255], (y * width + x) * 4);
+  return { width, height, data };
+};
+// A pale page with a green card, and thin strokes like a short line of text. The text is so small that the
+// SSIM of the whole frame hides a shift of it.
+const PAGE = [246, 241, 231];
+const page = (x, y) => {
+  if (x >= 20 && x < 40 && y >= 20 && y < 30 && (x % 5 < 2 || y % 7 < 2)) return [20, 40, 46];
+  return x >= 100 && x < 140 && y >= 40 && y < 80 ? [60, 140, 90] : PAGE;
+};
+const box = { x: 18, y: 18, width: 24, height: 14 };
+const isText = (x, y) => x >= 18 && x < 42 && y >= 18 && y < 32;
+const cardOff = (by) => (x, y) => (page(x, y)[1] === 140 ? [60, 140 + by, 90] : page(x, y));
+const textShifted = (dx, dy) => (x, y) => (isText(x, y) ? page(x - dx, y - dy) : page(x, y));
+const reference = paint(page);
+const judge = (colour) => judgeFrame(reference, paint(colour), [box]);
+
+test("the pass lines are the ones of the project, and cannot be changed", () => {
+  assert.deepEqual({ ...LINES }, { ssim: 0.985, textSsim: 0.95, flat: 2 });
+  assert.throws(() => { LINES.flat = 3; }, TypeError);
+});
+
+test("equal pictures pass", () => {
+  const { failures, ssim, text, maxDifference, flat } = judge(page);
+  assert.deepEqual([failures, ssim, text, maxDifference, flat.largest], [[], 1, [1], 0, 0]);
+});
+
+test("a flat area that is off by 3 fails, by 2 passes, and for this reason only", () => {
+  for (const by of [3, -3]) assert.deepEqual(judge(cardOff(by)).failures, ["frame: flat areas differ by 3, more than 2"]);
+  for (const by of [1, 2, -2]) assert.deepEqual(judge(cardOff(by)).failures, []);
+});
+
+test("a text box that is shifted by one pixel fails, although the whole frame passes", () => {
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const { failures } = judge(textShifted(dx, dy));
+    assert.equal(failures.length, 1, failures.join());
+    assert.match(failures[0], /^text at 18,18: SSIM 0\.\d+ is below 0.95$/);
+  }
+  // Without the box nothing finds it.
+  assert.deepEqual(judgeFrame(reference, paint(textShifted(1, 0))).failures, []);
+});
+
+test("another size, missing text and an empty frame fail", () => {
+  assert.deepEqual(judgeFrame(reference, paint(page, W, H - 1), [box]).failures, ["size is 240x159, expected 240x160"]);
+  assert.match(judge((x, y) => (isText(x, y) ? PAGE : page(x, y))).failures.join(), /text at 18,18: candidate is one flat colour/);
+  assert.match(judge(() => PAGE).failures.join(), /frame: candidate is one flat colour/);
+});
+
+test("flat means that 5 by 5 pixels have one colour in both pictures", () => {
+  const spot = (size, by) => paint((x, y) => (x >= 60 && x < 60 + size && y >= 100 && y < 100 + size ? [246 - by, 241, 231] : page(x, y)));
+  assert.equal(compareFlat(reference, spot(5, 40)).largest, 40);
+  assert.equal(compareFlat(reference, spot(4, 40)).largest, 0);
+  assert.equal(compareFlat(spot(4, 40), reference).largest, 0);
+  // The two outermost rows and columns have no full surroundings.
+  const edges = compareFlat(paint(() => PAGE), paint((x, y) => (x < 2 || y < 2 || x >= W - 2 || y >= H - 2 ? [0, 0, 0] : PAGE)));
+  assert.deepEqual(edges, { largest: 0, inReference: (W - 4) * (H - 4), inBoth: (W - 8) * (H - 8) });
+  // Alpha counts too.
+  const clear = paint(page);
+  for (let i = 3; i < clear.data.length; i += 4) clear.data[i] = 250;
+  assert.equal(compareFlat(reference, clear).largest, 5);
+});
+
+test("the fast search for flat pixels finds what a plain one finds", () => {
+  let seed = 7;
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let round = 0; round < 40; round++) {
+    const [w, h] = [1 + random(24), 1 + random(24)];
+    const picture = paint(() => [random(24) === 0 ? 9 : 8, 0, 0], w, h);
+    const colour = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : picture.data[(y * w + x) * 4]);
+    let plain = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let same = true;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) same &&= colour(x + dx, y + dy) === colour(x, y);
+      if (same) plain++;
+    }
+    assert.equal(compareFlat(picture, picture).inBoth, plain, `${w}x${h}`);
+  }
+});
+
+const problem = (code, severity = "error", more = {}) => ({ code, severity, feature: "f", message: "m", source: null, fix: "", ...more });
+const report = (...diagnostics) => ({ version: 0, diagnostics });
+const text = { source: "made by the test", frames: Array(3).fill({ characters: 4, boxes: [box] }) };
+
+/** Writes a project of three frames that is right, lets `change` spoil it, and returns its description. */
+function project(dir, name, change = () => {}) {
+  const base = join(dir, name);
+  const files = {
+    put: (path, content) => save(join(base, path), content?.data ? encode(content) : content),
+    remove: (path) => rmSync(join(base, path), { recursive: true }),
+  };
+  files.each = (action) => [1, 4, 8].forEach((workers) => action(`ours/${workers}`));
+  files.put("text.json", text);
+  for (let n = 0; n < 3; n++) files.put(`reference/frame-${n}.png`, reference);
+  files.each((run) => {
+    files.put(`${run}.json`, report());
+    for (let n = 0; n < 3; n++) files.put(`${run}/00000${n}.png`, reference);
+  });
+  const made = {
+    name, width: W, height: H, frames: 3, reference: join(base, "reference"), text: join(base, "text.json"),
+    runs: [1, 4, 8].map((workers) => ({ workers, frames: join(base, `ours/${workers}`), exitCode: 0, report: join(base, `ours/${workers}.json`) })),
+  };
+  change(files, made);
+  return made;
+}
+/** All three renders end with this exit code and report, without frames. */
+const ends = (exitCode, ...diagnostics) => ({ put, remove, each }, made) => {
+  each((run) => { put(`${run}.json`, report(...diagnostics)); remove(run); });
+  for (const run of made.runs) run.exitCode = exitCode;
+};
+const all = (action) => (files) => files.each((run) => action(files, run));
+const noise = (x, y) => [(x * 7 + y * 13) % 5 + 100, 50, 50];
+
+const cases = [
+  ["equal", undefined, "passed", []],
+  ["same-pixels-other-bytes", ({ put }) => put("ours/8/000001.png", pngjs.PNG.sync.write(Object.assign(new pngjs.PNG({ width: W, height: H }), { data: reference.data }), { deflateLevel: 0 })), "passed", []],
+  ["warning", all(({ put }, run) => put(`${run}.json`, report(problem("BV5013", "warning", { frames: 2 })))), "passed", []],
+  ["no-text", ({ put }) => put("text.json", { source: "test", frames: Array(3).fill({ characters: 0, boxes: [] }) }), "passed", []],
+
+  ["flat-off-by-3", all(({ put }, run) => put(`${run}/000001.png`, paint(cardOff(3)))), "failed", ["frame 1: flat areas differ by 3, more than 2"]],
+  ["text-shifted", all(({ put }, run) => put(`${run}/000002.png`, paint(textShifted(1, 0)))), "failed", [/^frame 2: text at 18,18: SSIM 0\.\d+ is below 0.95$/]],
+  ["missing-frame", all(({ remove }, run) => remove(`${run}/000001.png`)), "failed", [1, 4, 8].map((n) => `with ${n} workers: frame 1 missing`)],
+  ["last-frame-missing-once", ({ remove }) => remove("ours/1/000002.png"), "failed", ["with 1 workers: frame 2 missing"]],
+  ["extra-frame", ({ put }) => put("ours/4/000003.png", reference), "failed", ["with 4 workers: frame 3 not in the reference"]],
+  ["wrong-size", all(({ put }, run) => put(`${run}/000000.png`, paint(page, W + 1, H))), "failed", ["frame 0: size is 241x160, expected 240x160"]],
+  ["damaged", ({ put }) => put("ours/4/000000.png", "not a picture"), "failed", [/^frame 0: cannot be read with 4 workers/]],
+  ["wrong-name", ({ put }) => put("ours/1/frame-3.png", reference), "failed", ["with 1 workers: frame-3.png is not the name of a frame"]],
+  ["no-folder", ({ remove }) => remove("ours/8"), "failed", [/^with 8 workers: .*no such file/]],
+  ["workers-differ", ({ put }) => put("ours/8/000001.png", paint(cardOff(1))), "failed", ["frame 1: other pixels with 8 workers than with 1"]],
+  ["workers-warn-differently", ({ put }) => put("ours/8.json", report(problem("BV5013", "warning"))), "failed", ["the number of workers changes the warnings"]],
+  ["never-flat", all(({ put }, run) => { for (let n = 0; n < 3; n++) put(`${run}/00000${n}.png`, paint((x, y) => page(x, y).map((v, c) => (c === 2 ? v + ((x + y) % 2) : v)))); }), "failed", ["no flat area of the reference is flat in ours"]],
+
+  // How a render ends.
+  ["stopped", ends(1, problem("BV2003"), problem("BV2001"), problem("BV2003")), "stopped", []],
+  ["stopped-with-files", all(({ put }, run) => put(`${run}.json`, report(problem("BV2001")))), "failed", Array(3).fill(/exit code 0, but the report has the error BV2001/)],
+  ["left-files", ({ put, each }, made) => { each((run) => put(`${run}.json`, report(problem("BV2001")))); for (const run of made.runs) run.exitCode = 1; }, "failed", Array(3).fill(/stopped with BV2001, but left files behind/)],
+  ["stopped-once", ({ put, remove }, made) => { put("ours/8.json", report(problem("BV2001"))); remove("ours/8"); made.runs[2].exitCode = 1; }, "failed", ["the number of workers changes how the render ends: 1: complete; 4: complete; 8: BV2001"]],
+  ["no-named-error", ends(1), "failed", Array(3).fill(/exit code 1 without a named error/)],
+  ["only-a-warning", ends(1, problem("BV5013", "warning")), "failed", Array(3).fill(/exit code 1 without a named error/)],
+  ["internal", ends(1, problem("BV9002")), "failed", Array(3).fill(/internal error BV9002/)],
+  ["crash", ends(139, problem("BV2001")), "failed", Array(3).fill(/the render crashed \(exit code 139\)/)],
+  ["killed", ends(null), "failed", Array(3).fill(/the render crashed \(exit code null\)/)],
+  ["no-report", ({ remove }) => remove("ours/4.json"), "failed", [/^with 4 workers: the report cannot be read/]],
+  ["odd-report", ends(1, problem("BV2001", "fatal")), "failed", Array(3).fill(/unknown severity/)],
+
+  // Nothing that could be judged.
+  ["wrong-call", ends(2), "not compared", [/wrong arguments/]],
+  ["reference-short", ({ remove }) => remove("reference/frame-2.png"), "not compared", ["the reference has no frame 2"]],
+  ["both-short", ({ remove, each }) => { remove("reference/frame-2.png"); each((run) => remove(`${run}/000002.png`)); }, "not compared", ["the reference has no frame 2"]],
+  ["reference-long", ({ put }) => put("reference/frame-3.png", reference), "not compared", ["the reference has 4 frames, not 3"]],
+  ["reference-size", (_, made) => { made.width = 241; }, "not compared", ["frame 0: the reference is 240x160, not 241x160"]],
+  ["reference-damaged", ({ put }) => put("reference/frame-0.png", "x"), "not compared", [/^frame 0: cannot read the reference/]],
+  ["text-without-box", ({ put }) => put("text.json", { ...text, frames: Array(3).fill({ characters: 4, boxes: [] }) }), "not compared", ["the project has text, but there is no text box"]],
+  ["text-in-the-wrong-place", ({ put }) => put("text.json", { ...text, frames: Array(3).fill({ characters: 4, boxes: [{ ...box, y: 100 }] }) }), "not compared", ["no text box shows anything in the reference"]],
+  ["text-of-other-length", ({ put }) => put("text.json", { ...text, frames: text.frames.slice(1) }), "not compared", ["the text boxes are for 2 frames, not 3"]],
+  ["text-from-nowhere", ({ put }) => put("text.json", { ...text, source: " " }), "not compared", ["the text boxes do not say where they come from"]],
+  ["box-outside", ({ put }) => put("text.json", { ...text, frames: Array(3).fill({ characters: 4, boxes: [{ ...box, x: 230 }] }) }), "not compared", [/outside the 240x160 picture/]],
+  ["nothing-flat", ({ put, each }) => { for (let n = 0; n < 3; n++) { put(`reference/frame-${n}.png`, paint(noise)); each((run) => put(`${run}/00000${n}.png`, paint(noise))); } }, "not compared", ["the reference has no flat area"]],
+  ["two-runs", (_, made) => { made.runs.pop(); }, "not compared", ["the runs must have 1, 4, 8 workers, not 1, 4"]],
+  ["unknown-key", (_, made) => { made.minSsim = 0.5; }, "not compared", ['unknown key "minSsim" in the project']],
+];
+
+test("each project gets the right verdict for the right reason", async (t) => {
+  const dir = temporaryFolder(t);
+  for (const [name, change, verdict, reasons] of cases) {
+    const result = await judgeProject(project(dir, name, change), { jobs: 2 });
+    assert.equal(result.verdict, verdict, `${name}: ${result.failures.join("; ")}`);
+    assert.equal(result.failures.length, reasons.length, `${name}: ${result.failures.join("; ")}`);
+    for (const [i, reason] of reasons.entries()) (typeof reason === "string" ? assert.equal : assert.match)(result.failures[i], reason, name);
+    if (name === "stopped") assert.deepEqual(result.codes, ["BV2001", "BV2003"]);
+  }
+});
+
+test("command line: every project is printed, with warnings, browsers, exit codes, JSON and diff pictures", (t) => {
+  const dir = temporaryFolder(t);
+  const made = Object.fromEntries(["warning", "stopped", "flat-off-by-3", "reference-short"].map((name) => [name, project(dir, name, cases.find((c) => c[0] === name)[1])]));
+  made.uncounted = project(dir, "uncounted", all(({ put }, run) => put(`${run}.json`, report(problem("BV3008", "warning")))));
+  const browsers = { "these projects": "Chromium 158.0.8127.2", "fixtures/layout": "Chrome Headless Shell 161.0.8219.4" };
+  const run = (list, ...more) => {
+    const file = join(dir, "list.json");
+    writeFileSync(file, JSON.stringify(list));
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "../judge.mjs"), file, "--jobs", "2", ...more], { cwd: dir, encoding: "utf8" });
+    return [status, stdout + stderr];
+  };
+  // Paths may start at the folder of the list.
+  const [status, printed] = run({ browsers, projects: [{ ...made.warning, reference: "warning/reference", text: "warning/text.json" }] });
+  assert.equal(status, 0);
+  assert.equal(printed, `Compared with Chromium 158.0.8127.2. The pages of fixtures/layout are from another one: Chrome Headless Shell 161.0.8219.4.
+PASSED  warning
+  3 frames: lowest SSIM 1.00000, lowest text SSIM 1.00000, flat areas differ by 0
+  measured on 3 text boxes (made by the test) and ${3 * compareFlat(reference, reference).inBoth} flat pixels
+  warning BV5013: f, in 2 frames
+Not checked: the video file and its sound. Only the drawn frames were compared.
+1 of 1 passed, 0 stopped, 0 failed, 0 not compared
+`);
+  const stopped = run({ browsers, projects: [made.uncounted, made.stopped] });
+  assert.equal(stopped[0], 4);
+  assert.match(stopped[1], /warning BV3008: f, number of frames not in the report\n/);
+  assert.match(stopped[1], /STOPPED {2}stopped {2}BV2001, BV2003\n.*\n1 of 2 passed, 1 stopped, 0 failed, 0 not compared\n$/);
+  assert.equal(run({ browsers, projects: [made.warning, made.stopped, made["flat-off-by-3"]] }, "--json", "out.json", "--diff", "diff")[0], 1);
+  const saved = JSON.parse(readFileSync(join(dir, "out.json"), "utf8"));
+  assert.deepEqual(saved.results.map((r) => r.verdict), ["passed", "stopped", "failed"]);
+  assert.deepEqual(saved.browsers, browsers);
+  assert.deepEqual([0, 1, 2].map((n) => existsSync(join(dir, `diff/flat-off-by-3/${n}.png`))), [false, true, false]);
+  assert.equal(run({ browsers, projects: [made["flat-off-by-3"], made["reference-short"]] })[0], 2);
+
+  const one = [made.warning];
+  for (const list of [{ browsers, projects: [] }, { projects: one }, { browsers: { "these projects": "158" }, projects: one }, { browsers, projects: [{ ...made.warning, name: ".." }] }, { browsers, projects: [...one, ...one] }]) assert.equal(run(list)[0], 2);
+  assert.equal(run({ browsers, projects: one }, "--jobs", "0")[0], 2);
+  assert.equal(run({ browsers, projects: one }, "--min-ssim", "0.5")[0], 2);
+});
