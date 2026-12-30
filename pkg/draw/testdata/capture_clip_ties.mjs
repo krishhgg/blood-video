@@ -89,12 +89,13 @@ function html(c, slot) {
   return `${out + box(c.from, c.size, `${more}border-radius:${c.radius}px;overflow:hidden`)}<div style="left:-9px;top:-9px;width:200px;height:200px;background:#000"></div></div>${"</div>".repeat(c.levels.length + 1)}`;
 }
 
-const all = [...cases(N, false, false), ...cases(N, false, true), ...cases(N, true, false), ...cases(N, false, false, 2)];
+// Each kind has pages of its own, so that no strip across the page meets one down the page, for every N and seed.
+const kinds = [cases(N, false, false), cases(N, false, true), cases(N, true, false), cases(N, false, false, 2)];
+const pages = kinds.flatMap((all) => Array.from({ length: Math.ceil(all.length / PER) }, (_, i) => all.slice(i * PER, (i + 1) * PER)));
 const browser = await chromium.launch({ args: FLAGS });
 const page = await browser.newPage({ viewport: { width: LONG, height: LONG }, deviceScaleFactor: 1 });
 const lines = [];
-for (let i = 0; i < all.length; i += PER) {
-  const some = all.slice(i, i + PER);
+for (const some of pages) {
   await page.setContent(`<!doctype html><style>body{margin:0;background:#fff}div{position:absolute}</style>${some.map(html).join("")}`);
   const { data } = PNG.sync.read(await page.screenshot());
   some.forEach((c, slot) => {

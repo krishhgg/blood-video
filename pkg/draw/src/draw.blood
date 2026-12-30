@@ -158,7 +158,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                     frame = one
                     outside = fences[outside - 1].outside
                 }
-                let shape = outline_of_clip(frame, matrix, w, h)
+                let shape = outline_of_clip(frame, matrix, outer.len() > 1, w, h)
                 let sides = within(sides_around(fences, outside, groups), sides_of(shape))
                 fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })

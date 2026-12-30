@@ -126,12 +126,12 @@ priv fn is_axial(m: Matrix) -> bool { (m.b == 0.0 && m.c == 0.0) || (m.a == 0.0 
 
 /// The outline of a clip. One that is a box on the surface too is rounded in another way than a filled box:
 /// if all four sides are on whole pixels after rounding to 1/4 px, they stay there. Else only the heights are
-/// rounded to 1/4 px.
-priv fn outline_of_clip(r: Frame, m: Matrix, width: u32, height: u32) -> Shape {
+/// rounded to 1/4 px. `nested` says that `m` is the product of more than one transform.
+priv fn outline_of_clip(r: Frame, m: Matrix, nested: bool, width: u32, height: u32) -> Shape {
     if !(is_axial(m) && is_box(r.radii)) { return trace(r, m, width, height, true, .None) }
     let (p, q) = (place(m, r.from), place(m, r.to))
     let sides = [p.x, p.y, q.x, q.y]
-    let at = sides_of_clip(sides, quarters_of_clip(sides, m))
+    let at = sides_of_clip(sides, quarters_of_clip(sides, nested))
     let (left, top, right, bottom) = (at[0], at[1], at[2], at[3])
     joined([Spot { x: left, y: top }, Spot { x: right, y: top }, Spot { x: right, y: bottom }, Spot { x: left, y: bottom }], Spot { x: width.to_f64(), y: height.to_f64() }, true)
 }
@@ -141,10 +141,9 @@ priv fn outline_of_clip(r: Frame, m: Matrix, width: u32, height: u32) -> Shape {
 /// Chromium rounds to 32 bits after each step of nested transforms, and a list does not have these steps. What is meant
 /// to be half way is then often a little less here, and Chromium mostly goes right and down. So a side that is less than
 /// half way by one step of an `f32` goes there too. One transform by itself has no such steps, and the exact place decides.
-priv fn quarters_of_clip(sides: [f64; 4], m: Matrix) -> [f64; 4] {
-    let one = is_single(m)
+priv fn quarters_of_clip(sides: [f64; 4], nested: bool) -> [f64; 4] {
     let out = sides
-    for i in 0..4u64 { out[i] = to_step(sides[i] + (if one { 0.0 } else { step_of_clip(sides[i]) }), 4.0) }
+    for i in 0..4u64 { out[i] = to_step(sides[i] + (if nested { step_of_clip(sides[i]) } else { 0.0 }), 4.0) }
     out
 }
 
@@ -154,9 +153,6 @@ priv fn sides_of_clip(sides: [f64; 4], quarters: [f64; 4]) -> [f64; 4] {
     if (quarters.all { v => v == v.floor() }) { return quarters }
     [(sides[0] * 256.0).floor() / 256.0, quarters[1], (sides[2] * 256.0).floor() / 256.0, quarters[3]]
 }
-
-/// Whether these are the numbers of one transform from a list. A product of two almost never has only numbers of 32 bits.
-priv fn is_single(m: Matrix) -> bool { [m.a, m.b, m.c, m.d, m.e, m.f].all { v => v.to_f32().to_f64() == v } }
 
 /// From the size of `v` to the next `f32`.
 priv fn step_of_clip(v: f64) -> f64 {
@@ -173,7 +169,9 @@ priv fn step_of_clip(v: f64) -> f64 {
 /// counts with its straight sides. For one that is turned this is 0.
 ///
 /// `m` is the product of all open transforms in `f64`, and `nested` says that there are more than one. A product can look
-/// like a single transform, so the numbers do not tell. The picture has `width` by `height` pixels. This does not know what
+/// like a single transform, so the numbers do not tell. The product also does not show large moves that cancel each other
+/// out, such as 1000.3 and -1000.175 px: Chromium loses digits on the way, and this can then return 0 although the edge
+/// differs. All moves count that are still in the product, against the place of the side. The picture has `width` by `height` pixels. This does not know what
 /// the clip cuts off, or which other clips hide its edge.
 pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, m: [f64; 6], nested: bool, width: u32, height: u32) -> u32 {
     let matrix = Matrix { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
@@ -182,7 +180,7 @@ pub fn unsure_clip_steps(shape: bvideo.contract.RoundedRect, m: [f64; 6], nested
     let r = frame_of(shape)
     let (p, q) = (place(matrix, r.from), place(matrix, r.to))
     let sides = [p.x, p.y, q.x, q.y]
-    let ours = if square { quarters_of_clip(sides, matrix) } else { [p.x, to_step(p.y, 4.0), q.x, to_step(q.y, 4.0)] }
+    let ours = if square { quarters_of_clip(sides, nested) } else { [p.x, to_step(p.y, 4.0), q.x, to_step(q.y, 4.0)] }
     let others = ours
     // Steps also get lost where a large number and a large move give a small place.
     let move_by = [matrix.e, matrix.f, matrix.e, matrix.f]

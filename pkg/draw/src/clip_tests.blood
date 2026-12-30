@@ -372,8 +372,24 @@ test "sides of clips half way between two quarters are right, or we say that the
             }
         }
         assert cases == [90, 90, 90, 90]
-        assert wrong == [10, 1, 6, 17]
+        assert wrong == [8, 1, 6, 17]
         assert warned == [60, 41, 60, 60]
+    }
+}
+
+test "nested transforms count as nested, also if their product looks like one" {
+    provide { std.tasks.PoolTasks } {
+        // All numbers of this product are `f32`. The top is at 10.1249994, one step of an `f32` below the middle.
+        let half = (1.0f32 - 1.0 / 16777216.0) / 2.0
+        let scaled: fn(f32) -> bvideo.contract.Command = { s => transform(bvideo.contract.Transform { a: s, b: 0.0, c: 0.0, d: s, e: 0.0, f: 0.0 }) }
+        let clip = rounded(box(0.0, 10.125, 40.0, 10.0), 0.0, 0.0, 0.0, 0.0)
+        let paint = fill(box(0.0, 0.0, 40.0, 40.0), 0xffffff)
+        let nested = draw_once(small(4, 40, [scaled(2.0), scaled(half), .PushClip { shape: clip }, paint.clone(), .PopClip, .PopTransform, .PopTransform]), [])?
+        let one = draw_once(small(4, 40, [scaled(2.0 * half), .PushClip { shape: clip }, paint, .PopClip, .PopTransform]), [])?
+        // A top at 10.25 covers 3/4 of the row, and one at 10 all of it.
+        assert nested.bytes[10 * 16] == 191 && one.bytes[10 * 16] == 255
+        let whole = [2.0 * half.to_f64(), 0.0, 0.0, 2.0 * half.to_f64(), 0.0, 0.0]
+        assert unsure_clip_steps(clip, whole, true, 4, 40) == 64
     }
 }
 
@@ -398,6 +414,8 @@ test "a warning for a clip tells what can change" {
     // A large move with a large place gives a small one, with the steps of the large ones.
     assert steps(box(10.0, 100000.0, 20.0, 20.0), moved(0.0, -99990.0 + 0.125 + 0.03), true) == 64
     assert steps(box(10.0, 100000.0, 20.0, 20.0), moved(0.0, -99990.0 + 0.125 + 0.05), true) == 0
+    // Moves of 1048576, 0.1 and -1048576 px give 0.125 step by step in `f32`. Their product does not show it, and no warning comes.
+    assert steps(r, moved(0.0, 0.1f32.to_f64()), true) == 0
     // Turned by 90 degrees and mirrored, the sides are others.
     assert steps(r, [0.0, 1.0, -1.0, 0.0, 50.0, 0.125], true) == 64 && steps(r, [1.0, 0.0, 0.0, -1.0, 0.0, 50.125], true) == 64
     // Outside of the picture nothing changes, but sides far outside can cut a column in it.
