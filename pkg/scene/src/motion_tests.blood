@@ -23,7 +23,7 @@ test "the same transitions start as in Chromium" {
         }
         if bad.len() > 12 { bad.truncate(12) }
         assert bad == []
-        assert "$right $refused" == "1462 208"
+        assert "$right $refused" == "1482 208"
     }
 }
 

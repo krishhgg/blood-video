@@ -73,6 +73,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `padding` and its sides, and `padding-block`, `padding-inline` and their `-start` and `-end` | length, `%` |
 | `width`, `height`, `min-width`, `min-height`, and as `inline-size`, `block-size`, `min-inline-size`, `min-block-size` | length, `%`, `auto` |
 | `max-width`, `max-height`, `max-inline-size`, `max-block-size` | length, `%`, `none` |
+| `aspect-ratio` | `auto`, or one or two numbers with `/`. See [Ratios](#ratios). |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
@@ -127,6 +128,21 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
 | `justify-items` on an element that is not a flex box, and `justify-self` on a box in one, or on an absolute box with both `left` and `right`, or with neither outside of a flex box. `place-items` and `place-self` set them too. `normal`, `stretch` and `auto` are fine. A few of these would change nothing, and are refused all the same. | Add `display: flex`, or use margins. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
+
+### Ratios
+
+`aspect-ratio` follows [CSS Box Sizing 4, section 5](https://www.w3.org/TR/css-sizing-4/#aspect-ratio), and what Chromium does where that leaves a choice:
+
+- **One side follows from the other.** The ratio is that of the box which `box-sizing` names. With `border-box`, padding and border are a part of it.
+- **The limits go along.** A `max-height` also limits a width that is free, and a `min-height` widens it.
+- **A box grows with its contents**, unless it has a `min-height` or hides what is too much. Heights in % in it still count from the height of the ratio. An item that is stretched in a row does not make the row higher, except by its own `min-height`.
+- **An absolute box** with a ratio does not take its height from `top` and `bottom` together.
+- **An image** with a ratio keeps its own width if it has none, and the height follows.
+- **A ratio with a 0** counts as `auto`.
+
+BV5001 names `aspect-ratio` where we do not know the rule: contents that are higher than the ratio allows, if something in them, the `row-gap` or the height of the box is a share of a height; an absolute box with `top` and `bottom` that also has `align-self: stretch`, or a width too small for its contents; and an image with `border-box` and a border or padding. `auto` beside a ratio, as in `auto 2 / 3`, is BV2002.
+
+### What one may not expect
 
 Two results differ from what one may expect, and follow Chromium:
 
@@ -283,9 +299,9 @@ In a browser they run by a clock. An animation takes the time of the video inste
 - **BV2006 names what is left out:** `font-size`, `display`, custom properties and `all` in a keyframe, different values of `background-image`, transforms that do not fit together, `animation-composition` other than `replace`, animations of the page around the video, and `@keyframes` of which one with the same name is in a condition that is not known. A property or a value that is not supported elsewhere is not in a keyframe either.
 - An element whose `opacity` or `transform` is animated is painted as one group from its start to its end, also where the value does nothing.
 
-`moves.jsonl` has 1,297 animations and styles with what Chromium computes at 1 to 16 times each: timing, easing, keyframes and pairs of values for 32 properties, sums, and unset variables. 1,163 of them give the same 11,549 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64, and the same scripts gave the same files on x86-64.
+`moves.jsonl` has 1,325 animations and styles with what Chromium computes at 1 to 16 times each: timing, easing, keyframes and pairs of values for 33 properties, sums, and unset variables. 1,191 of them give the same 11,745 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64, and the same scripts gave the same files on x86-64.
 
-`transitions.jsonl` has 1,670 changes of a style with the transitions that Chromium starts: all pairs of values for each property, and 700 random ones. `animations.tsv` has 330 values of `animation`. All 86 that move something are reported, and 24 others too, such as an animation that is already over.
+`transitions.jsonl` has 1,690 changes of a style with the transitions that Chromium starts: all pairs of values for each property, and 700 random ones. `animations.tsv` has 330 values of `animation`. All 86 that move something are reported, and 24 others too, such as an animation that is already over.
 
 ## What elements start with
 
@@ -314,6 +330,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
 
 `record_hints.mjs` records the computed width of an `<img>` for 249 values of `width`, most of them random characters, and with styles against them. All agree. The tests use the same answers for `height`.
+
+`ratios.txt` has 417 layouts like those of `flex.txt`, where almost half of the elements have an `aspect-ratio`. 58 of them are refused, 353 are exact, and 6 are 1/64 or 1/32 px off. In longer runs of the same script with other seeds, about 15,000 layouts, 1,791 were refused. One was wrong by 3/64 px: a width was 1/64 px off, and the ratio made more of it.
 
 `record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
 

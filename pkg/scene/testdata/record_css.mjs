@@ -153,6 +153,10 @@ for (const [name, make] of [["background", cut], ["background-clip", () => some(
 }
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
+// Ratios.
+for (const value of ["auto", "1", "16/9", "16 / 9", "0.4", "1.5/2.5", "0", "0/1", "1/0", "-1", "1/-1", "1/", "/1", "1 1", "1/2/3", "1px", "50%", "none", "auto 1", "1 auto", "auto 2/3", "2/3 auto", "auto auto", "1 / auto", "calc(1 + 1)", "calc(16 / 9)", "calc(2 * 8)/calc(3 * 3)", "calc(-1)", "calc(-1)/2", "max(1, 2)/3", "1e3/1e-3", "calc(1px)", "calc(10px / 2px)", "+2/3", ".5", "2/3 1"]) {
+  cases.set(`aspect-ratio\t${value}`, ["aspect-ratio", value]);
+}
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");
