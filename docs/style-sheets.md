@@ -24,10 +24,25 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 
 ## Selectors
 
-`Selectors.add` reads the selectors of a style rule by [Selectors Level 4](https://www.w3.org/TR/selectors-4/), also those of a rule inside of another one, with `&`. It gives none if Chromium drops the rule. It does not say yet which elements match.
+`Selectors.add` reads the selectors of a style rule by [Selectors Level 4](https://www.w3.org/TR/selectors-4/), also those of a rule inside of another one, with `&`. It gives none if Chromium drops the rule. `Matcher.look` then says for one selector and one element: yes, no or *not known*. *Not known* has to be reported, if the rule would change something.
 
-- **Names that we never asked Chromium about** make the whole rule *not sure*, because Chromium may drop it. So do `ns|a`, a pseudo-class after a pseudo-element, functions such as `::part()` and `:lang()`, and numbers from 1,000,000,000 on in `:nth-child()`.
-- **Pseudo-elements:** `Selector.pseudo_element` has the name.
+| Selectors | Answer |
+|---|---|
+| Tags, `*`, classes, ids, attributes, the four combinators, `&`, `:is()`, `:where()`, `:not()`, `:root`, `:scope`, `:empty`, `:first-child`, `:last-child`, `:only-child`, `:nth-child()`, `:nth-last-child()` | yes or no |
+| What needs a mouse, a keyboard, a window or a scroll bar, such as `:hover`, `:focus` and `:target`, and `:host` | no, so `:not(:hover)` is yes |
+| `:disabled`, `:enabled`, `:checked`, `:required`, `:optional`, `:indeterminate`, `:placeholder-shown`, `:in-range` and `:out-of-range` on a `<button>` | yes or no, but `:disabled` and `:enabled` are not known for one in a `<fieldset>` |
+| `:any-link`, `:link` and `:visited` on an `<a>` | `:any-link` is yes with `href`. The other two are known if it starts with `https://`, `mailto:` or `tel:`. A link to the page itself counts as visited. |
+| Other states of form controls, and those of media | no for other elements, otherwise not known |
+| `:has()`, `:nth-child(… of …)`, `:nth-of-type()` and the like, `:lang()`, `:dir()`, `:defined`, `:read-only`, and every other name | not known |
+| `[style]`, and attributes with a namespace such as `xlink:href` | not known |
+
+- **The rest of a selector still counts.** `.a:has(b)` is a clear no for an element without the class.
+- **Names that we never asked Chromium about** make the whole rule *not known*, because Chromium may drop it. So do `ns|a`, a pseudo-class after a pseudo-element, functions such as `::part()` and `:lang()`, and numbers from 1,000,000,000 on in `:nth-child()`.
+- **Pseudo-elements:** `Selector.pseudo_element` has the name, and the answer is about the element that it belongs to.
+- **`@namespace`** can change what a tag means. `read` gives it as `Unread`, and the caller has to report it.
+- **Text:** `:empty` is no for an element with any text, even a space. Comments and empty text nodes change nothing.
+
+`Index` saves asking every selector for every element. It files each one under an id, a class, a tag or an attribute that its last part needs, and leaves out those that need a mouse and the like. `Matcher.all` gives the selectors that match an element or are not known for it, in the order in which they were added. The answers are the same as those of `Matcher.look`, but take fewer steps of the limit below.
 
 Chromium differs from the standard here, and we follow it: `[a=b s]` drops the rule, `&div` is wrong while `div&` is not, and each of the three numbers of a specificity ends at 255.
 
@@ -40,6 +55,9 @@ Chromium differs from the standard here, and we follow it: `[a=b s]` drops the r
 | 100,000 rules, with those inside of others | `TooManyRules`, with the line |
 | 1,024 simple selectors, such as `.a`, in the selectors of one rule | `SelectorError.TooLong` |
 | 256 open brackets in a selector | `SelectorError.TooDeep` |
+| 20,000,000 elements looked at with one `Matcher`, which is for one frame | `TooMuchWork` |
+
+The work for one selector grows with its length and the number of elements that it can reach, not with their combinations.
 
 ## How it is checked
 
@@ -47,7 +65,9 @@ Chromium differs from the standard here, and we follow it: `[a=b s]` drops the r
 
 `sheets.jsonl` has the answers for 923 texts, and the tests compare all of them. In longer runs about 130,000 texts had no difference, among them parts of the style sheets of Tailwind CSS, Bootstrap, Bulma and other public packages.
 
-`selectors.mjs` makes random selectors with few names, some of them inside each other and some of them damaged, and compares which rules Chromium keeps and how specific they are. `selectors.jsonl` has 2,400 rules.
+`selectors.mjs` makes random trees with text, comments and SVG, and random selectors with few names, some of them inside each other and some of them damaged. Every rule sets a custom property, and the computed styles of all elements say where Chromium applied it. A second rule with exactly the specificity that we give has to win if it comes later and to lose if it comes first. `selectors.jsonl` has 100 trees with 2,400 rules. Longer runs with about 260,000 rules, among them those of Bootstrap, Bulma, Pico, KaTeX and Tailwind CSS, had no difference.
+
+For every tree the tests also compare the answers of the index with those without it.
 
 The browser ran on Linux arm64. On Linux x86-64 it gave the same `names.blood`, byte for byte.
 
