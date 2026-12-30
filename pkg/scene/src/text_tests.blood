@@ -84,8 +84,39 @@ test "letter spacing stops where Chromium counts text as Mongolian" {
     provide { std.sys.Host } { assert compare_texts("spacing.txt")? == (296, 0, 0) }
 }
 
+/// Elements, sizes, line breaks, absolute boxes, brackets and texts without letters, in a font that kerns differently
+/// for each script.
+test "signs take the script of their paragraph as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("paragraph-scripts.txt")? == (900, 0, 0) }
+}
+
+/// A character that the layout puts into the text but never sets would hide that there are no scripts.
+test "a paragraph whose scripts are not known is refused" {
+    for (text, report) in [
+        ("", ""), ("а, b", ""), (" ,", ""),
+        ("а \u{FFFC}, b", "BV4006 text \"а \u{FFFC}, b\""),
+    ] {
+        let p = Paragraph { text: text.clone() }
+        let found = Findings { list: [] }
+        find_scripts(mut p)
+        assert has_scripts(p, .None, mut found) == (report == "")
+        assert std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ") == report
+    }
+}
+
 test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
+}
+
+test "the place of a character that the font does not have counts from the start of the text" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (inner, place) in [("abcα", "at byte 3, U+03B1"), ("αabc", "at byte 0, U+03B1"), ("ab бв α", "at byte 8, U+03B1")] {
+            let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\">$inner</div>", 640, 360)?
+            let shown = std.text.join([d.message.clone() for d in laid.found.list], ", ")
+            assert shown.contains(place)
+        }
+    }
 }
 
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.

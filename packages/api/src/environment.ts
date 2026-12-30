@@ -2,7 +2,7 @@
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
-import { addNew, type Diagnostic, errorText, note, problem, refuse, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, note, problem, Refusal, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -12,8 +12,8 @@ let evaluating = false;
 let loadProblems: Diagnostic[] = [];
 /** From while the project loaded, and about what packages have asked for since then. They hold for every later frame. */
 export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
-/** Each problem once, however often it happened. */
-function keep(found: readonly Diagnostic[]): void {
+/** For what a module does while it is evaluated, which can be in a frame too, but only once. Each problem is there once. */
+export function keep(found: readonly Diagnostic[]): void {
   const all = [...loadProblems];
   for (const one of found) addNew(all, one);
   loadProblems = all;
@@ -163,7 +163,8 @@ export function fireLoadTimer(): boolean {
   } catch (error) {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
-    keep(noted.length > 0 ? noted : [problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
+    // What has thrown a Refusal has recorded why.
+    keep(noted.length > 0 || error instanceof Refusal ? noted : [problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
     return true;
   }
 }
@@ -367,7 +368,7 @@ export function settleFont(id: number, error: string | null): boolean {
 /** The request of a face, and whether its font can be drawn. Not on the class, where a project could change it. */
 let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean };
 
-class FontFace {
+export class FontFace {
   static {
     readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded" } : { request: null, isLoaded: false });
   }
@@ -446,7 +447,7 @@ function changeFaces(change: () => void): void {
 /** Fonts that text may use, in the order in which the project added them. */
 export const addedFonts = (): FontRequest[] => [...faces].map(readFace).flatMap(({ request, isLoaded }) => (isLoaded ? [request!] : []));
 
-const fontSet = {
+export const fontSet = {
   // A browser loads an added font when text first uses it. We cannot know that here, so it is loaded at once.
   add(face: FontFace) {
     const isNew = !faces.has(face);

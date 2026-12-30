@@ -94,7 +94,7 @@ test("a project cannot reach what the host offers", () => {
 });
 
 test("lists and evaluates through bloodVideo.connect()", async () => {
-  assert.deepEqual((await settle(project.compositions({ props: {} }))).map(({ id }) => id), ["Font", "Broken", "Audio", "Forgets", "Busy", "Styles", "Catches"]);
+  assert.deepEqual((await settle(project.compositions({ props: {} }))).map((entry) => ("id" in entry ? entry.id : entry.diagnostics)), ["Font", "Broken", "Audio", "Forgets", "Busy", "Styles", "Catches"]);
   assert.deepEqual(loaded, ["second", "tick"]);
   const once = [{ loaded: ["second", "tick"], rendered: 0 }];
   assert.deepEqual(told, once, "after the timers of the project, before its first component");

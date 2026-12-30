@@ -8,17 +8,21 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | --- | --- |
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
+| `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
 | `fixtures/layout/*.html` | 63 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
+| `fixtures/motion/` | Four boxes from the package `motion` that move by the frame. Composition `MotionBoxes`, 640x360, 30 fps, 60 frames |
+| `fixtures/motion/reference/linux-x64/` | Hashes of frames 0, 1, 30 and 59 on Linux, and the observed values |
 | `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
+| `fixtures/modes/` | Small projects that show in which mode, strict or loose, a bundler runs each file. See its [README](../fixtures/modes/README.md) |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
 Each refusal project has an `expected.json` with the feature, its first frame, and the file and line that a pre-render check should report.
 
-The river picture, the lantern (`fixtures/layout/lantern.png`) and the chime are original. `fixtures/scripts/make-media.mjs` computes them. The committed files are the reference, because compressed bytes can differ between Node versions.
+The river picture, the lantern (`fixtures/layout/lantern.png`, with a copy in `harbour-notes`) and the chime are original. `fixtures/scripts/make-media.mjs` computes them. The committed files are the reference, because compressed bytes can differ between Node versions.
 
 You need Node 22.18 or newer. From the repository root:
 
@@ -89,15 +93,21 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
 
+`border-widths.html` and `border-widths-2.html` have 60 boxes each with a border of one colour, whose sides have several widths or are missing. They are scaled, moved by a part of a pixel, or turned. No pixel may differ by more than 2 steps, and by 15 in the two columns with turned ones.
+
 `pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 
 ### Images in groups with an opacity
 
 `image-opacity.html` has six images that are alone in such a group: moved by a fraction of a pixel, scaled, turned, with a size that is not a whole number, cropped, and under a round clip. In two more groups the image is next to a second drawing.
 
+### Pictures in several sizes
+
+The browser keeps the small copies that it makes of a picture. A small picture was seen to come out differently when another size of the same one had been drawn first. The browser draws on several threads, so on a page with many sizes the first one changed from run to run: `river.png` at 11x9 px differed by up to 7 of 255. A new paint does not help, because the copies stay. So the capture hides the page until everything is loaded, draws each picture once on its own in the order of the page, and only then paints the whole page.
+
 ### Backgrounds under images
 
-The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture loads everything first and then paints the page from scratch.
+The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture paints the page from scratch at the end.
 
 ### Other machines
 
@@ -157,6 +167,48 @@ node tools/reference/compare.mjs REFERENCE CANDIDATE \
 
 The SSIM values agree with scikit-image (`gaussian_weights=True, sigma=1.5, use_sample_covariance=False`) to 12 decimal places on four of the layout pages.
 
+## Judging whole projects
+
+`judge.mjs` compares our renders of whole projects with Remotion's frames and gives every project one verdict. **For now this is a tool for our own projects in `fixtures/`.** Projects in other places are not supported.
+
+```sh
+node tools/reference/judge.mjs LIST.json [--jobs N] [--json FILE] [--diff DIR]
+```
+
+The head of the file shows what `LIST.json` holds: both browser versions, and for each project its size, the folder of its reference, and our renders with 1, 4 and 8 workers. The reference comes from:
+
+```sh
+node tools/reference/capture-project.mjs --project harbour-notes --composition Small --out out/small
+```
+
+It renders the composition three times with the pinned Remotion:
+
+1. As it is.
+2. With a reporter that logs the browser's rectangle of every character. These are the frames that it writes.
+3. With all text transparent. Every pixel that differs from the second render is text, and has to be in the box of a line. The reporter checks here that every text really is transparent.
+
+`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), how many of them are in no box (`loose`), how many elements still show text in the third render (`uncleared`), and the places where text could show and does not (`plain`). `--out` must be a new or an empty folder, and the command never deletes what is in it. The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
+
+**References for a verdict come from Linux x64 only**, because browsers draw text differently on other systems. The judge reads the system from the `environment.json` of the reference. For another one, or without that file, the project is "not compared".
+
+| Verdict | Meaning |
+| --- | --- |
+| passed | Every frame is inside all three lines, and the pixels are the same with 1, 4 and 8 workers |
+| stopped | Our renderer refused the project with a named error and left no frames. This is an honest refusal, not a pass |
+| failed | A frame is missing, has another size or is outside a line, the workers disagree, or the render crashed |
+| not compared | Something that a verdict needs is missing or cannot be trusted, such as a reference frame, the places of the text or a flat area. It says nothing about our renderer |
+
+- The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it in the reference. What ours looks like there does not matter for that. SSIM hardly notices the outermost pixels of a picture. So a text box less than 5 px from the edge must hold its line a second time, with the outermost pixels repeated outwards.
+- The places of the text are only read from the folder of the reference. In every frame the boxes must hold all visible characters and all pixels that the text changes, no box may be empty or much larger than its characters, and the hashes must be those of the frames. Otherwise the project is "not compared". The same goes if the two renders of the reference differ in a frame.
+- **A character counts unless it is certainly invisible**, such as with an opacity of 0. A letter of which only a part is in the picture counts too. A line that the edge cuts, or that is almost clear, has no text box if its place has one single colour, with and without the text. That place is then in `plain`: there every pixel of ours must be within 2 of 255 of the reference, up to the edge of the picture. The same goes for the edge beside text that stands outside of the picture, at most its own height away, in every part of that edge that has one single colour for at least 5 px. The 2 px next to anything else there are not checked.
+- **If any text stays visible in the third render, the project is "not compared"**, for example because its own style has `!important`. A line that changes no pixel there keeps its text box, such as text that only cuts out a gradient (`background-clip: text`). If such text also has a filter, a reflection or a line under it, the project is "not compared".
+- Text turned so far that its box is much higher than a line, `::before` and `::after` with text, lists with numbers or dots, form fields, embedded pages (`<iframe>`), custom elements, an accent without a letter, any shadow root, text in the `defs`, clip or mask of an SVG, and text shadows that reach far out of their line make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
+- The three renders need folders and reports of their own, outside of the reference, also after links are followed. **A copy of the reference in place of our frames, or a forged `text.json`, cannot be noticed.** The judge finds mistakes, not forgery. So whoever starts it must make all of these folders new, and never take one from outside.
+- The last line counts all four verdicts, over all projects in the list. Warnings of a project are printed beside it, also if it passed.
+- What our drawing cannot match yet is under [known differences](drawing.md#known-differences). The judge makes no exception for it, so a project that uses it can fail.
+- It does not check the video file or the sound, and says so in every result.
+- Exit codes, the first that holds: 1 if a project failed, 2 if one was not compared or the call was wrong, 4 if one stopped, 0 if all passed. So a failed project always gives 1.
+
 ## Remotion references
 
 `capture-remotion.mjs` runs the pinned Remotion 4.0.550 through its documented API. It writes the 150 title card frames as lossless PNG, an MP4 with the default H.264 settings, and the observed values.
@@ -170,11 +222,7 @@ node tools/reference/verify-remotion.mjs --out out/remotion --against fixtures/t
 
 This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `out/remotion/run-1/frames/`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
 
-Judge a render of ours with the crops, so that missing text cannot hide in the whole-frame score:
-
-```sh
-node tools/reference/compare.mjs out/remotion/run-1/frames OUR_FRAMES --boxes fixtures/title-card/crops.json --min-ssim N
-```
+To judge a render of ours, use [the judge](#judging-whole-projects). `compare.mjs` pairs frames by the names of their files, and ours have other names (`000000.png`) than these (`frame-000.png`).
 
 **This is not quite a default Remotion render.** We start its browser with `--disable-lcd-text`, through the documented `chromiumOptions.flags`. By default, Remotion on Linux draws some text with LCD edges: red, green and blue cover different shares of an edge pixel, so the edge is coloured. That suits one kind of screen and not a video, and it depends on the layer, so the headline was grey while the summary was not. Our renderer draws grey edges, and could never match coloured ones. We compared all 150 frames with and without the flag on Linux x64. The coloured edges are gone. Rounding also moved, by 1 step of 255 in the opening title and by at most 2 in the picture while it fades in. Nothing else outside the text changed. `environment.json` lists it under `changedFromRemotionDefaults`, and the capture fails if text in the frames has coloured edges.
 
@@ -201,6 +249,20 @@ node tools/reference/verify-remotion.mjs --part values --out out/remotion --agai
 ```
 
 The other values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
+
+### Boxes of motion
+
+`fixtures/motion/` has four boxes from `motion` 15.0.3, each with another way to move by the frame: `x` and the like in `style` (two boxes), `animate` with `initial={false}`, and `initial` alone. Capture them with:
+
+```sh
+node tools/reference/verify-motion.mjs --out out/motion --against fixtures/motion/reference/linux-x64
+```
+
+It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `out/motion/run-1/frames/`.
+
+**The capture fails if the picture depends on the order of the frames.** It renders all 60 frames in order, then again in one page that goes through them in a shuffled order, and each of the four alone. All must have the same bytes. On macOS x64 the four pictures and the values were the same as on Linux x64.
+
+The last two boxes have the frame as their `key`, so each frame has a new box. Without the keys the capture fails on frame 30, because motion goes to a new `animate` value by real time and reads `initial` only once.
 
 ## Baseline
 

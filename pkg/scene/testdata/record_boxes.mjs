@@ -4,10 +4,13 @@
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
 //   node pkg/scene/testdata/record_boxes.mjs words > pkg/scene/testdata/words.txt
+//   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
 // "words" is "flex" with every other word and spelling that docs/css.md lists and that can move a box.
+// "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
+// the size of the frame. The others are in a block.
 // "images" has only columns with images that follow a height. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
@@ -21,7 +24,8 @@ import { REPO } from "../../../tools/reference/lib/files.mjs";
 
 const again = process.argv[2] === "again";
 const withWords = process.argv[2] === "words";
-const withFlex = process.argv[2] === "flex" || withWords;
+const inPage = process.argv[2] === "page";
+const withFlex = process.argv[2] === "flex" || withWords || inPage;
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
 const deepest = Number(process.argv[5] ?? 2);
@@ -264,23 +268,53 @@ function column() {
   return box(`display: flex; flex-direction: ${pick(["column", "column", "column-reverse"])}; ${own}`, items.join(""));
 }
 
+// What a component can return: one element, or a fragment with several.
+const POPPINS = "font-family: Poppins";
+const LANTERN = '<img src="lantern.png"';
+const cells = [
+  box("position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: flex; flex-direction: column", box("height: 40px")),
+  box("position: absolute; width: 100px; height: 20px"), box("position: absolute; right: 10px; bottom: 5%; width: 100px; height: 20px") + box("height: 30px"),
+  box("margin: 20px 0; height: 30px").repeat(2), box("height: 300px").repeat(2), box("height: 300px; overflow: hidden").repeat(3), box("height: 300px", box("height: 250px")).repeat(2),
+  box("height: 30px") + box("height: 40px") + box("height: 50px"), box("") + box("height: 40px"), box("width: 200px; height: 40px"), box("width: 200px; height: 40px; margin: 0 auto"),
+  box("margin: auto; width: 200px; height: 40px"), box("margin: auto", box("width: 80px; height: 40px")), box("margin: 0 auto", box("width: 80px; height: 40px")), box("margin-top: auto; height: 40px"),
+  box("flex: 1"), box("flex: 1") + box("height: 60px"), box("flex: 1") + box("flex: 2"), box("flex: 1", box("height: 50%")), box("height: 100%"), box("height: 100%") + box("height: 60px"), box("height: 100%", box("height: 50%; width: 50%")), box("width: 100%; height: 100%; display: flex", box("flex: 1") + box("width: 90px")),
+  box("align-self: center", box("width: 80px; height: 40px")), box("align-self: flex-end; width: 80px; height: 40px"), box("min-height: 100%"), box("max-width: 50%; height: 20px"), box("position: relative; top: 10px; height: 40px") + box("height: 40px"),
+  `${LANTERN} />`, `${LANTERN} style="display: block" />`, `${LANTERN} style="width: 100%" />`, `${LANTERN} style="width: 300px" />`, `${LANTERN} style="height: 60px" />`, `${LANTERN} style="width: 100%; height: 100%" />`, `${LANTERN} style="width: 50px; height: 60px" />`, `${LANTERN} style="align-self: flex-start" />`,
+  `${LANTERN} style="max-width: 100px" />`, `${LANTERN} style="margin: auto" />`, `${LANTERN} />${LANTERN} />`, `${LANTERN} style="position: absolute; top: 5px" />`,
+  '<img src="../title-card/public/river.png" />', '<img src="../title-card/public/river.png" style="align-self: flex-start" />', '<img src="../title-card/public/river.png" style="height: 100%" />', '<img src="../title-card/public/river.png" style="flex-shrink: 0" />', box("", '<img src="../title-card/public/river.png" />'), box("height: 100%", '<img src="../title-card/public/river.png" style="display: block" />'),
+  box(POPPINS, "The river keeps its own time"), box(`${POPPINS}; margin: 0 auto`, "The river"), box(`${POPPINS}; text-align: center`, "The river"), `<span style="${POPPINS}">The</span><span style="${POPPINS}">river</span>`, `<span style="${POPPINS}">The <span style="font-weight: 700">river</span> keeps</span>`,
+  `<span style="${POPPINS}">The</span>${box("height: 20px")}<span style="${POPPINS}">river</span>`, box(`${POPPINS}; margin: auto; font-size: 40px`, "The river keeps its own time, and the ferry waits for nobody"), box(`${POPPINS}; height: 400px`, "The river") + box(`${POPPINS}; height: 100px`, "keeps"),
+];
+function outermost() {
+  let out = "";
+  for (let n = pick([1, 1, 2, 2, 3]); n > 0; n--) {
+    out += some(0.3) ? `${LANTERN} style="${css([0.3, "display", () => "block"], [0.4, "width", size], [0.4, "height", size], [0.15, "max-width", limit], [0.15, "max-height", limit], [0.15, "min-width", limit], [0.2, "margin", () => list(side, 4)], [0.2, "align-self", () => pick(align)], [0.15, "flex", () => pick(["1", "none", "0 1 auto"])], [0.1, "padding", space], [0.1, "position", () => "absolute"], [0.1, "top", inset])}" />` : element(0, true);
+  }
+  return out;
+}
+
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
+if (inPage) rules.splice(0, rules.length, ...cells);
+if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
 for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
   depthHere = pick([1, deepest]);
-  const html = pages[i] ?? `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`;
-  const boxes = await page.evaluate(async (html) => {
-    document.body.innerHTML = html;
+  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`);
+  const boxes = await page.evaluate(async ([html, inPage]) => {
+    // The elements around a composition, recorded from the output of an installed copy, version 4.0.550.
+    document.body.innerHTML = inPage ? '<div><div style="width: 640px; height: 360px; display: flex"><div id="page" style="position: absolute; inset: 0px; width: 100%; height: 100%; display: flex; flex-direction: column"></div></div></div>' : "";
+    const host = inPage ? document.getElementById("page") : document.body;
+    host.innerHTML = html;
     await Promise.all([...document.images].map((image) => image.decode()));
-    return [...document.body.querySelectorAll("*")].map((e) => {
+    return [...host.querySelectorAll("*")].map((e) => {
       if (e.getClientRects().length === 0) return "-";
       const b = e.getBoundingClientRect();
       return [b.x, b.y, b.width, b.height].map((v) => v * 64).join(",");
     }).join(" ");
-  }, html);
+  }, [html, inPage]);
   lines.push(html, boxes);
 }
 await browser.close();

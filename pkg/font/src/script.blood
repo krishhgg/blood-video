@@ -10,6 +10,10 @@ priv const COPT: u32 = 0x636F7074
 priv const LISU: u32 = 0x6C697375
 priv const COMMON: u32 = 0
 
+/// The writing system of some text. `scripts_of` gives it.
+@derive(Copy, Eq, Show)
+pub struct Script { priv tag: u32 }
+
 /// The script of a character, or the reason text with it cannot be set yet.
 ///
 /// Only ranges known to need no reordering, joining or mark placement are let through.

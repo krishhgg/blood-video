@@ -59,8 +59,8 @@ priv fn move_to(mut pen: Pen, to: bvideo.contract.Point) {
 
 /// Adds a segment that ends at `to`. The first one of a subpath brings its `Move`.
 priv fn add_segment(mut pen: Pen, segment: Segment, to: bvideo.contract.Point) -> () fails { TooLong } {
+    if pen.out.len() + (if pen.open { 1 } else { 2 }) > MAX_SEGMENTS { fail TooLong {} }
     if !pen.open { pen.out.push(Segment.Move { to: pen.start }) }
-    if pen.out.len() >= MAX_SEGMENTS { fail TooLong {} }
     pen.out.push(segment)
     pen.open = true
     pen.at = to
@@ -86,7 +86,7 @@ pub fn parse_path(d: str) -> Path fails { TooLong } {
     let r = Reader { at: 0 }
     let pen = new_pen()
     skip_space(mut r, bytes)
-    if bytes[r.at..].starts_with(b"none") {
+    if is_none(bytes[r.at..]) {
         let rest = Reader { at: r.at + 4 }
         skip_space(mut rest, bytes)
         if rest.at == bytes.len() { return Path { segments: [], problem: .None } }
@@ -169,6 +169,9 @@ pub fn parse_path(d: str) -> Path fails { TooLong } {
     }
     Path { segments: move pen.out, problem: .None }
 }
+
+/// Whether the data begins with `none`, in small or capital letters, as in CSS.
+priv fn is_none(bytes: [u8]) -> bool { bytes.len() >= 4 && [bytes[0] | 32, bytes[1] | 32, bytes[2] | 32, bytes[3] | 32] == [110u8, 111, 110, 101] }
 
 /// The control point of a curve that goes on smoothly after one with `last`.
 priv fn mirrored(last: Option<bvideo.contract.Point>, at: bvideo.contract.Point) -> bvideo.contract.Point {

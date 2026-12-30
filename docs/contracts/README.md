@@ -1,6 +1,6 @@
 # Contracts, version 0
 
-These are the formats and types that pass between the parts of Blood Video. The code is in `pkg/contract`, namespace `bvideo.contract`.
+These are the formats and types that pass between the parts of Blood Video. The code is in `pkg/contract`, namespace `bvideo.contract`, except for the font lock file, which only the bundler reads.
 
 They are drafts. A v0 format can change in any pull request that also updates its page, its code and its golden files. We freeze them after real code has used them.
 
@@ -11,8 +11,9 @@ They are drafts. A v0 format can change in any pull request that also updates it
 | [DisplayList](display-list.md) | layout and text | drawing | binary |
 | [FrameSink, Encoder and Muxer](media.md) | drawing | video file | Blood types |
 | [Diagnostics](diagnostics.md) | every part | people and tools | text, JSON |
+| [Font lock file](font-lock.md) | project | bundler | JSON, written for people |
 
-[AudioTimeline](audio-timeline.md) is a provisional note, not a contract.
+[AudioTimeline](audio-timeline.md) and [pictures of a video](video.md) are provisional notes, not contracts.
 
 ## Rules for the binary formats
 
@@ -35,7 +36,7 @@ Every message starts with this 12-byte header:
 
 Limits: 64 MiB for a message and 1,048,576 items in one list.
 
-The reader refuses anything it does not know: another version, an unknown number, a non-zero reserved field or bytes left over. It never skips a record, because a skipped record is a wrong picture. Numbers are never reused. The writer checks the same rules, so it cannot produce a message that the reader refuses.
+The reader refuses anything it does not know: another version, an unknown number, a non-zero reserved field or bytes left over. It never skips a record, because a skipped record is a wrong picture. Numbers are never reused. After the freeze, new numbers may be added: commands, ops, and kinds inside a value such as a paint. The fields and the meaning of an existing number never change. A reader that does not know a number refuses the message. The writer checks the same rules, so it cannot produce a message that the reader refuses.
 
 ## Rules for JSON
 

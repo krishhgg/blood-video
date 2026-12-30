@@ -10,9 +10,14 @@ import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
+import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
+import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
+import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { loaderOf, readable } from "./loader.ts";
+import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
+import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
 import { packageLines } from "./package-lines.ts";
 import { ONLY_THESE, REACT_DOM, reactDomFile, wholeImport } from "./react-dom.ts";
@@ -126,9 +131,17 @@ interface Context {
   assets: Map<string, Asset>;
   /** Assets that stylesheets use. esbuild does not list them as inputs. */
   styleAssets: Import[];
+  /** From the font lock file of the project. */
+  fonts: LockedFamily[];
 }
 
-function redirects({ root, publicFolder, api, own, assets, styleAssets }: Context): esbuild.Plugin {
+const TAILWIND = {
+  code: "cssNeedsCompiler",
+  message: "this is not CSS until Tailwind has compiled it",
+  fix: "Compile the stylesheet with the Tailwind command line tool and import the result.",
+} as const;
+
+function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts }: Context): esbuild.Plugin {
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (path: string): Asset => {
     const file = realPath(path);
@@ -145,11 +158,13 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
       build.onResolve({ filter: /^(remotion|@remotion)(\/|$)/ }, ({ path }) => {
         const file = Object.hasOwn(api.provides, path) ? api.provides[path] : undefined;
         if (file !== undefined) return useOwn(file);
+        const font = api.googleFont === undefined ? null : googleFontPath(path, fonts);
+        if (font !== null) return { path: font, namespace: OWN };
         return failure({
           code: "remotionImport",
           feature: path,
           message: "this import is not supported",
-          fix: `Remove this import or replace what it does. Supported imports: ${Object.keys(api.provides).sort(byText).join(", ")}.`,
+          fix: `Remove this import or replace what it does. Supported imports: ${[...Object.keys(api.provides), ...(api.googleFont === undefined ? [] : ["@remotion/google-fonts/ and a family, such as Inter"])].sort(byText).join(", ")}.`,
         });
       });
 
@@ -186,27 +201,37 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
       // Everything our own files import stays in our namespace.
       build.onResolve({ filter: /.*/, namespace: OWN }, async ({ path, kind, resolveDir, pluginData }) => {
         if (pluginData === RESOLVING) return undefined;
-        if (path === api.reactDom) return useOwn(path);
+        if (path === api.reactDom || path === api.googleFont) return useOwn(path);
         const found = await build.resolve(path, { kind, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0 || found.external) return found;
         return { ...useOwn(found.path), sideEffects: found.sideEffects };
       });
       build.onLoad({ filter: /^keyed-jsx$/, namespace: OWN }, () => ({ contents: KEYED_JSX, resolveDir: api.folder }));
       build.onLoad({ filter: /^react-dom$/, namespace: OWN }, () => ({ contents: reactDomFile(api.reactDom), resolveDir: api.folder }));
+      build.onLoad({ filter: /^google-font\//, namespace: OWN }, ({ path }) => ({ contents: googleFontModule(path, fonts, api.googleFont!, (file) => useAsset(join(root, file))), resolveDir: api.folder }));
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
         return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
       });
 
+      // Tailwind 4 starts with an import. Its reset is plain CSS.
+      build.onResolve({ filter: /^tailwindcss(\/|$)/ }, ({ path, kind }) =>
+        kind === "import-rule" && !/^tailwindcss\/preflight(\.css)?$/.test(path) ? failure({ ...TAILWIND, feature: `@import "${path}"` }) : undefined,
+      );
+
       // A url() in CSS keeps the text it is given, so it is pointed at the asset's URL.
       build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, resolveDir, pluginData }) => {
         if (kind !== "url-token" || pluginData === RESOLVING || /^(#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(path)) return undefined;
         if (path.startsWith("/")) {
+          // Only a path that leads to a file is worth copying.
+          const file = [publicFolder, root].map((folder) => join(folder, path.replace(/[?#].*$/, ""))).find((one) => statSync(one, { throwIfNoEntry: false })?.isFile());
+          const part = /#.*$/.exec(path)?.[0] ?? "";
+          const example = file === undefined ? "" : `, such as "${toPosix(relative(dirname(importer), file)).replace(/^(?!\.\.\/)/, "./")}${part}"`;
           return failure({
             code: "cssRootUrl",
             feature: `url(${path})`,
             message: "this points at the root of a web server, and there is none",
-            fix: `Use a path relative to this stylesheet, such as "../public${path}".`,
+            fix: `Use a path relative to this stylesheet${example}.`,
           });
         }
         const found = await build.resolve(path, { kind, importer, resolveDir, pluginData: RESOLVING });
@@ -250,7 +275,7 @@ function locate(file: string, text: string, pattern: RegExp): { found: string; a
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
-const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:(entry|keyed-jsx|react-dom)$)/.test(input);
+const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entry|keyed-jsx|react-dom)$|google-font\/))/.test(input);
 
 const outsideRoot = (feature: string, at: SourcePosition | null) =>
   problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
@@ -278,10 +303,10 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
     const written = use && writtenPath(use);
     const remotion = origins.remotion(file, written);
     if (remotion !== null) {
-      return [problem("remotionNpmPackage", feature, `this leads to the npm package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
+      return [problem("remotionNpmPackage", feature, `this leads to the package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
     }
     if (!fromOwn && origins.isReactDom(file)) {
-      return [problem("needsBrowser", feature, `this leads to the npm package "${REACT_DOM}", which needs a browser. Imported by that name, ${ONLY_THESE}`, BROWSER_FIX, at)];
+      return [problem("needsBrowser", feature, `this leads to the package "${REACT_DOM}", which needs a browser. Imported by that name, ${ONLY_THESE}`, BROWSER_FIX, at)];
     }
     return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(feature, at)] : [];
   };
@@ -325,7 +350,7 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
       const css = readFileSync(file, "utf8").replace(/\/\*[^]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
       const directive = locate(input, css, /@(tailwind|theme|apply|source|utility|variant|custom-variant|plugin|config|reference)\b/);
       if (directive) {
-        problems.push(problem("cssNeedsCompiler", directive.found, "this is not CSS until Tailwind has compiled it", "Compile the stylesheet with the Tailwind command line tool and import the result.", directive.at));
+        problems.push(problem(TAILWIND.code, directive.found, TAILWIND.message, TAILWIND.fix, directive.at));
       }
     } else if (/\.[jt]sx?$/.test(input)) {
       const code = readFileSync(file, "utf8");
@@ -425,8 +450,56 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   const contents = (name: string) => Buffer.from(outputFiles.find((file) => file.path.endsWith(name))?.contents ?? []);
   const sizes = new Map<string, number>();
   for (const { inputs } of Object.values(metafile.outputs)) for (const [input, { bytesInOutput }] of Object.entries(inputs)) sizes.set(input, (sizes.get(input) ?? 0) + bytesInOutput);
-  return { script: contents("bundle.js").toString(), map: contents("bundle.js.map").toString(), styles: contents("bundle.css"), starts: [0], sizes };
+  const script = contents("bundle.js").toString();
+  let map = contents("bundle.js.map").toString();
+  if (Object.keys(metafile.inputs).some(isNodeImport)) map = JSON.stringify(joinMaps([{ script, map: JSON.parse(map) as SourceMapPayload }], new Set([NODE_IMPORT])));
+  return { script, map, styles: contents("bundle.css"), starts: [0], sizes };
 }
+
+const GAP = /\s+|\/\/.*|\/\*[^]*?\*\//y;
+// The whole name: `env$foo` is another property, and so is one with an escape.
+const META_ENV = [/import/y, /\./y, /meta/y, /\??\./y, /env(?![\p{ID_Continue}$\u200c\u200d\\])/uy];
+
+/** Whether `import.meta.env` starts at this place, also with spaces, line breaks and comments in it. */
+function isMetaEnv(code: string, at: number): boolean {
+  const skip = (pattern: RegExp) => {
+    pattern.lastIndex = at;
+    if (!pattern.test(code)) return false;
+    at = pattern.lastIndex;
+    return true;
+  };
+  return META_ENV.every((part) => {
+    while (skip(GAP));
+    return skip(part);
+  });
+}
+
+/** The package that reads `import.meta.env` here, or null. Some bundlers set it, and without them it is undefined, as here. */
+function readsEnv(root: string, { id, location }: esbuild.Message): string | null {
+  const name = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(location?.file ?? "")?.[1];
+  if (id !== "empty-import-meta" || location === null || name === undefined) return null;
+  // The message has one line, and the code may go on in the next one. Columns are counted in bytes.
+  const start = Buffer.from(location.lineText).subarray(location.column).toString();
+  if (isMetaEnv(start, 0)) return name;
+  const file = resolve(root, location.file);
+  // Mostly the line has another whole name, and the file need not be read.
+  if (/^import\.meta\.\w/.test(start) || !["", "file"].includes(location.namespace) || !existsSync(file)) return null;
+  const code = readFileSync(file, "utf8");
+  const line = [...code.matchAll(/(?<=^|\r\n|[\n\u2028\u2029]|\r(?!\n))/g)][location.line - 1]?.index ?? code.length;
+  return isMetaEnv(code, line + Buffer.from(code.slice(line)).subarray(0, location.column).toString().length) ? name : null;
+}
+
+/** A build that failed has its other findings too. Of these, only import.meta is an error. */
+function withMetaErrors(root: string, error: unknown): unknown {
+  const { errors, warnings } = error as Partial<esbuild.BuildFailure>;
+  errors?.push(...(warnings ?? []).filter((message) => message.id === "empty-import-meta" && readsEnv(root, message) === null));
+  return error;
+}
+
+const envWarning = (name: string, { source }: Diagnostic): Diagnostic => ({
+  ...problem("importMeta", "import.meta.env", `the package "${name}" reads this, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", source),
+  severity: "warning",
+});
 
 /** The diagnostics of a build that failed. Any other error is a fault of this program. */
 function failures(error: unknown, correct = (message: esbuild.Message) => message): Diagnostic[] {
@@ -488,16 +561,19 @@ function withoutMark(root: string, message: esbuild.Message): esbuild.Message {
   return marked ? { ...message, location: { ...location, column: Math.max(0, location.column - 3) } } : message;
 }
 
-/** Bundles the loose files and all others apart, and puts both into one script. See strict-mode.ts. */
-async function bundleApart({ root, own }: Context, first: Built, loose: ReadonlySet<string>, entry: { contents: string; sourcefile: string }, build: Build): Promise<Output | Diagnostic[]> {
-  const { inputs } = first.metafile;
-  // esbuild names an input by its path from the root, or by its namespace and path.
-  const nameOf = (namespace: string, path: string) => (namespace === "file" ? toPosix(relative(root, path)) : `${namespace}:${path}`);
-  const placeOf = (input: string): Place => {
+/** esbuild names an input by its path from the root, or by its namespace and path. */
+const inputNamesOf = ({ root, own }: Context) => ({
+  nameOf: (namespace: string, path: string) => (namespace === "file" ? toPosix(relative(root, path)) : `${namespace}:${path}`),
+  placeOf: (input: string): Place => {
     if (!input.startsWith(`${OWN}:`)) return { path: resolve(root, input), namespace: "file", folder: dirname(resolve(root, input)) };
     const path = input.slice(OWN.length + 1);
     return { path, namespace: OWN, folder: dirname(own.file(path)) };
-  };
+  },
+});
+
+/** Bundles the loose files and all others apart, and puts both into one script. See strict-mode.ts. */
+async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"], { styles }: Output, loose: ReadonlySet<string>, entry: { contents: string; sourcefile: string }, build: Build): Promise<Output | Diagnostic[]> {
+  const { nameOf, placeOf } = inputNamesOf(context);
   const sides = new Sides(inputs, loose, nameOf, placeOf);
   const buildLoose = (refused: Map<string, Explanation>) => build({ contents: sides.looseEntry(), sourcefile: LOOSE_ENTRY }, FRAME.loose(KEYED_JSX_NAME), [sides.loosePlugin(refused)]);
   try {
@@ -513,14 +589,14 @@ async function bundleApart({ root, own }: Context, first: Built, loose: Readonly
       // This build fails, and esbuild adds the position of the path.
       await buildLoose(new Map(refused.map((input) => [input, why(input)])));
     }
-    const [before, parts] = [outputOf(first), [outputOf(looseBuilt), outputOf(strictBuilt)] as const];
-    const unknown = [looseBuilt, strictBuilt].flatMap(({ metafile }) => sides.unknown(metafile.inputs));
+    const parts = [outputOf(looseBuilt), outputOf(strictBuilt)] as const;
+    const unknown = [looseBuilt, strictBuilt].flatMap(({ metafile }) => sides.unknown(metafile.inputs)).filter((input) => !isNodeImport(input));
     if (unknown.length > 0) return [fault(`the builds have different files: ${unknown.join(", ")}`)];
-    if (!before.styles.equals(parts[1].styles)) return [fault("the builds have different styles")];
+    if (!styles.equals(parts[1].styles)) return [fault("the builds have different styles")];
     const [looseSide, strictSide] = parts;
     const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
-    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles: before.styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
+    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
   } catch (error) {
     return failures(error);
   }
@@ -589,7 +665,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   };
   if (react.project !== null && major(react.project) !== major(react.bundled)) {
     const at = existsSync(join(root, "package.json")) ? (locate("package.json", readFileSync(join(root, "package.json"), "utf8"), /"react"\s*:/)?.at ?? null) : null;
-    return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, `Run "npm install react@${major(react.bundled)}" in the project.`, at));
+    return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, `Change react to version ${major(react.bundled)} in the dependencies of this project and install it.`, at));
   }
 
   const tsconfig = options.tsconfig === undefined ? join(root, "tsconfig.json") : resolve(options.tsconfig);
@@ -597,8 +673,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [] };
-  const settings = options.ignoreBundlerSettings ? [] : ignoredSettings(root);
+  const lock = readFontLock(root);
+  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families };
+  const settings = [...(options.ignoreBundlerSettings ? [] : ignoredSettings(root)), ...lock.problems];
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
     try {
@@ -638,7 +715,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
           "indirect-require": "warning",
           // esbuild hides this one for dependencies.
           "import-is-undefined": "warning",
-          "empty-import-meta": "error",
+          "empty-import-meta": "warning",
           "css-syntax-error": "error",
           "unsupported-jsx-comment": "error",
         },
@@ -649,30 +726,51 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
             setup(build) {
               build.onResolve({ filter: new RegExp(`^${OWN}:keyed-jsx$`) }, () => ({ path: "keyed-jsx", namespace: OWN }));
               build.onResolve({ filter: new RegExp(`^${OWN}:setup$`) }, () => ({ path: context.own.name(api.setup), namespace: OWN }));
+              // The entry always runs. "sideEffects" in the project's package.json would drop it, because our start uses nothing from it.
+              build.onResolve({ filter: new RegExp(`^${OWN}:project$`) }, async ({ kind, resolveDir }) => ({ ...(await build.resolve(`./${entryPath}`, { kind, resolveDir })), sideEffects: true }));
             },
           },
           redirects(context),
         ],
       });
+    } catch (error) {
+      throw withMetaErrors(root, error);
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
   };
 
   const start = {
-    contents: [`${OWN}:setup`, `${OWN}:keyed-jsx`, `./${entryPath}`].map((path) => `import ${JSON.stringify(path)};\n`).join(""),
+    contents: [`${OWN}:setup`, `${OWN}:keyed-jsx`, `${OWN}:project`].map((path) => `import ${JSON.stringify(path)};\n`).join(""),
     sourcefile: `${OWN}:entry`,
   };
   let built: Built;
+  let first: Output;
+  let always: esbuild.Plugin[] = [];
   try {
     built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), []);
+    first = outputOf(built);
+    const { nameOf, placeOf } = inputNamesOf(context);
+    const inputs = withNodeImports(built.metafile.inputs, placeOf);
+    const kept = new Set([...leadToLazyFiles(inputs)].filter(isOnDisk));
+    always = [nodeImports(inputs, nameOf), keepFiles(kept, inputs, nameOf, placeOf)];
+    if (leadToLazyFiles(built.metafile.inputs).size > 0) {
+      const second = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), always);
+      const unknown = Object.keys(second.metafile.inputs).filter((input) => !isNodeImport(input) && !Object.hasOwn(built.metafile.inputs, input));
+      if (unknown.length > 0) return fail(fault(`the builds have different files: ${unknown.join(", ")}`));
+      first = outputOf(second);
+    }
   } catch (error) {
-    return fail(...failures(error, (message) => withoutMark(root, message)), ...settings);
+    return fail(...failures(error, (message) => withoutMark(root, message)).map((found) => explainMissing(root, found)), ...settings);
   }
 
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const messages = built.warnings.flatMap((message) => {
+    if (message.id === "empty-import-meta") {
+      const [name, found] = [readsEnv(root, message), fromEsbuild(withoutMark(root, message), "error")];
+      return name === null ? found : envWarning(name, found);
+    }
     const diagnostic = fromEsbuild(withoutMark(root, message), "warning");
     // Dependencies often look whether another package has some function.
     const fromDependency = inDependency(diagnostic.source?.file ?? "");
@@ -685,7 +783,6 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from public/ or correct the link.", { file, line: 1, column: 1 })),
     ...publicFiles.outside.map(nameOf).map((file) => outsideRoot(file, { file, line: 1, column: 1 })),
   ];
-  const first = outputOf(built);
   const diagnostics = [
     ...messages,
     ...(await reactDomProblems(root, built.metafile.inputs)),
@@ -699,13 +796,17 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (diagnostics.some((d) => d.severity === "error")) return fail(...diagnostics);
 
   for (const file of publicFiles.files) context.assets.set(file, describeAsset(root, publicFolder, file));
+  for (const path of missingLicenses(lock.families, context.assets.values())) {
+    const file = realPath(join(root, path));
+    context.assets.set(file, describeAsset(root, publicFolder, file));
+  }
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
   const cleaner = readableFiles(root, built.metafile.inputs);
-  const again: Build = (stdin, frame, plugins) => build(stdin, frame, cleaner === null ? plugins : [...plugins, cleaner]);
+  const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...always, ...(cleaner === null ? [] : [cleaner])]);
   const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(error)));
-  const output = loose.size === 0 ? await once() : await bundleApart(context, built, loose, start, again);
+  const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
   const { script: code, map, styles, starts, sizes } = output;
   const inputs = inputNames.map((path) => ({ path, size: built.metafile.inputs[path]?.bytes ?? 0, sizeInOutput: sizes.get(path) ?? 0 }));

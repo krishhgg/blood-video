@@ -18,7 +18,7 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | `bundle.js` | One script with React, react-reconciler, our writing API and the project |
 | `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. A source map in an input file is ignored, so positions point to the installed or generated file. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
-| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
+| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256. If a font from the [font lock file](../../docs/contracts/font-lock.md) is among them, so is its licence text. |
 
 The output folder must be missing, empty, or hold exactly the files that its `bundle.json` lists, without links. The bundler writes the new bundle to a temporary folder beside it and then swaps the two by renaming. If it is stopped between the two renames, the output folder is missing, and both bundles are beside it with `.old-` and `.new-` in their names.
 
@@ -32,6 +32,7 @@ The same project gives the same bytes in any folder. Files from this repository 
 - A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
 - Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
 - Equal files with the same name share one URL, and `bundle.json` lists it once.
+- The licence of any other font, such as one from an npm package or a file of the project's own, is the project's task: put its text into `public/`. The bundler does not know which text belongs to it.
 
 ### Which package a line comes from
 
@@ -42,7 +43,13 @@ The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[f
 - For a caller in `eval` or `new Function`, some engines give no line of `bundle.js`. QuickJS is one. Such a caller counts as the project's own, and so does a stack in which every line has the name `null`.
 - The real place of the file decides. A workspace package that is only linked into `node_modules` is the project's own. A file in `node_modules` belongs to its package, also through an alias.
 
+## Packages without side effects
+
+A file that is also loaded with `import()` or `require()` runs only when it is asked for. If a package has `"sideEffects": false`, esbuild 0.28.2 can forget to ask, and a value of the package is undefined. `motionValue` of Motion 15 is an example. So if a project loads an ES module that way, everything is bundled a second time, and the files that lead to such a module are kept. The bundle gets a little larger, and files run that esbuild would otherwise drop. In that bundle, and in the two for loose and strict files, an import of a CommonJS file by a package with `"type": "module"` goes through a small module of ours, because esbuild would otherwise forget that such a package gets all of `module.exports` as the default import, as in Node. Its files then also share one object for `import * as`, except a file that the CommonJS file leads back to: that one gets its own.
+
 ## Project root
+
+The entry file always runs, whatever `sideEffects` in the `package.json` of the project says.
 
 The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
 
@@ -56,6 +63,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
     "reactDom": "./src/react-dom.ts",
+    "googleFont": "./src/google-fonts.ts",
     "provides": { "remotion": "./src/index.ts" }
   }
 }
@@ -64,6 +72,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
 - `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
 - `reactDom` exports `flushSync` and `unstable_batchedUpdates`, as `react-dom` does.
+- `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
@@ -92,15 +101,18 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1021, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1021, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 ## Limits
 
 - Elements that a dependency creates without JSX have no source position.
+- `import * as` differs from Node in two ways, as in every bundle that esbuild 0.28.2 makes. The object has what every object inherits, so `"toString" in all` is true. And two files that import the same CommonJS file this way mostly get two objects with the same values, so they are not `===`.
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
 - If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own.
 - `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
+- An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
+- Every `@import` of a path in `tailwindcss` except `preflight` counts as Tailwind source, also one of a stylesheet that is already compiled.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
 - `.env` files are not read. `process.env` holds what the API's setup puts there.
 - Sass and Less are not supported.

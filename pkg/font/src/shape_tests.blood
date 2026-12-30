@@ -4,9 +4,11 @@ namespace font
 priv const EM: i64 = 250 * ONE
 priv const FONT_UNIT: i64 = ONE / 4
 
-priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str {
+priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str { width_of_part(data, text, [], options) }
+
+priv fn width_of_part(data: Vec<u8>, text: str, scripts: [Script], options: ShapeOptions) -> str {
     try {
-        let r = parse(data.clone())?.shape(text, EM, options)?
+        let r = parse(data.clone())?.shape_part(text, scripts, EM, options)?
         "${r.width / FONT_UNIT}"
     } catch {
         Malformed { table, problem, .. } => "$table $problem",
@@ -101,7 +103,7 @@ test "shared characters join the script around them" {
 }
 
 test "only the last 32 open brackets are remembered" {
-    // As in Chromium 161, where the first bracket is forgotten at the 32nd one after it.
+    // As in Chromium 161, where the first bracket is forgotten at the 32nd one after it. cut_tests.blood compares more.
     for (between, script) in [(31u64, LATN), (32, CYRL)] {
         let text = "A["
         for _ in 0..between { text.push("(") }
@@ -124,4 +126,84 @@ test "sizes outside the range are refused" {
     assert (try parse(sample())?.line_metrics(-1)).is_err()
     assert (try parse(sample())?.line_metrics(MAX_SIZE + 1)).is_err()
     assert parse(sample())?.line_metrics(0)?.normal_height() == 0
+}
+
+test "digits after a narrow space in another element are refused with it" {
+    // The digit is the last byte.
+    let scripts = scripts_of("б\u{202F}1")?[5..]
+    // The font has rules for Mongolian, and then it does not.
+    assert width_of_part(two_scripts(0x6D6F, 0x6E67), " ", scripts, ShapeOptions {}) == "Feature.Script 0 "
+    assert width_of_part(two_scripts(0x6379, 0x726C), " ", scripts, ShapeOptions {}) == "Feature.Substitution 0 rlig"
+}
+
+/// The sample font with other kerning of "AB" for each script. The characters are a comma and one of Cyrillic.
+priv fn script_font(scripts: [(i64, i64, i64)]) -> Vec<Part> {
+    let n = scripts.len().to_i64()
+    // Each script has one language system, one feature and one lookup.
+    let list: Vec<i64> = [n]
+    let systems: Vec<i64> = []
+    let features = std.bytes.Bytes.new()
+    features.push_u16_be(n.to_u16())
+    let feature_bodies: Vec<i64> = []
+    let lookups: Vec<i64> = [n]
+    let bodies: Vec<i64> = []
+    for i in 0..scripts.len() {
+        let (high, low, value) = scripts[i]
+        let k = i.to_i64()
+        for v in [high, low, 2i64 + 6 * n + 12 * k] { list.push(v) }
+        for v in [4i64, 0, 0, 0xFFFF, 1, k] { systems.push(v) }
+        features.push_str("kern")
+        features.push_u16_be((2 + 6 * n + 6 * k).to_u16())
+        for v in [0i64, 1, k] { feature_bodies.push(v) }
+        lookups.push(2 + 2 * n + 32 * k)
+        // Glyph 1 before glyph 1.
+        for v in [2i64, 0, 1, 8, 1, 18, 4, 0, 1, 12, 1, 1, value, 1, 1, 1] { bodies.push(v) }
+    }
+    let feature_at = 10 + 2 * (list.len() + systems.len()).to_i64()
+    features.push_bytes(words(feature_bodies))
+    let lookup_at = feature_at + features.len().to_i64()
+    let gpos = join([words([1, 0, 10, feature_at, lookup_at]), words(list), words(systems), std.bytes.Bytes.into_vec(move features), words(lookups), words(bodies)])
+    // The comma is glyph 1, and so is the Cyrillic letter.
+    let map = words([0, 1, 3, 10, 0, 12, 12, 0, 0, 40, 0, 0, 0, 2, 0, 0x2C, 0, 0x2C, 0, 1, 0, 0x44B, 0, 0x44B, 0, 1])
+    replace(replace(sample_parts(), "cmap", move map), "GPOS", move gpos)
+}
+
+test "characters that all scripts share are Latin if nothing else decides" {
+    // As in Chromium 161 on Linux x86-64, in the same kind of font and for every language.
+    let (dflt, latn, cyrl) = ((0x4446i64, 0x4C54i64, -300i64), (0x6C61i64, 0x746Ei64, -100i64), (0x6379i64, 0x726Ci64, -200i64))
+    let all = assemble(script_font([dflt, cyrl, latn]))
+    assert width_of(all, ",,", ShapeOptions {}) == "1100"
+    assert width_of(assemble(script_font([dflt, cyrl])), ",,", ShapeOptions {}) == "900"
+    assert width_of(assemble(script_font([cyrl])), ",,", ShapeOptions {}) == "1200"
+    assert width_of(all, "ы,,", ShapeOptions {}) == "1400"
+    // The rest of the paragraph decides.
+    assert width_of_part(all, ",,", scripts_of("ы,,")?[2..], ShapeOptions {}) == "1000"
+}
+
+test "a paragraph is cut where its script changes" {
+    assert starts_of("1 (A) Б, )2")? == [(0u64, LATN), (6, CYRL), (10, LATN)]
+    assert starts_of("a(ы),,")? == [(0u64, LATN), (2, CYRL), (4, LATN)]
+    assert starts_of(",, 1")? == [(0u64, LATN)]
+    assert starts_of("")? == []
+    // A closed bracket is still remembered, but not the ones inside it. Recorded in Chromium.
+    assert starts_of("(a) ы),,")? == [(0u64, LATN), (4, CYRL), (6, LATN)]
+    assert starts_of("ы(a) α) a),,")? == [(0u64, CYRL), (3, LATN), (4, CYRL), (6, GREK), (8, CYRL), (10, LATN), (11, CYRL)]
+    assert starts_of("a(ы)ы)")? == [(0u64, LATN), (2, CYRL), (4, LATN), (5, CYRL), (7, LATN)]
+    assert starts_of("a(ы(α))α)")? == [(0u64, LATN), (2, CYRL), (5, GREK), (7, CYRL), (9, GREK), (11, CYRL)]
+    // A line break is no border, as in Chromium.
+    assert starts_of("ы\n,,\na\n1")? == [(0u64, CYRL), (6, LATN)]
+    // Without letters, all lines together decide between the rules for Latin and the default ones.
+    assert starts_of("11\n1")? == [(0u64, LATN)]
+    assert starts_of("11\n→")? == [(0u64, COMMON)]
+    assert starts_of("от 1\u{202F}000 a")? == [(0u64, CYRL), (6, LATN)]
+    assert starts_of("от 1\u{202F}000")? == [(0u64, CYRL), (6, MONG)]
+    assert (try scripts_of("a\tb")).is_err()
+    assert (try scripts_of("a日")).is_err()
+}
+
+/// Where each stretch of one script starts, and its script.
+priv fn starts_of(text: str) -> Vec<(u64, u32)> fails { Unsupported } {
+    let scripts = scripts_of(text)?
+    assert scripts.len() == text.len()
+    [(i, scripts[i].tag) for i in 0..scripts.len() if i == 0 || scripts[i] != scripts[i - 1]]
 }

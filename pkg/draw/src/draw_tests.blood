@@ -425,3 +425,15 @@ test "a gradient too steep for its numbers has its last colour" {
     assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep, 1.0) is .Solid { .. }
     assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Linear { .. }
 }
+
+test "a path is refused, not left out" {
+    let path: Vec<bvideo.contract.Segment> = [.Move { to: at(1.0, 1.0) }, .Line { to: at(9.0, 1.0) }, .Line { to: at(5.0, 9.0) }, .Close]
+    let paint = bvideo.contract.Paint.Solid { color: hex(0xffffff, 1.0) }
+    let fill: bvideo.contract.Command = .FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint }
+    let line: bvideo.contract.Command = .StrokePath { path, width: 2.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint }
+    provide { std.tasks.PoolTasks } {
+        for command in [fill, line] {
+            assert problem(small(10, 10, [transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }), command.clone(), .PopTransform])) == .Some(Error.Unsupported { command: 1, why: "paths are not drawn yet" })
+        }
+    }
+}

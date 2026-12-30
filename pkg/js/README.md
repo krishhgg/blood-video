@@ -5,7 +5,7 @@ Runs a JavaScript bundle and turns frame numbers into bytes. It embeds [QuickJS-
 ```blood
 let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
 defer bvideo.js.Runtime.close(move rt)
-rt.load("bundle.js", source)?
+rt.load_source("bundle.js", source)?
 let list = rt.compositions(props_json)?                          // JSON
 let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics, out.fonts, out.stack
 ```
@@ -18,7 +18,7 @@ A bundled project connects once, while it loads:
 
 ```js
 bloodVideo.connect({
-  // The list that Runtime.compositions returns as JSON, or a promise of it
+  // The list that Runtime.compositions returns as JSON, or a promise of it. The host does not look inside it.
   compositions({ props }) {},
   // { ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
@@ -66,9 +66,13 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 
 `memory_limit_bytes` covers what the engine holds while JavaScript runs. The JSON of a result counts too. It does not cover the parser. The parser also works for `eval` and `new Function`. So three rules limit it:
 
-- **Code over `max_source_bytes` is refused before it is parsed.** The error names its size and the limit. The default is 8 MiB. Our largest bundle, with React and not minified, has 0.6 MB.
+- **Code over `max_source_bytes` is refused before it is parsed.** The error names its size and the limit. The default is 8 MiB.
 - **Regular expressions stay under the memory limit**, also while a bundle is parsed. Their compiler checks its allocations. Without this, the 8 bytes of `/\p{L}/u` take 20 KiB, and other classes more.
 - **After parsing, the memory limit counts again.** If the code is over it, the call fails with `OutOfMemory`, the project cannot catch that, and every later call fails with `Failed`.
+
+**How large real code is:** we bundled 94 small projects with React, not minified. The middle one has 0.8 MB and the second largest 1.6 MB. The largest has 12.0 MB, because it contains every language and theme of shiki. For such a bundle, raise `max_source_bytes` in the runtime that compiles.
+
+**Give runtimes that load a cache a small `max_source_bytes`.** `rt.load(cache)` parses nothing, so the size of the bundle does not matter there. The limit then only counts for `eval` and `new Function`. We suggest 256 KiB (`262144`). We ran the 94 projects and 84 bundles with one npm package each, four frames of every composition. Only four of them parsed any code while they ran, and the longest text had 1,934 bytes. Not every bundle got through all its frames, and other options of a package can make longer texts. With this limit, eight runtimes that parsed the worst code below at the same time took 0.51 GB together, measured on arm64 Linux. With 8 MiB each it would be about 18 GB, calculated.
 
 **One block can go over the limit, by its rounding.** The limit is compared with the size that the engine asks for. What counts as in use is the size that the system gives, which is rounded up. So the last block before the limit can end a little beyond it, and then nothing more fits until something is freed. How much that is depends on the system:
 
@@ -76,7 +80,7 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 - On Linux with glibc, larger blocks go over by up to 39 bytes, and large ones that get pages of their own by almost a page.
 - [macOS](https://github.com/apple-oss-distributions/libmalloc/blob/main/src/thresholds.h) rounds blocks of up to 32 KiB to at most 512 bytes. Larger ones get whole pages, of 16 KiB on Apple silicon, or a multiple of 32 KiB on a computer with 32 GiB of memory or more.
 
-**The worst case of the parser:** for a moment, the parser can take 2.2 GB on top of the limit with the default of 8 MiB. That is 263 bytes for each byte of source, the most among about 75 kinds of code we tried:
+**The worst case of the parser:** `memory_limit_bytes` does not stop the parser. For a moment, it can take 2.2 GB on top of the limit with the default of 8 MiB, and 4.4 GB with 16 MiB. That is 263 bytes for each byte of source, the most among about 75 kinds of code we tried:
 
 | Source | Parser memory for each byte |
 | --- | ---: |
@@ -86,15 +90,15 @@ After any error from a call that ran the bundle, its state is unknown. A React u
 | Functions in functions, `_=>_=>…` | 245 |
 | Empty templates in a row, <code>f\`\`\`\`\`\`…</code> | 263 |
 
-There may be worse code that we did not find. For [projects from strangers](#projects-from-strangers), choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
+Compiling eleven real bundles of 1.2 to 12 MB, with writing the cache, took 9 to 12 bytes for each byte of source. There may be worse code that we did not find. For [projects from strangers](#projects-from-strangers), choose a smaller `max_source_bytes` and also limit the memory of the process from outside.
 
-The parser cannot be interrupted either. Its time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
+**`run_limit_ms` cannot interrupt the parser.** Its time counts, but the limit is only checked while JavaScript runs. So a call can take much longer than the limit, and it may fail only after the parser is done. The parser's time grows with the square of the number of variables in one scope: 1 MiB of `var v0;var v1;…` takes 4 seconds, and 2 MiB takes 16.
 
 **A call during which any allocation failed is an error**, also if JavaScript or QuickJS-ng ignored it. Otherwise a frame could come out with parts missing. A call that would have recovered and given the right bytes can fail too.
 
 ## Projects from strangers
 
-**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. The limits of this package stop mistakes, not attacks.
+**The engine is not a security border.** Run a project that you do not trust in its own process. That process should have no access to files, network or secrets that the project must not see, and limits on time and memory from outside. Neither `memory_limit_bytes` nor `run_limit_ms` can stop [the parser](#memory). The limits of this package stop mistakes, not attacks.
 
 QuickJS-ng has open reports of memory faults that JavaScript can cause:
 
@@ -150,6 +154,20 @@ It also reports changes that would do no harm, such as a polyfill that a compone
 
 A change while the compositions are listed is reported by the next frame of the same runtime.
 
+## Names that nobody defined
+
+`try { localStorage.getItem("a") } catch {}` goes one way in a browser and another way here, and the project hides the error. So the host notes each name for which JavaScript throws "x is not defined", whether or not the error is caught.
+
+`bloodVideo.takeUndefinedNames()` returns these names as an array of strings, each once, in the order of their first use, and forgets them. The names from loading stay until the first call. After that, every frame begins with an empty list, so the list of a frame does not depend on the frames before it.
+
+**The list holds at most 256 names.** If there were more, the array has `names.more === true`, otherwise `false`. This stays set until the list is taken, also into later frames, so it is never lost. Report then that the list is not complete.
+
+- **A project may ask only once**, for example if it keeps the answer in a variable. Then the name is in the first frame that each runtime makes, and that depends on the number of runtimes. So report a name without its frame, and once per video.
+- **What is the same in every run:** if every frame takes the list after all its code has run, and none has `more`, all lists together have the same names, whatever the number of runtimes and the order of the frames. This assumes that the code of the project asks for the same names in every order, apart from asking only once.
+- **What is not:** once a list has `more`, a name can be missing from the whole video, and another order of the frames can list it. Whether a list has `more` can depend on the order too.
+- **It is also in the list if a name is misspelled.** Only the caller knows which names a browser has.
+- **Not in the list:** `typeof x`, `"x" in globalThis` and `globalThis.x`, which throw nothing, and variables that are used before their `let`.
+
 ## Waiting
 
 While a frame's promise is pending, the host runs promise jobs, then the next timer, and repeats. It fails the frame when:
@@ -181,7 +199,7 @@ ES2023 and later, `queueMicrotask`, `performance`, timers, `console` and `proces
 
 **A regular expression can have at most 254 groups.** With more, it is a `SyntaxError: too many captures`. The specification allows more, and browsers accept them.
 
-**To colour code with shiki, use `shiki/core` with the JavaScript engine and import single languages.** The whole `shiki` package is larger than the 8 MiB that a bundle may have, and its other engine needs WebAssembly, which is not here. In shiki 4.8.3, 13 languages have an expression with more than 254 groups and stop with the error above: `angular-ts`, `astro`, `hack`, `html`, `javascript`, `jsx`, `mdc`, `objective-c`, `objective-cpp`, `tsrx`, `tsx`, `typescript` and `vue-vine`, and languages that contain them, such as `vue` and `svelte`.
+**To colour code with shiki, use `shiki/core` with the JavaScript engine and import single languages.** A bundle with the whole `shiki` package has 11.6 MB, more than the default of `max_source_bytes`, and its other engine needs WebAssembly, which is not here. In shiki 4.8.3, 13 languages have an expression with more than 254 groups and stop with the error above: `angular-ts`, `astro`, `hack`, `html`, `javascript`, `jsx`, `mdc`, `objective-c`, `objective-cpp`, `tsrx`, `tsx`, `typescript` and `vue-vine`, and languages that contain them, such as `vue` and `svelte`.
 
 It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChannel` or DOM. Without `Intl`, `toLocaleString()` does not format for a language.
 
@@ -190,22 +208,20 @@ It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChan
 ## Cache
 
 ```blood
-let cache = rt.compile("bundle.js", source)?
-other.load("bundle.js", source, .Some(cache))?
+let cache = compiler.compile("bundle.js", source)?
+defer Cache.close(move cache)
+rt.load(cache)?
 ```
 
-A cache is the compiled bundle, and loads about 8 times faster. `load` still takes the source and refuses a cache that is damaged, or comes from another name, source, QuickJS-ng version or version of this package (`BadCache`). Load from the source then.
+A cache is the compiled bundle, and loads about 8 times faster than the source. `load_source` runs a bundle without one.
 
-QuickJS-ng trusts a cache completely, and the checks do not stop a forged one: it can take over the process. So `load` takes only a `Cache`, never plain bytes. **A cache may come from only two places:**
-
-- `compile` in the same process.
-- A file that this program wrote, with its SHA-256 kept where nobody else can write. Check the hash of the bytes in memory, then give the same bytes to `Cache.from_trusted_bytes`. The checksum inside the cache does not replace this, because anyone can compute it.
-
-If you cannot be sure of that, load from the source.
-
-**A renderer must compile once and give the cache to all its runtimes.** The memory limit of the project is met only this way. Without a cache, every runtime parses the bundle and keeps copies of its text. [The decision](../../docs/decisions/js-engine.md) has the numbers.
+**A renderer must compile once and load the cache in all its runtimes.** The memory limit of the project is met only this way. With `load_source`, every runtime parses the bundle and has a copy of its text. [The decision](../../docs/decisions/js-engine.md) has the numbers.
 
 1. Open a runtime only for compiling, call `compile`, and close it. On Linux with glibc, closing it gives the parser's memory back to the system.
-2. Then open the runtimes that render, and `load` the bundle in each with the cache.
+2. Then open the runtimes that render, on any threads, and `load` the cache in each. This may be at any time before `Cache.close`, also in several runtimes at once.
+   A thread from `std.sys.Thread.spawn` cannot borrow the cache. Give it `cache.key()`, and call `load_key`.
+3. Call `Cache.close` when no more runtimes will load it. Those that did go on.
 
-`fn.toString()` returns the same text with and without a cache. For that, the process keeps one copy of the source of each bundle that a runtime has loaded from a cache. This copy does not count towards `memory_limit_bytes`, but no bundle over `max_source_bytes` gets one. With it come 8 bytes for each function. It is gone when the last of these runtimes closes.
+The process has the source and the compiled code once, however many runtimes load them. They do not count towards `memory_limit_bytes`, but what a runtime makes from them does. The limits of a runtime also hold for a cache that another runtime compiled. The memory is freed after `Cache.close`, when the last of these runtimes closes. `fn.toString()` returns the same text with and without a cache.
+
+QuickJS-ng trusts compiled code completely, and forged code can take over the process. So a cache exists only in the process that compiled it: there is no way to save one to a file or to make one from bytes.

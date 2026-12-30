@@ -69,10 +69,10 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1007 | File type that cannot be imported |
 | BV1008 | Import suffix, such as `?raw` |
 | BV1009 | `import()` or `require()` with a computed path. If the bundler cannot tell which files it loads, this is a warning in a dependency, where it may never run. If it finds an ES module that a CommonJS file cannot load this way, it is always an error. |
-| BV1010 | `import.meta` |
+| BV1010 | `import.meta`. Only `import.meta.env` in a file below `node_modules` is a warning instead: it is `undefined`. A workspace package that is linked into `node_modules` has its files elsewhere, so there it is an error. |
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
-| BV1013 | Tailwind source that is not compiled |
+| BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
 | BV1014 | `url(/…)` in CSS |
 | BV1015 | React major version that we do not support |
 | BV1016 | PostCSS settings or a bundler override in `remotion.config.ts`. They are not applied. |
@@ -81,6 +81,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root |
 | BV1021 | `typeof window` in the project's own code. There is no window, so the code for a browser does not run. A warning, but the picture may differ. |
+| BV1030 | File of the bundle missing or changed |
 | BV2001 | CSS property not supported |
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element, while style sheets are not applied |
@@ -93,7 +94,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3007 | Part of the browser that does not exist |
 | BV3008 | Value that differs between runs, such as the time or a random number. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
-| BV3010 | Composition missing or not valid |
+| BV3010 | Composition missing or not valid, or its id is there twice. Also one that is larger than a picture can be (`MAX_SIDE`), or whose frame rate is no fraction that a video can hold |
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end |
@@ -102,6 +103,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
+| BV3030 | The code of the project failed |
 | BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
@@ -109,6 +111,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4004 | The first font named for this text is not loaded, or none is named |
 | BV4005 | Bold font file missing, or two files for the same font |
 | BV4006 | Text that the font cannot set |
+| BV4009 | [Font lock file](font-lock.md) that is not valid |
+| BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
 | BV5001 | Layout of this kind not supported |
 | BV5002 | Layout takes too many steps |
 | BV5003 | Image missing, or not among the loaded files |
@@ -118,5 +122,6 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |
 | BV9003 | The development bundler contradicts itself |
+| BV9004 | A message inside the program that does not fit |
 
 The golden files `diagnostics.json` and `diagnostics.txt` also use BV9000, only to test escapes.

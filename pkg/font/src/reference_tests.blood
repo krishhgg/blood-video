@@ -109,6 +109,55 @@ test "pairs of letters are kerned as in Chromium, to the last digit" {
     }
 }
 
+/// Where each character of a text at 60 px starts, and where the last one ends, in 1/65536 px, if its Cyrillic
+/// letters come from another file than the rest. `scripts` are those of the whole text, or none.
+priv fn from_two_files(f: Font, text: str, scripts: [Script]) -> Vec<i64> fails { Malformed, Unsupported, OutOfRange } {
+    let out: Vec<i64> = []
+    let (pen, from, at) = (0i64, 0u64, 0u64)
+    let last: Option<bool> = .None
+    for c in text.chars() {
+        let is_cyrillic = c >= 0x400 && c < 0x530
+        if last is .Some(l) && l != is_cyrillic {
+            pen += place_part(f, text, scripts, from, at, pen, mut out)?
+            from = at
+        }
+        last = .Some(is_cyrillic)
+        at += utf8_len(c)
+    }
+    pen += place_part(f, text, scripts, from, at, pen, mut out)?
+    out.push(pen)
+    out
+}
+
+priv fn place_part(f: Font, text: str, scripts: [Script], from: u64, to: u64, pen: i64, mut out: Vec<i64>) -> i64 fails { Malformed, Unsupported, OutOfRange } {
+    let run = f.shape_part(text[from..to], if scripts.is_empty() { scripts } else { scripts[from..to] }, 60 * ONE, ShapeOptions {})?
+    for g in run.glyphs { out.push(pen + g.x) }
+    run.width
+}
+
+test "text from two files is placed as in Chromium with the scripts of the whole text" {
+    provide { std.sys.Host } {
+        let fonts = [reference_font(2)?, reference_font(3)?]
+        let (checked, other) = (0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/font/testdata/scripts.tsv")?.lines() {
+            let p = row.split("\t")
+            let f = if p[0] == "400" { fonts[0] } else { fonts[1] }
+            let expected = numbers(p[1])
+            let ours = from_two_files(f, p[2], scripts_of(p[2])?)?
+            assert ours.len() == expected.len()
+            for i in 0..ours.len() { assert distance(ours[i], expected[i] * STEP) <= 2 * STEP }
+            // Without them, many texts are off by more than half a pixel.
+            let alone = from_two_files(f, p[2], [])?
+            let is_off = false
+            for i in 0..alone.len() { if distance(alone[i], expected[i] * STEP) > ONE / 2 { is_off = true } }
+            if is_off { other += 1 }
+            checked += 1
+        }
+        assert checked == 408
+        assert other == 34
+    }
+}
+
 test "ligatures and fractions in PT Serif are reported" {
     provide { std.sys.Host } {
         let serif = reference_font(2)?

@@ -27,6 +27,8 @@ pub enum Error {
     TooManyLayers { command: u64 },
     /// The shadows up to here would take more than `MAX_SHADOW_BYTES`.
     TooManyShadows { command: u64 },
+    /// The list is valid, but this cannot be drawn yet.
+    Unsupported { command: u64, why: str },
 }
 
 /// Draws lists with the fonts and pictures it was given. Keep one for a whole video, so that glyphs
@@ -206,6 +208,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 let area = Area { left: seen.left.to_u64(), top: seen.top.to_u64(), right: seen.right.to_u64(), bottom: seen.bottom.to_u64() }
                 steps.push(Step.Shadow { shadow: number ?? count, area, hole: hole_of(shape, opaque_box, matrix, w, h), color: rgba(color, 1.0) })
             },
+            .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
@@ -214,6 +217,13 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of(mut d.album, number, from, to, matrix)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
                 if view is .Some(view) { steps.push(Step.Image { shape, plain: is_as_is(view) && is_whole(d.album, number, from) && is_move(matrix), view, weight: 256 }) }
+            },
+            .TileImage { image, tile, to, repeat_x, repeat_y } => {
+                let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
+                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
+                if shape.top >= shape.bottom { continue }
+                let view = try { view_of_tiles(mut d.album, number, tile, to, repeat_x, repeat_y, matrix, w, h)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
+                if view is .Some(view) { steps.push(Step.Image { shape, plain: false, view, weight: 256 }) }
             },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
                 let number = d.find_font(list.resources, resource.to_u64())?

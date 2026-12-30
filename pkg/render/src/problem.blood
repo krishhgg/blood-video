@@ -6,6 +6,10 @@ namespace bvideo.render
 @derive(Eq, Show)
 pub struct Found { pub frame: Option<u32>, pub frames: u32 = 0, pub diagnostic: bvideo.contract.Diagnostic, pub stack: str = "" }
 
+/// Several problems at once, as an error.
+@derive(Show)
+pub struct Stopped { pub list: Vec<Found> }
+
 /// Most problems that are printed one by one.
 priv const MOST_SHOWN: u64 = 20
 
@@ -15,6 +19,8 @@ priv const MOST_KEPT: u64 = 200
 priv fn problem(code: str, feature: str, message: str, fix: Option<str>) -> bvideo.contract.Diagnostic {
     bvideo.contract.Diagnostic { code: code.clone(), severity: .Error, feature: feature.clone(), message: message.clone(), source: .None, fix: (fix ?? "").clone() }
 }
+
+priv fn stopped(move diagnostic: bvideo.contract.Diagnostic) -> Stopped { Stopped { list: [Found { frame: .None, diagnostic }] } }
 
 priv fn is_error(f: Found) -> bool { f.diagnostic.severity == .Error }
 

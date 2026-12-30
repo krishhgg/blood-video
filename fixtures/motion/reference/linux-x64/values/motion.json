@@ -1,0 +1,106 @@
+{
+  "remotion": "4.0.550",
+  "note": "The four boxes of fixtures/motion, in the order of the source. box: its place and size before the transform, in CSS pixels.",
+  "frames": [
+    {
+      "frame": 0,
+      "boxes": [
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 40px; background-color: rgb(242, 170, 76); transform: translateY(-100px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, 0, -100)", "opacity": "1" },
+          "box": { "x": 40, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 200px; background-color: rgb(91, 192, 190); transform: scale(0.5);",
+          "computed": { "transform": "matrix(0.5, 0, 0, 0.5, 0, 0)", "opacity": "1" },
+          "box": { "x": 200, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 360px; background-color: rgb(232, 72, 85); opacity: 0.2; transform: translateX(-20px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, -20, 0)", "opacity": "0.2" },
+          "box": { "x": 360, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 520px; background-color: rgb(197, 216, 109); transform: translateY(80px) rotate(-45deg);",
+          "computed": { "transform": "matrix(0.707107, -0.707107, 0.707107, 0.707107, 0, 80)", "opacity": "1" },
+          "box": { "x": 520, "y": 140, "width": 80, "height": 80 }
+        }
+      ]
+    },
+    {
+      "frame": 1,
+      "boxes": [
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 40px; background-color: rgb(242, 170, 76); transform: translateY(-96.6102px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, 0, -96.6102)", "opacity": "1" },
+          "box": { "x": 40, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 200px; background-color: rgb(91, 192, 190); transform: scale(0.512712) rotate(1.52542deg);",
+          "computed": { "transform": "matrix(0.51253, 0.0136487, -0.0136487, 0.51253, 0, 0)", "opacity": "1" },
+          "box": { "x": 200, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 360px; background-color: rgb(232, 72, 85); opacity: 0.213559; transform: translateX(-18.9831px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, -18.9831, 0)", "opacity": "0.213559" },
+          "box": { "x": 360, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 520px; background-color: rgb(197, 216, 109); transform: translateY(77.2881px) rotate(-44.2373deg);",
+          "computed": { "transform": "matrix(0.716457, -0.697632, 0.697632, 0.716457, 0, 77.2881)", "opacity": "1" },
+          "box": { "x": 520, "y": 140, "width": 80, "height": 80 }
+        }
+      ]
+    },
+    {
+      "frame": 30,
+      "boxes": [
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 40px; background-color: rgb(242, 170, 76); transform: translateY(1.69492px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, 0, 1.69492)", "opacity": "1" },
+          "box": { "x": 40, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 200px; background-color: rgb(91, 192, 190); transform: scale(0.881356) rotate(45.7627deg);",
+          "computed": { "transform": "matrix(0.614862, 0.631453, -0.631453, 0.614862, 0, 0)", "opacity": "1" },
+          "box": { "x": 200, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 360px; background-color: rgb(232, 72, 85); opacity: 0.60678; transform: translateX(10.5085px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, 10.5085, 0)", "opacity": "0.60678" },
+          "box": { "x": 360, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 520px; background-color: rgb(197, 216, 109); transform: translateY(-1.35593px) rotate(-22.1186deg);",
+          "computed": { "transform": "matrix(0.926406, -0.376526, 0.376526, 0.926406, 0, -1.35593)", "opacity": "1" },
+          "box": { "x": 520, "y": 140, "width": 80, "height": 80 }
+        }
+      ]
+    },
+    {
+      "frame": 59,
+      "boxes": [
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 40px; background-color: rgb(242, 170, 76); transform: translateY(100px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, 0, 100)", "opacity": "1" },
+          "box": { "x": 40, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 200px; background-color: rgb(91, 192, 190); transform: scale(1.25) rotate(90deg);",
+          "computed": { "transform": "matrix(0, 1.25, -1.25, 0, 0, 0)", "opacity": "1" },
+          "box": { "x": 200, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 360px; background-color: rgb(232, 72, 85); opacity: 1; transform: translateX(40px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, 40, 0)", "opacity": "1" },
+          "box": { "x": 360, "y": 140, "width": 80, "height": 80 }
+        },
+        {
+          "style": "position: absolute; top: 140px; width: 80px; height: 80px; left: 520px; background-color: rgb(197, 216, 109); transform: translateY(-80px);",
+          "computed": { "transform": "matrix(1, 0, 0, 1, 0, -80)", "opacity": "1" },
+          "box": { "x": 520, "y": 140, "width": 80, "height": 80 }
+        }
+      ]
+    }
+  ]
+}

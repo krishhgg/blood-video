@@ -43,6 +43,8 @@ export const CODES = {
   suspiciousCode: "BV1019",
   outsideRoot: "BV1020",
   windowCheck: "BV1021",
+  fontLock: "BV4009",
+  lockedFile: "BV4010",
   bundlerFault: "BV9003",
 } as const;
 export type Code = keyof typeof CODES;
@@ -66,7 +68,6 @@ export const BROWSER_FIX = "Return the elements from the component instead of re
 const isExplanation = (detail: unknown): detail is Explanation => typeof detail === "object" && detail !== null && "code" in detail && "fix" in detail;
 
 const builtins = new Set(builtinModules);
-const packageName = (specifier: string) => specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
 
 function explain(message: Message): Explanation {
   if (isExplanation(message.detail)) return message.detail;
@@ -91,7 +92,7 @@ function explain(message: Message): Explanation {
       message: "this import was not found",
       fix: /^[./]/.test(unresolved)
         ? "Check that the file exists and that the path matches its name, including upper and lower case."
-        : `If it is a package, run "npm install ${packageName(unresolved)}". If it is an alias, add it to compilerOptions.paths in tsconfig.json.`,
+        : "Check how the name is written. If it is an alias, add it to compilerOptions.paths in tsconfig.json.",
     };
   }
   const missing = (/^No matching export in "blood-video:.*" for import "(.*)"/.exec(text) ?? /^Import "(.*)" will always be undefined .* in "blood-video:/.exec(text))?.[1];
@@ -128,7 +129,14 @@ function explain(message: Message): Explanation {
         fix: "Pass the path as a string literal.",
       };
     case "empty-import-meta":
-      return { code: "importMeta", feature: "import.meta", message: "it is not available in a bundle", fix: "Import the file directly, or put it in public/ and use staticFile()." };
+      return {
+        code: "importMeta",
+        feature: "import.meta",
+        message: "it is not available in a bundle",
+        fix: /(^|\/)node_modules\//.test(location?.file ?? "")
+          ? "Use a version of this package that does not need it, or import another of its files."
+          : "Import the file directly, or put it in public/ and use staticFile().",
+      };
     case "unsupported-jsx-comment":
       return { code: "customJsx", feature, message: "only the standard React JSX runtime is supported", fix: "Remove the JSX comment." };
     case "":

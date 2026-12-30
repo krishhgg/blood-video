@@ -252,7 +252,7 @@ test "a clip is plain if it only cuts at whole pixels near the group" {
 }
 
 test "an image is shown as it is only at its own size on whole pixels" {
-    let as_is: fn(f64, f64, f64, f64) -> bool = { a, d, e, f => is_as_is(View { picture: 0, copy: .None, map: Matrix { a, b: 0.0, c: 0.0, d, e, f }, part: Cut { x: 0, y: 0, width: 4, height: 4 } }) }
+    let as_is: fn(f64, f64, f64, f64) -> bool = { a, d, e, f => is_as_is(View { picture: 0, copy: .None, map: Matrix { a, b: 0.0, c: 0.0, d, e, f }, part: Cut { x: 0, y: 0, width: 4, height: 4 }, across: false, down: false, exact: false }) }
     assert as_is(1.0, 1.0, -3.0, 5.0)
     assert !as_is(0.5, 1.0, 0.0, 0.0) && !as_is(1.0, -1.0, 0.0, 0.0) && !as_is(1.0, 1.0, 0.5, 0.0) && !as_is(1.0, 1.0, 0.0, 0.5)
 }

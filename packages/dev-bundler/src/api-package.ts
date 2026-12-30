@@ -15,6 +15,8 @@ export interface ApiManifest {
   provides: Record<string, string>;
   /** Exports `flushSync` and `unstable_batchedUpdates`, for code that imports them from react-dom. */
   reactDom: string;
+  /** Exports `googleFont(name, family, files)`, which gives what a module of @remotion/google-fonts exports. Without it, those imports are errors. */
+  googleFont?: string;
 }
 
 export interface ApiPackage extends ApiManifest {
@@ -40,6 +42,7 @@ export function readApiPackage(path: string): ApiPackage {
     setup: absolute(manifest.setup),
     jsxRuntime: absolute(manifest.jsxRuntime),
     reactDom: absolute(manifest.reactDom),
+    ...(manifest.googleFont !== undefined && { googleFont: absolute(manifest.googleFont) }),
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };
 }

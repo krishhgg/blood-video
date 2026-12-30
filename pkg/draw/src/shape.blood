@@ -78,11 +78,25 @@ priv fn contains(a: Frame, b: Frame) -> bool {
 priv fn outline(r: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> Shape { trace(frame_of(r), m, width, height, true, .None) }
 
 /// Both outlines of a ring. Chromium draws a border with sides of one width as a wide line, which has other curves
-/// than a fill. A corner may be square, or its radius is at least the width.
+/// than a fill. A corner may be square, or its radius is at least the width. With square
+/// corners and sides of several widths it fills an outline that has its corners on quarters of rows. A single side is a box.
 priv fn outlines_of_ring(outer: bvideo.contract.RoundedRect, inner: bvideo.contract.RoundedRect, m: Matrix, width: u32, height: u32) -> (Shape, Shape) {
     let scale = std.f64.max(std.f64.sqrt(m.a * m.a + m.b * m.b), std.f64.sqrt(m.c * m.c + m.d * m.d))
     let line: Option<f64> = if line_width(outer, inner) * scale > 1.0 + SAME { .Some(scale) } else { .None }
-    (trace(frame_of(outer), m, width, height, true, line), trace(frame_of(inner), m, width, height, true, line))
+    let fine = !is_uneven(outer, inner)
+    (trace(frame_of(outer), m, width, height, fine, line), trace(frame_of(inner), m, width, height, fine, line))
+}
+
+/// Whether this ring has square corners and at least two sides, and not four of the same width. That the corners are on
+/// quarters of rows then is recorded in `border-widths.html` and `border-widths-2.html` of `fixtures/layout`, and
+/// described in `docs/drawing.md`.
+priv fn is_uneven(outer: bvideo.contract.RoundedRect, inner: bvideo.contract.RoundedRect) -> bool {
+    if !is_box(outer.radii) { return false }
+    let (a, b) = (frame_of(outer), frame_of(inner))
+    let sides = [b.from.x - a.from.x, b.from.y - a.from.y, a.to.x - b.to.x, a.to.y - b.to.y]
+    let count = 0u64
+    for side in sides { if side > SAME { count += 1 } }
+    count > 1 && sides.any({ side => (side - sides[0]).abs() > SAME })
 }
 
 /// The width of the line that makes this ring, or 0 if there is none.
