@@ -68,7 +68,7 @@ test "a later family of a text is loaded only if a character needs it, whichever
         "@font-face { font-family: Small; src: url(/f/regular.ttf); unicode-range: U+20, U+61 }", "@font-face { font-family: All; src: url(/f/regular.ttf) }"
         "@font-face { font-family: Spaceless; src: url(/f/regular.ttf); unicode-range: U+61-7A }", "@font-face { font-family: Far; src: url(https://x.y/far.ttf) }"
     ]
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let regular = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
         // The families of the text "ab", one after the other in the frames, and what is reported.
         for (families, wanted) in [

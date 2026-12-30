@@ -14,6 +14,8 @@ pub struct Answer {
     pub nth: u64
     /// Entries whose font cannot be used, and why, for each font of the list alike.
     pub gaps: Vec<(u64, str)> = []
+    /// Families of the list that the style sheets have. Nothing after one of them counts before its files are loaded.
+    pub sheets: Vec<str> = []
 }
 
 /// A font file that text may use.
@@ -286,6 +288,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     }
     let wrong = add_files(faces, found.not_loaded, mut look)
     if look.files.is_empty() {
+        ask_next(mut found, look)
         if wrong is .Some(g) { found.error("BV4005", g.feature, g.message, look.source, g.fix) } else { found.error("BV4011", feature, look.stop, look.source, "Load a font file, and name it first.") }
         return false
     }
@@ -295,6 +298,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     }
     let .Some(at) = first else {
         ask_next(mut found, look)
+        if !knows { found.wish(s) }
         found.error("BV4004", feature, "no loaded file is for the space, which gives lines their height, and ${look.stop}", look.source, "Load the file of \"$family\" whose `unicode-range` has U+0020.")
         return false
     }

@@ -102,14 +102,28 @@ priv fn ask(settings: str, wish: bvideo.scene.FontWish) -> Known needs { bvideo.
     known
 }
 
-/// Finds the fonts of the computer for these lists. Returns whether layout can go further with them. The fonts of the style sheets go
-/// first, for every name of the list.
-fn Worker.ask_computer(mut w: Worker, p: Content, wishes: Vec<bvideo.scene.FontWish>) -> bool needs { bvideo.sysfont.Library, std.sys.Fs } {
+/// Whether the style sheets have rules for a family, right or wrong.
+priv fn Worker.has_rules(w: Worker, family: str) -> bool {
+    let (fonts, reports) = w.sheets.fonts_of(family)
+    !fonts.is_empty() || !reports.is_empty()
+}
+
+/// Whether the first family of the list that is not loaded is one of the style sheets. Then the computer is not asked yet.
+priv fn Worker.waits_for_sheet(w: Worker, wish: bvideo.scene.FontWish) -> bool {
+    for family in wish.families {
+        if listed(family) is .Generic { .. } { return false }
+        if !w.faces.any({ f => f.answer is .None && f.family.lower() == family.lower() }) { return w.has_rules(family) }
+    }
+    false
+}
+
+/// Finds the fonts of the computer for these lists. Returns whether layout can go further with them. A family of the style sheets
+/// goes first where it stands in the list, and `Findings.families` asks for it.
+fn Worker.ask_computer(mut w: Worker, wishes: Vec<bvideo.scene.FontWish>) -> bool needs { bvideo.sysfont.Library, std.sys.Fs } {
     if w.installed.source == .Refused { return false }
     let has_new = false
     for wish in wishes {
-        for family in wish.families { if w.load_family(p, family) { has_new = true } }
-        if has_new || wish.families.any({ name => w.families.any({ f => f.name == name.lower() && !f.wrong.is_empty() }) }) { continue }
+        if w.waits_for_sheet(wish) { continue }
         if w.faces.any({ f => if f.answer is .Some(a) { a.wish == wish } else { false } }) { continue }
         if !w.installed.knows(wish) {
             let .Computer { settings } = w.installed.source else { continue }
@@ -135,8 +149,9 @@ priv fn Worker.load_installed(mut w: Worker, wish: bvideo.scene.FontWish) -> boo
         faces.push(bvideo.scene.Face { family: f.family.clone(), weight: f.weight, italic: f.italic, sha256: f.sha256, font: w.fonts[i].font.clone(), answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: f.nth }) })
     }
     w.installed.known[at].gaps = gaps.clone()
+    let sheets = [name.clone() for name in wish.families if w.has_rules(name)]
     for face in move faces {
-        let whole = bvideo.scene.Face { answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: if face.answer is .Some(a) { a.nth } else { 0 }, gaps: gaps.clone() }), ..move face }
+        let whole = bvideo.scene.Face { answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: if face.answer is .Some(a) { a.nth } else { 0 }, gaps: gaps.clone(), sheets: sheets.clone() }), ..move face }
         w.faces.push(whole.clone())
         // They stay for all later frames. Only this list uses them.
         w.sheet_faces.push(move whole)
@@ -174,7 +189,6 @@ fn Worker.note_installed(mut w: Worker, n: u32, laid: bvideo.scene.Findings, mut
         if !w.installed.used.contains(text) { w.installed.used.push(text) }
     }
     for wish in laid.wishes {
-        for f in w.families { if wish.families.any({ name => name.lower() == f.name }) { for one in f.wrong { found.push(at_frame(n, one.diagnostic.clone())) } } }
         let feature = if wish.families.is_empty() { "font-family" } else { "font-family: ${std.text.join(wish.families, ", ")}" }
         let known = w.installed.known.find_index({ k => k.wish == wish })
         if known is .Some(i) {

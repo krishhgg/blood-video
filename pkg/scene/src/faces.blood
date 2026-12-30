@@ -83,6 +83,11 @@ priv fn answers(face: Face, s: TextStyle) -> Option<u64> {
 /// Whether the fonts of the computer are known for the list of the text.
 priv fn is_answered(faces: Vec<Face>, s: TextStyle) -> bool { faces.any { f => answers(f, s) is .Some(_) } }
 
+/// Whether the style sheets have a family that is not loaded yet. It goes before the fonts of the computer.
+priv fn waits_for_sheet(faces: Vec<Face>, s: TextStyle, family: str) -> bool {
+    faces.any { f => answers(f, s) is .Some(_) && (if f.answer is .Some(a) { a.sheets.any({ name => same_name(name, family) }) } else { false }) }
+}
+
 /// Why the font of the computer for an entry cannot be used, if so.
 priv fn gap_at(faces: Vec<Face>, s: TextStyle, nth: u64) -> Option<str> {
     for f in faces {
@@ -127,7 +132,7 @@ priv fn add_files(faces: Vec<Face>, not_loaded: Vec<str>, mut look: Look) -> Opt
             look.stop = in_style(family)
             return .None
         }
-        if files.is_empty() && knows {
+        if files.is_empty() && knows && !waits_for_sheet(faces, look.style.text, family) {
             if gap_at(faces, look.style.text, nth) is .Some(why) {
                 look.stop = why
                 return .None

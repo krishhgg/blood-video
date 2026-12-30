@@ -100,7 +100,7 @@ fn Worker.lay_out(mut w: Worker, job: Job, n: u32, mut found: Vec<Found>) -> bvi
     while true {
         let has_new = false
         for family in laid.found.families { if w.load_family(job.project, family) { has_new = true } }
-        if !has_new && w.ask_computer(job.project, laid.found.wishes) { has_new = true }
+        if !has_new && w.ask_computer(laid.found.wishes) { has_new = true }
         if !has_new { break }
         // Another font can show text that asks for one more.
         laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height, w.sheets, job.builds_up(), time_of(job, n), w.before)

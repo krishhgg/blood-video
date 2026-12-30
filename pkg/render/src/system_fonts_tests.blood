@@ -116,3 +116,51 @@ test "text without a font-family gets the browser's own font" {
         assert told.len() == 1 && told[0].starts_with("BV4011 Severity.Warning") && told[0].contains(" for text without a `font-family`. Another")
     }
 }
+
+/// Reports of a film whose texts are "a b" with one list of families after the other, and whose style sheets have these rules.
+priv fn told_with_sheets(dir: std.test.TempDir, name: str, families: str, fonts: SystemFonts, workers: u64) -> Vec<str> needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let rules: Vec<str> = [
+        "@font-face { font-family: Small; src: url(/f/regular.ttf); unicode-range: U+20, U+61 }", "@font-face { font-family: All; src: url(/f/regular.ttf) }"
+        "@font-face { font-family: Spaceless; src: url(/f/regular.ttf); unicode-range: U+61-7A }", "@font-face { font-family: Far; src: url(https://x.y/far.ttf) }"
+    ]
+    let bundle = dir.join(name)?
+    write_bundle(bundle, std.bytes.of_str(text_film("[$families]", "a b")), [("/f/regular.ttf", std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)], [std.bytes.of_str(std.text.join(rules, "\n"))])?
+    let p = open_project(bundle)?
+    defer Project.close(move p)
+    let out: Vec<str> = []
+    for f in looked(p, Composition { fonts: fonts.clone(), ..film(12)? }, 0, 11, workers)? {
+        // Of the warning only the fonts, which are what is asked here.
+        let m = f.diagnostic.message.clone()
+        let end = m.find(". Another computer") ?? 0
+        out.push(if f.diagnostic.severity == .Warning && end > 0 { m[26..end].clone() } else { "${f.diagnostic.code} ${f.diagnostic.feature}" })
+    }
+    out
+}
+
+@target(os: "linux")
+test "the style sheets and the computer are asked for the families that a text needs, and in their order" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        let case = 0u64
+        for (families, wanted) in [
+            // The computer does not have the first one, and the style sheet has the second one.
+            ("'Menlo, All'", ""), ("'Menlo, All', 'PT Serif'", "\"PT Serif\" for `font-family: PT Serif`")
+            ("'Small, Menlo, All'", ""), ("'Menlo, Spaceless, All'", "")
+            // A wrong rule stops only a text that needs it.
+            ("'PT Serif, Far'", "\"PT Serif\" for `font-family: PT Serif, Far`"), ("'All, Far, PT Serif'", ""), ("'Small, PT Serif, Far'", "\"PT Serif\" for `font-family: Small, PT Serif, Far`")
+            ("'Small, Far, PT Serif'", "BV4002 @font-face Far (styles/0.css:4); BV4006 text \"a b\""), ("'Far, PT Serif'", "BV4002 @font-face Far (styles/0.css:4); BV4004 font-family: Far, PT Serif")
+            ("'Menlo, Far, PT Serif'", "BV4002 @font-face Far (styles/0.css:4); BV4011 font-family: Menlo, Far, PT Serif")
+            // Only the space is missing.
+            ("'Spaceless, PT Serif'", "\"PT Serif\" for `font-family: Spaceless, PT Serif`"), ("'All', 'Spaceless, PT Serif'", "\"PT Serif\" for `font-family: Spaceless, PT Serif`")
+        ] {
+            for workers in [1u64, 3, 8] {
+                case += 1
+                assert "$families, $workers: ${std.text.join(told_with_sheets(dir, "s$case", families, fonts, workers)?, "; ")}" == "$families, $workers: $wanted"
+            }
+        }
+        // Without the fonts of the computer it is an error.
+        assert told_with_sheets(dir, "refused", "'Spaceless, PT Serif'", .Refused, 2)? == ["BV4004 font-family: Spaceless, PT Serif"]
+    }
+}
