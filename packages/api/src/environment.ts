@@ -153,26 +153,36 @@ function fire(id: number, timer: Timer): void {
     throw error;
   }
 }
-/** The short timers that were there when the frame was first complete. Null while it waits. */
-let lastOnes: [number, Timer][] | null = null;
-export const frameStillWaits = (): void => void (lastOnes = null);
+/** The short timers of this round that have not fired yet. */
+let round: [number, Timer][] = [];
+let rounds = 0;
 /**
- * For a frame that waits for nothing any more. Remotion 4.0.550 always showed what setTimeout(run, 0) did: in 96 of 96 frames, recorded with
- * one and four tabs. That was one timer for each frame. So a timer that one of these sets is not fired, and is reported like all others.
+ * Remotion 4.0.550 always showed what a chain of five setTimeout(run, 0) did, each set by the one before: in 96 of 96 frames on Linux x64 and
+ * 48 of 48 on macOS, with one tab and the same again with four. Nobody has recorded a longer one, so what is left then is reported.
  */
+const MOST_ROUNDS = 5;
+export function frameStillWaits(): void {
+  round = [];
+  rounds = 0;
+}
+/** For a frame that waits for nothing any more. Returns false if no short timer is left, or after the last round. */
 export function fireShortTimer(): boolean {
-  lastOnes ??= [...timers].filter(([, { isShort }]) => isShort);
-  for (let next = lastOnes.shift(); next !== undefined; next = lastOnes.shift()) {
-    if (!timers.has(next[0])) continue; // Stopped by one before it.
-    fire(...next);
-    return true;
+  for (;;) {
+    for (let next = round.shift(); next !== undefined; next = round.shift()) {
+      if (!timers.has(next[0])) continue; // Stopped by one before it.
+      fire(...next);
+      return true;
+    }
+    if (rounds === MOST_ROUNDS) return false;
+    round = [...timers].filter(([, { isShort }]) => isShort);
+    if (round.length === 0) return false;
+    rounds++;
   }
-  return false;
 }
 /**
  * Returns what to say about the timers that are dropped. In Remotion they fire at some time while the video is made, so the picture there
- * may show what they do. A project can change its own code. In lodash and gsap
- * it was a clean-up or a time limit, and the picture was right without it.
+ * may show what they do. A project can change its own code. In lodash and gsap it was a clean-up or a time limit, and the picture was right
+ * without it.
  */
 export function dropTimers(): Diagnostic[] {
   const left: Diagnostic[] = [];

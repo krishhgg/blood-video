@@ -210,7 +210,7 @@ test("a frame that begins before any promise job has run also knows the packages
 });
 
 test("1, 4 and 8 workers give the same frames in any order, and together the same report", async () => {
-  const scenes = ["TweenSeek", "Dayjs", "Rough", "Random", "Now", "Kept", "Debounce", "Sometimes", "Handed", "Silent", "Short", "ShortInFew", "ShortThenWaits"];
+  const scenes = ["TweenSeek", "Dayjs", "Rough", "Random", "Now", "Kept", "Debounce", "Sometimes", "Handed", "Silent", "Short", "ShortInFew", "Chain5", "TwoChains", "ShortThenWaits"];
   const jobs = scenes.flatMap((scene) => Array.from({ length: 10 }, (_, at) => [scene, at] as const));
   const alone = new Map<string, string>();
   for (const [scene, at] of jobs) alone.set(`${scene} ${at}`, JSON.stringify((await (await viewer())(scene, at)).tree));
@@ -234,7 +234,10 @@ test("a timer of 0 ms fires before the frame is complete, and any other that is 
     const cases: Record<string, [text: string | null, said: string[]]> = {
       Short: ["3", []],
       ShortStops: ["1", []],
-      ShortSetsShort: ["1", [LEFT("setTimeout()")]],
+      Chain5: ["5", []],
+      Chain6: ["5", [LEFT("setTimeout()")]],
+      TwoChains: ["7", []],
+      ShortByEffect: ["5", [LEFT("setTimeout()")]],
       ShortAndLong: ["1", [LEFT("setTimeout()")]],
       ShortThenWaits: ["third", []],
       ShortThrows: [null, ["error BV3001 component"]],

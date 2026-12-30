@@ -32,6 +32,7 @@ const counts = (set: (fired: () => void, frame: number) => void) => () => {
   useEffect(() => set(() => setCount((old) => old + 1), frame), [frame]);
   return <Text>{[count, frame]}</Text>;
 };
+const chain = (length: number, fired: () => void): void => void (length > 0 && setTimeout(() => (fired(), chain(length - 1, fired)), 0));
 const Clocks = () => <Text>{(useCurrentFrame(), clocks())}</Text>;
 const asks = (frame: number) => (frame === 0 ? "Math.random()" : "Date.now()");
 const cases: Record<string, ComponentType> = {
@@ -119,7 +120,15 @@ const cases: Record<string, ComponentType> = {
     setTimeout(() => (fired(), clearTimeout(second)), 0);
     const second = setTimeout(fired, 0);
   }),
-  ShortSetsShort: counts((fired) => void setTimeout(() => (fired(), setTimeout(fired, 0)), 0)),
+  // Each timer sets the next one.
+  Chain5: counts((fired) => chain(5, fired)),
+  Chain6: counts((fired) => chain(6, fired)),
+  TwoChains: counts((fired) => [2, 5].forEach((length) => chain(length, fired))),
+  ShortByEffect: () => {
+    const [count, setCount] = useState(0);
+    useEffect(() => void (count < 9 && setTimeout(() => setCount(count + 1), 0)), [count]);
+    return <Text>{count}</Text>;
+  },
   ShortAndLong: counts((fired) => void [setTimeout(fired, 1), setTimeout(fired, 0)]),
   ShortThenWaits: () => {
     const [text, setText] = useState("first");
