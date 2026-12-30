@@ -118,11 +118,23 @@ priv fn is_in_style(not_loaded: Vec<str>, family: str) -> bool { not_loaded.any 
 
 priv fn in_style(family: str) -> str { "\"$family\" is in an `@font-face` of a <style>, which loads no font" }
 
+priv const NO_MORE: str = "no other font is named after it"
+
+/// Why no font of the computer can set a character that the list has not, if they were asked.
+priv fn lack_of(faces: Vec<Face>, s: TextStyle, c: u32) -> Option<str> {
+    for f in faces {
+        if answers(f, s) is .None { continue }
+        let .Some(a) = f.answer else { continue }
+        for (one, why) in a.lacks { if one == c { return .Some(why.clone()) } }
+    }
+    .None
+}
+
 /// Lists the files of the element's families, up to the first family that cannot be used. A browser
 /// would look for that one on the computer. If the answers for the list are known, they are used. Returns what is wrong
 /// with one of them.
 priv fn add_files(faces: Vec<Face>, not_loaded: Vec<str>, mut look: Look) -> Option<Gap> {
-    look.stop = "no other font is named after it"
+    look.stop = NO_MORE
     let families = look.style.text.families.clone()
     let knows = is_answered(faces, look.style.text)
     for nth in 0..families.len() {
@@ -158,6 +170,10 @@ priv fn add_files(faces: Vec<Face>, not_loaded: Vec<str>, mut look: Look) -> Opt
         look.stop = g.message.clone()
         return .Some(g)
     }
+    if knows && add_installed(faces, families.len() + 1, mut look) is .Some(g) {
+        look.stop = g.message.clone()
+        return .Some(g)
+    }
     .None
 }
 
@@ -188,6 +204,7 @@ priv fn ask_next(mut found: Findings, k: Look) {
 priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut found: Findings) -> bool {
     p.files = Vec.filled(p.text.len(), 0)
     let lists: Vec<u64> = []
+    let is_whole = true
     for k in p.looks {
         // It gives the line its height.
         if !k.files.is_empty() { use_file(faces, k.face, mut found) }
@@ -216,18 +233,25 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
                     for i in at..end { p.files[i] = file.to_u32() }
                 },
                 .Err(NoFile { why, is_last }) => {
+                    let (text, c) = (k.style.text.clone(), code(char))
+                    let known = lack_of(faces, text, c)
+                    if is_whole { found.error("BV4006", "text \"${p.text[from..to].trim()}\"", "${known ?? why} (at byte ${at - from}, U+${hex(c)})", k.source, "Load a font file with this character and name it in `fontFamily`, or change the text.") }
+                    is_whole = false
                     if is_last {
                         ask_next(mut found, k)
-                        if !is_answered(faces, k.style.text) { found.wish(k.style.text) }
+                        if !is_answered(faces, text) { found.wish(text) }
                     }
-                    found.error("BV4006", "text \"${p.text[from..to].trim()}\"", "$why (at byte ${at - from}, U+${hex(code(char))})", k.source, "Load a font file with this character and name it in `fontFamily`, or change the text.")
-                    return false
+                    // Only after the whole list a browser looks for another font of the computer.
+                    if !is_last || k.stop != NO_MORE || known.is_some() || !is_answered(faces, text) { return false }
+                    // All of them are asked for at once, and only the first is reported.
+                    let missing = Missing { wish: wish_of(text), character: c }
+                    if !found.missing.contains(missing) { found.missing.push(move missing) }
                 },
             }
             at = end
         }
     }
-    true
+    is_whole
 }
 
 /// Why no file sets a character. `is_last` if a family after those of the list still could.

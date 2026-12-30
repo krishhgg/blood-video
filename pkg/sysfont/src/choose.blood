@@ -119,6 +119,31 @@ pub fn look_up(settings: str, families: Vec<Listed>, weight: f64, is_slanted: bo
     }
 }
 
+/// What stands for a character that no font of a list has.
+@derive(Eq, Show)
+pub enum Other {
+    /// This font has it. `doubt` says why it is not certain that Chromium takes it, if so.
+    Has { font: Font, doubt: Option<str> }
+    /// No font has it, and Chromium draws a box.
+    Box
+}
+
+/// The fonts for characters that neither a font of the list nor the browser's own has, nor all their parts: [[Fonts.choose]] in one
+/// call for all of them. Families of the project are `.Project`.
+pub fn look_beyond(settings: str, families: Vec<Listed>, weight: f64, is_slanted: bool, characters: Vec<u32>) -> Vec<Other> needs { Library, std.sys.Fs } fails { Error } {
+    let f = if settings.is_empty() { Fonts.open()? } else { Fonts.open_with(settings)? }
+    defer Fonts.close(move f)
+    let out: Vec<Other> = []
+    for character in characters {
+        out.push(match f.choose(Question { families: families.clone(), weight, is_slanted, character, made_of: [] })? {
+            .Has { place: .Computer { font } } => .Has { font: f.fonts[font.to_u64()].clone(), doubt: .None },
+            .Unsure { font: .Computer { font }, why } => .Has { font: f.fonts[font.to_u64()].clone(), doubt: .Some(why) },
+            _ => .Box,
+        })
+    }
+    out
+}
+
 /// Unsure if the font has a problem, because we do not know whether a browser takes it.
 priv fn has(font: u32, all: [Font]) -> Choice {
     let place = Place.Computer { font }

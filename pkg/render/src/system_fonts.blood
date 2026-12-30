@@ -18,7 +18,18 @@ priv struct InstalledFont { nth: u64, path: str, sha256: [u8; 32], family: str, 
 
 /// Everything that is known about a list. `gaps` has the entries whose font cannot be used, and why.
 @derive(Eq, Show)
-priv struct Known { wish: bvideo.scene.FontWish, fonts: Vec<InstalledFont>, gaps: Vec<(u64, str)>, left_out: u64 }
+priv struct Known {
+    wish: bvideo.scene.FontWish
+    fonts: Vec<InstalledFont>
+    gaps: Vec<(u64, str)>
+    left_out: u64
+    /// Characters that none of these fonts has.
+    others: Vec<OtherFont> = []
+}
+
+/// The font for such a character. None if it cannot be used or there is none, and `why` says it.
+@derive(Eq, Show)
+priv struct OtherFont { character: u32, font: Option<InstalledFont>, why: str }
 
 @derive(Eq, Show)
 struct Installed {
@@ -33,7 +44,13 @@ fn Installed.knows(i: Installed, wish: bvideo.scene.FontWish) -> bool { i.known.
 /// Takes over what another worker has found. All of them ask the same computer.
 fn Installed.join(mut i: Installed, other: Installed) {
     if other.source != .Refused { i.source = .Checked }
-    for k in other.known { if !i.knows(k.wish) { i.known.push(k.clone()) } }
+    for k in other.known {
+        let .Some(at) = i.known.find_index({ own => own.wish == k.wish }) else {
+            i.known.push(k.clone())
+            continue
+        }
+        for o in k.others { if !i.known[at].others.any({ own => own.character == o.character }) { i.known[at].others.push(o.clone()) } }
+    }
     for u in other.used { if !i.used.contains(u) { i.used.push(u.clone()) } }
 }
 
@@ -86,20 +103,98 @@ priv fn ask(settings: str, wish: bvideo.scene.FontWish) -> Known needs { bvideo.
     let found = bvideo.sysfont.look_up(settings, [listed(name) for name in wish.families], wish.weight.to_f64(), wish.italic)?
     let known = Known { wish: wish.clone(), fonts: [], gaps: [], left_out: found.left_out }
     for (link, font) in found.fonts {
-        let family = if font.families.is_empty() { font.name.clone() } else { font.families[0].clone() }
-        let why = refusal(link.doubt, font)
-        if why is .Some(w) {
-            known.gaps.push((link.nth, "the computer's font \"$family\" (${font.path}) cannot be used: $w"))
-            continue
+        match installed_font(link.nth, link.doubt, font) {
+            .Ok(f) => known.fonts.push(f),
+            .Err(why) => known.gaps.push((link.nth, why)),
         }
-        let bytes = std.sys.Fs.read(font.path) catch { std.sys.IoError { kind, .. } => {
-            known.gaps.push((link.nth, "the computer's font \"$family\" (${font.path}) cannot be read: ${kind.message()}"))
-            continue
-        } }
-        // 180 is what fontconfig calls the weight 600.
-        known.fonts.push(InstalledFont { nth: link.nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: if font.weight >= 180.0 { 700 } else { 400 }, italic: font.slant > 0 })
     }
     known
+}
+
+/// Reads the file of a font once, for its SHA-256. The error is why the font cannot be used.
+priv fn installed_font(nth: u64, doubt: Option<str>, font: bvideo.sysfont.Font) -> Result<InstalledFont, str> needs { std.sys.Fs } {
+    let family = if font.families.is_empty() { font.name.clone() } else { font.families[0].clone() }
+    if refusal(doubt, font) is .Some(w) { return .Err("the computer's font \"$family\" (${font.path}) cannot be used: $w") }
+    let bytes = std.sys.Fs.read(font.path) catch { std.sys.IoError { kind, .. } => return .Err("the computer's font \"$family\" (${font.path}) cannot be read: ${kind.message()}") }
+    // 180 is what fontconfig calls the weight 600.
+    .Ok(InstalledFont { nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: if font.weight >= 180.0 { 700 } else { 400 }, italic: font.slant > 0 })
+}
+
+/// Asks the computer for characters that no font of the list has.
+priv fn Worker.ask_beyond(w: Worker, settings: str, wish: bvideo.scene.FontWish, characters: Vec<u32>) -> Vec<OtherFont> needs { bvideo.sysfont.Library, std.sys.Fs } {
+    // The layout has seen that no font of the project has the character, nor all its parts.
+    let families = [if w.faces.any({ f => f.answer is .None && f.family.lower() == name.lower() }) { bvideo.sysfont.Listed.Project { has: false, has_parts: false } } else { listed(name) } for name in wish.families]
+    let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, characters.clone()) catch { e => return [OtherFont { character: c, font: .None, why: "the fonts of this computer cannot be used: ${reason(e)}" } for c in characters] }
+    let out: Vec<OtherFont> = []
+    for i in 0..characters.len() {
+        let (font, why): (Option<InstalledFont>, str) = match found[i] {
+            .Has { font, doubt } => match installed_font(wish.families.len() + 1, doubt, font) { .Ok(f) => (.Some(f), ""), .Err(why) => (.None, why) },
+            .Box => (.None, "no font of the project or of the computer has it. A browser draws a box, which is not supported"),
+        }
+        out.push(OtherFont { character: characters[i], font, why })
+    }
+    out
+}
+
+/// Finds fonts for characters that the fonts of a list do not have. Returns whether layout knows more now.
+fn Worker.ask_for_missing(mut w: Worker, missing: Vec<bvideo.scene.Missing>) -> bool needs { bvideo.sysfont.Library, std.sys.Fs } {
+    let has_new = false
+    for i in 0..missing.len() {
+        let wish = missing[i].wish.clone()
+        if missing[..i].any({ m => m.wish == wish }) { continue }
+        let .Some(at) = w.installed.known.find_index({ k => k.wish == wish }) else { continue }
+        let characters = [m.character for m in missing if m.wish == wish]
+        let asked = [c for c in characters if !w.installed.known[at].others.any({ o => o.character == c })]
+        if w.installed.source is .Computer { settings } && !asked.is_empty() {
+            let others = w.ask_beyond(settings, wish, asked)
+            for o in others { w.installed.known[at].others.push(o.clone()) }
+        }
+        for c in characters {
+            let .Some(o) = w.installed.known[at].others.find_index({ o => o.character == c }) else { continue }
+            let other = w.installed.known[at].others[o].clone()
+            let loaded: Result<bvideo.scene.Face, str> = match other.font {
+                .Some(f) => match try w.installed_at(f) {
+                    .Ok(n) => .Ok(bvideo.scene.Face { family: f.family.clone(), weight: f.weight, italic: f.italic, sha256: f.sha256, font: w.fonts[n].font.clone(), ranges: [(c, c)], answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: f.nth }) }),
+                    .Err(NotLoaded { why }) => .Err("the computer's font \"${f.family}\" (${f.path}) cannot be used: $why"),
+                },
+                .None => .Err(other.why.clone()),
+            }
+            if give_character(mut w.faces, wish, c, loaded) { has_new = true }
+            // They stay for all later frames.
+            give_character(mut w.sheet_faces, wish, c, loaded)
+        }
+    }
+    has_new
+}
+
+/// Gives the character to the face of the same font that is only for such characters, or adds the face. An error goes to the first
+/// face of the list. False if nothing changes.
+priv fn give_character(mut faces: Vec<bvideo.scene.Face>, wish: bvideo.scene.FontWish, c: u32, loaded: Result<bvideo.scene.Face, str>) -> bool {
+    match loaded {
+        .Ok(face) => {
+            for i in 0..faces.len() {
+                let .Some(a) = faces[i].answer else { continue }
+                if a.wish != wish || a.nth != wish.families.len() + 1 || faces[i].sha256 != face.sha256 { continue }
+                if faces[i].ranges.contains((c, c)) { return false }
+                faces[i].ranges.push((c, c))
+                return true
+            }
+            faces.push(face.clone())
+            true
+        },
+        .Err(why) => {
+            for i in 0..faces.len() {
+                let .Some(a) = faces[i].answer else { continue }
+                if a.wish != wish { continue }
+                if a.lacks.any({ l => l.0 == c }) { return false }
+                let answer = a.clone()
+                answer.lacks.push((c, why.clone()))
+                faces[i].answer = .Some(answer)
+                return true
+            }
+            false
+        },
+    }
 }
 
 /// Whether the style sheets have rules for a family, right or wrong.
