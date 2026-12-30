@@ -19,6 +19,7 @@ The format comes from these public documents:
 | Times | Whole milliseconds, as the WebM guidelines ask. Each time is the nearest millisecond to the exact one |
 | Frame rate | `DefaultDuration`, in nanoseconds. All pictures of a file have the same length |
 | Colour | BT.709 primaries, transfer and matrix, limited range, 8 bits, chroma at the left and between two rows |
+| VP9 level | Only if the encoder gives one. It depends on the size of every picture, so it may be known only at the end, when the track already exists |
 | Clusters | A new one at each key picture, and otherwise after 5 seconds or 5,000,000 bytes, whichever comes first. One larger picture has a cluster of its own |
 | Index (`Cues`) | Every key picture. In a file without pictures, every cluster |
 | Sizes | All known, none left open |
@@ -52,7 +53,7 @@ The media bytes go to disk at once. In memory stay 32 bytes for each packet, and
 
 ## Checking with ffmpeg
 
-`pkg/remux/check_webm.py` lets ffmpeg encode VP9 with hidden pictures, and Opus. It gives only the packets to our muxer and compares the result. Packet bytes, sizes, key pictures, decoded pictures and decoded sound must be the same, and times the same to the nearest millisecond. The sound must have exactly as many samples as went in. Jumps into the file must show the right picture. ffmpeg must give no warning.
+`pkg/remux/check_webm.py` lets ffmpeg encode VP9 with hidden pictures, and Opus. It gives only the packets to our muxer and compares the result. Packet bytes, sizes, key pictures, decoded pictures and decoded sound must be the same, and times the same to the nearest millisecond. The sound must have exactly as many samples as went in. Jumps into the file must show the right picture. ffmpeg must give no warning that it does not also give for a WebM file that it made itself from the same packets.
 
 ```sh
 blood build bvideo.remux.main --release -o remux
