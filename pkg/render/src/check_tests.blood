@@ -417,7 +417,7 @@ test "if nobody asks for another way, the time stays an error" {
         write_bundle(dir.path(), std.bytes.of_str("bloodVideo.connect({ waitingFor: () => [], $list, evaluate() {} })"), [])?
         let other = open_project(dir.path())?
         defer Project.close(move other)
-        assert other.composition("{}", .Some("A"))?.time == .Stops
+        assert other.composition("{}", .Some("A"))?.video.time == .Stops
     }
 }
 
