@@ -117,7 +117,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
         let is_out = made[i].style.position == .Absolute
         if is_out && !is_flex && has_line { refuse_in_text(made[i].style, t.node(made[i].place).source, mut b.found) }
         // In a flex box, text before and after an absolute box is two items.
-        if if is_out { !is_flex && !run.is_empty() } else { made[i].style.display == .Inline } {
+        if if is_out { !is_flex && !run.is_empty() } else { made[i].style.display.is_in_line() } {
             run.push(i)
             continue
         }
@@ -143,9 +143,9 @@ priv fn styles_in(t: Tree, at: u64, mut b: Builder) -> (Vec<Made>, bool) {
         }
         let style = style_of(n, place, b.matches, b.boxes[at].style, b.allows_classes, mut b.found)
         if style.display == .None { continue }
-        if is_flex && n.text != "br" && style.position != .Absolute && style.display == .Inline { style.display = .Block }
+        if is_flex && n.text != "br" && style.position != .Absolute { style.display = style.display.out_of_line() }
         if style.position != .Absolute {
-            if style.display == .Inline { has_line = true } else { has_block = true }
+            if style.display.is_in_line() { has_line = true } else { has_block = true }
         }
         made.push(Made { place, style })
     }
@@ -193,8 +193,8 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, mut
 priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move style: Style, mut b: Builder) -> u64 {
     let n = t.node(place)
     // Every absolute box is a block, but its place in the flow is still that of what it was.
-    let was_inline = style.display == .Inline
-    if was_inline { style.display = .Block }
+    let was_inline = style.display.is_in_line()
+    style.display = style.display.out_of_line()
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
@@ -211,7 +211,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.justifies_self && moves {
         b.found.error("BV5001", "justify-self", "it is supported only where it does nothing, as on a flex item", n.source, "Use margins or `justify-content` to move the box, or remove it. `place-self` sets it too.")
     }
-    let isolated = style.clips || style.position == .Absolute || is_in_flex
+    let isolated = style.clips || style.is_button || style.position == .Absolute || is_in_flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
     b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })

@@ -29,7 +29,8 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
         id += 1
         ops.push(.Create { id, tag: name.clone(), source: .None })
         // These pages have the default of the browser.
-        ops.push(.SetStyle { id, name: "box-sizing", value: "content-box" })
+        // The recordings are of pages without a rule for it, and there a button has another one.
+        if name != "button" { ops.push(.SetStyle { id, name: "box-sizing", value: "content-box" }) }
         // Names and values take turns between the quotes.
         let parts: Vec<str> = []
         let attributes = tag[name.len()..].clone()
