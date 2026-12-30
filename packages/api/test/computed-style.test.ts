@@ -33,7 +33,9 @@ const script = await (async () => {
         before: Says(plain, (element) => getComputedStyle(element, "::before").opacity),
         list: Says(plain, (element) => ({ ...getComputedStyle(element) })),
         page: Says(plain, () => getComputedStyle(document.documentElement).opacity),
-        pageBody: Says(plain, () => getComputedStyle(document.body).writingMode),
+        pageBody: Says(plain, () => getComputedStyle(document.body).width),
+        bodyWritingMode: Says(plain, () => [getComputedStyle(document.body).writingMode, window.getComputedStyle(document.body).getPropertyValue("writing-mode")]),
+        bodyFlexDirection: Says(plain, () => [getComputedStyle(document.body).flexDirection, window.getComputedStyle(document.body, "").getPropertyValue("flex-direction")]),
         pageCustom: Says(plain, () => getComputedStyle(document.documentElement).getPropertyValue("--x")),
         pageBefore: Says(plain, () => getComputedStyle(document.documentElement, "::before").writingMode),
         writingMode: Says(plain, () => [getComputedStyle(document.documentElement).writingMode, window.getComputedStyle(document.documentElement).getPropertyValue("writing-mode")]),
@@ -117,18 +119,24 @@ test("everything else is an error with its name", async () => {
   assert.deepEqual(await refused("list"), ["BV3007 the list of what is in getComputedStyle()"]);
   assert.deepEqual(await refused("page"), ["BV3007 getComputedStyle(document.documentElement).opacity"]);
   assert.deepEqual(await refused("pageCustom"), ['BV3007 getComputedStyle(document.documentElement).getPropertyValue("--x")']);
-  assert.deepEqual(await refused("pageBody"), ["BV3007 getComputedStyle() of the page.writingMode"]);
+  assert.deepEqual(await refused("pageBody"), ["BV3007 getComputedStyle(document.body).width"]);
   assert.deepEqual(await refused("pageBefore"), ["BV3007 getComputedStyle() of the page.writingMode"]);
   assert.deepEqual(await refused("pageScroll"), ["BV3007 document.documentElement.scrollHeight"]);
   assert.deepEqual(await refused("gone", 1), ["BV3007 getComputedStyle().opacity"]);
   assert.deepEqual(await show(bareRealm(), "", "nothing"), { text: '"TypeError"', said: [], why: "" });
 });
 test("it says of the page what Chrome says, or that it does not know", async () => {
-  for (const [name, { sheet = "", writingMode = "horizontal-tb", flexDirection = "row", unsure = [] }] of Object.entries(PAGE_CASES)) {
-    for (const [what, value] of [["writingMode", writingMode], ["flexDirection", flexDirection]] as const) {
-      const { text, said } = await show(bareRealm(), sheet, what);
-      const wanted = unsure.includes(what) ? { text: '"Refusal"', said: [`BV3007 getComputedStyle(document.documentElement).${what}`] } : { text: JSON.stringify([value, value]), said: [] };
-      assert.deepEqual({ text, said }, wanted, `${what}: ${name}`);
+  for (const [name, { sheet = "", writingMode = "horizontal-tb", flexDirection = "row", unsure = [], body = {} }] of Object.entries(PAGE_CASES)) {
+    const all = [
+      ["writingMode", "writingMode", writingMode, "documentElement", unsure],
+      ["flexDirection", "flexDirection", flexDirection, "documentElement", unsure],
+      ["bodyWritingMode", "writingMode", body.writingMode ?? "horizontal-tb", "body", body.unsure ?? []],
+      ["bodyFlexDirection", "flexDirection", body.flexDirection ?? "row", "body", body.unsure ?? []],
+    ] as const;
+    for (const [scene, what, value, of, unknown] of all) {
+      const { text, said } = await show(bareRealm(), sheet, scene);
+      const wanted = unknown.includes(what) ? { text: '"Refusal"', said: [`BV3007 getComputedStyle(document.${of}).${what}`] } : { text: JSON.stringify([value, value]), said: [] };
+      assert.deepEqual({ text, said }, wanted, `${scene}: ${name}`);
     }
     // The sheet and what is in the page never change the size. The composition is 6 by 4.
     assert.equal((await show(bareRealm(), sheet, "pageSize")).text, "[6,4]", name);

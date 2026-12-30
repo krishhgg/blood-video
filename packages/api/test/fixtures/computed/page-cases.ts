@@ -21,6 +21,8 @@ export interface PageCase {
 }
 /** What <body> has from <html>. */
 const INHERITS: PageCase["body"] = { writingMode: "vertical-rl", unsure: ["writingMode"] };
+/** The same if our reading of the selector, which takes such parts as true, cannot tell that it is not for <body>. */
+const MAY_BE: PageCase["body"] = { writingMode: "vertical-rl", unsure: ["writingMode", "flexDirection"] };
 const ON_ONE: PageCase["body"] = { writingMode: "vertical-rl", flexDirection: "column", unsure: ["writingMode", "flexDirection"] };
 const BOTH: PageCase = { ...ON_ONE, body: INHERITS };
 const TWO = "writing-mode: vertical-rl; flex-direction: column";
@@ -31,17 +33,17 @@ export const PAGE_CASES: Record<string, PageCase> = {
   "rules for :root": { sheet: `:root { ${TWO} }`, ...BOTH },
   "rules for html": { sheet: `HTML { ${TWO} }`, ...BOTH },
   "rules for everything": { sheet: `* { ${TWO} }`, ...BOTH, body: ON_ONE },
-  "rules for an attribute": { sheet: `[lang] { ${TWO} }`, ...BOTH },
+  "rules for an attribute": { sheet: `[lang] { ${TWO} }`, ...BOTH, body: MAY_BE },
   "in a list": { sheet: `.a, :root, .b { ${TWO} }`, ...BOTH },
-  "in :is()": { sheet: `:is(.a, html) { ${TWO} }`, ...BOTH },
-  "in :where()": { sheet: `:where(:root) { ${TWO} }`, ...BOTH },
+  "in :is()": { sheet: `:is(.a, html) { ${TWO} }`, ...BOTH, body: MAY_BE },
+  "in :where()": { sheet: `:where(:root) { ${TWO} }`, ...BOTH, body: MAY_BE },
   "with :not()": { sheet: `:root:not(.a) { ${TWO} }`, ...BOTH },
   "a class of :root": { sheet: `:root.dark, .dark:root, html.dark { ${TWO} }` },
   "rules for the body": { sheet: `body { ${TWO} }`, body: ON_ONE },
   "the body in :root": { sheet: `:root > body { ${TWO} }`, body: ON_ONE },
   "nested, for the body": { sheet: `:root { color: red; body { ${TWO} } }`, body: ON_ONE },
   "a class of the body": { sheet: `body.dark, .dark body.a { ${TWO} }` },
-  "without the body": { sheet: `:not(body) { ${TWO} }`, ...BOTH, body: { ...INHERITS, unsure: ["writingMode", "flexDirection"] } },
+  "without the body": { sheet: `:not(body) { ${TWO} }`, ...BOTH, body: MAY_BE },
   "before :root": { sheet: `:root::before { content: ""; ${TWO} }` },
   "nested, for something in it": { sheet: `:root { color: red; .a { ${TWO} } & .b { ${TWO} } &.dark { ${TWO} } }` },
   "nested, for itself": { sheet: `:root { &:not(.a) { ${TWO} } }`, ...BOTH },
