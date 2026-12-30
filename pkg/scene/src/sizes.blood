@@ -75,12 +75,12 @@ pub fn Sizes.visible(s: Sizes, id: u32) -> Option<Visible> fails { NoSize } {
 priv struct SizeOrigin { id: Option<u32>, x: i64, y: i64, known: bool = true }
 
 /// A box that is still to be looked at: where the box around it is on the page before transforms, the transforms there
-/// as one, the origins for it, and what clips it.
-priv struct Visit { at: u64, x: i64, y: i64, map: Option<[f64; 6]>, origin: SizeOrigin, view: View }
+/// as one, the origins for it and for the fixed boxes in it, and what clips it.
+priv struct Visit { at: u64, x: i64, y: i64, map: Option<[f64; 6]>, origin: SizeOrigin, held: SizeOrigin, view: View }
 
 /// How the elements in a box are cut. `map` goes from the coordinates of its `Site` to the page. `cut` is what is left on
-/// the page, and `around` the same for the absolute boxes in it.
-priv struct View { map: Option<[f64; 6]>, cut: Extent, around: Extent, is_unsure: bool = false }
+/// the page, and `around` and `held` the same for the absolute and the fixed boxes in it.
+priv struct View { map: Option<[f64; 6]>, cut: Extent, around: Extent, held: Extent, is_unsure: bool = false }
 
 /// A part of an inline element on one line, before transforms. The first part has the lowest `baseline`, then the lowest `left`.
 priv struct Span { left: i64, top: i64, right: i64, bottom: i64, start: i64, baseline: i64, seen: Extent }
@@ -93,7 +93,7 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
         let n = t.nodes[e.place]
         if n.kind == .Element { let _ = known.insert(n.id, if n.text == "br" { Known.Not("we do not know the size of a <br>") } else { Known.Size { size: ElementSize {}, visible: .Some(.Nothing) } }) }
     }
-    let next: Vec<Visit> = [Visit { at: 0, x: 0, y: 0, map: .None, origin: SizeOrigin { id: .None, x: 0, y: 0 }, view: View { map: .None, cut: EVERYWHERE, around: EVERYWHERE } }]
+    let next: Vec<Visit> = [Visit { at: 0, x: 0, y: 0, map: .None, origin: SizeOrigin { id: .None, x: 0, y: 0 }, held: SizeOrigin { id: .None, x: 0, y: 0 }, view: View { map: .None, cut: EVERYWHERE, around: EVERYWHERE, held: EVERYWHERE } }]
     let sites = sites_of(laid.boxes, laid.placed)
     while (try next.pop()).ok() is .Some(v) {
         let b = laid.boxes[v.at]
@@ -107,11 +107,12 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
             let start: [f64; 6] = [1.0, 0.0, 0.0, 1.0, sites[v.at].start_x.to_f64(), sites[v.at].start_y.to_f64()]
             view.map = .Some(times(times(view.map ?? NO_TRANSFORM, start), turn_of(b.style, px_of(left), px_of(top), p)))
         }
-        let origin = v.origin
+        let (origin, held) = (v.origin, v.held)
         if !b.is_anonymous && v.at != 0 {
             let id = t.nodes[b.place].id
             let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
             if holds_absolutes(b.style) { origin = SizeOrigin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks } }
+            if holds_fixed(b.style) { held = origin }
         }
         if b.style.clips {
             let clip = seen_at(view.map, left + p.border.left, top + p.border.top, left + p.width - p.border.right, top + p.height - p.border.bottom)
@@ -122,15 +123,17 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
             if lies_apart(view.cut) { view.cut = Extent { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 } }
         }
         if v.at == 0 || holds_absolutes(b.style) { view.around = view.cut }
+        if v.at == 0 || holds_fixed(b.style) { view.held = view.cut }
         let origins = add_inline(t, laid, v.at, x, y, map, origin, view, (left - x, top - y), mut known)
         for child in b.children {
             let c = laid.boxes[child]
             // An absolute box leaves the clips that are inside of the box it refers to.
             let around = if c.holder == 0 { view.around } else { view.cut }
+            let is_fixed = c.style.position == .Fixed
             next.push(Visit {
-                at: child, x, y, map
-                origin: if c.holder < origins.len() { origins[c.holder] } else { origin }
-                view: View { map: view.map, is_unsure: view.is_unsure, cut: if c.style.position == .Absolute { around } else { view.cut }, around }
+                at: child, x, y, map, held
+                origin: if is_fixed { held } else if c.holder < origins.len() { origins[c.holder] } else { origin }
+                view: View { map: view.map, is_unsure: view.is_unsure, cut: match c.style.position { .Absolute => around, .Fixed => view.held, _ => view.cut }, around, held: view.held }
             })
         }
     }

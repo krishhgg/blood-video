@@ -377,7 +377,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if n.kind == .Text { return collect_text(place, n.text, look, mut p, mut b) }
     let s = style_of(n, p.looks[look].style.text, mut b.found)
     if s.display == .None { return }
-    if s.position == .Absolute {
+    if s.position.is_out() {
         refuse_in_text(s, n.source, mut b.found)
         let box = b.boxes.len()
         place_box(n, box, mut p)

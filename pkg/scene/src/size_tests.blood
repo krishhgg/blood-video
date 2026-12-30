@@ -26,29 +26,35 @@ priv fn size_miss(got: ElementSize, wanted: str, ids: Vec<u32>) -> (f64, str) {
     (away / large, "")
 }
 
+/// The sizes of the elements of recorded layouts. Gives how many elements were compared, how many layouts and elements
+/// were refused, and what differs.
+priv fn compare_sizes(file: str) -> (u64, u64, u64, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, BadScene } {
+    let fonts = faces()?
+    let lines = std.sys.Fs.read_text(file)?.split("\n")
+    let (count, refused, skipped) = (0u64, 0u64, 0u64)
+    let wrong: Vec<str> = []
+    for i in 0..lines.len() / 2 {
+        let (t, laid) = lay_out_page(fonts, lines[2 * i], 640, 360)?
+        let sizes = try { sizes_in(t, laid)? } catch { Unsure { .. } => { refused += 1; continue } }
+        let ids = [t.nodes[p].id for p in in_order(t) if p != ROOT && t.nodes[p].kind != .Text]
+        let wanted = lines[2 * i + 1].split(" ")
+        if ids.len() != wanted.len() { wrong.push("$i has ${wanted.len()} elements") }
+        for k in 0..std.num.min(ids.len(), wanted.len()) {
+            let size = try { sizes.of(ids[k])? } catch { NoSize { .. } => { skipped += 1; continue } }
+            count += 1
+            let .Some(size) = size else { wrong.push("$i $k has no size"); continue }
+            let (away, what) = size_miss(size, wanted[k], ids)
+            if what != "" || away > 0.000001 { wrong.push("$i $k $what ${size.rect} ${wanted[k]}") }
+        }
+    }
+    (count, refused, skipped, wrong)
+}
+
 test "elements have the sizes of Chromium" {
     provide { std.sys.Host } {
-        let fonts = faces()?
-        let lines = std.sys.Fs.read_text("pkg/scene/testdata/sizes.txt")?.split("\n")
-        let (count, refused, skipped) = (0u64, 0u64, 0u64)
-        let wrong: Vec<str> = []
-        for i in 0..lines.len() / 2 {
-            let html = lines[2 * i]
-            let (t, laid) = lay_out_page(fonts, html, 640, 360)?
-            let sizes = try { sizes_in(t, laid)? } catch { Unsure { .. } => { refused += 1; continue } }
-            let ids = [t.nodes[p].id for p in in_order(t) if p != ROOT && t.nodes[p].kind != .Text]
-            let wanted = lines[2 * i + 1].split(" ")
-            assert ids.len() == wanted.len()
-            for k in 0..ids.len() {
-                let size = try { sizes.of(ids[k])? } catch { NoSize { .. } => { skipped += 1; continue } }
-                let .Some(size) = size else { assert false; continue }
-                let (away, what) = size_miss(size, wanted[k], ids)
-                count += 1
-                if (what != "" || away > 0.000001) && wrong.len() < 3 { wrong.push("$i $k $what ${size.rect} ${wanted[k]}") }
-            }
-        }
-        assert std.text.join(wrong, "\n") == ""
-        assert "${lines.len() / 2} $count $refused $skipped" == "150 1697 12 51"
+        let (count, refused, skipped, wrong) = compare_sizes("pkg/scene/testdata/sizes.txt")?
+        assert std.text.join([w.clone() for w in wrong[0..std.num.min(wrong.len(), 3)]], "\n") == ""
+        assert "$count $refused $skipped" == "1697 12 51"
     }
 }
 

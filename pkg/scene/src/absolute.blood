@@ -13,8 +13,8 @@ priv struct Area {
 }
 
 /// Lays out the absolute boxes in a box whose own size is final, and shifts the relative ones.
-/// (`x`, `y`) is where the box is in the frame.
-priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
+/// (`x`, `y`) is where the box is in the frame. Absolute boxes refer to `area`, and fixed ones to `held`.
+priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64, area: Area, held: Area, mut l: Layout) -> () fails { TooComplex } {
     let p = l.placed[at].clone()
     let own = Area {
         x: x + p.border.left, y: y + p.border.top, width: p.width - p.border.across(), height: p.height - p.border.down()
@@ -22,6 +22,7 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
     }
     let s = boxes[at].style
     let inner = if holds_absolutes(s) { own } else { area }
+    let for_fixed = if holds_fixed(s) { own } else { held }
     if boxes[at].content == .Lines { shift_elements(boxes, at, mut l) }
     for child in boxes[at].children {
         let inner = if boxes[child].holder == 0 { inner } else { area_in_line(boxes, at, boxes[child].holder, x, y, mut l)? }
@@ -31,12 +32,13 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
             .Static => {},
             .Relative => shift = if boxes[at].content == .Grid { shift_in(boxes[child].style, l.areas[child].0, .Some(l.areas[child].1)) } else { shift_of(boxes[child].style, p, l.heights[at]) },
             .Absolute => place_absolute(boxes, faces, at, child, x, y, inner, mut l)?,
+            .Fixed => place_absolute(boxes, faces, at, child, x, y, for_fixed, mut l)?,
         }
         check_reach(boxes, child, x.abs() + l.placed[child].x.abs() + shift.0.abs(), mut l)
         check_reach(boxes, child, y.abs() + l.placed[child].y.abs() + shift.1.abs(), mut l)
         l.placed[child].x += shift.0
         l.placed[child].y += shift.1
-        finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
+        finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, for_fixed, mut l)?
     }
 }
 
@@ -137,7 +139,7 @@ priv fn is_free_of_area(s: Style) -> bool {
 priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
     let s = boxes[at].style
     if area.is_split && !is_free_of_area(s) {
-        l.found.error("BV5001", "position: absolute", "a box that is placed in an inline element with `position: relative` is supported only if that element is on one line and does not start with a space", boxes[at].source, "Set `display: inline-block` or `white-space: nowrap` on the element around it.")
+        l.found.error("BV5001", if s.position == .Fixed { "position: fixed" } else { "position: absolute" }, "a box that is placed in an inline element with `position: relative` is supported only if that element is on one line and does not start with a space", boxes[at].source, "Set `display: inline-block` or `white-space: nowrap` on the element around it.")
         return
     }
     let border = borders(s)

@@ -4,9 +4,11 @@
 //   node pkg/scene/testdata/record_sizes.mjs 1 150 > pkg/scene/testdata/sizes.txt
 //   node pkg/scene/testdata/record_sizes.mjs 1 150 visible > pkg/scene/testdata/visible.txt
 //   node pkg/scene/testdata/record_sizes.mjs again pkg/scene/testdata/sizes.txt > new.txt
+//   node pkg/scene/testdata/record_sizes.mjs 7 150 visible fixed > pkg/scene/testdata/fixed-sizes.txt
 //
-// The arguments are the seed and the number of layouts. The last one records the layouts of a file again.
+// The arguments are the seed and the number of layouts. With "again", the layouts of a file are recorded again.
 // With "visible", more boxes clip, and there is one group more, see below.
+// With "fixed", only layouts with absolute boxes are taken, and most of these boxes get `position: fixed`.
 //
 // Each layout takes two lines: the HTML, and for every element, in order, five groups with a | between them:
 //   x,y,width,height of getBoundingClientRect()
@@ -132,6 +134,16 @@ else {
   if (withVisible) layouts.push(`<div style="position: relative; width: 640px; height: 360px; font-family: 'PT Serif'; font-size: 13.3px; line-height: 20.5px"><div style="overflow: hidden"><span style="border: 1px solid #000; position: relative">word<div style="position: absolute; left: 20.5px; top: 10px; width: 20px; height: 10px"></div></span></div></div>`);
   for (let n = Number(process.argv[3] ?? 400); n > 0; n--)
     layouts.push(`<div style="position: relative; width: 640px; height: 360px; font-family: 'PT Serif'; font-size: ${pick(["16px", "20px", "13.3px"])}; line-height: ${pick(["1.3", "24px", "20.5px"])}">${withVisible && some(0.3) ? apart(0) : block(0)}</div>`);
+}
+
+// Every layout has a fixed box then.
+if (process.argv.includes("fixed")) {
+  const all = layouts.splice(0).filter((html) => html.includes("position: absolute"));
+  for (const html of all) {
+    let changed = html;
+    while (changed === html) changed = html.replace(/position: absolute/g, (word) => (some(0.6) ? "position: fixed" : word));
+    layouts.push(changed);
+  }
 }
 
 const browser = await launch();

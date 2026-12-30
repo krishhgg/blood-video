@@ -1,0 +1,53 @@
+/// `position: fixed` against what Chromium does.
+namespace bvideo.scene
+
+test "a fixed box refers to the frame, or to the element that holds it in Chromium" {
+    provide { std.sys.Host } {
+        let (same, refused) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/fixed-holders.tsv")?.lines() {
+            let row = line.split("\t")
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: absolute; left: 100px; top: 50px; width: 400px; height: 200px\"><${row[0]} style=\"${row[1]}\"><i style=\"position: fixed; left: 10px; top: 5px; width: 20px; height: 8px\"></i></${row[0]}></div>"))?
+            let sizes = try { sizes_of(t, [], [], 640, 360)? } catch { Unsure { .. } => { refused += 1; continue } }
+            // The elements get the numbers 1, 2 and 3.
+            let .Some(size) = sizes.of(3)? else { wrong.push(line.clone()); continue }
+            let (r, o) = (size.rect, size.offset)
+            let place = if r.x == 10.0 && r.y == 5.0 { "frame" } else if r.x == 110.0 && r.y == 55.0 { "element" } else { "${r.x},${r.y}" }
+            let parent = match size.offset_parent { .Some(2) => "around", .Some(n) => "$n", .None => "null" }
+            if "$place\t$parent\t${o.x}\t${o.y}" == std.text.join(row[2..].to_vec(), "\t") { same += 1 } else { wrong.push("$line GOT $place $parent ${o.x} ${o.y}") }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        // The others have a property that is refused.
+        assert (same, refused) == (70, 62)
+    }
+}
+
+test "fixed boxes are where Chromium puts them" {
+    provide { std.sys.Host } {
+        let (exact, close, wrong, refused) = compare_grids("fixed.txt", 1.0, faces()?)?
+        assert std.text.join(wrong, "\n") == ""
+        // Up to 1/64 px off.
+        assert (exact, close, refused.len()) == (99, 3, 18)
+        assert compare_texts("fixed-texts.txt")? == (150, 11, 1)
+    }
+}
+
+test "a script gets the sizes and the visible part of fixed boxes as in Chromium" {
+    provide { std.sys.Host } {
+        let (count, refused, skipped, wrong) = compare_sizes("pkg/scene/testdata/fixed-sizes.txt")?
+        assert std.text.join([w.clone() for w in wrong[0..std.num.min(wrong.len(), 3)]], "\n") == ""
+        assert (count, refused, skipped) == (716, 5, 12)
+        let (seen, nothing, _, unsure, wrong) = compare_visible("pkg/scene/testdata/fixed-sizes.txt")?
+        assert std.text.join([w.clone() for w in wrong[0..std.num.min(wrong.len(), 3)]], "\n") == ""
+        assert (seen, nothing, unsure) == (702, 137, 26)
+    }
+}
+
+test "a fixed box that leaves a clip from inside a box with opacity is reported" {
+    let clip = "width: 50px; height: 50px; overflow: hidden"
+    let box = "<div style=\"position: fixed; left: 0; top: 0; width: 20px; height: 20px; background-color: red\"></div>"
+    assert painted_reports([], "<div style=\"$clip\"><div style=\"opacity: 0.5\">$box</div></div>")? == ["BV5010 position: fixed"]
+    // Without the opacity it leaves the clip, and without the clip there is nothing to leave.
+    assert painted_reports([], "<div style=\"$clip\">$box</div>")? == [] && painted_reports([], "<div style=\"opacity: 0.5\">$box</div>")? == []
+}
