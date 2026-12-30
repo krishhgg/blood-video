@@ -76,24 +76,34 @@ async function read(root: string, config: string): Promise<{ files: Map<string, 
   return { files, unknown: [...unknown].sort(byText) };
 }
 
+/** What the Remotion config of a project means for the bundle. */
+export interface ConfigReport {
+  /** Settings that are not applied. */
+  ignored: Diagnostic[];
+  /** Whether the public folder can only be public/. It may not be if the config names another, or takes in something that is not read here. */
+  usualPublicFolder: boolean;
+}
+
 /**
- * The overrides for another bundler. Files with settings for PostCSS do not count by themselves: recorded with Remotion 4.0.550,
- * whose bundler does not even read them unless such an override asks for it. A project often has one for its website.
+ * Looks for overrides for another bundler and for another public folder. Files with settings for PostCSS do not count by
+ * themselves: recorded with Remotion 4.0.550, whose bundler does not even read them unless such an override asks for it. A
+ * project often has one for its website.
  */
-export async function ignoredSettings(root: string): Promise<Diagnostic[]> {
+export async function readConfig(root: string): Promise<ConfigReport> {
   const names = readdirSync(root).sort(byText);
   const configs = await Promise.all(names.filter((name) => /^remotion\.config\.[cm]?[jt]s$/.test(name)).map(async (name) => ({ name, ...(await read(root, name)) })));
-  const overrides = [...new Map(configs.flatMap(({ files }) => [...files]))].sort(([a], [b]) => byText(a, b)).flatMap(([file, code]) => {
+  const files = new Map(configs.flatMap(({ files }) => [...files]));
+  const usualPublicFolder = configs.every(({ unknown }) => unknown.length === 0) && ![...files.values()].some((code) => /\bsetPublicDir\b/.test(code));
+  const overrides = [...files].sort(([a], [b]) => byText(a, b)).flatMap(([file, code]) => {
     const override = locate(file, code, /\boverride(Webpack|Rspack|Bundler)Config\b/);
     return override ? [problem("ignoredSettings", override.found, "this override is not applied", "Move path aliases to compilerOptions.paths in tsconfig.json. If it is for Tailwind or PostCSS, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.", override.at)] : [];
   });
   const postcss = names.find((name) => POSTCSS.test(name));
   const [config] = configs.filter(({ unknown }) => unknown.length > 0);
-  if (overrides.length > 0 || postcss === undefined || config === undefined) return overrides;
-  return [
-    {
-      ...problem("ignoredSettings", postcss, `these settings are not applied, and it is not known whether they should be: ${config.name} ${config.unknown[0]}`, "If the stylesheets of the video need them, import stylesheets that PostCSS has already processed. If they are only for a website, pass --ignore-bundler-settings.", { file: postcss, line: 1, column: 1 }),
-      severity: "warning",
-    },
-  ];
+  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, usualPublicFolder };
+  const warning: Diagnostic = {
+    ...problem("ignoredSettings", postcss, `these settings are not applied, and it is not known whether they should be: ${config.name} ${config.unknown[0]}`, "If the stylesheets of the video need them, import stylesheets that PostCSS has already processed. If they are only for a website, pass --ignore-bundler-settings.", { file: postcss, line: 1, column: 1 }),
+    severity: "warning",
+  };
+  return { ignored: [warning], usualPublicFolder };
 }

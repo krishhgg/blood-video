@@ -73,7 +73,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
 | BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
-| BV1014 | `url(/…)` in CSS |
+| BV1014 | `url(/…)` in CSS. Only the path of a file from the project's folder works, such as `url(/src/a.png)`. It is refused too if `public/` has the same path, if the path has a `%`, or if `remotion.config.ts` names `setPublicDir` or takes in something that is not read here, because then it is not known which file is meant. |
 | BV1015 | React major version that we do not support |
 | BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. |
 | BV1017 | Code that does not parse |
