@@ -1,0 +1,142 @@
+/// Turns finished pictures into a WebM file with VP9, on Linux. It is the shortest complete use of the encoder, the
+/// muxer and the file writer together.
+namespace bvideo.encode_frames
+
+priv const USAGE: str = r#"Makes a WebM video from raw pictures on standard input.
+
+  encode_frames OUTPUT WIDTH HEIGHT RATE
+
+Each picture is WIDTH x HEIGHT pixels of 4 bytes: red, green, blue and 255.
+RATE is like 30/1 or 30000/1001.
+
+A folder of PNG files, with ffmpeg to read them:
+
+  ffmpeg -v error -i 'frames/%04d.png' -f rawvideo -pix_fmt rgba - |
+    encode_frames video.webm 1920 1080 30/1
+"#
+
+@derive(Copy, Show)
+priv struct Usage {}
+
+@derive(Show)
+priv struct BadInput { why: str }
+
+priv struct Options { output: str, width: u32, height: u32, rate: timeline.Timebase }
+
+/// How long the parts took, in nanoseconds, and what the encoder said.
+priv struct Timing { report: bvideo.contract.EncodeReport, encode: u64, store: u64, finish: u64 }
+
+priv fn number(text: str) -> u32 fails { Usage } { std.num.parse_u32(text) catch { std.Malformed { .. } | std.Overflow { .. } => fail Usage {} } }
+
+priv fn options(args: Vec<str>) -> Options fails { Usage } {
+    if args.len() != 4 { fail Usage {} }
+    let parts = args[3].split("/")
+    if parts.len() != 2 { fail Usage {} }
+    let made = try timeline.Timebase.new(number(parts[0])?.to_u64(), number(parts[1])?.to_u64())
+    let .Ok(rate) = made else { fail Usage {} }
+    Options { output: args[0].clone(), width: number(args[1])?, height: number(args[2])?, rate }
+}
+
+/// Reads the next picture. Returns false at the end of the input.
+priv fn next_picture(mut into: std.bytes.Bytes, size: u64) -> bool needs { std.sys.Stdio } fails { BadInput, std.sys.IoError } {
+    into.clear()
+    while into.len() < size {
+        if std.sys.Stdio.read_in_max(mut into, size - into.len())? == 0 {
+            if into.is_empty() { return false }
+            fail BadInput { why: "the input ends inside a picture" }
+        }
+    }
+    true
+}
+
+priv fn encode(o: Options) -> Timing needs { bvideo.codecs.Vpx, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
+    let Options { output, width, height, rate } = o
+    let e = bvideo.codecs.Vp9Encoder.open(bvideo.codecs.Vp9Config { width, height, rate })?
+    defer e.close()
+    let w = bvideo.file.Writer.create(output, bvideo.webm.Muxer.new())?
+    defer w.close()
+
+    let picture = bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width, height }
+    let stride = width.to_u64() * 4
+    let input = std.bytes.Bytes.new()
+    let packets: Vec<bvideo.contract.Packet> = []
+    let encode_time: u64 = 0
+    let store_time: u64 = 0
+    let count: u64 = 0
+    let has_track = false
+    while next_picture(mut input, stride * height.to_u64())? {
+        let time = bvideo.contract.FrameTime.of(rate, count)?
+        let frame = bvideo.contract.Frame.Cpu { frame: bvideo.contract.CpuFrame { picture, planes: [bvideo.contract.Plane { offset: 0, stride }], bytes: std.mem.take(mut input).into_vec() } }
+        let start = std.sys.Clock.now()
+        e.encode(frame, time.pts, time.duration, mut packets)?
+        let encoded = std.sys.Clock.now()
+        store(e, mut w, mut packets, mut has_track)?
+        encode_time += encoded - start
+        store_time += std.sys.Clock.now() - encoded
+        count += 1
+    }
+    if count == 0 { fail BadInput { why: "the input has no pictures" } }
+    // The encoder looks ahead, so it still holds the last pictures.
+    let late = std.sys.Clock.now()
+    let report = e.finish(mut packets)?
+    let start = std.sys.Clock.now()
+    encode_time += start - late
+    store(e, mut w, mut packets, mut has_track)?
+    w.finish()?
+    Timing { report, encode: encode_time, store: store_time, finish: std.sys.Clock.now() - start }
+}
+
+/// Writes the packets. The encoder knows its track once the first one exists.
+priv fn store(e: bvideo.codecs.Vp9Encoder, mut w: bvideo.file.Writer<bvideo.webm.Muxer>, mut packets: Vec<bvideo.contract.Packet>, mut has_track: bool) -> () needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
+    if packets.is_empty() { return }
+    if !has_track {
+        let _ = w.add_track(e.track()?)?
+        has_track = true
+    }
+    for p in packets { w.write(0, p)? }
+    packets.clear()
+}
+
+/// With two decimals.
+priv fn milliseconds(ns: u64) -> str { "${ns / 1000000}.${ns / 100000 % 10}${ns / 10000 % 10}" }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bvideo.codecs.Vpx } {
+        try {
+            let Timing { report, encode, store, finish } = encode(options(std.os.args())?)?
+            std.sys.Stdio.write_out("${report.encoder}: ${report.frames} pictures, ${report.packets} packets. Encoding ${milliseconds(encode / report.frames)} ms each, storing ${milliseconds(store / report.frames)} ms each, finishing ${milliseconds(finish)} ms.\n")?
+            0
+        } catch {
+            Usage {} => { std.sys.Stdio.eprintln(USAGE); 2 }
+            BadInput { why } => { std.sys.Stdio.eprintln("encode_frames: $why"); 1 }
+            bvideo.contract.MediaError.Invalid { why } | bvideo.contract.MediaError.Unsupported { why } | bvideo.contract.MediaError.Failed { why } => { std.sys.Stdio.eprintln("encode_frames: $why"); 1 }
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("encode_frames: $path: ${kind.message()}"); 1 }
+        }
+    }
+}
+
+test "pictures are read whole, and half a picture is an error" {
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed([1, 2, 3, 4, 5, 6, 7, 8])
+        let picture = std.bytes.Bytes.new()
+        assert next_picture(mut picture, 4)? && picture.view_of().eq([1u8, 2, 3, 4])
+        assert next_picture(mut picture, 4)? && picture.view_of().eq([5u8, 6, 7, 8])
+        assert !next_picture(mut picture, 4)?
+        std.sys.Stdio.Capture.feed([1, 2, 3])
+        let half: Option<bool> = try next_picture(mut picture, 4)
+        assert half.is_none()
+    }
+}
+
+test "wrong arguments give the usage text" {
+    let good = options(["a.webm", "1920", "1080", "30000/1001"])?
+    assert good.output == "a.webm" && good.width == 1920 && good.height == 1080 && good.rate == timeline.Timebase.NTSC_29_97
+    let wrong: Vec<Vec<str>> = [
+        [], ["a.webm", "1920", "1080", "30/1", "more"], ["a.webm", "x", "1080", "30/1"], ["a.webm", "1920", "-1", "30/1"],
+        ["a.webm", "1920", "1080", "30"], ["a.webm", "1920", "1080", "0/1"], ["a.webm", "1920", "1080", "30/0"],
+    ]
+    for args in wrong {
+        let refused = try { let _ = options(args)?; false } catch { Usage {} => true }
+        assert refused
+    }
+}

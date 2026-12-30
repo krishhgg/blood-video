@@ -2,6 +2,8 @@
 
 Paths are from the top of the repository. `pkg/codecs/build.sh` downloads the official source, checks its SHA-256 and builds the two libraries. The repository holds no source and no built file of them, only the licence texts below. The script refuses to build if a text is not the one in the source.
 
+`pkg/codecs` links libvpx into every Linux program that encodes VP9. libopus is built and not linked yet.
+
 **If you pass on a program with these libraries in it, pass on all the texts for them too.**
 
 ## libvpx

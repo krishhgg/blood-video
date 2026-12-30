@@ -60,4 +60,4 @@ blood build bvideo.remux.main --release -o remux
 python3 pkg/remux/check_webm.py ./remux
 ```
 
-This shows that ffmpeg reads the files. We have not tested other players yet.
+This shows that ffmpeg reads the files. [vp9.md](vp9.md) has the check of complete videos. We have not tested other players yet.
