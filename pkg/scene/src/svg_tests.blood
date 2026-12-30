@@ -167,7 +167,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
         ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
-        ("", "style=\"overflow: visible\"", "BV5010 <svg> with a box"), ("", "style=\"padding: 3px\"", "BV5010 <svg> with a box"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
+        ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
     ] {
         let (_, reports) = drawn(inside, attributes)?
         assert reports == [wanted.clone()]
@@ -233,4 +233,67 @@ test "an element that could change a drawing is reported wherever it is" {
     // An animation can show again what is hidden.
     assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
     assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
+}
+
+/// The start of the drawing in an absolute `<svg>` with this style, and then its clips on the page.
+priv fn cuts(style: str) -> (f32, f32, Vec<bvideo.contract.RoundedRect>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<svg style=\"position: absolute; left: 10.25px; top: 0.5px; width: 40px; height: 30px; $style\"><rect width=\"9\" height=\"9\"></rect></svg>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert painted.found.list.is_empty()
+    let (x, y) = (0.0f32, 0.0f32)
+    let out: Vec<bvideo.contract.RoundedRect> = []
+    let is_started = false
+    for command in painted.list.commands {
+        match command {
+            .PushTransform { matrix: m, .. } => if !is_started { x = m.e; y = m.f; is_started = true },
+            .PushClip { shape: s } => if is_started { out.push(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: s.rect.x + x, y: s.rect.y + y, width: s.rect.width, height: s.rect.height }, radii: s.radii }) },
+            _ => {},
+        }
+    }
+    (x, y, out)
+}
+
+test "a drawing starts and is cut off inside of border and padding" {
+    let box: fn(f32, f32, f32, f32) -> bvideo.contract.Rect = { x, y, width, height => bvideo.contract.Rect { x, y, width, height } }
+    let (x, y, clips) = cuts("")?
+    assert x == 10.0 && y == 1.0 && [c.rect for c in clips] == [box(10.0, 1.0, 40.0, 30.0)]
+    // It starts at a part of a pixel, if the padding has one, and is still cut off at whole pixels.
+    let inside = "border: 1px solid #000; padding: 2.5px"
+    let (x, y, clips) = cuts(inside)?
+    assert x == 13.5 && y == 4.5 && [c.rect for c in clips] == [box(14.0, 4.0, 40.0, 30.0)] && clips[0].radii == SQUARE_RADII
+    // Round corners are a second cut, at the same place as the start.
+    let (x, y, clips) = cuts("$inside; border-radius: 10px")?
+    assert x == 13.5 && y == 4.5 && [c.rect for c in clips] == [box(14.0, 4.0, 40.0, 30.0), box(13.5, 4.5, 40.0, 30.0)]
+    assert clips[0].radii == SQUARE_RADII && clips[1].radii.top_left.x == 6.5 && clips[1].radii.bottom_right.y == 6.5
+    // One is enough if both are the same.
+    let (_, _, clips) = cuts("border-radius: 10px; border: 2px solid #000")?
+    assert [c.rect for c in clips] == [box(12.0, 3.0, 40.0, 30.0)] && clips[0].radii.top_left.x == 8.0
+}
+
+/// All commands for an empty element with this style.
+priv fn painted_box(tag: str, style: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<$tag style=\"position: absolute; left: 10.25px; top: 0.5px; width: 40px; height: 30px; $style\"></$tag>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert painted.found.list.is_empty() && painted.list.commands.len() > 0
+    "${painted.list.commands}"
+}
+
+test "the box of an <svg> is painted as that of a <div>" {
+    for style in ["border: 2px solid #000", "background-color: #f00; padding: 3px 4.5px", "border-radius: 9px; background-color: #f00; border: 1px solid rgba(0, 0, 0, 0.3)", "border-radius: 50%; box-shadow: 0 2px 6px #000; background-color: #f00"] {
+        assert painted_box("svg", style)? == painted_box("div", style)?
+    }
+}
+
+test "the second cut of round corners counts for the depth of a list" {
+    let svg = "<svg width=\"40\" height=\"30\" style=\"display: block; border-radius: 9px; padding: 2.25px\"><rect width=\"9\" height=\"9\"></rect></svg>"
+    for (clips, wanted) in [(0u64, false), (1, true)] {
+        let opens = Vec.filled(340, "<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">")
+        for _ in 0..clips { opens.push("<div style=\"overflow: hidden\">") }
+        let Painted { list, found, .. } = paint(deep([], opens, svg)?, [], [], 640, 360)
+        // So many transforms also give the warning about clips, BV5013.
+        assert std.text.join(["$clips ${d.code} ${d.feature}" for d in found.list if d.code == "BV5010"], "; ") == if wanted { "1 BV5010 border-radius" } else { "" }
+        if !wanted { let _ = list.encode()? }
+    }
 }

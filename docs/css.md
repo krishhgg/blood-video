@@ -226,7 +226,7 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 - A `fill` with `url(#id)` takes the first element with this id. If there is none, or if it is not a `<pattern>`, the colour behind the reference counts, as in `url(#id) red`. Without one the shape stays empty, as in a browser, and that gives a warning (BV3021). In Chromium the same happens with a `<pattern>` that has no size, no elements or `display: none`. The 35 recorded cases are in `pkg/scene/testdata/pattern-links.txt`, from Linux x86-64.
 - A `<pattern>` without `patternUnits="userSpaceOnUse"`, or with a `patternTransform`, a `viewBox`, a `href` or percentages, is reported when a shape uses it (BV3021). So is a gradient, a pattern in a pattern, one in another `<svg>`, and any of them as a `stroke` (BV5010).
 - After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
-- A padding, a border, a background, round corners, a shadow or `overflow: visible` on the `<svg>` itself is reported. An element around it can have them.
+- The `<svg>` itself can have a padding, a border, a background, round corners and a shadow, like a `<div>`. The drawing is cut off inside of border and padding, also at round corners. `overflow: visible` on it is reported (BV5010). See [the box of an `<svg>`](drawing.md#the-box-of-an-svg).
 
 ### Dashes on curves
 
