@@ -101,6 +101,7 @@ export class HostElement {
     this.props = props;
     this.source = sourceOf(props);
     if (this.drawing !== null && (before["width"] !== props["width"] || before["height"] !== props["height"])) this.drawing.reset();
+    this.#checkField(before, props);
     const { written } = this;
     if (this.watchers.length > 0) {
       for (const name of writtenNames(this.writable, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
@@ -117,6 +118,17 @@ export class HostElement {
     }
     this.#show();
     this.#readText();
+  }
+  /**
+   * Once an <input> has shown a text, only `value` changes it: a new `defaultValue` is in the attribute, but not in the picture. Recorded with
+   * React 19 in Chrome. So the picture would depend on the frame with which a tab begins.
+   */
+  #checkField(before: Props, props: Props) {
+    if (this.tag !== "input" || (props["value"] ?? null) !== null) return;
+    const had = before["value"] ?? null;
+    const [old, now] = [String(had ?? before["defaultValue"] ?? ""), String(props["defaultValue"] ?? "")];
+    if (old === now || (had === null && old === "")) return;
+    note(problem("elementAccess", "<input> with another defaultValue", "a browser goes on to show the first one, so the picture would depend on the frame that it began with", "Use `value` for a text that changes.", this.source));
   }
   #unclear(what: string, why: string) {
     note(problem("elementAccess", `${this.tag} ref: ${what}`, why, "Let either React or the ref write this, and not both.", this.source));
