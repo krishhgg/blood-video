@@ -418,6 +418,6 @@ test "a large style sheet arrives whole, and one that does not fit in the memory
         assert rt.compositions("{}")? == r#"[4500026,250001,".a { color: red }",".é::after { content: \"»\" }"]"#
         let small = Runtime.open(Config { memory_limit_bytes: 4194304 })?
         defer Runtime.close(move small)
-        assert try { small.set_styles(sheet)?; false } catch { Error.OutOfMemory => true, e => fail e }
+        assert try { small.set_styles(sheet)?; "" } catch { Error.OutOfMemory => "out of memory", Error.Exception { message } => message, e => fail e }.contains("out of memory")
     }
 }
