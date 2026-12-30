@@ -6,7 +6,7 @@ namespace bvideo.scene
 ///
 /// From the HTML standard, chapter 15 "Rendering". `margin-block` and `margin-inline` are written as sides,
 /// because all text goes from left to right. Every tag here had no other computed style in Chromium that can
-/// be seen in such text. `testdata/tags.txt` has the recorded values.
+/// be seen in such text. `testdata/tags.tsv` has the recorded values, and `testdata/tags.txt` layouts with them.
 priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
     .Some(match n.text {
         // `img` and `br` have rules of their own elsewhere.

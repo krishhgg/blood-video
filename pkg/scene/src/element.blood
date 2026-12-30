@@ -31,13 +31,20 @@ priv fn Findings.add(mut f: Findings, severity: bvideo.contract.Severity, code: 
     f.list.push(move new)
 }
 
+/// Whether an address is empty for a browser. The URL standard, section 4.4, drops control characters and spaces at both
+/// ends, and tabs and line breaks anywhere.
+priv fn is_empty_address(address: str) -> bool {
+    for c in address.chars() { if c > ' ' { return false } }
+    true
+}
+
 /// Whether an attribute is one that this package follows, or cannot change the picture.
 priv fn is_known(tag: str, a: Named) -> bool {
     match a.name {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
         "src" => tag == "img",
-        // An empty one leads to the page itself. That one counts as visited, and has another colour.
-        "href" => tag == "a" && !a.value.is_empty(),
+        // An empty one leads to the page itself. That one counts as visited, and has another colour (`testdata/links.tsv`).
+        "href" => tag == "a" && !is_empty_address(a.value),
         "target" | "rel" | "download" | "hreflang" | "referrerpolicy" => tag == "a",
         "for" => tag == "label",
         "dir" => a.value == "ltr",

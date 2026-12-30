@@ -165,7 +165,7 @@ test "a list needs `list-style: none`, and one in it needs it again" {
             ("<ul style=\"list-style: none\"><li><ul><li>a</li></ul></li></ul>", "BV5001"), ("<ol style=\"list-style-type: none\"><li>a</li></ol>", ""), ("<ol style=\"list-style: inherit\"><li>a</li></ol>", "BV2002 BV5001"),
             ("<ul><li style=\"display: block\">a</li><li style=\"display: flex\">a</li><li style=\"display: none\">a</li></ul>", ""), ("<ul><li style=\"list-style: none\">a</li></ul>", ""),
             ("<div style=\"display: list-item; list-style-type: disc\">a</div>", "BV5001"), ("<li style=\"list-style: none inside\">a</li>", ""), ("<li style=\"list-style: none none\">a</li>", ""), ("<li style=\"list-style: inside\">a</li>", "BV5001"),
-            ("<li style=\"list-style: none square\">a</li>", "BV5001"), ("<li style=\"list-style: url(a.png)\">a</li>", "BV5001"), ("<li style=\"list-style-image: url(a.png)\">a</li>", "BV5001"), ("<li style=\"list-style-type: '-'\">a</li>", "BV5001"),
+            ("<li style=\"list-style: none square\">a</li>", "BV5001"), ("<li style=\"list-style: none inside outside\">a</li>", "BV5001"), ("<li style=\"list-style: none url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url('a.png')\">a</li>", "BV5001"), ("<li style=\"list-style-image: url(a.png)\">a</li>", "BV2002"), ("<li style=\"list-style-type: '-'\">a</li>", "BV5001"),
             ("<dl><dd>a</dd></dl>", ""),
         ] {
             let codes = [f.code.clone() for f in lay_out_page(fonts, "$box$html</div>", 640, 360)?.1.found.list]
@@ -244,4 +244,105 @@ test "a tag is painted like an element with the same values" { provide { std.sys
         lists.push(painted.list.encode()?)
     }
     assert lists[0] == lists[1] && lists[0].len() > 300
+} }
+
+test "no value of `list-style` is taken that Chromium drops, and the marker is the same" { provide { std.sys.Host } {
+    let wrong: Vec<str> = []
+    let (taken, gaps) = (0u64, 0u64)
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/list_styles.tsv")?.lines() {
+        let p = line.split("\t")
+        if p[0] == "list-style-position" { continue }
+        let found = Findings { list: [] }
+        // What it had before is told apart from what the value gives.
+        let s = tag_style("li", TextStyle { has_marker: false, has_marker_image: true }, "${p[0]}: ${p[1]}", mut found).text
+        if !found.list.is_empty() {
+            if p.len() > 2 { gaps += 1 }
+            // Only these are left out, and all of them are reported.
+            if p.len() > 2 && !["url(a.png)", "gradient(", "symbols(", "initial", "inherit"].any({ w => p[1].contains(w) }) { wrong.push(line.clone()) }
+            continue
+        }
+        taken += 1
+        let has_type = if p[0] == "list-style-image" { false } else { p.len() > 2 && p[2] != "none" }
+        let has_image = if p[0] == "list-style-type" { true } else { p.len() > 2 && p[3] == "image" }
+        if p.len() < 3 || s.has_marker != has_type || s.has_marker_image != has_image { wrong.push(line.clone()) }
+    }
+    assert wrong == []
+    assert (taken, gaps) == (201, 92)
+} }
+
+test "links are refused that Chromium paints as visited" { provide { std.sys.Host } {
+    let drawn = 0u64
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/links.tsv")?.lines() {
+        let p = line.split("\t")
+        let address = std.json.decode<str>(p[1])?
+        let is_refused = element_refusals(element("a", href(address), "")).any({ r => r.contains("error[BV3021]") })
+        // The others that are empty by the URL standard are refused too, although they are painted as links here.
+        let is_empty = holds(["", " ", "   ", "\t", "\n", "\r\n", "\u{0}", "\u{1F} "], address)
+        assert "$line: $is_refused" == "$line: $is_empty"
+        assert p[2] == "link" || is_refused
+        if !is_refused { drawn += 1 }
+    }
+    assert drawn == 200
+} }
+
+/// How many glyphs are painted in each of two colours.
+priv fn painted_glyphs(list: bvideo.contract.DisplayList, one: bvideo.contract.Color, other: bvideo.contract.Color) -> (u64, u64) {
+    let (a, b) = (0u64, 0u64)
+    for command in list.commands {
+        if command is .DrawGlyphs { color, glyphs, .. } {
+            if color == one { a += glyphs.len() }
+            if color == other { b += glyphs.len() }
+        }
+    }
+    (a, b)
+}
+
+test "text in a link is painted in the colour of links" { provide { std.sys.Host } {
+    let blue = color(0, 0, 238)
+    let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/lists.txt")?.lines()]
+    let fonts = faces()?
+    for (weight, name) in [(400u32, "Regular"), (700, "Bold")] { fonts.push(Face { family: "Poppins", weight, italic: true, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-$name.ttf")?)? }) }
+    let links = 0u64
+    for i in 0..lines.len() / 3 {
+        let (t, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+        if !laid.found.list.is_empty() { continue }
+        let in_link = Vec.filled(t.nodes.len(), false)
+        for place in in_order(t) {
+            for child in t.children(place) { in_link[child] = in_link[place] || t.node(place).text == "a" && t.node(place).kind != .Text }
+        }
+        let wanted = (0u64, 0u64)
+        for line in laid.lines { for piece in line.pieces { if in_link[piece.node] { wanted.0 += piece.glyphs.len() } else { wanted.1 += piece.glyphs.len() } } }
+        links += wanted.0
+        let got = painted_glyphs(paint(move laid, [], fonts, 640, 360).list, blue, BLACK)
+        assert "${lines[3 * i]} $got" == "${lines[3 * i]} $wanted"
+    }
+    assert links == 3064
+    for (html, reports, wanted) in [
+        ("<a href=\"#a\" style=\"text-decoration: none\">ab<u>cde</u></a>f", "BV2001 text-decoration-line: underline", (5u64, 1u64)),
+        ("<a href=\"#a\" style=\"text-decoration: none\">ab<u style=\"text-decoration: none\">cde</u></a>f", "", (5, 1)),
+        ("<a href=\"#a\" style=\"text-decoration: none; color: black\">ab<u style=\"text-decoration: none\">cde</u></a>f", "", (0, 6)),
+        ("<a href=\"#a\">ab</a>f", "BV2001 text-decoration-line: underline", (2, 1)),
+        ("<a>ab</a>f", "", (0, 3)),
+    ] {
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\">$html</div>", 640, 360)?
+        let codes = std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], ", ")
+        assert "$html: $codes" == "$html: $reports"
+        assert painted_glyphs(paint(move laid, [], fonts, 640, 360).list, blue, BLACK) == wanted
+    }
+} }
+
+test "kerning goes over the border of an element only if the size has the same 32 bits" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let kerned = 0u64
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/kerning.tsv")?.lines() {
+        let p = line.split("\t")
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; white-space: nowrap; font-size: ${p[0]}\">A<span style=\"font-size: ${p[1]}\">V</span></div>", 640, 360)?
+        assert laid.found.list.is_empty()
+        let pieces: Vec<Piece> = []
+        for l in laid.lines { for q in l.pieces { pieces.push(q.clone()) } }
+        assert "$line: ${pieces[1].x - pieces[0].x}" == "$line: ${units_of(std.num.parse_f64(p[2])?)}"
+        // The A is 0.68 of its size wide, and 0.58 where the V moves towards it.
+        if (pieces[1].x - pieces[0].x).to_f64() < 0.6 * 64.0 * std.num.parse_f64(p[0].replace("px", ""))? { kerned += 1 }
+    }
+    assert kerned == 28
 } }

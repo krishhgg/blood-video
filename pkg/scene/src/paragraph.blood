@@ -305,7 +305,8 @@ priv fn same_name(a: str, b: str) -> bool { a == b || a.lower() == b.lower() }
 /// What one text node has on a line. The width is in layout units.
 priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, width: i64, exact: i64 }
 
-/// Whether two texts next to each other get their glyphs together, as if they were one.
+/// Whether two texts next to each other get their glyphs together, as if they were one. `testdata/kerning.tsv` shows that
+/// this needs the same size, to the last of its 32 bits.
 priv fn is_same_font(a: Look, b: Look) -> bool {
     let s = a.style.text
     let t = b.style.text
