@@ -115,6 +115,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
+      # Users get the compiled files.
+      - run: |
+          node scripts/compile.ts dist
+          NODE_OPTIONS="--import=$PWD/scripts/use-compiled.mjs" node --test packages/*/test/*.test.ts
       - run: node --test fixtures/scripts/*.test.mjs
       # It compares whole videos, which ffmpeg makes and decodes. Without ffmpeg those tests would be skipped.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg

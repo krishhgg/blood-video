@@ -906,9 +906,17 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   }
 
   const api = readApiPackage(options.apiPackage ?? resolve(import.meta.dirname, "../../api"));
+  // A project can force one version on every package that is installed in it, also on ours. react-reconciler works with one React only.
+  const versionForApi = (name: string) => String(readJson(createRequire(join(api.folder, "package.json")).resolve(`${name}/package.json`))["version"]);
+  for (const name of ["react", "react-reconciler"]) {
+    const needed = api.dependencies[name];
+    if (needed === undefined || needed === versionForApi(name)) continue;
+    const fix = `If this project sets ${name} in "overrides" (npm, pnpm) or "resolutions" (Yarn), limit that to the packages that need it. Then install again.`;
+    return fail(problem("reactVersion", `${name} ${shownVersion(versionForApi(name))}`, `Blood Video needs its own ${name} ${needed}, and this installation gives it another one`, fix));
+  }
   const installed = installedReact(root);
   const react = {
-    bundled: String(readJson(createRequire(join(api.folder, "package.json")).resolve("react/package.json"))["version"]),
+    bundled: versionForApi("react"),
     project: installed === null ? null : shownVersion(installed),
   };
   if (installed !== null && major(installed) !== major(react.bundled)) {
