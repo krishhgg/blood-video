@@ -131,6 +131,42 @@ test("where nothing is drawn, the picture is transparent", async () => {
   await page.close();
 });
 
+test("react-dom/server is the one for browsers", async () => {
+  const found = await texts(1, `import { renderToString } from "react-dom/server"; const Main = () => <p>{renderToString(<b>drawn</b>)}</p>;`);
+  assert.deepEqual(found, ["<b>drawn</b>"]);
+});
+
+// What Chrome does by its own clock, 80 pages per line: a fade played in some or most of them, or in none.
+const FADES = {
+  "useEffect() sets a state": ["useEffect(() => set(true), []);", { render: true, flushSync: true }],
+  "useEffect() changes the element itself": ["useEffect(direct, []);", { render: true, flushSync: false }],
+  "useLayoutEffect() sets a state": ["useLayoutEffect(() => set(true), []);", { render: false, flushSync: false }],
+  "useLayoutEffect() sets another state, then useEffect() sets one": ["useLayoutEffect(() => other(1), []); useEffect(() => set(true), []);", { render: false, flushSync: false }],
+  "useLayoutEffect() sets another state, then useEffect() changes the element itself": ["useLayoutEffect(() => other(1), []); useEffect(direct, []);", { render: false, flushSync: false }],
+  "a timer of 0 ms from useLayoutEffect()": ["useLayoutEffect(() => { setTimeout(() => set(true), 0); }, []);", { render: true, flushSync: true }],
+};
+for (const [what, [hooks, plays]] of Object.entries(FADES)) {
+  test(`a fade of a new element: ${what}`, async () => {
+    const box = `const Box = () => { const [on, set] = useState(false), [, other] = useState(0), ref = useRef(null); const direct = () => { ref.current.style.opacity = 1; }; ${hooks}
+      return <p id="box" ref={ref} style={{ transition: "opacity 100ms linear", opacity: on ? 1 : 0 }}>x</p>; };`;
+    const later = (add) => `import { flushSync } from "react-dom"; ${box} const Main = () => { const [there, set] = useState(false); useEffect(() => { setTimeout(() => ${add}, 60); }, []); return there ? <Box /> : null; };`;
+    const fade = async (project, from) => {
+      const page = await open(project);
+      const seen = [];
+      for (let n = 0; n < from + 5; n++) {
+        await page.next({ keep: false });
+        seen.push(await page.evaluate('(() => { const box = document.getElementById("box"); return box && Math.round(getComputedStyle(box).opacity * 100) / 100; })()'));
+      }
+      await page.close();
+      return seen.slice(from);
+    };
+    const expected = (yes) => (yes ? [0, 0.33, 0.67, 1, 1] : [1, 1, 1, 1, 1]);
+    assert.deepEqual(await fade(`${box} const Main = Box;`, 0), expected(plays.render), "in frame 0");
+    assert.deepEqual(await fade(later("set(true)"), 2), expected(plays.render), "in frame 2");
+    assert.deepEqual(await fade(later("flushSync(() => set(true))"), 2), expected(plays.flushSync), "in frame 2, with flushSync()");
+  });
+}
+
 test("motion moves with the frames", async () => {
   const main = `import { motion } from ${JSON.stringify(join(REPO, "node_modules/motion/dist/es/react.mjs"))};
     const Main = () => <motion.div id="box" style={{ width: 10, height: 10 }} initial={{ opacity: 0, x: 0 }} animate={{ opacity: 1, x: 100 }} transition={{ duration: 0.4, ease: "linear" }} />;`;
