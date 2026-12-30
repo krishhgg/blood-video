@@ -574,15 +574,19 @@ priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> 
     let out: Vec<Shadow> = []
     if v.take_word("none") { return out }
     while true {
-        let color: Option<bvideo.contract.Color> = .None
-        if part_at(v)? == 2 { color = .Some(read_color(mut v, current)?) }
-        let x = read_px(mut v, em)?
-        let y = read_px(mut v, em)?
-        let blur = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
-        if blur < 0.0 { fail BadValue {} }
-        let spread = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
-        if color.is_none() && at_value(v) { color = .Some(read_color(mut v, current)?) }
-        out.push(Shadow { x, y, blur, spread, color: color ?? current })
+        // The lengths, the colour and the word may come in any order, each at most once.
+        let (color, lengths, is_inset): (Option<bvideo.contract.Color>, Option<[f64; 4]>, bool) = (.None, .None, false)
+        while at_value(v) {
+            if !is_inset && v.take_word("inset") { is_inset = true } else if lengths.is_none() && part_at(v)? == 0 {
+                let x = read_px(mut v, em)?
+                let y = read_px(mut v, em)?
+                let blur = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
+                if blur < 0.0 { fail BadValue {} }
+                lengths = .Some([x, y, blur, if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }])
+            } else if color.is_none() { color = .Some(read_color(mut v, current)?) } else { fail BadValue {} }
+        }
+        let .Some(n) = lengths else { fail BadValue {} }
+        out.push(Shadow { x: n[0], y: n[1], blur: n[2], spread: n[3], color: color ?? current, is_inset })
         if v.is_empty() { return out }
         v.expect(.Comma)?
     }

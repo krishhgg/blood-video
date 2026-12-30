@@ -168,7 +168,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
         // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" || name == "inset-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -185,6 +185,12 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 // is off by up to 29.
                 let lower = 180 * page.width.to_u64() * 4
                 if name == "stretched-shadows" && (different(pixels[0..lower], wanted[0..lower], 15) > 0 || different(pixels[lower..pixels.len()], wanted[lower..wanted.len()], 16) > 0) { wrong.push("$name: the edge of a shadow is in another place\n") }
+                // In 8 rows of 43 px. The first, third, fifth and last have upright boxes with square corners.
+                for row in 0..(if name == "inset-shadows" { 8u64 } else { 0 }) {
+                    let (from, to) = ((3 + 43 * row) * page.width.to_u64() * 4, (46 + 43 * row) * page.width.to_u64() * 4)
+                    let least: u8 = if row == 4 { 3 } else if row % 2 == 0 && row < 6 || row == 7 { 1 } else { 34 }
+                    if different(pixels[from..to], wanted[from..to], least) > 0 { wrong.push("$name: the shadows in row $row are wrong\n") }
+                }
                 // Edges of letters and round corners are up to 51 off, and text that is not cut off by far more.
                 if name == "own-clips" && different(pixels, wanted, 60) > 0 { wrong.push("$name: something is not cut off, or should not be\n") }
                 // Upright edges between two pixels, which are up to 56 off if the wrong way is taken. The two columns from 320 on are turned.
@@ -271,6 +277,7 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
             .BoxShadow { .. } => "shadow",
+            .InsetShadow { .. } => "inset",
             .DrawGlyphs { .. } => "text",
             _ => "other",
         })
@@ -291,6 +298,25 @@ test "the sides of a border are drawn by themselves where Chromium does" {
     }
 }
 
+/// The inset shadows of a box of 90 by 60 px, from the lowest to the one on top.
+priv fn insets(style: str) -> Vec<bvideo.contract.Command> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"width: 90px; height: 60px; box-sizing: border-box; $style\"></div>"))?
+    [c.clone() for c in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands if c is .InsetShadow { .. }]
+}
+
+test "inset shadows lie in the padding box, and the first one is on top" {
+    let found = insets("border: 5px solid #000; border-radius: 9px; box-shadow: inset 1px 2px 3px 4px #f00, 0 0 9px #000, inset 0 0 0 1px #00f")?
+    assert found.len() == 2
+    if found[1] is .InsetShadow { shape, offset, blur, spread, .. } {
+        assert (shape.rect.x, shape.rect.y, shape.rect.width, shape.rect.height) == (5.0f32, 5.0f32, 80.0f32, 50.0f32)
+        assert (shape.radii.top_left.x, offset.x, offset.y) == (4.0f32, 1.0f32, 2.0f32) && (blur, spread) == (3.0f32, 4.0f32)
+    }
+    if found[0] is .InsetShadow { blur, spread, .. } { assert (blur, spread) == (0.0f32, 1.0f32) }
+    // There is no padding box.
+    assert insets("border: 45px solid #000; box-shadow: inset 0 0 3px #000")? == []
+}
+
 test "a box cuts off its own text, but not its background, border and shadow" {
     provide { std.sys.Host } {
         let fonts = faces()?
@@ -298,6 +324,7 @@ test "a box cuts off its own text, but not its background, border and shadow" {
         for (style, inner, wanted) in [
             ("", "text", "fill [ text ]"), ("overflow: visible", "text", "fill text")
             ("border: 2px solid #000; box-shadow: 0 0 3px #000", "text", "shadow fill border [ text ]")
+            ("border: 2px solid #000; box-shadow: inset 0 0 3px #000, 0 0 3px #000", "text", "shadow fill inset border [ text ]")
             ("", "a<span style=\"background-color: #f00\">b</span>", "fill [ text fill text ]")
             ("border-radius: 9px", "text", "fill ( text ]"), ("position: absolute", "text", "fill [ text ]")
             ("transform: translate(3px)", "text", "move fill [ text ] back"), ("opacity: 0.5", "text", "layer fill [ text ] end")
@@ -431,6 +458,67 @@ test "a blurred shadow that is stretched is drawn with a warning" {
     }
 }
 
+test "an inset shadow that can look different in Chromium is drawn with a warning" {
+    let sharp = "box-shadow: inset 0 0 0 2px #000"
+    for (style, wanted) in [
+        // The hole is the shape that is blurred. 300 x 200 px, less the spread on each side.
+        ("box-shadow: inset 0 0 115px #000", true), ("box-shadow: inset 0 0 114px #000", false), ("width: 460px; height: 346px; box-shadow: inset 0 0 115px #000", false)
+        ("width: 460px; height: 346px; box-shadow: inset 0 0 115px 1px #000", true), ("width: 460px; height: 345px; box-shadow: inset 0 0 115px -1px #000", false)
+        // In the padding box.
+        ("width: 460px; height: 346px; border: 1px solid #000; box-shadow: inset 0 0 115px #000", true)
+        // No hole is left.
+        ("box-shadow: inset 0 0 200px 100px #000", false), ("transform: rotate(9deg); box-shadow: inset 0 0 0 100px #000", false)
+        ("transform: rotate(9deg); $sharp", true), ("transform: skewX(9deg); $sharp", true), ("transform: rotate(9deg); box-shadow: inset 2px 0 #000", true)
+        ("transform: rotate(90deg); $sharp", false), ("transform: scale(2, 1.5); $sharp", false), ("transform: rotate(9deg); border-radius: 4px; $sharp", false)
+        ("width: 900px; height: 900px; transform: rotate(9deg); box-shadow: inset 0 0 115px #000", true), ("width: 900px; height: 900px; transform: rotate(9deg); box-shadow: inset 0 0 114px #000", false)
+        // With a blur, outside of the box, or not to be seen.
+        ("transform: rotate(9deg); box-shadow: inset 0 0 1px 2px #000", false), ("transform: rotate(9deg); box-shadow: 0 0 0 2px #000", false)
+        ("transform: rotate(9deg); box-shadow: inset 1px 1px 0 -1px #000", false), ("transform: rotate(9deg); box-shadow: inset 0 0 0 2px transparent", false)
+        ("transform: scaleY(0.2); box-shadow: inset 0 0 4px #000", true), ("transform: scaleY(0.2); $sharp", false)
+    ] { assert "$style: ${std.text.join(painted_reports([], "<div style=\"width: 300px; height: 200px; box-sizing: border-box; $style\"></div>")?, " ")}" == "$style: ${if wanted { "BV5013 box-shadow" } else { "" }}" }
+}
+
+test "a shadow with a blur that is large for its box is drawn with a warning" {
+    let box = "width: 200px; height: 90px; background-color: #fff"
+    for (outer, inner, wanted) in [
+        ("", "box-shadow: 0 0 115px #000", true), ("", "box-shadow: 0 0 114px #000", false), ("", "box-shadow: 0 0 4px #000, 0 0 200px rgba(0, 0, 0, 0.1)", true)
+        // The shape that is blurred counts, with the spread.
+        ("", "width: 345px; height: 345px; box-shadow: 0 0 115px #000", true), ("", "width: 346px; height: 346px; box-shadow: 0 0 115px #000", false)
+        ("", "width: 346px; height: 345px; box-shadow: 0 0 115px #000", true), ("", "width: 345px; height: 345px; box-shadow: 0 0 115px 1px #000", false)
+        ("", "width: 346px; height: 346px; box-shadow: 0 0 115px -1px #000", true), ("", "box-shadow: 0 0 200px -45px #000", false)
+        // No blur is wider than 256 px.
+        ("", "width: 768px; height: 768px; box-shadow: 0 0 900px #000", true), ("", "width: 769px; height: 769px; box-shadow: 0 0 900px #000", false)
+        // After all scales.
+        ("transform: scale(0.5)", "box-shadow: 0 0 229px #000", false), ("transform: scale(0.5)", "transform: scale(2); box-shadow: 0 0 115px #000", true)
+        // Turned by anything but a quarter.
+        ("", "width: 900px; height: 900px; transform: rotate(2deg); box-shadow: 0 0 115px #000", true), ("", "width: 900px; height: 900px; transform: rotate(2deg); box-shadow: 0 0 114px #000", false)
+        ("transform: rotate(45deg)", "width: 900px; height: 900px; transform: rotate(45deg); box-shadow: 0 0 200px #000", false)
+        // Nothing can be seen of these.
+        ("", "box-shadow: 0 0 200px transparent", false), ("", "opacity: 0; box-shadow: 0 0 200px #000", false), ("", "transform: scaleX(0); box-shadow: 0 0 200px #000", false)
+        ("transform: translateX(-3000px)", "box-shadow: 0 0 200px #000", false)
+    ] {
+        assert "$inner: ${std.text.join(painted_reports([], "<div style=\"width: 200px; height: 200px; $outer\"><div style=\"$box; $inner\"></div></div>")?, " ")}" == "$inner: ${if wanted { "BV5013 box-shadow" } else { "" }}"
+    }
+}
+
+test "there is a warning for each measured shadow that differs by 4 steps or more" {
+    provide { std.sys.Host } {
+        let (cases, warned, differ) = (0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/large-blurs.tsv")?.lines() {
+            let field = line.split("\t")
+            // Width, height, x, y, blur, spread, scale, degrees and the largest difference.
+            let n = [std.num.parse_f64(v)? for v in field[1..field.len()]]
+            let (sin, cos) = sin_cos(n[7])
+            let is_warned = is_unsteady([cos * n[6], sin * n[6], -sin * n[6], cos * n[6], n[2], n[3]], n[4], n[0] + 2.0 * n[5], n[1] + 2.0 * n[5])
+            assert "$line: ${n[8] < 4.0 || is_warned}" == "$line: true"
+            cases += 1
+            if is_warned { warned += 1 }
+            if n[8] >= 4.0 { differ += 1 }
+        }
+        assert (cases, warned, differ) == (212, 144, 113)
+    }
+}
+
 test "a shadow knows whether its box is filled with an opaque colour" {
     let shadows = "box-shadow: 0 2px 4px #000, 0 0 0 3px #00f"
     let gradient = "background-image: linear-gradient(#000, #fff)"
@@ -484,6 +572,9 @@ test "what nobody can see is not reported" {
         }
         // A shadow with a spread shows around nothing, and a clear one never.
         assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a<span style=\"box-shadow: 0 0 0 4px #000\"></span></div>")? == ["BV5010 box-shadow"]
+        // One inside of nothing is nothing.
+        assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a<span style=\"box-shadow: inset 0 0 0 4px #000\"></span></div>")? == []
+        assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a<span style=\"box-shadow: inset 0 0 0 4px #000\">b</span></div>")? == ["BV5010 box-shadow"]
         assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a<span style=\"box-shadow: 0 0 0 4px transparent\">b</span></div>")? == []
     }
 }

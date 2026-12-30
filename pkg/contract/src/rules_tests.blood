@@ -591,6 +591,7 @@ priv fn color_verdicts(color: Color) -> str fails { Error } {
         .FillRoundedRect { shape: square, color },
         gradient(square, [stop(0.0), Stop { offset: 1.0, color }]),
         .BoxShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color, opaque_box: false },
+        .InsetShadow { shape: square, offset: point, blur: 0.0, spread: 0.0, color },
         .FillRing { outer: square, inner: square, color },
         .FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: Paint.Solid { color } },
         .StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: Paint.Solid { color } },
