@@ -131,12 +131,12 @@ CI runs this on Linux x86-64 and Linux arm64.
 - Both projects in `fixtures/refusals` must stop with the features, first frames, files and lines in their `expected.json`, and with a code and a fix. No file may appear, and a video that had the name must stay as it was.
 - The title card must stop with exactly the problems in `fixtures/title-card/unsupported.json`. If that list is empty, it must render without a warning, twice with the same bytes. Whether its frames look like the reference is not part of this check.
 - Ctrl-C while frames are written must end with 130 and leave the older frames as they were. A whole render must replace them.
-- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of an `.mp4` file must stop before any work.
+- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of a video that this system does not write, `.mp4` on Linux and `.webm` on a Mac, must stop before any work.
 
 On Linux and on a Mac it also makes videos, and compares each with its PNG files by `tools/check-video`:
 
 - A small film in which every frame clearly moves must pass every line, also the one for the order of the pictures. The same frames with two of them swapped, and with one of them doubled, must miss that line in exactly those pictures. On a Mac 0.00007 % of its flat pixels miss the line for flat colours. The check allows only that, names it at the end, and [h264.md](h264.md#a-missed-line-flat-colours) says more.
-- The title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order.
+- On Linux the title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order. The encoder of a Mac gives other bytes each time, so there the bytes are not compared, and both files must pass every line.
 - A film with a sound that begins after a second must be silent until then. From there on the decoded sound must be that of the file, with an error at least 20 dB below it.
 - A film with a flash and a click in the first, the middle and the last frame: the flashes must be in exactly these pictures, each click at most 1 sample beside its picture, and both tracks 3 s long. 1, 4 and 8 workers must give the same bytes.
 - A film with trims, a loop, a volume that changes and a speed of 1.5 must have the samples that follow from its files. In every 20 ms the wave may be off by 10% of its loudness, see [check-video](../tools/check-video/README.md).
