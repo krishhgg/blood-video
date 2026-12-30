@@ -630,6 +630,12 @@ test("unsupported code is an error with file, line and column", async (t) => {
     ["classic JSX comment", { "src/Title.tsx": '/* a */\n/** @jsxRuntime classic */\nimport React from "react";\nexport const Title = () => <b />;' }, { code: "BV1012", file: "src/Title.tsx", line: 2, column: 5 }],
     ["JSX import source", { "src/Title.tsx": "/** @jsxImportSource @emotion/react */\nexport const Title = () => <b />;" }, { code: "BV1012", file: "src/Title.tsx", line: 2, column: 28 }],
     ["Tailwind", { "src/styles/reset.css": "/* @tailwind\n*/\n  @tailwind base;" }, { code: "BV1013", file: "src/styles/reset.css", line: 3, column: 3 }],
+    ["Tailwind 4", { "src/styles/reset.css": '@import "tailwindcss";' }, { code: "BV1013", file: "src/styles/reset.css", line: 1, column: 9 }],
+    [
+      "Tailwind 4, installed",
+      { "src/styles/reset.css": '@import "tailwindcss/theme.css" layer(theme);', ...npmPackage("tailwindcss", { "theme.css": "@theme { --a: 1px }" }, { exports: { "./theme.css": "./theme.css" } }) },
+      { code: "BV1013", file: "src/styles/reset.css", line: 1, column: 9 },
+    ],
     ["absolute CSS url", { "src/styles/reset.css": "a { background: url(/mark.svg) }" }, { code: "BV1014", file: "src/styles/reset.css", line: 1, column: 17 }],
     ["missing CSS url", { "src/styles/reset.css": "a { background: url(gone.png) }" }, { code: "BV1004", file: "src/styles/reset.css", line: 1, column: 17 }],
     ["export we do not have", { "src/Title.tsx": 'import { Audio } from "remotion";\nexport const Title = () => <Audio />;' }, { code: "BV1002", file: "src/Title.tsx", line: 1, column: 10 }],
@@ -665,6 +671,12 @@ test("a computed import in a dependency is a warning, because it may never run",
   assert.deepEqual(result.diagnostics.map((d) => [d.severity, place(d)]), [
     ["warning", { code: "BV1009", file: "node_modules/commonjs-dep/index.js", line: 2, column: 23 }],
   ]);
+});
+
+test("the reset of Tailwind 4 is plain CSS and can be imported alone", async (t) => {
+  const tailwind = npmPackage("tailwindcss", { "preflight.css": "* { margin: 0 }" }, { exports: { "./preflight": { style: "./preflight.css" }, "./preflight.css": "./preflight.css" } });
+  const result = succeeded(await run(installSample(tempFolder(t), { "src/styles/reset.css": '@import "tailwindcss/preflight.css";', ...tailwind })));
+  assert.match(text(result.files["styles.css"]), /margin: 0/);
 });
 
 test("a remote stylesheet stays in styles.css for the renderer to accept or refuse", async (t) => {
