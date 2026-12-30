@@ -88,8 +88,13 @@ priv fn slope_at(way: Way, x: f64, y: f64, t: f64) -> (f64, f64) {
     }
 }
 
-/// The largest side of a picture, in pixels, for which `SAFETY` was measured.
-priv const MOST_MEASURED: u64 = 4096
+/// Whether slanted stripes were recorded in pictures like this one. `SAFETY` is measured, so it counts for nothing else. The place
+/// of the tile has to be a number that an `f32` holds exactly, because [[sure_of]] knows nothing of an error there.
+priv fn is_measured(tile: bvideo.contract.Rect, columns: u64, rows: u64) -> bool {
+    let (wide, high) = (columns.to_f64() / tile.width.to_f64(), rows.to_f64() / tile.height.to_f64())
+    columns <= 4096 && rows <= 120 && [wide, high].all { scale => scale >= 0.4 && scale <= 2.5 }
+        && [tile.x, tile.y, tile.width, tile.height].all { v => v.abs() <= 65536.0 && (v * 64.0) % 1.0 == 0.0 }
+}
 
 /// How many times as far as [[Ends.reach]] says a pixel has to be from an edge. Measured and not derived: in 480 recorded bars no pixel of
 /// a wrong colour needed more than 1.75 of it.
@@ -188,7 +193,7 @@ priv fn plan_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, colu
     // A gradient straight to one side has the same places in every row, or in every column.
     let (level, upright) = if blend.way is .Straight { x: across, y: down, .. } { (down == 0.0, across == 0.0) } else { (false, false) }
     let (far_x, far_y) = (x.abs() * wide, y.abs() * high)
-    let slanted: Option<(Ends, Ends)> = if paint is .Linear { start, end, spread: .Repeat, .. } && !level && !upright && columns <= MOST_MEASURED && rows <= MOST_MEASURED {
+    let slanted: Option<(Ends, Ends)> = if paint is .Linear { start, end, spread: .Repeat, .. } && !level && !upright && is_measured(tile, columns, rows) {
         let (ax, ay, bx, by) = (start.x.to_f64(), start.y.to_f64(), end.x.to_f64(), end.y.to_f64())
         .Some((ends_of(ax - x, ay - y, bx - x, by - y), ends_of(ax, ay, bx, by)))
     } else { .None }
@@ -202,9 +207,10 @@ priv fn plan_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, colu
             let (wide_way, high_way) = (across * columns.to_f64(), down * rows.to_f64())
             let near = ON_EDGE * std.f64.sqrt(wide_way * wide_way + high_way * high_way) + ROUNDED * (across * far_x + down * far_y + 1.0)
             if slanted is .Some((own, list)) {
-                let sure = sure_of(own, list, (x, y), x + at_x / wide, y + at_y / high, t)
+                // Hardly any pixel is this close to an edge, and all others are done here. Two edges at once may still be one below.
+                if (try edge_at(edges, spread_out(t, blend.spread), near)) is .Ok(.None) { continue }
                 // Never wider than before.
-                if sure < near { near = sure }
+                near = std.f64.min(near, sure_of(own, list, (x, y), x + at_x / wide, y + at_y / high, t))
             }
             let .Some(k) = edge_at(edges, spread_out(t, blend.spread), near)? else { continue }
             if !is_recorded_edge(paint, tile, edges[k].offset, columns, rows, near) { fail Refused { why: ON_PIXEL } }

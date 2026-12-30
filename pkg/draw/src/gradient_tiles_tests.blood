@@ -684,6 +684,22 @@ test "how far two rounded ends move a place" {
     assert close(ends_of(0.0, 1000.0, 10.0, 1000.0).reach(0.0, 1010.0) * 10.0, 2.0 * half)
 }
 
+test "the narrow limit is only for bars like the recorded ones" {
+    let bar = box(360.25, -40.5, 1000.0, 48.0)
+    for (columns, rows, yes) in [(1000u64, 48u64, true), (400, 20, true), (2500, 120, true), (399, 20, false), (2501, 120, false), (2500, 121, false)] {
+        assert is_measured(bar, columns, rows) == yes
+    }
+    assert is_measured(box(0.0, 0.0, 4096.0, 48.0), 4096, 48)
+    assert !is_measured(box(0.0, 0.0, 4097.0, 48.0), 4097, 48)
+    // An f32 has no 0.1, and far away it has no 1/64 either.
+    for tile in [box(0.1, 0.0, 1000.0, 48.0), box(0.0, 0.1, 1000.0, 48.0), box(0.0, 0.0, 1000.1, 48.0), box(0.0, 0.0, 1000.0, 48.1), box(-65537.0, 0.0, 1000.0, 48.0)] {
+        assert !is_measured(tile, 1000, 48)
+    }
+    // The same bar at two places.
+    assert striped(1020.0, 360.0, 560.0, 136.0, 20.0, 1020) is .Ok(_)
+    assert striped(1020.0, 360.1, 560.0, 136.0, 20.0, 1020) is .Err(_)
+}
+
 test "slanted stripes close to an edge are drawn as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         // Below each other in the picture. In each bar a pixel lies less than 1.2 times as far from an edge as it has to.
