@@ -75,7 +75,7 @@ test("an import from an address that only a later build has is found too", async
   };
   // The first build drops lib/index.js. The second one keeps it, because it leads to a file that is loaded later.
   const lib = pkg("lib", { "index.js": `import "${address}";\nexport { value } from "./value.js";\n`, "value.js": "export const value = 1;\n" });
-  const start = { "src/index.js": 'import { value } from "lib";\nglobalThis.out = [value, () => import("./later.js")];\n', "src/later.js": 'export { value } from "../node_modules/lib/value.js";\n' };
+  const start = { "src/index.js": 'import { value } from "lib";\nglobalThis.out = () => import("./later.js");\n', "src/later.js": 'export { value } from "../node_modules/lib/value.js";\n' };
   assert.deepEqual(await found({ ...lib, ...start }), [false, ["BV1004", address, "node_modules/lib/index.js", 1, 8]]);
   // The first two drop side/index.js. It comes back when the loose files get a bundle of their own.
   const loose = "module.exports = (function () { return this !== undefined; })();\n";
