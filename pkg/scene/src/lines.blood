@@ -197,7 +197,7 @@ priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>
             ends[i].is_over = !is_room
             if is_room || is_too_long {
                 if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, from, end.seen, end.next, is_left, is_narrowest, true) }
-                if ends[i].past == end.seen { find_reset(p, line.part, from, mut ends[i]) }
+                if ends[i].past == end.seen { find_reset(p, line.part, from, mut ends[i], mut l)? }
             }
         }
     }
@@ -349,12 +349,12 @@ priv fn needed_width(p: Paragraph, s: Shaped, before: u64) -> i64 {
 /// ends its node, they get the letter spacing of the element around the break. If the line with that
 /// space is longer than its box, the break comes after the elements and spaces behind it that show
 /// nothing. Recorded in `testdata/fits.txt`.
-priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End) {
+priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End, mut l: Layout) -> () fails { TooComplex } {
     if p.is_safe[end.seen] { return }
     // The element that the break is in, the one at this part, and how many are open between them.
     let around: Option<u64> = .None
     let (now, depth) = (0u64, 0u64)
-    let stop = box_stop(p, first, end)
+    let stop = box_stop(p, first, end, mut l)?
     for i in first..p.parts.len() {
         if around.is_some() && stop == .Some(i) {
             around = .Some(now)
@@ -434,7 +434,7 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
     let later: Vec<u64> = []
     let shaped = shape(p, faces, line.part, line.start, end, mut l.found) ?? []
     let done = 0u64
-    let stop = if back.is_some() { back } else { box_stop(p, line.part, end) }
+    let stop = if back.is_some() { back } else { box_stop(p, line.part, end, mut l)? }
     // The first fragment of the line, and the elements that have something on it.
     let first = out.fragments.len()
     line.nth += 1
@@ -541,7 +541,7 @@ priv fn box_in_way(p: Paragraph, first: u64, end: End) -> Option<u64> {
 
 /// The part that the next line starts with, if there is an absolute box between the text of this line
 /// and the text after it. Without one, this is none and the elements there decide.
-priv fn box_stop(p: Paragraph, first: u64, end: End) -> Option<u64> {
+priv fn box_stop(p: Paragraph, first: u64, end: End, mut l: Layout) -> Option<u64> fails { TooComplex } {
     let start = first
     // At the end of the text a box can also be in front of the space.
     let is_forced = p.text.byte(end.next - 1) == 0x0A
@@ -555,10 +555,12 @@ priv fn box_stop(p: Paragraph, first: u64, end: End) -> Option<u64> {
     }
     let to = start
     let box: Option<u64> = .None
-    while to < p.parts.len() && (is_end || !(p.parts[to] is .Text { .. })) {
+    // What is after the next forced break belongs to another line.
+    while to < p.parts.len() && end_of(p.parts[to]) <= end.next && (is_end || !(p.parts[to] is .Text { .. })) {
         if box.is_none() && p.parts[to] is .Box { .. } { box = .Some(to) }
         to += 1
     }
+    spend(mut l, (to - first) / STEP)?
     let .Some(at) = box else { return .None }
     if is_forced {
         // The elements that go on after a forced break do so up to the box.

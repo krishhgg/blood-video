@@ -362,6 +362,8 @@ priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails 
 test "the work of a line grows evenly with its elements" {
     provide { std.sys.Host } {
         assert_grows_evenly(faces()?, "font-size: 0; white-space: nowrap", "<span>A</span>")?
+        // Lines without any text.
+        assert_grows_evenly(faces()?, "line-height: 1px", "<span></span><br />")?
     }
 }
 

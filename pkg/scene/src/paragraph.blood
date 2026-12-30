@@ -393,7 +393,10 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
     let last: Option<u64> = .None
     let (end, done) = (from, 0u64)
     for i in first..p.parts.len() {
-        let .Text { look, from: a, to: b, is_apart, .. } = p.parts[i] else { continue }
+        let .Text { look, from: a, to: b, is_apart, .. } = p.parts[i] else {
+            if end_of(p.parts[i]) > past { break }
+            continue
+        }
         if a >= past { break }
         if last is .Some(l) {
             if a != end || is_apart || is_cut || !is_same_font(p.looks[l], p.looks[look]) {
