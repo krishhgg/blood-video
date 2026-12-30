@@ -32,6 +32,7 @@ The same project gives the same bytes in any folder. Files from this repository 
 - A file in `public/` has the URL `/public/` and its path, with each part encoded by `encodeURIComponent` and `( ) ' ! *` also percent-encoded. `staticFile()` must return the same text.
 - Any other imported file has the URL `/imported/<first 16 digits of its SHA-256>/<name>`.
 - Equal files with the same name share one URL, and `bundle.json` lists it once.
+- The licence of any other font, such as one from an npm package or a file of the project's own, is the project's task: put its text into `public/`. The bundler does not know which text belongs to it.
 
 ### Which package a line comes from
 
