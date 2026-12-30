@@ -747,6 +747,7 @@ static bool may_wait(void *opaque) {
 static const char *const ASK_NAMES[] = {
     [BVJS_ABOUT_SIZES] = "sizes",           [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed",
     [BVJS_ABOUT_SOUND_LENGTH] = "soundLength", [BVJS_ABOUT_FETCH] = "fetch",           [BVJS_ABOUT_BODY] = "body",
+    [BVJS_ABOUT_SOUND_RANGE] = "soundRange", [BVJS_ABOUT_SOUND_SAMPLES] = "soundSamples",
 };
 
 /* A text of a question, which JS_FreeCString must free, or NULL with an exception. */
@@ -758,6 +759,20 @@ static const char *text_of(JSContext *ctx, JSValueConst value, const char *name,
     const char *made = JS_ToCStringLen(ctx, len, value);
     *text = (const uint8_t *)made;
     return made;
+}
+
+/* A whole number from 0 to `most`. False with an exception if it is none. */
+static bool whole_number(JSContext *ctx, JSValueConst value, uint64_t most, const char *name, const char *what, uint64_t *number) {
+    double given = -1;
+    if (JS_IsNumber(value)) {
+        JS_ToFloat64(ctx, &given, value);
+    }
+    if (!(given >= 0 && given <= (double)most) || given != (double)(uint64_t)given) {
+        JS_ThrowTypeError(ctx, "bloodVideo.%s needs %s", name, what);
+        return false;
+    }
+    *number = (uint64_t)given;
+    return true;
 }
 
 /* The first three arguments of a question about an element. False with an exception if one is wrong. */
@@ -824,9 +839,10 @@ static JSValue new_web_text(JSContext *ctx, const uint8_t *bytes, size_t len) {
  * - bloodVideo.sizes(ops, node, fonts), bloodVideo.visiblePart(ops, node, fonts) and bloodVideo.computed(ops, node, fonts, name). `ops` is a
  *   Uint8Array, or null if nothing has changed since the last question, and `fonts` is text. The others have nothing to do with the
  *   elements, so the operations wait for the next question of this kind or the end of the frame.
- * - bloodVideo.soundLength(asset)
+ * - bloodVideo.soundLength(asset), bloodVideo.soundRange(asset, channel) and bloodVideo.soundSamples(asset, channel, start, count)
  * - bloodVideo.fetch(requests) and bloodVideo.body(number, asText)
- * None of it is looked at. Returns the numbers of the answer, its text for `computed` and `fetch`, and for `body` an ArrayBuffer or a text. */
+ * None of it is looked at. Returns the numbers of the answer, its text for `computed` and `fetch`, for `body` an ArrayBuffer or a text, and for
+ * `soundSamples` an ArrayBuffer. */
 static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int about) {
     (void)this_val;
     (void)argc; /* QuickJS fills up to four */
@@ -834,24 +850,33 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
     const char *name = ASK_NAMES[about];
     BvQuestion question = {.about = about, .fonts = (const uint8_t *)"[]", .fonts_len = 2};
     const char *fonts = NULL, *asked = NULL;
+    uint64_t number = 0, samples = 0;
     switch (about) {
+    case BVJS_ABOUT_SOUND_SAMPLES:
+        if (!whole_number(ctx, argv[2], (1ull << 53) - 1, name, "the first sample", &question.start)
+            || !whole_number(ctx, argv[3], UINT32_MAX, name, "how many samples", &samples)) {
+            return JS_EXCEPTION;
+        }
+        question.count = (uint32_t)samples;
+        /* fall through */
+    case BVJS_ABOUT_SOUND_RANGE:
+        if (!whole_number(ctx, argv[1], UINT32_MAX, name, "the number of a channel", &number)) {
+            return JS_EXCEPTION;
+        }
+        question.node = (uint32_t)number;
+        /* fall through */
     case BVJS_ABOUT_SOUND_LENGTH:
         asked = text_of(ctx, argv[0], name, "the asset as text", &question.name, &question.name_len);
         break;
     case BVJS_ABOUT_FETCH:
         asked = text_of(ctx, argv[0], name, "the requests as text", &question.name, &question.name_len);
         break;
-    case BVJS_ABOUT_BODY: {
-        double number = -1;
-        if (JS_IsNumber(argv[0])) {
-            JS_ToFloat64(ctx, &number, argv[0]);
-        }
-        if (!(number >= 0 && number <= UINT32_MAX) || number != (uint32_t)number) {
-            return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a body", name);
+    case BVJS_ABOUT_BODY:
+        if (!whole_number(ctx, argv[0], UINT32_MAX, name, "the number of a body", &number)) {
+            return JS_EXCEPTION;
         }
         question.node = (uint32_t)number;
         break;
-    }
     default:
         if (!read_element(ctx, argv, name, &question)) {
             return JS_EXCEPTION;
@@ -887,9 +912,10 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
     switch (reply) {
     case BV_ANSWERED:
         if (text) {
-            JSValue answer = about != BVJS_ABOUT_BODY    ? JS_NewStringLen(ctx, text, text_len)
-                             : JS_ToBool(ctx, argv[1]) ? new_web_text(ctx, (const uint8_t *)text, text_len)
-                                                       : JS_NewArrayBufferCopy(ctx, (const uint8_t *)text, text_len);
+            const bool is_bytes = about == BVJS_ABOUT_SOUND_SAMPLES || (about == BVJS_ABOUT_BODY && !JS_ToBool(ctx, argv[1]));
+            JSValue answer = is_bytes                  ? JS_NewArrayBufferCopy(ctx, (const uint8_t *)text, text_len)
+                             : about == BVJS_ABOUT_BODY ? new_web_text(ctx, (const uint8_t *)text, text_len)
+                                                        : JS_NewStringLen(ctx, text, text_len);
             free(text);
             return answer;
         }
