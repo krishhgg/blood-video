@@ -11,6 +11,17 @@ export interface ReplayedNode {
   source?: string | null;
   children?: ReplayedNode[];
 }
+export interface ReplayedSound {
+  source: string | null;
+  asset: string;
+  localFrame: number;
+  volume: number;
+  monoVolume: number;
+  playbackRate: number;
+  looped: boolean;
+  trimStart: number;
+  trimEnd: number | null;
+}
 interface Node {
   tag: string | null;
   text: string;
@@ -31,6 +42,7 @@ export class Replayer {
   readonly #root: Node;
   frame = -1;
   ops: string[] = [];
+  sounds: ReplayedSound[] = [];
 
   constructor() {
     this.#root = this.#node("root", null);
@@ -46,6 +58,16 @@ export class Replayer {
     const u8 = () => view.getUint8(at++);
     const u16 = () => view.getUint16((at += 2) - 2, true);
     const u32 = () => view.getUint32((at += 4) - 4, true);
+    const f64 = () => {
+      const value = view.getFloat64((at += 8) - 8, true);
+      assert.ok(Number.isFinite(value) && !Object.is(value, -0), "a finite number");
+      return value;
+    };
+    const flag = () => {
+      const value = u8();
+      assert.ok(value < 2, "a flag is 0 or 1");
+      return value === 1;
+    };
     const str = () => {
       const size = u32();
       return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(at, (at += size)));
@@ -98,7 +120,9 @@ export class Replayer {
         else node.source = source();
       }
     }
-    assert.equal(u32(), 0, "no audio");
+    this.sounds = Array.from({ length: u32() }, () => ({
+      source: source(), asset: name(), localFrame: u32(), volume: f64(), monoVolume: f64(), playbackRate: f64(), looped: flag(), trimStart: f64(), trimEnd: flag() ? f64() : null,
+    }));
     assert.equal(at, bytes.length, "no bytes left over");
     const inTree = (node: Node): number => 1 + node.children.reduce((sum, child) => sum + inTree(child), 0);
     assert.equal(inTree(this.#root), this.#nodes.size, "every node is in the tree");

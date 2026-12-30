@@ -99,8 +99,3 @@ export function Img(props: ImgProps): ReactNode {
   if (effects != null && !(Array.isArray(effects) && effects.length === 0)) problems.push(report(problem("componentProp", "<Img effects>", "effects are not supported", "Remove them, or apply them to the image file.", source), "effects"));
   return timedElement(host("img", attributes, props), timing, problems);
 }
-
-/** Exists only to be refused, with the place where it was written. */
-export function Audio(props: object): ReactNode {
-  return report(problem("audio", "Audio", "sound is not supported yet", "Remove it, and add the sound to the finished video with another program.", sourceOf(props)));
-}

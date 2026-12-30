@@ -2,8 +2,9 @@
 //
 //   node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update]
 //
-//  - The projects in fixtures/refusals stop with the problems in their expected.json, each with a code
-//    and a fix. No folder appears, and frames that had the name stay as they were.
+//  - The projects in fixtures/refusals say what is in their expected.json, each with a code and a fix. If an error is
+//    among it, they stop: no folder appears, and frames that had the name stay as they were. If there are only warnings,
+//    all frames are there.
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
@@ -97,18 +98,22 @@ async function refusal(project) {
   mkdirSync(join(used, "out"));
   writeFileSync(join(used, "out/000000.png"), "a frame from before");
   const [asText, asJson] = await Promise.all([render(entry, composition, `${join(empty, "out")}/`), render(entry, composition, `${join(used, "out")}/`, "--json")]);
-  if (asText.status !== 1) problems.push(`the exit code is ${asText.status}, not 1`);
-  if (readdirSync(empty).length > 0) problems.push(`these files appeared: ${readdirSync(empty).join(", ")}`);
+  const stops = unsupported.some(({ severity }) => severity !== "warning");
+  if (asText.status !== (stops ? 1 : 0)) problems.push(`the exit code is ${asText.status}`);
+  if (!stops) {
+    const [drawn, replaced] = [empty, used].map((path) => readdirSync(join(path, "out")).map((name) => readFileSync(join(path, "out", name))));
+    if (drawn.length !== 60 || !isDeepStrictEqual(drawn, replaced)) problems.push(`there are ${drawn.length} and ${replaced.length} frames, not twice the same 60`);
+  } else if (readdirSync(empty).length > 0) problems.push(`these files appeared: ${readdirSync(empty).join(", ")}`);
 
-  if (asJson.status !== 1) problems.push(`with --json the exit code is ${asJson.status}, not 1`);
-  if (!isDeepStrictEqual([readdirSync(used), readdirSync(join(used, "out"))], [["out"], ["000000.png"]])) problems.push(`beside the frames from before there is now: ${readdirSync(used, { recursive: true }).join(", ")}`);
-  else if (readFileSync(join(used, "out/000000.png"), "utf8") !== "a frame from before") problems.push("the frame from before was changed");
+  if (asJson.status !== asText.status) problems.push(`with --json the exit code is ${asJson.status}`);
+  if (stops && !isDeepStrictEqual([readdirSync(used), readdirSync(join(used, "out"))], [["out"], ["000000.png"]])) problems.push(`beside the frames from before there is now: ${readdirSync(used, { recursive: true }).join(", ")}`);
+  else if (stops && readFileSync(join(used, "out/000000.png"), "utf8") !== "a frame from before") problems.push("the frame from before was changed");
 
   const { diagnostics } = JSON.parse(asJson.stdout);
   const found = problemsOf(asText, asJson).map(({ code, ...rest }) => rest);
-  const wanted = unsupported.map(({ text, ...rest }) => rest);
+  const wanted = unsupported.map(({ text, severity, ...rest }) => rest);
   if (!isDeepStrictEqual(found, wanted)) problems.push(`found ${JSON.stringify(found)}`, `wanted ${JSON.stringify(wanted)}`);
-  for (const d of diagnostics) if (!/^BV\d{4}$/.test(d.code) || d.severity !== "error" || d.fix === "") problems.push(`${d.feature} has no code, no fix, or is not an error`);
+  for (const [i, d] of diagnostics.entries()) if (!/^BV\d{4}$/.test(d.code) || d.severity !== (unsupported[i]?.severity ?? "error") || d.fix === "") problems.push(`${d.feature} has no code or no fix, or is ${d.severity}`);
   return problems;
 }
 

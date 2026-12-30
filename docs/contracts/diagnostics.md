@@ -143,7 +143,9 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV6022 | The thread of a worker cannot be started |
 | BV6023 | Argument of the render command that is wrong, not known or not followed. An error if another film would come out. A warning if it is the same film. |
 | BV6024 | The video encoder does not take this size, frame rate or frame |
-| BV7001 | Sound not supported |
+| BV7001 | Sound not supported. A warning, once for the film, if the output is a folder of pictures, which has no place for sound. Else an error. |
+| BV7002 | Sound file that the project does not have |
+| BV7003 | Setting of a sound that is not supported or not valid, named in the feature. If the output is a folder of pictures, it is part of the one warning BV7001 |
 | BV9001 | Message larger than the contract allows |
 | BV9002 | Scene message does not fit the element tree |
 | BV9003 | The development bundler contradicts itself |
