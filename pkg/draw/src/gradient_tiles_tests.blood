@@ -648,3 +648,76 @@ test "layers in round boxes, and with a colour below, are drawn as in Chromium" 
         assert recorded_tiles(240, 300)? == "refused 5, warned 30 4 149, translucent 9 1 23, others 16 0 0, colour below two, 32: 4 steps, 1 above 3 at 60,52, 0 apart, SSIM 0.9962185316041939"
     }
 }
+
+/// Stripes at 45 degrees in a bar of `width` by 36 px at `(x, y)`, moved by `by` px: two colours with an edge every `half` px. The line of
+/// such a gradient goes through the middle of the bar.
+priv fn striped(width: f64, x: f64, y: f64, by: f64, half: f64, pixels: u64) -> Result<TilePlan, Refused> {
+    let left = x + by - width
+    let side = (width + 36.0) / 4.0
+    let (from_x, from_y) = (left + width / 2.0 - side, y + 18.0 + side)
+    let way = half * 2.0 * std.f64.sqrt(0.5)
+    let paint = colours_of("linear:$from_x,$from_y,${from_x + way},${from_y - way}:srgb:repeat:0,0,0,0,1/0.5,0,0,0,1/0.5,1,1,1,1/1,1,1,1,1")
+    try plan_tile(paint, box(left.to_f32(), y.to_f32(), width.to_f32(), 36.0), pixels, 36)
+}
+
+test "slanted stripes are drawn unless a pixel is very close to an edge" {
+    // A progress bar that grows by 15 px in each frame, while its stripes move by 2 px.
+    for frame in 1..81u64 {
+        let width = frame.to_f64() * 15.0
+        assert striped(width, 360.0, 560.0, (frame.to_f64() * 2.0) % width, 20.0, frame * 15) is .Ok(_)
+    }
+    // Every 10 pixels along a row there is an edge, up to the last digit.
+    let on_pixels = 10.0 * std.f64.sqrt(0.5)
+    for width in [40.0f64, 400.0, 1200.0] { assert striped(width, 0.0, 0.0, 1.0, on_pixels, width.to_u64()) is .Err(_) }
+    // The same edges at least 0.002 px beside the pixels.
+    assert striped(40.0, 0.0, 0.0, 1.0, on_pixels * 1.0003, 40) is .Ok(_)
+}
+
+test "how far two rounded ends move a place" {
+    assert half_step(1.0) == 0.000000059604644775390625 && half_step(-1000.0) == 0.000030517578125
+    // Both ends are up to 1,024 px away, so each is half of 1/16,384 px off across. At the start of the gradient one of them counts, a
+    // period further two and one, and beside it the turn does.
+    let e = ends_of(1000.0, 0.0, 1010.0, 0.0)
+    let half = 0.000030517578125
+    let close: fn(f64, f64) -> bool = { a, b => (a - b).abs() < 1.0e-6 }
+    assert close(e.reach(1000.0, 0.0) * 10.0, half) && close(e.reach(1020.0, 0.0) * 10.0, 3.0 * half)
+    assert close(ends_of(0.0, 1000.0, 10.0, 1000.0).reach(0.0, 1010.0) * 10.0, 2.0 * half)
+}
+
+test "the narrow limit is only for bars like the recorded ones" {
+    let bar = box(360.25, -40.5, 1000.0, 48.0)
+    for (columns, rows, yes) in [(1000u64, 48u64, true), (400, 20, true), (2500, 120, true), (399, 20, false), (2501, 120, false), (2500, 121, false)] {
+        assert is_measured(bar, columns, rows) == yes
+    }
+    assert is_measured(box(0.0, 0.0, 4096.0, 48.0), 4096, 48)
+    assert !is_measured(box(0.0, 0.0, 4097.0, 48.0), 4097, 48)
+    // An f32 has no 0.1, and far away it has no 1/64 either.
+    for tile in [box(0.1, 0.0, 1000.0, 48.0), box(0.0, 0.1, 1000.0, 48.0), box(0.0, 0.0, 1000.1, 48.0), box(0.0, 0.0, 1000.0, 48.1), box(-65537.0, 0.0, 1000.0, 48.0)] {
+        assert !is_measured(tile, 1000, 48)
+    }
+    // The same bar at two places.
+    assert striped(1020.0, 360.0, 560.0, 136.0, 20.0, 1020) is .Ok(_)
+    assert striped(1020.0, 360.1, 560.0, 136.0, 20.0, 1020) is .Err(_)
+}
+
+test "slanted stripes close to an edge are drawn as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // Below each other in the picture. In each bar a pixel lies less than 1.2 times as far from an edge as it has to.
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/slanted_stripes.png")?, image.Caps.default())?
+        let row = 0u64
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/slanted_stripes.tsv")?.lines() {
+            let field = line.split("\t")
+            let (scale, bar, first) = (numbers(field[1])[0], numbers(field[2].replace(" ", ",")), numbers(field[3].replace(" ", ",")))
+            let (width, height) = ((bar[2] * scale).to_u64(), (bar[3] * scale).to_u64())
+            let rect = box(bar[0].to_f32(), bar[1].to_f32(), bar[2].to_f32(), bar[3].to_f32())
+            let list = tiled_paint(width.to_u32(), height.to_u32(), [scale.to_f32(), scale.to_f32(), (-bar[0] * scale).to_f32(), (-bar[1] * scale).to_f32()], field[4], rect, box(first[0].to_f32(), first[1].to_f32(), rect.width, rect.height))
+            let ours = draw_once(list, [])?.bytes
+            let theirs = crop(want.pixels, want.w.to_u64(), [0, row, width, height])
+            let most = 0u8
+            for i in 0..ours.len() { most = std.num.max(most, std.num.max(ours[i], theirs[i]) - std.num.min(ours[i], theirs[i])) }
+            assert "${field[0]} ${most <= 2}" == "${field[0]} true"
+            row += height
+        }
+        assert row == want.h.to_u64()
+    }
+}

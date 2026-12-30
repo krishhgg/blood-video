@@ -332,7 +332,7 @@ Two limits from before the recording were missed:
 
 One layer reached its 99%: 1,127 of 1,130, and all 267 lines with a hard edge from the list. The 8 cells with a hard edge and two opaque layers are all within 2 steps too.
 
-**Hard edges on a pixel.** Where an edge lies exactly on a pixel of the small picture, the last digit decides which colour the pixel gets. We have no rule for that, so [a list](contracts/display-list.md#repeated-gradients) says which edges are drawn, and all others are refused. The list is what `capture_tile_edges.mjs` recorded on Linux x86-64: lines at 1, 2 or 4 px in even tiles from 8 to 64 px, to the right and to the bottom, in sRGB and in Oklab, on every number of pixels from 1/4 to 3 times the size at which the edge lies on one. These are 1,060 combinations, nearly all at two scales. All of them had the colour after the edge. A test compares the list in the code with that file, so it can be neither wider nor narrower. Of 1,500 other edges, recorded on Linux arm64, 258 had the colour before. No frame of a zoom from 1/2 to 2 and of three springs is refused, with 6,000 combinations of a frame, a tile and a grid or dot in each.
+**Hard edges on a pixel.** Where an edge lies exactly on a pixel of the small picture, the last digit decides which colour the pixel gets. We have no rule for that, so [a list](contracts/display-list.md#repeated-gradients) says which edges are drawn, and all others are refused. For [slanted stripes](#slanted-stripes-close-to-an-edge) "on a pixel" is much narrower. The list is what `capture_tile_edges.mjs` recorded on Linux x86-64: lines at 1, 2 or 4 px in even tiles from 8 to 64 px, to the right and to the bottom, in sRGB and in Oklab, on every number of pixels from 1/4 to 3 times the size at which the edge lies on one. These are 1,060 combinations, nearly all at two scales. All of them had the colour after the edge. A test compares the list in the code with that file, so it can be neither wider nor narrower. Of 1,500 other edges, recorded on Linux arm64, 258 had the colour before. No frame of a zoom from 1/2 to 2 and of three springs is refused, with 6,000 combinations of a frame, a tile and a grid or dot in each.
 
 **Two layers of which one is translucent**, such as a grid of `rgba(0, 0, 0, 0.1)`, had a line of their own from the start: at most 3 steps, more than 2 only where lines of both layers cross, and an SSIM of at least 0.985. In the new cells it holds for all 309 grids and lines, 225 in square boxes and 84 in round ones. 42 of them have a miss, 31 and 11.
 
@@ -374,6 +374,26 @@ Only the condition of the warning changed. The pictures of all 3,350 cells have 
 | 1.03 | 60 ms | 75 ms | 11 ms | 15 ms |
 
 At a scale of 1 both ways give the same bytes. The small picture is made once for each command, by one thread, before the bands are drawn. [Limits](#limits) says how large it can be.
+
+### Slanted stripes close to an edge
+
+In `repeating-linear-gradient(45deg, #6366f1 0 20px, #4f46e5 20px 40px)` hardly any pixel lies exactly on an edge, but in a wide box some come close. The display list keeps the start and the end of one period as `f32`, and the formula below takes the same for Chromium. A small error there makes the periods longer or turns them, so it grows with every period along the gradient and beside it.
+
+For each pixel, in px along the gradient, with the direction `(dx, dy)`, `T` periods after the start and `N` periods beside the line of the gradient:
+
+`move = (ex |dx| + ey |dy|) (|1 - T| + |T|) + 2 (ex |dy| + ey |dx|) N`
+
+`ex` and `ey` are half the step of an `f32` at the larger x and the larger y of the two points. A pixel is refused (BV5011) if it is closer to an edge than
+
+`6 * (move, with the points counted from the corner of the tile, + 2^-24 * period * (|T| + 1)) + move, with the points as in the list`
+
+**This band is measured and not derived.** `capture_slanted_edges.mjs` records 480 bars on Linux x86-64, 16 to 4,096 pixels wide, at many angles, at scales from 0.4 to 2.5, on pixels and between them. One pixel in each was put 0.0000001 to 0.03 px from an edge. 17,037 pixels had the other colour, up to 0.023 px from the edge. The one that needed most of the first part of the formula needed 1.75 times as much, and the next bar 0.69. The factor of 6 is 3.4 times the largest. The form of the formula was chosen after these bars were seen. The first one, which grew only with the length of the gradient, did not fit.
+
+So other bars had to prove it. The formula was written down first and not changed after. `capture_slanted_stripes.mjs` (`SEED=9907`) records 600 bars that the formula does not refuse, 233 of them wider than 1,009 px. In 95 the closest pixel is less than 1.2 times as far from an edge as it has to be. The line was no pixel of a wrong colour, more than 40 steps off. All 600 are drawn, and none of their 30,347,194 pixels is more than 2 steps off. A test draws 16 of the 95.
+
+The formula is only used for bars like the recorded ones: pictures of at most 4,096 columns and 120 rows, with 0.4 to 2.5 pixels for each px in both directions. Taller ones keep the old limit. So do tiles whose `x`, `y`, `width` or `height` is no multiple of 1/64 px or is larger than 65,536: an `f32` rounds those, and the formula does not count that. All recorded corners were multiples of 1/4 px. This was narrowed after the 600 bars, and the same bars were then drawn again: 599 are drawn without a wrong colour, and one of 9 px height is refused, because its 23 rows are 2.56 for each px.
+
+A bar at 45 degrees with a whole width, 36 px high and with an edge every 20 px, was refused from 1,010 px on. By calculation the first width that is refused now is 1,767 px if the bar is 1,000 px down the page, and 1,940 px at its top. In wider ones, with shorter periods, and where a pixel is exactly on an edge, the error stays. We have no rule for those pixels. Gradients straight to a side, those that do not repeat and radial ones keep the old limit. The new limit only counts where it is the smaller one, so nothing is refused that was drawn before.
 
 ### Shadows
 
