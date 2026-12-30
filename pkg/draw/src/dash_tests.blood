@@ -40,12 +40,27 @@ test "dashes of a closed path go on over its start" {
     assert cut_up(square, [12.0, 10.0], 8.0, false)? == "M10,4 L10,10 L4,10 M0,4 L0,0 L4,0 "
     // Also if a dash ends just there.
     assert cut_up(square, [5.0, 5.0, 10.0, 15.0, 5.0, 5.0], 0.0, false)? == "M10,0 L10,10 M0,5 L0,0 L5,0 "
-    // In one dash, all of it stays closed.
+    // In one dash, a box stays closed.
     assert cut_up(square, [45.0, 5.0], 5.0, false)? == "M0,0 L10,0 L10,10 L0,10 Z"
     assert cut_up(square, [39.5, 5.0], 0.0, false)? == "M0,0 L10,0 L10,10 L0,10 L0,0.5 "
     // A thin line has no join there.
     assert cut_up(square, [12.0, 10.0], 8.0, true)? == "M0,0 L4,0 M10,4 L10,10 L4,10 M0,4 L0,0 "
     assert cut_up(square, [45.0, 5.0], 5.0, true)? == "M0,0 L10,0 L10,10 L0,10 L0,0 "
+}
+
+test "of closed paths in one dash only a box alone stays closed" {
+    let whole: Vec<f32> = [500.0, 5.0]
+    // Its sides may have more points, it may begin on a side, and go around the other way.
+    for box in ["M0,0 L4,0 L4,0 L10,0 L10,10 L0,10 Z", "M4,0 L10,0 L10,10 L0,10 L0,0 Z", "M0,0 L0,10 L10,10 L10,0 L0,0 Z"] {
+        assert cut_up(box.split(" "), whole, 5.0, false)?.ends_with("Z")
+    }
+    assert cut_up(["M0,0", "L10,0", "L10,10", "Z"], whole, 5.0, false)? == "M0,0 L10,0 L10,10 L0,0 "
+    for other in [
+        // Along other lines, two boxes, and a box with a line.
+        "M0,0 L10,0.5 L10,10 L0,10 Z", "M0,0 L10,0 L10,10 L0,10 Z M20,0 L30,0 L30,10 L20,10 Z", "M0,0 L10,0 L10,10 L0,10 Z M2,5 L8,5"
+        // A side that goes back, a corner to the inside, a curve, and a line there and back.
+        "M0,0 L10,0 L5,0 L10,0 L10,10 L0,10 Z", "M0,0 L10,0 L10,10 L5,10 L5,5 L0,5 Z", "M0,0 Q5,0,10,0 L10,10 L0,10 Z", "M0,0 L10,0 Z"
+    ] { assert !cut_up(other.split(" "), whole, 5.0, false)?.contains("Z") }
 }
 
 test "a line that draws itself begins without a dot at its end" {
@@ -125,9 +140,9 @@ test "dashed lines differ from Chromium as far as the docs say" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let (totals, count, hash) = compare_recording("dashes")?
         for (kind, cases, equal, pixels, largest) in [
-            ("draws", 126u64, 25u64, 9381u64, 193u32), ("dots", 24, 9, 216, 6), ("ends", 18, 6, 323, 6), ("parts", 18, 9, 214, 6), ("closed", 24, 11, 71, 9), ("corners", 6, 0, 1114, 29)
+            ("draws", 126u64, 25u64, 9381u64, 193u32), ("dots", 24, 9, 216, 6), ("ends", 18, 6, 323, 6), ("parts", 18, 9, 214, 6), ("closed", 24, 11, 71, 9), ("whole", 24, 8, 2010, 35), ("corners", 6, 0, 1114, 29)
         ] { assert totals.get(kind)? == Total { cases, equal, pixels, largest } }
-        assert count == 216
-        assert hash == "0d76fce98863ee14ce832054e1544108ca7479c4286fa9a620603a5c676e34f0"
+        assert count == 240
+        assert hash == "6fac4b52ef8e243704dfe39326b86f2b68b30261ffc8430bbbe319c6acdfe356"
     }
 }

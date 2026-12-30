@@ -24,13 +24,13 @@ priv const TINY: f64 = 2.5e-7
 priv struct Stretch { from: Spot, segment: bvideo.contract.Segment, ends: Vec<f64> }
 
 /// Cuts the dashes out of a path. The pieces are open, but two that meet at the start of a closed subpath become one, and a
-/// closed subpath that is all in one dash stays closed. For a thin line neither is so.
-priv struct Dasher { dashes: Vec<f64>, offset: f64, tail: f64, is_thin: bool, out: Vec<bvideo.contract.Segment>, room: u64, command: u64 }
+/// path that is only a box and all in one dash stays closed. For a thin line neither is so.
+priv struct Dasher { dashes: Vec<f64>, offset: f64, tail: f64, is_thin: bool, is_box: bool, out: Vec<bvideo.contract.Segment>, room: u64, command: u64 }
 
 /// The dashes of the line along `path`, as a path. `scale` is the largest one of the transform, and `used` pieces are there
 /// already.
 priv fn dashes_of(path: Vec<bvideo.contract.Segment>, dashes: Vec<f32>, offset: f32, scale: f64, thin: bool, used: u64, command: u64) -> Vec<bvideo.contract.Segment> fails { Error } {
-    let d = Dasher { dashes: [v.to_f64() for v in dashes], offset: offset.to_f64(), tail: TAIL / scale, is_thin: thin, out: [], room: MAX_PIECES - used, command }
+    let d = Dasher { dashes: [v.to_f64() for v in dashes], offset: offset.to_f64(), tail: TAIL / scale, is_thin: thin, is_box: is_only_a_box(path), out: [], room: MAX_PIECES - used, command }
     let from = 0u64
     for i in 1..path.len() + 1 {
         if i < path.len() && !(path[i] is .Move { .. }) { continue }
@@ -38,6 +38,33 @@ priv fn dashes_of(path: Vec<bvideo.contract.Segment>, dashes: Vec<f32>, offset: 
         from = i
     }
     d.out
+}
+
+/// Whether a path is one closed rectangle with its sides along the axes, and nothing else. Its sides may have more points.
+priv fn is_only_a_box(path: Vec<bvideo.contract.Segment>) -> bool {
+    if path.len() == 0 || !(path[path.len() - 1] is .Close) { return false }
+    let start = spot_of(end_of(path[0]))
+    let (at, sides): (Spot, Vec<Spot>) = (start, [])
+    for i in 1..path.len() {
+        let to = match path[i] {
+            .Line { to } => spot_of(to),
+            .Close => start,
+            _ => return false,
+        }
+        let way = less(to, at)
+        at = to
+        if way.x == 0.0 && way.y == 0.0 { continue }
+        if way.x != 0.0 && way.y != 0.0 { return false }
+        sides.push(way)
+    }
+    // Four corners, all to the same side.
+    let (left, right) = (0u64, 0u64)
+    for i in 0..sides.len() {
+        let (u, v) = (sides[i], sides[(i + 1) % sides.len()])
+        let turn = cross(u, v)
+        if turn > 0.0 { left += 1 } else if turn < 0.0 { right += 1 } else if dot(u, v) < 0.0 { return false }
+    }
+    left + right == 4 && (left == 4 || right == 4)
 }
 
 priv fn Dasher.add_dashes(mut d: Dasher, subpath: Vec<bvideo.contract.Segment>) -> () fails { Error } {
@@ -71,7 +98,7 @@ priv fn Dasher.add_dashes(mut d: Dasher, subpath: Vec<bvideo.contract.Segment>) 
         return
     }
     if i % 2 == 0 && place + d.dashes[i] >= reach {
-        if closed && !d.is_thin { return d.add_all(subpath)? }
+        if d.is_box && !d.is_thin { return d.add_all(subpath)? }
         return d.add_piece(line, 0.0, whole, false)?
     }
     let first: Option<f64> = .None

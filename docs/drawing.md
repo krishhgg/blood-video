@@ -202,11 +202,12 @@ The lowest SSIM is 0.9733, and flat areas are equal. The rules were written befo
 
 ### Dashes
 
-Dashes are cut out of the path as pieces of the same curves, and the line is drawn along these pieces. The places of the dashes are those of [the SVG specification](https://www.w3.org/TR/SVG2/painting.html#StrokeShape), so each subpath begins again. `capture_dashes.mjs` records 216 cells on Linux x86-64, `dashes.png`, and `dash_tests.blood` compares them. We compared pairs of pictures in Chromium, one with dashes and one with the pieces drawn by hand, and found these differences to the specification, on Linux x86-64 and arm64:
+Dashes are cut out of the path as pieces of the same curves, and the line is drawn along these pieces. The places of the dashes are those of [the SVG specification](https://www.w3.org/TR/SVG2/painting.html#StrokeShape), so each subpath begins again. `capture_dashes.mjs` records 240 cells on Linux x86-64, `dashes.png`, and `dash_tests.blood` compares them. We compared pairs of pictures in Chromium, one with dashes and one with the pieces drawn by hand, and found these differences to the specification, on Linux x86-64 and arm64:
 
 - **An offset that is just the end of a dash** begins with what comes next. The specification has a dash without a length there, which would be a dot with a round cap. A dash that has no length in the list is a dot.
 - **A dash without a length** lies along the axes of the path's space, like a single point, and not along the path.
-- **A closed subpath.** If one dash ends at its start and another one begins there, they are one piece with a join. If one dash is all of it, it stays closed. A line of at most 1 px on the surface has two ends there.
+- **A closed subpath.** If one dash ends at its start and another one begins there, they are one piece with a join. A line of at most 1 px on the surface has two ends there.
+- **A box in one dash** stays closed, if it is all of the path and its sides lie along the axes of its space. Any other closed path that is all in one dash has two ends at its start, as in the specification. In 240 random closed paths of 3 to 5 sides, all 218 that can show it have the ends.
 
 These two are our own choice:
 
@@ -220,6 +221,7 @@ These two are our own choice:
 | Ends of the path, and offsets that are just an end | 18 | 6 | 323 | 6 |
 | Two subpaths, a single point | 18 | 9 | 214 | 6 |
 | Closed paths | 24 | 11 | 71 | 9 |
+| Closed paths in one dash | 24 | 8 | 2,010 | 35 |
 | Corners inside of a dash | 6 | 0 | 1,114 | 29 |
 
 The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest differences are at the end of a dash on a curve.
@@ -300,9 +302,8 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Straight thin lines** mostly differ by up to 8 steps along their whole length. In one of 1,200 new random ones a pixel at the end differs by 35. Before this was measured, a bound of 1 step was set. It did not hold: 97 of 120 lines had more than 2. We draw the line where it is, and Chromium a little beside it.
 - **Ends of thin lines at exactly 45 degrees.** Three icons of Heroicons at 16 px are below an SSIM of 0.95: `chevron-double-right` with 0.9350, `chevron-double-up` with 0.9383 and `arrow-trending-up` with 0.9449. The pixels at the ends of such lines differ by up to 96 steps. Nothing tells of these.
 - **Thin lines in a turn** are weaker here than in Chromium. In 67 random lines that are turned, and stretched up to the limit, a line of 0.75 px was up to 27 steps off, and one of 0.5 px up to 18. So Chromium does not take the real width of the line. We do not know what it takes. In 600 other straight lines, stretched by up to 2/255 px, single pixels are up to 59 steps off, and the lowest SSIM is 0.9665. With more stretch the difference grows, so we refuse such lines: at 1.4 to 0.5 the SSIM was 0.9455.
-- **Dashes on curves.** Chromium takes a curve for a little shorter than it is, so its dashes lie further along the path, and the more so the longer it is. Our dashes have their exact length. Of 1,200 random dashed curves and circles on Linux x86-64 (`MORE=1200 node pkg/draw/testdata/capture_dashes.mjs` with the seeds 6001 and 6002), 14 have an SSIM below 0.95: 10 of 400 circles, the lowest with 0.8640, 3 of 400 quadratic curves, the lowest with 0.9167, and one of 400 cubic ones with 0.9250.
-- **Corners with very short sides.** Of 1,200 random dashed paths with straight sides 2 are below 0.95. In one a triangle has sides of 1 to 3 px, and its line is 4.53 px wide (0.6411). In the other a dash goes 6.5 px along both sides of a sharp corner, with a width of 5.88 px (0.9328). Chromium has other inner sides there. We do not know the rule.
-- **A gap of 0 after a dash as long as a closed path.** Chromium draws two ends at the start of the path, and we draw a join.
+- **Dashes on curves.** Chromium takes a curve for a little shorter than it is, so its dashes lie further along the path, and the more so the longer it is. Our dashes have their exact length. Of 1,200 random dashed curves and circles on Linux x86-64 (`MORE=1200 node pkg/draw/testdata/capture_dashes.mjs` with the seeds 6001 and 6002), 20 have an SSIM below 0.95: 17 of 400 circles, the lowest with 0.8485, 2 of 400 quadratic curves, the lowest with 0.9221, and one of 400 cubic ones with 0.9491. None of the 1,200 with straight sides is below, the lowest with 0.9712.
+- **Sharp corners.** Of 1,200 random closed paths in one dash (`MORE=1200 WHOLE=1` with the seed 6003) one is below 0.95, with 0.8677: a line of 2.13 px around a triangle with a very sharp corner. Chromium leaves a gap inside of the corner, also without dashes. It is the difference of the small stars above.
 - **Thin lines whose dash begins just at a corner.** With round or square caps the pixel at the corner is up to 64 steps darker in Chromium.
 - **Lines that are almost exactly 1 px wide.** The last digit decides whether a line is thin. For 38 transforms with 9 neighbouring widths each, 14 of 342 are on the other side than in Chromium on Linux arm64, all of them within two `f32` of the limit.
 - **Dither.** Chromium adds a pattern of 8 by 8 px to gradients. We do not. One gradient differs by up to 2 steps of 255. In a stack of translucent gradients every layer adds the same part of the pattern to a pixel, so the difference grows: after 25 layers with an opacity of 5% it is up to 18 steps in single pixels, and up to 8.7 in the mean of the pattern. Our value lies between the lowest and the highest of the pattern in all 40 stacks.

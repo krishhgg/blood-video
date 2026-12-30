@@ -6,7 +6,7 @@
 // cell of 64 by 64 px, and dashes.tsv with a name and what is drawn: `dashed color width cap join dashes offset`, and
 // then the segments of the path as in capture_paths.mjs.
 //
-// With MORE=n it writes n random ones instead. SEED gives others again. The stored files are from Linux x86-64.
+// With MORE=n it writes n random ones instead, and with WHOLE=1 closed ones in one dash. SEED gives others again. The stored files are from Linux x86-64.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -38,12 +38,12 @@ const shapes = { line: "M8 20L56 44", curve: "M8 48Q30 -10 56 40", wave: "M6 40C
 
 if (process.env.MORE) {
   for (let i = 0; i < Number(process.env.MORE); i++) {
-    const kind = ["line", "quadratic", "cubic", "corners", "closed", "circle"][i % 6];
+    const kind = process.env.WHOLE ? ["closed", "circle", "box"][i % 3] : ["line", "quadratic", "cubic", "corners", "closed", "circle"][i % 6];
     const cap = ["butt", "round", "square"][Math.floor(i / 6) % 3], join = ["miter", "round", "bevel"][Math.floor(i / 18) % 3];
     const width = i % 5 === 0 ? 1 : +random(1.5, 6).toFixed(2);
-    const dashes = Array.from({ length: i % 7 === 0 ? 4 : 2 }, () => +random(1, 25).toFixed(2));
-    const offset = +random(0, dashes.reduce((a, b) => a + b)).toFixed(2);
-    const [d, segments] = kind === "circle" ? circle(+random(6, 26).toFixed(2)) : [{ line: `M${some(2)}L${some(2)}`, quadratic: `M${some(2)}Q${some(4)}`, cubic: `M${some(2)}C${some(6)}`, corners: `M${some(2)}L${some(2)}L${some(2)}`, closed: `M${some(2)}L${some(2)}L${some(2)}Z` }[kind]];
+    const dashes = process.env.WHOLE ? [500, 10] : Array.from({ length: i % 7 === 0 ? 4 : 2 }, () => +random(1, 25).toFixed(2));
+    const offset = +random(0, process.env.WHOLE ? 200 : dashes.reduce((a, b) => a + b)).toFixed(2), [x, y] = some(2);
+    const [d, segments] = kind === "circle" ? circle(+random(6, 26).toFixed(2)) : [{ line: `M${some(2)}L${some(2)}`, quadratic: `M${some(2)}Q${some(4)}`, cubic: `M${some(2)}C${some(6)}`, corners: `M${some(2)}L${some(2)}L${some(2)}`, closed: `M${some(2)}L${some(2)}L${some(2)}Z`, box: `M${x} ${y}L${64 - x} ${y}L${64 - x} ${64 - y}L${x} ${64 - y}Z` }[kind]];
     add(`more ${kind}, ${i}`, d, width, cap, dashes, offset, { join, segments });
   }
 } else {
@@ -73,6 +73,11 @@ if (process.env.MORE) {
     own("closed, ends at the start", shapes.box, [40, 34], 34);
     own("closed, all in one dash", shapes.box, [160, 10], 5);
     own("closed, nearly in one dash", shapes.box, [147.9, 160], 0);
+    // Closed ones in one dash. Only a box alone stays closed.
+    own("whole, triangle", "M12.5 14.5L51.5 20.5L24.5 47.5Z", [500, 10], 5);
+    own("whole, turned box", "M30 8L56 30L34 56L8 34Z", [500, 10], 5);
+    own("whole, box and a line", `${shapes.box}M22.5 30.5L41.5 30.5`, [500, 10], 5);
+    own("whole, box with more points", "M12.5 12.5L30.5 12.5L51.5 12.5L51.5 47.5L12.5 47.5L12.5 12.5Z", [500, 10], 5);
     own("corners, inside of a dash", shapes.corners, [45, 9], 0, { join: "round" });
   }
 }
