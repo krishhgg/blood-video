@@ -50,6 +50,8 @@ A file that is also loaded with `import()` or `require()` runs only when it is a
 
 ## Project root
 
+Without an entry file, the bundler takes the one that `setEntryPoint` names in `remotion.config.ts`, relative to the project root, or else [the first that exists](https://www.remotion.dev/docs/terminology/entry-point) of `src/index`, `remotion/index` and `src/remotion/index`. The root is then the nearest folder above the current one that has a `package.json`.
+
 The entry file always runs, whatever `sideEffects` in the `package.json` of the project says.
 
 The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
@@ -118,7 +120,7 @@ Settings of `remotion.config.ts` for the video are not applied. Each one that ch
 - **Nothing** if the value is what happens anyway, such as `setCodec("h264")` or `setScale(1)`, and nothing for settings of the Studio, the browser, the speed and AWS.
 - **If it cannot be told** whether the line runs, or what a computed value is, it is a warning. With several calls of a setting that all run, the last one counts.
 
-Three settings are only for the command and are not reported here: `setEntryPoint`, `setOutputLocation` and `setOverwriteOutput`. `setStillImageFormat` is only for stills.
+`setEntryPoint` is used if no entry file is given. `setOutputLocation` and `setOverwriteOutput` are for the render command: the answer of `--json` has them as `command.output` and `command.overwrite`, or `null`. `setStillImageFormat` is only for stills.
 
 Settings files of PostCSS are not reported: Remotion's own bundler does not read them either, unless an override asks for it. The bundler also looks for the override in the files of the project that `remotion.config.ts` imports, without running them. If the config takes in a package, or something that cannot be followed, and there is such a settings file, that is a warning. Code that the config makes while it runs, such as with `eval` or from a file that it reads itself, is not seen.
 

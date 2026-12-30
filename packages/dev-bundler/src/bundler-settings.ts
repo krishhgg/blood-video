@@ -7,9 +7,8 @@ import * as esbuild from "esbuild";
 import { byText, isImportableAsset, isInside, toPosix } from "./assets.ts";
 import { type Diagnostic, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { loaderOf, readable } from "./loader.ts";
-import type { EnvLocation } from "./env-names.ts";
 import { isPlainPath } from "./not-found.ts";
-import { argumentOf, outputSettings, REPORTED_NAMES, type SettingUse, uncertainSetting } from "./output-settings.ts";
+import { argumentOf, outputSettings, REPORTED_NAMES, type SettingUse, type SettingValue, uncertainSetting } from "./output-settings.ts";
 import { realPath } from "./real-path.ts";
 import { sourcePath } from "./source-map.ts";
 
@@ -239,12 +238,29 @@ export interface PublicFolder {
   at: SourcePosition;
 }
 
+/** A setting that is read here. `value` is null if it cannot be told what it is, or whether the line runs. */
+export interface SetValue<T> {
+  value: T | null;
+  at: SourcePosition;
+}
+
+/** The last call counts, if it is certain that all of them run. */
+function valueOf<T extends SettingValue>(uses: readonly SettingUse[], setting: string, isValue: (value: SettingValue) => value is T): SetValue<T> | null {
+  const calls = uses.filter(({ name }) => name === setting);
+  const last = calls.at(-1);
+  if (last === undefined) return null;
+  return { value: calls.every(({ runs }) => runs) && isValue(last.value) ? last.value : null, at: last.at };
+}
+
 /** What the Remotion config of a project means for the bundle. */
 export interface ConfigReport {
   /** Settings for a bundler that are not applied. */
   ignored: Diagnostic[];
-  /** The file for variables, if the config sets one. */
-  envLocation: EnvLocation | null;
+  /** What the config sets for these, each where it is set. */
+  envLocation: SetValue<string> | null;
+  entryPoint: SetValue<string> | null;
+  output: SetValue<string> | null;
+  overwrite: SetValue<boolean> | null;
   /** Settings for the video that are not applied. */
   settings: Diagnostic[];
   /** Public folders that are not used. */
@@ -275,19 +291,23 @@ export async function readConfig(root: string): Promise<ConfigReport> {
   // With two configs, it cannot be told which one runs.
   const uses = configs.flatMap((config) => (configs.length === 1 ? config.settings : config.settings.map((use) => ({ ...use, runs: false }))));
   const settings = [...outputSettings(uses), ...configs.flatMap(({ unread }) => unread)];
-  const envCalls = uses.filter(({ name }) => name === "setDotEnvLocation");
-  const lastEnv = envCalls.at(-1);
-  const envLocation = lastEnv === undefined ? null : { path: envCalls.every(({ runs }) => runs) && typeof lastEnv.value === "string" ? lastEnv.value : null, at: lastEnv.at };
+  const isText = (value: SettingValue) => typeof value === "string";
+  const forCommand = {
+    envLocation: valueOf(uses, "setDotEnvLocation", isText),
+    entryPoint: valueOf(uses, "setEntryPoint", isText),
+    output: valueOf(uses, "setOutputLocation", isText),
+    overwrite: valueOf(uses, "setOverwriteOutput", (value) => typeof value === "boolean"),
+  };
   const overrides = sorted.flatMap(([file, code]) => {
     const override = locate(file, code, /\boverride(Webpack|Rspack|Bundler)Config\b/);
     return override ? [problem("ignoredSettings", override.found, "this override is not applied", "Move path aliases to compilerOptions.paths in tsconfig.json. If it is for Tailwind or PostCSS, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.", override.at)] : [];
   });
   const postcss = names.find((name) => POSTCSS.test(name));
   const [config] = configs.filter(({ unknown }) => unknown.length > 0);
-  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, envLocation, settings, publicFolders, publicFolder, isPublicFolderSure };
+  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, ...forCommand, settings, publicFolders, publicFolder, isPublicFolderSure };
   const warning: Diagnostic = {
     ...problem("ignoredSettings", postcss, `these settings are not applied, and it is not known whether they should be: ${config.name} ${config.unknown[0]}`, "If the stylesheets of the video need them, import stylesheets that PostCSS has already processed. If they are only for a website, pass --ignore-bundler-settings.", { file: postcss, line: 1, column: 1 }),
     severity: "warning",
   };
-  return { ignored: [warning], envLocation, settings, publicFolders, publicFolder, isPublicFolderSure };
+  return { ignored: [warning], ...forCommand, settings, publicFolders, publicFolder, isPublicFolderSure };
 }

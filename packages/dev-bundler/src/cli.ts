@@ -3,12 +3,15 @@ import { parseArgs } from "node:util";
 import { bundle, writeBundle } from "./bundle.ts";
 import { formatDiagnostic } from "./diagnostics.ts";
 
-const USAGE = `Usage: node packages/dev-bundler/src/cli.ts <entry> --out <folder> [options]
+const USAGE = `Usage: node packages/dev-bundler/src/cli.ts [<entry>] --out <folder> [options]
 
 Development bundler, made with esbuild. A Blood bundler replaces it before release.
 
+  <entry>              the project's entry file. Without it, the one that
+                       remotion.config.ts sets or the first usual one that exists
   --out <folder>       where to write the bundle
-  --root <folder>      project root (default: the nearest folder above <entry> with a package.json)
+  --root <folder>      project root (default: the nearest folder above <entry> with a package.json,
+                       without <entry> above the current folder)
   --also-read <folder> allow files from this folder too. An absolute path, or relative
                        to the project root. Can be repeated. With / every file
                        that this process can read is allowed
@@ -36,7 +39,7 @@ function readArguments() {
     });
     if (values.help) return "help";
     const [entry, ...extra] = positionals;
-    if (entry === undefined || extra.length > 0) throw new Error("Give exactly one entry file.");
+    if (extra.length > 0) throw new Error("Give only one entry file.");
     if (values.out === undefined) throw new Error("--out is missing.");
     return { ...values, entry, out: values.out };
   } catch (error) {
@@ -53,8 +56,8 @@ if (args === "help") {
 } else {
   const { entry, out: outFolder, root, tsconfig, api: apiPackage, json } = args;
   const result = await bundle({
-    entry,
     outFolder,
+    ...(entry !== undefined && { entry }),
     ignoreBundlerSettings: args["ignore-bundler-settings"],
     alsoRead: args["also-read"],
     ...(root !== undefined && { root }),
@@ -70,6 +73,7 @@ if (args === "help") {
     for (const diagnostic of result.diagnostics) console.error(formatDiagnostic(diagnostic));
     if (result.ok) {
       const project = result.react.project ?? "none";
+      if (entry === undefined) console.log(`Entry file: ${result.entry}`);
       console.log(`Wrote ${Object.keys(result.files).join(", ")} to ${outFolder}`);
       console.log(`React ${result.react.bundled} (project has ${project}), ${result.inputs.length} source files, ${result.assets.length} assets`);
       console.log(`Made with the temporary development bundler (${result.bundler.engine}). A Blood bundler replaces it before release.`);

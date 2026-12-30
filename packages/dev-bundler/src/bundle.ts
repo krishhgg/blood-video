@@ -10,8 +10,8 @@ import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
-import { readConfig } from "./bundler-settings.ts";
-import { type EnvLocation, envProblems } from "./env-names.ts";
+import { type ConfigReport, readConfig, type SetValue } from "./bundler-settings.ts";
+import { envProblems } from "./env-names.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, readDataText, withoutInlineMaps } from "./inline-maps.ts";
@@ -22,6 +22,7 @@ import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
+import { uncertainSetting } from "./output-settings.ts";
 import { oldReactIs } from "./old-react-is.ts";
 import { packageLines } from "./package-lines.ts";
 import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
@@ -36,11 +37,11 @@ export { type Diagnostic, formatDiagnostic } from "./diagnostics.ts";
 export { type BundleFile, writeBundle } from "./output.ts";
 
 export interface BundleOptions {
-  /** The project's entry file, such as src/index.ts. */
-  entry: string;
+  /** The project's entry file, such as src/index.ts. Without it, it is looked for as Remotion does. */
+  entry?: string;
   /** Where the caller will write the result. Only used to refuse a folder that is not for bundles. */
   outFolder?: string;
-  /** Default: the nearest folder above the entry with a package.json. */
+  /** Default: the nearest folder above the entry with a package.json. Without an entry, the nearest one above the current folder. */
   root?: string;
   /** More folders that files may come from. A path is absolute, or relative to the root. */
   alsoRead?: readonly string[];
@@ -75,6 +76,10 @@ export type BundleResult =
       inputs: BundleInput[];
       assets: Asset[];
       react: { bundled: string; project: string | null };
+      /** The entry file, relative to the project root. */
+      entry: string;
+      /** What the config sets for the name of the output, and whether an output may be replaced. Null if it sets nothing certain. */
+      command: { output: string | null; overwrite: boolean | null };
     })
   | (Report & { ok: false });
 
@@ -98,6 +103,26 @@ function nearestPackageFolder(start: string): string | null {
     if (existsSync(join(folder, "package.json"))) return folder;
     if (folder === dirname(folder)) return null;
   }
+}
+
+/** Where Remotion looks if no entry is given, in this order: https://www.remotion.dev/docs/terminology/entry-point. */
+const USUAL_ENTRIES = [
+  ...["src/index.ts", "src/index.tsx", "src/index.js", "src/index.mjs"],
+  ...["remotion/index.tsx", "remotion/index.ts", "remotion/index.js", "remotion/index.mjs"],
+  ...["src/remotion/index.tsx", "src/remotion/index.ts", "src/remotion/index.js", "src/remotion/index.mjs"],
+];
+
+/** The entry file if none is given: the one that the config sets, or the first usual one that exists. */
+function usualEntry(root: string, { entryPoint }: ConfigReport): string | Diagnostic {
+  const pass = "Pass the file that calls registerRoot(), such as src/index.ts.";
+  const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+  if (entryPoint !== null) {
+    if (entryPoint.value === null) return problem("badOption", "setEntryPoint", "it cannot be told which entry file this sets", pass, entryPoint.at);
+    const path = resolve(root, entryPoint.value);
+    return isFile(path) ? path : problem("badOption", "setEntryPoint", "this entry file does not exist", pass, entryPoint.at);
+  }
+  const found = USUAL_ENTRIES.map((path) => join(root, path)).find(isFile);
+  return found ?? problem("badOption", "entry file", "none is given, and the project has none at a usual place", pass);
 }
 
 /** Machine-independent names for files that live outside the project: our API package and its dependencies. */
@@ -443,7 +468,7 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
 /** The project's own files that are in the output and look for a `window`. */
-async function variableProblems(root: string, inputs: readonly string[], { sizes }: Output, location: EnvLocation | null): Promise<Diagnostic[]> {
+async function variableProblems(root: string, inputs: readonly string[], { sizes }: Output, location: SetValue<string> | null): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !isOwn(input) && /\.[cm]?[jt]sx?$/.test(input));
   return envProblems(root, files.map((file) => ({ file, isOwn: !inDependency(file) })), location);
 }
@@ -839,19 +864,22 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   });
   const fail = (...diagnostics: Diagnostic[]): BundleResult => ({ ...report(diagnostics), ok: false });
 
-  if (!statSync(options.entry, { throwIfNoEntry: false })?.isFile()) {
+  if (options.entry !== undefined && !statSync(options.entry, { throwIfNoEntry: false })?.isFile()) {
     return fail(problem("badOption", options.entry, "this entry file does not exist", "Pass the file that calls registerRoot(), such as src/index.ts."));
   }
-  const entry = realPath(options.entry);
-  const root = options.root === undefined ? nearestPackageFolder(dirname(entry)) : existsSync(options.root) ? realPath(options.root) : null;
+  const from = options.entry === undefined ? realPath(".") : dirname(realPath(options.entry));
+  const root = options.root === undefined ? nearestPackageFolder(from) : existsSync(options.root) ? realPath(options.root) : null;
   if (root === null) {
     return fail(problem("badOption", options.root ?? "project root", "the project root was not found", "Add a package.json to the project, or pass an existing folder as the root."));
   }
+  const config = await readConfig(root);
+  const chosen = options.entry ?? usualEntry(root, config);
+  if (typeof chosen !== "string") return fail(chosen);
+  const entry = realPath(chosen);
   const entryPath = toPosix(relative(root, entry));
   if (entryPath.startsWith("../") || isAbsolute(entryPath)) {
-    return fail(problem("badOption", options.entry, "this entry file is outside the project root", "Pass a root that contains the entry file."));
+    return fail(problem("badOption", options.entry ?? "setEntryPoint", "this entry file is outside the project root", "Pass a root that contains the entry file.", options.entry === undefined ? (config.entryPoint?.at ?? null) : null));
   }
-  const config = await readConfig(root);
   // Recorded with Remotion 4.0.550: a relative path starts at the project's folder, wherever the config is.
   const publicPath = resolve(root, config.publicFolder?.path ?? "public");
   const publicName = toPosix(relative(root, publicPath));
@@ -906,7 +934,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? [...config.settings, ...publicFolders].map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...config.settings, ...publicFolders];
-  const settings = [...setWarnings, ...ofConfig, ...lock.problems];
+  const uncertain = [["setOutputLocation", config.output], ["setOverwriteOutput", config.overwrite]] as const;
+  const settings = [...setWarnings, ...ofConfig, ...uncertain.flatMap(([name, set]) => (set?.value === null ? [uncertainSetting(name, set.at)] : [])), ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
@@ -1092,5 +1121,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     inputs,
     assets,
     react,
+    entry: entryPath,
+    command: { output: config.output?.value ?? null, overwrite: config.overwrite?.value ?? null },
   };
 }
