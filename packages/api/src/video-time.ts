@@ -41,7 +41,7 @@ export class VideoTime {
    * While a frame waits, for example with delayRender(): the time of the frame, and how late it is for the code that it waits for. That
    * code may be a chain of timers, or look how much time has passed. But waiting takes no time of the video, so components do not see it.
    */
-  #wait: { began: number; now: number } | null = null;
+  #wait: { began: number; now: number; ticks: number } | null = null;
   #timers = new Map<number, Timer>();
   #waiting = new Map<number, (time: number) => void>();
   /** Those of the animation frame that is running. One of them can cancel a later one. */
@@ -129,12 +129,26 @@ export class VideoTime {
     return true;
   }
   #timeOf = (tick: number): number => this.#from + ((this.#to - this.#from) * tick) / this.#ticks;
-  /** For a frame that waits: runs the next timer early. It and the promise jobs after it see the clock of the wait. */
+  /**
+   * For a frame that waits: runs the next timer or animation frame early. It and the promise jobs after it see the clock of the wait. The
+   * first animation frame is the one that belongs to the frame. More come 60 times in a second of that clock.
+   */
   early(): boolean {
+    if (this.#runNext()) return true;
+    if (this.#calls > MOST_CALLS) return false;
+    const { began, now, ticks } = this.#wait ?? { began: this.now, now: this.now, ticks: this.#tick > this.#ticks ? 1 : 0 };
     const first = this.#first();
-    if (first === null || this.#calls > MOST_CALLS || first[1].due - (this.#wait?.began ?? this.now) > LONGEST_WAIT) return false;
-    this.#wait ??= { began: this.now, now: this.now };
-    return this.#fire(first);
+    // Those that nobody waited for are left out.
+    const tick = Math.max(ticks, Math.ceil(((now - began) * SCREEN) / 1000));
+    const tickAt = this.#waiting.size > 0 ? began + (tick * 1000) / SCREEN : Infinity;
+    if (Math.min(first?.[1].due ?? Infinity, tickAt) - began > LONGEST_WAIT) return false;
+    this.#wait ??= { began, now, ticks };
+    if (first !== null && first[1].due <= tickAt) return this.#fire(first);
+    this.#wait.now = Math.max(now, tickAt);
+    this.#wait.ticks = tick + 1;
+    this.#tick = this.#ticks + 1;
+    this.#animate();
+    return true;
   }
   /** Before React works, so that components see the time of the frame. */
   leaveWait(): void {
@@ -194,6 +208,7 @@ export class VideoTime {
     for (const [id, run] of this.#running) {
       this.#running.delete(id);
       this.#calls++;
+      if (this.#wait !== null) this.now = this.#wait.now;
       run(this.now);
       return true;
     }
