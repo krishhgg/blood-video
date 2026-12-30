@@ -36,6 +36,25 @@ const script = await (async () => {
         live: Says(plain, (element) => { const computed = getComputedStyle(element); const before = computed.opacity; element.style.opacity = "0.25"; const after = computed.opacity; element.style.opacity = ""; return [before, after, computed.opacity]; }),
         moves: Says((_, ref) => h("div", { ref, className: "t" }), (element) => { const first = getComputedStyle(element).opacity; element.style.opacity = "0.25"; element.style.opacity = ""; return [first, getComputedStyle(element).opacity]; }),
         withStyle: Says((_, ref) => [h("style", { key: 1 }, "div { opacity: 0.5 }"), h("div", { key: 2, ref })], (element) => getComputedStyle(element).opacity),
+        color: Says(plain, (element) => { const computed = getComputedStyle(element); return [computed.backgroundColor, window.getComputedStyle(element).getPropertyValue("background-color")]; }),
+        colorAgain: Says(plain, (element) => { const computed = getComputedStyle(element); const before = computed.backgroundColor; element.style.backgroundColor = "red"; return [before, computed.backgroundColor, computed.backgroundColor]; }),
+        colorAndSize: Says(plain, (element) => [getComputedStyle(element).backgroundColor, element.offsetWidth]),
+        colorOften: Says(plain, (element) => { for (let i = 0; i < 101; i++) { element.style.backgroundColor = "rgb(" + i + " 0 0)"; getComputedStyle(element).backgroundColor; } }),
+        colorGone: () => { const frame = useCurrentFrame(); const ref = useRef(null), last = useRef(null); useLayoutEffect(() => { if (frame === 0) last.current = ref.current; else getComputedStyle(last.current).backgroundColor; }); return frame === 0 ? h("div", { ref }) : h("p", null, "x"); },
+        /** It takes the colour of an element again whenever its class or its style changes. */
+        colorWatched: () => {
+          const frame = useCurrentFrame();
+          const ref = useRef(null);
+          const [color, setColor] = useState("nothing");
+          useEffect(() => {
+            const look = () => setColor(getComputedStyle(ref.current).backgroundColor);
+            look();
+            const observer = new MutationObserver(look);
+            observer.observe(ref.current, { attributes: true, attributeFilter: ["class", "style"] });
+            return () => observer.disconnect();
+          }, []);
+          return [h("div", { key: 1, ref, className: frame === 0 ? "a" : "b" }), h("p", { key: 2 }, color)];
+        },
         /** It is gone from the page when it is asked. */
         gone: () => { const frame = useCurrentFrame(); const ref = useRef(null), last = useRef(null); useLayoutEffect(() => { if (frame === 0) last.current = ref.current; else getComputedStyle(last.current).opacity; }); return frame === 0 ? h("div", { ref }) : h("p", null, "x"); },
       };
@@ -49,11 +68,14 @@ const script = await (async () => {
 })();
 
 const textOf = (node: ReplayedNode): string => (node.tag === "style" ? "" : (node.text ?? "") + (node.children ?? []).map(textOf).join(""));
-async function show(realm: Parameters<typeof load>[0], styles: string | null, composition: string, props: object = {}, frame = 0) {
-  const host = await load(realm, `globalThis.bloodVideo = ${JSON.stringify({ time: "video", ...(styles === null ? {} : { styles }) })};\n${script}`);
+async function show(realm: Parameters<typeof load>[0], styles: string | null, composition: string, props: object = {}, frame = 0, renderer = "") {
+  const host = await load(realm, `globalThis.bloodVideo = ${JSON.stringify({ time: "video", ...(styles === null ? {} : { styles }) })};\n${renderer}${script}`);
   const result = await ask(host, { kind: "frame", composition, props: JSON.stringify(props), frame });
   const errors = result.diagnostics.filter(({ severity }) => severity === "error");
-  return { text: result.status === "frame" ? new Replayer().apply(result.bytes).tree().map(textOf).join("") : null, said: errors.map(({ code, feature }) => `${code} ${feature}`), why: errors.map(({ message }) => message).join() };
+  const replayer = new Replayer();
+  // What a question had does not come again in the message of the frame.
+  if (renderer !== "") for (const changes of JSON.parse(realm.run("JSON.stringify(messages)")) as number[][]) replayer.apply(Uint8Array.from(changes));
+  return { text: result.status === "frame" ? replayer.apply(result.bytes).tree().map(textOf).join("") : null, said: errors.map(({ code, feature }) => `${code} ${feature}`), why: errors.map(({ message }) => message).join() };
 }
 const expected = (one: Case, name: "transform" | "opacity") =>
   one.unsure?.includes(name) ? { text: '"Refusal"', said: [`BV3007 getComputedStyle().${name}`] } : { text: JSON.stringify([one[name], one[name]]), said: [] };
@@ -100,6 +122,62 @@ test("a <style> in the project, or a host that says nothing of its sheets, is an
   const silent = await show(bareRealm(), null, "opacity");
   assert.deepEqual(silent.said, ["BV3007 getComputedStyle().opacity"]);
   assert.match(silent.why, /which style sheets it has/);
+});
+
+/** A renderer that answers with the number of the question. The real answers come from pkg/scene. */
+const RENDERER = `
+  globalThis.questions = [];
+  globalThis.messages = [];
+  const keep = (changes, ...rest) => { if (changes !== null) messages.push([...changes]); questions.push([changes !== null, ...rest]); };
+  globalThis.answer = () => "color " + questions.length;
+  globalThis.bloodVideo.computed = (changes, node, fonts, name) => { keep(changes, node, name); return answer(); };
+  globalThis.bloodVideo.sizes = (changes) => { keep(changes, "size"); return Array(19).fill(7); };
+`;
+async function askColor(scene: string, more = "", realm = bareRealm(), frame = 0) {
+  const result = await show(realm, "", scene, {}, frame, RENDERER + more);
+  return { ...result, questions: JSON.parse(realm.run("JSON.stringify(questions)")) as [boolean, number | "size", string?][] };
+}
+test("the renderer says the background colour, in V8 and in QuickJS", async (t) => {
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const realm of [bareRealm(), quickjs]) {
+    const { text, said, questions } = await askColor("color", "", realm);
+    assert.deepEqual({ text, said }, { text: '["color 1","color 1"]', said: [] });
+    assert.equal(questions.length, 1, "one answer holds for both while nothing changes");
+    assert.deepEqual([questions[0]![0], questions[0]![2]], [true, "background-color"]);
+  }
+});
+test("after a change it is asked again, with the change", async () => {
+  const { text, questions } = await askColor("colorAgain");
+  assert.equal(text, '["color 1","color 2","color 2"]');
+  assert.deepEqual(questions.map(([changes]) => changes), [true, true]);
+});
+test("a colour and a size of the same page need the changes only once", async () => {
+  const { text, questions } = await askColor("colorAndSize");
+  assert.equal(text, '["color 1",7]');
+  assert.deepEqual(questions.map(([changes, node]) => [changes, node === "size"]), [[true, false], [false, true]]);
+});
+test("a MutationObserver can take the new colour", async () => {
+  assert.equal((await askColor("colorWatched")).text, "color 1");
+  const later = await askColor("colorWatched", "", bareRealm(), 1);
+  assert.deepEqual([later.text, later.said, later.questions.length], ["color 2", [], 2]);
+});
+test("a colour that the renderer does not know is an error with its reason", async () => {
+  const unknown = await askColor("color", 'answer = () => { throw new Error("it is between two others") };');
+  assert.deepEqual(unknown.said, ["BV3007 getComputedStyle().backgroundColor"]);
+  assert.match(unknown.why, /it is between two others/);
+  for (const answer of ['""', "undefined", "7"]) {
+    const { said, why } = await askColor("color", `answer = () => ${answer};`);
+    assert.deepEqual(said, ["BV3007 getComputedStyle().backgroundColor"]);
+    assert.match(why, /not answer in the expected form/);
+  }
+  assert.deepEqual((await askColor("colorGone", "", bareRealm(), 1)).said, ["BV3007 getComputedStyle().backgroundColor"]);
+  const often = await askColor("colorOften");
+  assert.deepEqual(often.said, ["BV3007 getComputedStyle().backgroundColor"]);
+  assert.match(often.why, /asks for a computed style, more than 100 times/);
+  const without = await show(bareRealm(), "", "color");
+  assert.deepEqual(without.said, ["BV3007 getComputedStyle().backgroundColor"]);
+  assert.match(without.why, /does not say which style an element has/);
 });
 
 test("transitions and other sheets", () => {

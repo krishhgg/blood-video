@@ -1,6 +1,6 @@
 // The sizes of elements, for a host that has the layout. Only it knows how large an element is, so the script stops until it has answered.
 // pkg/js/README.md describes the call. Without it, or if frames can come in any order, a size behind a ref stays an error.
-import { sizes, visiblePart } from "./host.ts";
+import { computed, sizes, visiblePart } from "./host.ts";
 import { type Diagnostic, note, refuse } from "./problem.ts";
 import type { FontRequest } from "./environment.ts";
 import type { HostElement, HostNode } from "./tree.ts";
@@ -50,7 +50,7 @@ export const inPage = (): readonly HostNode[] => source()?.children ?? [];
 export const MOST_LAYOUTS = 100;
 let layouts = { frame: -1, count: 0 };
 /** The answers for one state of the page. */
-let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size>; parts: Map<HostElement, Box | null> } | null = null;
+let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size>; parts: Map<HostElement, Box | null>; colors: Map<HostElement, string> } | null = null;
 /** Another object for each layout that anybody has asked for. */
 export const lastLayout = (): object | null => known;
 /** The version that the host has. */
@@ -65,51 +65,67 @@ function shownIn(nodes: readonly HostNode[], found = new Set<HostNode>()): Set<H
 }
 
 const FIX = "Calculate the size from useVideoConfig(), or give the element a fixed one.";
-type Ask = (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
+/** `R` is the form in which the host answers. */
+type Ask<R> = (changes: Uint8Array | null, node: number, fonts: string) => R;
+/** What a report about a question says. */
+interface Words {
+  code: "elementSize" | "browserGlobal";
+  feature: string;
+  /** Such as "a size". */
+  what: string;
+  fix: string;
+}
 /**
- * The answer from before if nothing has changed since then. `part` is what the project has asked for. If `isAsked` is false, an observer
+ * The answer from before if nothing has changed since then. If `isAsked` is false, an observer
  * looks by itself. Such a layout does not count, because the rounds of the observers have a limit of their own.
  */
-function askFor<T>(node: HostElement, part: string, ask: Ask | null, without: string, answersOf: (now: NonNullable<typeof known>) => Map<HostElement, T>, elsewhere: T, read: (numbers: readonly number[]) => T | undefined, isAsked = true): T {
-  const stop = (why: string, fix = FIX) => refuse("elementSize", `${node.tag} ref: ${part}`, why, fix, node.source);
+function askFor<T, R>(node: HostElement, { code, feature, what, fix: usual }: Words, ask: Ask<R> | null, without: string, answersOf: (now: NonNullable<typeof known>) => Map<HostElement, T>, elsewhere: () => T, read: (given: R) => T | undefined, isAsked = true): T {
+  const stop = (why: string, fix = usual) => refuse(code, feature, why, fix, node.source);
   if (ask === null) return stop(`whoever renders this video does not say ${without}`);
   const now = source();
-  if (now === null) return stop("there is a size only while a frame of a composition is made");
+  if (now === null) return stop(`there is ${what} only while a frame of a composition is made`);
   if (now.isChanging) return stop("it is asked for while React changes the elements, so some are new and some are old", "Ask in an effect, and not in the function that cleans it up.");
   const fonts = JSON.stringify(now.fonts);
-  if (known === null || known.version !== now.version || known.fonts !== fonts) known = { version: now.version, fonts, shown: shownIn(now.children), answers: new Map(), parts: new Map() };
-  if (!known.shown.has(node)) return elsewhere;
+  if (known === null || known.version !== now.version || known.fonts !== fonts) known = { version: now.version, fonts, shown: shownIn(now.children), answers: new Map(), parts: new Map(), colors: new Map() };
+  if (!known.shown.has(node)) return elsewhere();
   const answers = answersOf(known);
   if (answers.has(node)) return answers.get(node) as T;
 
-  if (isAsked && known.answers.size === 0 && known.parts.size === 0) {
+  if (isAsked && known.answers.size === 0 && known.parts.size === 0 && known.colors.size === 0) {
     if (layouts.frame !== now.frame) layouts = { frame: now.frame, count: 0 };
-    if (++layouts.count > MOST_LAYOUTS) return stop(`the project changes something and then asks for a size, more than ${MOST_LAYOUTS} times in this frame`, "Read all sizes first, and then change the elements.");
+    if (++layouts.count > MOST_LAYOUTS) return stop(`the project changes something and then asks for ${what}, more than ${MOST_LAYOUTS} times in this frame`, "Read everything first, and then change the elements.");
   }
   let changes: Uint8Array | null = null;
   if (told !== now.version) {
     const { bytes, problems } = now.changes();
-    // They may be gone in the picture, but this size would be wrong because of them.
+    // They may be gone in the picture, but this answer would be wrong because of them.
     for (const found of problems) if (found.severity === "error") note(found);
     if (bytes === null) return stop("the changes in this frame do not fit in one message", "Use fewer elements.");
     changes = bytes;
     told = now.version;
   }
-  let numbers: readonly number[];
+  let given: R;
   try {
-    numbers = ask(changes, node.id, fonts);
+    given = ask(changes, node.id, fonts);
   } catch (error) {
     return stop(`the layout cannot say it: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const answer = read(numbers);
-  if (answer === undefined) return stop(`the layout answered with ${numbers.length} numbers and not as expected`, "Use the same version of all parts of Blood Video.");
+  const answer = read(given);
+  if (answer === undefined) return stop("the layout did not answer in the expected form", "Use the same version of all parts of Blood Video.");
   answers.set(node, answer);
   return answer;
 }
-export const sizeOf = (node: HostElement, part: string, isAsked = true): Size => askFor(node, part, sizes, "how large an element is", ({ answers }) => answers, NOTHING, (numbers) => sizeFrom(numbers) ?? undefined, isAsked);
+const sizeWords = (node: HostElement, part: string): Words => ({ code: "elementSize", feature: `${node.tag} ref: ${part}`, what: "a size", fix: FIX });
+export const sizeOf = (node: HostElement, part: string, isAsked = true): Size => askFor(node, sizeWords(node, part), sizes, "how large an element is", ({ answers }) => answers, () => NOTHING, (numbers) => sizeFrom(numbers) ?? undefined, isAsked);
 /** For an observer: what is left of its border box after everything around it has cut off its part. Null if nothing is, also of an element that is not in the page. */
 export const visiblePartOf = (node: HostElement, part: string): Box | null =>
-  askFor<Box | null>(node, part, visiblePart, "which part of an element is in view", ({ parts }) => parts, null, (all) => (all.length !== 4 ? undefined : all[2]! < 0 || all[3]! < 0 ? null : [all[0]!, all[1]!, all[2]!, all[3]!]), false);
+  askFor<Box | null, readonly number[]>(node, sizeWords(node, part), visiblePart, "which part of an element is in view", ({ parts }) => parts, () => null, (all) => (all.length !== 4 ? undefined : all[2]! < 0 || all[3]! < 0 ? null : [all[0]!, all[1]!, all[2]!, all[3]!]), false);
+/** What a browser says about the background colour of an element, with everything that a style sheet, a variable or an animation does to it. */
+export function backgroundColorOf(node: HostElement, feature: string, fix: string): string {
+  const elsewhere = () => refuse("browserGlobal", feature, "the element is not in the page", fix, node.source);
+  const ask = computed && ((changes: Uint8Array | null, id: number, fonts: string) => computed!(changes, id, fonts, "background-color"));
+  return askFor<string, unknown>(node, { code: "browserGlobal", feature, what: "a computed style", fix }, ask, "which style an element has", ({ colors }) => colors, elsewhere, (text) => (typeof text === "string" && text !== "" ? text : undefined));
+}
 /** In the order of the fields of Size. */
 function sizeFrom(all: readonly number[]): Size | null {
   if (all.length !== COUNT) return null;
