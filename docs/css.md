@@ -254,6 +254,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | One copy with a size between whole pixels, in an element that a transform scales or turns | Use a size in whole pixels. |
 | A gradient that repeats over a `background-color`, in a box with round corners and a border | Remove the colour or the border, or put the gradient on an element inside. |
 | A picture as a background, `url(…)`, without `background-size: cover`, with `space` or `round`, with a `background-position` that leaves a part of the element free, such as `3px 0`, under a translucent border, in a turned, skewed or mirrored element, or in one whose width or height inside of the border is not a whole number of pixels. Chromium shows a line of the opposite edge of the picture there. | Use `cover` and a whole size, or an `<img>` with `object-fit`. |
+| A picture as a background in an element with round corners, or in one that cuts it off with round corners or a `clip-path`. See [pictures.md](pictures.md#a-picture-as-a-background). | Remove the round corners, or give them to the picture itself, as a PNG that is transparent there. |
 | A background with `background-clip: text` | Remove it, and give the text a `color`. |
 | Several gradients on an element with round corners, and a picture together with another image in one background | Put one of them on an element inside. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |

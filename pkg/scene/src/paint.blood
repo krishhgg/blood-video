@@ -26,7 +26,7 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found, .. } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), shaped: shaped_boxes(boxes), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, .. } = move p
@@ -52,6 +52,8 @@ priv struct Painter {
     placed: Vec<Placed>
     lines: Vec<Lines>
     sites: Vec<Site>
+    /// Whether each box, or one around it, has a `clip-path`.
+    shaped: Vec<bool>
     page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
@@ -125,6 +127,18 @@ priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transfor
 
 /// Whether a box and all that is in it are painted as one group.
 priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || s.is_lifted }
+
+priv fn shaped_boxes(boxes: Vec<LayoutBox>) -> Vec<bool> {
+    let out = [!b.style.clip.is_empty() for b in boxes]
+    let next: Vec<u64> = [0]
+    while (try next.pop()).ok() is .Some(at) {
+        for child in boxes[at].children {
+            if out[at] { out[child] = true }
+            next.push(child)
+        }
+    }
+    out
+}
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -520,7 +534,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
         if shows_corners { p.commands.push(.PopClip) }
     }
     if is_group { p.commands.push(.PopLayer) }
-    for l in layers { if l.image is .Picture(url) { p.picture(images, at, filled, url, l.lie, layers.len() == 1) } }
+    for l in layers { if l.image is .Picture(url) { p.picture(images, at, url, l.lie) } }
     if has_border { p.border(at, shape, is_cut && is_round) }
     if is_cut { p.commands.push(.PopClip) }
 }
@@ -600,7 +614,7 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
 
 /// A picture as a background. Only `cover` is drawn, which leaves no gap. The rules are recorded, see docs/drawing.md:
 /// size and place count from the padding box, and are cut to 1/64 px. An `<img>` goes to whole pixels instead.
-fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, filled: bvideo.contract.RoundedRect, url: str, lie: Lie, is_only: bool) {
+fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, url: str, lie: Lie) {
     let s = p.boxes[at].style
     let b = s.border
     let (_, _, raw_w, raw_h) = p.padding_units(at)
@@ -615,6 +629,8 @@ fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, filled: bvi
             p.refuse(at, "background-image", "a picture under a translucent border is not supported", "Make the border opaque, or put the picture on an element inside.")
         } else if raw_w % PX != 0 || raw_h % PX != 0 {
             p.refuse(at, "background-image", "a picture as a background is only supported if the element has a whole number of pixels as its width and height", "Give the element such a size, or use an <img> with `object-fit: cover`.")
+        } else if p.is_picture_cut(at) {
+            p.refuse(at, "border-radius", "a picture as a background is not supported in an element with round corners, or in one that cuts it off with round corners or a `clip-path`", "Remove the round corners, or give them to the picture itself, as a PNG that is transparent there.")
         } else if !stays_upright(p.map()) {
             p.refuse(at, "background-image", "a picture as a background is not supported in an element that is turned, skewed or mirrored", "Remove the turn, or use an <img> with `object-fit: cover`.")
         }
@@ -637,24 +653,24 @@ fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, filled: bvi
         if p.is_box_on_page(at) { p.refuse(at, "background-position", "a picture as a background that does not cover all of its element is not supported", "Use a share from 0% to 100%, or a word such as `center`.") }
         return
     }
-    let is_cut = filled.radii != SQUARE_RADII
-    if is_cut { p.push_clip(at, "background-image", filled) }
+    // Recorded: under round corners Chromium sometimes cuts the picture out in another way, and we do not know when.
+    if p.is_picture_cut(at) { return }
     let number = p.resource(.Image, images[image].sha256)
     if !p.shown.any({ s => s.image == image }) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
-    // With nothing but this picture on a round box, Chromium draws all of it, and the box cuts it off.
-    let is_alone = is_only && s.corners != SQUARE && s.border == NO_BORDERS && s.background.a == 0.0
-    let (r, u, part) = if is_alone { (tile_w.to_f64() / 64.0, tile_h.to_f64() / 64.0, (0.0f64, 0.0f64, own_w.to_f64(), own_h.to_f64())) } else {
-        // A copy that does not repeat goes on under the border behind the box.
-        let (end_x, end_y) = (std.num.min(over.start + tile_w, room_w + (if lie.repeat_x == .Never { b.b.width.to_i64() * PX } else { 0 })), std.num.min(down_there.start + tile_h, room_h + (if lie.repeat_y == .Never { b.c.width.to_i64() * PX } else { 0 })))
-        (snap(end_x).to_f64(), snap(end_y).to_f64(), on_pixels((over.at(-over.start, own_w), down_there.at(-down_there.start, own_h), over.at(end_x - over.start, own_w), down_there.at(end_y - down_there.start, own_h))))
-    }
-    let (l, t) = if is_alone { (over.start.to_f64() / 64.0, down_there.start.to_f64() / 64.0) } else { (0.0f64, 0.0f64) }
+    // A copy that does not repeat goes on under the border behind the box.
+    let end_x = std.num.min(over.start + tile_w, room_w + (if lie.repeat_x == .Never { b.b.width.to_i64() * PX } else { 0 }))
+    let end_y = std.num.min(down_there.start + tile_h, room_h + (if lie.repeat_y == .Never { b.c.width.to_i64() * PX } else { 0 }))
+    let part = on_pixels((over.at(-over.start, own_w), down_there.at(-down_there.start, own_h), over.at(end_x - over.start, own_w), down_there.at(end_y - down_there.start, own_h)))
     p.commands.push(.DrawImage {
         image: number
         from: bvideo.contract.Rect { x: f(part.0), y: f(part.1), width: f(part.2 - part.0), height: f(part.3 - part.1) }
-        to: bvideo.contract.Rect { x: f(left + l), y: f(top + t), width: f(r), height: f(u) }
+        to: bvideo.contract.Rect { x: f(left), y: f(top), width: snap(end_x).to_f32(), height: snap(end_y).to_f32() }
     })
-    if is_cut { p.commands.push(.PopClip) }
+}
+
+/// Whether a box has round corners, or a box around it cuts it off with some, or either has a `clip-path`.
+fn Painter.is_picture_cut(p: Painter, at: u64) -> bool {
+    p.shaped[at] || p.shape(at).radii != SQUARE_RADII || p.sites[at].clips.any({ clip => p.shape(clip).radii != SQUARE_RADII })
 }
 
 /// One direction of a picture that covers its box, in 1/64 px from the start of the box. It starts there or before.
