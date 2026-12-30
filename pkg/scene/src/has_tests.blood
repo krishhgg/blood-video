@@ -9,6 +9,7 @@ priv const ITEM_CLASSES: [str; 4] = ["", "x", "icon", "x icon"]
 priv const ITEM_STATES: [str; 3] = ["", "open", "shut"]
 
 /// One of six, in one of the three cards or nowhere. The class and the state are places in the lists above.
+@derive(Copy)
 priv struct CardItem { id: u32, card: u32, class: u64, state: u64, has_inside: bool, inside: u32 }
 
 priv struct Cards { t: Tree, items: Vec<CardItem>, next: u32, has_rules: bool }
