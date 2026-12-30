@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 76 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 77 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -80,6 +80,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `boxes-in-text.html` has 30 cells with captions and marked words: padding, borders, round corners, gradients and shadows on inline elements over one to four lines, margins, `position: relative` with and without a `z-index`, and text whose baseline depends on the box around it. The same 64 of 255 hold.
 
 `inline-blocks.html` has 30 cells with `inline-block` and `inline-flex`: words that are moved, scaled and turned one by one, words that rise behind a cover, labels, boxes with several lines, every `vertical-align`, groups, clips and a changed order. The same 64 of 255 hold.
+
+`boxes-in-words.html` has 18 cells with absolute boxes in words: lines under them, markers behind them, frames, dots and small texts, with an opacity, a clip or a turn around them. The same 64 of 255 hold.
 
 `letter-case.html` has 12 cells with `text-transform`, over several lines, elements and flex items. The same 64 of 255 hold.
 

@@ -39,6 +39,9 @@ priv struct LayoutBox {
     knows_width: bool = false
     /// An image or inline block in a line that is not right in the box around the line, but in an inline element.
     is_in_element: bool = false
+    /// The nearest inline element around it in its line that has `position: relative`, as its place in the `looks`
+    /// of the paragraph. 0 if there is none. Absolute boxes refer to that element.
+    holder: u64 = 0
     source: Option<bvideo.contract.SourcePos>
     style: Style
     content: Content

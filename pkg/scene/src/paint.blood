@@ -144,6 +144,8 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
         if s.clips { within.push(at) }
         let around = if at == 0 || holds_absolutes(s) { within.clone() } else { around }
         for child in boxes[at].children {
+            // An inline element with `position: relative` has no clip of its own.
+            let around = if boxes[child].holder == 0 { around } else { within }
             let clips = if boxes[child].style.position == .Absolute { around.clone() } else { within.clone() }
             let (x, y) = (out[at].x + placed[child].x, out[at].y + placed[child].y)
             let transform = boxes[child].style.transform

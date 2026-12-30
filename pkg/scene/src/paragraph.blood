@@ -132,13 +132,11 @@ priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut 
     }
 }
 
-/// An absolute box is placed in the nearest element around it with `position: relative`.
-priv fn refuse_in_moved(p: Paragraph, look: u64, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+/// The nearest element with `position: relative` from `look` outwards, or 0.
+priv fn holder_of(p: Paragraph, look: u64) -> u64 {
     let at = look
     while at > 0 && !p.looks[at].is_moved { at = p.looks[at].parent }
-    if at > 0 {
-        found.error("BV5001", "position: absolute", "a box that is placed in an inline element with `position: relative` is not supported", source, "Make the element around it a flex item, or remove its `position: relative`.")
-    }
+    at
 }
 
 /// Reads the inline elements and text nodes of the box at `at`. If there are no more than `texts` text nodes before
@@ -332,9 +330,10 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if s.display == .None { return }
     if s.position == .Absolute {
         refuse_in_text(s, n.source, mut b.found)
-        refuse_in_moved(p, look, n.source, mut b.found)
-        place_box(n, b.boxes.len(), mut p)
+        let box = b.boxes.len()
+        place_box(n, box, mut p)
         add(t, images, faces, at, place, move s, mut b)
+        b.boxes[box].holder = holder_of(p, look)
         return
     }
     start_flow(mut p, mut b)
@@ -349,6 +348,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         place_image(box, look, mut p)
         add(t, images, faces, at, place, move s, mut b)
         b.boxes[box].is_in_element = look > 0
+        b.boxes[box].holder = holder_of(p, look)
         return
     }
     if !is_supported(n, s, p, mut b.found) { return }

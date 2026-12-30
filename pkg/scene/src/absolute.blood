@@ -3,7 +3,14 @@ namespace bvideo.scene
 
 /// A padding box that absolute boxes refer to, from the top left of the frame.
 @derive(Copy)
-priv struct Area { x: i64, y: i64, width: i64, height: i64 }
+priv struct Area {
+    x: i64
+    y: i64
+    width: i64
+    height: i64
+    /// It is an inline element that is not on one line, or perhaps not.
+    is_split: bool = false
+}
 
 /// Lays out the absolute boxes in a box whose own size is final, and shifts the relative ones.
 /// (`x`, `y`) is where the box is in the frame.
@@ -16,6 +23,7 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
     let inner = if s.position != .Static || !s.transform.is_empty() { own } else { area }
     if boxes[at].content == .Lines { shift_elements(boxes, at, mut l) }
     for child in boxes[at].children {
+        let inner = if boxes[child].holder == 0 { inner } else { area_in_line(boxes, at, boxes[child].holder, x, y, l) }
         // `left` and `top` can take back what the flow has added up, so they count by themselves.
         let shift = (0i64, 0i64)
         match boxes[child].style.position {
@@ -29,6 +37,31 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         l.placed[child].y += shift.1
         finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
+}
+
+/// The padding box of an inline element that is on one line, from CSS 2.2 section 10.1. (`x`, `y`) is where the box
+/// with the lines is in the frame.
+priv fn area_in_line(boxes: Vec<LayoutBox>, at: u64, look: u64, x: i64, y: i64, l: Layout) -> Area {
+    let own = l.lines[at].fragments.filter { f => f.look == look }
+    if own.len() != 1 || starts_blank(boxes[at].paragraph, look) { return Area { x, y, width: 0, height: 0, is_split: true } }
+    let (f, border) = (own[0], borders(boxes[at].paragraph.looks[look].style))
+    // Without a line the element has no size, but its border still moves the area.
+    Area { x: x + f.x + border.left, y: y + f.y + border.top, width: std.num.max(f.width - border.across(), 0), height: std.num.max(f.height - border.down(), 0) }
+}
+
+/// Whether an element among text starts with a space without effect. For Chromium, that can still be on the line before.
+priv fn starts_blank(p: Paragraph, look: u64) -> bool {
+    let from: Option<u64> = .None
+    for part in p.parts {
+        match part {
+            .Open { look: k, at, .. } if k == look => from = .Some(at),
+            .Blank { at } if from == .Some(at) => return at > 0,
+            .Text { from: at, .. } | .Image { from: at, .. } if from.is_some() => return false,
+            .Close { look: k, .. } if k == look => return false,
+            _ => {},
+        }
+    }
+    false
 }
 
 /// How far `position: relative` moves something in the box `p`, whose content has this height if it is known.
@@ -95,6 +128,10 @@ priv fn solve(room: i64, before: Option<i64>, after: Option<i64>, size: i64, mar
 
 priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
     let s = boxes[at].style
+    if area.is_split {
+        l.found.error("BV5001", "position: absolute", "a box that is placed in an inline element with `position: relative` is supported only if that element is on one line and does not start with a space", boxes[at].source, "Set `display: inline-block` or `white-space: nowrap` on the element around it.")
+        return
+    }
     let border = borders(s)
     let padding = paddings(s, area.width)
     let margin = margins(s, area.width)

@@ -112,9 +112,9 @@ priv struct Frame { inner: Edges = Edges {}, margin: Edges = Edges {} }
 fn Images.frame(m: Images, look: u64) -> Frame { if m.frames.is_empty() { Frame {} } else { m.frames[look] } }
 
 /// The size with margins, and the margins at the left and the top. `raise` is the distance that
-/// `vertical-align` has, if it has one. `below` is how far an inline block reaches down from its own baseline.
+/// `vertical-align` has, if it has one, less what an inline block has below its own baseline.
 @derive(Copy)
-priv struct ImageSize { width: i64, height: i64 = 0, left: i64 = 0, top: i64 = 0, align: Alignment = .Baseline, raise: i64 = 0, below: i64 = 0 }
+priv struct ImageSize { width: i64, height: i64 = 0, left: i64 = 0, top: i64 = 0, align: Alignment = .Baseline, raise: i64 = 0 }
 
 /// How far an image reaches up from the baseline, or none if it depends on the rest of the line. `k` is the
 /// element around it. Measured at 1,560 sizes and fonts, some of them in `testdata/inline.txt`.
@@ -122,10 +122,9 @@ fn ImageSize.up(m: ImageSize, k: Look) -> Option<i64> {
     // To the nearest unit, unlike most lengths.
     let size = units(rounded(k.style.text.size))
     .Some(match m.align {
-        .Baseline => m.height - m.below,
-        .Raised(_) => m.height - m.below + m.raise,
-        .Super => m.height - m.below + size / 3 + PX,
-        .Sub => m.height - m.below - size / 5 - PX,
+        .Baseline | .Raised(_) => m.height + m.raise,
+        .Super => m.height + m.raise + size / 3 + PX,
+        .Sub => m.height + m.raise - size / 5 - PX,
         .Middle => (k.middle ?? 0) - (-m.height).div_floor(2),
         .TextTop => k.ascent,
         .TextBottom => m.height - k.descent,
@@ -216,7 +215,8 @@ priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Insi
         let margin = margins(s, inside.width)
         let width = if boxes[box].content is .Image { .. } { Option<i64>.None } else { Option.Some(width_in_line(boxes, faces, at, box, inside, mut l)?) }
         let done = flow(boxes, faces, box, Space { width, base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
-        out.sizes.push(ImageSize { width: done.width + margin.across(), height: done.height + margin.down(), left: margin.left, top: margin.top, below: if done.last is .Some(b) { done.height - b + margin.bottom } else { 0 }, align: s.vertical_align, raise: raise_of(s) })
+        let below = if done.last is .Some(b) { done.height - b + margin.bottom } else { 0 }
+        out.sizes.push(ImageSize { width: done.width + margin.across(), height: done.height + margin.down(), left: margin.left, top: margin.top, align: s.vertical_align, raise: raise_of(s) - below })
     }
     out.add_up(boxes[at].paragraph)
     out
