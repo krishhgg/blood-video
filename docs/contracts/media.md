@@ -162,7 +162,7 @@ The index can therefore come before the media, and tracks can be put in time ord
 
 The cost is one more copy of the media at the end, and disk space for the media twice while that runs.
 
-A muxer takes any number of tracks. Add them all, then write packets. `PacketRules` checks these rules:
+A muxer takes any number of tracks. A track can be added until `finish`, also after packets of other tracks, because the index is written last. The file is the same as if the track had been there from the start. A track that never gets a packet is an error. `PacketRules` checks these rules:
 
 - The first packet of a track is a key packet.
 - In one track, `dts` always increases.

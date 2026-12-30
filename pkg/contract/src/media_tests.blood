@@ -201,7 +201,7 @@ test "after an error, or after the end, the packet rules refuse everything" {
         rules.check(0, packet(0, 0, true))?
         match how {
             0 => { assert (try rules.check(0, packet(0, 0, true))).is_err() },
-            1 => { assert (try rules.add_track(video())).is_err() },
+            1 => { assert (try rules.add_track(Track { timescale: 0, ..video() })).is_err() },
             2 => rules.stop(),
             _ => rules.finish()?,
         }
@@ -226,8 +226,11 @@ test "packets of two tracks keep their own order, with reordered pictures" {
     assert packet_error(mut rules, 0, packet(3, 1, false)) == why("decode times do not increase")
     assert packet_error(mut rules, 0, packet(1, 2, false)) == why("packet is decoded after it is shown")
     assert packet_error(mut rules, 2, packet(0, 0, true)) == why("no such track")
-    let late = try rules.add_track(video())
-    assert (move late).err() == why("track added after the first packet")
+    // A track that comes late has its own order and starts with a key packet like the others.
+    assert rules.add_track(sound())? == 2
+    assert packet_error(mut rules, 2, packet(0, -5, false)) == why("first packet of a track is not a key packet")
+    assert packet_error(mut rules, 2, packet(-1024, -1024, true)) == .None
+    assert packet_error(mut rules, 0, packet(3, 1, false)) == why("decode times do not increase")
 }
 
 test "each packet rule has a packet that breaks only it" {

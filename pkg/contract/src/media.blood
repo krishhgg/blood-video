@@ -126,7 +126,8 @@ pub enum Piece {
 /// in a file of their own, and puts the finished file together at the end. After an error from
 /// `write` or `finish`, every later call fails.
 pub trait Muxer {
-    /// Returns the track's number: 0, 1, 2 and so on. Add every track before the first packet.
+    /// Returns the track's number: 0, 1, 2 and so on. A track can be added until `finish`,
+    /// also after packets of other tracks.
     fn add_track(mut m: Self, move track: Track) -> u32 fails { MediaError }
     /// Packets of one track arrive in decode order. Tracks may interleave in any way. This appends to
     /// `media`. The caller adds those bytes to the end of the media file, then clears `media`.
@@ -304,9 +305,6 @@ pub fn PacketRules.add_track(mut r: PacketRules, track: Track) -> u32 fails { Me
     if r.stopped { fail bad("the muxer has failed or finished") }
     errdefer { r.stopped = true }
     track.check()?
-    for last in r.last_dts {
-        if last.is_some() { fail bad("track added after the first packet") }
-    }
     r.last_dts.push(.None)
     r.ahead.push([])
     (r.last_dts.len() - 1).to_u32()
