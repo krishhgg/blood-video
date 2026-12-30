@@ -57,6 +57,7 @@ try {
       noColor: (_, c) => { c.fillStyle = "nonsense"; },
       gradient: (_, c) => { c.fillStyle = {}; },
       part: (_, c) => { c.fillRect(0, 0, 8, 6); c.clearRect(0, 0, 4, 6); },
+      tooFar: (_, c) => { c.scale(1e200, 1); c.fillRect(1e200, 0, 1, 1); },
       half: (_, c) => c.arc(0, 0, 1, 0, Math.PI),
       backwards: (_, c) => c.arc(0, 0, 1, 0, 2 * Math.PI, true),
       below: (_, c) => c.arc(0, 0, -1, 0, 7),
@@ -170,7 +171,7 @@ test("everything else is an error with its name", async () => {
   const wanted = {
     webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "fillText", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle",
     list: "the list of what is in its context", image: "drawImage", color: 'fillStyle = "oklch(0.5 0.1 20)"', noColor: 'fillStyle = "nonsense"', gradient: "fillStyle", part: "clearRect()",
-    half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
+    tooFar: "fill", half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
     pixel: "getImageData()", many: "fill", url: "BV3006 canvas ref: toDataURL",
   };
   for (const [code, feature] of Object.entries(wanted)) assert.equal(await said(code), feature, code);

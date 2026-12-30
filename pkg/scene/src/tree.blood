@@ -28,6 +28,8 @@ pub struct Node {
     /// Inline declarations, in the order that CSS applies them.
     pub style: Vec<Named>
     pub attributes: Vec<Named>
+    /// What is on a `canvas`. None if nobody has asked for a way to draw on it.
+    pub drawing: Option<bvideo.contract.Drawing>
     pub source: Option<bvideo.contract.SourcePos>
     priv parent: u64
     priv first: u64
@@ -105,7 +107,7 @@ pub fn Tree.new() -> Tree {
 
 priv fn new_node(id: u32, kind: Kind, text: str, source: Option<bvideo.contract.SourcePos>) -> Node {
     Node {
-        id, kind, text: text.clone(), class: "", style: [], attributes: [], source: source.clone()
+        id, kind, text: text.clone(), class: "", style: [], attributes: [], drawing: .None, source: source.clone()
         parent: NONE, first: NONE, last: NONE, before: NONE, after: NONE
     }
 }
@@ -218,6 +220,11 @@ priv fn apply_op(mut t: Tree, op: bvideo.contract.Op) -> () fails { Problem } {
         .SetSource { id, source } => {
             let at = place_of_kind(t, id, .Element)?
             t.nodes[at].source = source.clone()
+        },
+        .SetDrawing { id, drawing } => {
+            let at = place_of_kind(t, id, .Element)?
+            if t.nodes[at].text != "canvas" { fail Problem.WrongKind }
+            t.nodes[at].drawing = .Some(drawing.clone())
         },
         .SetStyle { id, name, value } => {
             let at = place_of_kind(t, id, .Element)?
