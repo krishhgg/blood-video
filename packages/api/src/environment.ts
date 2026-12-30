@@ -5,6 +5,7 @@ import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
+import { callLoadListener, type Place } from "./load-events.ts";
 import { missingFunction } from "./missing-function.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
@@ -242,16 +243,22 @@ export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagn
 export function fireLoadTimer(isWaiting: boolean): boolean {
   if (evaluating) return false;
   keepNoted();
+  if (videoTime !== null && whileLoading("listener", sendLoadEvent)) return true;
   if (videoTime !== null && !isWaiting) return false;
   // As in a frame, fonts take no time. So a timer that is a time limit for a font does not fire before it.
   if (pendingFonts().length > 0) return false;
+  return whileLoading("timer", () => (videoTime === null ? fireNextTimer() : videoTime.early()));
+}
+const sendLoadEvent = (): boolean =>
+  callLoadListener((type: string, place: Place) => only(`the "${type}" event`, { type, target: globals["document"], currentTarget: globals[place] }, "this part of the event is not supported", LISTENER_FIX) as { currentTarget: unknown });
+function whileLoading(what: string, run: () => boolean): boolean {
   try {
-    return videoTime === null ? fireNextTimer() : videoTime.early();
+    return run();
   } catch (error) {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
     // What has thrown a refusal has recorded why.
-    keep(noted.length > 0 || refusalOf(error) !== null ? noted : [missingBrowserPart(error) ?? problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
+    keep(noted.length > 0 || refusalOf(error) !== null ? noted : [missingBrowserPart(error) ?? problem("componentFailed", `a ${what} of the project`, `it threw an error while the project loaded: ${errorText(error)}`, "")]);
     return true;
   }
 }
@@ -259,7 +266,11 @@ export function beginEvaluating(): void {
   if (evaluating) return;
   keepNoted();
   if (videoTime === null) keep(dropTimers());
-  else videoTime.endWait();
+  else {
+    while (whileLoading("listener", sendLoadEvent)); // If the host has not asked for timers.
+    keepNoted();
+    videoTime.endWait();
+  }
   takePackageLines(); // If the host has not run the promise jobs yet.
   reportCaughtNames(loadProblems);
   evaluating = true;
@@ -305,8 +316,10 @@ export function handOverToProject(): void {
           }
         });
       },
-      // https://html.spec.whatwg.org/multipage/webappapis.html#dom-reporterror: like an error that nobody has caught.
-      reportError: (error: unknown) => planJob(() => { throw error; }),
+      // https://html.spec.whatwg.org/multipage/webappapis.html#dom-reporterror: like an error that nobody has caught. React calls it too.
+      reportError(error: unknown): void {
+        if (refusalOf(error) === null) note(problem("componentFailed", "reportError()", `it was called with an error: ${errorText(error)}`, ""));
+      },
       performance: { now: () => clock("performance.now()"), timeOrigin: START },
     });
     return;
@@ -714,7 +727,7 @@ const LOOKS = {
 /** If there is a window, code goes on to look whether `document.createElement` is there. */
 const missingMethods = (): object =>
   timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
-const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document");
+const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
 const html = only("document.documentElement", { className: "", classList, lang: "en", ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);

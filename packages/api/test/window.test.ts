@@ -1,10 +1,11 @@
-// The window that there is if the time follows the video. What Chrome answers is in fixtures/window/questions.mjs, and recorded there.
+// The window that there is if the time follows the video. What Chrome answers is in fixtures/window/questions.ts, and recorded there.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
+import { HEARD, LOADING } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -25,6 +26,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
   replacesMethod: ["(window.matchMedia = () => 'own', [matchMedia(), window.matchMedia()])", ["own", "own"]],
+  bareLook: ["[typeof localStorage, globalThis === window]", ["undefined", false]],
   brings: ["(window.IntersectionObserver = class {}, typeof new IntersectionObserver())", "object"],
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
 };
@@ -64,11 +66,21 @@ const script = await (async () => {
       import { Composition, registerRoot, useCurrentFrame } from "remotion";
       import { loaded, same } from "asks-window";
       const early = typeof window;
+      const heard = [];
+      const placeOf = (one) => (one === window ? "window" : one === document ? "document" : "other");
+      const hear = (event) => heard.push([event.type, placeOf(event.target), placeOf(event.currentTarget)].join(" "));
+      const [w, d] = early === "object" ? [window, document] : [];
+      if (early === "object") for (const type of ${JSON.stringify(LOADING)}) for (const target of [w, d]) if (target === w || type === "DOMContentLoaded") target.addEventListener(type, hear);
+      const gone = () => heard.push("gone");
+      if (early === "object") w.addEventListener("load", gone);
+      if (early === "object") w.removeEventListener("load", gone);
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
+        loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
         inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
+        tells: () => { useEffect(() => reportError(new Error("mine")), []); return h("p", null, "x"); },
         hears: () => {
           const [heard, setHeard] = useState("");
           useEffect(() => { const w = window; const run = (event) => setHeard([event.type, event.target === window, w.innerWidth].join()); w.addEventListener("resize", run); return () => w.removeEventListener("resize", run); }, []);
@@ -112,9 +124,15 @@ test("what a browser has and we do not is an error with its name, also if it is 
   for (const [scene, [, feature]] of Object.entries(REFUSED)) await inBoth(async (show) => assert.deepEqual((await show(scene)).said, [`BV3007 ${feature}`], scene));
 });
 test("a package has the same window, also while it loads", () => inBoth(async (show) => assert.deepEqual(await show("inPackage"), { text: '["object","object",6]', said: [] })));
+test("listeners from the top of a module hear once that the page has loaded, before the first component", () =>
+  inBoth(async (show) => {
+    for (const frame of [0, 1]) assert.deepEqual((await show("loaded", frame)).text, JSON.stringify(HEARD), String(frame));
+  }));
 test("a listener that was added through a variable is called", () => inBoth(async (show) => assert.deepEqual(await show("hears"), { text: "resize,true,6", said: [] })));
 
 test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 fetch()"])));
+
+test("reportError() is an error of the frame", () => inBoth(async (show) => assert.deepEqual((await show("tells")).said, ["BV3001 reportError()"])));
 
 test("1, 4 and 8 workers give the same frames, also the last one alone", async () => {
   const sum = (frame: number) => (frame * (frame + 1)) / 2;

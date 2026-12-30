@@ -10,13 +10,16 @@ import { addPageListener, removePageListener } from "./page-events.ts";
 import { refuse } from "./problem.ts";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "./window-names.ts";
 
-const quiet = quietListeners((part, why) => refuse("browserGlobal", `window.${part}`, why, LISTENER_FIX), isEvaluating);
+const quiet = quietListeners((part, why) => refuse("browserGlobal", `window.${part}`, why, LISTENER_FIX), isEvaluating, false, videoTime === null ? null : "window");
 const eventOf = (type: string, target: object, more: object = {}) => only(`the "${type}" event`, { type, target, currentTarget: target, ...more }, "this part of the event is not supported", "Read the size from useVideoConfig().");
 function addEventListener(type: unknown, run: unknown, options?: unknown): void {
-  if (String(type) !== "resize") return quiet.addEventListener(type);
+  if (String(type) !== "resize") return quiet.addEventListener(type, run, options);
   addPageListener(pageWindow, "resize", run, options, true, () => eventOf("resize", pageWindow));
 }
-const removeEventListener = (type: unknown, run: unknown, options?: unknown): void => removePageListener(pageWindow, String(type), run, options);
+const removeEventListener = (type: unknown, run: unknown, options?: unknown): void => {
+  quiet.removeEventListener(type, run, options);
+  removePageListener(pageWindow, String(type), run, options);
+};
 
 const QUERY_FIX = "Compare width and height from useVideoConfig().";
 function matchMedia(text: unknown): object {
