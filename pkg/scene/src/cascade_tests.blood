@@ -171,16 +171,16 @@ test "vertical-align is reported only in a line of text" {
         "p { display: none; vertical-align: top }", ".a { vertical-align: top } p { vertical-align: inherit }", "p { display: inline; vertical-align: inherit }", "p { display: inline; vertical-align: baseline }"
         "p { display: inline; all: inherit }",
     ] { assert sheet_reports(css)? == "" }
-    let rule = "p { vertical-align: middle } (1.css:1)"
-    assert sheet_reports("p { vertical-align: middle; display: inline }")? == "BV2001 $rule"
-    assert sheet_reports(".a { vertical-align: middle } p { display: inline; vertical-align: inherit }")? == "BV2001 p { vertical-align: inherit } (1.css:1)"
-    assert sheet_reports(".a { vertical-align: middle } p { all: inherit; display: inline }")? == "BV2002 p { all: inherit } (1.css:1)"
+    // The layout reports it, where it is on a text. An image and an inline block have it.
+    assert sheet_reports("p { vertical-align: middle; display: inline }")? == ""
+    assert sheet_reports(".a { vertical-align: middle } p { display: inline; vertical-align: inherit }")? == ""
+    assert sheet_reports(".a { vertical-align: middle } p { all: inherit; display: inline }")? == ""
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }, PageNode { parent: .Some(0), tag: "br", class: .None, id: .None, style: .Some("display: block; vertical-align: top") }])?
-    // A `<br>` breaks the line whatever else it has, and in a flex box it is text.
+    // On a `<br>` it changes nothing, as recorded in `testdata/inline.txt`. In a flex box it is text, and Chromium does the same there.
     for display in [Display.Block, .Flex] {
         let found = Findings { list: [] }
         let _ = plain_style(t.nodes[2], Style { display }, true, mut found)
-        assert found.list.len() == 1
+        assert found.list.is_empty()
     }
 }
 
@@ -222,7 +222,7 @@ test "every rule that could change something is reported" {
     // The page has a `div` with `position: fixed` and `top: -999999px`.
     assert sheet_reports("div:empty { background: red; padding: 1px; margin: 0 }")? == ""
     assert sheet_reports("div:empty { background: red; padding: 1px; bottom: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { bottom: 0 } (1.css:1)"
-    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == "BV2002 #remotion-canvas > div { width: fit-content } (1.css:1)"
+    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == ""
     assert sheet_reports("body > div + div { color: red }")? == "BV2011 body > div + div { color: red } (1.css:1)"
     assert sheet_reports("body > :first-child { height: 0 }")? == ""
     // What the outer elements would take over from one with an unknown value.
@@ -408,6 +408,10 @@ test "sheets that change the page around the video give the boxes and colours of
         let (changed, refused, bad) = compare_outside("pkg/scene/testdata/outside.jsonl")?
         assert std.text.join([b.clone() for b in bad[0..std.num.min(bad.len(), 3)]], "; ") == ""
         assert "$changed $refused" == "175 78"
+        // Here many sizes are `fit-content`, `min-content` or `max-content`.
+        let (changed, refused, bad) = compare_outside("pkg/scene/testdata/outside-content.jsonl")?
+        assert std.text.join([b.clone() for b in bad[0..std.num.min(bad.len(), 3)]], "; ") == ""
+        assert "$changed $refused" == "187 149"
     }
 }
 

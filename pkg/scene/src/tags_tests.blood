@@ -367,7 +367,7 @@ test "the last declaration decides whether a line or a space of the browser coun
         ("u", "", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
         ("u", "", "text-decoration-line: revert; text-decoration: unset", ""),
         ("s", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
-        ("pre", "font-family: A; ", "white-space: normal; white-space: revert", "BV2002 white-space: pre"),
+        ("pre", "font-family: A; ", "white-space: normal; white-space: revert", ""),
         ("pre", "font-family: A; ", "white-space: revert; white-space: nowrap", ""),
         // It is not read, and reported itself.
         ("u", "", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),

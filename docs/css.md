@@ -102,7 +102,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` |
-| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images in a line of text. On a `<br>` it changes nothing. |
+| `vertical-align` | `baseline`, `middle`, `super`, `sub`, `text-top`, `text-bottom`, `top`, `bottom`, length, `%`. Only for images and inline blocks in a line of text. On a `<br>` it changes nothing. |
 
 ## Layout
 
@@ -290,7 +290,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
 - **A `button`** has its text in the middle, in black Arial of 40/3 px, on a grey background, and `border-box`. Without a width it is only as wide as its contents, also with `display: block` or `flex`, unless it is stretched as a flex item. Contents that are lower than the button are in the middle of it, except with `display: flex`. All of this is as recorded.
   - The border that a browser gives it is reported with BV2002, so a button needs a `border` of its own, such as `none`. The reset sheets of Tailwind and others have one.
-  - It starts as an `inline-block`, and that is reported in a line of text with BV5001. Give it `display: block` or `flex`, or put it in a flex box.
+  - It starts as an `inline-block`, so it can stand in a line of text. It stands there on the baseline of its last text, also with `overflow: hidden`, and without anything that has a baseline on the lower edge of its content.
   - `type` is allowed. `disabled` is reported, because it changes the look.
 - **`width` and `height` of an `img`** are sizes in px, or in `%` with that sign, by the [HTML standard](https://html.spec.whatwg.org/multipage/rendering.html#dimRendering), section 15.4.3. Every rule of the project and the `style` attribute win over them, also `height: auto` in a reset sheet. What does not start with a number does nothing. If only one is set, the picture keeps its own shape.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.

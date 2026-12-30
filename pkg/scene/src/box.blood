@@ -325,7 +325,5 @@ priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
     }
     if s.width != .Auto || !has_image { return true }
     if s.position == .Absolute { return s.inset.b != .Auto && s.inset.d != .Auto }
-    // It fits its contents, like the absolute box above. No layout showed yet that a button needs this too.
-    if s.is_button && parent.content != .Flex { return false }
     !is_column || ((s.align_self ?? p.align_items) == .Stretch && s.margin.b != .Auto && s.margin.d != .Auto)
 }

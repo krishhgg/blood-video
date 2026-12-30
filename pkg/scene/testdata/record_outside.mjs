@@ -3,7 +3,10 @@
 //
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_outside.mjs > pkg/scene/testdata/outside.jsonl
+//   node pkg/scene/testdata/record_outside.mjs 7 400 content > pkg/scene/testdata/outside-content.jsonl
 //   node pkg/scene/testdata/record_outside.mjs 7 5000 > new.jsonl
+//
+// With "content", many sizes are `fit-content`, `min-content` or `max-content`.
 //
 // The elements, their ids and styles are recorded from the output of an installed copy, version 4.0.550, on Linux x64
 // with Chromium 158: also the empty ones beside the video.
@@ -23,11 +26,12 @@ const pick = (list) => list[Math.floor(random() * list.length)];
 
 const SELECTORS = ["html", "body", "body", "#video-container", "#video-container", "#remotion-canvas", "#remotion-canvas", "#remotion-canvas > div", "body > div", "div", "*", "div:empty"];
 const length = () => pick(["0", "10px", "20px", "35px", "5%"]);
-const size = () => pick(["100px", "300px", "50%", "100%", "auto", "500px"]);
+const CONTENT = process.argv[4] === "content" ? ["fit-content", "min-content", "max-content"] : [];
+const size = () => pick([...CONTENT, ...CONTENT.slice(0, 1), "100px", "300px", "50%", "100%", "auto", "500px"]);
 const DECLARATIONS = [
   () => `position: ${pick(["relative", "relative", "absolute", "static"])}`, () => `position: ${pick(["relative", "absolute"])}`,
   () => `margin: ${pick([length(), "auto", "-15px", `${length()} ${length()}`, "0 auto"])}`, () => `margin-top: ${pick([length(), "-15px"])}`, () => `padding: ${length()}`,
-  () => `width: ${size()}`, () => `height: ${size()}`, () => `min-height: ${size()}`, () => `max-width: ${pick(["200px", "50%"])}`,
+  () => `width: ${size()}`, () => `height: ${size()}`, () => `min-height: ${size()}`, () => `max-width: ${pick(["200px", "50%", ...CONTENT])}`,
   () => `display: ${pick(["flex", "flex", "block"])}`, () => (some(0.1) ? "display: none" : "display: flex"), () => (some(0.2) ? "display: inline" : "display: block"),
   () => `flex-direction: ${pick(["column", "row", "row-reverse", "column-reverse"])}`, () => `justify-content: ${pick(["center", "flex-end", "space-between", "space-around"])}`,
   () => `align-items: ${pick(["center", "flex-end", "flex-start"])}`, () => "flex: 1", () => "gap: 10px", () => "overflow: hidden", () => "overflow: hidden",

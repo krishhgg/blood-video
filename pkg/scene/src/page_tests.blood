@@ -348,7 +348,7 @@ test "layouts with every other word are as in Chromium" {
 }
 
 test "layouts with calc() and its like are as in Chromium" {
-    provide { std.sys.Host } { assert compare("sums.txt")? == (47, 7) }
+    provide { std.sys.Host } { assert compare("sums.txt")? == (47, 5) }
 }
 
 test "boxes that justify-items and justify-self would move are refused" {
