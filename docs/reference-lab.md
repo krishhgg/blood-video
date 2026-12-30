@@ -89,6 +89,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
 
+`border-widths.html` and `border-widths-2.html` have 60 boxes each with a border of one colour, whose sides have several widths or are missing. They are scaled, moved by a part of a pixel, or turned. No pixel may differ by more than 2 steps, and by 15 in the two columns with turned ones.
+
 `pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 
 ### Images in groups with an opacity

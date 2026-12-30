@@ -255,4 +255,12 @@ A border on a rounded box is a `FillRing` between the border box and the padding
 - **Translucent border:** first the background on the whole border box, then the ring.
 - **Square corners:** the background covers the whole border box, also under an opaque border.
 
-The first rule also holds for a translucent background and for sides of different widths. Measured on 26 boxes with a background: SSIM is 0.9975 or better below an opaque border and 0.996 or better below a translucent one. Ending the background at the inner edge of the border leaves a seam (down to 0.977), and drawing it out to the outer edge leaves a fringe (down to 0.994).
+A border on a box with square corners is drawn in one of three ways, which only differ where its edges lie between two pixels:
+
+- **One side, or an opaque border without all four sides:** a `FillRect` for each side, over the full length of that side. A pixel where two of them end is then covered twice.
+- **Four sides of the same width:** a `FillRing` with the exact place of its edges.
+- **All others:** also a `FillRing`. Its corners lie on quarters of rows, as those of all outlines do. The drawing sees this from the widths.
+
+These rules come from recordings of 120 boxes in the same Chromium on Linux arm64, scaled, turned or moved by part of a pixel. `fixtures/layout/border-widths.html` and `border-widths-2.html` have 120 others, recorded on Linux x86-64 and compared for the first time after the rules were fixed. In all 96 upright ones no pixel differs by more than 2 steps of 255. The 24 turned ones differ by up to 14 steps along their edges.
+
+The first rule for round corners also holds for a translucent background and for sides of different widths. Measured on 26 boxes with a background: SSIM is 0.9975 or better below an opaque border and 0.996 or better below a translucent one. Ending the background at the inner edge of the border leaves a seam (down to 0.977), and drawing it out to the outer edge leaves a fringe (down to 0.994).
