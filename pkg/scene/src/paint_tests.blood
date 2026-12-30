@@ -193,6 +193,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
+                // The last 80 columns have what is not a ring: other corners, and a <path>.
+                if name == "svg-frames" && (different_in(pixels, wanted, page.width, 0, 560, 3) > 0 || different_in(pixels, wanted, page.width, 560, 640, 30) > 0) { wrong.push("$name: a line around a <rect> covers something else\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
                 if name == "thin-clips" && different(pixels, wanted, 20) > 0 { wrong.push("$name: something is missing, or should not be there\n") }
                 for m in misses(pixels, wanted, page) { wrong.push("$name: $m\n") }

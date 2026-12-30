@@ -306,6 +306,9 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 let dash_offset = dash_start(s.dashes, s.dash_offset)
                 if stroke.a > 0.0 && bvideo.draw.is_thin_and_stretched(width, map) {
                     if is_on_page { p.found.error("BV5010", "<$tag>", "lines of at most 1 px are not drawn yet if a transform stretches them", source, "Make the line wider, or use the same scale in both directions.") }
+                } else if stroke.a > 0.0 && width > 0.0 && frame_of_line(rect, s, map) is .Some((outer, inner)) {
+                    let has_hole = inner.rect.width > 0.0 && inner.rect.height > 0.0
+                    p.commands.push(if has_hole { .FillRing { outer, inner, color: stroke } } else { .FillRect { rect: outer.rect, color: stroke } })
                 } else if stroke.a > 0.0 && width > 0.0 {
                     if is_on_page && bvideo.draw.has_dash_end_on_curve(path, dashes, dash_offset, s.cap, map) {
                         p.found.warning("BV5013", "stroke-dasharray", "dashes on a curve can sit a little further along than in a browser", source, "Compare this frame with a browser. If you see a difference, draw the curve in one dash, or with straight lines.")
@@ -323,6 +326,20 @@ fn Painter.drawing(mut p: Painter, at: u64) {
     p.layers = before
     p.commands.push(.PopClip)
     p.commands.push(.PopTransform)
+}
+
+/// The outside and the inside of the line around a `<rect>` with sharp corners, if it is upright on the page or turned by 90 degrees.
+/// Chromium covers pixels by the exact place of such a line, as with a box, and not in quarters of rows, as with a `<path>` of the
+/// same shape. "Lines around a rectangle" in docs/drawing.md has the recordings.
+priv fn frame_of_line(rect: Option<bvideo.contract.Rect>, s: ShapeStyle, map: bvideo.contract.Transform) -> Option<(bvideo.contract.RoundedRect, bvideo.contract.RoundedRect)> {
+    let .Some(rect) = rect else { return .None }
+    let is_upright = (map.b == 0.0 && map.c == 0.0) || (map.a == 0.0 && map.d == 0.0)
+    // SVG 2, 13.5.5: a corner of 90 degrees is a miter if the limit is at least the square root of 2.
+    if !is_upright || !s.dashes.is_empty() || !(s.join is .Miter) || s.miter_limit * s.miter_limit < 2.0 { return .None }
+    let width = f(s.stroke_width)
+    let outer = bvideo.contract.RoundedRect { rect, radii: SQUARE_RADII }.outside(width / 2.0, bvideo.contract.Point { x: 0.0, y: 0.0 }) catch { bvideo.contract.TooFar { .. } => return .None }
+    let inner = outer.inside(width, width, width, width) catch { bvideo.contract.BadBorder { .. } => return .None }
+    .Some((outer, inner))
 }
 
 priv fn matrix_of(m: [f64; 6]) -> bvideo.contract.Transform { bvideo.contract.Transform { a: f(m[0]), b: f(m[1]), c: f(m[2]), d: f(m[3]), e: f(m[4]), f: f(m[5]) } }

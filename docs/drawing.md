@@ -173,6 +173,31 @@ The known miss has an SSIM of 0.9417, see [below](#known-differences). For all o
 
 **Where these rules come from.** The shape of a line, its caps, its joins and the miter limit are those of [SVG 2](https://www.w3.org/TR/SVG2/painting.html#StrokeProperties). Read from recordings: the round dot where a curve turns back, and which steps of the width are rounded to `f32`. General knowledge, source unknown, and confirmed by our recordings: that a line of at most 1 px is drawn in another way, how its width is measured there, and how a round join and cap become arcs. Our own values: the 1/4 px for the side of a curve, and the cosine of 0.9999.
 
+#### Lines around a rectangle
+
+Chromium covers pixels by the exact place of the line around an upright `<rect>`, as it does for a border, and not in quarters of rows, as for a `<path>` of the same shape. So `pkg/scene` sends such a line as a FillRing, and as a FillRect if nothing is free inside. That needs sharp corners, miter joins with a limit of at least the square root of 2, and no dashes. The `<rect>` can be scaled in any way, mirrored and turned by 90 degrees. Everything else stays a StrokePath.
+
+720 random shapes on Linux x86-64, 60 of each kind, as the largest difference in each. The expectation was written down before they were recorded.
+
+| Kind | As a StrokePath: median, largest | As sent: median, largest | Lowest SSIM as sent |
+| --- | --- | --- | --- |
+| `<rect>` at a fraction of a pixel | 28, 32 | 1, 2 | 1.0000 |
+| Scaled the same in both directions | 25, 32 | 1, 2 | 0.9999 |
+| Stretched by 1.02 to 1.5 | 27, 32 | 1, 13 | 1.0000 |
+| Stretched by 1.5 to 20 | 40, 224 | 21, 222 | 0.9864 |
+| Line that is wider than the `<rect>` | 21, 32 | 1, 2 | 0.9999 |
+| Turned by 90 degrees | 27, 32 | 1, 2 | 0.9999 |
+| Line of at most 1 px, scaled the same in both directions | 50, 123 | 23, 99 | 0.9969 |
+| Round joins, stays a StrokePath | 4, 26 | the same | 0.9999 |
+| Bevel joins, stays a StrokePath | 6, 10 | the same | 0.9999 |
+| Miter limit of 1, stays a StrokePath | 5, 11 | the same | 1.0000 |
+| Round corners (`rx`), stays a StrokePath | 9, 86 | the same | 0.9992 |
+| `<circle>`, stays a StrokePath | 9, 65 | the same | 0.9985 |
+
+300 more were recorded before, as a `<rect>` and as a `<path>`. The `<path>` as a StrokePath is at most 7 off in all of them. The differences that are left are in [Known differences](#known-differences).
+
+**Where this rule comes from.** That the line covers pixels like a border: our own rule for borders, confirmed by these recordings. What a miter is: [SVG 2](https://www.w3.org/TR/SVG2/painting.html#LineJoin). `svg-frames.html` in `fixtures/layout` has a line of each kind.
+
 ### Thin lines
 
 A line of at most 1 px on the surface has no outline. `thin.png` has 217 cells with such lines from Linux x86-64, from the same script.
@@ -295,6 +320,8 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Slivers with cubic curves.** A path that is less than 1 px wide over most of its length shows every small difference of its two sides. Of 600 closed cubic curves by chance (`MORE=600 node pkg/draw/testdata/capture_paths.mjs`, x86-64), 3 have an SSIM below 0.95: 0.6098, 0.8978 and 0.9434, by up to 67 steps. All three are slivers.
 - **Lines along cubic curves with a sharp bend.** Chromium's sides are not exact there, and ours differ from them. Of 1,083 recorded lines one has an SSIM below 0.95: a random cubic curve, 1.33 px wide with a sharp bend, has 0.9417, with differences of up to 98 steps. It is in the stored test as a known miss, so it can only get better. The next lowest have 0.9510 and 0.9630. 800 of the lines are random ones from `MORE=400 node pkg/draw/testdata/capture_paths.mjs` with the seeds 4001 and 4002, on x86-64.
 - **Small stars with a wide line.** Where many sides of a line lie over each other, Chromium leaves small holes and notches. We draw the shape that [the SVG specification](https://www.w3.org/TR/SVG2/painting.html#StrokeShape) describes. Of 2,400 random lines whose sides are mostly shorter than the line is wide (`capture_short_sides.mjs`, and with `TINY=1 SEED=9103`, Linux x86-64), 12 have an SSIM below 0.95: 11 of 800 with bevels, the lowest with 0.8146, one of 800 with miters with 0.9429, and none of 800 with round joins. All 12 are closed stars with ten corners. In them we are at most 34 steps away from the exact shape, and Chromium 112 to 221. Nothing tells of them: of the lines that are most like them, 9 of 42 are below 0.95.
+- **Corners of a `<rect>` with a thin line.** If a transform makes one side of the line thinner than 1 px, a few pixels at the corners differ, by up to 222 steps. In 60 random ones that are stretched by 1.5 to 20, 48 have such a side. 33 differ by 4 steps or more there, in all of them together 252 pixels by more than 20. The lowest SSIM is 0.9864. The same happens without a stretch if the line is thinner than 1 px: in 60 random ones 66 pixels differ by more than 20, up to 99, with a lowest SSIM of 0.9969. There is no warning.
+- **Lines around round shapes.** In 60 random `<rect>`s with round corners 61 pixels differ by more than 20 steps, up to 86, with a lowest SSIM of 0.9992. In 60 circles it is 52 pixels, up to 65, and 0.9985. There is no warning.
 - **Square caps on a turned line of about 1 px.** One straight line with square caps differs by up to 37 steps in a turn, with an SSIM of 0.984. The same lines with butt or round caps differ by at most 10 steps. We do not know the reason. Linux x86-64.
 - **A curve that turns back at its own end.** If all points of a cubic curve lie on one line and it turns back exactly where it ends, Chromium leaves out the round dot at that turn. We draw it. In 60 random curves on one line every dot that can be seen is there.
 - **Thin curves.** Of 3,600 random thin curves on Linux x86-64 (`MORE=1600` with the seeds 5011 to 5013), 30 have an SSIM below 0.95: 15 of 1,200 quadratic ones, the lowest with 0.8919, and 15 of 1,200 arcs, the lowest with 0.8930. No cubic one is below. The differences reach 129 steps in single pixels, where our curve goes through the next pixel. Almost all of these curves lie near a bend where the number of our straight pieces changes, and Chromium's changes elsewhere. Nothing tells of them: a warning for all curves near such a bend was tried, and 550 of the 578 curves that it told of were fine.
