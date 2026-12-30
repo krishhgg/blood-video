@@ -5,13 +5,13 @@ import { checkInputProps, setInputProps } from "./input-props.ts";
 import { calculationOf, type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
-import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, needsPage, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
-import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
+import { commitCount, commitReactWork, finishReactWork, isChanging, MOST_ROUNDS, Mount, onNewElements, stepReactWork, tellNewElements } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
 import { isSameSnapshot } from "./snapshot.ts";
-import { inputProps, tellLoaded } from "./host.ts";
+import { inputProps, tellLoaded, usesTime } from "./host.ts";
 import { calculate, type Calculating, finishMetadata } from "./metadata.ts";
 import { listKey, objectText } from "./text.ts";
 import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
@@ -52,6 +52,8 @@ const { parse } = JSON;
 let diagnostics: Diagnostic[] = [];
 let finished = true;
 let settles = true;
+/** How many steps React has done in a row. */
+let steps = 0;
 /** The project has asked for fonts while it loaded. Nothing is rendered until they are settled and what waits for them has run. */
 let stillLoading = false;
 let loaded = false;
@@ -221,6 +223,13 @@ measureWith(() => {
   return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
 });
 
+// Of the frames in between nobody hears anything. Frames that can come in any order have no transitions.
+onNewElements(() => {
+  if (order === null || !mounted || request?.kind !== "frame" || order.frame !== request.frame) return;
+  const [stage] = find(mounted.mount.container, STAGE);
+  if (stage) scene.stylesNow(order.frame, stage);
+});
+
 /** Loading is not over before it has ended its own holds and there is something to render. */
 const fireLoad = (): boolean => fireLoadTimer(openHolds().length > 0 || rootComponent() === null);
 
@@ -310,7 +319,8 @@ function begin(next: Request): void {
 function render(next: Request, frame: number): void {
   setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${frame} of composition "${next.composition}"`);
   mounted!.mount.render(createElement(Playhead.Provider, { value: frame }, createElement(Selected.Provider, { value: selected }, rootElement)));
-  settles = finishReactWork();
+  videoTime?.beforeCommit();
+  settles = videoTime !== null && next.kind === "frame" ? commitReactWork() : finishReactWork();
 }
 /** Calls something that runs code of the project. An error counts like one in a component. */
 function runs(call: () => boolean): boolean {
@@ -385,7 +395,18 @@ function poll(): Result {
     return waiting([], []);
   }
   const before = commitCount();
-  settles &&= finishReactWork();
+  // In a page, promise jobs run between the steps of React.
+  const inSteps = videoTime !== null && request.kind === "frame";
+  if (inSteps && thrown === null && videoTime!.hasAtOnce()) {
+    tellNewElements(); // A browser has drawn them by then.
+    runs(() => (videoTime!.runAtOnce(), true));
+    return waiting([], []);
+  }
+  if (inSteps) videoTime!.beforeCommit();
+  const goesOnInReact = settles && inSteps && stepReactWork();
+  if (inSteps && commitCount() === before) videoTime!.noCommit();
+  steps = goesOnInReact ? steps + 1 : 0;
+  settles &&= inSteps ? steps < MOST_ROUNDS : finishReactWork();
   collect();
   if (!settles) return fail(problem("neverSettles", "component", "it changes its own state without end", "Check the effects that set state."));
   if (thrown) {
@@ -394,6 +415,7 @@ function poll(): Result {
     return fail(missingBrowserPart(error) ?? problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, name ? `It happened in a component named ${name}.` : ""));
   }
   if (wasCancelled()) return fail();
+  if (goesOnInReact) return waiting([], []);
   if (order !== null) {
     const tooMuch = videoTime!.tooMuch();
     if (tooMuch !== null) return fail(tooMuch);
@@ -524,5 +546,11 @@ function poll(): Result {
 const repeated = (compositions: CompositionInfo[]) =>
   [...new Set(compositions.map(({ id }) => id).filter((id, index, ids) => ids.indexOf(id) !== index))].map((id) => problem("badComposition", `composition "${id}"`, "more than one composition has this id", "Give each one its own id."));
 
-export const engine = { version: 0, fireLoadTimer: () => (check(), fireLoad()), start, poll, settleFont: settle } as const;
+/** Only what the host gets counts. What is noted and then dropped with its tree changes no picture. */
+function answer(): Result {
+  const result = poll();
+  if ("diagnostics" in result && needsPage(result.diagnostics)) usesTime();
+  return result;
+}
+export const engine = { version: 0, fireLoadTimer: () => (check(), fireLoad()), start, poll: answer, settleFont: settle } as const;
 export type Engine = typeof engine;

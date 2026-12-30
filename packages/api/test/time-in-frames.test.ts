@@ -1,6 +1,6 @@
 // A project whose host lets the time follow the video. The clock alone is in video-time.test.ts.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -73,7 +73,7 @@ const SCENES = await scriptOf(`
 `);
 
 const errors = (found: readonly Diagnostic[]) => found.filter(({ severity }) => severity === "error").map(({ code }) => code);
-const FOLLOWS = `globalThis.bloodVideo = { time: "video" };\n`;
+const FOLLOWS = `globalThis.bloodVideo = { time: "video", styles: "" };\n`;
 async function engines(t: TestContext) {
   const quickjs = await quickJsRealm();
   t.after(() => quickjs.dispose());
@@ -205,6 +205,70 @@ test("a host can ask whether a project uses the time, without a change to anythi
   assert.equal((await seen("Looks", 0, `globalThis.bloodVideo = { time: "video", usesTime: () => void asked++ };`)).text, "function");
 });
 
+test("a host hears that a project needs the page, and the errors of the second try are the only ones that hold", async () => {
+  const script = await scriptOf(`
+    const Ref = (use) => () => { const ref = useRef(null); useLayoutEffect(() => { use(ref.current); }, []); return h("p", { ref }, "here"); };
+    const scenes = {
+      // Errors about the page.
+      Bare: () => h("p", null, String(innerWidth)),
+      Body: () => h("p", null, document.body.scrollTop),
+      Swallowed: () => { try { document.body.scrollTop; } catch {} return h("p", null, "here"); },
+      Style: Ref((p) => void (p.style.color = "red")),
+      Late: () => { if (useCurrentFrame() === 2) document.body.scrollTop; return h("p", null, "here"); },
+      Storage: () => h("p", null, window.localStorage.length),
+      // Only looks, or an answer that is there.
+      Looks: () => h("p", null, [typeof window, typeof document, typeof innerWidth, typeof fetch].join(" ")),
+      Fonts: () => { document.fonts.has; return h("p", null, "here"); },
+      Name: () => { try { localStorage; } catch {} return h("p", null, "here"); },
+      Unused: Ref(() => {}),
+      // Errors that the time does not change.
+      Locale: () => h("p", null, (1).toLocaleString()),
+      Intl: () => h("p", null, new Intl.NumberFormat("en").format(1)),
+      Day: () => h("p", null, new Date("tomorrow at noon").getTime()),
+      Throws: () => { throw new Error("own"); },
+    };`);
+  const seen = async (scene: string, frame: number, time: string) => {
+    const realm = bareRealm();
+    const host = await load(realm, `globalThis.asked = 0; globalThis.bloodVideo = { time: "${time}", usesTime: () => void asked++ };\n${script}`);
+    const { status, text, diagnostics } = await viewer(host)(scene, frame);
+    return { status, text, codes: diagnostics.filter(({ severity }) => severity === "error").map(({ code }) => code), asked: realm.run("asked") };
+  };
+  for (const [scene, code] of [["Bare", "BV3007"], ["Body", "BV3007"], ["Swallowed", "BV3007"], ["Style", "BV3006"], ["Storage", "BV3007"]] as const) {
+    const { asked, codes } = await seen(scene, 0, "asks");
+    assert.deepEqual([asked, codes], ["1", [code]], scene);
+  }
+  assert.deepEqual([(await seen("Late", 1, "asks")).asked, (await seen("Late", 2, "asks")).asked], ["0", "1"]);
+  for (const scene of ["Looks", "Fonts", "Name", "Unused", "Locale", "Intl", "Day", "Throws"]) assert.equal((await seen(scene, 0, "asks")).asked, "0", scene);
+
+  for (const [scene, text] of [["Bare", "6"], ["Swallowed", "here"], ["Style", "here"], ["Late", "here"]] as const) {
+    const { status, text: shown, codes } = await seen(scene, 2, "video");
+    assert.deepEqual([status, shown, codes], ["frame", text, []], scene);
+  }
+  assert.deepEqual((await seen("Storage", 0, "video")).codes, ["BV3007"]);
+});
+
+test("a host hears it from a module that needs the page, also if the project cannot load", async () => {
+  const seen = async (top: string, more = "") => {
+    const realm = bareRealm();
+    const script = await scriptOf(`${top}\nconst scenes = { One: () => h("p", null, "here") };`);
+    const offer = `globalThis.asked = 0; globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++${more} };`;
+    try {
+      await viewer(await load(realm, `${offer}\n${script}`))("One", 0);
+    } catch (error) {
+      return `${realm.run("asked")} ${String(error)}`;
+    }
+    return realm.run("asked");
+  };
+  assert.deepEqual([await seen("try { document.body.scrollTop; } catch {}"), await seen("const looked = typeof window;")], ["1", "0"]);
+  // Such a host has to hear it without a call of explain(), and the error keeps its text.
+  const connected = ", connect() {}, onFailedLoad() {}";
+  assert.match(await seen("document.body.scrollTop;", connected), /^1 Refusal: document\.body: /);
+  assert.match(await seen("innerWidth;", connected), /^1 ReferenceError: innerWidth is not defined$/);
+  assert.match(await seen("try { document.body.scrollTop; } catch {} throw new Error('own');", connected), /^1 Error: own$/);
+  assert.match(await seen("throw new Error('own');", connected), /^0 Error: own$/);
+  assert.match(await seen("(1).toLocaleString();", connected), /^0 Refusal: Number/);
+});
+
 test("without the host's word, the time is an error as before", async () => {
   const host = await load(bareRealm(), await scriptOf(`const scenes = { Now: () => h("p", null, Date.now()), Random: () => h("p", null, Math.random()) };`));
   for (const scene of ["Now", "Random"]) assert.equal((await viewer(host)(scene, 0)).status, "failed", scene);
@@ -266,6 +330,19 @@ test("a composition without a frame rate, or with a very low one, does not run f
   assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
 });
 
+test("a package that gives each style rule only once in a run leaves its error in all later frames", async () => {
+  const script = await scriptOf(`
+    const given = new Set();
+    const styled = (rule) => () => { const isNew = !given.has(rule); given.add(rule); const frame = useCurrentFrame(); return h("div", null, isNew && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame)); };
+    const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
+  `);
+  const show = await viewer(await open(script));
+  for (const frame of [0, 1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), ["BV3012"], `frame ${frame}`);
+  // Also if nobody has asked for the frame that had the rule.
+  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), ["BV3012"]);
+  assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
+});
+
 test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
   const script = await scriptOf(`const Now = () => h("i", null, new Date().toISOString().slice(17, 19)); const scenes = { Alone: () => h(Now), Asks: () => { useCurrentFrame(); return h(Now); } };`);
   const alone = await viewer(await open(script))("Alone", 60);
@@ -274,41 +351,34 @@ test("a component that the frame does not render again keeps its time, and one t
   assert.equal((await viewer(await open(script))("Asks", 60)).text, "02");
 });
 
-test("motion draws nothing wrong without an error", async () => {
-  const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
-  for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.ok(errors((await viewer(await open(packages))(scene, 20)).diagnostics).includes("BV3008"), scene);
-  const debounced = await viewer(await open(packages))("Debounce", 0);
-  assert.equal(debounced.text, String(1_767_225_600_050));
-
-  // Each way of writing is as without the switch, or an error.
-  const motion = await bundled(join(import.meta.dirname, "fixtures/motion/src/index.tsx"));
-  const listed = await ask(await load(bareRealm(), motion), { kind: "list" });
-  assert.equal(listed.status, "compositions");
-  const right: string[] = [];
-  const fast = await load(bareRealm(), motion); // Its frames do not depend on each other.
-  const before: string[] = [];
-  const replayer = new Replayer();
-  const one = async (name: string) => {
-    const result = await ask(fast, { kind: "frame", composition: listed.compositions.find(({ defaultProps }) => (defaultProps as { name: string }).name === name)!.id, props: JSON.stringify({ name }), frame: 20 });
-    return { tree: result.status === "frame" ? replayer.apply(result.bytes).tree() : null, diagnostics: result.diagnostics };
-  };
-  for (const { id, defaultProps } of listed.compositions) {
-    const { name } = defaultProps as { name: string };
-    const props = JSON.stringify({ name });
-    const [without, withIt] = [await one(name), await viewer(await open(motion), props)(id, 20)];
-    if (errors(without.diagnostics).length === 0) before.push(name);
-    if (errors(withIt.diagnostics).length > 0) continue;
-    right.push(name);
-    assert.deepEqual([withIt.tree, errors(without.diagnostics)], [without.tree, []], name);
+test("the parts of motion that cannot work yet are told by name, once and at their place", async () => {
+  const folder = join(import.meta.dirname, "fixtures/motion-parts/src/index.tsx");
+  const script = await bundled(folder);
+  const lines = readFileSync(folder, "utf8").split("\n");
+  const told = (diagnostics: readonly Diagnostic[]) => diagnostics.filter(({ code }) => code === "BV3016");
+  // Something that leaves is told in the frame in which it leaves. Most components with an `exit` never do.
+  for (const [scene, name, from] of [["Exit", "exit", 2], ["ExitWait", "exit", 2], ["ExitPop", "exit", 2], ["ExitOfParent", "exit", 2], ["InView", "whileInView", 0], ["Layout", "layout", 0], ["LayoutId", "layoutId", 0]] as const) {
+    if (from > 0) assert.deepEqual((await viewer(await open(script))(scene, from - 1)).diagnostics.filter(({ severity }) => severity === "error"), [], scene);
+    const found = told((await viewer(await open(script))(scene, from)).diagnostics);
+    assert.deepEqual(found.map(({ severity, feature }) => [severity, feature]), [["error", `${name} on a motion component`]], scene);
+    // For popLayout the package makes a copy of the element, and that does not know its place.
+    if (scene === "ExitPop") assert.equal(found[0]!.source, null);
+    else assert.match(lines[(found[0]!.source?.line ?? 0) - 1] ?? "no place", new RegExp(`^  ${scene}:`), scene);
   }
-  // The other 24 change with the frame. A component that stays may miss that, so they are errors.
-  assert.deepEqual([before.length, right.length], [36, 12]);
+  assert.deepEqual((await viewer(await open(script))("ExitNever", 8)).diagnostics.filter(({ severity }) => severity === "error"), []);
+  // No error of its own: it stops where the package asks for something of the page. If that is there one day, this has to be looked at again.
+  assert.ok(errors((await viewer(await open(script))("Auto", 3)).diagnostics).length > 0, "a height that nobody measured");
+  for (const scene of ["ExitAlone", "Static"]) assert.deepEqual(told((await viewer(await open(script))(scene, 0)).diagnostics), [], scene);
+});
 
-  const keyed = await viewer(await open(packages))("MotionKeyed", 20);
-  assert.deepEqual([JSON.stringify(keyed.tree).includes("translateX(20px)"), errors(keyed.diagnostics)], [true, []]);
-  const plain = await viewer(await open(packages))("MotionStyle", 20);
-  assert.deepEqual(errors(plain.diagnostics), ["BV3016"]);
-  assert.match(plain.diagnostics.at(-1)!.fix, /key=\{frame\}/);
+test("the hooks of motion and what frames change draw without an error", async () => {
+  const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
+  for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.deepEqual(errors((await viewer(await open(packages))(scene, 20)).diagnostics), [], scene);
+  assert.equal((await viewer(await open(packages))("Debounce", 0)).text, String(1_767_225_600_050));
+  for (const scene of ["MotionKeyed", "MotionStyle"]) {
+    const { tree, diagnostics } = await viewer(await open(packages))(scene, 20);
+    assert.deepEqual([JSON.stringify(tree).includes("translateX(20px)"), errors(diagnostics)], [true, []], scene);
+  }
 });
 
 test("without the host's word, a timer that throws in a waiting frame ends it before any promise job runs", async () => {

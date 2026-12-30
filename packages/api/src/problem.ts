@@ -75,9 +75,26 @@ export function addNew(to: Diagnostic[], found: Diagnostic): void {
   append(to, found);
 }
 
+const { exec } = RegExp.prototype;
+/** What BV3007 says about JavaScript itself, languages and Node. It is the same if the time follows the video. */
+const NOT_OF_PAGE = /^(?:(?:Intl|Number|BigInt|Date|String|process|structuredClone)(?![\w$])|the date )/;
+/**
+ * Whether one of these errors is about the page: a part of it, an element behind a ref, or a component of motion that moves. If the time
+ * follows the video, there is a page. Warnings do not count, because those frames have a picture. Without iterators, as in addNew().
+ */
+export function needsPage(found: readonly Diagnostic[]): boolean {
+  for (let i = 0; i < found.length; i++) {
+    const { code, severity, feature } = found[i]!;
+    if (severity !== "error") continue;
+    if (code === CODES.elementAccess || code === CODES.motionComponent || (code === CODES.browserGlobal && apply(exec, NOT_OF_PAGE, [feature]) === null)) return true;
+  }
+  return false;
+}
+
 // Problems met while project code runs. A project can catch the error that refuse() throws, so the record is what counts.
 let noted: Diagnostic[] = [];
 export const note = (found: Diagnostic): void => append(noted, found);
+export const notedNeedsPage = (): boolean => needsPage(noted);
 export function takeNoted(): Diagnostic[] {
   const taken = noted;
   noted = [];

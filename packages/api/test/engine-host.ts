@@ -22,7 +22,7 @@ interface Node {
   children: Node[];
 }
 
-const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource" };
+const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 5: "StylesNow", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource" };
 
 /** Reads messages from the pages in docs/contracts, and refuses what they forbid. */
 export class Replayer {
@@ -31,6 +31,10 @@ export class Replayer {
   readonly #root: Node;
   frame = -1;
   ops: string[] = [];
+  /** The tree at each StylesNow of the last message. */
+  moments: ReplayedNode[][] = [];
+  /** The attribute id of each element that the last message has moved. */
+  moves: (string | undefined)[] = [];
 
   constructor() {
     this.#root = this.#node("root", null);
@@ -66,11 +70,19 @@ export class Replayer {
     assert.deepEqual([u16(), u16(), u32()], [0, 0, bytes.length]);
     this.frame = u32();
     this.ops = [];
+    this.moments = [];
+    this.moves = [];
     for (let count = u32(); count > 0; count--) {
       const op = OPS[u16()];
       const id = u32();
       assert.ok(op, "known operation");
       this.ops.push(op);
+      if (op === "StylesNow") {
+        assert.equal(id, 0, "it changes no node");
+        assert.ok(count > 1, "something comes after it");
+        this.moments.push(this.tree());
+        continue;
+      }
       if (op === "Create" || op === "CreateText") {
         assert.ok(!this.#used.has(id), `id ${id} is new`);
         this.#used.add(id);
@@ -80,8 +92,10 @@ export class Replayer {
       const node = this.#nodes.get(id);
       assert.ok(node && id !== 0, `${op}: node ${id} exists`);
       const isText = node.tag === null;
-      if (op === "Insert") this.#insert(node, u32(), u32());
-      else if (op === "Remove") {
+      if (op === "Insert") {
+        if (node.parent) this.moves.push(node.attributes.get("id"));
+        this.#insert(node, u32(), u32());
+      } else if (op === "Remove") {
         assert.ok(node.parent, "a removed node was in the tree");
         node.parent.children.splice(node.parent.children.indexOf(node), 1);
         this.#forget(node);

@@ -51,6 +51,9 @@ export class ScriptWriter {
   remove(id: number) {
     this.#op(4, id);
   }
+  stylesNow() {
+    this.#op(5, 0);
+  }
   setText(id: number, text: string) {
     this.#op(32, id);
     this.#text(text);

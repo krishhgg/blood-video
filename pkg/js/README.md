@@ -41,7 +41,7 @@ The bundle finds this text in `bloodVideo.inputProps`. Without the call, the pro
 
 `rt.set_metadata(text)` puts a text into `bloodVideo.metadata` by the same rules. It is for the values that a project calculates once for the whole render: `rt.compositions(props, .Some("Title"))` names one composition in the request, and a third argument can add `overrides`, such as `{ "width": 1080 }`. The bundle can answer with such a text, and every runtime that makes frames gets the same one.
 
-**`Config.time` says what the writing API does when the project asks for the time or a random number.** `.Stops`, the default, makes both errors. `.FollowsVideo` lets [the time follow the video](../../packages/api/README.md#time-that-follows-the-video): then evaluate every frame from 0 on, in order, and open another runtime to go back or after an error. `.Asks` is like `.Stops`, and `rt.uses_time()` says afterwards whether the project has asked, also in a call that failed. The bundle finds the choice in `bloodVideo.time` (nothing, `"asks"` or `"video"`) and answers with `bloodVideo.usesTime()`. The host's own clocks and timers do not change, so a bundle without the writing API behaves the same with all three.
+**`Config.time` says what the writing API does when the project asks for the time or a random number.** `.Stops`, the default, makes both errors. `.FollowsVideo` lets [the time follow the video](../../packages/api/README.md#time-that-follows-the-video): then evaluate every frame from 0 on, in order, and open another runtime to go back or after an error. `.Asks` is like `.Stops`, and `rt.uses_time()` says afterwards whether the project has asked, or [needs the page](../../packages/api/README.md#time-that-follows-the-video), also in a call that failed. The bundle finds the choice in `bloodVideo.time` (nothing, `"asks"` or `"video"`) and answers with `bloodVideo.usesTime()`. The host's own clocks and timers do not change, so a bundle without the writing API behaves the same with all three.
 
 **With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
 
@@ -63,7 +63,7 @@ writer.insert(1, 0, 0); // id, parent, before
 const ops = writer.finish(); // a new Uint8Array
 ```
 
-The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute` and `setSource`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). There is no method for audio yet, so the audio list is empty.
+The other methods are `createText`, `remove`, `stylesNow`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute` and `setSource`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). There is no method for audio yet, so the audio list is empty.
 
 - A wrong argument throws a `TypeError` and writes nothing: numbers that are not whole or out of range, NaN included, values that are not strings, empty names, and file names that are not relative with `/`. The writer does not know the tree, so it cannot tell whether a node exists.
 - `finish()` returns `null` if the message is larger than the contract allows. The calls before it do not throw for that. After `finish()`, every call throws.

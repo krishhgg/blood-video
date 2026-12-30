@@ -71,6 +71,8 @@ pub enum Problem {
     TooManyNames
     /// A node was still outside the tree after the last operation.
     LeftOutside
+    /// `StylesNow`: nothing here computes styles in the middle of a message yet.
+    NoStylesNow
     /// An earlier message failed, so the tree is not that of any frame.
     Broken
 }
@@ -90,6 +92,7 @@ pub fn BadScene.to_diagnostic(bad: BadScene) -> bvideo.contract.Diagnostic {
         .TooDeep => "elements are nested more than $MAX_DEPTH deep",
         .TooManyNames => "an element has more than $MAX_NAMES style properties or attributes",
         .LeftOutside => "a node was left outside the tree",
+        .NoStylesNow => "StylesNow, the styles in the middle of a frame, is not supported yet. An element that is new in this frame gets another style from an effect, and a transition could start",
         .Broken => "an earlier message failed",
     }
     bvideo.contract.Diagnostic {
@@ -213,6 +216,7 @@ priv fn apply_op(mut t: Tree, op: bvideo.contract.Op) -> () fails { Problem } {
         .CreateText { id, text } => create(mut t, new_node(id, .Text, text, .None))?,
         .Insert { parent, id, before } => insert(mut t, parent, id, before)?,
         .Remove { id } => remove(mut t, id)?,
+        .StylesNow => fail Problem.NoStylesNow,
         .SetText { id, text } => {
             let at = place_of_kind(t, id, .Text)?
             t.nodes[at].text = text.clone()

@@ -1,6 +1,7 @@
 // Events that never come while a video is made, and MutationObserver for an element that never changes. The functions are taken and never called.
 // What Remotion does was recorded with version 4.0.550 on Linux x64 and macOS, in 60 frames with one and four tabs, for listeners that were
 // added at the top of a module and in an effect.
+import { addLoadListener, type Place, removeLoadListener } from "./load-events.ts";
 import { refuse } from "./problem.ts";
 
 const words = (text: string) => text.trim().split(/\s+/);
@@ -26,7 +27,7 @@ const WHY_OTHER = "this event may come in a browser, and it never does here";
 
 export interface Listeners {
   readonly addEventListener: (type: unknown, listener?: unknown, options?: unknown) => void;
-  readonly removeEventListener: () => void;
+  readonly removeEventListener: (type?: unknown, listener?: unknown, options?: unknown) => void;
 }
 /** https://dom.spec.whatwg.org/#concept-flatten-options */
 const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
@@ -34,17 +35,19 @@ const captures = (options: unknown): boolean => Boolean(Object(options) === opti
 /**
  * The two methods of a page or an element. window.ts takes `resize` before this. `report` stops the frame. `isPage` is true for window and
  * document. `hasImages` is true for document: the `load` of an image passes through it, but not through window
- * (https://dom.spec.whatwg.org/#interface-document, "get the parent").
+ * (https://dom.spec.whatwg.org/#interface-document, "get the parent"). With `page`, load-events.ts takes the listeners that
+ * it can call.
  */
-export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false): Listeners {
-  const addEventListener = (type: unknown, _listener?: unknown, options?: unknown): void => {
+export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false, page: Place | null = null): Listeners {
+  const addEventListener = (type: unknown, listener?: unknown, options?: unknown): void => {
     const name = String(type);
     if (hasImages && name === "load" && captures(options)) report('addEventListener("load")', WHY_IMAGES);
     if (NEVER.has(name) || (BEFORE_COMPONENTS.has(name) && isPage())) return;
+    if (page !== null && addLoadListener(page, name, listener, options)) return;
     report(`addEventListener(${JSON.stringify(name)})`, BEFORE_COMPONENTS.has(name) ? WHY_BEFORE : WHY_OTHER);
   };
-  // Nothing that could be added is ever called, so nothing has to be taken away.
-  const removeEventListener = (): void => {};
+  // Nothing else that could be added is ever called, so nothing has to be taken away.
+  const removeEventListener = (type?: unknown, listener?: unknown, options?: unknown): void => void (page !== null && removeLoadListener(page, String(type), listener, options));
   // All frames share them.
   return Object.freeze({ addEventListener: Object.freeze(addEventListener), removeEventListener: Object.freeze(removeEventListener) });
 }

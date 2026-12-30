@@ -29,6 +29,7 @@ test("every operation has the golden bytes", () => {
   w.removeStyle(1, "transform");
   w.removeAttribute(4, "alt");
   w.insert(2, 1, 4);
+  w.stylesNow();
   w.setSource(2, { file, line: 11, column: 7 });
   w.remove(4);
   const ours = w.finish()!;
