@@ -1521,8 +1521,8 @@ test("a link in public/ to a folder above it is followed once", async (t) => {
 
 test("an API package without a needed field is refused", async (t) => {
   const root = installSample(tempFolder(t));
-  const complete = { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom-client.js", needsPage: {}, provides: { remotion: "./index.js" } };
-  for (const change of [{ setup: undefined }, { jsxRuntime: undefined }, { reactDom: undefined }, { reactDomClient: undefined }, { needsPage: undefined }, { provides: {} }]) {
+  const complete = { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom-client.js", needsPage: {}, window: { file: "./window.js", names: [] }, provides: { remotion: "./index.js" } };
+  for (const change of [{ setup: undefined }, { jsxRuntime: undefined }, { reactDom: undefined }, { reactDomClient: undefined }, { needsPage: undefined }, { window: undefined }, { provides: {} }]) {
     const api = markerApi(tempFolder(t), []);
     write(api, { "package.json": JSON.stringify({ bloodVideo: { ...complete, ...change } }) });
     await assert.rejects(run(root, { apiPackage: api }), /"bloodVideo" needs/);
@@ -1537,10 +1537,11 @@ const repository = resolve(import.meta.dirname, "../../..");
  */
 function markerApi(folder: string, names: string[]): string {
   write(folder, {
-    "package.json": JSON.stringify({ bloodVideo: { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom.js", needsPage: {}, provides: { remotion: "./index.js" } } }),
+    "package.json": JSON.stringify({ bloodVideo: { setup: "./setup.js", jsxRuntime: "./jsx.js", reactDom: "./react-dom.js", reactDomClient: "./react-dom.js", needsPage: {}, window: { file: "./window.js", names: [] }, provides: { remotion: "./index.js" } } }),
     "setup.js": "export {};\n",
     "jsx.js": 'export const Fragment = "Fragment";\nexport const jsxDEV = (type, props, key, isStatic, source) => ({ type, props, source });\n',
     "react-dom.js": "export const flushSync = (run) => run();\nexport const unstable_batchedUpdates = (run, value) => run(value);\nexport default { flushSync, unstable_batchedUpdates };\n",
+    "window.js": "export const pageWindow = {};\n",
     "index.js": `export const registerRoot = (Root) => { globalThis.Root = Root; };\nexport const staticFile = (name) => name;\n${names.map((name) => `export const ${name} = "${name}";\n`).join("")}`,
   });
   symlinkSync(join(repository, "node_modules"), join(folder, "node_modules"));

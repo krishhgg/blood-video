@@ -1,0 +1,67 @@
+// Events that never come while a video is made, and MutationObserver for an element that never changes. The functions are taken and never called.
+// What Remotion does was recorded with version 4.0.550 on Linux x64 and macOS, in 60 frames with one and four tabs, for listeners that were
+// added at the top of a module and in an effect.
+import { refuse } from "./problem.ts";
+
+const words = (text: string) => text.trim().split(/\s+/);
+const NEVER = new Set(
+  words(`
+    keydown keyup keypress beforeinput input change compositionstart compositionupdate compositionend copy cut paste
+    pointerdown pointerup pointermove pointercancel gotpointercapture lostpointercapture mousedown mouseup mousemove click dblclick auxclick contextmenu
+    wheel touchstart touchend touchmove touchcancel dragstart drag dragend dragenter dragleave dragover drop
+    scroll scrollend focus blur visibilitychange online offline storage popstate hashchange message pagehide fullscreenchange selectionchange
+    mouseenter mouseleave mouseover mouseout pointerenter pointerleave pointerover pointerout
+  `),
+);
+// The first three lines need a person, and of each kind one was recorded. Those of the fourth were recorded, except scrollend, which only
+// comes after a scroll. Of the last line, Remotion sends some once for each tab on Linux, to an element that covers the corner at 0,0: a mouse
+// stands there. On macOS they never come. That depends on the machine and not on the video, so here they never come.
+
+/** They come once for each tab, before the first effect. So a listener that a component adds is never called. */
+const BEFORE_COMPONENTS = new Set(words("load pageshow DOMContentLoaded readystatechange"));
+
+const WHY: Record<string, string> = { resize: "in Remotion this event comes in every frame, also if the size stays the same" };
+const WHY_BEFORE = "in Remotion this event comes once for each browser tab, after the modules have loaded";
+const WHY_OTHER = "this event may come in a browser, and it never does here";
+
+export interface Listeners {
+  readonly addEventListener: (type: unknown) => void;
+  readonly removeEventListener: () => void;
+}
+/** The two methods of a page or an element. `report` stops the frame. `isPage` is true for window and document. */
+export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean): Listeners {
+  const addEventListener = (type: unknown): void => {
+    const name = String(type);
+    if (NEVER.has(name) || (BEFORE_COMPONENTS.has(name) && isPage())) return;
+    report(`addEventListener(${JSON.stringify(name)})`, WHY[name] ?? (BEFORE_COMPONENTS.has(name) ? WHY_BEFORE : WHY_OTHER));
+  };
+  // Nothing that could be added is ever called, so nothing has to be taken away.
+  const removeEventListener = (): void => {};
+  // All frames share them.
+  return Object.freeze({ addEventListener: Object.freeze(addEventListener), removeEventListener: Object.freeze(removeEventListener) });
+}
+export const LISTENER_FIX = "Remove the listener. Calculate what it does from useCurrentFrame() and useVideoConfig().";
+
+/**
+ * Only for <html>, and only for its attributes. Remotion never changes them (recorded), and a project cannot change them here. Any other
+ * element may change with the frame.
+ */
+export function observerFor(html: object): new (changed: unknown) => object {
+  const report = (feature: string, why: string) => refuse("browserGlobal", feature, why, "Remove the observer. Calculate what it does from useCurrentFrame().");
+  class MutationObserver {
+    constructor(changed: unknown) {
+      if (typeof changed !== "function") throw new TypeError("MutationObserver needs a function");
+    }
+    observe(target: unknown, options: unknown): void {
+      const { childList, characterData, subtree } = Object(options) as Record<string, unknown>;
+      if (target !== html) report("MutationObserver.observe()", "only document.documentElement is certain never to change");
+      if (childList || characterData || subtree) report("MutationObserver.observe()", "of document.documentElement, only its attributes are certain never to change");
+    }
+    disconnect(): void {}
+    takeRecords(): unknown[] {
+      return [];
+    }
+  }
+  Object.freeze(MutationObserver.prototype);
+  return Object.freeze(MutationObserver);
+}
