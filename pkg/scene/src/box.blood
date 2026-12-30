@@ -213,7 +213,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.justifies_self && moves {
         b.found.error("BV5001", "justify-self", "it is supported only where it does nothing, as on a flex item", n.source, "Use margins or `justify-content` to move the box, or remove it. `place-self` sets it too.")
     }
-    let isolated = style.clips || style.contained != .No || style.is_button || style.position == .Absolute || is_in_flex
+    let isolated = style.clips || style.contained != .No || style.is_button || style.is_field || style.position == .Absolute || is_in_flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
     b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })

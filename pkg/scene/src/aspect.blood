@@ -26,7 +26,7 @@ priv fn set_height_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, wi
     inside.height = .Some(height - frame.down())
     inside.is_definite = true
     inside.room = inside.height
-    if s.min_height != .Auto || s.clips { return height }
+    if s.min_height != .Auto || s.scrolls() { return height }
     let content = match boxes[at].content {
         .Blocks => {
             let filled = stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, false, mut l)?
@@ -52,7 +52,7 @@ priv fn width_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height:
     let (across, down) = (borders(s).across() + padding.across(), borders(s).down() + padding.down())
     let (w, h) = s.ratio ?? (1.0, 1.0)
     let width = by_ratio(height, h, w, s.border_box, down, across)
-    if s.min_width == .Auto && !s.clips { width = std.num.max(width, widths_of(boxes, faces, at, known, mut l)?.0 + across) }
+    if s.min_width == .Auto && !s.scrolls() { width = std.num.max(width, widths_of(boxes, faces, at, known, mut l)?.0 + across) }
     fit_width(s, width, base, across)
 }
 

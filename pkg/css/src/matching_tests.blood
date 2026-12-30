@@ -165,6 +165,20 @@ test "states of a button" {
     ] { assert "$name ${letters(page, [":$name"])?}" == "$name $wanted" }
 }
 
+test "states of a field for text" {
+    let page = Page.new()
+    let top = page.add(.None, "div", true, [])
+    let fields: [Vec<(str, str)>; 12] = [
+        [], [("placeholder", "a")], [("placeholder", "a"), ("value", "b")], [("placeholder", ""), ("value", "")], [("required", "")], [("disabled", ""), ("required", "")], [("type", "EMAIL")],
+        [("type", "zed")], [("type", "search")], [("type", "checkbox")], [("type", "number"), ("placeholder", "a")], [("value", "a")],
+    ]
+    for one in fields { let _ = page.add(.Some(top), "input", true, [named(pair.0, pair.1) for pair in one]) }
+    for (name, wanted) in [
+        ("disabled", "nnnnnnynn???n"), ("enabled", "nyyyyynyy???y"), ("required", "nnnnnyynn???n"), ("optional", "nyyyynnyy???y"), ("placeholder-shown", "nnynynnnn???n"),
+        ("checked", "nnnnnnnnn???n"), ("default", "nnnnnnnnn???n"), ("valid", "n????????????"),
+    ] { assert "$name ${letters(page, [":$name"])?}" == "$name $wanted" }
+}
+
 test "upper and lower case" {
     let page = Page.new()
     let top = page.add(.None, "svg", false, [named("type", "TEXT"), named("viewBox", "0")])

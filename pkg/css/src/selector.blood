@@ -62,7 +62,7 @@ priv enum Simple {
     /// Cannot be true in a video.
     Never
     /// Can only be true for form controls, for media, and for elements with an address.
-    Control(OfButton), Media
+    Control(ControlState), Media
     AnyLink
     /// `:link` if true, else `:visited`.
     Link(bool)
@@ -70,20 +70,21 @@ priv enum Simple {
     Unknown
 }
 
-/// What a state of a form control is for a `<button>`.
+/// A state of a form control. `Never` is one that neither a button nor a field for text can have.
 @derive(Copy, Eq)
-priv enum OfButton { Yes, No, IfDisabled, IfEnabled, NotKnown }
+priv enum ControlState { Disabled, Enabled, Required, Optional, HintShown, Never, Default, Other }
 
-/// HTML standard, section 4.16.3. Chromium 161 says yes to `:optional` too, though the standard names only
-/// `input`, `select` and `textarea`. It was recorded for buttons of each type, alone, disabled, in a form and in a
-/// disabled `<fieldset>`. `:default`, `:valid` and `:invalid` depend on the form and on scripts.
-priv fn of_button(name: str) -> OfButton {
+/// `:valid` and `:invalid` depend on the form and on scripts.
+priv fn control_state(name: str) -> ControlState {
     match name {
-        "disabled" => .IfDisabled,
-        "enabled" => .IfEnabled,
-        "optional" => .Yes,
-        "checked" | "in-range" | "indeterminate" | "out-of-range" | "placeholder-shown" | "required" => .No,
-        _ => .NotKnown,
+        "disabled" => .Disabled,
+        "enabled" => .Enabled,
+        "required" => .Required,
+        "optional" => .Optional,
+        "placeholder-shown" => .HintShown,
+        "checked" | "in-range" | "indeterminate" | "out-of-range" => .Never,
+        "default" => .Default,
+        _ => .Other,
     }
 }
 
@@ -390,7 +391,8 @@ priv fn Parser.pseudo(mut p: Parser, mut s: Selectors, start: u64, end: u64, mut
         if p.in_has || knows(DROPPED_PSEUDO_ELEMENTS, name) { return false }
         if knows(ELEMENTS_WITH_ARGUMENT, name) != is_function && knows(PSEUDO_ELEMENTS, name) && name != "cue" { return false }
         if is_function || !(knows(PSEUDO_ELEMENTS, name) || name.starts_with("-webkit-")) { p.is_sure = false }
-        out.pseudo_element = .Some(name)
+        // Another name for the same. Recorded, also that both count the same.
+        out.pseudo_element = .Some(if name == "-webkit-input-placeholder" { "placeholder" } else { name })
         out.specificity = sum(out.specificity, TAG_WEIGHT)
         return true
     }
@@ -410,7 +412,7 @@ priv fn Parser.pseudo(mut p: Parser, mut s: Selectors, start: u64, end: u64, mut
             "empty" => .Empty,
             "first-child" | "only-child" => .Nth { step: 0, offset: 1, from_end: false },
             "last-child" => .Nth { step: 0, offset: 1, from_end: true },
-            _ => if knows(NEVER, name) { .Never } else if knows(CONTROL, name) { .Control(of_button(name)) } else if knows(MEDIA, name) { .Media } else if knows(LINK, name) { if name.ends_with("any-link") { .AnyLink } else { .Link(name == "link") } } else { .Unknown },
+            _ => if knows(NEVER, name) { .Never } else if knows(CONTROL, name) { .Control(control_state(name)) } else if knows(MEDIA, name) { .Media } else if knows(LINK, name) { if name.ends_with("any-link") { .AnyLink } else { .Link(name == "link") } } else { .Unknown },
         })
         if name == "only-child" { part.simple.push(.Nth { step: 0, offset: 1, from_end: true }) }
     }

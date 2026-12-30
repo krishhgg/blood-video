@@ -30,6 +30,7 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 | Tags, `*`, classes, ids, attributes, the four combinators, `&`, `:is()`, `:where()`, `:not()`, `:root`, `:scope`, `:empty`, `:first-child`, `:last-child`, `:only-child`, `:nth-child()`, `:nth-last-child()` | yes or no |
 | What needs a mouse, a keyboard, a window or a scroll bar, such as `:hover`, `:focus` and `:target`, and `:host` | no, so `:not(:hover)` is yes. One case differs in a browser, see [The mouse](css.md#the-mouse) |
 | `:disabled`, `:enabled`, `:checked`, `:required`, `:optional`, `:indeterminate`, `:placeholder-shown`, `:in-range` and `:out-of-range` on a `<button>` | yes or no, but `:disabled` and `:enabled` are not known for one in a `<fieldset>` |
+| The same on an `<input>` for text, and `::placeholder` | yes or no, with the same exception. `:placeholder-shown` is yes if it has a `placeholder` and no value. |
 | `:any-link`, `:link` and `:visited` on an `<a>` | `:any-link` is yes with `href`. The other two are known if it starts with `https://`, `mailto:` or `tel:`. A link to the page itself counts as visited. |
 | Other states of form controls, and those of media | no for other elements, otherwise not known |
 | `:has()`, `:nth-child(… of …)`, `:nth-of-type()` and the like, `:lang()`, `:dir()`, `:defined`, `:read-only`, and every other name | not known |

@@ -39,24 +39,24 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
             if parts[i - 1] == "style=" {
                 for d in declarations(parts[i]) { ops.push(.SetStyle { id, name: d.name.clone(), value: d.value.clone() }) }
             }
-            for name in ["src", "lang", "href", "title"] {
+            for name in ["src", "lang", "href", "title", "type", "value", "placeholder", "size"] {
                 if parts[i - 1] == "$name=" { ops.push(.SetAttribute { id, name: name.clone(), value: parts[i].clone() }) }
             }
         }
         ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })
-        if name != "img" && name != "br" { open.push(id) }
+        if name != "img" && name != "br" && name != "input" { open.push(id) }
     }
     ops
 }
 
-/// Border boxes in 1/64 px from the top left of the frame, of all elements in the order of the
+/// Leaves out what style sheets and an `<input>` add to the tree. Border boxes in 1/64 px from the top left of the frame, of all elements in the order of the
 /// document. None for an element without a box.
 priv fn boxes_of(t: Tree, laid: Laid) -> Vec<Option<(i64, i64, i64, i64)>> {
     let found: Vec<Option<(i64, i64, i64, i64)>> = Vec.filled(t.nodes.len(), .None)
     let left: Vec<(u64, i64, i64)> = [(0u64, 0i64, 0i64)]
     while (try left.pop()).ok() is .Some((at, x, y)) {
         let p = laid.placed[at]
-        if !laid.boxes[at].is_anonymous { found[laid.boxes[at].place] = .Some((x + p.x, y + p.y, p.width, p.height)) }
+        if !laid.boxes[at].is_anonymous && laid.boxes[at].place < found.len() { found[laid.boxes[at].place] = .Some((x + p.x, y + p.y, p.width, p.height)) }
         for f in laid.lines[at].fragments {
             // An element over several lines is as large as all of its parts that have a size. If
             // none has, a browser gives the last one.
@@ -291,6 +291,10 @@ test "random flex boxes are as in Chromium" {
     provide { std.sys.Host } { assert compare("flex.txt")? == (23, 4) }
 }
 
+test "layouts with an <input> are as in Chromium" {
+    provide { std.sys.Host } { assert compare("fields.txt", faces()?)? == (0, 0) }
+}
+
 test "layouts with every other word are as in Chromium" {
     provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
 }
@@ -355,14 +359,14 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 69] = [
+priv const PAGES: [str; 70] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fixed", "image-opacity", "image-scaled", "image-translucent", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
-    "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
+    "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-fields", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
     "text-wrap", "thin-boxes", "thin-clips", "transform-nested", "transform-text", "transforms",
 ]

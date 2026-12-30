@@ -443,9 +443,10 @@ pub struct Winners {
     pub after: Option<u64> = .None
 }
 
-/// A box that rules can add at the start or at the end of an element.
+/// A box that rules can add at the start or at the end of an element, and the two in an `<input>`: around its value, which
+/// no rule reaches, or around its placeholder.
 @derive(Copy, Eq, Show)
-pub enum Pseudo { Before, After }
+pub enum Pseudo { Before, After, Value, Placeholder }
 
 /// A declaration of a style sheet, for the caller to read.
 @derive(Eq, Show)
@@ -516,11 +517,14 @@ pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [
 }
 
 /// What the style sheets give to a part of an element, after that has been looked at. Nobody else gives it anything.
-/// A `content` is among its wins if it has one, and only then the part is there.
-pub fn Cascader.look_part(mut c: Cascader, s: Styles, page: Page, at: u64, part: Pseudo) -> Winners fails { TooMuchWork } {
+/// A `content` is among its wins if it has one, and only then a `Before` or `After` is there. `browser` is as for [[Cascader.look]].
+pub fn Cascader.look_part(mut c: Cascader, s: Styles, page: Page, at: u64, part: Pseudo, browser: [Option<Own>]) -> Winners fails { TooMuchWork } {
     let all: Vec<Candidate> = []
+    for i in 0..browser.len() {
+        if browser[i] is .Some(own) { all.push(Candidate { key: key_of(BROWSER, NO_WEIGHT, i), from: .Browser(i), own, layer: BROWSER, is_sure: true }) }
+    }
     let doubts: Vec<Doubt> = []
-    let name: Option<str> = .Some(match part { .Before => "before", .After => "after" })
+    let name: Option<str> = .Some(match part { .Before => "before", .After => "after", .Value => "#value", .Placeholder => "placeholder" })
     let found = c.matcher.all(s.selectors, s.index, page, at)?
     let i = 0u64
     while i < found.len() { i = add_list(s, found, i, name, mut all) }

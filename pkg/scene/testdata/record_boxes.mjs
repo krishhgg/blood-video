@@ -8,6 +8,7 @@
 //   node pkg/scene/testdata/record_boxes.mjs places 1 0 > pkg/scene/testdata/places.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs buttons 1 200 > pkg/scene/testdata/buttons.txt
+//   node pkg/scene/testdata/record_boxes.mjs fields 2612 600 > pkg/scene/testdata/fields.txt
 //   node pkg/scene/testdata/record_boxes.mjs ratios 1 400 > pkg/scene/testdata/ratios.txt
 //   node pkg/scene/testdata/record_boxes.mjs containers 1 300 > pkg/scene/testdata/containers.txt
 //   node pkg/scene/testdata/record_boxes.mjs shares 1 400 3 > pkg/scene/testdata/shares.txt
@@ -21,6 +22,7 @@
 // "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
 // the size of the frame. The others are in a block.
 // "buttons" is "words" where many elements are a <button>, without the browser's own look of it.
+// "fields" is "words" where many elements are an <input> for text, with a border and a font of their own.
 // "ratios" is "flex" where many elements have an `aspect-ratio`.
 // "containers" is "flex" where many elements have a `container-type`, and some a ratio.
 // "shares" is "containers" with many lengths in `cqw`, `cqh` and the like.
@@ -39,7 +41,8 @@ const again = process.argv[2] === "again";
 const inPage = process.argv[2] === "page";
 const withSums = process.argv[2] === "sums";
 const withButtons = process.argv[2] === "buttons";
-const withWords = process.argv[2] === "words" || withSums || withButtons;
+const withFields = process.argv[2] === "fields";
+const withWords = process.argv[2] === "words" || withSums || withButtons || withFields;
 const withRatios = process.argv[2] === "ratios";
 const withShares = process.argv[2] === "shares";
 const withContainers = process.argv[2] === "containers" || withShares;
@@ -218,12 +221,37 @@ function element(depth, parentIsFlex, inButton = false) {
   // A button cannot be in another one: the browser would close the first.
   const isButton = withButtons && !inButton && some(0.5);
   const [css, flex, isInline] = style(parentIsFlex, isButton);
+  if (withFields && some(depth === 0 ? 0.1 : 0.6)) return field(css, parentIsFlex);
   if (!isButton && some(0.08)) return `<img src="../title-card/public/river.png" style="${isInline ? "" : "display: block; "}${css.replace("display: flex; ", "")}" />`;
   let inner = "";
   if (depth < depthHere) for (let n = Math.floor(next() * 4); n > 0; n--) inner += element(depth + 1, flex, inButton || isButton);
   if (isButton) return `<button style="${css}">${inner}</button>`;
   const tag = isInline && some(0.5) ? "span" : "div";
   return `<${tag} style="${isInline && tag === "div" && !flex ? "display: inline; " : ""}${css}">${inner}</${tag}>`;
+}
+
+// An <input> in a block is always a block here, because one in a line of text is not supported. Chosen like
+// everything else, so that the other kinds of layouts stay the same.
+const fieldLooks = ["border: 0 solid; padding: 0", "border: 1px solid red; padding: 4px 12px", "border: none", "border: 2px solid red; border-radius: 4px"];
+function field(css, parentIsFlex) {
+  const text = pick(["", 'value="Ada"', 'value="The river keeps its own time, and the ferry waits for nobody"', 'placeholder="Type here"', 'placeholder=""']);
+  const kind = pick(["", 'type="text" ', 'type="email" ', 'type="password" ', 'type="tel" ']);
+  const columns = pick(["", "", "", 'size="4" ', 'size="33" ', 'size="1" ']);
+  const own = [pick(fieldLooks), `font-family: ${pick(["Poppins", "'PT Serif'"])}`];
+  // Under 9 px and for sizes in %, the width is not known.
+  const rest = css.split("; ").filter((one) => one && !one.startsWith("font-size"));
+  if (some(0.7)) rest.push(`font-size: ${pick(["14px", "20px", "33.5px", "13.25px", "9px"])}`);
+  if (some(0.4)) rest.push(`line-height: ${pick(["20px", "1", "1.5", "40px", "normal", "10px"])}`);
+  if (some(0.1)) rest.push("font-weight: 700");
+  if (!parentIsFlex && !rest.some((one) => one === "display: none" || one === "display: flex")) rest.unshift("display: block");
+  // Each name once, as in the style object of a React element. `align-content` is an error in all boxes that are not flex boxes.
+  const last = new Map();
+  for (const one of [...own.join("; ").split("; "), ...rest]) {
+    const name = one.slice(0, one.indexOf(":"));
+    last.delete(name);
+    if (name !== "align-content") last.set(name, one);
+  }
+  return `<input ${kind}${columns}${text} style="${[...last.values()].join("; ")}" />`;
 }
 
 // Rules that random layouts rarely meet, one per layout.
@@ -341,6 +369,16 @@ const buttonRules = [["display: block", ""], ["display: flex", ""], ["display: i
   ["left: 10px; right: 30px; height: 40px", "left: 10px; top: 5px; bottom: 15px", "inset: 0", "inset: 0; margin: auto", "left: 0; right: 0; display: flex", "right: 9px"].map((css) => box("width: 300px; height: 200px; position: relative", button(`position: absolute; ${css}`, bar))),
   '<div style="width: 90px">' + button("display: block", '<img src="../title-card/public/river.png" style="display: block; width: 50%" />') + "</div>",
 );
+const input = (css, more = "") => `<input ${more} style="border: 1px solid red; padding: 4px 12px; font-family: Poppins; font-size: 14px; ${css}" />`;
+const fieldRules = [["display: block", ""], ["display: inline-block", "display: flex"], ["display: inline-block", "display: flex; align-items: flex-start"], ["display: block", "display: flex; flex-direction: column"], ["display: flex", "display: flex; height: 90px; align-items: baseline"], ["display: flex", "width: 90px; display: flex"], ["display: block", "width: 90px"]].flatMap(([own, parent]) =>
+  [
+    "", "height: 36px", "height: 7px", "height: 60%", "min-height: 60px", "height: 100px; max-height: 50px", "line-height: 20px", "line-height: 40px", "line-height: 40px; height: 60px", "line-height: 40px; height: 30px", "line-height: 40px; height: 60px; max-height: 20px", "line-height: 1", "line-height: 15px", "line-height: 1.5", "line-height: 2; min-height: 90px",
+    "line-height: 40px; height: 50%", "width: 100%", "width: 50%", "max-width: 50%", "width: 100%; min-width: 0", "max-width: 30px", "min-width: 70%", "margin: 7px auto", "flex: 1", "flex: 1; min-width: 0", "flex: none", "width: 60px", "box-sizing: border-box", "box-sizing: border-box; width: 100%; height: 36px", "aspect-ratio: 2; width: 100px", "aspect-ratio: 2; height: 40px", "font-size: 13.3333px", "overflow: visible", "align-self: baseline; line-height: 40px; height: 10px",
+  ].map((css) => box(`width: 300px; position: relative; ${parent}`, box("width: 9px; height: 9px") + input(`${own}; ${css}`, css.length % 2 ? 'value="Ada"' : "")))).concat(
+  ["left: 10px; right: 30px; height: 40px", "left: 10px; top: 5px; bottom: 15px", "inset: 0", "inset: 0; margin: auto", "left: 0; right: 0; display: flex", "right: 9px", "right: 290px", "left: 0; width: 50%"].map((css) => box("width: 300px; height: 200px; position: relative", input(`position: absolute; ${css}`))),
+  // What is around an <input> and as wide as its contents.
+  ["", "width: 100%", "width: 50%", "max-width: 50%", "width: 100%; min-width: 40px", "flex: 1", "min-width: 0", "width: 60px"].flatMap((css) => ["position: absolute", "position: absolute; display: flex", "position: absolute; display: flex; flex-wrap: wrap", "position: absolute; display: flex; flex-direction: column", "position: absolute; left: 500px; display: flex", "position: absolute; left: 500px"].map((outer) => box(outer, input(`display: block; ${css}`) + box("width: 30px; height: 5px")))),
+);
 // A box of each type in many places.
 const containerRules = [];
 const card = box("width: 80px; height: 20px");
@@ -375,7 +413,7 @@ for (const outer of ["display: flex", "display: flex; height: 120px", "display: 
     }
   }
 }
-const rules = { images: [], containers: containerRules, shares: shareRules, buttons: buttonRules, places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
+const rules = { images: [], containers: containerRules, shares: shareRules, buttons: buttonRules, fields: fieldRules, places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
 const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);
@@ -438,7 +476,7 @@ const page = await browser.newPage({ viewport: { width: 640, height: 360 }, devi
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
 if (inPage) rules.splice(0, rules.length, ...cells);
-if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+if (inPage || withFields) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
 for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
   depthHere = pick([1, deepest]);

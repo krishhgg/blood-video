@@ -1,0 +1,73 @@
+namespace bvideo.scene
+
+// What had to be true for an <input>, written down before the recordings in `fields.txt`, `field-widths.tsv` and the page `text-fields`
+// were made, on Linux x86-64 with seeds that had not been used before:
+//   - Boxes: none is more than 1/32 px off. A layout that is refused has an error with a name, and those are counted.
+//   - Widths by `size`: exact, or refused.
+//   - The page: SSIM of at least 0.985, and at most 2 of 255 off in flat areas, like all other pages.
+
+priv fn codes_in(html: str, faces: Vec<Face>) -> str fails { BadScene } {
+    let (_, laid) = lay_out_page(faces, "<div style=\"font-family: Poppins; font-size: 20px\">$html</div>", 640, 360)?
+    std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], "; ")
+}
+
+test "an <input> without a width is as wide as in Chromium" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let (refused, wrong) = (0u64, 0u64)
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/field-widths.tsv")?.lines() {
+        let p = line.split("\t")
+        let size = if p[3].is_empty() { "" } else { "size=\"${p[3]}\" " }
+        let (got, codes) = page("<input ${size}style=\"display: block; border: 0 solid; padding: 0; font: ${p[1]} ${p[2]}px '${p[0]}'\" />", 640, 360, fonts)?
+        if !codes.is_empty() {
+            assert codes == ["BV5001"]
+            refused += 1
+            continue
+        }
+        let width = match got[0] { .Some(b) => b.2, .None => -1 }
+        if width.to_f64() != std.num.parse_f64(p[4])? * 64.0 { wrong += 1 }
+    }
+    // They have sizes with more than two digits after the point, where the width of the next hundredth is another one.
+    assert "$refused $wrong" == "205 0"
+} }
+
+test "the size of an <input> is read as the standard says" {
+    for (written, columns) in [("", 20u32), ("7", 7), (" 7px", 7), ("+7", 7), ("-7", 20), ("0", 20), ("a", 20), ("007", 7), ("7.9", 7), ("99999999999999999999", MAX_COLUMNS)] { assert "$written ${columns_of(written)}" == "$written $columns" }
+}
+
+test "what an <input> shows is its value or its placeholder" {
+    let cases: Vec<(Vec<(str, str)>, str)> = [
+        ([("value", "a b")], "Value a b"), ([("value", ""), ("placeholder", "x")], "Placeholder x"), ([("placeholder", "x\ny")], "Placeholder xy"), ([("value", "a"), ("placeholder", "x")], "Value a"),
+        ([("value", " a  b ")], "Value _a _b_"), ([("value", " a "), ("type", "EMAIL")], "Value a"), ([("value", "a b"), ("type", "password")], "Value \u{2022}\u{2022}\u{2022}"), ([], "Placeholder _"), ([("type", "nothing"), ("value", "a")], "Value a"),
+    ]
+    for (attributes, wanted) in cases {
+        let found = Findings { list: [] }
+        let (part, text) = field_text(element("input", [Named { name: a.0.clone(), value: a.1.clone() } for a in attributes], ""), mut found)
+        assert found.list.is_empty() && "$part ${text.replace("\u{a0}", "_")}" == "Pseudo.$wanted"
+    }
+}
+
+test "what is not known about an <input> is reported" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let look = "display: block; border: none; font: inherit"
+    for (html, wanted) in [
+        ("<input value=\"a\" style=\"$look\" />", ""),
+        ("<input value=\"a\" style=\"display: block; font: inherit\" />", "BV2002 border-style: inset"),
+        ("<input value=\"a\" style=\"display: block; border: none\" />", "BV4004 font-family: Arial"),
+        ("<input type=\"checkbox\" style=\"$look\" />", "BV3020 <input type=\"checkbox\">"), ("<input type=\"number\" value=\"1\" style=\"$look\" />", "BV3020 <input type=\"number\">"),
+        ("a<input style=\"border: none; font: inherit\" />", "BV5001 <input> among text"),
+        ("<input value=\"a\tb\" style=\"$look\" />", "BV5001 a tab in an <input>"),
+        ("<input type=\"password\" value=\"e\u{301}\" style=\"$look\" />", "BV5001 the value of an <input type=\"password\">"),
+        ("<input style=\"$look; font-size: 8px\" />", "BV5001 the width of an <input>"), ("<input style=\"$look; font-size: 8px; width: 90px\" />", ""),
+    ] { assert "$html ${codes_in(html, fonts)?}" == "$html $wanted" }
+    for name in ["disabled", "autofocus", "list"] { assert element_refusals(Node { style: declarations("border: none"), ..element("input", [Named { name: name.clone(), value: "" }], "") }).len() == 1 }
+} }
+
+test "`::placeholder` can set what was recorded" {
+    for (rule, wanted) in [("color: red; opacity: 0.5; font-weight: 700; text-align: right", ""), ("font-size: 9px", "BV2002 input::placeholder { font-size: 9px } (1.css:1)"), ("margin: 3px", "BV2002 input::placeholder { margin: 3px } (1.css:1)"), ("transition: color 1s", "BV2002 input::placeholder { transition: color 1s } (1.css:1)")] {
+        let t = Tree.new()
+        t.apply(operations("<input placeholder=\"a\" style=\"border: none\" />"))?
+        let found = Findings { list: [] }
+        let _ = match_all(t, styles_of(["input::placeholder { $rule }"], 640, 360), 640, 360, mut found)
+        assert "$rule: ${std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")}" == "$rule: $wanted"
+    }
+}

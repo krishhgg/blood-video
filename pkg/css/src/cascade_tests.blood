@@ -190,7 +190,7 @@ priv fn before(css: str) -> str fails { TooMuchWork } {
     let c = Cascader.new()
     let page = page_of("a b", "x")
     let _ = c.look(s, page, 0, [], [], [])?
-    let won = c.look_part(s, page, 0, .Before)?
+    let won = c.look_part(s, page, 0, .Before, [])?
     let out = ["${s.text(i).name}: ${win.value ?? s.text(i).value}" for win in won.wins if win.from is .Sheet(i)]
     for doubt in won.doubts { out.push("${doubt.why}? ${s.text(doubt.declaration).name}") }
     std.text.join(out, "; ")

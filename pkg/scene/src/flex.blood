@@ -170,7 +170,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
 
     if column { refuse_known_height(boxes, at, mut l) }
     let limit_size = if column { s.min_height } else { s.min_width }
-    let is_loose = limit_size == .Auto && !s.clips
+    let is_loose = limit_size == .Auto && !s.scrolls()
     let narrow = 0i64
     let wide = 0i64
     if column && (from_basis.is_none() || is_loose) {
@@ -188,7 +188,8 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
     } else if !column {
         let height = height_for(boxes, parent, at, base_height(inside), inside.width)
         let (a, b) = child_widths(boxes, faces, at, height, base_height(inside), .Some(inside.width), mut l)?
-        narrow = a
+        // Like for the widths of its parent, see `outer_widths`.
+        narrow = if s.is_field && s.width.is_share() { frame } else { a }
         wide = b
         if s.ratio is .Some((w, h)) && height is .Some(own) && !(boxes[at].content is .Image { .. }) {
             // The size to start from is that of the ratio alone. The contents only count as the least one.
@@ -602,7 +603,7 @@ priv fn as_item(s: Style, wrap: Wrap, least: i64, most: i64, set: Option<i64>, h
     let can_vanish = gives && !(wrap == .NoWrap && s.shrink == 0.0 && (start ?? 0) > frame)
     let low = least_outer(s.min_width, .None, s.border_box, frame)
     let lower = low
-    let is_loose = s.min_width == .Auto && !s.clips
+    let is_loose = s.min_width == .Auto && !s.scrolls()
     if is_loose {
         low = .Some(std.num.min(between(least, .None, high), set ?? least))
         lower = if can_vanish { .Some(frame) } else { low }
