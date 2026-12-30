@@ -440,6 +440,26 @@ test "the work of painting grows evenly with groups and coloured elements" {
     }
 }
 
+/// Small things to repeat: an image, the start of an element with sides, and an absolute box.
+priv const ONE_IMAGE: str = "<img src=\"lantern.png\" style=\"width: 9px\" />"
+priv const ONE_SIDE: str = "<span style=\"padding: 0 2px\">"
+priv const ONE_BOX: str = "<div style=\"position: absolute; left: 0; top: 0; width: 1px; height: 1px\"></div>"
+
+test "the work of a line grows evenly with the sides of its elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["$ONE_SIDE$ONE_IMAGE</span>", "${ONE_SIDE}a</span> ", "${ONE_SIDE}a</span> $ONE_IMAGE"] {
+            assert_grows_evenly(fonts, "width: 1px", one)?
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        for one in ["${ONE_SIDE}a</span>b$ONE_BOX ", "${ONE_SIDE}a$ONE_BOX</span>b ", "$ONE_IMAGE<span>$ONE_BOX<br /></span>"] {
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]

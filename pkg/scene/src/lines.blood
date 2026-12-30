@@ -280,11 +280,11 @@ priv fn Images.ended(m: Images, p: Paragraph, first: u64, from: u64) -> i64 {
 
 /// Whether negative margins let the node that ends here, or goes on, start before the line does. Then a box of no
 /// width has room for some of it.
-priv fn Images.is_drawn_back(m: Images, p: Paragraph, first: u64, from: u64, seen: u64) -> bool {
+priv fn Images.is_drawn_back(m: Images, p: Paragraph, first: u64, from: u64, end: End) -> bool {
     if m.frames.is_empty() { return false }
-    for part in p.parts[first..] {
+    for part in p.parts[first..end.stop] {
         let .Text { from: a, to, .. } = part else { continue }
-        if to < seen { continue }
+        if to < end.seen { continue }
         let start = std.num.max(a, from)
         return p.pen[start] - p.pen[from] + m.between(from, start + 1) * UNIT < 0
     }
@@ -519,7 +519,7 @@ priv fn line_end(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, r
             if !ends[i].is_last {
                 let (seen, next) = (ends[i].seen, ends[i].next)
                 // The narrowest width is measured without setting anything again, unless a negative margin makes room.
-                ends[i].past = if is_free { seen } else if is_narrowest && seen == next && !images.is_drawn_back(p, line.part, from, seen) { char_end(p.text, next) } else { past_of(p, line.part, ends[i].stop, from, seen, next, is_left, is_narrowest, false) }
+                ends[i].past = if is_free { seen } else if is_narrowest && seen == next && !images.is_drawn_back(p, line.part, from, ends[i]) { char_end(p.text, next) } else { past_of(p, line.part, ends[i].stop, from, seen, next, is_left, is_narrowest, false) }
             }
             spend(mut l, 1 + (ends[i].next - from + ends[i].stop - line.part) / STEP)?
             let shaped = shape(p, faces, line.part, from, ends[i], mut l.found) ?? []
@@ -573,6 +573,7 @@ priv fn is_over_before_image(p: Paragraph, images: Images, first: u64, from: u64
     if p.text.byte(next) != 0x0A || p.text[from..next].trim_end_view() != OBJECT_TEXT || images.between(from, from + 1) <= room + 1 { return false }
     for part in p.parts[first..] {
         if end_of(part) <= from { continue }
+        if begins_after(part, next) { break }
         match part { .Box { .. } => return false, .Open { at, .. } if at > from => return true, _ => {} }
     }
     true
@@ -1037,16 +1038,21 @@ priv fn side_at_box(p: Paragraph) -> Option<u64> {
 /// An inline element that ends right after an absolute box, if there is no room on this line for its right side.
 /// Chromium does not keep that side with the text before the box, and gives it a line of its own.
 priv fn side_in_way(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, end: End, room: i64, mut l: Layout) -> Option<u64> fails { TooComplex } {
+    // An element that ends after the next break is on a later line, and this one is not too short because of its side.
+    let next = end.next + 1
+    while next < p.text.len() && !p.breaks[next] { next += 1 }
+    let stop = end.stop
+    while stop < p.parts.len() && !begins_after(p.parts[stop], next) { stop += 1 }
+    spend(mut l, (stop - line.part) / STEP)?
     let is_after_box = false
-    for i in line.part..p.parts.len() {
+    for i in line.part..stop {
         match p.parts[i] {
             .Text { .. } | .Image { .. } => is_after_box = false,
             .Box { .. } => is_after_box = true,
             .Close { look, at } => {
                 if !is_after_box || !sides_of(p.looks[look].style).1 || at <= line.start { continue }
-                // The word before the box is on a later line, and this one is not too short because of the side.
-                for place in end.next + 1..at { if p.breaks[place] { return .None } }
-                let whole = End { seen: at, past: at, next: at, reset: at, ..end }
+                if at > next { return .None }
+                let whole = End { seen: at, past: at, next: at, stop: i, reset: at, ..end }
                 if width_of(p, images, faces, line.part, line.start, whole, mut l)? <= room { continue }
                 // Without the sides, and without a space before the box.
                 let seen = if is_space_at(p, at - 1) { at - 1 } else { at }
