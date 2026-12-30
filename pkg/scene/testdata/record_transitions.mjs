@@ -62,9 +62,21 @@ for (let i = 0; i < count; i++) {
   cases.push({ around: one(["", "color: lime", "display: flex", "font-size: 30px; line-height: 2"]), before: `${same}${list()}; ${transition()}`, after: `${same}${list()}; ${transition()}` });
 }
 
+// Pictures as a background. They come last, so that the random cases above stay as they are.
+const dot = (rgb) => Buffer.from([0x42, 0x4d, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, ...Array(24).fill(0), ...rgb, 0]);
+const files = { "red.bmp": dot([0, 0, 255]), "blue.bmp": dot([255, 0, 0]) };
+const layers = ["none", ...Object.keys(files).map((name) => `url(${name})`), "linear-gradient(red, blue)", "linear-gradient(blue, red)"];
+for (const before of layers) for (const after of layers) if (before !== after) cases.push({ around: "color: lime", before: `background-image: ${before}`, after: `background-image: ${after}; transition: all 1s` });
+// Several images, also against a single one.
+const lists = ["url(red.bmp), url(red.bmp)", "url(red.bmp), url(blue.bmp), url(blue.bmp)", "url(red.bmp), url(blue.bmp), url(red.bmp)", "none, url(red.bmp)", "none, url(blue.bmp)", "url(red.bmp), none", "url(red.bmp), url(blue.bmp)", "url(blue.bmp), url(red.bmp)", "url(red.bmp), linear-gradient(red, blue)", "url(blue.bmp), linear-gradient(red, blue)", "linear-gradient(red, blue), linear-gradient(blue, red)", "linear-gradient(blue, red), linear-gradient(red, blue)"];
+for (const before of [...layers, ...lists]) for (const after of [...layers, ...lists]) if (before !== after && (lists.includes(before) || lists.includes(after))) cases.push({ around: "color: lime", before: `background-image: ${before}`, after: `background-image: ${after}; transition: all 1s` });
+
 const browser = await launch();
 const page = await browser.newPage();
-await page.setContent('<!doctype html><html lang="en"><style>* { box-sizing: border-box }</style><body><div id="around"></div></body></html>');
+await page.route("https://pictures.test/**", (route) => route.fulfill({ contentType: "image/bmp", body: files[route.request().url().split("/").pop()] }));
+await page.setContent('<!doctype html><html lang="en"><base href="https://pictures.test/"><style>* { box-sizing: border-box }</style><body><div id="around"></div></body></html>');
+// They have to be loaded, or nothing can fade.
+await page.evaluate(async (list) => { for (const src of list) await Object.assign(new Image(), { src }).decode(); }, Object.keys(files));
 const lines = await page.evaluate(({ cases, known }) => {
   const around = document.querySelector("#around");
   const look = (e) => getComputedStyle(e).opacity;

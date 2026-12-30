@@ -106,6 +106,7 @@ Chromium cuts out what the box shows first, and then makes that smaller. So the 
 | Size and place are cut to 1/64 px | Our recordings: 26 of 30 boxes on whole pixels fitted a canvas with these numbers, and pictures of plain ramps agreed |
 | Only the part that shows is made smaller | Our recordings: with the whole picture 168 of 240 cells were right, with the part 198 |
 | If all four edges of that part are within 1/64 px of whole pixels of the picture, it goes to those | Our recordings: of the limits 0.004 to 0.1 px this one was right most often, for 383 of 402 cells instead of 377. That browsers do something like this was a vague idea from before, source unknown |
+| The colour behind an opaque picture is left out | Our recordings: in 19 boxes, scaled and moved ones among them, a red colour behind the picture changed no byte, neither that of the box itself nor that of a box around it. Behind a file that can store alpha, with 255 everywhere, it changed 327 to 1,639 bytes in the 15 boxes with edges between two pixels, by up to 64 steps |
 
 ### How close it is
 

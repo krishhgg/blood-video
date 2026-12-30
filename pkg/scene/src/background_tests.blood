@@ -63,7 +63,7 @@ test "several images that cannot be drawn together are reported" {
         let two = "background-image: linear-gradient(red, blue), linear-gradient(red, lime)"
         for (style, wanted) in [
             (two.clone(), ""), ("$two; background-size: 20px, 100% 100%", ""), ("$two; border-radius: 5px", "BV5010 background-image"), ("$two, none; background-color: red", ""),
-            ("background-image: linear-gradient(red, blue), url(a.png)", "BV5010 background-image"), ("background-image: url(a.png), url(a.png)", "BV5010 background-image"), ("background-image: none, linear-gradient(red, blue); border-radius: 5px", "")
+            ("background-image: linear-gradient(red, blue), url(a.png)", "BV5010 background-image"), ("background-image: url(a.png), linear-gradient(red, blue)", "BV5010 background-image"), ("background-image: url(a.png), url(a.png)", "BV5010 background-image"), ("background-image: none, linear-gradient(red, blue); border-radius: 5px", "")
         ] {
             let t = Tree.new()
             t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background-size: cover; $style\"></div>"))?
@@ -166,6 +166,12 @@ test "a background can be a picture" {
     assert child_of("", "background: url(a.png); background-image: initial", mut found).picture().is_none() && found.list == []
 }
 
+priv fn picture_reports(address: str, images: Vec<ImageFacts>) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: url($address) center / cover\"></div>"))?
+    ["${d.code} ${d.message}" for d in paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list]
+}
+
 test "a picture as a background that cannot be drawn is reported" {
     provide { std.sys.Host } {
         let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: true, sha256: [7; 32] }]
@@ -190,6 +196,7 @@ test "a picture as a background that cannot be drawn is reported" {
                 assert "$style ${shown.len()} ${list.resources.len()}" == "$style $drawn"
              }
         }
+        assert picture_reports("", images)? == ["BV5003 the address is empty"] && picture_reports("b.png", images)? == ["BV5003 the image is not among the loaded files"]
         // The box around it cuts it off, or does not.
         for (outside, wanted) in [("border-radius: 9px; overflow: hidden", "BV5010 border-radius"), ("border-radius: 9px", ""), ("overflow: hidden", ""), ("border-radius: 0; overflow: hidden", ""), ("clip-path: inset(0 round 5px)", "BV5010 clip-path, BV5010 border-radius")] {
             let t = Tree.new()
@@ -200,6 +207,36 @@ test "a picture as a background that cannot be drawn is reported" {
         }
     }
 }
+
+/// Recorded with `testdata/record_covered_colour.mjs`: the colour behind an opaque picture changes no byte in Chromium, also where the edges
+/// of the box are soft. A file that can store alpha is not opaque, even with 255 everywhere.
+test "the colour behind an opaque picture is left out" { provide { std.sys.Host } {
+    for (style, opaque, wanted) in [("", true, 0u64), ("transform: scale(1.1)", true, 0), ("border: 3px solid #123456; transform: scale(1.1)", true, 0), ("", false, 1), ("transform: scale(1.1)", false, 1)] {
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque, sha256: [7; 32] }]
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: #ff0000 url(a.png) center / cover; $style\"></div>"))?
+        let Painted { list, found, .. } = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+        let red = styled("color: #ff0000").text.color
+        let count = 0u64
+        for command in list.commands { if command is .FillRect { color, .. } { if color == red { count += 1 } } }
+        assert "$style $opaque $count ${found.list.len()}" == "$style $opaque $wanted 0"
+    }
+    // Also if the list has a `none` over it. A picture with another image is refused.
+    for (opaque, wanted) in [(true, false), (false, true)] {
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque, sha256: [7; 32] }]
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: none, #ff0000 url(a.png) center / cover; transform: scale(1.1)\"></div>"))?
+        let Painted { list, found, .. } = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+        assert found.list.is_empty() && list.commands.any({ k => k is .FillRect { .. } }) == wanted
+    }
+    // The colour of a box around it, too.
+    for (opaque, wanted) in [(true, false), (false, true)] {
+        let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque, sha256: [7; 32] }]
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; background: #ff0000; transform: scale(1.1)\"><div style=\"height: 60px; background: url(a.png) center / cover\"></div></div>"))?
+        assert paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).list.commands.any({ k => k is .FillRect { .. } }) == wanted
+    }
+} }
 
 test "a background can be cut to the letters, and letters have a colour of their own" {
     for own in ["background-clip: text", "-webkit-background-clip: TEXT", "background: red text", "background: text padding-box red", "background: padding-box text red"] { assert "$own ${styled(own).clips_to_text && refusals(own) == []}" == "$own true" }

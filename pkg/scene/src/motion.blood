@@ -276,6 +276,15 @@ priv fn is_between(a: Size, b: Size) -> bool { a != b && a != .Auto && b != .Aut
 
 /// The properties with values that a browser goes from one to the other of. Recorded in `testdata/transitions.jsonl`:
 /// all pairs of values that this package reads, and which of them start a transition. Words never do.
+/// Whether Chromium fades from one list of images to the other: only if both have nothing but pictures, and one of them is another in a
+/// place that both lists have. Recorded in `testdata/transitions.jsonl`, 252 pairs of lists.
+priv fn fades(a: Vec<BackImage>, b: Vec<BackImage>) -> bool {
+    let only_pictures = a.all({ i => i is .Picture(_) }) && b.all({ i => i is .Picture(_) })
+    if !only_pictures { return false }
+    for i in 0..std.num.min(a.len(), b.len()) { if a[i] != b[i] { return true } }
+    false
+}
+
 priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     let out: Vec<str> = []
     if a.text.color != b.text.color { out.push("color") }
@@ -310,6 +319,7 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.opacity != b.opacity { out.push("opacity") }
     // Chromium keeps the word, also where both are the same colour.
     if a.background_is_current != b.background_is_current || (!a.background_is_current && a.background != b.background) { out.push("background-color") }
+    if fades(a.back.images, b.back.images) { out.push("background-image") }
     if a.back.places_x != b.back.places_x { out.push("background-position-x") }
     if a.back.places_y != b.back.places_y { out.push("background-position-y") }
     if a.back.sizes != b.back.sizes && (a.back.sizes.len() > 1 || b.back.sizes.len() > 1 || has_between(a.back.size(), b.back.size())) { out.push("background-size") }
