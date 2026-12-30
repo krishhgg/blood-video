@@ -31,6 +31,9 @@ test("listeners for what never comes are taken and never called, and there is st
   inBoth(async (show) => {
     for (const at of [0, 3, 1]) assert.deepEqual(await show("Quiet", at), { text: `quiet${at}undefinedundefined`, said: [], messages: [] });
     assert.deepEqual((await show("PackageListens")).said, []);
+    assert.deepEqual(await show("LoadOthers"), { text: "quiet", said: [], messages: [] });
+    assert.deepEqual((await show("ObservesOldValue")).said, []);
+    assert.equal((await show("DynamicName")).text, "undefinedfunction");
     assert.deepEqual(await show("OwnWindow"), { text: "resize", said: [], messages: [] }, "a window of the project's own");
   }));
 
@@ -43,6 +46,12 @@ test("an event that may come is an error that names it, also if the project catc
       Transition: ['BV3006 img ref: addEventListener("transitionend")', /may come in a browser/],
       ImageLoad: ['BV3006 img ref: addEventListener("load")', /./],
       DocumentUnknown: ['BV3007 document.addEventListener("made-up")', /may come in a browser/],
+      LoadCapture: ['BV3007 document.addEventListener("load")', /with `capture` it also hears every image/],
+      LoadCaptureOption: ['BV3007 document.addEventListener("load")', /with `capture` it also hears every image/],
+      ObservesNothing: ["BV3001 component", /TypeError: .*at least one of/],
+      ObservesNoOptions: ["BV3001 component", /TypeError: .*at least one of/],
+      ObservesFalse: ["BV3001 component", /TypeError: .*attributes is false/],
+      ObservesText: ["BV3001 component", /TypeError: .*characterData is false/],
       HtmlLoad: ['BV3007 document.documentElement.addEventListener("load")', /./],
       HtmlClass: ["BV3007 document.documentElement.classList", /./],
       ObservesRef: ["BV3007 MutationObserver.observe()", /only document\.documentElement/],
