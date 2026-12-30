@@ -86,6 +86,9 @@ priv fn golden_display() -> DisplayList {
             .PushBackdrop { shape: shape(700.0, 420.0, 200.0, 80.0, 12.0), functions: [.Blur { deviation: 8.0 }, .Saturate { amount: 1.5 }], opacity: 0.75 },
             .FillRoundedRect { shape: shape(700.0, 420.0, 200.0, 80.0, 12.0), color: Color.from_srgb8(255, 255, 255, 0.25) },
             .PopBackdrop,
+            .PushPattern { tile: Rect { x: 352.0, y: 516.0, width: 12.0, height: 8.5 }, to: Rect { x: 352.0, y: 516.0, width: 288.0, height: 17.0 } },
+            .FillRect { rect: Rect { x: 352.0, y: 516.0, width: 6.0, height: 8.5 }, color: Color.from_srgb8(56, 189, 248, 1.0) },
+            .PopPattern,
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
             .FillPath { path: golden_badge(), rule: .EvenOdd, smooth: true, paint: sky },
             .StrokePath {
@@ -148,7 +151,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "024f286000df5d72e56c5b22bcac2b1eceb77f7e68e5b07854805a86ba41d273"
+        assert std.enc.hex_str(display_hash(want)) == "1d5f62694abb2d61f7e08befb4a1aa4a2b53683059e5d4662dfb14da1ab1b85d"
     }
 }
 
@@ -324,17 +327,26 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
         if scope == 3 { list.commands.push(.PushFilter { functions: [Filter.Brightness { amount: draw_size(mut t) }, .Grayscale { amount: draw_unit(mut t) }, .Saturate { amount: draw_size(mut t) }, .Blur { deviation: draw_size(mut t) }, .DropShadow { offset: draw_point(mut t), deviation: draw_size(mut t), color: draw_color(mut t) }][t.pick(5)..].to_vec() }) }
+        if scope == 4 {
+            // The place of a copy, so that at most two lie beside it.
+            let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
+            list.commands.push(.PushPattern { tile, to: tile })
+        }
         if scope == 5 {
             list.commands.push(.PushMask)
             if t.pick(2) == 1 { list.commands.push(draw_paint(mut t)) }
             list.commands.push(.UseMask)
         }
         if scope == 6 { list.commands.push(.PushBackdrop { shape: draw_shape(mut t), functions: [Filter.Grayscale { amount: draw_unit(mut t) }, .Blur { deviation: draw_size(mut t) }][t.pick(2)..].to_vec(), opacity: draw_unit(mut t) }) }
-        list.commands.push(draw_paint(mut t))
+        let inner = draw_paint(mut t)
+        // An image cannot lie in a pattern.
+        if scope == 4 && (inner is .DrawImage { .. } || inner is .TileImage { .. }) { inner = .FillRect { rect: draw_rect(mut t), color: draw_color(mut t) } }
+        list.commands.push(inner)
         if scope == 0 { list.commands.push(.PopTransform) }
         if scope == 1 { list.commands.push(.PopClip) }
         if scope == 2 { list.commands.push(.PopLayer) }
         if scope == 3 { list.commands.push(.PopFilter) }
+        if scope == 4 { list.commands.push(.PopPattern) }
         if scope == 5 { list.commands.push(.PopMask) }
         if scope == 6 { list.commands.push(.PopBackdrop) }
     }

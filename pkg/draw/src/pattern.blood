@@ -1,0 +1,57 @@
+namespace bvideo.draw
+
+// Patterns: what is between PushPattern and PopPattern is drawn once into a picture, before the bands, and that is repeated.
+// docs/contracts/display-list.md has the rules, "Patterns".
+
+/// Draws one copy of a pattern as a part, and returns its PopPattern and the step that repeats it, unless nothing of it can be seen.
+/// `outer` is where the contents begin, and the surface and the transform that the pattern is on.
+priv fn prepare_pattern(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan: Plan, tile: bvideo.contract.Rect, to: bvideo.contract.Rect, outer: Start) -> (u64, Option<Step>) fails { Error } {
+    let command = outer.at - 1
+    if outer.filters > MAX_FILTERS_INSIDE { fail Error.TooLargePattern { command } }
+    let m = outer.matrix
+    let end = end_of_pattern(list, command)
+    if flattens(m) { return (end, .None) }
+    let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, m, outer.width, outer.height)
+    if shape.top >= shape.bottom { return (end, .None) }
+    // The length of a side of the tile on the surface, in whole pixels. The numbers of a list are `f32`, so 50 px at a scale of 1.1 are a
+    // little more than 55 px in `f64`. Rounded to `f32` they are 55, as in Chromium.
+    let long: fn(f32, f64, f64) -> f64 = { side, x, y => std.f64.max((side * (x * x + y * y).sqrt().to_f32()).ceil().to_f64(), 1.0) }
+    let (across, down) = (long(tile.width, m.a, m.b), long(tile.height, m.c, m.d))
+    let most = bvideo.contract.MAX_SIDE.to_f64()
+    if !(across <= most && down <= most) { fail Error.TooLargePattern { command } }
+    let (width, height) = (across.to_u64(), down.to_u64())
+    let (x, y) = (across / tile.width.to_f64(), down / tile.height.to_f64())
+    let own = Matrix { a: x, b: 0.0, c: 0.0, d: y, e: -tile.x.to_f64() * x, f: -tile.y.to_f64() * y }
+    for v in [own.a, own.d, own.e, own.f] { if !(v.abs() <= MAX_MATRIX) { fail Error.TooLarge { command } } }
+
+    let found = prepare_from(mut d, list, mut plan, Start { matrix: own, turns: outer.turns + 1, width: width.to_u32(), height: height.to_u32(), ..outer })?
+    if is_empty(found.area) { return (found.end, .None) }
+    let whole = Area { left: 0, top: 0, right: width, bottom: height }
+    // While it is made there are three copies of it.
+    plan.part_bytes += area_bytes(whole)
+    if plan.part_bytes + 3 * area_bytes(whole) > MAX_FILTER_BYTES { fail Error.TooLargePattern { command } }
+
+    // From the surface to the pixels of the picture.
+    let back = inverse(m)
+    let map = Matrix { a: back.a * x, b: back.b * y, c: back.c * x, d: back.d * y, e: back.e * x + own.e, f: back.f * y + own.f }
+    for v in [map.a, map.b, map.c, map.d, map.e, map.f] { if !(v.abs() <= MAX_MATRIX) { return (found.end, .None) } }
+    // Any copy is as good as the first one, and small numbers are more exact.
+    map.e = map.e % across
+    map.f = map.f % down
+    plan.parts.push(Inner { steps: found.steps.clone(), width, contents: found.area, functions: [], scale: Spot { x: 1.0, y: 1.0 }, working: whole, kept: whole, way: .Filter })
+    let view = View { picture: 0, copy: .None, map, part: Cut { x: 0, y: 0, width, height }, across: true, down: true, exact: true }
+    (found.end, .Some(Step.Pattern { shape, part: plan.parts.len() - 1, view }))
+}
+
+/// The PopPattern of the PushPattern `at`.
+priv fn end_of_pattern(list: bvideo.contract.DisplayList, at: u64) -> u64 {
+    let open = 0u64
+    for i in at..list.commands.len() {
+        if list.commands[i] is .PushPattern { .. } { open += 1 }
+        if list.commands[i] is .PopPattern {
+            open -= 1
+            if open == 0 { return i }
+        }
+    }
+    list.commands.len()
+}

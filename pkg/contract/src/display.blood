@@ -108,6 +108,10 @@ pub enum Command {
     DrawImage { image: u32, from: Rect, to: Rect },
     /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
     TileImage { image: u32, tile: Rect, to: Rect, repeat_x: bool, repeat_y: bool },
+    /// Fills `to` with copies of what is drawn up to `PopPattern`. That is drawn once, on a clear surface of its own, and cut
+    /// at `tile`, which is the place and size of one copy.
+    PushPattern { tile: Rect, to: Rect },
+    PopPattern,
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
     /// Draws the contents to a clear surface, changes its colours with one function after the other, and
     /// composites it once. There is at least one function.
@@ -193,7 +197,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked, Backdrop }
+priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked, Backdrop, Pattern }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -228,6 +232,8 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         },
         .PopMask => s.pop(.Masked, at)?,
         .PushBackdrop { shape, functions, opacity } => {
+            // What lies behind a copy would be another one for each copy.
+            if s.open.any({ o => o == .Pattern }) { fail invalid(at, "a backdrop lies in a pattern") }
             if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if functions.is_empty() { fail invalid(at, "a filter has no function") }
             for f in functions { check_filter(f, at)? }
@@ -235,6 +241,14 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             s.push(.Backdrop, at)?
         },
         .PopBackdrop => s.pop(.Backdrop, at)?,
+        .PushPattern { tile, to } => {
+            if !rect_is_valid(tile) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            if !(tile.width > 0.0 && tile.height > 0.0) { fail invalid(at, "a pattern has no size") }
+            check_tiles(tile.x, tile.width, to.x, to.width, true, at)?
+            check_tiles(tile.y, tile.height, to.y, to.height, true, at)?
+            s.push(.Pattern, at)?
+        },
+        .PopPattern => s.pop(.Pattern, at)?,
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -271,10 +285,13 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             check_paint(paint, at)?
         },
         .DrawImage { image, from, to } => {
+            // Images that were drawn there like elsewhere were up to 69 steps of 255 away from Chromium. The reason is not known.
+            if s.open.any({ o => o == .Pattern }) { fail invalid(at, "an image lies in a pattern") }
             if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             s.use_resource(image, .Image, resources, at)?
         },
         .TileImage { image, tile, to, repeat_x, repeat_y } => {
+            if s.open.any({ o => o == .Pattern }) { fail invalid(at, "an image lies in a pattern") }
             if !rect_is_valid(tile) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if !(tile.width > 0.0 && tile.height > 0.0) { fail invalid(at, "a repeated image has no size") }
             if !repeat_x && !repeat_y { fail invalid(at, "a repeated image does not repeat") }
@@ -320,7 +337,7 @@ priv fn check_tiles(tile: f32, size: f32, to: f32, length: f32, repeats: bool, a
     let after = before + length.to_f64()
     if repeats {
         let most = MAX_TILES * size.to_f64()
-        if before.abs() > most || after.abs() > most { fail invalid(at, "a repeated image has too many copies") }
+        if before.abs() > most || after.abs() > most { fail invalid(at, "an image or a pattern has too many copies") }
     } else if before < -0.015625 || after > size.to_f64() + 0.015625 { fail invalid(at, "a repeated image reaches out of its row or column") }
 }
 
@@ -614,6 +631,12 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_bool(mut out, repeat_x)
             put_bool(mut out, repeat_y)
         },
+        .PushPattern { tile, to } => {
+            out.push_u16_le(66)
+            put_rect(mut out, tile)?
+            put_rect(mut out, to)?
+        },
+        .PopPattern => out.push_u16_le(67),
         .DrawGlyphs { font, size, color, glyphs } => {
             out.push_u16_le(96)
             out.push_u32_le(font)
@@ -767,6 +790,12 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let repeat_y = get_bool(mut r)?
             Command.TileImage { image, tile, to, repeat_x, repeat_y }
         },
+        66 => {
+            let tile = get_rect(mut r)?
+            let to = get_rect(mut r)?
+            Command.PushPattern { tile, to }
+        },
+        67 => Command.PopPattern,
         96 => {
             let font = get_u32(mut r)?
             let size = get_f32(mut r)?

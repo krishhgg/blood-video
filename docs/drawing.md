@@ -160,6 +160,64 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 **Where these rules come from.** What ends a backdrop: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2, and each entry was tried in Chromium. All other rules were read from recordings, each against other forms: the whole pixels of the box, the mirror at its edges and its place under a scale, the opacity that counts twice, and the picture of the contents that is moved. That moving has 16 places between two pixels: we recorded the values at .2, .4, .6 and .8 first. That scaled images often have 16 such places is general knowledge, source unknown, and gave the idea. 29 more places then confirmed it, on Linux arm64 and x86-64.
 
+### Patterns
+
+[The contract](contracts/display-list.md#patterns) has the rule. One copy is drawn once, before the bands, and its picture is kept until the frame is done. So it counts in the 512 MiB for [filters](#limits), with three times its size while it is made, also for patterns in patterns. A side of more than 32,768 pixels fails with `TooLargePattern`, and so does the 17th of the patterns and filters that lie inside each other. A pattern that cannot be seen is not drawn.
+
+**How large the picture is.** The sides of the tile are multiplied by the lengths of the columns of the matrix, and rounded up. We compared this with six other rules in 160 random tiles of 5 to 60 px on Linux x86-64: moved, scaled, skewed, turned, mirrored, and with the transform split over several elements. For each rule a script repeated a picture that Chromium itself had drawn of one tile. The limits were written down before: at most 1% of the pixels more than 2 steps of 255 off, and none more than 8.
+
+| The sides of the tile | Tiles that miss a limit |
+| --- | --- |
+| **times the columns of the matrix, rounded up** | **22** |
+| the same, rounded down | 134 |
+| the same, to the nearest pixel | 97 |
+| times the rows of the matrix, rounded up | 42 |
+| without a scale, rounded up | 106 |
+| both times the longer column, rounded up | 53 |
+| twice as large as in the first row | 160 |
+
+**So the limit is missed by 22 of 160 also with the best rule**, though no other rule has fewer such pixels in any tile, or at most 50 fewer. 20 of them have more than 1% of their pixels 3 to 5 steps off. The other two have pixels that lie exactly between two pixels of the picture, and Chromium takes the other one there:
+
+- A copy of 5.33 by 33.66 px at 0.38 of its size is a picture of 3 by 13 pixels. It has one column of pixels that are up to 74 steps off, 125 of its 240. That is a broken line of one pixel across the page. 0.38% of all pixels are more than 2 steps off, and the SSIM is 0.994.
+- A turned copy of 6 by 6 pixels has a single pixel that is 111 steps off.
+
+But 63 of the 65 tiles that have such places are right in all of them. We did not look for the rule.
+
+**Whole numbers.** 50 px at a scale of 1.1 are 55 pixels, but the scale is an `f32` and a little larger than 1.1. So it matters how this is rounded. We recorded tiles with whole sides whose size on the page is a whole number too, scaled in tenths or turned by whole degrees, with the expectation written down before. 101 of 120 fresh ones on Linux x86-64 can tell the size of the picture. With the length and the product rounded to `f32` all 101 are right. With exact numbers and a slack of a millionth of a pixel, as we had it first, 74 are, and with a slack of 0.0001 px 92. In the 80 cells with whole sides below, 79 can tell, and 76 are right. In the other three Chromium's picture is one pixel larger, for example 28 pixels for 30 px at a scale of 0.9. In such a tile up to a fifth of the pixels are up to 44 steps off. We do not know why.
+
+**How the picture is read.** A second script compared the weights of the four nearest pixels in the same tiles. With exact weights 21 of 160 miss a limit, and with weights in sixteenths, as for repeated images, 159 do.
+
+**Our own drawing.** `node pkg/draw/testdata/capture_patterns.mjs` records 480 fresh cells of 80 by 60 px on Linux x86-64. For the first 280, with rectangles in the tile, the limits are the same:
+
+| 40 of each kind | Miss a limit | Largest difference |
+| --- | --- | --- |
+| Whole pixels | 0 | 1 |
+| Moved by parts of a pixel | 2 | 3 |
+| Scaled by 0.4 to 3 | 1 | 4 |
+| `skewY` of 3 to 20 degrees | 2 | 5 |
+| Turned | 0 | 7 |
+| Mirrored or stretched | 1 | 3 |
+| Copies of 3 to 9 px, scaled by 0.4 to 1.5, half of them turned | 6 | 4 |
+
+**So 12 of 280 miss a limit.** In all of them more than 1% of the pixels are 3 to 5 steps off, and in the worst one 20% are 3 or 4 off. No pixel is more than 8 steps off. We expected such pixels among the small copies, as in the case of 3 by 13 pixels above, but these 40 have none.
+
+The other 200 have what the first ones left out. Their limits were written down before too. Round edges and letters differ outside of a pattern as well, see [known differences](#known-differences), so for them the line is an SSIM of 0.985 for the cell.
+
+| Cells | | Miss their limit | Largest difference | Lowest SSIM |
+| --- | --- | --- | --- | --- |
+| 40 | Whole sides, scaled by tenths | 2 | 21 | 0.990 |
+| 40 | Whole sides, turned by whole degrees | 1 | 44 | 0.987 |
+| 20 | Gradients | 0 | 2 | 0.997 |
+| 20 | Groups with an opacity | 0 | 3 | 0.996 |
+| 20 | Clips | 0 | 4 | 0.998 |
+| 20 | Circles | 0 | 24 | 0.998 |
+| 20 | Letters | 0 | 46 | 0.988 |
+| 20 | Images | not drawn | | |
+
+The three misses are the pictures that Chromium makes one pixel larger. Images were tried too, and were up to 69 steps off, with an SSIM down to 0.830. The reason is not known, so a list with an image in a pattern is not valid.
+
+**Where these rules come from.** That a pattern is drawn as a picture which is then repeated, and that this picture has about as many pixels as the tile has on the page: general knowledge of 2D libraries, source unknown. All seven rules in the table are ways to do that which we made up ourselves. The recordings chose one. The exact weights were read from the recordings, against sixteenths. The meaning of the tile: [SVG 2, 14.3](https://www.w3.org/TR/SVG2/pservers.html#Patterns).
+
 ### Clips
 
 [The contract](contracts/display-list.md#clips-inside-each-other) says which clips become one shape and which multiply their coverage. `capture_clips.mjs` records 485 drawings on Linux x86-64: two to four clips inside each other, with and without round corners, under eight transforms, with a transform, a group or a drawing between them, and with fills, images and groups inside. 100 of them are random. No case has a text. How far shadows and texts reach was tried one by one, and is only in our own tests.
