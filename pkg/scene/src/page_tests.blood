@@ -345,9 +345,9 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 63] = [
+priv const PAGES: [str; 65] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
-    "block-min-max", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fixed", "image-opacity", "image-scaled", "image-translucent", "opacity", "order-clips", "order-flex",
