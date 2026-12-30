@@ -6,6 +6,7 @@
 //   node pkg/scene/testdata/record_boxes.mjs words 1 300 > pkg/scene/testdata/words.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs tables 1 450 > pkg/scene/testdata/tables.txt
+//   node pkg/scene/testdata/record_boxes.mjs table-widths 1 500 > pkg/scene/testdata/table-widths.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs shares 1 300 > pkg/scene/testdata/flex-rounding.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
@@ -14,6 +15,7 @@
 // "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
 // the size of the frame. The others are in a block.
 // "tables" is "flex" with `display: table` around the children of many boxes, most of them as docs/css.md lists it.
+// "table-widths" is the same with tables that have any width, limits and margins, without a height.
 // "images" has only columns with images that follow a height. "shares" has only rows and columns whose items share what is
 // too much or too little, to show how that is rounded. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
@@ -28,7 +30,8 @@ import { REPO } from "../../../tools/reference/lib/files.mjs";
 
 const again = process.argv[2] === "again";
 const withWords = process.argv[2] === "words";
-const withTables = process.argv[2] === "tables";
+const ownWidths = process.argv[2] === "table-widths";
+const withTables = process.argv[2] === "tables" || ownWidths;
 const inPage = process.argv[2] === "page";
 const withFlex = process.argv[2] === "flex" || withWords || inPage || withTables;
 const seed = Number(process.argv[3] ?? 1);
@@ -170,12 +173,25 @@ function element(depth, parentIsFlex) {
   if (some(0.08)) return `<img src="../title-card/public/river.png" style="${isInline ? "" : "display: block; "}${css.replace("display: flex; ", "")}" />`;
   let inner = "";
   if (depth < depthHere) for (let n = Math.floor(next() * 4); n > 0; n--) inner += element(depth + 1, flex);
-  if (withTables && inner !== "" && !flex && some(0.6)) inner = box(table(), inner);
+  if (withTables && inner !== "" && !flex && some(0.6)) inner = box(table(), ownWidths && some(0.25) ? writing() : inner);
   const tag = isInline && some(0.5) ? "span" : "div";
   return `<${tag} style="${isInline && tag === "div" && !flex ? "display: inline; " : ""}${css}">${inner}</${tag}>`;
 }
 
+// Text in a table, right in it or in blocks of its own.
+function writing() {
+  const font = `font-family: Poppins; font-size: ${pick(["10px", "16px", "23.5px"])}`;
+  const words = pick(["The river", "The river keeps its own time, and the ferry waits for nobody", "Unbreakableword", "A <span style=\"font-size: 20px\">larger</span> word"]);
+  return some(0.4) ? `<span style="${font}">${words}</span>` : box(`${font}; ${css([0.3, "margin", () => list(side, 4)], [0.2, "padding", () => list(space, 4)], [0.2, "width", size])}`, words) + (some(0.4) ? box(`width: ${size()}; height: 9px`) : "");
+}
+
 function table() {
+  if (ownWidths) {
+    const width = () => pick([size(), size(), "min-content", "max-content", "fit-content"]);
+    const own = [[0.35, "width", width], [0.25, "min-width", () => pick(["100%", limit()])], [0.2, "max-width", limit], [0.1, "min-height", limit], [0.07, "max-height", limit], [0.3, "margin", () => list(side, 4)], [0.2, "padding", () => list(space, 4)], [0.12, "border", () => "2px solid red"], [0.3, "box-sizing", () => "border-box"]];
+    const place = some(0.15) ? ["position: absolute", css([0.5, "left", inset], [0.5, "right", inset], [0.5, pick(["top", "bottom"]), inset])] : [some(0.1) ? "position: relative" : ""];
+    return ["display: table", css(...own), ...place].filter(Boolean).join("; ");
+  }
   const own = [[0.12, "margin", side], [0.12, "padding", space], [0.1, "border", () => "2px solid red"], [0.08, "max-width", limit], [0.08, "min-height", limit], [0.05, "width", size], [0.05, "box-sizing", () => "border-box"], [0.05, "position", () => pick(["relative", "absolute"])]];
   return ["display: table", some(0.95) ? "min-width: 100%" : "min-width: 50%", css(...own), some(0.05) ? "height: 90px" : ""].filter(Boolean).join("; ");
 }
@@ -256,7 +272,26 @@ for (const parent of ["position: relative; width: 100px; height: 100px", "positi
     tableRules.push(box(parent, box(`display: table; min-width: 100%; ${own}`, inner) + box("width: 9px; height: 9px")));
   }
 }
-const rules = { images: [], words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
+// What the random ones do not have: a table around a grid, in an item of a grid, and right in another table.
+const widthRules = [];
+for (const own of ["", "min-width: 100%", "min-width: 100%; padding: 7px", "width: 50%", "width: 30px", "max-width: 90px", "margin: 0 auto", "margin-left: 40.4px", "width: max-content", "width: min-content"]) {
+  const item = "width: 40.3px; height: 9.7px";
+  const grid = (columns) => box(`display: grid; grid-template-columns: ${columns}; gap: 4px`, box(item).repeat(3));
+  const inners = [grid("auto auto"), grid("1fr 1fr"), grid("30px minmax(0, 1fr)"), grid("repeat(3, max-content)"), box("display: table", box(item)), box("display: table; width: 50%", box(item)), box("display: table; min-width: 100%", box("display: flex; flex-wrap: wrap", box(item).repeat(4)))];
+  for (const inner of inners) widthRules.push(box("width: 210px; overflow: hidden", box(`display: table; ${own}`, inner)));
+  widthRules.push(box("display: grid; grid-template-columns: 1fr 1fr", box("", box(`display: table; ${own}`, box(item).repeat(2))) + box("height: 9px")));
+  widthRules.push(box("display: flex; width: 210px", box("", box(`display: table; ${own}`, box(item))) + box("flex: 1; height: 9px")));
+  widthRules.push(box("display: flex; width: 90px", box("", box(`display: table; ${own}`, box("width: 120px; height: 9px"))) + box("flex: 1; height: 9px; min-width: 20px")));
+  widthRules.push(box("position: absolute; left: 9px", box(`display: table; ${own}`, box(item)) + box("width: 55px; height: 9px")));
+}
+// An absolute one gets no more room than the area has, also if it starts to the left of it or reaches out on both sides.
+for (const own of ["", "margin: 0 7px", "padding: 0 4px", "min-width: 50%", "width: fit-content", "display: block; width: fit-content"]) {
+  const inner = box("display: flex; flex-wrap: wrap", box("width: 40.3px; height: 9.7px").repeat(6));
+  for (const place of ["", "left: -20px; right: -30px", "left: 20px; right: -30px", "left: -20px", "right: -20px", "left: 30px; right: 90px"]) {
+    widthRules.push(box("position: relative; width: 210px", box("margin: 0 -19px", box(`display: table; ${own}; position: absolute; ${place}`, inner))));
+  }
+}
+const rules = { "table-widths": widthRules, images: [], words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
 const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);
@@ -339,10 +374,10 @@ const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
-const last = withTables ? tableRules : [];
+const last = withTables && !ownWidths ? tableRules : [];
 if (inPage) rules.splice(0, rules.length, ...cells);
 if (process.argv[2] === "shares") rules.length = 0;
-if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
+if (inPage || ownWidths) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
 for (let i = 0; i < (again ? pages.length : rules.length + count + last.length); i++) {
   depthHere = pick([1, deepest]);

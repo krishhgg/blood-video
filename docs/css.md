@@ -24,7 +24,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, `grid`, `inline-grid`, `list-item`, which is a block with a marker, see `list-style`, and `table` with `min-width: 100%`, see [below](#layout) |
+| `display` | `none`, `block`, `inline`, `flex`, `inline-block`, `inline-flex`, `grid`, `inline-grid`, `list-item`, which is a block with a marker, see `list-style`, and `table` for one box without rows and cells, see [below](#layout) |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
@@ -91,10 +91,10 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | Items of a grid on a common baseline | Use `start`, `center` or `end`. |
 | An absolute box right in a grid that has neither `left` nor `right`, or neither `top` nor `bottom`, or that has `grid-column`, `grid-row` or `grid-area` | Set `left` and `top`, and remove the grid lines. |
 | An image in a grid whose width follows from a height that it gets from the grid, by a height in % or `stretch`, if its column is as wide as its contents | Give it a width in px, or use columns such as `repeat(3, minmax(0, 1fr))`. |
-| `display: table` without `min-width: 100%`, with a `max-width` or a `height`, with `overflow: hidden`, with a negative margin at the left or right, as an absolute box with both `top` and `bottom`, as a flex item, inside an `inline-block` or `inline-flex`, where its baseline counts, or if its content is wider than the box around it | Use `display: block`. |
+| `display: table` with a `height`, with `overflow: hidden`, as an absolute box with both `top` and `bottom`, or with an `auto` margin between a `left` and a `right` of which one is negative, as an item of a flex box or a grid, inside an `inline-block` or `inline-flex`, and where its baseline counts | Use `display: block`, with `width: fit-content` if it should be as wide as its content. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
 
-An element with `display: table; min-width: 100%` around blocks or text is as wide as the box around it, and then it is a block whose margins stay inside. Scroll areas are often built with one. In all other cases a table finds its own size, which we do not work out. There are no rows and cells.
+An element with `display: table` around blocks or text gets one cell for all of it. It is a block whose margins stay inside, and without a `width` it is as wide as its content, like one with `width: fit-content`. It is never narrower or lower than its content, whatever `width`, `max-width` and `max-height` say. Scroll areas are often built with one that has `min-width: 100%`. There are no rows and cells.
 
 Two results differ from what one may expect, and follow Chromium:
 
@@ -330,7 +330,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
-`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border. `tables.txt` has 450 with `display: table` around the children of many boxes, and 384 with one or two more properties on a table, such as a `width` or insets; 223 of its layouts have something that we report, and 3 are off by up to 1/32 px.
+`words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border. `tables.txt` has 450 with `display: table` around the children of many boxes, and 384 with one or two more properties on a table, such as a `width` or insets; 142 of its layouts have something that we report, and 5 are off by 1/64 px. `table-widths.txt` has 400 random layouts and 146 chosen ones with tables of any width, with limits, margins and insets, some with text; 62 have something that we report, and 4 are off by 1/64 px.
 
 `sizes.txt` has 150 layouts by `record_sizes.mjs`, with what a script reads from each of their elements. 12 of them have something that we report, and 51 of the other elements have no answer. The remaining 1,697 have the same whole numbers, and the others differ by at most a millionth of the largest number in the rectangle, because Chromium rounds transforms to 32 bits on the way.
 

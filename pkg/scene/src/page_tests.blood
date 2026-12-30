@@ -347,26 +347,29 @@ test "layouts with every other word are as in Chromium" {
 
 test "tables around blocks are as in Chromium or refused" {
     // Refused are also `align-content` and `align-self` as above.
-    provide { std.sys.Host } { assert compare("tables.txt")? == (223, 3) }
+    provide { std.sys.Host } { assert compare("tables.txt")? == (142, 5) }
+}
+
+test "tables of any width are as in Chromium or refused" {
+    provide { std.sys.Host } { assert compare("table-widths.txt", faces()?)? == (62, 4) }
 }
 
 priv fn codes_for(around: str, own: str, inner: str) -> Vec<str> fails { BadScene } {
     page("<div style=\"$around\"><div style=\"display: table; $own\">$inner</div></div>", 640, 360)?.1
 }
 
-test "a table is refused where it is not like a block" {
+test "a table is refused where more would have to be known" {
     let small = "<div style=\"width: 40px; height: 9px\"></div>"
     let full = "min-width: 100%"
     assert codes_for("width: 40px", full, small)? == []
     assert codes_for("position: absolute", full, small)? == []
-    assert codes_for("width: 39px", full, small)? == ["BV5001"]
-    // `min-width` is the width of the content box here.
+    assert codes_for("width: 39px", full, small)? == []
     assert codes_for("width: 40px", "$full; padding-left: 1px", small)? == []
-    assert codes_for("width: 40px", "$full; padding-left: 1px; box-sizing: border-box", small)? == ["BV5001"]
-    for margin in ["margin-left: -1px", "margin-right: -1px"] { assert codes_for("width: 90px", "$full; $margin", small)? == ["BV5001"] }
-    for margin in ["margin-left: 1px", "margin: -1px 0"] { assert codes_for("width: 90px", "$full; $margin", small)? == [] }
-    for own in ["", "min-width: 99%", "min-width: 100px", "$full; max-width: 90px", "$full; height: 90px", "$full; height: 100%", "$full; overflow: hidden"] { assert "$own: ${std.text.join(codes_for("width: 90px", own, small)?, " ")}" == "$own: BV5001" }
-    for around in ["display: flex", "display: flex; flex-direction: column"] { assert codes_for(around, full, small)? == ["BV5001"] }
+    assert codes_for("width: 40px", "$full; padding-left: 1px; box-sizing: border-box", small)? == []
+    for margin in ["margin-left: 1px", "margin: -1px 0", "margin-left: -1px", "margin-right: -1px"] { assert codes_for("width: 90px", "$full; $margin", small)? == [] }
+    for own in ["", "min-width: 99%", "width: 9px", "$full; max-width: 90px", "max-height: 3px"] { assert "$own: ${std.text.join(codes_for("width: 90px", own, small)?, " ")}" == "$own: " }
+    for own in ["$full; height: 90px", "height: 100%", "overflow: hidden", "position: absolute; left: -1px; right: 0; margin-left: auto", "position: absolute; left: 0; right: -1px; margin: auto"] { assert "$own: ${std.text.join(codes_for("width: 90px", own, small)?, " ")}" == "$own: BV5001" }
+    for around in ["display: flex", "display: flex; flex-direction: column", "display: grid"] { assert codes_for(around, full, small)? == ["BV5001"] }
     // A block gets longer between them, and a table keeps the height of its content.
     for own in ["top: 0; bottom: 0", "inset: 0; margin: auto", "top: 5%; bottom: 9px; min-height: 90px"] { assert codes_for("width: 90px", "$full; position: absolute; $own", small)? == ["BV5001"] }
     for own in ["position: absolute; top: 0", "position: absolute; left: 0; right: 0; margin: auto", "position: relative; top: 0; bottom: 0"] { assert codes_for("width: 90px", "$full; $own", small)? == [] }

@@ -272,9 +272,9 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
     .Image { width: 0, height: 0, image: 0 }
 }
 
-/// A table around blocks or text gets one cell for all of it: CSS 2.2, section 17.2.1. With `min-width: 100%` it is as wide as the box around it,
-/// if its content fits, and then it is like a block whose margins stay inside. `testdata/tables.txt` was recorded for that. This reports the
-/// tables that are not so. The layout finds those whose content does not fit.
+/// A table around blocks or text gets one cell for all of it: CSS 2.2, section 17.2.1. Its margins stay inside, it is as wide as its content if
+/// it has no `width`, and never narrower or lower than its content: sections 17.5.2 and 17.5.3. `testdata/tables.txt` and
+/// `testdata/table-widths.txt` were recorded for that. This reports the tables for which more would have to be known.
 priv fn check_tables(boxes: Vec<LayoutBox>, mut found: Findings) {
     // Whether something outside of a box may use the baseline in it. That of a table is another one.
     let gives_baseline = Vec.filled(boxes.len(), false)
@@ -287,9 +287,7 @@ priv fn check_tables(boxes: Vec<LayoutBox>, mut found: Findings) {
             let is_aligned = is_flex && (s.align_self ?? boxes[at].style.align_items) == .Baseline
             gives_baseline[child] = !is_out && (gives_baseline[at] || boxes[child].was_inline || is_aligned)
             if !s.is_table { continue }
-            let why = if s.min_width != .Set(.Percent(100.0)) { "it is supported only with `min-width: 100%`" }
-                else if s.max_width != .Auto { "it is not supported with a `max-width`" }
-                else if s.height != .Auto { "it is not supported with a `height`" }
+            let why = if s.height != .Auto { "it is not supported with a `height`" }
                 else if is_out && s.inset.a != .Auto && s.inset.c != .Auto { "it is not supported as an absolute box with both `top` and `bottom`" }
                 else if s.clips { "it is not supported with `overflow: hidden`" }
                 else if is_flex && !is_out { "it is not supported as an item of a flex box" }
@@ -336,6 +334,8 @@ priv fn mark_beside(at: u64, children: Vec<u64>, mut boxes: Vec<LayoutBox>) {
 }
 
 priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
+    // A table grows with its content.
+    if s.is_table && has_image { return false }
     let p = parent.style
     let is_column = parent.content == .Flex && p.direction.column && s.position != .Absolute
     if !parent.knows_width || parent.content == .Grid || (is_column && p.wrap != .NoWrap) {
