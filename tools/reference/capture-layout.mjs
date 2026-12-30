@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { environment, launch } from "./lib/browser.mjs";
 import { checkFonts } from "./lib/fonts.mjs";
-import { hashList, listFiles, outputFolder, REPO, save, sha256 } from "./lib/files.mjs";
+import { finishFolder, hashList, listFiles, outputFolder, REPO, save, sha256 } from "./lib/files.mjs";
 import { measure } from "./lib/measure.mjs";
 import { hideUntilSettled, settle } from "./lib/settle.mjs";
 
@@ -50,5 +50,6 @@ try {
 } finally {
   await browser.close();
 }
+finishFolder(out);
 save(join(out, "SHA256SUMS"), hashList(out, listFiles(out)));
 console.log(`${names.length} pages written to ${out}`);

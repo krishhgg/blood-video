@@ -30,8 +30,8 @@ export function hashDifferences(left, right, include = () => true) {
  * them. Without `out` it takes the folder `usual`, or a new one beside it. notInGit says which listed files the references may leave out.
  */
 export function verifyTwice({ script, args = [], out, usual, against, include, notInGit }) {
-  const folder = outputFolder(out, usual);
   if (against && !existsSync(against)) throw new Error(`No references at ${against}`);
+  const folder = outputFolder(out, usual);
   const runs = ["run-1", "run-2"].map((name) => join(folder, name));
   for (const run of runs) {
     execFileSync(process.execPath, [join(import.meta.dirname, "..", script), "--out", run, ...args], { stdio: ["ignore", "ignore", "inherit"] });

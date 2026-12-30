@@ -53,9 +53,9 @@ node tools/reference/verify-layout.mjs --against fixtures/layout/reference/linux
 
 `verify-layout.mjs` captures every page twice and fails unless the two runs have the same bytes. `--against` also checks the committed files against their `SHA256SUMS`, and compares the capture with them. `--with-deps` installs Linux system packages. Leave it out on macOS.
 
-All capture and verify scripts put their files into a new folder in `out/`, and print its name at the end. `--out DIR` sets another one, which must be new or empty. No script deletes what is in it.
+All capture and verify scripts put their files into a new folder in `out/`, and print its name at the end. `--out DIR` sets another one, which must be new or empty. No script deletes what is in it. While a script runs, a file `.in-use` marks its folder, so that two at the same time cannot share one. If you stop a script with Ctrl+C, that file can stay.
 
-The tests in `fonts.test.mjs` and `settle.test.mjs` start Chrome, and each says so in its first line.
+The tests in `capture-layout.test.mjs`, `fonts.test.mjs` and `settle.test.mjs` start Chrome, and each says so in its first line.
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
@@ -224,7 +224,7 @@ npm --prefix tools/reference ci
 node tools/reference/verify-remotion.mjs --against fixtures/title-card/reference/linux-x64
 ```
 
-This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `run-1/frames/` of the folder that the script prints, such as `out/remotion-verify`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
+This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `run-1/frames/` of the folder that the script prints. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
 
 To judge a render of ours, use [the judge](#judging-whole-projects). `compare.mjs` pairs frames by the names of their files, and ours have other names (`000000.png`) than these (`frame-000.png`).
 

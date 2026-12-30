@@ -12,7 +12,7 @@
 // have the same bytes when each is the only frame of its render.
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { hashList, listFiles, outputFolder, save } from "./lib/files.mjs";
+import { finishFolder, hashList, listFiles, outputFolder, save } from "./lib/files.mjs";
 
 const { values: args } = parseArgs({ options: { out: { type: "string" } } });
 const out = outputFolder(args.out, "out/motion");
@@ -78,5 +78,6 @@ try {
 } finally {
   await session.close();
 }
+finishFolder(out);
 save(join(out, "SHA256SUMS"), hashList(out, listFiles(out)));
 console.log(`${listFiles(out).length - 1} files written to ${out}`);

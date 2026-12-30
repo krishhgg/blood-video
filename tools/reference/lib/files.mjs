@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 export const REPO = resolve(import.meta.dirname, "../../..");
@@ -10,23 +10,51 @@ export function save(path, content) {
   writeFileSync(path, typeof content === "string" || Buffer.isBuffer(content) ? content : toJson(content));
 }
 
-const isFree = (dir) => !existsSync(dir) || (statSync(dir).isDirectory() && readdirSync(dir).length === 0);
-
-/**
- * The folder that a script may fill. A given one must be new or empty, because nothing that is there is ever deleted.
- * Without one it is `usual`, or `usual-2`, `usual-3` and so on if that is taken, so that a second run does not fail.
- */
-export function outputFolder(given, usual) {
-  if (given !== undefined) {
-    const dir = resolve(given);
-    if (!isFree(dir)) throw new Error(`${dir} already exists and is not an empty folder. Choose a new one, or leave out --out`);
-    return dir;
-  }
-  for (let n = 1; ; n++) {
-    const dir = resolve(n === 1 ? usual : `${usual}-${n}`);
-    if (isFree(dir)) return dir;
+const CLAIM = ".in-use";
+/** Runs `make`, which creates something. Returns false if that is already there. */
+function creates(make) {
+  try {
+    make();
+    return true;
+  } catch (error) {
+    if (error.code === "EEXIST") return false;
+    throw error;
   }
 }
+
+/**
+ * Takes the folder that a script may fill, before anything starts. Of several scripts at the same time only one gets it. A given
+ * folder must be new or empty, because nothing that is there is ever deleted. Without one it is a new one: `usual`, or `usual-2`,
+ * `usual-3` and so on if that is taken. Call `finishFolder` when all files are there.
+ */
+export function outputFolder(given, usual) {
+  let dir = resolve(given ?? usual);
+  mkdirSync(dirname(dir), { recursive: true });
+  for (let n = 2; !creates(() => mkdirSync(dir)); n++) {
+    if (given === undefined) {
+      dir = resolve(`${usual}-${n}`);
+      continue;
+    }
+    if (!statSync(dir).isDirectory() || readdirSync(dir).length > 0) throw new Error(inUse(dir));
+    break;
+  }
+  // Also in a new folder: until the first file is there, another script could take it for an empty one.
+  if (!creates(() => writeFileSync(join(dir, CLAIM), "", { flag: "wx" }))) {
+    if (given === undefined) return outputFolder(given, usual);
+    throw new Error(inUse(dir));
+  }
+  process.once("exit", () => finishFolder(dir));
+  // Another script may have filled it and gone since we looked.
+  if (readdirSync(dir).length > 1) {
+    finishFolder(dir);
+    throw new Error(inUse(dir));
+  }
+  return dir;
+}
+const inUse = (dir) => `${dir} already exists and is not an empty folder, or another script is using it. Choose a new one, or leave out --out`;
+
+/** Removes the mark that the folder is in use. Do it before a list of the files is made. */
+export const finishFolder = (dir) => rmSync(join(dir, CLAIM), { force: true });
 
 /** Pretty JSON, with lists of numbers and small flat objects kept on one line so that diffs stay readable. */
 export function toJson(value) {
