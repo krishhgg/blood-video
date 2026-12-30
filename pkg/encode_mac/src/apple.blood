@@ -182,4 +182,4 @@ pub extern service Video {
 }
 
 /// Every Apple service this package needs, for `needs` rows and `provide`.
-pub bundle Apple = { Foundation, System, Metal, CoreVideo, Video }
+pub bundle Apple = { Audio, Foundation, System, Metal, CoreVideo, Video }

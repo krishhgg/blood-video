@@ -7,9 +7,9 @@ Package {
     ffi: Ffi {
         symbols: [
             // Apple framework functions, constants and classes.
-            "kCF*", "kCM*", "kCV*", "kVT*", "CF*", "CM*", "CV*", "VT*", "MTL*",
+            "kCF*", "kCM*", "kCV*", "kVT*", "CF*", "CM*", "CV*", "VT*", "MTL*", "AudioConverter*",
             // The C runtime.
-            "bvideo_encode_mac_output", "calloc", "clock_gettime_nsec_np",
+            "bvideo_encode_mac_output", "bvideo_encode_mac_sound", "calloc", "clock_gettime_nsec_np",
             "dispatch_semaphore_create", "dispatch_semaphore_signal", "dispatch_semaphore_wait",
             "dispatch_time", "free", "memcpy", "objc_autoreleasePoolPop",
             "objc_autoreleasePoolPush", "objc_release", "objc_retain", "os_unfair_lock_lock",
@@ -25,6 +25,6 @@ Package {
             "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", "waitUntilCompleted",
             "waitUntilSignaledValue:timeoutMS:",
         ]
-        macos: Link { frameworks: ["CoreFoundation", "Foundation", "CoreMedia", "CoreVideo", "IOSurface", "Metal", "VideoToolbox"] }
+        macos: Link { frameworks: ["AudioToolbox", "CoreFoundation", "Foundation", "CoreMedia", "CoreVideo", "IOSurface", "Metal", "VideoToolbox"] }
     }
 }

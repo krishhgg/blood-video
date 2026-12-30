@@ -206,11 +206,11 @@ def check_pictures(path, pictures, folder):
     return lowest, max(errors)
 
 
-def check_sound(path, rate, wanted):
+def check_sound(path, rate, wanted, codec="opus"):
     """The tone must start with the white picture, and no sample may be missing or too many.
     Returns the difference in seconds."""
     found = json.loads(run("ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name,sample_rate,channels", "-of", "json", path).stdout)
-    if found["streams"] != [{"codec_name": "opus", "sample_rate": "48000", "channels": wanted[1]}]:
+    if found["streams"] != [{"codec_name": codec, "sample_rate": "48000", "channels": wanted[1]}]:
         raise Wrong(f"the sound is {found['streams']}")
     gray = run("ffmpeg", "-v", "error", "-i", path, "-vf", "crop=iw:ih/2:0:ih/2,scale=8:4:flags=area,format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-")
     bright = [min(gray.stdout[i * 32 : i * 32 + 32]) for i in range(COUNT)]
@@ -346,4 +346,5 @@ def main():
             sys.exit(1)
 
 
-main()
+if __name__ == "__main__":
+    main()

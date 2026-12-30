@@ -126,7 +126,7 @@ priv fn VideoFile.store(mut v: VideoFile) -> () needs { std.sys.Fs } fails { bvi
     if !v.has_tracks {
         if v.pictures.is_empty() { return }
         let _ = v.writer.add_track(v.video.track()?)?
-        if v.config.channels > 0 { let _ = v.writer.add_track(v.sound.track()?)? }
+        if v.config.channels > 0 { let _ = v.writer.add_track(v.sound.track())? }
         v.has_tracks = true
     }
     for p in v.pictures { v.writer.write(0, p)? }

@@ -37,7 +37,7 @@ test "a Mac refuses what it cannot encode before the first picture, and leaves n
         std.sys.Fs.make_dir_all("/out")?
         for (wrong, part) in [
             (VideoConfig { width: 65, ..mac_config() }, "even"), (VideoConfig { height: 0, ..mac_config() }, "height is out of range"),
-            (VideoConfig { channels: 1, ..mac_config() }, "sound"), (VideoConfig { channels: 3, ..mac_config() }, "one or two channels"),
+            (VideoConfig { channels: 3, ..mac_config() }, "one or two channels"),
         ] {
             let said = try { wrong.check()?; "" } catch { e => text_of(e) }
             let same = try { let v = VideoFile.create(MP4, wrong)?; v.close(); "" } catch { e => text_of(e) }
@@ -94,5 +94,35 @@ test "a picture that one can see through stops the video on a Mac" {
         defer v.close()
         assert (try { v.add(mac_picture(0, .Premultiplied))?; "" } catch { e => text_of(e) }).contains("alpha")
         assert (try { v.add(mac_picture(0, .Opaque))?; "" } catch { e => text_of(e) }) == "the video has failed or finished"
+    }
+}
+
+/// 40 pictures with a second and a third of sound. All the sound comes before them, or a part with each.
+priv fn save_with_sound(channels: u16, sound_first: bool) -> Vec<u8> needs { Encoders, std.Unsafe, std.sys.Fs } fails { bvideo.contract.MediaError, std.sys.IoError } {
+    let v = VideoFile.create(MP4, VideoConfig { channels, ..mac_config() })?
+    defer v.close()
+    let part = [(i % 90).to_f32() / 200.0 for i in 0u64..1602 * channels.to_u64()]
+    if sound_first { for _ in 0..40 { v.add_sound(part)? } }
+    for n in 0..40 {
+        v.add(mac_picture(n, .Opaque))?
+        if !sound_first { v.add_sound(part)? }
+    }
+    let _ = v.finish()?
+    std.sys.Fs.read(MP4)?
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "a Mac writes AAC beside the pictures, in whatever order they come" {
+    provide { std.sys.MemFs, Encoders, std.Unsafe } {
+        std.sys.Fs.make_dir_all("/out")?
+        if !has_encoder()? { return }
+        for channels in [1u16, 2] {
+            for sound_first in [true, false] {
+                let bytes = save_with_sound(channels, sound_first)?
+                let head = str.from_utf8_lossy(bytes)
+                assert head.contains("avc1") && head.contains("mp4a") && files()? == ["a.mp4"]
+            }
+        }
     }
 }
