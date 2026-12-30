@@ -50,7 +50,7 @@ export const inPage = (): readonly HostNode[] => source()?.children ?? [];
 export const MOST_LAYOUTS = 100;
 let layouts = { frame: -1, count: 0 };
 /** The answers for one state of the page. */
-let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size>; parts: Map<HostElement, Box | null>; colors: Map<HostElement, string> } | null = null;
+let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size>; parts: Map<HostElement, Box | null>; computed: Map<string, Map<HostElement, string>>; hasAnswer: boolean } | null = null;
 /** Another object for each layout that anybody has asked for. */
 export const lastLayout = (): object | null => known;
 /** The version that the host has. */
@@ -86,12 +86,12 @@ function askFor<T, R>(node: HostElement, { code, feature, what, fix: usual }: Wo
   if (now === null) return stop(`there is ${what} only while a frame of a composition is made`);
   if (now.isChanging) return stop("it is asked for while React changes the elements, so some are new and some are old", "Ask in an effect, and not in the function that cleans it up.");
   const fonts = JSON.stringify(now.fonts);
-  if (known === null || known.version !== now.version || known.fonts !== fonts) known = { version: now.version, fonts, shown: shownIn(now.children), answers: new Map(), parts: new Map(), colors: new Map() };
+  if (known === null || known.version !== now.version || known.fonts !== fonts) known = { version: now.version, fonts, shown: shownIn(now.children), answers: new Map(), parts: new Map(), computed: new Map(), hasAnswer: false };
   if (!known.shown.has(node)) return elsewhere();
   const answers = answersOf(known);
   if (answers.has(node)) return answers.get(node) as T;
 
-  if (isAsked && known.answers.size === 0 && known.parts.size === 0 && known.colors.size === 0) {
+  if (isAsked && !known.hasAnswer) {
     if (layouts.frame !== now.frame) layouts = { frame: now.frame, count: 0 };
     if (++layouts.count > MOST_LAYOUTS) return stop(`the project changes something and then asks for ${what}, more than ${MOST_LAYOUTS} times in this frame`, "Read everything first, and then change the elements.");
   }
@@ -113,6 +113,7 @@ function askFor<T, R>(node: HostElement, { code, feature, what, fix: usual }: Wo
   const answer = read(given);
   if (answer === undefined) return stop("the layout did not answer in the expected form", "Use the same version of all parts of Blood Video.");
   answers.set(node, answer);
+  known.hasAnswer = true;
   return answer;
 }
 const sizeWords = (node: HostElement, part: string): Words => ({ code: "elementSize", feature: `${node.tag} ref: ${part}`, what: "a size", fix: FIX });
@@ -120,11 +121,15 @@ export const sizeOf = (node: HostElement, part: string, isAsked = true): Size =>
 /** For an observer: what is left of its border box after everything around it has cut off its part. Null if nothing is, also of an element that is not in the page. */
 export const visiblePartOf = (node: HostElement, part: string): Box | null =>
   askFor<Box | null, readonly number[]>(node, sizeWords(node, part), visiblePart, "which part of an element is in view", ({ parts }) => parts, () => null, (all) => (all.length !== 4 ? undefined : all[2]! < 0 || all[3]! < 0 ? null : [all[0]!, all[1]!, all[2]!, all[3]!]), false);
-/** What a browser says about the background colour of an element, with everything that a style sheet, a variable or an animation does to it. */
-export function backgroundColorOf(node: HostElement, feature: string, fix: string): string {
+/** What a browser says about a property of an element, with everything that a style sheet, a variable or an animation does to it. */
+export function computedOf(node: HostElement, name: string, feature: string, fix: string): string {
   const elsewhere = () => refuse("browserGlobal", feature, "the element is not in the page", fix, node.source);
-  const ask = computed && ((changes: Uint8Array | null, id: number, fonts: string) => computed!(changes, id, fonts, "background-color"));
-  return askFor<string, unknown>(node, { code: "browserGlobal", feature, what: "a computed style", fix }, ask, "which style an element has", ({ colors }) => colors, elsewhere, (text) => (typeof text === "string" && text !== "" ? text : undefined));
+  const ask = computed && ((changes: Uint8Array | null, id: number, fonts: string) => computed!(changes, id, fonts, name));
+  const answersOf = ({ computed: all }: NonNullable<typeof known>) => {
+    if (!all.has(name)) all.set(name, new Map());
+    return all.get(name)!;
+  };
+  return askFor<string, unknown>(node, { code: "browserGlobal", feature, what: "a computed style", fix }, ask, "which style an element has", answersOf, elsewhere, (text) => (typeof text === "string" && text !== "" ? text : undefined));
 }
 /** In the order of the fields of Size. */
 function sizeFrom(all: readonly number[]): Size | null {

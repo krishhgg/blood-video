@@ -37,6 +37,9 @@ const script = await (async () => {
         moves: Says((_, ref) => h("div", { ref, className: "t" }), (element) => { const first = getComputedStyle(element).opacity; element.style.opacity = "0.25"; element.style.opacity = ""; return [first, getComputedStyle(element).opacity]; }),
         withStyle: Says((_, ref) => [h("style", { key: 1 }, "div { opacity: 0.5 }"), h("div", { key: 2, ref })], (element) => getComputedStyle(element).opacity),
         color: Says(plain, (element) => { const computed = getComputedStyle(element); return [computed.backgroundColor, window.getComputedStyle(element).getPropertyValue("background-color")]; }),
+        names: Says(plain, (element) => { const computed = getComputedStyle(element); return [computed.display, computed.animationName, computed.getPropertyValue("display"), computed.getPropertyValue("Animation-Name"), computed.backgroundColor]; }),
+        display: Says(plain, (element) => getComputedStyle(element).display),
+        animationName: Says(plain, (element) => getComputedStyle(element).animationName),
         colorAgain: Says(plain, (element) => { const computed = getComputedStyle(element); const before = computed.backgroundColor; element.style.backgroundColor = "red"; return [before, computed.backgroundColor, computed.backgroundColor]; }),
         colorAndSize: Says(plain, (element) => [getComputedStyle(element).backgroundColor, element.offsetWidth]),
         colorOften: Says(plain, (element) => { for (let i = 0; i < 101; i++) { element.style.backgroundColor = "rgb(" + i + " 0 0)"; getComputedStyle(element).backgroundColor; } }),
@@ -156,6 +159,16 @@ test("a colour and a size of the same page need the changes only once", async ()
   const { text, questions } = await askColor("colorAndSize");
   assert.equal(text, '["color 1",7]');
   assert.deepEqual(questions.map(([changes, node]) => [changes, node === "size"]), [[true, false], [false, true]]);
+});
+test("display and animation-name are asked for by their names, once each, and share the changes", async () => {
+  const { text, said, questions } = await askColor("names");
+  assert.deepEqual({ text, said }, { text: '["color 1","color 2","color 1","color 2","color 3"]', said: [] });
+  assert.deepEqual(questions.map(([changes, , name]) => [changes, name]), [[true, "display"], [false, "animation-name"], [false, "background-color"]]);
+  for (const scene of ["display", "animationName"]) {
+    const { said: refused, why } = await askColor(scene, 'answer = () => { throw new Error("the element has no box") };');
+    assert.deepEqual(refused, [`BV3007 getComputedStyle().${scene}`]);
+    assert.match(why, /the element has no box/);
+  }
 });
 test("a MutationObserver can take the new colour", async () => {
   assert.equal((await askColor("colorWatched")).text, "color 1");
