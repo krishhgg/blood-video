@@ -27,6 +27,54 @@ fn about_sound(p: Content, clip: bvideo.contract.AudioClip, is_left_out: bool) -
     bvideo.contract.Diagnostic { source: clip.source.clone(), ..problem(SOUND_CODE, "Audio", "sound is not supported yet", .Some("Remove it, and add the sound to the finished video with another program.")) }
 }
 
+/// A sound in one frame.
+struct Playing { frame: u32, clip: bvideo.contract.AudioClip }
+
+/// Whether both are the same sound, which began in the same frame.
+priv fn is_one_sound(a: Playing, b: Playing) -> bool {
+    a.frame.to_i64() - a.clip.local_frame.to_i64() == b.frame.to_i64() - b.clip.local_frame.to_i64() && a.clip.looped == b.clip.looped && a.clip.asset == b.clip.asset && a.clip.source == b.clip.source
+}
+
+/// Whether the sound `now` goes on from the frame before, but only with another value. Several sounds can come from one
+/// place in the source, and one of them can begin or end here. So a value has to be new, and another one gone.
+priv fn is_changed(old: [Playing], new: [Playing], now: Playing, value: fn(bvideo.contract.AudioClip) -> f64) -> bool {
+    let earlier = [value(p.clip) for p in old if is_one_sound(p, now)]
+    if earlier.is_empty() || earlier.contains(value(now.clip)) { return false }
+    let still = [value(q.clip) for q in new if is_one_sound(q, now)]
+    !earlier.all({ v => still.contains(v) })
+}
+
+priv fn setting_changes(now: Playing, prop: str, what: str) -> Found {
+    let d = problem(SOUND_SETTING, "<Audio $prop>", "$what that changes is not supported", .Some("Give it one number for the whole sound."))
+    at_frame(now.frame, bvideo.contract.Diagnostic { source: now.clip.source.clone(), ..d })
+}
+
+/// The sounds that go on with another speed or another trim. `all` has the frames of all workers, because one worker may have no two
+/// frames that follow each other. The rule is in `docs/contracts/audio-timeline.md`.
+fn changed_settings(move all: Vec<Playing>) -> Vec<Found> {
+    all.sort_by({ (a: Playing, b: Playing) -> std.Ordering => a.frame.cmp(b.frame) })
+    let found: Vec<Found> = []
+    let (before, start) = (0u64, 0u64)
+    while start < all.len() {
+        let end = start
+        while end < all.len() && all[end].frame == all[start].frame { end += 1 }
+        if start > 0 && all[start].frame == all[before].frame + 1 {
+            let (old, new) = (all[before..start], all[start..end])
+            for now in new {
+                if is_changed(old, new, now, { c => c.playback_rate }) { found.push(setting_changes(now, "playbackRate", "a speed")) }
+                // Recorded: `Html5Audio` allows another trim in each frame. Not recorded for `Audio` of `@remotion/media`,
+                // which is the one that plays a file with one channel as loud as it is.
+                if now.clip.mono_volume != 1.0 { continue }
+                if is_changed(old, new, now, { c => c.trim_start }) { found.push(setting_changes(now, "trimBefore", "a trim")) }
+                if is_changed(old, new, now, { c => c.trim_end ?? -1.0 }) { found.push(setting_changes(now, "trimAfter", "a trim")) }
+            }
+        }
+        before = start
+        start = end
+    }
+    found
+}
+
 /// A report of the writing API. How a sound should be played does not matter if it is left out.
 fn as_reported(move d: bvideo.contract.Diagnostic, is_left_out: bool) -> bvideo.contract.Diagnostic {
     if is_left_out && d.code == SOUND_SETTING { sound_left_out(d.source.clone()) } else { d }

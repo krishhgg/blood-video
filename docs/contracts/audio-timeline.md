@@ -37,6 +37,14 @@ With `looped`, call what follows the first `+` the way `t`. The length of a roun
 
 For an MP3 file, the file begins and ends where the sound that was encoded did, if the file says where that is. What an encoder adds before and after does not count.
 
+## From one frame to the next
+
+Each frame is mixed alone, so a speed that changes in the middle of a sound would jump to another place in the file. No frame can see that alone, and which frames one worker has must not matter. So **whoever puts the records of all frames together compares each frame with the next one, before anything is written.** The render command does it in its check.
+
+Two records of frames `n` and `n + 1` are the same sound if source, asset, `looped` and the frame in which they began (`n - local_frame`) are equal. If a sound goes on, but only with another `playback_rate`, that is an error (BV7003) at frame `n + 1`. Several sounds can come from one place in the source, for example in a list. Then it is an error only if a speed is new and another one is gone.
+
+`volume` may change. So may the trims of `Html5Audio`: it was recorded that each frame is then heard from its own place. For `Audio` of `@remotion/media` that was not recorded, so there a trim that changes is the same error as a speed. Its records are those with a `mono_volume` of 1.
+
 ## Loudness
 
 `volume` is one value for a whole frame, and it changes from one frame to the next in a step. A file with one channel is heard on both sides, each `volume * mono_volume` as loud. A file with two channels is not changed by `mono_volume`.

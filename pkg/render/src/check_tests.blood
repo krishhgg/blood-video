@@ -39,7 +39,7 @@ priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs 
     let stop = Stop.new()
     defer stop.close()
     let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, stop, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
-    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0)]
+    ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0).found]
 }
 
 test "the check goes on after an error, and stops at a limit of time or memory or after twenty problems" {

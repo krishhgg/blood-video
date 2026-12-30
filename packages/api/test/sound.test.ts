@@ -124,10 +124,9 @@ for (const [name, A] of both) {
   test(`${name}: a speed that changes is a stop`, async () => {
     assert.deepEqual(await stops({ playbackRate: () => 1 }), ["playbackRate"]);
     for (const wrong of [0, -1, NaN, Infinity, "2"]) assert.deepEqual(await stops({ playbackRate: wrong }), ["playbackRate"]);
+    // One worker may never see both speeds, so the records say it, and the render command compares them.
     const faster: Show = (n) => A({ playbackRate: n < 5 ? 1 : 2, preservePitch: false });
-    assert.deepEqual([(await heard(faster, 0)).stops, (await heard(faster, 4)).stops, (await heard(faster, 5)).stops], [[], [], ["playbackRate"]]);
-    const next: Show = (n) => A({ src: n < 5 ? "/a.wav" : "/b.wav", playbackRate: n < 5 ? 1 : 2, preservePitch: false });
-    assert.deepEqual([(await heard(next, 4)).stops, (await heard(next, 5)).stops], [[], []], "another file is another sound");
+    for (const n of [4, 5, 0]) assert.deepEqual([(await heard(faster, n)).sounds[0]!.playbackRate, (await heard(faster, n)).stops], [n < 5 ? 1 : 2, []]);
   });
 
   test(`${name}: another sound of the file is a stop`, async () => {

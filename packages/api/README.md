@@ -125,12 +125,15 @@ Anything else in this table's right column is reported when it is used. Other na
 
 A sound that begins between two frames is heard from the next frame, without the part of the file before it. If its `Sequence` ends between two frames, `Html5Audio` plays to the end of the last frame and `Audio` from `@remotion/media` stops at the exact place, as in Remotion. With `loop`, both play to the end of the frame.
 
+A sound inside a hidden `<Activity>` of React is listed as heard. What Remotion does there was not recorded.
+
 These are errors (BV7003), with the setting in the name:
 
 | Setting | Why |
 | --- | --- |
 | `playbackRate` with `preservePitch` | The pitch changes with the speed. `Html5Audio` keeps the pitch by default, so it needs `preservePitch={false}` |
-| `playbackRate` that changes | One speed for the whole sound. Seen only if the same worker makes a frame before the change and one after it |
+| `playbackRate` that changes | One speed for the whole sound. A number that changes is found by the render command, which [compares the frames](../../docs/contracts/audio-timeline.md#from-one-frame-to-the-next) |
+| `trimBefore` or `trimAfter` that changes, in `Audio` from `@remotion/media` | Not recorded yet what Remotion does. `Html5Audio` may change them, and each frame is then heard from its own place |
 | `toneFrequency` other than 1 | No other pitch |
 | `audioStreamIndex` other than 0 | Only the first sound of a file |
 | `volume` as a function with `loop` | It gets the frame of the round, and nothing tells us yet how long the file is. `loopVolumeCurveBehavior="extend"` works |

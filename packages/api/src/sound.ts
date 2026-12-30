@@ -1,6 +1,6 @@
 // Audio, Html5Audio, and Audio of @remotion/media. They draw nothing. Each one that is heard becomes a record in the message, as
 // docs/contracts/scene-ops.md describes it. The mixer knows nothing about components, so everything that differs between them is here.
-import { createElement, type ReactNode, useContext, useRef } from "react";
+import { createElement, type ReactNode, useContext } from "react";
 import { problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import type { Heard } from "./heard.ts";
@@ -17,7 +17,6 @@ type Given = Record<string, unknown>;
 function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNode {
   const { at, start, frozen, end } = useContext(Clock) ?? outside();
   const { durationInFrames: shownFor } = useVideoConfig();
-  const first = useRef<{ src: string; rate: number } | null>(null);
   const source = sourceOf(given);
   const { src, muted, loop, volume, playbackRate, preservePitch, toneFrequency, audioStreamIndex, durationInFrames } = given;
   if (typeof src !== "string" || src === "") return report(problem("audio", "Audio", 'it needs a "src"', "Give it the address of a sound file.", source));
@@ -52,9 +51,7 @@ function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNod
     if (typeof playbackRate === "number" && playbackRate > 0 && playbackRate < Infinity) rate = playbackRate;
     else stop("playbackRate", `it must be a number above 0, but it is ${String(playbackRate)}`, "Check the value.");
   }
-  // Docs, media/audio: a number that changes is an error there too.
-  if (first.current?.src !== src) first.current = { src, rate };
-  if (first.current.rate !== rate) stop("playbackRate", "a speed that changes is not supported", "Give it one number for the whole sound.");
+  // A number that changes from frame to frame is found by the render command, which has the records of all frames.
   // Docs: Html5Audio keeps the pitch unless told otherwise, and Audio of @remotion/media does not.
   if (rate !== 1 && (isHtml5 ? preservePitch !== false : preservePitch === true)) stop("preservePitch", "another speed with the same pitch is not supported", "Set preservePitch={false}. The pitch then changes with the speed.");
   if (toneFrequency != null && toneFrequency !== 1) stop("toneFrequency", "another pitch is not supported", "Remove it, and change the pitch in the sound file.");
