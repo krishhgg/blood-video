@@ -238,6 +238,12 @@ const MORE = await scriptOf(`
     },
     /** From frame 1 on, the element is no longer there. */
     OrderOfGone: () => { const frame = useCurrentFrame(); const ref = useRef(null); const old = useRef(null); const own = useRef(null); useLayoutEffect(() => { old.current ??= ref.current; own.current.compareDocumentPosition(old.current); }, [frame]); return h("main", null, h("b", { ref: own }), frame < 1 ? h("i", { ref }) : null); },
+    /** Taken away from an <svg> in frame 1, together with what is in it. */
+    OwnerOfGone: () => {
+      const frame = useCurrentFrame(); const [svg, g, path] = [useRef(null), useRef(null), useRef(null)]; const old = useRef(null); const [text, set] = useState("");
+      useLayoutEffect(() => { old.current ??= [g.current, path.current]; set(old.current.map((one) => one.ownerSVGElement === svg.current ? "svg" : String(one.ownerSVGElement)).join(" ")); }, [frame]);
+      return h("main", null, h("p", null, text), h("svg", { ref: svg }, frame < 1 ? h("g", { ref: g }, h("path", { ref: path })) : null));
+    },
     /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
     Order: () => {
       const frame = useCurrentFrame();
@@ -327,6 +333,13 @@ test("an element knows what it is, as in a browser", async (t) => {
   // Without the switch the names are missing, as before.
   const without = await viewer(await load(bareRealm(), MORE))("Kinds", 0);
   assert.deepEqual(without.errors, ["BV3007 Node"]);
+});
+
+test("what React has taken away from an <svg> has no owner any more", async () => {
+  const show = await more();
+  const owners = [];
+  for (const frame of [0, 1]) owners.push(textOf((await show("OwnerOfGone", frame)).top!.children![0]!));
+  assert.deepEqual(owners, ["svg svg", "null null"]);
 });
 
 test("two elements know which one comes first, also after React has moved them", async () => {
