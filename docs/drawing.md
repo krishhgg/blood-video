@@ -172,13 +172,16 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **Pages with boxes between pixels.** `capture_cells.mjs` records 29 small pages, picked from 2,304 random ones because they went wrong in some version of our code. The lists are those of the painter, with `pure_scale` added by hand. 11 of them are equal, and 13 more differ by at most 6 steps. Four have round corners and differ by 11 to 24. In one of these, `1:15,29` with 11 steps, Chromium leaves out an image that we draw, and we do not know why. With a photo instead of the noise it was 21. The last one, `4:9,26`, has no round corners and differs by 14, and its boxes on whole pixels give another picture in Chromium too.
 - **Groups with something outside of their box.** An element with an opacity below 1, or in a [pure scale](contracts/display-list.md#pure-scales), can be blurred in Chromium where ours is sharp. The largest differences are in texts, up to 255 steps. It looks as if Chromium draws the group by itself first and then scales or turns the finished picture. In other cases a text moves a little. We do not know when exactly it happens, so we do not draw it, and `unsure_group_steps` says when it can. This comes only from our recordings:
   - An element in the group reaches out of the border box of the group. An element without anything to draw is enough. What an `overflow: hidden` in the group or on it cuts off does not reach out. If the group is as large as the picture and all transforms only scale and move, an element that covers the whole box of the group does not count either.
-  - A transform around the group, on it or in it is more than a move by whole pixels.
+  - A transform around the group, on it or in it is more than a move by whole pixels, or there is an image or a round corner anywhere in the group. That counts for its own box, for its clips and for what lies inside of its box too.
 
   Random groups on Linux x86-64:
 
   | Groups | Blurred |
   |---|---|
   | turned, everything in the box | 0 of 900 |
+  | any transforms, inline elements, everything in the box | 0 of 1,619 |
+  | only moved by whole pixels, no image and no round corner, something outside | 0 of 779 |
+  | only moved by whole pixels, an image or a round corner, something outside | 383 of 1,727 |
   | turned, something outside | 212 of 300 |
   | only scaled or moved, something outside | 52 to 85 of 300, in five kinds |
   | as large as the picture, only scaled or moved, all that is outside covers the box | 0 of 5,400 |

@@ -5,12 +5,13 @@ test "an element leaves its group if it reaches out of the box and does not cove
     let unit = 0.015625f32
     // The same box, a smaller one, and one that reaches out only by rounding.
     for inside in [own, box(30.0, 30.0, 10.0, 10.0), box(9.995, 20.0, 50.0, 50.0)] {
-        assert !leaves_group(own, inside, .Other) && !leaves_group(own, inside, .WholeFrame)
+        assert !leaves_group(own, inside, .Other) && !leaves_group(own, inside, .WholeFrame) && !leaves_group(own, inside, .WholeMoves { straight: false })
     }
     // One unit of layout on each side, and an empty box that counts with its place.
     for inside in [box(10.0 - unit, 20.0, 50.0, 50.0), box(10.0, 20.0 - unit, 50.0, 50.0), box(60.0, 20.0, 50.0 + unit, 50.0), box(10.0, 40.0, 50.0, 30.0 + unit), box(10.0, 90.0, 0.0, 0.0)] {
         assert leaves_group(own, inside, .Other) && leaves_group(own, inside, .WholeFrame)
-        assert !leaves_group(own, inside, .WholeMoves)
+        // Under whole moves only with an image or a round corner in the group.
+        assert !leaves_group(own, inside, .WholeMoves { straight: true }) && leaves_group(own, inside, .WholeMoves { straight: false })
     }
     // One that covers the group on all sides, also if a side is the same or off by rounding.
     for inside in [box(0.0, 0.0, 200.0, 200.0), box(10.0, 20.0, 150.0, 50.0), box(10.005, 0.0, 150.0, 90.0)] {
