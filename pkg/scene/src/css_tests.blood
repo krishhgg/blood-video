@@ -24,7 +24,7 @@ priv fn plain_style(n: Node, parent: Style, allows_classes: bool, mut found: Fin
     let m = Matches { elements: [no_winners()], inner_lists: if in_list { [0] } else { [] }, texts: Map.new(), page: page_style(), units: view }
     let styles = bvideo.css.Styles.new(640, 360)
     let c = bvideo.css.Cascader.new()
-    let winners = c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n)) catch { bvideo.css.TooMuchWork { .. } => no_winners() }
+    let winners = c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img") catch { bvideo.css.TooMuchWork { .. } => no_winners() }
     keep_texts(styles, winners, mut m.texts)
     m.elements[0] = winners
     style_of(n, 0, m, parent, allows_classes, mut found)

@@ -377,3 +377,36 @@ test "the last declaration decides whether a line or a space of the browser coun
         assert "<$tag> $style: $got" == "<$tag> $style: $wanted"
     }
 }
+
+@derive(std.Json)
+priv struct Hint { value: str, style: str, width: str }
+
+test "the width attribute of an image is that of Chromium" { provide { std.sys.Host } {
+    let wrong: Vec<str> = []
+    let refused = 0u64
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/hints.jsonl")?.lines() {
+        let one: Hint = std.json.decode(line)?
+        let found = Findings { list: [] }
+        for name in ["width", "height"] {
+            let own = one.style.replace("width: ", "$name: ").replace("max-width", "max-$name").replace("inline-size", if name == "width" { "inline-size" } else { "block-size" })
+            let s = plain_style(Node { style: declarations(own), ..element("img", [Named { name: name.clone(), value: one.value.clone() }], "") }, Style {}, false, mut found)
+            if !found.list.is_empty() { continue }
+            let got = if name == "width" { s.width } else { s.height }
+            if !(if one.width == "auto" { got == .Auto } else { same_size(got, styled("width: ${one.width}").width) }) { wrong.push("$name $line") }
+        }
+        // More pixels than are supported, or a value that a browser does not know.
+        if !found.list.is_empty() {
+            refused += 1
+            if !one.style.contains("nonsense") && (std.num.parse_f64(one.width.replace("px", "")) ?? 0.0) < 10_000_000.0 { wrong.push(line.clone()) }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+    assert refused == 3
+} }
+
+priv fn same_size(a: Size, b: Size) -> bool {
+    match (a, b) {
+        (.Set(.Percent(x)), .Set(.Percent(y))) => near(x, y),
+        _ => same_px(a, b),
+    }
+}
