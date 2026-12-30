@@ -18,9 +18,10 @@ export function measure() {
     return { transform: s.transform, transformOrigin: s.transformOrigin };
   });
 
-  // Transforms do not affect layout. Everything below is measured with them off.
+  // Everything below is measured without transforms. They move no box, with one exception: an element that has one holds the boxes with
+  // `position: fixed` in it (CSS Transforms 1, section 3). So such an element keeps a transform that does nothing.
   const saved = elements.map((el) => [el.style.getPropertyValue("transform"), el.style.getPropertyPriority("transform")]);
-  for (const el of elements) el.style.setProperty("transform", "none", "important");
+  elements.forEach((el, i) => el.style.setProperty("transform", styles[i].transform === "none" ? "none" : "translate(0px)", "important"));
 
   const context = document.createElement("canvas").getContext("2d");
   const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
