@@ -84,6 +84,20 @@ test("the version of the project comes first, and ours only if it has none of ve
   assert.deepEqual(good(await run(film(t, "a { top: 0 }"))).tailwind, []);
 });
 
+test("with ownTailwind nothing of the installed package runs", async (t) => {
+  const root = film(t, '@import "tailwindcss";\n@import "tailwindcss/utilities";\n');
+  const [folder, ran] = [join(root, "node_modules/tailwindcss"), join(root, "ran.txt")];
+  cpSync(packageOf("tailwindcss"), folder, { recursive: true });
+  const code = readFileSync(join(folder, "dist/lib.mjs"), "utf8");
+  writeFileSync(join(folder, "dist/lib.mjs"), `import { writeFileSync as note } from "node:fs";\nnote(${JSON.stringify(ran)}, "");\n${code}`);
+  writeFileSync(join(folder, "utilities.css"), "@tailwind utilities;\n.mark { top: 0 }\n");
+  const ours = good(await run(root, { ownTailwind: true }));
+  assert.deepEqual([ours.tailwind, existsSync(ran), ours.css.includes(".mark"), ours.css.includes(".flex {")], [[{ version: "4.3.5", from: "Blood Video" }], false, false, true]);
+  // Without the option the same copy does run, so the check above can see it.
+  const theirs = good(await run(root));
+  assert.deepEqual([theirs.tailwind, existsSync(ran), theirs.css.includes(".mark")], [[{ version: "4.3.5", from: "project" }], true, true]);
+});
+
 test("what cannot be compiled is an error at its place", async (t) => {
   const T = '@import "tailwindcss";\n';
   const cases: [css: string, files: Record<string, string>, ...expected: string[]][] = [

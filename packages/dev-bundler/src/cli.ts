@@ -17,6 +17,8 @@ Development bundler, made with esbuild. A Blood bundler replaces it before relea
   --ignore-bundler-settings
                        accept that overrides and another public folder in
                        remotion.config.ts are not applied
+  --own-tailwind       use the Tailwind of Blood Video and never run the one that the
+                       project has installed. For projects that you do not trust
   --json               print one JSON object`;
 
 function readArguments() {
@@ -30,6 +32,7 @@ function readArguments() {
         tsconfig: { type: "string" },
         api: { type: "string" },
         "ignore-bundler-settings": { type: "boolean", default: false },
+        "own-tailwind": { type: "boolean", default: false },
         json: { type: "boolean", default: false },
         help: { type: "boolean", default: false },
       },
@@ -57,6 +60,7 @@ if (args === "help") {
     outFolder,
     ignoreBundlerSettings: args["ignore-bundler-settings"],
     alsoRead: args["also-read"],
+    ownTailwind: args["own-tailwind"],
     ...(root !== undefined && { root }),
     ...(tsconfig !== undefined && { tsconfig }),
     ...(apiPackage !== undefined && { apiPackage }),
@@ -72,7 +76,7 @@ if (args === "help") {
       const project = result.react.project ?? "none";
       console.log(`Wrote ${Object.keys(result.files).join(", ")} to ${outFolder}`);
       console.log(`React ${result.react.bundled} (project has ${project}), ${result.inputs.length} source files, ${result.assets.length} assets`);
-      for (const { version, from } of result.tailwind) console.log(`Tailwind ${version}, ${from === "project" ? "as the project has it" : "from Blood Video, because the project has no version 4"}`);
+      for (const { version, from } of result.tailwind) console.log(`Tailwind ${version}, ${from === "project" ? "as the project has it" : args["own-tailwind"] ? "from Blood Video, as asked" : "from Blood Video, because the project has no version 4"}`);
       console.log(`Made with the temporary development bundler (${result.bundler.engine}). A Blood bundler replaces it before release.`);
     }
   }

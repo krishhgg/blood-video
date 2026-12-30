@@ -69,9 +69,9 @@ function installedIn(resolver: NodeJS.Require): Omit<Installed, "from"> | null {
   }
 }
 
-/** The project's own version, because its author sees that one. Ours is for a project that has none of version 4. */
-function installedFor(file: string): Installed {
-  const own = installedIn(createRequire(file));
+/** The project's own version, because its author sees that one. Ours is for a project that has none of version 4, or whose code must not run. */
+function installedFor(file: string, isOnlyOurs: boolean): Installed {
+  const own = isOnlyOurs ? null : installedIn(createRequire(file));
   if (own !== null && /^4\.\d+\.\d+$/.test(own.version) && ["dist/lib.mjs", "index.css"].every((name) => existsSync(join(own.folder, name)))) return { ...own, from: "project" };
   return { ...installedIn(createRequire(import.meta.url))!, from: "Blood Video" };
 }
@@ -127,6 +127,7 @@ export class Tailwind {
   readonly #loaded: Set<string>;
   readonly #advice: string;
   readonly #resolving: symbol;
+  readonly #isOnlyOurs: boolean;
   /** The bundler builds more than once, and the files are the same each time. */
   readonly #sheets = new Map<string, Promise<OnLoadResult | null>>();
   readonly #words = new Map<string, Set<string>>();
@@ -137,7 +138,7 @@ export class Tailwind {
   readonly #places = new Map<string, { css: string[]; rows: Mapping[][]; names: string[]; texts: string[] }>();
   readonly #used = new Map<string, UsedTailwind>();
 
-  constructor(root: string, readable: readonly string[], uses: Import[], loaded: Set<string>, advice: string, resolving: symbol) {
+  constructor(root: string, readable: readonly string[], uses: Import[], loaded: Set<string>, advice: string, resolving: symbol, isOnlyOurs = false) {
     this.#root = root;
     this.#readable = readable;
     this.#uses = uses;
@@ -145,6 +146,7 @@ export class Tailwind {
     // It goes on after another sentence.
     this.#advice = `${advice.charAt(0).toLowerCase()}${advice.slice(1)}`;
     this.#resolving = resolving;
+    this.#isOnlyOurs = isOnlyOurs;
   }
 
   /** Whether the file was compiled here, by its real path. */
@@ -186,7 +188,7 @@ export class Tailwind {
     const sheets = await this.#sheetsOf(build, file);
     const texts = [...sheets.values()].map(withoutComments);
     if (!texts.some((css) => DIRECTIVE.test(css) || importsOf(css).some((path) => PART.test(path))) || texts.some((css) => OLD.test(css))) return null;
-    const installed = installedFor(file);
+    const installed = installedFor(file, this.#isOnlyOurs);
     // Version 3 has most of these names too. Only an import of a part of version 4 tells them apart.
     if (installed.from !== "project" && /^[0-3]\./.test(installedIn(createRequire(file))?.version ?? "") && !texts.some((css) => importsOf(css).some((path) => PART.test(path)))) return null;
     try {
