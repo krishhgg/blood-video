@@ -296,7 +296,8 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `textContent` | The text goes in place of the children |
 | Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
 | `"x" in style` | For the 758 styles that Chrome 161 has a name for, in `src/style-names.ts`. Any other name is not there, also when it is read |
-| `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
+| `tagName`, `nodeType`, `ownerSVGElement`, `isContentEditable` | |
+| `parentElement`, `compareDocumentPosition()` | Only inside the project: a parent that is an element of the project, and two elements that are in one |
 | `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
 
 - **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
@@ -330,7 +331,13 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - **`DOMContentLoaded`, `load` and `pageshow` come once**, before the first component, for listeners from the top of a module: `DOMContentLoaded` on `window` and `document`, the others on `window`.
 - `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.
 
-**Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. Because there is a `window`, `motion` also starts its clock for components that stand still. So nearly all of them are errors for now.
+**`motion` and `framer-motion` move by this time**, with their hooks, `animate()`, `initial` and `animate`, variants, springs and endless repeats. Compared with Chrome 161 on Linux arm64, whose clock followed the frames: 12 scenes, frames 0 to 45 at 30 fps, and only the values of `transform` and `opacity`. `test/motion-moves.test.ts` repeats it.
+
+- **These packages count in whole milliseconds.** Frame 1 at 30 fps is at 33 ms for them and not at 33.33 ms, in Chrome too. Where they calculate each step in Chrome as well, we are at most 0.0005 px away.
+- In most browsers they hand some animations to the browser itself, which takes the exact time. We always calculate the steps. So such an element is up to 0.151 px, 0.0022 in opacity or 0.13 degrees away from that.
+- In a picture that is seen at the edges only. A box of 40 px that turns once in a second is 0.12 degrees further in frame 20, and 24 of its edge pixels differ by more than 32 of 255. In Chrome, two boxes that stand still at these two angles differ as much.
+- With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, a component is made anew in each frame, and does not move by itself.
+- `whileInView`, `layout` and `layoutId` are errors (BV3016) in every component that has them. **`exit` is one only in a frame in which something really leaves `<AnimatePresence>`.** If nothing leaves in the video, it changes nothing. `animate` to `height: "auto"` is an error too, because nothing is measured here.
 
 ### Google Fonts
 

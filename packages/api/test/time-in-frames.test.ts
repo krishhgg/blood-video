@@ -1,6 +1,6 @@
 // A project whose host lets the time follow the video. The clock alone is in video-time.test.ts.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -73,7 +73,7 @@ const SCENES = await scriptOf(`
 `);
 
 const errors = (found: readonly Diagnostic[]) => found.filter(({ severity }) => severity === "error").map(({ code }) => code);
-const FOLLOWS = `globalThis.bloodVideo = { time: "video" };\n`;
+const FOLLOWS = `globalThis.bloodVideo = { time: "video", styles: "" };\n`;
 async function engines(t: TestContext) {
   const quickjs = await quickJsRealm();
   t.after(() => quickjs.dispose());
@@ -261,47 +261,34 @@ test("a component that the frame does not render again keeps its time, and one t
   assert.equal((await viewer(await open(script))("Asks", 60)).text, "02");
 });
 
-test("motion draws nothing wrong without an error", async () => {
-  const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
-  for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.ok(errors((await viewer(await open(packages))(scene, 20)).diagnostics).includes("BV3008"), scene);
-  const debounced = await viewer(await open(packages))("Debounce", 0);
-  assert.equal(debounced.text, String(1_767_225_600_050));
-
-  // Each way of writing is as without the switch, or an error.
-  const motion = await bundled(join(import.meta.dirname, "fixtures/motion/src/index.tsx"));
-  const listed = await ask(await load(bareRealm(), motion), { kind: "list" });
-  assert.equal(listed.status, "compositions");
-  const right: string[] = [];
-  // These stand still and would be right. With a window, motion starts its clock for them too, and reading the time in motion is an error.
-  const STANDING = [
-    "late opacity", "late, but shown only then", "late, with equal values", "late, and read anew", "late, and read anew in svg",
-    "late, and read anew in path", "late handlers", "rendered again without a wait", "late, without a prototype", "layoutId",
-  ];
-  const stopped: string[] = [];
-  const fast = await load(bareRealm(), motion); // Its frames do not depend on each other.
-  const before: string[] = [];
-  const replayer = new Replayer();
-  const one = async (name: string) => {
-    const result = await ask(fast, { kind: "frame", composition: listed.compositions.find(({ defaultProps }) => (defaultProps as { name: string }).name === name)!.id, props: JSON.stringify({ name }), frame: 20 });
-    return { tree: result.status === "frame" ? replayer.apply(result.bytes).tree() : null, diagnostics: result.diagnostics };
-  };
-  for (const { id, defaultProps } of listed.compositions) {
-    const { name } = defaultProps as { name: string };
-    const props = JSON.stringify({ name });
-    const [without, withIt] = [await one(name), await viewer(await open(motion), props)(id, 20)];
-    if (errors(without.diagnostics).length === 0) before.push(name);
-    if (STANDING.includes(name) && errors(withIt.diagnostics).join() === "BV3008") stopped.push(name);
-    if (errors(withIt.diagnostics).length > 0) continue;
-    right.push(name);
-    assert.deepEqual([withIt.tree, errors(without.diagnostics)], [without.tree, []], name);
+test("the parts of motion that cannot work yet are told by name, once and at their place", async () => {
+  const folder = join(import.meta.dirname, "fixtures/motion-parts/src/index.tsx");
+  const script = await bundled(folder);
+  const lines = readFileSync(folder, "utf8").split("\n");
+  const told = (diagnostics: readonly Diagnostic[]) => diagnostics.filter(({ code }) => code === "BV3016");
+  // Something that leaves is told in the frame in which it leaves. Most components with an `exit` never do.
+  for (const [scene, name, from] of [["Exit", "exit", 2], ["ExitWait", "exit", 2], ["ExitPop", "exit", 2], ["ExitOfParent", "exit", 2], ["InView", "whileInView", 0], ["Layout", "layout", 0], ["LayoutId", "layoutId", 0]] as const) {
+    if (from > 0) assert.deepEqual((await viewer(await open(script))(scene, from - 1)).diagnostics.filter(({ severity }) => severity === "error"), [], scene);
+    const found = told((await viewer(await open(script))(scene, from)).diagnostics);
+    assert.deepEqual(found.map(({ severity, feature }) => [severity, feature]), [["error", `${name} on a motion component`]], scene);
+    // For popLayout the package makes a copy of the element, and that does not know its place.
+    if (scene === "ExitPop") assert.equal(found[0]!.source, null);
+    else assert.match(lines[(found[0]!.source?.line ?? 0) - 1] ?? "no place", new RegExp(`^  ${scene}:`), scene);
   }
-  // The other 24 change with the frame. A component that stays may miss that, so they are errors.
-  assert.deepEqual([before.length, stopped, right], [36, STANDING, ["late in isStatic", "animate in isStatic"]]);
+  assert.deepEqual((await viewer(await open(script))("ExitNever", 8)).diagnostics.filter(({ severity }) => severity === "error"), []);
+  // No error of its own: it stops where the package asks for something of the page. If that is there one day, this has to be looked at again.
+  assert.ok(errors((await viewer(await open(script))("Auto", 3)).diagnostics).length > 0, "a height that nobody measured");
+  for (const scene of ["ExitAlone", "Static"]) assert.deepEqual(told((await viewer(await open(script))(scene, 0)).diagnostics), [], scene);
+});
 
-  const keyed = await viewer(await open(packages))("MotionKeyed", 20);
-  assert.deepEqual(errors(keyed.diagnostics), ["BV3008"]); // For the same reason as STANDING. It would be right too.
-  const plain = await viewer(await open(packages))("MotionStyle", 20);
-  assert.deepEqual(errors(plain.diagnostics), ["BV3008"]); // This one would be wrong without an error.
+test("the hooks of motion and what frames change draw without an error", async () => {
+  const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
+  for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.deepEqual(errors((await viewer(await open(packages))(scene, 20)).diagnostics), [], scene);
+  assert.equal((await viewer(await open(packages))("Debounce", 0)).text, String(1_767_225_600_050));
+  for (const scene of ["MotionKeyed", "MotionStyle"]) {
+    const { tree, diagnostics } = await viewer(await open(packages))(scene, 20);
+    assert.deepEqual([JSON.stringify(tree).includes("translateX(20px)"), errors(diagnostics)], [true, []], scene);
+  }
 });
 
 test("without the host's word, a timer that throws in a waiting frame ends it before any promise job runs", async () => {

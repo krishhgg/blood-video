@@ -5,7 +5,7 @@ import { elementOfNode } from "./element.ts";
 import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh, videoTime } from "./environment.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
-import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
+import { type Diagnostic, note, refuse, type SourcePosition } from "./problem.ts";
 import { removedProblems } from "./react-19.ts";
 import { sourceOf } from "./sources.ts";
 import { snapshot } from "./snapshot.ts";
@@ -106,7 +106,12 @@ const reconciler = createReconciler({
     instances.set(node, known);
     return known;
   },
-  prepareForCommit: () => null,
+  prepareForCommit(container: MountContainer) {
+    // Before any effect runs and before the package measures what leaves, because it may stop there, at something inside it.
+    const finished = container.root!.current.alternate;
+    if (videoTime !== null && finished !== null) for (const found of motionProblems(finished)) note(found);
+    return null;
+  },
   resetAfterCommit(container: MountContainer) {
     commits++;
     // The tree that React has just finished. It becomes the current one right after this.

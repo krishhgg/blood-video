@@ -1,6 +1,6 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
-import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
+import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
@@ -368,10 +368,10 @@ function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: 
   keep([problem(code, feature, message, fix, null, "warning")]);
 }
 
-/** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
+/** Packages that move things by the clock on their own. If frames come in any order, they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
 
-/** Also if the time follows the video, because an element does not take yet what such a package writes into it. */
+/** Not if the time follows the video: then the clock is that of the frame, and an element takes what such a package writes into it. */
 function refuseMover(name: string | null): void {
   if (name !== null && MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
 }
@@ -418,7 +418,6 @@ const ITS_TIME = "Pass a date in as a prop. Set the time of an animation from us
  */
 function clock(feature: string): number {
   if (videoTime !== null) {
-    if (evaluating && hasPackage(MOVES_BY_CLOCK)) refuseMover(callingPackage());
     if (feature === "performance.now()") {
       tellTime(feature);
       return videoTime.now;
@@ -735,7 +734,7 @@ const classList = only("document.documentElement.classList", { contains: () => f
 const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
 const html = only("document.documentElement", { className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
 /** The standards mode, see compatMode: https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
-const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", {}, NO_BROWSER, USE_ELEMENTS) } : {};
+const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", { ...atStart }, NO_BROWSER, USE_ELEMENTS) } : {};
 const VISIBLE = { hidden: false, visibilityState: "visible" };
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;

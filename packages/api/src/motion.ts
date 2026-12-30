@@ -163,12 +163,27 @@ function answerAbove(fiber: Fiber, ask: (value: Values) => boolean | null): bool
 }
 /** Only <AnimatePresence> keeps a child that has left, and lets it move. Without one, `exit` does nothing. */
 const canLeaveSlowly = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (typeof heldBy(value, "isPresent") === "boolean" && typeof heldBy(value, "onExitComplete") === "function" ? true : null)) !== null;
+/** Whether the nearest <AnimatePresence> has lost this child and only keeps it until its `exit` is over. */
+const isLeaving = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (typeof heldBy(value, "isPresent") === "boolean" && typeof heldBy(value, "onExitComplete") === "function" ? !heldBy(value, "isPresent") : null)) === true;
 /** In <MotionConfig isStatic> a component never moves, and reads everything anew each time. */
 const isStatic = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (Object.hasOwn(value, "isStatic") && Object.hasOwn(value, "reducedMotion") ? heldBy(value, "isStatic") === true : null)) === true;
 
-const CHANGED = ["it changed after the component was first rendered in this frame, and the component may keep the first value", "Render the component only when its values are known. Define functions outside the component, because a new one counts as a change."] as const;
-/** If the frames come in order, the component is still there from an earlier one. */
-const CHANGED_SINCE = ["it changed after the component was first rendered, in this frame or an earlier one, and the component may keep the first value", "If it changes with the frame, make the component anew in each one, with key={frame}. If not, render it only when its values are known, and define functions outside the component."] as const;
+/**
+ * If the time follows the video, a component stays from frame to frame and moves as in a browser. These are the parts that need more of a
+ * page than there is, so they are told by name, and before the package stops at something inside it that says little to a project.
+ */
+function gapsOf(fiber: Fiber): Diagnostic[] {
+  const now = fiber.memoizedProps;
+  const found: Diagnostic[] = [];
+  const gap = (name: string, why: string, fix: string) => found.push(problem("motionComponent", `${name} on a motion component`, why, fix, sourceOf(now)));
+  // Many components have an `exit` that no frame of the video reaches. So only one that is leaving is told, by every tree that has it.
+  if (isSet(now["exit"]) && isLeaving(fiber)) gap("exit", "an element that leaves <AnimatePresence> cannot move out here yet", "Keep the element, and calculate how it leaves from useCurrentFrame().");
+  if (isStatic(fiber)) return found;
+  if (isSet(now["whileInView"])) gap("whileInView", "it is not known here which elements can be seen", "Use animate, with a delay in transition if it starts later.");
+  // Also while nothing moves: to find that out, the package measures the element whenever it renders again.
+  for (const name of ["layout", "layoutId"]) if (isSet(now[name])) gap(name, "an element cannot move to a new place by itself here yet", "Remove it, and move the element with animate, or calculate the way from useCurrentFrame().");
+  return found;
+}
 function problemsOf(fiber: Fiber): Diagnostic[] {
   const now = fiber.memoizedProps;
   const source = sourceOf(now);
@@ -186,9 +201,8 @@ function problemsOf(fiber: Fiber): Diagnostic[] {
   // One that starts as its parent does is fine if the parent is.
   if (movesWithParent(fiber)) moves("animate of a parent", `${IN_STYLE} Or set inherit={false} here.`);
   if (isSet(now["whileInView"])) moves("whileInView", IN_STYLE);
-  const [message, fix] = timeFollowsVideo ? CHANGED_SINCE : CHANGED;
   for (const name of missed(now, firstOf(fiber) ?? now)) {
-    found.push(problem("motionComponent", `${name} on a motion component`, message, fix, source));
+    found.push(problem("motionComponent", `${name} on a motion component`, "it changed after the component was first rendered in this frame, and the component may keep the first value", "Render the component only when its values are known. Define functions outside the component, because a new one counts as a change.", source));
   }
   for (const name of ["layout", "layoutId"]) {
     if (isSet(now[name])) found.push(problem("motionComponent", `${name} on a motion component`, "in a browser it moves to a new place by real time, but here it is there at once", "Remove it, or calculate the way from useCurrentFrame().", source, "warning"));
@@ -199,6 +213,7 @@ function problemsOf(fiber: Fiber): Diagnostic[] {
 /** What is wrong with the motion components in a finished tree. */
 export function motionProblems(top: Fiber): Diagnostic[] {
   const found: Diagnostic[] = [];
-  visitMotion(top, (fiber) => void found.push(...problemsOf(fiber)));
+  if (!isLoaded) return found;
+  visitMotion(top, (fiber) => void found.push(...(timeFollowsVideo ? gapsOf(fiber) : problemsOf(fiber))));
   return found;
 }
