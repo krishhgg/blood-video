@@ -373,7 +373,7 @@ function poll(): Result {
     return waiting(["the project, which is still loading", ...fonts.map(fontName)], fonts);
   }
   if (finished || !request || !mounted) throw new Error("There is no open request. Call start() first.");
-  if (order !== null && videoTime!.isAnimating && thrown === null) {
+  if (order !== null && videoTime!.goesOn() && thrown === null) {
     const { isBetween } = order;
     runs(() => (isBetween ? videoTime!.before() : videoTime!.at()));
     return waiting([], []);
