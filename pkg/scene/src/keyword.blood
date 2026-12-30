@@ -150,7 +150,12 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         },
         "justify-items" => to.justifies_items = from.justifies_items,
         "justify-self" => to.justifies_self = from.justifies_self,
-        "overflow" => to.clips = from.clips,
+        "overflow" => {
+            to.overflow_x = from.overflow_x
+            to.overflow_y = from.overflow_y
+        },
+        "overflow-x" => to.overflow_x = from.overflow_x,
+        "overflow-y" => to.overflow_y = from.overflow_y,
         "opacity" => to.opacity = from.opacity,
         "background-color" => {
             to.background = from.background
@@ -194,23 +199,22 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 87] = [
+priv const EVERY: [str; 88] = [
     "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
-    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "transform", "transform-origin",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow-x", "overflow-y", "opacity", "background-color", "background-image", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "transform", "transform-origin",
     "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode", "animation-delay", "animation-iteration-count", "animation-direction", "animation-play-state", "animation-timing-function", "animation-composition",
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
+    name is "margin" | "padding" | "overflow" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
 }
 
-/// The two parts of `overflow` and of `white-space` are one value here.
+/// The two parts of `white-space` are one value here.
 priv fn whole_name(name: str) -> str {
     match name {
-        "overflow-x" | "overflow-y" => "overflow",
         "white-space-collapse" | "text-wrap-mode" => "white-space",
         _ => name.clone(),
     }

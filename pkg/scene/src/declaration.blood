@@ -75,6 +75,7 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
         }
     }
     c.style.is_placed_in_line = !lines.list.is_empty()
+    join_overflow(mut c.style, mut found, source)
     let Cascade { style, .. } = move c
     let color = style.text.color
     let sides = style.sides
@@ -254,7 +255,13 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "justify-items" => c.style.justifies_items = is_moving(mut v)?,
         "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
 
-        "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "overflow" => {
+            // The first one is for `overflow-x`: CSS Overflow 3, section 3.1.
+            read_overflow(mut v, mut c.style.overflow_x)?
+            if v.is_empty() { c.style.overflow_y = c.style.overflow_x } else { read_overflow(mut v, mut c.style.overflow_y)? }
+        },
+        "overflow-x" => read_overflow(mut v, mut c.style.overflow_x)?,
+        "overflow-y" => read_overflow(mut v, mut c.style.overflow_y)?,
         "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),
         "background-color" => {
             c.style.background_is_current = v.take_word("currentcolor")
@@ -336,6 +343,23 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     c.style.text.has_size = c.has_size || !(is_em || length is .Percent(_))
     // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
     c.style.text.size = in_32(std.f64.min(if length is .Percent(p) { c.size * p / 100.0 } else { length.of(c.size) }, MAX_FONT_SIZE))
+}
+
+/// `visible` or `hidden`. The others are refused, and `out` remembers it.
+priv fn read_overflow(mut v: Values, mut out: Overflow) -> () fails { BadValue } {
+    out = .Refused
+    out = pick(mut v, [("visible", Overflow.Visible), ("hidden", .Hidden)])?
+}
+
+/// Works out `clips`. If only one direction is hidden, a browser makes the other one `auto`, and the box can scroll: CSS Overflow 3, section 3.1.
+priv fn join_overflow(mut s: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
+    s.clips = s.overflow_x == .Hidden && s.overflow_y == .Hidden
+    let (hidden, other) = match (s.overflow_x, s.overflow_y) {
+        (.Hidden, .Visible) => ("overflow-x", "overflow-y"),
+        (.Visible, .Hidden) => ("overflow-y", "overflow-x"),
+        _ => return,
+    }
+    found.error("BV2002", "$hidden: hidden", "without `$other: hidden`, a browser makes a box that scrolls, and that is not supported", source, "Use `overflow: hidden` to cut off what is outside of the box in both directions.")
 }
 
 /// The value that belongs to the next word.

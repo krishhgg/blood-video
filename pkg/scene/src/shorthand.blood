@@ -23,6 +23,9 @@ priv fn physical(name: str) -> str {
         "padding-block-end" => "padding-bottom",
         "padding-inline-start" => "padding-left",
         "padding-inline-end" => "padding-right",
+        // CSS Overflow 3, section 3.1.
+        "overflow-inline" => "overflow-x",
+        "overflow-block" => "overflow-y",
         _ => name.clone(),
     }
 }

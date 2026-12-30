@@ -159,15 +159,18 @@ test "whole pages with layers and conditions have the computed styles of Chromiu
 }
 
 /// What the style sheet gives for `<div class="a"><p>` in a video, all codes and what they are about.
-priv fn sheet_reports(css: str) -> str fails { BadScene } {
+priv fn sheet_reports(css: str) -> str fails { BadScene } { sheet_style(css)?.1 }
+
+/// The style of that `<p>`, and the same reports.
+priv fn sheet_style(css: str) -> (Style, str) fails { BadScene } {
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .Some("a"), id: .None, style: .None }, PageNode { parent: .Some(0), tag: "p", class: .None, id: .None, style: .None }])?
     let found = Findings { list: [] }
     let styles = styles_of([css.clone()], 640, 360)
     report_notes(styles, mut found)
     let m = match_all(t, styles, 640, 360, mut found)
     let above = style_of(t.nodes[1], 1, m, m.page, true, mut found)
-    let _ = style_of(t.nodes[2], 2, m, above, true, mut found)
-    std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")
+    let own = style_of(t.nodes[2], 2, m, above, true, mut found)
+    (own, std.text.join(["${f.code} ${f.feature}" for f in found.list], "; "))
 }
 
 test "the style sheets of most projects have no report" {
