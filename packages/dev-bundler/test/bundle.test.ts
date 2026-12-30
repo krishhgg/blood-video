@@ -909,6 +909,29 @@ test("an override is also found in what the config imports, and a package with s
   assert.deepEqual(await found(postcss), []);
 });
 
+test("another public folder in the config is never passed over in silence", async (t) => {
+  const line = (text: string) => ({ "remotion.config.ts": `import { Config } from "@remotion/cli/config";\n${text}\n` });
+  const both = { "public/a.txt": "public", "static/a.txt": "static" };
+  const found = async (files: Files, options = {}) => (await run(installSample(tempFolder(t), { ...both, ...files }), options)).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line, one.source?.column]);
+  const at = (severity: string, file = "remotion.config.ts", row = 2, column = 8) => [[severity, "BV1016", "setPublicDir", file, row, column]];
+  for (const path of ['"static"', "'./static/'", "`static`,", '"../public"', '"/public"']) {
+    assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("error"), path);
+    assert.deepEqual(await found(line(`Config.setPublicDir(${path});`), { ignoreBundlerSettings: true }), at("warning"), path);
+  }
+  for (const path of ["process.env.DIR", '"sta" + "tic"', "`${dir}`", '"\\x70ublic"']) assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("warning"), path);
+  assert.deepEqual(await found({ "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": '\uFEFF// setPublicDir\nConfig.setPublicDir("static");' }), at("error", "tools/a.ts"));
+  assert.deepEqual(await found(line('Config["setPublicDir"]("static");')), at("warning", "remotion.config.ts", 2, 9));
+  // The usual folder, comments and types are no other folder.
+  for (const text of ['Config.setPublicDir("public");', "Config.setPublicDir('./public/');", '// Config.setPublicDir("static");', '/*! Config.setPublicDir("static"); */', "type A = { setPublicDir: string };"]) {
+    assert.deepEqual(await found(line(text)), [], text);
+  }
+  // What the advice says works.
+  const root = installSample(tempFolder(t), { "static/linked.txt": "static" });
+  renameSync(join(root, "public"), join(root, "static/old"));
+  symlinkSync("static", join(root, "public"));
+  assert.ok(succeeded(await run(root)).assets.some(({ url }) => url === "/public/linked.txt"));
+});
+
 test("a computed import in a dependency is a warning, because it may never run", async (t) => {
   const dependency = npmPackage("commonjs-dep", { "index.js": "exports.double = (n) => n * 2;\nexports.load = (n) => require(n);\n" });
   const result = succeeded(await run(installSample(tempFolder(t), dependency)));
@@ -1047,7 +1070,10 @@ test("a CSS url from the root is the file of the project, if it can be no other"
   assert.deepEqual(await refused({ "src/a b.svg": "<svg/>", "src/a%20b.svg": "<svg/>", ...css("/src/a%20b.svg") }), ["BV1014"]);
   // Another public folder could have the same path.
   const config = 'import { Config } from "@remotion/cli/config";\nConfig.setPublicDir("static");\n';
-  for (const files of [{ "remotion.config.ts": config }, { "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": config }, { "remotion.config.ts": 'import "some-tool";' }, { "remotion.config.js": 'const { createRequire } = require("node:module");\ncreateRequire(__filename)("./apply.js");\n', "apply.js": config }]) {
+  for (const files of [{ "remotion.config.ts": config }, { "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": config }]) {
+    assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014", "BV1016"]);
+  }
+  for (const files of [{ "remotion.config.ts": 'import "some-tool";' }, { "remotion.config.js": 'const { createRequire } = require("node:module");\ncreateRequire(__filename)("./apply.js");\n', "apply.js": config }]) {
     assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014"]);
   }
   assert.equal(await styles({ ...file, "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.setOverwriteOutput(true);\n', ...css("/src/art/a.svg?x#y") }), relative);

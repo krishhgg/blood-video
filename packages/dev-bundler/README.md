@@ -110,6 +110,8 @@ The bundler reports BV1001 to BV1023, BV4009 and BV4010 for the font lock file, 
 
 Settings files of PostCSS are not reported: Remotion's own bundler does not read them either, unless an override asks for it. The bundler also looks for the override in the files of the project that `remotion.config.ts` imports, without running them. If the config takes in a package, or something that cannot be followed, and there is such a settings file, that is a warning. Code that the config makes while it runs, such as with `eval` or from a file that it reads itself, is not seen.
 
+The public folder is always `public/`. If the config sets another one with `setPublicDir`, that is BV1016 too: Remotion's documentation does not say what a relative path there starts at. To use the folder, make `public/` a link to it. With `--ignore-bundler-settings` the message stays as a warning.
+
 ## Limits
 
 - Elements that a dependency creates without JSX have no source position.

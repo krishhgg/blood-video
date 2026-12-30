@@ -45,7 +45,7 @@ export interface BundleOptions {
   tsconfig?: string;
   /** Folder of the package that implements the writing API. Default: packages/api. */
   apiPackage?: string;
-  /** Accept that overrides in remotion.config.ts are not applied. */
+  /** Accept that overrides in remotion.config.ts are not applied. Another public folder is then a warning. */
   ignoreBundlerSettings?: boolean;
 }
 
@@ -817,10 +817,12 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const { ignored, usualPublicFolder } = await readConfig(root);
+  const { ignored, publicFolders, usualPublicFolder } = await readConfig(root);
   const lock = readFontLock(root);
   const context: Context = { root, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
-  const settings = [...(options.ignoreBundlerSettings ? [] : ignored), ...lock.problems];
+  // Who accepts a missing override may not know that files come from another folder. So that is still said.
+  const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
+  const settings = [...ofConfig, ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));

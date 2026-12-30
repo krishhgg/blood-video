@@ -205,6 +205,10 @@ export function locate(file: string, text: string, pattern: RegExp): { found: st
   text = text.replace(/^\uFEFF/, "");
   const match = pattern.exec(text);
   if (!match) return null;
-  const before = text.slice(0, match.index).split("\n");
-  return { found: match[0], at: { file, line: before.length, column: (before.at(-1) ?? "").length + 1 } };
+  return { found: match[0], at: positionAt(file, text, match.index) };
+}
+
+export function positionAt(file: string, text: string, index: number): SourcePosition {
+  const before = text.slice(0, index).split("\n");
+  return { file, line: before.length, column: (before.at(-1) ?? "").length + 1 };
 }
