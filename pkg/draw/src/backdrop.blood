@@ -8,7 +8,7 @@ priv const MAX_REPEATED: u64 = 2097152
 
 /// How a picture is made from the steps of a part.
 @derive(Copy)
-priv enum Way {
+priv enum Passage {
     /// The contents of `blur()` and `drop-shadow()`. Around them everything is clear.
     Filter,
     /// What lies behind an element. A blur mirrors it at these columns and rows, counted from the first one of the picture.
@@ -59,8 +59,8 @@ priv fn prepare_behind(mut plan: Plan, steps: Vec<Step>, groups: Vec<Group>, cli
     if is_empty(kept) { return .None }
     // Colours do not depend on other pixels.
     let working = if reaches_out(functions) { box } else { kept }
-    let passing = w.to_u64() * 4 * (working.bottom - working.top) + 3 * size_of(working)
-    plan.part_bytes += size_of(kept)
+    let passing = w.to_u64() * 4 * (working.bottom - working.top) + 3 * area_bytes(working)
+    plan.part_bytes += area_bytes(kept)
     if plan.part_bytes + passing > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
     let again = steps_behind(steps, groups, clips, working, w, h)
     for step in again { plan.repeated += work_of(step) }
@@ -353,7 +353,7 @@ priv fn moved_area(pane: Pane, left: i64, top: i64, width: u64, height: u64) -> 
 /// Moves a picture to the right and down by a part of a pixel. `from` and `to` are its areas before and after. Chromium has 16 places
 /// between two pixels for its colours, but its outer edges lie where they are.
 priv fn moved_by_a_part(pixels: Vec<u8>, from: Area, to: Area, rest: Spot, cut: bool) -> Vec<u8> needs { std.tasks.Tasks } {
-    let out = Vec.filled<u8>(size_of(to), 0)
+    let out = Vec.filled<u8>(area_bytes(to), 0)
     let share: fn(f64) -> u32 = { v => if v == 0.0 { 16 } else { (16.0 * (1.0 - v)).floor().to_u32() } }
     let (own_x, own_y) = (share(rest.x), share(rest.y))
     std.tasks.par_for_chunks_mut(mut out, wide(to) * 4 * BAND) { chunk, mut rows => {

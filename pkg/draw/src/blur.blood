@@ -25,14 +25,14 @@ priv struct Inner {
     /// What is needed while it is made, and what is kept.
     working: Area
     kept: Area
-    way: Way
+    way: Passage
 }
 
 /// Colours of the pixels in `area`, row by row.
 priv struct Made { area: Area, bytes: Vec<u8> }
 
 priv fn wide(a: Area) -> u64 { a.right - a.left }
-priv fn size_of(a: Area) -> u64 { (a.right - a.left) * (a.bottom - a.top) * 4 }
+priv fn area_bytes(a: Area) -> u64 { (a.right - a.left) * (a.bottom - a.top) * 4 }
 
 /// Whether a filter needs a picture. One that only changes colours is a layer.
 priv fn reaches_out(functions: Vec<bvideo.contract.Filter>) -> bool {
@@ -134,15 +134,15 @@ priv fn make_parts(plan: Plan, album: Album, shadows: Vec<Shadow>) -> Vec<Made> 
         let rows = Area { left: 0, right: p.width, ..p.contents }
         let pixels: Vec<u8> = []
         if p.way is .Moved { pane, cut } {
-            let contents = Vec.filled<u8>(size_of(p.contents), 0)
+            let contents = Vec.filled<u8>(area_bytes(p.contents), 0)
             copy_area(drawn, rows, mut contents, p.contents, p.contents)
             pixels = moved_by_a_part(contents, p.contents, p.working, pane.rest, cut)
         } else {
-            pixels = Vec.filled<u8>(size_of(p.working), 0)
+            pixels = Vec.filled<u8>(area_bytes(p.working), 0)
             copy_area(drawn, rows, mut pixels, p.working, p.contents)
             change(mut pixels, wide(p.working), p.functions, p.scale, if p.way is .Behind { mirror } { .Some(mirror) } else { .None })
         }
-        let kept = Vec.filled<u8>(size_of(p.kept), 0)
+        let kept = Vec.filled<u8>(area_bytes(p.kept), 0)
         copy_area(pixels, p.working, mut kept, p.kept, common(p.working, p.kept))
         made.push(Made { area: p.kept, bytes: move kept })
     }

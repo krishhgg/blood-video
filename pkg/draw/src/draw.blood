@@ -433,7 +433,7 @@ priv fn count_step(command: bvideo.contract.Command, i: u64, steps: Vec<Step>, m
 
 /// Prepares the contents of a filter that needs a picture. `outer` is where they begin and the surface that the filter is on, and `room` is what
 /// the clips leave of that. Returns the PopFilter, and which part it is and where it lies, unless nothing of it can be seen.
-priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan: Plan, functions: Vec<bvideo.contract.Filter>, way: Way, outer: Start, room: Area) -> (u64, Option<(u64, Area)>) fails { Error } {
+priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan: Plan, functions: Vec<bvideo.contract.Filter>, way: Passage, outer: Start, room: Area) -> (u64, Option<(u64, Area)>) fails { Error } {
     let command = outer.at - 1
     if reason_against(functions, outer.matrix) is .Some(why) { fail Error.Filter { command, why } }
     if outer.filters > MAX_FILTERS_INSIDE { fail Error.TooManyFilters { command } }
@@ -452,8 +452,8 @@ priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let kept = common(working, seen)
     if is_empty(kept) { return (found.end, .None) }
     // While it is made: the rows of the contents, and three copies of the part that changes.
-    let passing = width.to_u64() * 4 * (contents.bottom - contents.top) + 3 * size_of(working)
-    plan.part_bytes += size_of(kept)
+    let passing = width.to_u64() * 4 * (contents.bottom - contents.top) + 3 * area_bytes(working)
+    plan.part_bytes += area_bytes(kept)
     if plan.part_bytes + passing > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
     let place: fn(u64, i64) -> u64 = { v, by => (v.to_i64() + by).to_u64() }
     let area = Area { left: place(kept.left, left), top: place(kept.top, top), right: place(kept.right, left), bottom: place(kept.bottom, top) }
