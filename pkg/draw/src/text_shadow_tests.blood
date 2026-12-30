@@ -1,0 +1,113 @@
+namespace bvideo.draw
+
+/// One case of text-shadows.tsv, on a surface of its own.
+priv fn shadowed(field: [str]) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    let ground = numbers(field[1])
+    s.list = small(240, 120, [.FillRect { rect: box(0.0, 0.0, 240.0, 120.0), color: bvideo.contract.Color.from_srgb8(ground[0].to_u8(), ground[1].to_u8(), ground[2].to_u8(), 1.0) }])
+    let by = [std.num.parse_f64(v) ?? 0.0 for v in field[2].split(" ")]
+    let scaled = field[2] != "1 0 0"
+    if scaled { add(mut s, .PushTransform { matrix: bvideo.contract.Transform { a: by[0].to_f32(), b: 0.0, c: 0.0, d: by[0].to_f32(), e: by[1].to_f32(), f: by[2].to_f32() }, pure_scale: by[1] == 0.0 && by[2] == 0.0 }) }
+    let line = field[3].split(" ")
+    let face: Face = match line[0] { "poppins" => .Poppins, "bold" => .PoppinsBold, "serif" => .Serif, _ => .SerifBold }
+    let v = [std.num.parse_f64(line[i]) ?? 0.0 for i in 1..5u64]
+    let word = std.text.join([line[i].clone() for i in 6..line.len()], " ")
+    let (number, glyphs) = set_line(mut s, face, v[0], v[1], v[2], v[3], word)?
+    let shadows = field[4].split(";")
+    for i in 0..shadows.len() {
+        let one = shadows[shadows.len() - 1 - i].split(" ")
+        let n = [(std.num.parse_f64(one[k]) ?? 0.0).to_f32() for k in 0..3u64]
+        add(mut s, .TextShadow { font: number, size: v[0].to_f32(), color: rgba_of(one[3]), offset: at(n[0], n[1]), blur: n[2], glyphs: glyphs.clone() })
+    }
+    add(mut s, .DrawGlyphs { font: number, size: v[0].to_f32(), color: rgba_of(line[5]), glyphs })
+    if scaled { add(mut s, .PopTransform) }
+    s
+}
+
+test "text shadows look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/text-shadows.png")?, image.Caps.default())?
+        let cases = 0u64
+        // Only the shadow, with a blur of 4 px or more on the surface. The pixels that it changes, and those that differ by more than
+        // 1 step.
+        let wide: [u64; 2] = [0; 2]
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/text-shadows.tsv")?.lines() {
+            let field = line.split("\t")
+            let s = shadowed(field)?
+            let got = s.drawer.draw(s.list, [])?.bytes
+            let cell = crop(want.pixels, want.w.to_u64(), [cases % 6 * 240, cases / 6 * 120, 240, 120])
+            let d = compare(got, cell, 240, 120)
+            assert "${field[0]}: ${d.ssim >= 0.9995}" == "${field[0]}: true"
+            let scale = std.num.parse_f64(field[2].split(" ")[0]) ?? 0.0
+            let blur = (std.num.parse_f64(field[4].split(" ")[2]) ?? 0.0) * scale
+            if field[3].contains(" 0,0,0,0 ") && blur >= 4.0 {
+                assert "${field[0]}: ${d.largest <= 2}" == "${field[0]}: true"
+                for i in 0..240 * 120u64 {
+                    let gap = channel_gap(got, cell, i * 4)
+                    if channel_gap(cell[i * 4..i * 4 + 4], cell[0..4], 0) > 0 || gap > 0 { wide[0] += 1 }
+                    if gap > 1 { wide[1] += 1 }
+                }
+            }
+            cases += 1
+        }
+        assert cases == 150
+        // At least 99% are equal or 1 step off.
+        assert wide[0] > 200000 && wide[1] * 100 <= wide[0]
+    }
+}
+
+/// A line with a shadow, and where the shadow is in the list.
+priv fn one(size: f64, blur: f32, open: Vec<bvideo.contract.Command>) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    for c in open { add(mut s, c.clone()) }
+    let (number, glyphs) = set_line(mut s, .Poppins, size, 40.0, 200.0, 0.0, "Shadow")?
+    add(mut s, .TextShadow { font: number, size: size.to_f32(), color: hex(0x12282e, 0.7), offset: at(3.0, 4.0), blur, glyphs })
+    for _ in open { add(mut s, .PopTransform) }
+    s
+}
+
+test "a text shadow without a blur is the text in its colour, moved" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = one(40.0, 0.0, [])?
+        let got = s.drawer.draw(s.list, [])?.bytes
+        let plain = sheet()
+        write(mut plain, .Poppins, 40.0, hex(0x12282e, 0.7), 43.0, 204.0, "Shadow")?
+        assert got == plain.drawer.draw(plain.list, [])?.bytes
+        // Also under a transform that a blur is not drawn in.
+        let turned = one(40.0, 0.0, [rotate(9.0, 100.0, 200.0)])?
+        let _ = turned.drawer.draw(turned.list, [])?
+    }
+}
+
+test "a blurred text shadow that nobody has compared is an error" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for (size, open, wanted) in [
+            (40.0f64, rotate(9.0, 100.0, 200.0), true), (40.0, rotate(90.0, 100.0, 200.0), true), (40.0, turn(2.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0), true)
+            (40.0, turn(-1.0, 0.0, 0.0, -1.0, 400.0, 400.0, 0.0, 0.0), true), (40.0, turn(1.0, 0.0, 0.3, 1.0, 0.0, 0.0, 0.0, 0.0), true)
+            (130.0, turn(2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0), true), (128.0, turn(2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0), false), (40.0, turn(1.3, 0.0, 0.0, 1.3, 3.3, 0.0, 0.0, 0.0), false)
+        ] {
+            let s = one(size, 4.0, [open.clone()])?
+            let got = (try { s.drawer.draw(s.list, [])? }).err()
+            assert (got is .Some(Error.Unsupported { command: 2, .. })) == wanted
+            assert wanted || got == .None
+        }
+    }
+}
+
+test "blurred letters are kept, and change no byte" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = one(40.0, 12.0, [])?
+        let first = s.drawer.draw(s.list, [])?.bytes.clone()
+        let kept = s.drawer.softs.bytes
+        assert s.drawer.softs.masks.len() == 6 && kept > 6000
+        assert s.drawer.draw(s.list, [])?.bytes == first
+        assert s.drawer.softs.bytes == kept
+        // Many deviations need more than the limit. Then all are dropped, and the next ones are kept again.
+        for i in 0..200u64 {
+            let wide = one(200.0, 100.0 + i.to_f32(), [])?
+            s.drawer.check(wide.list)?
+            assert s.drawer.softs.bytes <= MAX_SOFT_BYTES
+        }
+        assert s.drawer.draw(s.list, [])?.bytes == first
+    }
+}

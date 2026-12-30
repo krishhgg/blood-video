@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images and opacity layers.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, text shadows, transforms, clips, glyphs, images and opacity layers.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -25,6 +25,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 - **Layers.** Layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0. An element that is only scaled is a group too.
 - **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
+- **Blurred letters.** The letters of blurred text shadows count for the limit of all glyphs, each with the space that its blur needs. They are kept for later frames, up to 32 MiB (`MAX_SOFT_BYTES`). If they need more, all are dropped and made again. That never changes a pixel.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Images.** The part `from` has to lie in the image, else the list fails with `OutsidePicture`.
 - **Corners.** A round corner costs what is visible of it. The parts of a huge corner that are outside the picture become straight lines there.
@@ -142,6 +143,20 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **SSIM** should be 0.9995 or better for each case. One of the 346 has less. It has corners of different sizes, up to 35 by 25 px, without a blur, and 0.99944.
 - **Round corners with a blur of 12 px or more** should differ by at most 4 steps. 75 of 165,733 pixels differ by more. 73 of them lie on the round edge of the box itself or of the cut. That is the difference that all round corners have. The other two differ by 5 or 6 steps.
 
+### Text shadows
+
+[The contract](contracts/display-list.md#text-shadows) has the rules. They come from captures.
+
+`capture_text_shadows.mjs` records 150 cases of 240 by 120 px, on Linux x86-64: 90 picked ones and 60 random titles, in four fonts from 12 to 160 px, with blurs from 0 to 40 px, one to four shadows, offsets with fractions, translucent colours, letters over each other and scales. 85 of the picked cases have a clear text, so that only the shadow shows. The lines were written down before the drawer ran for the first time:
+
+- **SSIM** should be 0.9995 or better for each case. The lowest is 0.99977.
+- **A blur of 4 px or more on the surface, only the shadow:** no pixel should be more than 2 steps of 255 off, and 99% equal or 1 step off. Of 240,713 pixels 229,493 are equal and 29 differ by 2 steps.
+- **A smaller blur or none** has the differences of the letters themselves. The largest is 12 steps.
+
+One font was missing in the first recording, because its name in the page meant any font with serifs. The 19 cases with it failed then. All 150 were recorded again.
+
+Which clips a text shadow uses is not recorded: we take the box that is named in the contract, as for box shadows. What an element with a picture of its own does with a text shadow is not part of this. In Chromium the box of the letters without a blur counts for the size of that picture, moved by the offset and larger by `1.5 * blur`.
+
 ### Known differences
 
 - **Lines between two rows.** If the baseline of scaled text comes out almost exactly between two rows of pixels, the last digit decides, and the line can be 1 px higher or lower than in Chromium in that frame. This is rare: 456 of 115,230 lines in slow zooms are within 0.0001 px of such a tie. [The rule](fonts.md#what-a-renderer-does) puts 3 of these 456 on the other row on Linux x86-64, and we do not know why. They are lines 187, 189 and 242 of `baselines.tsv`. An older rule of ours had line 242 right. The numbers below are for lines that are as close to a tie, in a local Chromium on Linux arm64, which agrees with x86-64 on all 456:
@@ -226,7 +241,29 @@ The miss is in the turned images, of which 13 of 84 are within 2 steps. 620 of 6
 
 Chromium on Linux arm64 does not draw images as on x86-64. In the first 60 cells, 11 differ: turned and skewed images by up to 21 steps, and a translucent one by 1. In a stack of 25 translucent images it is up to 9 steps. We draw what x86-64 shows, with the same bytes on every machine.
 
-For 46 single glyphs under 24 transforms, the sum of all differences is at most 0.9% of the glyph's ink. The exception is a turn by 0.0005 away from upright, with 2.3%: there a difference of 1/64 px in an edge can move its height by 1/4 px.
+For 46 single glyphs under 24 transforms, the sum of all differences is at most 0.9% of the glyph's ink. It was up to 2.3% before sizes, the matrix and points between two controls were rounded as in [step 1](fonts.md#step-1-rounding-the-outline):
+
+| Rounded | Sum of all 46 | Pixels off by more than 10 steps |
+| --- | --- | --- |
+| As before | 25,940 | 426 |
+| Sizes and the matrix | 14,734 | 103 |
+| Also points between two controls | 12,410 | 31 |
+
+A few glyphs got a little worse. With the sizes and the matrix these were a hyphen turned by 6 degrees (sum 26 to 32), one stretched to twice its width (16 to 29) and one that is skewed (19 to 26). With the points between two controls these were an R in a half turn (125 to 135), one in a quarter turn (184 to 185), and an r at two of its turns by 45 degrees (1,158 to 1,166 and 1,396 to 1,424). The last one has a pixel that is off by 36 steps, the most of all.
+
+On 15 painted pages with text, the largest difference of a pixel was between 20 and 87 steps before the points between two controls were rounded. It is between 5 and 14 now, except for 48 on `fractions`. That pixel lies on the round corner of a box, see "Curves of small corners" above. The texts of this page differ by at most 7 steps.
+
+- **Curves in a zoom** could be further off in single places after the sizes were rounded, because the wrong size used to hide a fault of the curves. The numbers here are from before the points between two controls were rounded, and were not measured again since. In a test film with five lines of text that grow over 90 frames, the straight edges that were wrong in 65 frames are gone, and the pixels that are off by more than 2 steps went from 298,010 to 188,700. But 263 of its 8,280 letters have a place that got worse and is now off by more than 20 steps. These films were compared on Linux arm64:
+
+  | Film | Places that got worse, now above 20 steps | Worst place, before and now |
+  | --- | --- | --- |
+  | Five growing lines, 90 frames | 286 | 3 and 114, on the round top of a "0" |
+  | Turned text, 6 frames | 37 | 1 and 52, under the foot of an "m" |
+  | Cards, 90 frames | 8 | 0 and 49 |
+  | Growing title, 6 frames | 7 | 1 and 45 |
+  | Growing font sizes, 90 frames | 1 | 2 and 33 |
+  | List with springs, 6 frames | 1 | 0 and 22 |
+- **The hyphens** differ by at most 7 steps in any pixel.
 
 The largest differences are single edge pixels. In `transform-nested` they are along edges that cross a tile border.
 
@@ -255,6 +292,17 @@ The shadow of the title card's picture: 640 by 800 px, turned by 2 degrees, a ra
 A shadow is kept for the next frame and used again if the shape, the transform and the blur stay the same. Its colour may change. It is forgotten after a frame without it.
 
 The most work that a list can ask for is the limit of 128 MiB full of shadows. That took 0.3 to 1.7 s with 1 thread and 0.05 to 0.23 s with 8, at a load of 13. The slowest are those with a blur of just under 4 px.
+
+A text shadow with a blur of 40 px: a line of 42 characters in 60 px, on an empty picture of 1920 by 1080 px. Release build, Linux arm64 with 16 cores and all threads, on a busy machine (load 15). The times are those of the whole frame. There are 12 later frames.
+
+| | First frame | Later frames |
+| --- | --- | --- |
+| Without the shadow | 2.4 ms | 0.2 to 0.5 ms |
+| Shadow that stays | 7.2 ms | 1.3 to 3.4 ms |
+| Shadow that moves by 1.3 px in each frame | 8.6 ms | 1.5 to 9.8 ms |
+| Blur that grows by 0.5 px in each frame | 8.5 ms | 5.8 to 8.4 ms |
+
+The blurred letters of one frame take 0.7 MB.
 
 ## For the code that writes display lists
 
