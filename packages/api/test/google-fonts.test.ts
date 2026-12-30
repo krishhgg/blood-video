@@ -7,9 +7,8 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { bundle, type BundleOptions } from "@blood-video/dev-bundler";
 import type { FontRequest } from "../src/environment.ts";
-import type { Diagnostic } from "../src/problem.ts";
 import { bareRealm, fixture, load, quickJsRealm } from "./bundle-host.ts";
-import { ask, frame, type Host, type ReplayedNode, Replayer } from "./engine-host.ts";
+import { frame, type Host, type ReplayedNode, Replayer } from "./engine-host.ts";
 
 const LATIN = "U+0000-00FF, U+20AC";
 const POPPINS = fixture("fonts/poppins");
@@ -43,7 +42,7 @@ function project(t: TestContext, code: string, families: Locked[] = [{}]): strin
     import { createElement, useEffect, useState } from "react";
     import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
     import * as titan from "@remotion/google-fonts/TitanOne";
-    const { loadFont } = titan;
+    import { loadFont } from "@remotion/google-fonts/TitanOne";
     const LATIN = { subsets: ["latin"] };
     let Shows = () => null;
     ${code}
@@ -211,28 +210,22 @@ test("refuses files that the returned value cannot describe, and loads none of t
 });
 
 test("does not guess the name of a family that is not in the project", async (t) => {
-  const uses = {
-    "nothing": 'createElement("p", null, typeof loadFont)',
-    "a style": 'createElement("p", { style: { fontFamily: titan.fontFamily } }, "a")',
-    "a list of families": 'createElement("p", { style: { fontFamily: `${titan.fontFamily}, serif` } }, "a")',
-    "JSON": 'createElement("p", null, JSON.stringify([titan.fontFamily]))',
-    "text": 'createElement("p", null, titan.fontFamily)',
-    "a method": 'createElement("p", null, titan.fontFamily.toUpperCase())',
-  };
-  for (const [use, shown] of Object.entries(uses)) {
-    const { files } = await bundled(project(t, `Shows = () => ${shown};`, []));
-    await inBoth(files["bundle.js"], async (host, engine) => {
-      const { diagnostics } = await ask(host, { kind: "frame", composition: "Shows", props: "{}", frame: 0 }) as { diagnostics: Diagnostic[] };
-      const found = said(diagnostics).filter((text) => text.startsWith("BV4010"));
-      assert.deepEqual(found, use === "nothing" ? [] : ["BV4010 fontFamily of @remotion/google-fonts/TitanOne"], `${engine}: ${use}`);
+  const UNKNOWN = "BV4010 fontFamily of @remotion/google-fonts/TitanOne";
+  const uses: [use: string, code: string, reported: string[]][] = [
+    ["loadFont alone", 'Shows = () => createElement("p", null, typeof titan.loadFont);', []],
+    ["a style", 'Shows = () => createElement("p", { style: { fontFamily: titan.fontFamily } }, "a");', [UNKNOWN]],
+    ["a comparison", 'Shows = () => createElement("p", null, titan.fontFamily === "Titan One" ? "yes" : "no");', [UNKNOWN]],
+    ["its type", 'Shows = () => createElement("p", null, typeof titan.fontFamily);', [UNKNOWN]],
+    ["an import by name", 'import { fontFamily as named } from "@remotion/google-fonts/TitanOne";\nShows = () => createElement("p", null, named === "a" ? "yes" : "no");', [UNKNOWN]],
+    ["the whole module", 'const pass = (all) => Object.keys(all).length;\nShows = () => createElement("p", null, pass(titan));', [UNKNOWN]],
+    ["require", 'const all = require("@remotion/google-fonts/TitanOne");\nShows = () => createElement("p", null, typeof all.loadFont);', [UNKNOWN]],
+    ["what loadFont() returns", 'const font = loadFont("normal", { weights: ["400"], ...LATIN });\nShows = () => createElement("p", null, font.fontFamily === "Titan One" ? "yes" : "no");', ["BV4010 @remotion/google-fonts/TitanOne: normal 400, latin"]],
+  ];
+  for (const [use, code, reported] of uses) {
+    await inBoth((await bundled(project(t, code, []))).files["bundle.js"], async (host, engine) => {
+      for (const at of [0, 1]) assert.deepEqual(said((await frame(host, "Shows", at)).diagnostics), reported, `${engine}: ${use}, frame ${at}`);
     });
   }
-  const returned = 'const font = loadFont("normal", { weights: ["400"], ...LATIN });\nShows = () => createElement("p", { style: { fontFamily: font.fontFamily } }, "a");';
-  await inBoth((await bundled(project(t, returned, []))).files["bundle.js"], async (host, engine) => {
-    const { diagnostics } = await ask(host, { kind: "frame", composition: "Shows", props: "{}", frame: 0 }) as { diagnostics: Diagnostic[] };
-    const found = said(diagnostics).filter((text) => text.startsWith("BV4010"));
-    assert.deepEqual(found, ["BV4010 @remotion/google-fonts/TitanOne: normal 400, latin", "BV4010 fontFamily of @remotion/google-fonts/TitanOne"], engine);
-  });
 });
 
 test("a project that replaces FontFace does not change loadFont()", async (t) => {

@@ -31,13 +31,12 @@ export function googleFont(name: string, family: string | null, files: readonly 
   const made = new Map<ProjectFont, FontFace>();
 
   const unsupported = (part: string, message: string, fix: string) => refuse("apiPart", `${part} of ${module}`, message, fix);
-  // "TitanOne" is the family "Titan One", and only the lock file can say so. The project may never use the name, so the error
-  // comes when it reads anything of it: String(name), a template and JSON all look for a property first.
-  const unknownName = () =>
-    new Proxy({}, {
-      get: () => refuse("fontMissing", `fontFamily of ${module}`, `the name of this family is not known, because it is not in the project's ${LOCK}`, `List the family there with its files. docs/contracts/font-lock.md describes the format.`),
-    }) as unknown as string;
-  const fontFamily = family ?? unknownName();
+  const fontFamily = family ?? name;
+  /** "TitanOne" is the family "Titan One", and only the lock file can say so. The bundler calls this if a project uses the name. */
+  function unknownFamily(): string {
+    note(problem("fontMissing", `fontFamily of ${module}`, `the name of this family is not known, because it is not in the project's ${LOCK}`, "List the family there with its files. docs/contracts/font-lock.md describes the format."));
+    return name;
+  }
 
   function listOf(option: "weights" | "subsets", value: unknown): string[] {
     const usable = Array.isArray(value) && value.length > 0 && value.every((one) => typeof one === "string");
@@ -109,6 +108,7 @@ export function googleFont(name: string, family: string | null, files: readonly 
 
   return {
     fontFamily,
+    unknownFamily,
     loadFont,
     getInfo: () => unsupported("getInfo()", "it is not supported", "Remove it. loadFont() returns the fonts that are in the project."),
     loadVariableFont: () => unsupported("loadVariableFont()", "variable fonts are not supported yet", "Load each weight that you need with loadFont()."),
