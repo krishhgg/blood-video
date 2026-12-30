@@ -793,6 +793,10 @@ function ownConsole(): object {
   return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
 }
 
+const documentParts = { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling };
+/** For what needs the elements, whose file needs this one. */
+export const addToDocument = (more: object): void => void Object.assign(documentParts, more);
+
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
 export function installEnvironment(): void {
   // It only passes the call on, so the one of the host will do.
@@ -811,7 +815,7 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", documentParts, NO_BROWSER, USE_ELEMENTS),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,

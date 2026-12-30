@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
-import { ABORTING, HEARD, LOADING } from "./fixtures/window/questions.ts";
+import { ABORTING, DETACHED, HEARD, LOADING } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -35,6 +35,8 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   body: ["[!!document.body, document.body === document.documentElement]", [true, false]],
   scroll: ["[document.scrollingElement === document.documentElement, document.scrollingElement.scrollTop, document.scrollingElement.scrollLeft, scrollX, scrollY, window.pageXOffset, window.pageYOffset]", [true, 0, 0, 0, 0, 0, 0]],
   ...Object.fromEntries(ABORTING.map((one, at) => [`aborting${at}`, one])),
+  // The last one is about names that are not allowed, which are BV3007 here.
+  ...Object.fromEntries(DETACHED.slice(0, -1).map((one, at) => [`detached${at}`, one])),
   keeps: ["(window.madeUp = 1, madeUp)", 1],
   removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
@@ -56,7 +58,10 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   scrollHeight: ["document.scrollingElement.scrollHeight", "document.documentElement.scrollHeight"],
   bodySize: ["document.body.clientWidth", "document.body.clientWidth"],
   scrolls: ["(document.scrollingElement.scrollTop = 5, 1)", "document.documentElement.scrollTop"],
-  element: ["window.document.createElement('div')", "document.createElement()"],
+  text: ["document.createTextNode('a')", "document.createTextNode()"],
+  badName: ["document.createElement('a b')", 'document.createElement("a b")'],
+  otherSpace: ["document.createElementNS(null, 'a')", 'document.createElementNS(null, "a")'],
+  computed: ["getComputedStyle(document.createElement('div')).opacity", "getComputedStyle().opacity"],
   attribute: ["window.localStorage", "window.localStorage"],
   chosen: ["window['resize' + 'To'](1, 1)", "resizeTo()"],
   caught: ["(() => { try { return window.localStorage; } catch { return 1; } })()", "window.localStorage"],
@@ -100,6 +105,8 @@ const script = await (async () => {
         /** An element knows that it is one, and not which tag's class it is of. */
         isDiv: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => { setAnswer(JSON.stringify([ref.current instanceof HTMLElement, ref.current instanceof NodeList, ref.current instanceof HTMLDivElement])); }, []); return h("div", { ref }, answer); },
         isTarget: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => setAnswer(JSON.stringify([ref.current instanceof EventTarget, ref.current instanceof NodeList])), []); return h("div", { ref }, answer); },
+        /** What would show the element, or needs it in the page. */
+        shows: ({ what }) => { useEffect(() => { const e = document.createElement("canvas"); ({ getContext: () => e.getContext("2d"), appendChild: () => e.appendChild(document.createElement("p")), toBody: () => document.body.appendChild(e), size: () => e.offsetWidth, html: () => { e.innerHTML = "x"; }, comment: () => { e.style.cssText = "/* a */ top: 1px"; } })[what](); }, []); return h("p", null, "x"); },
         tells: () => { useEffect(() => reportError(new Error("mine")), []); return h("p", null, "x"); },
         /** The listener goes away with the signal, in frame 2. */
         stopsHearing: () => {
@@ -163,6 +170,18 @@ test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async
 
 test("whether an element is a <div> is an error and not false", () => inBoth(async (show) => assert.deepEqual((await show("isDiv")).said, ["BV3007 instanceof HTMLDivElement"])));
 test("an element is an EventTarget", () => inBoth(async (show) => assert.deepEqual(await show("isTarget"), { text: "[true,false]", said: [] })));
+test("whatever would show an element outside of the page is an error", async () => {
+  const show = async (what: string) => {
+    const host = await load(bareRealm(), FOLLOWS + script);
+    return (await ask(host, { kind: "frame", composition: "shows", props: JSON.stringify({ what }), frame: 0 })).diagnostics.filter(({ severity }) => severity === "error").map(({ code, feature }) => `${code} ${feature}`);
+  };
+  assert.deepEqual(await show("getContext"), ["BV3006 canvas ref: getContext"]);
+  assert.deepEqual(await show("appendChild"), ["BV3006 canvas ref: appendChild"]);
+  assert.deepEqual(await show("toBody"), ["BV3007 document.body.appendChild"]);
+  assert.deepEqual(await show("size"), ["BV3006 canvas ref: offsetWidth"]);
+  assert.deepEqual(await show("html"), ["BV3006 canvas ref: innerHTML"]);
+  assert.deepEqual(await show("comment"), ["BV3006 canvas ref: style.cssText"]);
+});
 test("reportError() is an error of the frame", () => inBoth(async (show) => assert.deepEqual((await show("tells")).said, ["BV3001 reportError()"])));
 
 test("a listener that was added with a signal goes away with it", () =>
