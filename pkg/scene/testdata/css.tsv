@@ -2211,6 +2211,307 @@ background-size	1.25px auto calc(10% - 3px), 0 2em	0
 background-size	1px 12px calc(10% - 3px), cover	0	
 background-size	0, 2em auto 0.0px	0	
 background-size	calc(10% - 3px), calc(10% - 3px) calc(10% - 3px)	1	
+transform	skewX(calc(250turn + 0deg))	1	
+transform	skewX(calc(12 * -1))	0	
+transform	rotate(calc(7e1 * 0))	0	
+transform	skewY(calc(1.25 * -1))	0	
+transform	skewX(calc(-1 * -1))	0	
+transform	skewX(calc(0.0 * -1))	0	
+transform	rotate(calc(12 * -1))	0	
+transform	skewY(calc(.5deg * 0))	1	
+transform	skewX(calc(7e1 * 0))	0	
+transform	skewX(calc(.5 * -1))	0	
+transform	skewY(calc(2 * -1))	0	
+transform	skewY(calc(0.0deg))	1	
+transform	skewY(calc(100turn - (0deg / 4)))	1	
+transform	skewX(calc(250 * -1turn))	1	
+transform	rotate(calc(250 * 0))	0	
+transform	skewY(calc(250rad * -1))	1	
+transform	rotate(calc(1rad / 2))	1	
+transform	rotate(calc(+3deg - (0rad / 4)))	1	
+transform	skewX(calc(0turn * 2))	1	
+transform	rotate(calc(-0.75 * 1rad))	1	
+transform	skewY(calc(-1turn + 0.0deg))	1	
+transform	rotate(calc(1.25))	0	
+transform	rotate(calc(-1 * -1))	0	
+transform	rotate(calc(2grad / 2))	1	
+transform	skewY(calc(7e1grad * .5))	1	
+transform	skewX(calc(0 * -1))	0	
+transform	skewY(calc(12rad))	1	
+transform	skewX(calc(+3deg))	1	
+transform	skewX(calc(250deg))	1	
+transform	skewY(calc(.5 + 7e1turn))	0	
+transform	skewY(calc(-0.75 * -1))	0	
+transform	rotate(calc(100grad))	1	
+transform	skewY(calc(1deg))	1	
+transform	skewY(calc(-1))	0	
+transform	rotate(calc(0.0 * 12grad))	1	
+transform	skewY(calc(100grad * 0.0))	1	
+transform	rotate(calc(7e1turn / 100turn))	0	
+transform	scale(calc(2 - (+3 / 4)))	1	
+transform	scale(calc(+3 * -1))	1	
+transform	scale(calc(100 * 100%))	1	
+transform	scale(calc(100% + 50%))	1	
+transform	scale(calc(.5 * -0.75))	1	
+transform	scale(calc(250 * -1))	1	
+transform	scale(calc(100 * 120%))	1	
+transform	scale(calc(7e1 * 0))	1	
+transform	scale(calc(1.25 * -1))	1	
+transform	scale(calc(87.5% - (0% / 4)))	1	
+transform	scale(calc(-0.75 + 1))	1	
+transform	scale(calc(87.5% / 2))	1	
+transform	scale(calc(-0.75 - (250 / 4)))	1	
+transform	scale(calc(0%))	1	
+transform	scale(calc(.5 * -1))	1	
+transform	scale(calc(.5 / 2))	1	
+transform	scale(calc(-1 * 12))	1	
+transform	scale(calc(1 * -1))	1	
+transform	scale(calc(12 * -1))	1	
+transform	scale(calc(+3 * 1.25))	1	
+transform	scale(calc(-0.75 * -1))	1	
+transform	scale(calc(0.0 - (100 / 4)))	1	
+transform	scale(calc(-1 * 100%))	1	
+transform	scale(calc(0 * 1.25))	1	
+transform	scale(calc(0% * -0.75))	1	
+transform	scale(calc(0 * -5%))	1	
+transform	scale(calc(10%))	1	
+transform	scale(calc(.5 - (0 / 4)))	1	
+transform	scale(calc(87.5% - (10% / 4)))	1	
+transform	scale(calc(12 * 1.25))	1	
+transform	scale(calc(-5% - (33.3% / 4)))	1	
+transform	scale(calc(2 * 1.25))	1	
+transform	scale(calc(1.25 * 2))	1	
+transform	scale(calc(-5% / 0.5))	1	
+transform	scale(calc(100 * -1))	1	
+transform	scale(calc(-1 * 1))	1	
+transform	scale(calc(87.5% * 0))	1	
+transform	scale(calc(2 + -1))	1	
+background-image	linear-gradient(calc(-0.75 * 1rad), red, blue)	1	
+background-image	linear-gradient(calc(-1 * 12deg), red, blue)	1	
+background-image	linear-gradient(calc(-1 - (2grad / 4)), red, blue)	0	
+background-image	linear-gradient(calc(1rad + 250grad), red, blue)	1	
+background-image	linear-gradient(calc(+3 * -1), red, blue)	0	
+background-image	linear-gradient(calc(0.0grad), red, blue)	1	
+background-image	linear-gradient(calc(1turn / 0.5), red, blue)	1	
+background-image	linear-gradient(calc(0 * 1.25turn), red, blue)	1	
+background-image	linear-gradient(calc(+3deg / 0.5), red, blue)	1	
+background-image	linear-gradient(calc(0 * -1), red, blue)	0	
+background-image	linear-gradient(calc(100 * -1), red, blue)	0	
+background-image	linear-gradient(calc(0 / 2turn), red, blue)	0	
+background-image	linear-gradient(calc(-1rad + 7e1grad), red, blue)	1	
+background-image	linear-gradient(calc(1.25 * 1.25), red, blue)	0	
+background-image	linear-gradient(calc(0 * 100), red, blue)	0	
+background-image	linear-gradient(calc(7e1turn + 7e1deg), red, blue)	1	
+background-image	linear-gradient(calc(.5 * 0), red, blue)	0	
+background-image	linear-gradient(calc(1 * -1), red, blue)	0	
+background-image	linear-gradient(calc(.5rad - (0turn / 4)), red, blue)	1	
+background-image	linear-gradient(calc(12 * 1deg), red, blue)	1	
+background-image	linear-gradient(calc(12rad * 0.0), red, blue)	1	
+background-image	linear-gradient(calc(12turn / 2), red, blue)	1	
+background-image	linear-gradient(calc(250 * 0), red, blue)	0	
+background-image	linear-gradient(calc(12deg / 2), red, blue)	1	
+background-image	linear-gradient(calc(0 - (0.0deg / 4)), red, blue)	0	
+background-image	linear-gradient(calc(100grad * .5), red, blue)	1	
+background-image	linear-gradient(calc(+3turn), red, blue)	1	
+background-image	linear-gradient(calc(0 - (0 / 4)), red, blue)	0	
+background-image	linear-gradient(calc(0.0deg), red, blue)	1	
+background-image	linear-gradient(calc(0 * 100deg), red, blue)	1	
+background-image	linear-gradient(calc(2 * -1), red, blue)	0	
+background-image	linear-gradient(calc(100grad), red, blue)	1	
+background-image	linear-gradient(calc(1turn + 0.0rad), red, blue)	1	
+background-image	linear-gradient(calc(0.0rad / 2), red, blue)	1	
+background-image	linear-gradient(calc(0), red, blue)	0	
+background-image	linear-gradient(calc(7e1 * 7e1deg), red, blue)	1	
+background-image	linear-gradient(calc(+3deg / 2), red, blue)	1	
+background-image	linear-gradient(calc(-0.75 * -1), red, blue)	0	
+background-image	linear-gradient(calc(250grad * -0.75), red, blue)	1	
+background-image	linear-gradient(calc(0.0 * -1), red, blue)	0	
+z-index	calc(7e1)	1	
+z-index	calc(.5 * 12)	1	
+z-index	calc(100 / 0.5)	1	
+z-index	calc(250 * 0.0)	1	
+z-index	calc(7e1 + -0.75)	1	
+z-index	calc(1 * -1)	1	
+z-index	calc(2 * 0.0)	1	
+z-index	calc(-0.75 * -1)	1	
+z-index	calc(.5 - (+3 / 4))	1	
+z-index	calc(100 * -1)	1	
+z-index	calc(0 * 1)	1	
+z-index	calc(1.25)	1	
+z-index	calc(12 - (2 / 4))	1	
+z-index	calc(-1 + 100)	1	
+z-index	calc(.5 * -1)	1	
+z-index	calc(0.0)	1	
+z-index	calc(0.0 * .5)	1	
+z-index	calc(0 * 100)	1	
+z-index	calc(+3 * 1.25)	1	
+z-index	calc(-0.75 - (-0.75 / 4))	1	
+z-index	calc(7e1 * 1)	1	
+z-index	calc(+3 * 2)	1	
+z-index	calc(+3 * -1)	1	
+z-index	calc(1 - (-0.75 / 4))	1	
+z-index	calc(-1 - (1 / 4))	1	
+z-index	calc(+3 * 12)	1	
+z-index	calc(250 / 0.0)	1	
+z-index	calc(2)	1	
+z-index	calc(-0.75 * -0.75)	1	
+z-index	calc(1.25 * +3)	1	
+z-index	calc(100 * -0.75)	1	
+z-index	calc(100)	1	
+z-index	calc(0 * 250)	1	
+z-index	calc(100 + 2)	1	
+z-index	calc(+3 * +3)	1	
+z-index	calc(2 * -0.75)	1	
+z-index	calc(0.0 * -1)	1	
+opacity	calc(0 * -5%)	1	
+opacity	calc(+3 + -0.75)	1	
+opacity	calc(.5 / 2)	1	
+opacity	calc(33.3% + 100%)	1	
+opacity	calc(50% / -5%)	1	
+opacity	calc(50% / 2)	1	
+opacity	calc(-0.75 * 50%)	1	
+opacity	calc(7e1 * -1)	1	
+opacity	calc(50% + 33.3%)	1	
+opacity	calc(1 * -1)	1	
+opacity	calc(87.5% / 2)	1	
+opacity	calc(10% / 2)	1	
+opacity	calc(1)	1	
+opacity	calc(1 / 2)	1	
+opacity	calc(1.25 * 87.5%)	1	
+opacity	calc(+3 * 10%)	1	
+opacity	calc(-5%)	1	
+opacity	calc(0% - (10% / 4))	1	
+opacity	calc(100 + 250)	1	
+opacity	calc(50% * 1)	1	
+opacity	calc(120% + -5%)	1	
+opacity	calc(10%)	1	
+opacity	calc(+3 * .5)	1	
+opacity	calc(87.5% * -1)	1	
+opacity	calc(+3 * 0.0)	1	
+opacity	calc(33.3% + 87.5%)	1	
+opacity	calc(120% / 2)	1	
+opacity	calc(1 * 0%)	1	
+opacity	calc(50% * 12)	1	
+opacity	calc(10% + 120%)	1	
+opacity	calc(0 * 7e1)	1	
+opacity	calc(0.0 * -0.75)	1	
+opacity	calc(0 * -1)	1	
+opacity	calc(-5% - (0% / 4))	1	
+opacity	calc(100%)	1	
+opacity	calc(-5% + 0%)	1	
+opacity	calc(0% - (0% / 4))	1	
+opacity	calc(50% * +3)	1	
+flex-grow	calc(100 + 1)	1	
+flex-grow	calc(0.0)	1	
+flex-grow	calc(12 * -1)	1	
+flex-grow	calc(0 * 12)	1	
+flex-grow	calc(.5 * 1)	1	
+flex-grow	calc(100 * 12)	1	
+flex-grow	calc(2 + 2)	1	
+flex-grow	calc(0.0 + 1.25)	1	
+flex-grow	calc(-0.75)	1	
+flex-grow	calc(100 * .5)	1	
+flex-grow	calc(2 / 1.25)	1	
+flex-grow	calc(-0.75 * -1)	1	
+flex-grow	calc(-1 * -1)	1	
+flex-grow	calc(+3 * -1)	1	
+flex-grow	calc(0.0 + 1)	1	
+flex-grow	calc(.5 - (-1 / 4))	1	
+flex-grow	calc(-0.75 + 1.25)	1	
+flex-grow	calc(.5 * -1)	1	
+flex-grow	calc(1 * -0.75)	1	
+flex-grow	calc(0.0 * -1)	1	
+flex-grow	calc(.5)	1	
+flex-grow	calc(12)	1	
+flex-grow	calc(100 * -1)	1	
+flex-grow	calc(1.25 / 2)	1	
+flex-grow	calc(7e1 * -1)	1	
+flex-grow	calc(12 - (+3 / 4))	1	
+flex-grow	calc(-0.75 / 0.5)	1	
+flex-grow	calc(1 + 0)	1	
+flex-grow	calc(12 - (250 / 4))	1	
+flex-grow	calc(1.25 * 1)	1	
+flex-grow	calc(0.0 / 2)	1	
+flex-grow	calc(-1 - (12 / 4))	1	
+flex-grow	calc(+3 + 100)	1	
+flex-grow	calc(1.25 * -1)	1	
+flex-grow	calc(2 - (-1 / 4))	1	
+flex-grow	calc(0 - (0.0 / 4))	1	
+flex-grow	calc(.5 * 1.25)	1	
+flex-shrink	calc(0.0 * -1)	1	
+flex-shrink	calc(2 * -1)	1	
+flex-shrink	calc(100 + -1)	1	
+flex-shrink	calc(250 * -1)	1	
+flex-shrink	calc(0.0 * 1.25)	1	
+flex-shrink	calc(0)	1	
+flex-shrink	calc(.5 / 0.5)	1	
+flex-shrink	calc(7e1 - (-0.75 / 4))	1	
+flex-shrink	calc(-0.75 - (1.25 / 4))	1	
+flex-shrink	calc(7e1 * 1.25)	1	
+flex-shrink	calc(-1 - (.5 / 4))	1	
+flex-shrink	calc(1.25)	1	
+flex-shrink	calc(-0.75)	1	
+flex-shrink	calc(250 * -0.75)	1	
+flex-shrink	calc(250 - (2 / 4))	1	
+flex-shrink	calc(12 * 1)	1	
+flex-shrink	calc(1.25 - (.5 / 4))	1	
+flex-shrink	calc(1.25 / 0.5)	1	
+flex-shrink	calc(0 * 2)	1	
+flex-shrink	calc(2 + .5)	1	
+flex-shrink	calc(100 - (1 / 4))	1	
+flex-shrink	calc(-0.75 * 7e1)	1	
+flex-shrink	calc(12 / 2)	1	
+flex-shrink	calc(100 + 1.25)	1	
+flex-shrink	calc(100)	1	
+flex-shrink	calc(1.25 * 1)	1	
+flex-shrink	calc(-0.75 * 2)	1	
+flex-shrink	calc(-1 - (2 / 4))	1	
+flex-shrink	calc(0 / 0.5)	1	
+flex-shrink	calc(-0.75 * -1)	1	
+flex-shrink	calc(7e1)	1	
+flex-shrink	calc(-0.75 + .5)	1	
+flex-shrink	calc(0.0 / -1)	1	
+flex-shrink	calc(250 + 0.0)	1	
+flex-shrink	calc(1)	1	
+flex-shrink	calc(+3 * 1)	1	
+animation-iteration-count	calc(-0.75 * 12)	1	
+animation-iteration-count	calc(250 * -1)	1	
+animation-iteration-count	calc(-0.75)	1	
+animation-iteration-count	calc(2 + 1)	1	
+animation-iteration-count	calc(0.0 - (-0.75 / 4))	1	
+animation-iteration-count	calc(-0.75 * 0.0)	1	
+animation-iteration-count	calc(250 - (250 / 4))	1	
+animation-iteration-count	calc(7e1 * 0.0)	1	
+animation-iteration-count	calc(+3 + 12)	1	
+animation-iteration-count	calc(2 * -1)	1	
+animation-iteration-count	calc(1.25 + 7e1)	1	
+animation-iteration-count	calc(1.25 * 7e1)	1	
+animation-iteration-count	calc(2 + -1)	1	
+animation-iteration-count	calc(1.25 - (250 / 4))	1	
+animation-iteration-count	calc(1 * 0.0)	1	
+animation-iteration-count	calc(100 / 2)	1	
+animation-iteration-count	calc(12 + 1)	1	
+animation-iteration-count	calc(100 * -1)	1	
+animation-iteration-count	calc(7e1)	1	
+animation-iteration-count	calc(.5 * -1)	1	
+animation-iteration-count	calc(.5 - (.5 / 4))	1	
+animation-iteration-count	calc(0.0 * 1)	1	
+animation-iteration-count	calc(12 / 2)	1	
+animation-iteration-count	calc(0 * -1)	1	
+animation-iteration-count	calc(12 - (-0.75 / 4))	1	
+animation-iteration-count	calc(.5 + 0)	1	
+animation-iteration-count	calc(0 * 250)	1	
+animation-iteration-count	calc(-0.75 - (7e1 / 4))	1	
+animation-iteration-count	calc(1.25 - (12 / 4))	1	
+animation-iteration-count	calc(+3 - (100 / 4))	1	
+animation-iteration-count	calc(-0.75 * -1)	1	
+animation-iteration-count	calc(250 - (1 / 4))	1	
+animation-iteration-count	calc(-0.75 / 1)	1	
+animation-iteration-count	calc(12)	1	
+animation-iteration-count	calc(1)	1	
+animation-iteration-count	calc(0 + -0.75)	1	
+animation-iteration-count	calc(7e1 * 100)	1	
+animation-iteration-count	calc(-1)	1	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)

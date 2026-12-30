@@ -529,6 +529,61 @@
 {"css":"@keyframes a { from { left: 0px } to { left: 100px } } div { left: 5px }","style":"position: absolute; left: 9px; animation: a 2s 1s","property":"left","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["9px","9px","9px","9px","9px","9px","0px","3.29515px","13.6888px","40.8511px","80.1906px","80.2403px","90.1368px","97.5625px","9px","9px"]}
 {"css":"@keyframes a { from { left: var(--from) } to { left: calc(var(--to, 3px) * 2) } }","style":"--from: 10px; position: absolute; animation: a var(--time, 2s) linear","property":"left","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["10px","9.8px","9.5px","9.33333px","9px","8.002px","8px","7.8px","7.5px","7px","6.002px","auto","auto","auto","auto","auto"]}
 {"css":"@keyframes a { to { left: var(--none) } }","style":"position: absolute; left: 10px; animation: a 2s linear","property":"left","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["10px","10px","10px","10px","10px","10px","auto","auto","auto","auto","auto","10px","10px","10px","10px","10px"]}
+{"css":"@keyframes a { from { color: var(--none) } to { color: #f00 } }","style":"color: #f00; animation: a 2s linear","property":"color","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["rgb(0, 0, 0)","rgb(13, 0, 0)","rgb(32, 0, 0)","rgb(43, 0, 0)","rgb(64, 0, 0)","rgb(127, 0, 0)","rgb(128, 0, 0)","rgb(140, 0, 0)","rgb(159, 0, 0)","rgb(191, 0, 0)","rgb(255, 0, 0)","rgb(255, 0, 0)","rgb(255, 0, 0)","rgb(255, 0, 0)","rgb(255, 0, 0)","rgb(255, 0, 0)"]}
+{"css":"div { color: #f00 } div { color: var(--none) }","style":"","property":"color","times":[0],"values":["rgb(0, 0, 0)"]}
+{"css":"@keyframes a { from { letter-spacing: var(--none) } to { letter-spacing: 5px } }","style":"letter-spacing: 5px; animation: a 2s linear","property":"letter-spacing","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["normal","0.25px","0.625px","0.833333px","1.25px","2.4975px","2.5px","2.75px","3.125px","3.75px","4.9975px","5px","5px","5px","5px","5px"]}
+{"css":"div { letter-spacing: 5px } div { letter-spacing: var(--none) }","style":"","property":"letter-spacing","times":[0],"values":["normal"]}
+{"css":"@keyframes a { from { opacity: var(--none) } to { opacity: 0.5 } }","style":"opacity: 0.5; animation: a 2s linear","property":"opacity","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["1","0.975","0.9375","0.916667","0.875","0.75025","0.75","0.725","0.6875","0.625","0.50025","0.5","0.5","0.5","0.5","0.5"]}
+{"css":"div { opacity: 0.5 } div { opacity: var(--none) }","style":"","property":"opacity","times":[0],"values":["1"]}
+{"css":"@keyframes a { from { width: var(--none) } to { width: 5px } }","style":"width: 5px; animation: a 2s linear","property":"width","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["auto","auto","auto","auto","auto","auto","5px","5px","5px","5px","5px","5px","5px","5px","5px","5px"]}
+{"css":"div { width: 5px } div { width: var(--none) }","style":"","property":"width","times":[0],"values":["auto"]}
+{"css":"div { opacity: 0.5; opacity: calc(var(--none) * 2) }","style":"","property":"opacity","times":[0],"values":["1"]}
+{"css":"div { z-index: calc(1.5) }","style":"","property":"z-index","times":[0],"values":["2"]}
+{"css":"div { z-index: calc(-1.5) }","style":"","property":"z-index","times":[0],"values":["-1"]}
+{"css":"div { z-index: calc(-0.5) }","style":"","property":"z-index","times":[0],"values":["0"]}
+{"css":"div { z-index: calc(0.49) }","style":"","property":"z-index","times":[0],"values":["0"]}
+{"css":"div { z-index: calc(2.5) }","style":"","property":"z-index","times":[0],"values":["3"]}
+{"css":"div { z-index: calc(10 * -1) }","style":"","property":"z-index","times":[0],"values":["-10"]}
+{"css":"div { z-index: calc(5 / 2) }","style":"","property":"z-index","times":[0],"values":["3"]}
+{"css":"div { z-index: calc(7 / 3 - 1) }","style":"","property":"z-index","times":[0],"values":["1"]}
+{"css":"div { opacity: calc(1 / 3) }","style":"","property":"opacity","times":[0],"values":["0.333333"]}
+{"css":"div { opacity: calc(50% / 2) }","style":"","property":"opacity","times":[0],"values":["0.25"]}
+{"css":"div { opacity: calc(20% + 15%) }","style":"","property":"opacity","times":[0],"values":["0.35"]}
+{"css":"div { opacity: calc(0.2 - 0.7) }","style":"","property":"opacity","times":[0],"values":["0"]}
+{"css":"div { opacity: calc(3 * 0.5) }","style":"","property":"opacity","times":[0],"values":["1"]}
+{"css":"div { opacity: calc((1 - 0.25) * 0.5) }","style":"","property":"opacity","times":[0],"values":["0.375"]}
+{"css":"div { flex-grow: calc(1 / 3) }","style":"","property":"flex-grow","times":[0],"values":["0.333333"]}
+{"css":"div { flex-grow: calc(2 - 5) }","style":"","property":"flex-grow","times":[0],"values":["0"]}
+{"css":"div { flex-grow: calc(2 * 1.5) }","style":"","property":"flex-grow","times":[0],"values":["3"]}
+{"css":"div { flex-shrink: calc(1 / 3) }","style":"","property":"flex-shrink","times":[0],"values":["0.333333"]}
+{"css":"div { flex-shrink: calc(2 - 5) }","style":"","property":"flex-shrink","times":[0],"values":["0"]}
+{"css":"div { flex-shrink: calc(2 * 1.5) }","style":"","property":"flex-shrink","times":[0],"values":["3"]}
+{"css":"div { transform: rotate(calc(45deg * 3)) }","style":"","property":"transform","times":[0],"values":["matrix(-0.707107, 0.707107, -0.707107, -0.707107, 0, 0)"]}
+{"css":"div { transform: skewX(calc(45deg * 3)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, -1, 1, 0, 0)"]}
+{"css":"div { transform: skewY(calc(45deg * 3)) }","style":"","property":"transform","times":[0],"values":["matrix(1, -1, 0, 1, 0, 0)"]}
+{"css":"div { transform: rotate(calc(0.25turn + 10deg)) }","style":"","property":"transform","times":[0],"values":["matrix(-0.173648, 0.984808, -0.984808, -0.173648, 0, 0)"]}
+{"css":"div { transform: skewX(calc(0.25turn + 10deg)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, -5.67128, 1, 0, 0)"]}
+{"css":"div { transform: skewY(calc(0.25turn + 10deg)) }","style":"","property":"transform","times":[0],"values":["matrix(1, -5.67128, 0, 1, 0, 0)"]}
+{"css":"div { transform: rotate(calc(-1 * 30deg)) }","style":"","property":"transform","times":[0],"values":["matrix(0.866025, -0.5, 0.5, 0.866025, 0, 0)"]}
+{"css":"div { transform: skewX(calc(-1 * 30deg)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, -0.57735, 1, 0, 0)"]}
+{"css":"div { transform: skewY(calc(-1 * 30deg)) }","style":"","property":"transform","times":[0],"values":["matrix(1, -0.57735, 0, 1, 0, 0)"]}
+{"css":"div { transform: rotate(calc((360deg / 7) * 2)) }","style":"","property":"transform","times":[0],"values":["matrix(-0.222521, 0.974928, -0.974928, -0.222521, 0, 0)"]}
+{"css":"div { transform: skewX(calc((360deg / 7) * 2)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, -4.38129, 1, 0, 0)"]}
+{"css":"div { transform: skewY(calc((360deg / 7) * 2)) }","style":"","property":"transform","times":[0],"values":["matrix(1, -4.38129, 0, 1, 0, 0)"]}
+{"css":"div { transform: rotate(calc(1rad - 20grad)) }","style":"","property":"transform","times":[0],"values":["matrix(0.773887, 0.633324, -0.633324, 0.773887, 0, 0)"]}
+{"css":"div { transform: skewX(calc(1rad - 20grad)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, 0.818368, 1, 0, 0)"]}
+{"css":"div { transform: skewY(calc(1rad - 20grad)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0.818368, 0, 1, 0, 0)"]}
+{"css":"div { transform: rotate(calc(2 * (10deg + 5deg) / 4)) }","style":"","property":"transform","times":[0],"values":["matrix(0.991445, 0.130526, -0.130526, 0.991445, 0, 0)"]}
+{"css":"div { transform: skewX(calc(2 * (10deg + 5deg) / 4)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, 0.131652, 1, 0, 0)"]}
+{"css":"div { transform: skewY(calc(2 * (10deg + 5deg) / 4)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0.131652, 0, 1, 0, 0)"]}
+{"css":"div { transform: rotate(calc(1turn / 3)) }","style":"","property":"transform","times":[0],"values":["matrix(-0.5, 0.866025, -0.866025, -0.5, 0, 0)"]}
+{"css":"div { transform: skewX(calc(1turn / 3)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, -1.73205, 1, 0, 0)"]}
+{"css":"div { transform: skewY(calc(1turn / 3)) }","style":"","property":"transform","times":[0],"values":["matrix(1, -1.73205, 0, 1, 0, 0)"]}
+{"css":"div { --angle: 35; transform: scale(calc(1 / 3), calc(50% + 10%)) }","style":"","property":"transform","times":[0],"values":["matrix(0.333333, 0, 0, 0.6, 0, 0)"]}
+{"css":"div { --angle: 35; transform: scale(max(0.5, 2), min(1, 3)) }","style":"","property":"transform","times":[0],"values":["matrix(2, 0, 0, 1, 0, 0)"]}
+{"css":"div { --angle: 35; transform: rotate(calc(var(--angle) * 1deg)) translateY(calc(var(--angle) * 1px)) rotate(calc(var(--angle) * -1deg)) }","style":"","property":"transform","times":[0],"values":["matrix(1, 0, 0, 1, -20.0752, 28.6703)"]}
+{"css":"div { --angle: 35; transform: matrix(calc(1 / 2), 0, 0, 1, calc(2 * 3), 0) }","style":"","property":"transform","times":[0],"values":["matrix(0.5, 0, 0, 1, 6, 0)"]}
+{"css":"@keyframes a { from { transform: rotate(calc(var(--angle) * 1deg)) translateY(20px) rotate(calc(var(--angle) * -1deg)) } to { transform: rotate(calc(var(--angle) * 1deg + 360deg)) translateY(20px) rotate(calc((var(--angle) * -1deg) - 360deg)) } }","style":"--angle: 35; animation: a 2s linear","property":"transform","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["matrix(1, 0, 0, 1, -11.4715, 16.383)","matrix(1, 0, 0, 1, -15.9727, 12.0363)","matrix(1, 0, 0, 1, -19.6962, 3.47296)","matrix(1, 0, 0, 1, -19.9239, -1.74311)","matrix(1, 0, 0, 1, -16.383, -11.4715)","matrix(1, 0, 0, 1, 11.42, -16.419)","matrix(1, 0, 0, 1, 11.4715, -16.383)","matrix(1, 0, 0, 1, 15.9727, -12.0363)","matrix(1, 0, 0, 1, 19.6962, -3.47296)","matrix(1, 0, 0, 1, 16.383, 11.4715)","matrix(1, 0, 0, 1, -11.42, 16.419)","none","none","none","none","none"]}
 {"css":"@keyframes a { from { left: 1em } to { left: 10vw } }","style":"position: absolute; font-size: 20px; animation: a 2s linear","property":"left","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["20px","25.4px","33.5px","38px","47px","73.946px","74px","79.4px","87.5px","101px","127.946px","auto","auto","auto","auto","auto"]}
 {"css":"@keyframes a { from { left: initial } to { left: 10px } }","style":"position: absolute; left: 4px; animation: a 2s linear","property":"right","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["auto","auto","auto","auto","auto","auto","auto","auto","auto","auto","auto","auto","auto","auto","auto","auto"]}
 {"css":"@keyframes a { from { left: 0px } to { left: 100px } }","style":"position: absolute; animation: a calc(20 * 0.1s) linear","property":"left","times":[0,100,250,333.3333333333333,500,999,1000,1100,1250,1500,1999,2000,2250,2600,3000,5000],"values":["0px","5px","12.5px","16.6667px","25px","49.95px","50px","55px","62.5px","75px","99.95px","auto","auto","auto","auto","auto"]}

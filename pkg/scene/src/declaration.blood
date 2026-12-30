@@ -255,11 +255,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
-        "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
-            .Number { value: n, .. } => n,
-            .Percent(p) => p / 100.0,
-            _ => fail BadValue {},
-        }, 0.0, 1.0),
+        "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),
         "background-color" => {
             c.style.background_is_current = v.take_word("currentcolor")
             c.style.background = if c.style.background_is_current { current } else { read_color(mut v, current)? }
@@ -615,7 +611,11 @@ priv fn read_line_height(mut v: Values, em: f64, letters: f64) -> LineHeight fai
 
 priv fn read_layer(mut v: Values) -> Option<i64> fails { BadValue } {
     if v.take_word("auto") { return .None }
-    let .Number { value: n, whole: true } = v.next()? else { fail BadValue {} }
+    // CSS Values 4, section 10.12: a sum is rounded to the nearest whole number, and a half goes up.
+    let n = if v.is_at_sum() { (read_number(mut v)? + 0.5).floor() } else {
+        let .Number { value, whole: true } = v.next()? else { fail BadValue {} }
+        value
+    }
     .Some(std.f64.clamp(n, -2147483648.0, 2147483647.0).to_i64())
 }
 
@@ -629,10 +629,10 @@ priv fn read_direction(mut v: Values) -> Direction fails { BadValue } {
 priv fn read_wrap(mut v: Values) -> Wrap fails { BadValue } { pick(mut v, [("nowrap", Wrap.NoWrap), ("wrap", .Wrap), ("wrap-reverse", .Reverse)])? }
 
 priv fn read_factor(mut v: Values) -> f64 fails { BadValue } {
-    match v.next()? {
-        .Number { value: n, .. } if n >= 0.0 => n,
-        _ => fail BadValue {},
-    }
+    let is_cut = v.is_at_sum()
+    let n = read_number(mut v)?
+    if n < 0.0 && !is_cut { fail BadValue {} }
+    std.f64.max(n, 0.0)
 }
 
 /// One or two factors and a basis. The basis may come first. What is left out is not the initial
@@ -679,11 +679,15 @@ priv fn read_align(mut v: Values) -> Align fails { BadValue } {
 }
 
 priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
-    match v.next()? {
-        .Dimension { number, unit } => degrees(number, unit)?,
-        .Number { value: n, .. } if n == 0.0 => 0.0,
-        _ => fail BadValue {},
+    if !v.is_empty() && v.tokens[v.at] is .Number { value, .. } {
+        // Only 0 needs no unit.
+        if value != 0.0 { fail BadValue {} }
+        v.at += 1
+        return 0.0
     }
+    let (angle, has_unit) = read_quantity(mut v, true, 0)?
+    if !has_unit { fail BadValue {} }
+    angle
 }
 
 priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) -> Gradient fails { BadValue } {
@@ -705,7 +709,7 @@ priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) ->
             (.None, .Some(bottom)) => .Angle(if bottom { 180.0 } else { 0.0 }),
             (.None, .None) => fail BadValue {},
         }
-    } else if !v.is_empty() && v.tokens[v.at] is .Dimension { .. } | .Number { .. } {
+    } else if !v.is_empty() && v.tokens[v.at] is .Dimension { .. } | .Number { .. } | .Open("calc") {
         towards = .Angle(read_angle(mut v)?)
         v.expect(.Comma)?
     }
@@ -757,11 +761,11 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
             "translatex" => .Translate { x: read_length(mut v, em)?, y: ZERO },
             "translatey" => .Translate { x: ZERO, y: read_length(mut v, em)? },
             "scale" => {
-                let x = read_scale(mut v)?
-                Transform.Scale { x, y: if v.take(.Comma) { read_scale(mut v)? } else { x } }
+                let x = read_ratio(mut v)?
+                Transform.Scale { x, y: if v.take(.Comma) { read_ratio(mut v)? } else { x } }
             },
-            "scalex" => .Scale { x: read_scale(mut v)?, y: 1.0 },
-            "scaley" => .Scale { x: 1.0, y: read_scale(mut v)? },
+            "scalex" => .Scale { x: read_ratio(mut v)?, y: 1.0 },
+            "scaley" => .Scale { x: 1.0, y: read_ratio(mut v)? },
             "rotate" | "rotatez" => .Rotate(read_angle(mut v)?),
             "skew" => {
                 let x = read_angle(mut v)?
@@ -777,20 +781,11 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
     out
 }
 
-priv fn read_scale(mut v: Values) -> f64 fails { BadValue } {
-    match v.next()? {
-        .Number { value: n, .. } => n,
-        .Percent(p) => p / 100.0,
-        _ => fail BadValue {},
-    }
-}
-
 priv fn read_matrix(mut v: Values) -> bvideo.contract.Transform fails { BadValue } {
     let n: Vec<f32> = []
     for i in 0..6 {
         if i > 0 { v.expect(.Comma)? }
-        let .Number { value: x, .. } = v.next()? else { fail BadValue {} }
-        n.push(x.to_f32())
+        n.push(read_number(mut v)?.to_f32())
     }
     bvideo.contract.Transform { a: n[0], b: n[1], c: n[2], d: n[3], e: n[4], f: n[5] }
 }
