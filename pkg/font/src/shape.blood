@@ -14,9 +14,6 @@ pub struct ShapeOptions {
     pub language: Option<Language> = .None
     /// From `Font.weight_at`. It matters only in fonts that cover a range of weights.
     pub weight: Weight = Weight { place: 0 }
-    /// The script of the characters that all scripts share, such as spaces, digits and commas, as
-    /// `scripts_of` gives it for the whole paragraph. Without it, only this text decides.
-    pub script: Option<Script> = .None
 }
 
 /// One glyph on the line. Distances are in 1/65536 px, x to the right and y down.
@@ -43,6 +40,10 @@ pub struct Run {
 priv const LINE_WORK: u64 = 2_000_000
 priv const CHAR_WORK: u64 = 3_000
 
+/// How many opening brackets Chromium remembers. Recorded in `testdata/brackets.tsv`: behind 31 others the
+/// first one still counts, and behind 32 to 70 it does not.
+priv const MAX_OPEN: u64 = 32
+
 /// Largest move of one glyph by all rules together, in font units.
 priv const MAX_SHIFT: i64 = 1073741824
 /// Widest glyph in font units, so that its product with any size stays inside 64 bits.
@@ -56,7 +57,17 @@ priv const MAX_WIDTH: i64 = 72057594037927936
 /// Fails with `Unsupported` if a browser would use other glyphs or rules than the ones applied
 /// here, so the result is never a silent approximation. The caller splits text into lines and
 /// handles tabs and white space.
+///
+/// Characters that all scripts share, such as spaces, digits and commas, take their script from this text
+/// alone. `shape_part` takes it from the whole paragraph.
 pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run fails { Malformed, Unsupported, OutOfRange } {
+    f.shape_part(text, [], size, options)?
+}
+
+/// The same for a part of a paragraph. `scripts` has one for each byte of `text`, cut out of what `scripts_of`
+/// gives for the paragraph. Empty means that only this text decides.
+pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options: ShapeOptions) -> Run fails { Malformed, Unsupported, OutOfRange } {
+    assert scripts.is_empty() || scripts.len() == text.len()
     if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
     let work = LINE_WORK
     let chars: Vec<Char> = []
@@ -66,12 +77,12 @@ pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run f
         chars.push(read_char(f, c, at, mut work)?)
         at += utf8_len(c)
     }
-    if options.script is .Some(s) {
-        for c in mut chars {
-            if only_script(choices(c).0).is_none() { c.script = s.tag }
-        }
-    } else {
+    if scripts.is_empty() {
         resolve_scripts(mut chars)
+    } else {
+        for c in mut chars {
+            if only_script(choices(c).0).is_none() { c.script = scripts[c.at].tag }
+        }
     }
     for c in chars {
         if !fits(c.code, c.script) { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
@@ -172,12 +183,11 @@ priv fn utf8_len(c: u32) -> u64 {
     if c < 0x80 { 1 } else if c < 0x800 { 2 } else if c < 0x10000 { 3 } else { 4 }
 }
 
-/// Where each stretch of one script starts in a paragraph, as a byte offset, and its script. `text` is
-/// the text of all elements and fonts of the paragraph, because shared characters take the script of
-/// the text around them across those borders. A forced line break is a "\n" in it and changes no script.
-/// Text of an absolutely positioned element does not belong to it. Shape each stretch by itself with
-/// `ShapeOptions.script`.
-pub fn scripts_of(text: str) -> Vec<(u64, Script)> fails { Unsupported } {
+/// The script of each byte of a paragraph, for `shape_part`. `text` is the text of all elements and fonts of the
+/// paragraph, because shared characters take the script of the text around them across those borders. A forced
+/// line break is a "\n" in it and changes no script. Text of an absolutely positioned element does not belong
+/// to it.
+pub fn scripts_of(text: str) -> Vec<Script> fails { Unsupported } {
     let chars: Vec<Char> = []
     let at = 0u64
     for code in text.chars() {
@@ -192,11 +202,11 @@ pub fn scripts_of(text: str) -> Vec<(u64, Script)> fails { Unsupported } {
         at += utf8_len(code)
     }
     resolve_scripts(mut chars)
-    let found: Vec<(u64, Script)> = []
+    let out = Vec.with_capacity<Script>(text.len())
     for c in chars {
-        if found.is_empty() || found[found.len() - 1].1.tag != c.script { found.push((c.at, Script { tag: c.script })) }
+        for _ in 0..utf8_len(c.code) { out.push(Script { tag: c.script }) }
     }
-    found
+    out
 }
 
 /// A stretch of text with one script, or none yet. `allowed` has the scripts that it can still get.
@@ -209,9 +219,9 @@ priv struct Stretch {
 /// Gives shared characters such as spaces and digits the script of the letters around them: of those before
 /// them, or at the start of the text of those after them. A new stretch starts at a character that cannot
 /// have the script of the current one. So "1\u{202F}000 ₽" after Cyrillic letters has one of its own from the
-/// narrow space on. A closing bracket takes the script of its opening one, if that is among the last 32. Like
-/// Chromium, this forgets older ones, and those inside a closed pair, but not the opening bracket of that
-/// pair. So a second closing bracket takes its script too.
+/// narrow space on. A closing bracket takes the script of its opening one, if that is among the last
+/// `MAX_OPEN`. Like Chromium, this forgets older ones, and those inside a closed pair, but not the opening
+/// bracket of that pair. So a second closing bracket takes its script too.
 priv fn resolve_scripts(mut chars: Vec<Char>) {
     if chars.all({ c => c.script == COMMON && is_plain(c.code) }) {
         for c in mut chars { c.script = LATN }
@@ -244,7 +254,7 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
         }
         owners.push(stretches.len() - 1)
         if bracket(c.code) is .Some(b) && b % 2 == 0 {
-            if open.len() == 32 { open = open[1..].to_vec() }
+            if open.len() == MAX_OPEN { open = open[1..].to_vec() }
             open.push((b + 1, stretches.len() - 1))
         }
     }
@@ -253,14 +263,13 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
 
 /// For each byte of a paragraph, whether browsers leave out the letter spacing after its character. That is so
 /// from the narrow space of "1\u{202F}000" on, unless the text around it is Latin: it counts as Mongolian there,
-/// whose letters join. Spaces keep it. Recorded in `pkg/scene/testdata/spacing.txt`.
-pub fn joined_bytes(paragraph: str) -> Vec<bool> {
-    let chars: Vec<Char> = []
-    for c in paragraph.chars() { chars.push(Char { code: c, at: 0, glyph: 0, script: script_of(c).unwrap_or(COMMON) }) }
-    resolve_scripts(mut chars)
+/// whose letters join. Spaces keep it. `scripts` is what `scripts_of` gives for the paragraph. Recorded in
+/// `pkg/scene/testdata/spacing.txt`.
+pub fn joined_bytes(paragraph: str, scripts: [Script]) -> Vec<bool> {
     let out = Vec.with_capacity<bool>(paragraph.len())
-    for c in chars {
-        for _ in 0..utf8_len(c.code) { out.push(c.script == MONG && c.code != ' ' && c.code != 0xA0) }
+    for c in paragraph.chars() {
+        let is_joined = scripts[out.len()].tag == MONG && c != ' ' && c != 0xA0
+        for _ in 0..utf8_len(c) { out.push(is_joined) }
     }
     out
 }

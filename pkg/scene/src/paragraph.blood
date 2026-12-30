@@ -178,7 +178,6 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut found: Findings) -> bool
     }
     p.node_breaks = breaks_of(p.text, starts).0
     p.pen = [0]
-    p.is_joined = font.joined_bytes(p.text)
     find_scripts(mut p)
     let n = p.text.len()
     p.is_safe = Vec.filled(p.text.len() + 1, true)
@@ -455,11 +454,10 @@ priv fn char_end(text: str, at: u64) -> u64 {
 /// Spaces and punctuation have the script of the text around them, also if that is in another element or line.
 priv fn find_scripts(mut p: Paragraph) {
     // If a character has a script that `font` does not know, it says so when it sets the text, or else has_scripts() does.
+    p.is_joined = Vec.filled(p.text.len(), false)
     let .Ok(found) = (try font.scripts_of(p.text)) else { return }
-    for i in 0..found.len() {
-        let end = if i + 1 < found.len() { found[i + 1].0 } else { p.text.len() }
-        while p.scripts.len() < end { p.scripts.push(found[i].1) }
-    }
+    p.is_joined = font.joined_bytes(p.text, found)
+    p.scripts = move found
 }
 
 /// Without the scripts, every piece of text could still be set by itself, but with other kerning than in Chromium.
@@ -475,23 +473,10 @@ priv fn has_scripts(p: Paragraph, source: Option<bvideo.contract.SourcePos>, mut
     false
 }
 
-/// The glyphs of the text between two bytes. No rule of a font reaches from one script into another,
-/// but the widths add up without rounding.
+/// The glyphs of the text between two bytes.
 priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) -> font.Run fails { font.Malformed, font.Unsupported, font.OutOfRange } {
-    let whole = faces[k.face].font
-    if p.scripts.is_empty() { return whole.shape(p.text[from..to], k.size, options_of(k))? }
-    let run = font.Run { glyphs: [], width: 0 }
-    let at = from
-    while at < to {
-        let end = at + 1
-        while end < to && p.scripts[end] == p.scripts[at] { end += 1 }
-        let part = whole.shape(p.text[at..end], k.size, font.ShapeOptions { script: .Some(p.scripts[at]), ..options_of(k) })?
-        if at == from && end == to { return part }
-        for g in part.glyphs { run.glyphs.push(font.Glyph { at: at - from + g.at, x: run.width + g.x, ..g }) }
-        run.width += part.width
-        at = end
-    }
-    run
+    let scripts: [font.Script] = if p.scripts.is_empty() { [] } else { p.scripts[from..to] }
+    faces[k.face].font.shape_part(p.text[from..to], scripts, k.size, options_of(k))?
 }
 
 priv fn options_of(k: Look) -> font.ShapeOptions {

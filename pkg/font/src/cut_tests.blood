@@ -6,10 +6,10 @@ namespace font
 test "letter spacing stops at a narrow space, but not after the spaces behind it" {
     let shown = [
         ("1\u{202F}00 0", "1 111 1 1 0 1"), ("а 1\u{202F}0\u{A0}₽ а", "00 0 0 111 1 00 111 0 00"), ("a 1\u{202F}0", "0 0 0 000 0")
-        ("1\u{202F}0 a", "0 000 0 0 0"), ("1·\u{202F}0", "0 00 000 0"), ("а·0", "00 00 0"), ("\n\u{202F}漢", "1 111 111")
+        ("1\u{202F}0 a", "0 000 0 0 0"), ("1·\u{202F}0", "0 00 000 0"), ("а·0", "00 00 0"), ("\n\u{202F}→", "1 111 111")
     ]
     for (text, joined) in shown {
-        let flags = [if j { "1" } else { "0" } for j in joined_bytes(text)]
+        let flags = [if j { "1" } else { "0" } for j in joined_bytes(text, scripts_of(text)?)]
         assert std.text.join(flags, "") == joined.replace(" ", "")
     }
 }
@@ -32,11 +32,12 @@ test "characters of a few scripts cut a text as in Chromium" {
                     let text = bytes.to_str() ?? ""
                     let run = f.shape(text, px(100.0), ShapeOptions {})?
                     // Each stretch by itself gives the same.
-                    let parts = scripts_of(text)?
+                    let scripts = scripts_of(text)?
+                    let parts = starts_of(text)?
                     let glyphs: Vec<Glyph> = []
                     for i in 0..parts.len() {
                         let end = if i + 1 < parts.len() { parts[i + 1].0 } else { text.len() }
-                        for g in f.shape(text[parts[i].0..end], px(100.0), ShapeOptions { script: .Some(parts[i].1) })?.glyphs { glyphs.push(g) }
+                        for g in f.shape_part(text[parts[i].0..end], scripts[parts[i].0..end], px(100.0), ShapeOptions {})?.glyphs { glyphs.push(g) }
                     }
                     if [g.advance for g in glyphs] != [g.advance for g in run.glyphs] { off.push("${names[k]} $row: other in stretches\n") }
                     std.text.join(["${std.f64.round((100.0 - to_px(g.advance)) * 10.0).to_i64()}" for g in run.glyphs], ",")
@@ -51,5 +52,25 @@ test "characters of a few scripts cut a text as in Chromium" {
         }
         assert off == ""
         assert (same, refused) == ([1204, 1204, 1013, 1078, 1034], [0, 0, 191, 126, 170])
+    }
+}
+
+/// brackets.tsv has a letter for the kerning after each character, and - for none.
+test "a closing bracket finds its opening one among the last 32, as in Chromium" {
+    provide { std.sys.Host } {
+        let f = parse(std.sys.Fs.read("pkg/font/testdata/cuts_brackets.ttf")?)?
+        let wrong: Vec<str> = []
+        let checked = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/brackets.tsv")?.lines() {
+            let p = row.split("\t")
+            let got = ""
+            for g in f.shape(p[0], px(100.0), ShapeOptions {})?.glyphs {
+                got.push(match std.f64.round((100.0 - to_px(g.advance)) * 10.0).to_i64() { 0 => "-", 10 => "D", 20 => "L", 40 => "C", 80 => "G", _ => "?" })
+            }
+            if got != p[1] { wrong.push("$row: $got") }
+            checked += 1
+        }
+        assert wrong == []
+        assert checked == 513
     }
 }

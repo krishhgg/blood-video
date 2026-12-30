@@ -4,8 +4,9 @@
 //   node pkg/scene/testdata/record_text.mjs again texts.txt > pkg/scene/testdata/paragraph-scripts.txt
 //
 // The font is pkg/font/testdata/cuts_usual.ttf. All its glyphs are one em wide, and it kerns by 0.02 em in Latin,
-// 0.04 em in Cyrillic, 0.08 em in Greek and 0.01 em by its default rules. So the width of a piece of text tells
-// which script each of its characters has.
+// 0.04 em in Cyrillic, 0.08 em in Greek and 0.01 em by its default rules, between two characters of one script. The
+// recording has the width of each piece of text, so it holds the sum of these. A piece of one character shows
+// nothing, and two mistakes in one piece could cancel out.
 let state = 24;
 const next = () => (state = (state * 48271) % 2147483647);
 const pick = (list) => list[next() % list.length];

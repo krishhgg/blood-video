@@ -4,9 +4,11 @@ namespace font
 priv const EM: i64 = 250 * ONE
 priv const FONT_UNIT: i64 = ONE / 4
 
-priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str {
+priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str { width_of_part(data, text, [], options) }
+
+priv fn width_of_part(data: Vec<u8>, text: str, scripts: [Script], options: ShapeOptions) -> str {
     try {
-        let r = parse(data.clone())?.shape(text, EM, options)?
+        let r = parse(data.clone())?.shape_part(text, scripts, EM, options)?
         "${r.width / FONT_UNIT}"
     } catch {
         Malformed { table, problem, .. } => "$table $problem",
@@ -101,7 +103,7 @@ test "shared characters join the script around them" {
 }
 
 test "only the last 32 open brackets are remembered" {
-    // As in Chromium 161, where the first bracket is forgotten at the 32nd one after it.
+    // As in Chromium 161, where the first bracket is forgotten at the 32nd one after it. cut_tests.blood compares more.
     for (between, script) in [(31u64, LATN), (32, CYRL)] {
         let text = "A["
         for _ in 0..between { text.push("(") }
@@ -127,10 +129,11 @@ test "sizes outside the range are refused" {
 }
 
 test "digits after a narrow space in another element are refused with it" {
-    let script: Option<Script> = .Some(scripts_of("б\u{202F}1")?[1].1)
+    // The digit is the last byte.
+    let scripts = scripts_of("б\u{202F}1")?[5..]
     // The font has rules for Mongolian, and then it does not.
-    assert width_of(two_scripts(0x6D6F, 0x6E67), " ", ShapeOptions { script }) == "Feature.Script 0 "
-    assert width_of(two_scripts(0x6379, 0x726C), " ", ShapeOptions { script }) == "Feature.Substitution 0 rlig"
+    assert width_of_part(two_scripts(0x6D6F, 0x6E67), " ", scripts, ShapeOptions {}) == "Feature.Script 0 "
+    assert width_of_part(two_scripts(0x6379, 0x726C), " ", scripts, ShapeOptions {}) == "Feature.Substitution 0 rlig"
 }
 
 /// The sample font with other kerning of "AB" for each script. The characters are a comma and one of Cyrillic.
@@ -174,8 +177,7 @@ test "characters that all scripts share are Latin if nothing else decides" {
     assert width_of(assemble(script_font([cyrl])), ",,", ShapeOptions {}) == "1200"
     assert width_of(all, "ы,,", ShapeOptions {}) == "1400"
     // The rest of the paragraph decides.
-    let script = scripts_of("ы,,")?[0].1
-    assert width_of(all, ",,", ShapeOptions { script: .Some(script) }) == "1000"
+    assert width_of_part(all, ",,", scripts_of("ы,,")?[2..], ShapeOptions {}) == "1000"
 }
 
 test "a paragraph is cut where its script changes" {
@@ -199,4 +201,9 @@ test "a paragraph is cut where its script changes" {
     assert (try scripts_of("a日")).is_err()
 }
 
-priv fn starts_of(text: str) -> Vec<(u64, u32)> fails { Unsupported } { [(at, s.tag) for (at, s) in scripts_of(text)?] }
+/// Where each stretch of one script starts, and its script.
+priv fn starts_of(text: str) -> Vec<(u64, u32)> fails { Unsupported } {
+    let scripts = scripts_of(text)?
+    assert scripts.len() == text.len()
+    [(i, scripts[i].tag) for i in 0..scripts.len() if i == 0 || scripts[i] != scripts[i - 1]]
+}

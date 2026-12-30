@@ -111,34 +111,28 @@ test "pairs of letters are kerned as in Chromium, to the last digit" {
 
 /// Where each character of a text at 60 px starts, and where the last one ends, in 1/65536 px, if its Cyrillic
 /// letters come from another file than the rest. `scripts` are those of the whole text, or none.
-priv fn from_two_files(f: Font, text: str, scripts: [(u64, Script)]) -> Vec<i64> fails { Malformed, Unsupported, OutOfRange } {
-    let is_cyrillic = [c >= 0x400 && c < 0x530 for c in text.chars()]
-    let starts: Vec<u64> = []
-    let at = 0u64
+priv fn from_two_files(f: Font, text: str, scripts: [Script]) -> Vec<i64> fails { Malformed, Unsupported, OutOfRange } {
+    let out: Vec<i64> = []
+    let (pen, from, at) = (0i64, 0u64, 0u64)
+    let last: Option<bool> = .None
     for c in text.chars() {
-        starts.push(at)
+        let is_cyrillic = c >= 0x400 && c < 0x530
+        if last is .Some(l) && l != is_cyrillic {
+            pen += place_part(f, text, scripts, from, at, pen, mut out)?
+            from = at
+        }
+        last = .Some(is_cyrillic)
         at += utf8_len(c)
     }
-    starts.push(at)
-    let out: Vec<i64> = []
-    let pen = 0i64
-    let from = 0u64
-    let next = 0u64
-    let script: Option<Script> = .None
-    for i in 0..is_cyrillic.len() {
-        if next < scripts.len() && scripts[next].0 == starts[i] {
-            script = .Some(scripts[next].1)
-            next += 1
-        }
-        let is_last = i + 1 == is_cyrillic.len() || is_cyrillic[i + 1] != is_cyrillic[i] || (next < scripts.len() && scripts[next].0 == starts[i + 1])
-        if !is_last { continue }
-        let run = f.shape(text[starts[from]..starts[i + 1]], 60 * ONE, ShapeOptions { script })?
-        for g in run.glyphs { out.push(pen + g.x) }
-        pen += run.width
-        from = i + 1
-    }
+    pen += place_part(f, text, scripts, from, at, pen, mut out)?
     out.push(pen)
     out
+}
+
+priv fn place_part(f: Font, text: str, scripts: [Script], from: u64, to: u64, pen: i64, mut out: Vec<i64>) -> i64 fails { Malformed, Unsupported, OutOfRange } {
+    let run = f.shape_part(text[from..to], if scripts.is_empty() { scripts } else { scripts[from..to] }, 60 * ONE, ShapeOptions {})?
+    for g in run.glyphs { out.push(pen + g.x) }
+    run.width
 }
 
 test "text from two files is placed as in Chromium with the scripts of the whole text" {
