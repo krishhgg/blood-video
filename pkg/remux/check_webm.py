@@ -7,12 +7,15 @@ same packets at the same times, to the nearest millisecond, and decode to the sa
 Usage: python3 pkg/remux/check_webm.py PATH_TO_REMUX
 """
 import json
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 SECONDS = 5
+# What ffmpeg said about each file, one text for each time it read the file.
+WARNINGS = {}
 
 
 def run(*args):
@@ -30,6 +33,11 @@ def packets(path, stream):
     return probe(path, "-select_streams", stream, "-show_entries", "packet=pts,duration,size,flags,pos")["packets"]
 
 
+def said(done):
+    """What ffmpeg warned about, without the addresses in its memory, which differ each time."""
+    return re.sub(r" @ 0x[0-9a-f]+", "", done.stderr.decode())
+
+
 def checksum(line):
     """The sixth field. After it can come data about samples to skip, which each format says in its own way."""
     return line.split(",")[5].strip()
@@ -38,13 +46,13 @@ def checksum(line):
 def sums(path, stream, *options):
     """The checksum of every decoded frame, or of every packet with `-c copy`."""
     done = run("ffmpeg", "-v", "warning", "-i", path, "-map", f"0:{stream}", *options, "-f", "framemd5", "-")
-    assert done.stderr == b"", done.stderr.decode()
+    WARNINGS.setdefault(path.name, []).append(said(done))
     return [checksum(line) for line in done.stdout.decode().splitlines() if not line.startswith("#")]
 
 
 def sound(path):
     done = run("ffmpeg", "-v", "warning", "-i", path, "-map", "0:1", "-f", "f32le", "-c:a", "pcm_f32le", "-")
-    assert done.stderr == b"", done.stderr.decode()
+    WARNINGS.setdefault(path.name, []).append(said(done))
     return done.stdout
 
 
@@ -112,10 +120,22 @@ def check(remux, folder, rate, timescale, order, channels):
         if track == 0:
             assert [p["pts"] for p in got] == [nearest_ms(q["pts"], scale) for q in wanted], "times of the pictures"
         assert sums(output, track, "-c", "copy") == sums(source, track, "-c", "copy"), f"track {track}: bytes"
-    assert sums(output, 0) == sums(source, 0), "decoded pictures differ"
+    whole = sums(output, 0)
+    assert whole == sums(source, 0), "decoded pictures differ"
     heard = sound(output)
     assert len(heard) == length * 4 * channels, f"{len(heard) // 4 // channels} samples are heard, not {length}"
     assert heard == sound(source)[: len(heard)], "decoded sound differs"
+
+    # Some versions of ffmpeg warn about every WebM file with Opus. So the measure is a file that
+    # ffmpeg made itself from the same packets, read in the same ways.
+    own = folder / "own.webm"
+    run("ffmpeg", "-v", "error", "-y", "-i", source, "-map", "0", "-c", "copy", own)
+    for track in (0, 1):
+        sums(own, track, "-c", "copy")
+    sums(own, 0)
+    sound(own)
+    ours, theirs = WARNINGS.pop(output.name), WARNINGS.pop(own.name)
+    assert ours == theirs, f"ffmpeg warns about our file: {ours}, and about its own: {theirs}"
 
     found = probe(output, "-show_streams", "-show_format", "-count_frames")
     video, audio = found["streams"]
@@ -132,12 +152,13 @@ def check(remux, folder, rate, timescale, order, channels):
     assert abs(float(found["format"]["duration"]) - end) < 0.0011, found["format"]["duration"]
 
     # A jump lands on the right picture, which needs the index and the key pictures.
-    whole = sums(output, 0)
     for number in (49, 50, 51, 120):
         at = (number - 0.5) * step / timescale
         done = run("ffmpeg", "-v", "warning", "-ss", f"{at:.6f}", "-i", output, "-map", "0:0", "-frames:v", "1", "-f", "framemd5", "-")
         first = checksum(done.stdout.decode().splitlines()[-1])
         assert first == whole[number], f"a jump to picture {number} shows another one"
+    if any(ours):
+        print(f"ffmpeg says this about our file and about its own: {ours}")
     print(f"ok: {rate} fps, packets {order}: {len(pictures)} pictures, {len(sounds)} sound packets, "
           f"{channels} channels, {rest} of 960 samples in the last one")
 
