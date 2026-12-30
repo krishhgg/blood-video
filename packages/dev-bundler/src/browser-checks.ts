@@ -22,7 +22,8 @@ export interface Answers {
 
 /** Then more is read from the value: `typeof window.name` is no question, it throws when it runs. */
 const GOES_ON = /^(?:[\w$.[(`]|\?\.(?!\d))/;
-const IS_SET = /^(?:(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>])|\+\+|--)/;
+/** `&&=` is a question: it gives a missing name no value. */
+const IS_SET = /^(?:(?:\*\*|<<|>>>?|\|\||\?\?|[-+*/%&|^])?=(?![=>])|\+\+|--)/;
 
 /** What the file asks about the browser's globals. `code` is its readable() text, free of errors. */
 export async function browserChecks(file: string, code: string): Promise<Answers> {
@@ -43,13 +44,14 @@ export async function browserChecks(file: string, code: string): Promise<Answers
   const map = new SourceMap(JSON.parse(output.map) as SourceMapPayload);
   const asks = new Map<string, Question>();
   const sets = new Set<string>();
-  // `globalThis.window` can become `(0,name)`.
-  const uses = new RegExp(`(\\b(?:typeof|delete) ?|\\+\\+|--)?(?:\\(0,)?${mark}\\$(own|of)\\$(\\w+)\\)?`, "g");
+  // `globalThis.window` can become `(0,name)`. Any other bracket after the name is one of the code around it.
+  const one = `${mark}\\$(own|of)\\$(\\w+)`;
+  const uses = new RegExp(`(\\b(?:typeof|delete) ?|\\+\\+|--)?(?:\\(0,${one}\\)|${one})`, "g");
   const keys = new RegExp(`(\\+)?(["'\`])(\\w+)\\2in ${mark}\\$(?![\\w$])`, "g");
   const defined = new RegExp(`\\.defineProperty\\(${mark}\\$,(["'\`])(\\w+)\\1`, "g");
   for (const [line, text] of output.code.split("\n").entries()) {
     const found: { name: string; form: Question["form"]; index: number }[] = [];
-    for (const { 0: all, 1: before = "", 2: from, 3: name = "", index } of text.matchAll(uses)) {
+    for (const { 0: all, 1: before = "", 2: inner, 3: innerName = "", 4: from = inner, 5: name = innerName, index } of text.matchAll(uses)) {
       const after = text.slice(index + all.length, index + all.length + 4);
       if (before.startsWith("typeof") && !GOES_ON.test(after)) found.push({ name, form: "typeof", index });
       else if (from === "own" || before.startsWith("delete")) continue;

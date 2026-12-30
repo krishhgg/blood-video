@@ -45,6 +45,9 @@ test("every way to write the check is found, at the place of typeof", async () =
   assert.deepEqual(await places("f(\n  0, `${typeof window}`);"), ["2:9"]);
   assert.deepEqual(await places("typeof globalThis.window;"), ["1:1"]);
   assert.deepEqual(await places('a; typeof globalThis["window"];'), ["1:4"]);
+  assert.deepEqual(await places('if ((typeof window).startsWith("o")) draw();'), ["1:6"]);
+  assert.deepEqual(await places("(typeof globalThis.window)[0]; f(0, typeof navigator).then();"), ["1:2", "1:37"]);
+  assert.deepEqual(await places("(typeof (0, globalThis.window)).length; typeof (0, globalThis.fetch).name;"), ["1:2", "1:41"]);
   assert.deepEqual(await places("const has = typeof window! as string;"), ["1:13"]);
   assert.deepEqual(await places("const a = <p title={typeof window}>typeof window</p>;"), ["1:21"]);
   assert.deepEqual(await places("a = typeof window ? 1 : 2;"), ["1:5"]);
@@ -75,7 +78,7 @@ test("what only looks like the check is left alone", async () => {
     // Our engine has these.
     "typeof document; typeof atob; 'btoa' in globalThis; globalThis.DOMException;",
     // A change is no question.
-    "globalThis.fetch = f; globalThis.caches ??= f; delete globalThis.alert; globalThis.scrollX += 1; ++globalThis.scrollY;",
+    "globalThis.fetch = f; globalThis.caches ??= f; globalThis.innerHeight ||= 1; delete globalThis.alert; globalThis.scrollX += 1; ++globalThis.scrollY;",
     "import { Image } from './image'; typeof Image; 'Image' in all; const { fetch } = tools; typeof fetch;",
   ]) {
     assert.deepEqual(await places(code), [], code);
@@ -109,6 +112,11 @@ test("a project that brings the part itself is not told", async (t) => {
     const found = await reports(t, { "src/index.ts": 'import "./own"; if ("matchMedia" in globalThis) console.log(typeof navigator, globalThis.matchMedia);\n', "src/own.ts": `const make = () => ({ matches: true });\n${own}\n` });
     assert.deepEqual(found.map(({ feature }) => feature), ["typeof navigator"], own);
   }
+});
+
+test("an assignment that a missing name never gets is a question", async () => {
+  const { asks, sets } = await browserChecks("a.js", "typeof navigator; globalThis.navigator &&= f; globalThis.fetch &&= f;");
+  assert.deepEqual([asks.map(({ name, form }) => [name, form]), sets], [[["navigator", "typeof"], ["fetch", "read"]], []]);
 });
 
 test("a source map inside the file does not change the place", async () => {
