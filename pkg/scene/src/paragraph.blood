@@ -234,11 +234,27 @@ priv fn check_frames(p: Paragraph, mut found: Findings) {
         }
         if is_negative { found.error("BV5001", "a negative margin of an inline element", "it is not supported on an element with nothing in it, or on the right side of one that ends with an image or a space", p.looks[look].source, "Use a margin that is not below 0, or move the space out of the element.") }
     }
-    if !p.text.is_empty() && !p.text.ends_with("\n") { return }
-    // Elements that end right after a forced break are still on its line.
+    let is_open_end = p.text.is_empty() || p.text.ends_with("\n")
+    // An element with sides and nothing in it but absolute boxes. The last line is looked at below.
+    let empty: Vec<u64> = []
+    for part in p.parts {
+        if is_open_end && end_of(part) == p.text.len() { break }
+        match part {
+            .Open { look, is_empty: true, .. } => empty.push(look),
+            .Close { .. } => { let _ = empty.pop() ?? 0 },
+            .Box { .. } => for look in empty {
+                let (left, right) = sides_of(p.looks[look].style)
+                if left || right { found.error("BV5001", "margin, padding or border of an empty inline element", "it is not supported on an element with nothing in it but an absolute box", p.looks[look].source, "Remove the style, or make the element a flex item.") }
+            },
+            _ => {},
+        }
+    }
+    if !is_open_end { return }
+    // Elements that end right after a forced break are still on its line, unless an absolute box comes first.
     let is_new = false
     for part in p.parts {
         if end_of(part) < p.text.len() { continue }
+        if part is .Box { .. } { is_new = true }
         let (look, takes_room) = match part {
             .Open { look, .. } => (look, sides_of(p.looks[look].style).0),
             .Close { look, .. } => (look, is_new && sides_of(p.looks[look].style).1),

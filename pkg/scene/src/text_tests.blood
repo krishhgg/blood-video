@@ -249,7 +249,7 @@ test "images in lines of text are as in Chromium" {
 }
 
 test "borders, padding and margins in lines of text are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("boxes-in-text.txt")? == (260, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("boxes-in-text.txt")? == (266, 0, 0) }
 }
 
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
@@ -317,6 +317,16 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a $box b", ""), ("", "$box$long", ""), ("", "$long$box", ""),
             ("", "a $box $long", ""), ("", "<span>$box</span>$long", ""), ("width: 5px", "AV$box<span></span>", ""),
             // The line has no room for the space behind such a box.
+            // The right side of an element after an absolute box, with and without room for it.
+            ("width: 5px", "<span style=\"padding: 1px\">AV$box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("font-size: 16px; width: 110px", "AVAVAVAV <span style=\"padding-right: 20px\">AV$box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("font-family: 'Poppins'; font-size: 16px; width: 114px", "AVAVAVAV <span style=\"padding-right: 20px\">AV $box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 200px", "<span style=\"padding: 1px\">AV$box</span>", ""), ("width: 5px", "<span style=\"padding: 1px\">${box}AV</span>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 5px; white-space: nowrap", "<span style=\"padding: 1px\">AV$box</span>", ""),
+            ("display: flex; width: 0", "<div><span style=\"padding: 1px\">$box</span></div>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "AV<span style=\"padding: 1px\">$box</span>", "BV5001 margin, padding or border of an empty inline element"), ("", "AV <span style=\"color: red\">$box</span>", ""),
+            ("display: flex; width: 0", "<div><span style=\"padding: 1px\">AV$box</span></div>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 200px", "<span style=\"padding: 1px\">AV<br />$box</span>", "BV5001 margin, padding or border of an empty inline element"),
             ("width: 5px", "AV$box b", "BV5001 position: absolute"), ("width: 5px", "AV $box b", ""), ("width: 5px", "AV$box ", ""),
             // Kerning moves the last letter of the line. `inside.txt` has where it lies.
             ("font-size: 60px; width: 60px; text-align: center", "“Hi” <span style=\"letter-spacing: 1px\"> ${box}a—b</span>", ""),

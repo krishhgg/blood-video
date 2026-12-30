@@ -310,6 +310,15 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             }
         }
     }
+    // Whether a side beside an absolute box still has to be looked at.
+    let has_sides = write && s.wraps && !images.frames.is_empty() && !p.text.is_empty()
+    if has_sides {
+        // While Chromium measures the narrowest width, it counts such sides in another way.
+        if side_at_box(p) is .Some(look) && inside.width <= line_widths(boxes, faces, at, inside.height, mut l)?.0 {
+            l.found.error("BV5001", "margin, padding or border of an inline element", "it is not supported next to an absolute box if the text is as narrow as its longest word", p.looks[look].source, "Give the text more room, or put the absolute box between two letters.")
+            has_sides = false
+        }
+    }
     let y = 0i64
     let baseline: Option<i64> = .None
     let out = Lines {}
@@ -319,6 +328,12 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         let (piece, fragment, image) = (out.pieces.len(), out.fragments.len(), out.images.len())
         if write && box_in_way(p, line.part, end) is .Some(source) {
             l.found.error("BV5001", "position: absolute", "a box between a word and the space after it is not supported if the space does not fit on the line", p.box_sources[source], "Put the box before the word, or after the space.")
+        }
+        if has_sides {
+            if side_in_way(p, images, faces, line, end, inside.width, mut l)? is .Some(look) {
+                l.found.error("BV5001", "margin, padding or border of an inline element", "it is not supported on the right side after an absolute box if it does not fit on the line", p.looks[look].source, "Move the absolute box to the start of the element, or make more room.")
+                has_sides = false
+            }
         }
         let row = fill_line(p, images, faces, end, mut line, mut out, mut l)?
         if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
@@ -474,6 +489,7 @@ priv fn line_end(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, r
     for next in from + 1..p.text.len() + 1 {
         let is_last = next == p.text.len() || p.text.byte(next - 1) == 0x0A
         if !is_last && (room.is_none() || !(if is_narrowest { p.node_breaks[next] } else { p.breaks[next] }) || keeps_hyphen(p.text, from, next)) { continue }
+        if !is_last && is_over_before_image(p, images, line.part, from, next, room ?? 0) { continue }
         let seen = next
         while seen > from && (p.text.byte(seen - 1) == 0x20 || p.text.byte(seen - 1) == 0x0A) { seen -= 1 }
         while stop < p.parts.len() && !begins_after(p.parts[stop], next) { stop += 1 }
@@ -539,6 +555,18 @@ priv fn line_end(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, r
         }
     }
     ends[i]
+}
+
+/// Whether a line starts with an image and has no room even for the sides of the elements around it. Then it does
+/// not end between the image and a <br>, unless an absolute box comes right after the image. See
+/// `allow_before_forced`.
+priv fn is_over_before_image(p: Paragraph, images: Images, first: u64, from: u64, next: u64, room: i64) -> bool {
+    if p.text.byte(next) != 0x0A || p.text[from..next].trim_end_view() != OBJECT_TEXT || images.between(from, from + 1) <= room + 1 { return false }
+    for part in p.parts[first..] {
+        if end_of(part) <= from { continue }
+        match part { .Box { .. } => return false, .Open { at, .. } if at > from => return true, _ => {} }
+    }
+    true
 }
 
 /// Whether a space at the end of a line keeps its effect on the text around it, which is in this part.
@@ -923,6 +951,71 @@ priv fn box_in_way(p: Paragraph, first: u64, end: End) -> Option<u64> {
         match p.parts[i] {
             .Text { from, .. } | .Image { from, .. } => if from >= end.seen { return .None },
             .Box { at, source, .. } => if at == end.seen { return .Some(source) },
+            _ => {},
+        }
+    }
+    .None
+}
+
+/// How wide the sides are that come at this place in the text, from this part on.
+fn Images.at_end(m: Images, p: Paragraph, first: u64, at: u64) -> i64 {
+    let sum = 0i64
+    for part in p.parts[first..] {
+        match part {
+            .Open { look, is_empty: true, at: place } if place == at => sum += m.frame(look).margin.left + m.frame(look).inner.left,
+            .Close { look, at: place } if place == at => sum += m.frame(look).margin.right + m.frame(look).inner.right,
+            .Box { .. } | .Blank { .. } => {},
+            _ => break,
+        }
+    }
+    sum
+}
+
+/// An inline element with a left or right side that has no text between it and an absolute box.
+priv fn side_at_box(p: Paragraph) -> Option<u64> {
+    let is_after_box = false
+    let side: Option<u64> = .None
+    for part in p.parts {
+        match part {
+            .Text { .. } | .Image { .. } => {
+                is_after_box = false
+                side = .None
+            },
+            .Box { .. } => {
+                if side.is_some() { return side }
+                is_after_box = true
+            },
+            .Open { look, .. } | .Close { look, .. } => {
+                let (left, right) = sides_of(p.looks[look].style)
+                if !(if part is .Open { .. } { left } else { right }) { continue }
+                if is_after_box { return .Some(look) }
+                side = .Some(look)
+            },
+            .Blank { .. } => {},
+        }
+    }
+    .None
+}
+
+/// An inline element that ends right after an absolute box, if there is no room on this line for its right side.
+/// Chromium does not keep that side with the text before the box, and gives it a line of its own.
+priv fn side_in_way(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, end: End, room: i64, mut l: Layout) -> Option<u64> fails { TooComplex } {
+    let is_after_box = false
+    for i in line.part..p.parts.len() {
+        match p.parts[i] {
+            .Text { .. } | .Image { .. } => is_after_box = false,
+            .Box { .. } => is_after_box = true,
+            .Close { look, at } => {
+                if !is_after_box || !sides_of(p.looks[look].style).1 || at <= line.start { continue }
+                // The word before the box is on a later line, and this one is not too short because of the side.
+                for place in end.next + 1..at { if p.breaks[place] { return .None } }
+                let whole = End { seen: at, past: at, next: at, reset: at, ..end }
+                if width_of(p, images, faces, line.part, line.start, whole, mut l)? <= room { continue }
+                // Without the sides, and without a space before the box.
+                let seen = if is_space_at(p, at - 1) { at - 1 } else { at }
+                let least = width_of(p, images, faces, line.part, line.start, End { seen, past: seen, ..whole }, mut l)? - if seen == at { images.at_end(p, i, at) } else { 0 }
+                if at <= end.next || least <= room + 1 { return .Some(look) }
+            },
             _ => {},
         }
     }
