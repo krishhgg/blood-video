@@ -236,7 +236,7 @@ For 46 single glyphs under 24 transforms, the sum of all differences is at most 
 
 A few glyphs got a little worse. With the sizes and the matrix these were a hyphen turned by 6 degrees (sum 26 to 32), one stretched to twice its width (16 to 29) and one that is skewed (19 to 26). With the points between two controls these were an R in a half turn (125 to 135), one in a quarter turn (184 to 185), and an r at two of its turns by 45 degrees (1,158 to 1,166 and 1,396 to 1,424). The last one has a pixel that is off by 36 steps, the most of all.
 
-On 15 painted pages with text, the largest difference of a pixel was between 20 and 87 steps before the points between two controls were rounded. It is between 5 and 14 now, except for 48 on `fractions`, where we did not look for the cause.
+On 15 painted pages with text, the largest difference of a pixel was between 20 and 87 steps before the points between two controls were rounded. It is between 5 and 14 now, except for 48 on `fractions`. That pixel lies on the round corner of a box, see "Curves of small corners" above. The texts of this page differ by at most 7 steps.
 
 - **Curves in a zoom** could be further off in single places after the sizes were rounded, because the wrong size used to hide a fault of the curves. The numbers here are from before the points between two controls were rounded, and were not measured again since. In a test film with five lines of text that grow over 90 frames, the straight edges that were wrong in 65 frames are gone, and the pixels that are off by more than 2 steps went from 298,010 to 188,700. But 263 of its 8,280 letters have a place that got worse and is now off by more than 20 steps. These films were compared on Linux arm64:
 
