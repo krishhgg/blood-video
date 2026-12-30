@@ -134,7 +134,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useDelayRender` | The three functions above |
 | `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
 | `random` | Everything, but [with other numbers](#random-numbers) |
-| `Audio` | Always refused, at the place where it is written |
+| `Audio`, `Html5Audio`, and `Audio` from `@remotion/media` | Draw nothing. Each one that is not `muted` is reported with the address of its file (BV7001). The [render command](../../docs/render.md) leaves the sound out of a folder of pictures, with one warning, and stops if the file is missing. Other props are not checked yet. |
 | `TransitionSeries` | What `Sequence` has |
 | `TransitionSeries.Sequence` | `durationInFrames`, `offset` and what `Sequence` has, but not `loop`. `from` has no effect. |
 | `TransitionSeries.Transition` | `timing` and `presentation`, also your own. Not `motionBlur`. |

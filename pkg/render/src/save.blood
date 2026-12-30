@@ -113,7 +113,7 @@ fn Job.save(job: Job, folder: str) -> () needs { bvideo.js.Engine, std.sys.Fs, s
 /// what it had before, and what was stored is deleted. `props` is JSON.
 pub fn Project.save_pngs(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop, output: str, overwrite: bool) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let _ = look_at_place(output, overwrite)?
-    let job = Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop }
+    let job = Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop, leaves_out_sound: true }
     let found = job.check()?
     if errors_in(found) > 0 { fail Stopped { list: move found } }
     let folder = beside(output, "part")

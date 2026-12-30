@@ -1,0 +1,29 @@
+/// What a render says about the sounds of a film, as long as there is no mixer.
+namespace bvideo.render
+
+/// How the writing API reports a sound that would be heard.
+priv const SOUND_CODE: str = "BV7001"
+
+/// The address in the writing API's name for a sound, `<Audio src="...">`.
+priv fn address_of(feature: str) -> Option<str> {
+    let (start, end) = ("<Audio src=\"", "\">")
+    if !feature.starts_with(start) || !feature.ends_with(end) || feature.len() < start.len() + end.len() { return .None }
+    .Some(feature[start.len()..feature.len() - end.len()].clone())
+}
+
+/// Whether the address names a file of the project, which has to be in the bundle.
+priv fn is_file(address: str) -> bool { !["http://", "https://", "//", "data:", "blob:"].any({ start => address.lower().starts_with(start) }) }
+
+/// A report of the writing API. If it is about a sound: a file that is missing is always an error, and a sound that is
+/// left out is one warning for the film if only pictures are made. A sound without an address stays an error.
+fn about_sound(p: Content, d: bvideo.contract.Diagnostic, is_left_out: bool) -> bvideo.contract.Diagnostic {
+    if d.code != SOUND_CODE { return d.clone() }
+    let .Some(address) = address_of(d.feature) else { return d.clone() }
+    if is_file(address) && !p.assets.any({ a => a.url == address }) {
+        return bvideo.contract.Diagnostic { source: d.source.clone(), ..problem("BV7002", d.feature, "this sound file is not in the project", .Some("Put the file in the public folder, or correct its name.")) }
+    }
+    if !is_left_out { return bvideo.contract.Diagnostic { feature: "Audio", ..d.clone() } }
+    let left_out = problem(SOUND_CODE, "Audio", "this film has sound, and a folder of pictures has no place for it, so it is left out", .Some("Add the sound to the finished video with another program."))
+    left_out.severity = .Warning
+    bvideo.contract.Diagnostic { source: d.source.clone(), ..left_out }
+}
