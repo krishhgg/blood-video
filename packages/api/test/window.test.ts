@@ -42,6 +42,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
   replacesMethod: ["(window.matchMedia = () => 'own', [matchMedia(), window.matchMedia()])", ["own", "own"]],
   bareLook: ["[typeof localStorage, globalThis === window]", ["undefined", false]],
+  defaultView: ["[document.defaultView === window, 'defaultView' in document]", [true, true]],
   brings: ["(window.IntersectionObserver = class {}, typeof new IntersectionObserver())", "object"],
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
 };

@@ -44,6 +44,7 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   ["[typeof new Path2D().addPath(new Path2D()), new Path2D() instanceof Path2D, document instanceof Path2D]", ["undefined", true, false]],
   // In the page, and after it was taken away with what is around it.
   ["((e, inside) => { e.append(inside); document.documentElement.append(e); const before = [inside.ownerDocument === document, inside.getRootNode() === document]; e.remove(); return [...before, inside.ownerDocument === document, inside.getRootNode() === e]; })(document.createElement('div'), document.createElement('p'))", [true, true, true, true]],
+  ["[document.defaultView === window, 'defaultView' in document]", [true, true]],
 ];
 /** https://dom.spec.whatwg.org/#aborting-ongoing-activities. Asked in the test of the writing API too. */
 export const ABORTING: [code: string, answer: unknown][] = [
