@@ -72,6 +72,8 @@ int32_t bvjs_compile(uint64_t host, const uint8_t *name, size_t name_len,
 /* Puts the text, which must be UTF-8, into bloodVideo.inputProps. It does not look at it. BVJS_BAD_INPUT after a load has
  * begun. After any error, what was there before stays, so do not load the bundle then. */
 int32_t bvjs_set_input_props(uint64_t host, const uint8_t *props, size_t props_len);
+/* The same with bloodVideo.styles, the text of the project's style sheets. */
+int32_t bvjs_set_styles(uint64_t host, const uint8_t *styles, size_t styles_len);
 /* Runs a bundle from a cache. Several threads may do this with the same cache at once. BVJS_BAD_CACHE if it was closed. */
 int32_t bvjs_load(uint64_t host, uint64_t cache);
 int32_t bvjs_load_source(uint64_t host, const uint8_t *name, size_t name_len,

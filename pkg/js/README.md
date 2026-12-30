@@ -38,6 +38,8 @@ rt.load(cache)?
 
 The bundle finds this text in `bloodVideo.inputProps`. Without the call, the property does not exist. After a load has begun, the call fails with `BadInput`, because nobody would read the text. If the call fails, do not load: the bundle would get the props from before, or none. The host does not look at the text. The writing API checks it if it [reads the input props](../../packages/api/README.md), and then it also refuses a later request with other props. A bundle that does not read them ignores the text without a word, even if it is not JSON. A module may keep what it has read, so other props need another runtime. The compiled bundle does not contain them, so all runtimes can still share one cache.
 
+**`rt.set_styles(css)?` gives the bundle the text of all style sheets of the project**, also before the load, and `""` if the project has none. The bundle finds it in `bloodVideo.styles`. Without the call, the property does not exist, so "no sheet" and "nobody has said" stay apart. The rest is as for the input props: a call after the load has begun fails with `BadInput`, the host does not look at the text, and all runtimes can share one cache. Each runtime has its own copy, which counts toward its memory limit.
+
 **With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
