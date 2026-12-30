@@ -226,6 +226,8 @@ What is behind the misses of all sets:
 
 Of the 80 in the first row, all 21 over an opaque box with round corners are inside of the bounds. 11 of 36 over a smaller opaque box are outside, and 18 of 23 over a translucent one. We saw that only after the comparison, so it is a guess and no rule. The set has no control without the rule, so it does not say how much of a miss comes from the rule and how much from drawing an image in a picture.
 
+**Which kind it is** was recorded on Linux x86-64 for 33 combinations of animations, `will-change` and own transforms, each with 30 boxes in one colour that a scale moves between two pixels. Each drawing was compared with the same box that has only one animated property. In each combination all drawings in which two kinds differ show the same one, and [the contract](contracts/display-list.md#pictures) has the rule. An animated `transform` together with `backface-visibility: hidden`, a 3D function or `position: fixed` was not recorded.
+
 **Where these rules come from.** All of them were read from recordings, each against other forms: which elements get such a picture, what counts for its box, the whole number of its pixels, the colour in its last pixels, a box alone, an image alone, and the 2 px of a turned one that is cut. That Chromium counts with 32 bits here was tried because 25 px at 1.2 have 31 pixels, and it then held for 142 of 142 sizes.
 
 ### Clips

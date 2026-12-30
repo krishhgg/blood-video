@@ -78,7 +78,7 @@ pub enum Filter {
 }
 
 /// Why an element is a picture of its own. `Filter` is a running animation of `filter`. `Still` is one of `transform`, `translate`, `rotate` or
-/// `scale` whose own transform moves nothing now. `Layer` is any other.
+/// `scale` whose own transform scales or turns, but moves nothing now. `Layer` is any other. docs/contracts/display-list.md has the rule.
 @derive(Copy, Eq, Show)
 pub enum PictureKind { Layer, Filter, Still }
 

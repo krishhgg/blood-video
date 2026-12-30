@@ -181,11 +181,14 @@ Each line was recorded with an element that is scaled, and all but the one with 
 
 For the kind Still, neither 5, 6 nor 7 happens.
 
-**`kind`** says what makes it a picture:
+**`kind`** says what makes it a picture. The first line that fits counts:
 
-- **Filter:** only an animation of `filter`.
-- **Still:** an animation of `transform`, whose own functions move nothing at this moment. The place of the element and `transform-origin` do not count.
-- **Layer:** everything else.
+1. **Filter:** `filter` is animated, alone or together with anything else in the table.
+2. **Layer:** `opacity` is animated, or the element has a `will-change` that makes it a picture, alone or together with an animation of `transform`, `translate`, `rotate` or `scale`.
+3. **Still:** one of these four is animated, and the element's own transform now scales it or turns it, but moves nothing. That is the product of its `translate`, `rotate`, `scale` and `transform`, so `translate(3px) translate(-3px)` moves nothing, and `scale(2) scale(0.5)` does nothing at all. The place of the element, `transform-origin` and the transforms around it do not count.
+4. **Layer:** everything else, such as an own transform that does nothing in an element around it that scales.
+
+An `opacity` below 1 or a `filter` that is not animated, and animations of other properties such as `color`, change nothing about that. For a turn that is no half turn, Still and Layer look the same.
 
 **For the writer.** The command comes inside of the PushTransform and the PushLayer of the element, and around all that it draws. PushPicture is no backdrop root. An element that is not in the table gets no command.
 
