@@ -1,5 +1,5 @@
 // Texts in English, as Chrome writes them with "en-US". Other languages are refused, because we have no words and rules for them.
-// The steps are those of ECMA-402. What it leaves open is recorded in test/observed-numbers.json and test/observed-dates.json.
+// The steps are those of ECMA-402. What it leaves open is recorded in test/observed-numbers.json, observed-dates.json and observed-sorting.json.
 import { refuse } from "./problem.ts";
 
 const ONLY_ENGLISH = "only English texts are supported, as in en-US";
@@ -152,4 +152,48 @@ export function englishDate(date: Date, { weekday, year, month, day, hour, minut
   if (dates === "" || times === "") return dates + times;
   const onlyWeekday = weekday && !month && !day && hour && (minute || hour12);
   return `${dates}${month === "long" ? " at " : onlyWeekday ? " " : ", "}${times}`;
+}
+
+// ---- The order of names, for printable ASCII characters. The levels are those of https://unicode.org/reports/tr10/.
+
+/** The order of the characters as Chrome has it, from test/observed-sorting.json. A small letter and its capital are at the same place. */
+const ORDER = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$0123456789abcdefghijklmnopqrstuvwxyz";
+const ZERO = ORDER.indexOf("0");
+/** Our own limit. We have not tried longer numbers in a browser. */
+const MOST_DIGITS = 100;
+const PLAIN_SORT: Plain = { localeMatcher: ["lookup", "best fit"], usage: ["sort"], collation: ["default"], caseFirst: ["false"], ignorePunctuation: [false] };
+
+export interface SortRules {
+  numeric: boolean;
+  /** Whether a small letter and its capital differ. */
+  cased: boolean;
+}
+/** https://tc39.es/ecma402/#sec-intl.collator */
+export function sortRules(options: unknown, feature: string): SortRules {
+  const given = optionsOf(options, PLAIN_SORT, feature);
+  const sensitivity = given["sensitivity"] === undefined ? "variant" : String(given["sensitivity"]);
+  if (!["base", "accent", "case", "variant"].includes(sensitivity)) throw new RangeError(`Value ${sensitivity} out of range for ${feature} options property sensitivity`);
+  return { numeric: Boolean(given["numeric"]), cased: sensitivity === "case" || sensitivity === "variant" };
+}
+
+/** The places of the characters. A number is the place of 0, how many digits it has without zeros in front, and these digits. */
+function places(text: string, numeric: boolean, feature: string): number[] {
+  if (/[^ -~]/.test(text)) refuse("browserGlobal", `${feature} of a text with other characters than those of ASCII`, "only the order of plain English letters, digits and signs is supported", "Sort by a key of your own, or sort the list before the render.");
+  const found: number[] = [];
+  for (const part of text.toLowerCase().match(numeric ? /\d+|\D/g : /./g) ?? []) {
+    if (part.length > MOST_DIGITS) refuse("browserGlobal", `${feature} of a number with more than ${MOST_DIGITS} digits`, "this is not supported", "Compare it as a bigint.");
+    const digits = numeric && /\d/.test(part) ? part.replace(/^0+/, "") : null;
+    if (digits !== null) found.push(ZERO, digits.length);
+    for (const one of digits ?? part) found.push(ORDER.indexOf(one));
+  }
+  return found;
+}
+export function compareNames(a: string, b: string, { numeric, cased }: SortRules, feature: string): number {
+  const [ours, theirs] = [places(a, numeric, feature), places(b, numeric, feature)];
+  for (let i = 0; i < ours.length && i < theirs.length; i++) if (ours[i] !== theirs[i]) return ours[i]! < theirs[i]! ? -1 : 1;
+  if (ours.length !== theirs.length) return ours.length < theirs.length ? -1 : 1;
+  if (!cased) return 0;
+  // Now both have the same letters. The first one that is small in one text and a capital in the other decides, and the small one is first.
+  const [letters, others] = [a.replace(/[^a-z]/gi, ""), b.replace(/[^a-z]/gi, "")];
+  return letters === others ? 0 : letters > others ? -1 : 1;
 }

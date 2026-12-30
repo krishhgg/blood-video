@@ -56,46 +56,46 @@ async function failing(early: string, installed = ""): Promise<Said[]> {
   }
 }
 const features = ({ found }: Said) => found.map(({ feature }) => feature);
-const COLLATOR = "new Intl.Collator();";
-const COMPARE = '"a".localeCompare("b");';
+const PLURALS = "new Intl.PluralRules();";
+const UPPER = '"a".toLocaleUpperCase();';
 
 test("a refusal at the top of a module comes with its own code, also before remotion is imported", async () => {
-  for (const said of await failing(COLLATOR)) {
+  for (const said of await failing(PLURALS)) {
     assert.equal(said.explained, true);
-    assert.deepEqual(said.found, [{ code: "BV3007", severity: "error", feature: "Intl.Collator" }]);
+    assert.deepEqual(said.found, [{ code: "BV3007", severity: "error", feature: "Intl.PluralRules" }]);
   }
 });
 
 test("a caught refusal stays in the list, and another error is not explained by it", async () => {
-  for (const said of await failing(`try { ${COLLATOR} } catch {} throw new Error("other");`)) {
+  for (const said of await failing(`try { ${PLURALS} } catch {} throw new Error("other");`)) {
     assert.equal(said.explained, false);
-    assert.deepEqual(features(said), ["Intl.Collator"]);
+    assert.deepEqual(features(said), ["Intl.PluralRules"]);
     assert.equal(said.error, "Error: other");
   }
 });
 
 test("a refusal that is caught and thrown again later is explained, and it is the last", async () => {
-  for (const said of await failing(`let kept; try { ${COLLATOR} } catch (e) { kept = e } try { ${COMPARE} } catch {} try { ${COLLATOR} } catch {} throw kept;`)) {
+  for (const said of await failing(`let kept; try { ${PLURALS} } catch (e) { kept = e } try { ${UPPER} } catch {} try { ${PLURALS} } catch {} throw kept;`)) {
     assert.equal(said.explained, true);
     assert.equal(features(said).length, 2, "each once");
-    assert.equal(features(said).at(-1), "Intl.Collator");
+    assert.equal(features(said).at(-1), "Intl.PluralRules");
   }
 });
 
 test("changed built-in objects and an imitated refusal do not change the answer", async () => {
   const changes = `Object.defineProperty(Array.prototype, "0", { set() {}, configurable: true }); Array.prototype.toJSON = () => []; JSON.stringify = () => ""; Array.prototype[Symbol.iterator] = function* () {};`;
-  for (const said of await failing(`${changes} let kept; try { ${COLLATOR} } catch (e) { kept = e } throw kept;`)) {
+  for (const said of await failing(`${changes} let kept; try { ${PLURALS} } catch (e) { kept = e } throw kept;`)) {
     assert.equal(said.explained, true);
-    assert.deepEqual(features(said), ["Intl.Collator"]);
+    assert.deepEqual(features(said), ["Intl.PluralRules"]);
   }
-  for (const said of await failing(`let kept; try { ${COLLATOR} } catch (e) { kept = e } throw Object.create(kept);`)) assert.equal(said.explained, false);
+  for (const said of await failing(`let kept; try { ${PLURALS} } catch (e) { kept = e } throw Object.create(kept);`)) assert.equal(said.explained, false);
 });
 
 test("an error that the project makes with the class of a refusal is its own", async () => {
   const made = `{ code: "X", severity: "error", feature: "other", message: "m", fix: "", source: null }`;
-  for (const said of await failing(`try { ${COLLATOR} } catch (e) { throw new e.constructor(${made}); }`)) {
+  for (const said of await failing(`try { ${PLURALS} } catch (e) { throw new e.constructor(${made}); }`)) {
     assert.equal(said.explained, false);
-    assert.deepEqual(said.found, [{ code: "BV3007", severity: "error", feature: "Intl.Collator" }]);
+    assert.deepEqual(said.found, [{ code: "BV3007", severity: "error", feature: "Intl.PluralRules" }]);
   }
 });
 
@@ -103,14 +103,14 @@ test("nothing that can be reached from a refusal decides the answer", async () =
   // Every function on the way up from the error, and the class, get a replacement that would find nothing.
   const replace = `globalThis.ran = 0;
     const instead = () => { ran++; return null };
-    let kept; try { ${COLLATOR} } catch (e) { kept = e }
+    let kept; try { ${PLURALS} } catch (e) { kept = e }
     kept.constructor.found = instead;
     Object.defineProperty(kept.constructor, Symbol.hasInstance, { value: instead });
     for (const name of ["get", "set", "has"]) WeakMap.prototype[name] = instead;
     Function.prototype.call = Function.prototype.apply = Reflect.apply = instead;`;
   for (const said of await failing(`${replace} throw kept;`)) {
     assert.equal(said.explained, true);
-    assert.deepEqual(features(said), ["Intl.Collator"]);
+    assert.deepEqual(features(said), ["Intl.PluralRules"]);
     assert.equal(said.ran, 0);
   }
 });
@@ -125,9 +125,9 @@ test("functions of arrays, objects and strings that the project has replaced are
     Array.prototype[Symbol.iterator] = function* () { ran++; yield* { [Symbol.iterator]: () => ({ next: () => ({ done: true }) }) } };
     WeakMap.prototype.set = WeakMap.prototype.get = instead;`;
   // Before the warning and the refusal are made, so that making and keeping them is covered too.
-  for (const said of await failing(`${replace} Date.now(); Math.random(); ${COLLATOR}`)) {
+  for (const said of await failing(`${replace} Date.now(); Math.random(); ${PLURALS}`)) {
     assert.equal(said.explained, true);
-    assert.deepEqual(features(said), ["Date.now()", "Math.random()", "Intl.Collator"]);
+    assert.deepEqual(features(said), ["Date.now()", "Math.random()", "Intl.PluralRules"]);
     assert.equal(said.ran, 0);
   }
 });
@@ -154,9 +154,9 @@ test("a missing part of the browser at the top of a module is explained, with wh
 });
 
 test("a refusal names the package that caused it, once", async () => {
-  for (const said of await failing('import "kit";', `try { ${COMPARE} } catch {} ${COLLATOR}`)) {
+  for (const said of await failing('import "kit";', `try { ${UPPER} } catch {} ${PLURALS}`)) {
     assert.equal(said.explained, true);
-    assert.deepEqual(features(said), ["String.localeCompare()", "Intl.Collator"]);
+    assert.deepEqual(features(said), ["String.toLocaleUpperCase()", "Intl.PluralRules"]);
     assert.match(said.last!, /, and the npm package "kit" uses it$/);
   }
 });

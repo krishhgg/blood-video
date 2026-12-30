@@ -122,7 +122,7 @@ test("dates, random values and timers are the same in V8 and in QuickJS, in any 
 // A module that does things while it loads. The project imports it before "remotion", after it, or before React.
 const EARLY = `
   export const seen = { late: "early", ticks: 0, values: [Math.random(), Date.now(), String(new Date()), performance.now(), crypto.randomUUID(), Math.random(), typeof Temporal, typeof setInterval, typeof clearTimeout] };
-  for (const use of [() => new Intl.NumberFormat("en").format(1234.5), () => (1.005).toLocaleString(undefined, { maximumFractionDigits: 2 }), () => new Intl.DateTimeFormat("en").format(0), () => new Date(0).toLocaleString(), () => new Intl.Collator("en"), () => "a".localeCompare("b")]) try { seen.values.push(use()); } catch (error) { seen.values.push(String(error)); }
+  for (const use of [() => new Intl.NumberFormat("en").format(1234.5), () => (1.005).toLocaleString(undefined, { maximumFractionDigits: 2 }), () => new Intl.DateTimeFormat("en").format(0), () => new Date(0).toLocaleString(), () => new Intl.Collator("en").compare("a", "B"), () => "a".localeCompare("b"), () => new Intl.PluralRules("en")]) try { seen.values.push(use()); } catch (error) { seen.values.push(String(error)); }
   setTimeout((text) => (seen.late = text), 20, "late");
   clearTimeout(setTimeout(() => (seen.late = "stopped"), 30));
   const ticking = setInterval(() => { if (++seen.ticks === 3) clearInterval(ticking); }, 5);
