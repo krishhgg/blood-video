@@ -8,6 +8,7 @@
 namespace bvideo.scene
 
 /// An element that a browser draws for itself.
+@derive(Copy)
 priv struct Apart {
     /// Its first drawing command.
     from: u64
