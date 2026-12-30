@@ -9,7 +9,7 @@ pub const USAGE: str = r#"Renders a video project to a WebM file or to PNG files
 <entry>        The project's entry file, or a folder with a bundle.json. Without it, the entry file is looked for
                at the usual places, such as src/index.ts.
 <composition>  Its id. It can be left out if the project has only one.
-<output>       A video such as film.webm, with VP9. Only on Linux. A film with sound stops.
+<output>       A video such as film.webm, with VP9, and Opus for its sound. Only on Linux.
                Or a folder for PNG frames. It has to end with a slash, such as frames/.
                This version cannot write .mp4 files yet.
 
