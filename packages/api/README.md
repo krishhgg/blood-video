@@ -193,6 +193,12 @@ const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["
 - `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the Latin fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
 - The import name does not say how the family is written: `TitanOne` is "Titan One". So `fontFamily` of a family that is not in the lock file is an error as soon as the bundle contains a use of it (BV4010). `require()` and passing on the whole module count as a use.
 
+### Captions
+
+`createTikTokStyleCaptions()` from `@remotion/captions` puts captions together to pages. It follows its [documentation](https://www.remotion.dev/docs/captions/create-tiktok-style-captions), and returns what version 4.0.552 returned for the recorded captions. The other functions of the package are missing.
+
+**In Chinese and Japanese text without spaces, a page that has to end is an error (BV3003).** Remotion finds the words there with `Intl.Segmenter`, which we do not have. The error says between which two captions that is. Set `pageBreakAfter: true` on the last caption of each phrase. There is no error if no page gets too long, if a caption begins with a space, or if the captions around the place are in another script. Before 4.0.552, Remotion never ended a page there.
+
 ### Fonts in components
 
 Load fonts at the top of a module, as Remotion's documentation shows. A component may load one too, but that has a price:
