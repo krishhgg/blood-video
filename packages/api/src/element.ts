@@ -5,7 +5,7 @@ import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
-import { type HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
 import { STYLE_NAMES } from "./style-names.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
@@ -139,6 +139,17 @@ function styleOf(node: HostElement, reportElement: Report): object {
     if (less === null) report(part, `this is one part of a short form that is set too, such as margin-top of margin, and what is left of that has no text here`, "Set the other parts one by one, and not the short form.");
     else node.write(less);
   };
+  /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext. Nothing of what was there stays. */
+  const writeAll = (text: string) => {
+    if (/[\\{}]|\/\*/.test(text)) report("cssText", "comments, escapes and blocks in it are not supported here", "Set the parts of .style one by one.");
+    node.write({ ...node.writable, written: null, style: { names: [], values: [] } });
+    // Not at a semicolon in brackets or quotes.
+    for (const one of text.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;])+/g) ?? []) {
+      const [, name, value] = /^\s*([\w-]+)\s*:([^]*)$/.exec(one) ?? [];
+      if (name === undefined || (!name.startsWith("--") && !isStyle(name.toLowerCase()))) continue; // A browser leaves it out.
+      if (value!.trim() !== "") write(spelled(name), value, "cssText");
+    }
+  };
   const write = (name: string, value: unknown, part: string) => {
     const text = value === null ? "" : String(value).trim();
     if (text === "") return takeAway(name, part);
@@ -188,6 +199,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
     parts,
     (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
     (part, value) => {
+      if (part === "cssText") return writeAll(value === null ? "" : String(value));
       if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
       if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
     },
@@ -295,3 +307,22 @@ class Behind extends Given {
 export const elementOfNode = (node: HostElement): object => (node.instance ??= new Behind(build(node), node));
 /** The node of an element that a project hands in, for example to an observer. Null for anything else. */
 export const elementOf = (value: unknown): HostElement | null => (Object(value) === value ? Behind.nodeOf(value as object) : null);
+
+// ---- Elements that the project makes itself. They are in no page, and nothing here puts them there, so nobody sees them.
+
+const [XHTML, SVG] = ["http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg"];
+const MADE_FIX = "Return the elements from the component instead.";
+/** https://dom.spec.whatwg.org/#dom-document-createelement */
+export function createElement(given: unknown, options?: unknown): object {
+  const name = String(given);
+  if (options !== undefined || !/^[a-z][a-z\d-]*$/i.test(name)) refuse("browserGlobal", `document.createElement(${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+  return elementOfNode(new HostElement(name.toLowerCase(), {}));
+}
+/** https://dom.spec.whatwg.org/#dom-document-createelementns */
+export function createElementNS(space: unknown, given: unknown, options?: unknown): object {
+  const name = String(given);
+  if (options !== undefined || (space !== XHTML && space !== SVG) || !(space === SVG ? /^[a-z][a-z\d-]*$/i : /^[a-z][a-z\d-]*$/).test(name)) {
+    refuse("browserGlobal", `document.createElementNS(${JSON.stringify(space === null ? null : String(space))}, ${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+  }
+  return elementOfNode(new HostElement(name, {}, space === SVG));
+}
