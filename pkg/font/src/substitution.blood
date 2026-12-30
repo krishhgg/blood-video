@@ -1,7 +1,7 @@
 namespace font
 
 // Browsers replace some glyphs by default. Of these rules, ligatures are applied, and in the feature `ccmp`
-// also those that put one glyph in the place of another, alone or in context. All others are tested, so that
+// also those that put one glyph or several in the place of another, alone or in context. All others are tested, so that
 // text they would change is reported and never drawn with the wrong glyphs.
 
 /// The feature that takes letters and marks apart and puts them together.
@@ -27,18 +27,24 @@ priv enum Outcome {
     Becomes { glyph: u64 }
     /// The rule puts one glyph in the place of `parts` glyphs.
     Joins { parts: u64, glyph: u64 }
+    /// The rule puts several glyphs in the place of this one: `count` ids, which start at `at` in the table.
+    Splits { at: u64, count: u64 }
     /// The rule matches `count` glyphs and applies another lookup at one of them.
     Calls { count: u64, index: u64, lookup: u64, back: u64, ahead: u64 }
 }
 
 /// Glyphs of the line that become one: `parts` of them, starting at index `from`. One part is a glyph that
-/// becomes another one.
+/// becomes another one. Without parts it is one more glyph after those of the join before it.
 @derive(Copy)
 priv struct Join {
     from: u64
     parts: u64
     glyph: u64
+    is_mark: bool
 }
+
+/// Most glyphs that rules may make of one character. Real fonts need up to 4.
+priv const MAX_SPLIT: u64 = 8
 
 /// Applies the ligatures and the `ccmp` rules of the font to the line, in the order of its lookups. Returns the first rule
 /// that would change glyphs in another way, or that only another language has.
@@ -62,6 +68,9 @@ priv fn substitute(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], chars:
         if joins.is_empty() { continue }
         spend(mut work, 16 * line.ids.len(), t, l.at)?
         put_ligatures(mut line, joins)
+        for i in MAX_SPLIT..line.places.len() {
+            if line.places[i] == line.places[i - MAX_SPLIT] { return .Some((Hit { glyph: line.places[i], feature: r.feature }, .Substitution)) }
+        }
         starters = starters_of(mut line)
     }
     .None
@@ -72,16 +81,19 @@ priv fn substitute(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], chars:
 /// apply.
 priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, is_ccmp: bool, chars: [Char], any_reach: bool, seen: Runs, line: Runs, starters: Starters, mut joins: Vec<Join>, mut work: u64) -> Option<u64> fails { Malformed } {
     for (start, end) in seen.spans {
-        // The glyphs before `done` are those behind this place, as the lookup left them. From `i` on they are
-        // as they were.
+        // From `i` on the glyphs are as they were.
         let row = seen.ids[start..end].to_vec()
-        // Where those behind were in `seen`.
-        let origins = Vec.filled(row.len(), 0u64)
+        // Those behind this place are as the lookup left them. `origins` says where they were in `seen`.
+        let behind = Vec.with_capacity<u64>(row.len())
+        let origins = Vec.with_capacity<u64>(row.len())
         spend(mut work, 1 + row.len(), t, l.at)?
-        let (done, i) = (0u64, 0u64)
+        let i = 0u64
         while i < row.len() {
             // How many glyphs the rule used, and how many of them are gone.
             let (step, gone) = (1u64, 0u64)
+            // The glyph that a rule replaced, and the new ones that the lookup sees.
+            let changed = NO_PLACE
+            let new: Vec<u64> = []
             let place = seen.places[start + i]
             let next = starters.heads[seen.slots[start + i]]
             while next != NONE {
@@ -89,10 +101,10 @@ priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, is_ccmp: boo
                 next = starter.next
                 let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 7)?
                 spend(mut work, 4, t, sub.at)?
-                let outcome = try_rule(d, t, sub, row[..done], row[i..], mut work)?
+                let outcome = try_rule(d, t, sub, behind, row[i..], mut work)?
                 if outcome == .Differs { continue }
                 let (index, is_called) = (0u64, false)
-                if is_ccmp && !any_reach && spans_letters(seen, chars, outcome, origins[..done], start + i) { return .Some(place) }
+                if is_ccmp && !any_reach && spans_letters(seen, chars, outcome, origins, start + i) { return .Some(place) }
                 if outcome is .Calls { count, index: at, lookup, .. } {
                     if !is_ccmp || at >= count { return .Some(place) }
                     step = count
@@ -105,20 +117,35 @@ priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, is_ccmp: boo
                     .Keeps { count, .. } => { if !is_called { step = count } },
                     .Replaces | .Calls { .. } => { return .Some(place) },
                     .Becomes { glyph } => {
-                        let from = first_not_below(line.places, seen.places[start + i + index])
+                        let from = seen.rows[start + i + index]
                         // Not measured: a glyph that becomes a mark or stops being one, and marks and ligatures in a font that does
                         // not say which glyphs they are.
                         let is_mark = glyph_kind(d, gdef, glyph, mut work)? == 3
                         if !is_ccmp || is_mark != line.marks[from] || (line.joined[from] && !has_kinds(d, gdef)?) { return .Some(place) }
-                        if !sees(d, gdef, l, glyph, is_mark, false, mut work)? { return .Some(place) }
                         spend(mut work, 32, t, sub.at)?
-                        joins.push(Join { from, parts: 1, glyph })
-                        row[i + index] = glyph
+                        joins.push(Join { from, parts: 1, glyph, is_mark })
+                        changed = i + index
+                        if sees(d, gdef, l, glyph, is_mark, false, mut work)? { new.push(glyph) }
+                    },
+                    .Splits { at, count } => {
+                        let from = seen.rows[start + i + index]
+                        // Not measured: a mark that becomes more than marks, a letter that does not start with one, and a font that
+                        // does not say which glyphs are marks.
+                        if !is_ccmp || count > MAX_SPLIT || !has_kinds(d, gdef)? { return .Some(place) }
+                        spend(mut work, 32 * count, t, at)?
+                        for k in 0..count {
+                            let glyph = u16_at(d, t, at + 2 * k)?
+                            let is_mark = glyph_kind(d, gdef, glyph, mut work)? == 3
+                            if (line.marks[from] && !is_mark) || (k == 0 && is_mark != line.marks[from]) { return .Some(place) }
+                            joins.push(Join { from, parts: if k == 0 { 1 } else { 0 }, glyph, is_mark })
+                            if sees(d, gdef, l, glyph, is_mark, false, mut work)? { new.push(glyph) }
+                        }
+                        changed = i + index
                     },
                     .Joins { parts, glyph } => {
                         spend(mut work, 32 + parts, t, sub.at)?
-                        let from = first_not_below(line.places, place)
-                        let last = first_not_below(line.places, seen.places[start + i + index + parts - 1])
+                        let from = seen.rows[start + i]
+                        let last = seen.rows[start + i + index + parts - 1]
                         // Glyphs that the lookup passes over would end up after the ligature. And after one that takes more glyphs
                         // than the rule in context matches, Chromium goes on with the new glyph, not behind it.
                         if index != 0 || (is_called && parts > step) || last - from != parts - 1 { return .Some(place) }
@@ -129,8 +156,11 @@ priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, is_ccmp: boo
                         } else if is_mark {
                             return .Some(place)
                         }
+                        // Not measured: a ligature that takes only a part of a letter, with a part of the one before it.
+                        let is_cut = last + 1 < line.places.len() && line.places[last + 1] == line.places[last]
+                        if is_cut && line.places[from] != line.places[last] { return .Some(place) }
                         if is_called && !sees(d, gdef, l, glyph, is_mark, true, mut work)? { return .Some(place) }
-                        joins.push(Join { from, parts, glyph })
+                        joins.push(Join { from, parts, glyph, is_mark })
                         gone = parts - 1
                         row[i + gone] = glyph
                         if !is_called { step = parts }
@@ -139,9 +169,15 @@ priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, is_ccmp: boo
                 break
             }
             for k in i + gone..std.num.min(i + step, row.len()) {
-                row[done] = row[k]
-                origins[done] = start + k
-                done += 1
+                if k != changed {
+                    behind.push(row[k])
+                    origins.push(start + k)
+                    continue
+                }
+                for glyph in new {
+                    behind.push(glyph)
+                    origins.push(start + k)
+                }
             }
             i += step
         }
@@ -161,14 +197,14 @@ priv fn spans_letters(seen: Runs, chars: [Char], outcome: Outcome, behind: [u64]
 }
 
 /// What the lookup that a rule in context calls does to the first of `ahead`. It only knows ligatures and rules
-/// for one glyph, with the flags of the lookup `l` that calls it.
+/// for one glyph or that take one apart, with the flags of the lookup `l` that calls it.
 priv fn called(d: [u8], t: Table, l: Lookup, index: u64, ahead: [u64], mut work: u64) -> Outcome fails { Malformed } {
     let inner = read_lookup(d, t, index, mut work)?
     if inner.flags != l.flags || inner.set != l.set { return .Replaces }
     for i in 0..inner.count {
         spend(mut work, 4, t, inner.at)?
         let sub = read_subtable(d, t, inner, i, 7)?
-        if sub.kind != 1 && sub.kind != 4 { return .Replaces }
+        if sub.kind != 1 && sub.kind != 2 && sub.kind != 4 { return .Replaces }
         let outcome = try_rule(d, t, sub, [], ahead, mut work)?
         if outcome != .Differs { return outcome }
     }
@@ -189,9 +225,19 @@ priv fn put_ligatures(mut line: Runs, joins: [Join]) {
             if next < joins.len() && joins[next].from == i {
                 line.ids.push(joins[next].glyph)
                 line.joined.push(joins[next].parts > 1)
-                line.marks.push(old.marks[i])
+                line.marks.push(joins[next].is_mark)
+                let from = i
                 i += joins[next].parts
                 next += 1
+                while next < joins.len() && joins[next].from == from {
+                    line.ids.push(joins[next].glyph)
+                    line.places.push(old.places[from])
+                    line.rows.push(line.rows.len())
+                    line.joined.push(false)
+                    line.marks.push(joins[next].is_mark)
+                    if joins[next].is_mark { line.has_marks = true }
+                    next += 1
+                }
             } else {
                 line.ids.push(old.ids[i])
                 line.joined.push(old.joined[i])
@@ -233,7 +279,18 @@ priv fn try_rule(d: [u8], t: Table, sub: Subtable, behind: [u64], ahead: [u64], 
             }
             .Differs
         }
-        2 | 3 | 8 => {
+        2 => {
+            if format != 1 { fail malformed(t, at, .BadValue) }
+            if index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
+            let list = part_at(d, t, at, at + 6 + index * 2)?
+            let count = u16_at(d, t, list)?
+            // A rule without glyphs would take the letter out of the text.
+            if count == 0 { return .Replaces }
+            if count > 1 { return .Splits { at: list + 2, count } }
+            let new = u16_at(d, t, list + 2)?
+            if new != ahead[0] { .Becomes { glyph: new } } else { .Keeps { count: 1 } }
+        }
+        3 | 8 => {
             if format != 1 { fail malformed(t, at, .BadValue) }
             .Replaces
         }

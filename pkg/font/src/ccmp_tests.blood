@@ -55,6 +55,146 @@ test "letters and marks are put together as in Chromium" {
     }
 }
 
+test "letters are taken apart as in Chromium" {
+    provide { std.sys.Host } {
+        let counts: Map<str, (u64, u64)> = Map.new()
+        let off: Vec<str> = []
+        let name = ""
+        let f = parse(sample())?
+        for row in std.sys.Fs.read_text("pkg/font/testdata/compose_split.tsv")?.lines() {
+            let p = row.split("\t")
+            if p[3] == "font-variant-ligatures:no-common-ligatures" || p[3] == "font-variant-ligatures:no-contextual" { continue }
+            if p[0] != name {
+                name = p[0].clone()
+                f = parse(testdata("compose_$name.ttf")?)?
+            }
+            // Layout moves letters in these, but keeps the glyphs of one character together.
+            let is_moved = p[3].contains("letter-spacing") || p[3].starts_with("width") || p[4].contains("/")
+            let options = ShapeOptions {
+                kerning: p[3] != "font-kerning:none"
+                ligatures: !p[3].contains("letter-spacing") && p[3] != "font-variant-ligatures:none"
+                weight: f.weight_at(std.num.parse_u64(p[2])?.to_u32(), 1, 1000)?
+                any_reach: !p[3].starts_with("width")
+            }
+            let (same, refused) = counts.get(name) ?? (0u64, 0u64)
+            let run = try { f.shape(text_of(p[4].replace(" / ", " "))?, page_size(std.num.parse_f64(p[1])?), options)? } catch {
+                Unsupported { .. } => {
+                    counts.insert(name.clone(), (same, refused + 1))
+                    continue
+                },
+                _ => ?
+            }
+            let is_good = if is_moved { is_together(run, p[6])? } else { is_placed(run, p[5], p[6])? }
+            if is_good { counts.insert(name.clone(), (same + 1, refused)) } else { off.push("$row | ${run.width * 64 / ONE} ${[(g.id, g.at, to_px(g.x), to_px(g.y)) for g in run.glyphs]}") }
+        }
+        assert std.text.join(off, "\n") == ""
+        let shown = ""
+        for (k, v) in counts.entries() { shown.push(" $k:${v.0}+${v.1}") }
+        // Marks after two letters that were joined, rules without a glyph, and rules that look from one letter to the
+        // next where a line can end.
+        assert shown == " split_plain:323+0 split_again:229+0 split_before:229+0 split_join_low:295+1 split_join_high:229+0 split_rule_low:290+4 split_rule_high:230+0 split_called:240+54 split_undo:295+22 split_dotted:229+0 split_gone:229+6 split_weight:580+0 split_hidden_some:305+0 split_hidden_letters:304+0"
+    }
+}
+
+/// Whether the glyphs are the recorded ones, apart from spaces, which lines can lose, and those of one character
+/// are in the same places from its first glyph on.
+priv fn is_together(run: Run, places: str) -> bool fails { std.Malformed } {
+    let glyphs = [g for g in run.glyphs if g.id != 1]
+    let wanted = [w.clone() for w in places.split(" ") if !w.starts_with("1,")]
+    if glyphs.len() != wanted.len() { return false }
+    let first = 0u64
+    for i in 0..glyphs.len() {
+        if glyphs[i].at != glyphs[first].at { first = i }
+        let (w, from) = (wanted[i].split(","), wanted[first].split(","))
+        if "${glyphs[i].id}" != w[0] { return false }
+        for (ours, k) in [(glyphs[i].x - glyphs[first].x, 1u64), (glyphs[i].y - glyphs[first].y, 2)] {
+            let theirs = std.num.parse_f64(w[k])? - std.num.parse_f64(from[k])?
+            // Both places are rounded to 1/1000 px.
+            if (to_px(ours) * 1000.0 - theirs).abs() > 1.6 { return false }
+        }
+    }
+    true
+}
+
+/// The sample font with some rules in `tag`. In "1 2 4|2 4 4" the first turns glyph 1 into 2 and 4. Glyph 3 is a mark.
+priv fn splitting(tag: str, text: str) -> Vec<Part> fails { std.Malformed, std.Overflow } {
+    let lookups: Vec<TestLookup> = []
+    let all: Vec<i64> = []
+    for list in text.split("|") {
+        let ids = [std.num.parse_u64(v)?.to_i64() for v in list.split(" ")]
+        let body: Vec<i64> = [1, 8, 1, 14, 1, 1, ids[0], ids.len().to_i64() - 1]
+        for g in ids[1..] { body.push(g) }
+        all.push(lookups.len().to_i64())
+        lookups.push(TestLookup { kind: 2, flags: 0, body: words(body) })
+    }
+    let gsub = rules([TestFeature { tag: tag.clone(), lookups: move all }], lookups, NO_FEATURE)
+    replace(replace(sample_parts(), "GSUB", move gsub), "GDEF", words([1, 0, 12, 0, 0, 0, 1, 1, 4, 1, 1, 3, 1]))
+}
+
+test "one character becomes at most eight glyphs" {
+    for (list, text, expected) in [
+        ("1 2 4", "A", "850"), ("1 2 2 2 2 2 2 2 2", "A", "3200"), ("1 2 2 2 2 2 2 2 2 2", "A", "refused")
+        // It is the limit of one character, not of the text.
+        ("1 2 2 2 2 2 2 2 2", "AAA", "9600")
+        // Two rules, one after the other.
+        ("1 2 2 2 2|2 4 4", "A", "3600"), ("1 2 2 2|2 4 4 4", "A", "refused"), ("1 2 2 2|2 4 4 4", "BB", "2700")
+        // No glyph at all, and a mark first.
+        ("1", "A", "refused"), ("1", "B", "400"), ("1 3 2", "A", "refused")
+    ] {
+        let ours = width_of(assemble(splitting("ccmp", list)?), text, ShapeOptions {})
+        assert "$list $text $ours" == "$list $text ${if expected == "refused" { "Feature.Substitution 0 ccmp" } else { expected }}"
+    }
+    assert width_of(assemble(splitting("liga", "1 2 4")?), "A", ShapeOptions {}) == "Feature.Substitution 0 liga"
+    // Only GDEF says whether the new glyphs are marks.
+    let unnamed = [Part { tag: p.tag.clone(), body: p.body.clone() } for p in splitting("ccmp", "1 2 4")? if p.tag != "GDEF"]
+    assert width_of(assemble(unnamed), "A", ShapeOptions {}) == "Feature.Substitution 0 ccmp"
+}
+
+test "new marks beside the old kern table are refused" {
+    for (list, expected) in [("1 1 3", "Feature.Substitution 0 ccmp"), ("1 4 1", "1370")] {
+        let parts = replace(replace(splitting("ccmp", list)?, "GPOS", shared("dist", "mark", 2, pair_list())), "kern", old_kern())
+        assert "$list ${width_of(assemble(parts), "AB", ShapeOptions {})}" == "$list $expected"
+    }
+}
+
+// The rules for Latin come first here. They put the mark on the second "a", which the split Cyrillic letter then moves.
+test "a mark stays on its letter if another script gets more glyphs" {
+    provide { std.sys.Host } {
+        let places: Vec<str> = []
+        for made in [[3i64].to_vec(), [3i64, 4].to_vec()] {
+            let split: Vec<i64> = [1, 8, 1, 14, 1, 1, 3, made.len().to_i64()]
+            for g in made { split.push(g) }
+            let anchors = words([1, 12, 18, 1, 24, 36, 1, 1, 28, 1, 1, 2, 1, 0, 6, 1, 10, 20, 1, 4, 1, 110, 220])
+            let gsub = rules([TestFeature { tag: "ccmp", lookups: [0] }], [TestLookup { kind: 2, flags: 0, body: words(split) }], NO_FEATURE)
+            let gpos = rules([TestFeature { tag: "mark", lookups: [0] }], [TestLookup { kind: 4, flags: 0, body: move anchors }], NO_FEATURE)
+            for k in 0..4u64 {
+                gsub[12 + k] = b"DFLT"[k]
+                gpos[12 + k] = b"DFLT"[k]
+            }
+            let data = testdata("compose_split_plain.ttf")?
+            put_table(mut data, "GSUB", gsub)
+            put_table(mut data, "GPOS", gpos)
+            // Glyph 2 for "a", 28 for the accent and 3 for the Cyrillic letter.
+            put_table(mut data, "cmap", words([0, 1, 3, 10, 0, 12, 12, 0, 0, 52, 0, 0, 0, 3, 0, 0x61, 0, 0x61, 0, 2, 0, 0x301, 0, 0x301, 0, 28, 0, 0x430, 0, 0x430, 0, 3]))
+            let glyphs = parse(move data)?.shape("a\u{430}a\u{301}", EM, ShapeOptions {})?.glyphs
+            let (base, mark) = (glyphs[glyphs.len() - 2], glyphs[glyphs.len() - 1])
+            places.push("${[(g.id, g.at) for g in glyphs]} ${to_px(mark.x - base.x)} ${to_px(mark.y)}")
+        }
+        // The anchors are 100 and 200 units of 1/4 px apart.
+        assert std.text.join(places, " | ") == "[(2, 0), (3, 1), (2, 3), (28, 3)] 25.0 -50.0 | [(2, 0), (3, 1), (4, 1), (2, 3), (28, 3)] 25.0 -50.0"
+    }
+}
+
+test "a ligature with a part of the next letter is refused" {
+    let split = TestLookup { kind: 2, flags: 0, body: words([1, 8, 1, 14, 1, 1, 1, 2, 2, 4]) }
+    let joined = TestLookup { kind: 4, flags: 0, body: words([1, 8, 1, 14, 1, 1, 2, 1, 4, 4, 2, 2]) }
+    let gsub = rules([TestFeature { tag: "ccmp", lookups: [0, 1] }], [split, joined], NO_FEATURE)
+    let f = assemble(replace(splitting("ccmp", "1 2")?, "GSUB", move gsub))
+    assert width_of(f, "A", ShapeOptions {}) == "850"
+    assert width_of(f, "BB", ShapeOptions {}) == "450"
+    assert width_of(f, "BA", ShapeOptions {}) == "Feature.Substitution 0 ccmp"
+}
+
 test "damaged rules do what they do in Chromium, or fail" {
     provide { std.sys.Host } {
         let texts: Map<str, str> = Map.new()
@@ -87,7 +227,7 @@ test "damaged rules do what they do in Chromium, or fail" {
             if ours == shown { same += 1 } else { off.push("$row | $ours") }
         }
         assert std.text.join(off, "\n") == ""
-        assert "$same the same, $refused refused" == "541 the same, 1129 refused"
+        assert "$same the same, $refused refused" == "774 the same, 1669 refused"
     }
 }
 

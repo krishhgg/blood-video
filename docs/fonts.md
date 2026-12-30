@@ -75,7 +75,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
 - Ligatures, such as fi in PT Serif: every GSUB rule that puts one glyph in the place of several (lookup type 4, also through extension lookups), in any feature that browsers apply by default, and for the language of the text. `ligatures: false` turns off liga, clig and calt.
-- The usual rules of `ccmp`, with which many fonts take the dot off the "i" below an accent, or choose flatter accents for capitals. See "Rules of ccmp" below.
+- The usual rules of `ccmp`, with which many fonts take the dot off the "i" below an accent, choose flatter accents for capitals, or take "é" apart into "e" and accent. See "Rules of ccmp" below.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
 - Combining marks, placed by the font's GPOS rules on letters, ligatures and other marks. See "Letters with marks" below.
 
@@ -88,7 +88,7 @@ In text:
 - Other scripts, right-to-left text, emoji, control characters and invisible formatting characters.
 - Characters the font lacks. A browser would try the next font.
 - Combining marks in a font without a GPOS table, and a mark in or right after a new ligature of several letters.
-- Any other glyph substitution that browsers apply by default, such as contextual alternates (calt), most local forms (locl), and rules of `ccmp` that take one glyph apart into several. The check follows the font's own rules, so "Ţara" in PT Serif is reported in Romanian and fine in English.
+- Any other glyph substitution that browsers apply by default, such as contextual alternates (calt), most local forms (locl), and the unusual rules of `ccmp` listed below. The check follows the font's own rules, so "Ţara" in PT Serif is reported in Romanian and fine in English.
 - A ligature of letters that its font calls a mark, and one around glyphs that its rule passes over.
 - Digits next to U+2044, if the font can set fractions.
 - Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning and the placement of marks are applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
@@ -142,16 +142,19 @@ In a font without any GPOS table Chromium computes places for marks from their o
 
 A PDF does not show how the places are rounded. So `testdata/capture_anchors.mjs` measures the picture of a mark on a canvas, in two fonts with 10,000 units per em, at 39 sizes up to 1,000 px, and in the font with an axis at six weights. In 5,712 of 6,552 rows the mark is less than 256 px away from the start of the text, the end of its letter and the baseline. There it is where `shape` puts it, to 1/65536 px. In the other 840 it is within 1/8192 px. Chromium's own numbers are less exact there, because 32 bits do not hold 1/65536 px from 256 px on.
 
-300 families from Google Fonts were compared in the same way, with 723 texts in each full file and 173 texts at three weights in 119 variable files for Latin. 171,266 texts are the same, and we found none that differs. In a few, the PDF could not be read. 103,819 were refused: 99,676 because the font lacks a character, 1,470 because of the font's `ccmp` rules, and the rest because of other rules.
+300 families from Google Fonts were compared in the same way, with 723 texts in each full file and 173 texts at three weights in 119 variable files for Latin. 172,706 texts are the same, and we found none that differs. In a few, the PDF could not be read. 102,379 were refused: 99,676 because the font lacks a character, none because of the font's `ccmp` rules, and the rest because of other rules.
 
 ### Rules of ccmp
 
-With the feature `ccmp` a font takes letters and marks apart and puts them together. `shape` applies rules that put one glyph in the place of another (lookup type 1), that join glyphs (type 4), and rules in context (types 5 and 6, all formats) that call one of these two. So the number of glyphs never grows. Everything else stays refused:
+With the feature `ccmp` a font takes letters and marks apart and puts them together. `shape` applies rules that put one glyph in the place of another (lookup type 1), that take one apart into several (type 2), that join glyphs (type 4), and rules in context (types 5 and 6, all formats) that call one of these three. Everything else stays refused:
 
-- rules that take a glyph apart (type 2), and rules in context that call several lookups, or one with other flags
+- rules in context that call several lookups, or one with other flags
+- more than 8 glyphs for one character, through all rules together, and a rule that leaves none. Fonts with rules of type 2 make 2 to 4 glyphs of one, apart from one rule with 29.
+- a glyph that is taken apart in a font whose `GDEF` does not say which glyphs are marks, or into marks that would meet the old kern table
+- a ligature with only a part of the glyphs that a rule made of the next letter
 - a rule in context that looks from one letter to another, because layout cannot tell yet whether a line may end between the two. In 596 different `GSUB` tables with `ccmp` no such rule can match at a space, 91 can look at another letter, and none of the texts above meets one.
 - a called ligature that takes more glyphs than its rule matches, or that does not start at the first of them
-- a glyph that becomes a mark or stops being one, and a letter and its marks that become a mark
+- a glyph that becomes a mark or stops being one, a letter that becomes a row of glyphs with a mark first, and a letter and its marks that become a mark
 - the same types in other features, such as calt. Only their ligatures apply.
 
 The specification leaves some points open. This is what Chromium does:
@@ -161,13 +164,22 @@ The specification leaves some points open. This is what Chromium does:
 - After a rule that matches, the lookup goes on behind all glyphs of its middle part, even if the rule calls nothing. Other rules for the same place are not tried.
 - `font-variant-ligatures: none` and letter spacing leave `ccmp` on.
 - Joined with its marks, a letter is one letter. Further marks go on it, and if `GDEF` calls it a ligature, on its last part. Marks that become one mark are placed like any other mark.
+- The glyphs that a rule makes of one follow each other in its place. The lookup does not try them again, but later ones do. Rules in context see them behind, except those that their lookup passes over.
+- They are placed like any others. Marks sit on the last one that is not a mark, and kerning also applies between them.
+- They belong to one character. A line never ends between them, letter spacing goes once after the last one, and all have the colour of its element. `shape` gives them the same `at`.
 - If a rule gives glyph 0, Chromium takes the character from another font. `shape` reports a missing glyph.
 
-`testdata/compose_font.py` builds 41 fonts for this and `testdata/capture_compose.mjs` records them in Chromium 161.0.8219.4 on Linux x86-64, 31,608 rows with different sizes, weights and settings, and with elements that begin inside of the text. `ccmp_tests.blood` checked the 30,508 that `shape` has options for: 29,202 are the same, 1,306 are refused and none is wrong.
+`testdata/compose_font.py` builds 55 fonts for this and `testdata/capture_compose.mjs` records them in Chromium 161.0.8219.4 on Linux x86-64, 31,608 rows with different sizes, weights and settings, and with elements that begin inside of the text. `ccmp_tests.blood` checked the 30,508 that `shape` has options for: 29,202 are the same, 1,306 are refused and none is wrong. Another 29,487 rows are for the rules that take a glyph apart, some with lines, colours and letter spacing. Of the 27,507 that `shape` has options for, 27,066 are the same, 441 are refused and none is wrong.
 
-It also checked 8,308 damaged copies of nine of the fonts, with one byte of `GSUB` changed. 2,672 give the glyphs of Chromium, 5,636 fail and none gives other glyphs. Chromium ignores all of `GSUB` if any part of it is damaged. `parse` goes through the whole table once and fails with `Malformed` then. It does not refuse any of 1,206 real files that load without this check. The check has a limit of 4,000,000 steps, and none of these files needs more than 50,000.
+It also checked 12,152 damaged copies of twelve of the fonts, with one byte of `GSUB` changed. 3,780 give the glyphs of Chromium, 8,372 fail and none gives other glyphs. Chromium ignores all of `GSUB` if any part of it is damaged. `parse` goes through the whole table once and fails with `Malformed` then. It does not refuse any of 1,206 real files that load without this check. The check has a limit of 4,000,000 steps, and none of these files needs more than 50,000.
 
-The repository has a part of these rows, chosen by a rule in `capture_compose.mjs`: the first one of each font, size, weight and style, and every 7th, or every 5th of the damaged copies. The tests check these on each run: 4,471 of the 4,651 rows, of which 4,251 are the same and 220 are refused, and 1,670 damaged copies, of which 541 are the same and 1,129 fail.
+The repository has a part of these rows, chosen by a rule in `capture_compose.mjs`: the first one of each font, size, weight and style, and every 7th, or every 5th of the damaged copies. The tests check these on each run:
+
+| Rows | All: compared | Same | Refused | In the repository: compared | Same | Refused |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `compose.tsv` | 30,508 | 29,202 | 1,306 | 4,471 | 4,251 | 220 |
+| `compose_split.tsv` | 27,507 | 27,066 | 441 | 4,094 | 4,007 | 87 |
+| `compose_damage.tsv` | 12,152 | 3,780 | 8,372 | 2,443 | 774 | 1,669 |
 
 ### Drawing marks
 

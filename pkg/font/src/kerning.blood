@@ -69,7 +69,7 @@ priv fn kern(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, drift: Drift, li
                     match other_rule(d, t, sub, ids, i - start, mut work)? {
                         .Differs => continue,
                         .Keeps { .. } => break,
-                        .Replaces | .Becomes { .. } | .Joins { .. } | .Calls { .. } => { return .Some(line.places[i]) },
+                        .Replaces | .Becomes { .. } | .Joins { .. } | .Splits { .. } | .Calls { .. } => { return .Some(line.places[i]) },
                     }
                 }
                 if i + 1 == end { break }
