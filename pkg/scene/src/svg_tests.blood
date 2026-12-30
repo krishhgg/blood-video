@@ -144,6 +144,17 @@ test "a page with an <svg> is painted with the warnings about clips" {
     assert painted_reports([], nested(scales, "$sure${svg("1px")}$sure"))? == ["BV5013 <svg>"]
 }
 
+test "a viewBox that makes a drawing endlessly large is refused" {
+    let rect = "<rect width=\"9\" height=\"9\"></rect>"
+    // A page can compute such a size: `${1 - progress} ${1 - progress}` at the end of a zoom.
+    for view in ["0 0 1e-40 1e-40", "0 0 0.000001 0.000001", "10000000 0 0.1 0.1"] {
+        let (words, reports) = drawn(rect, "viewBox=\"$view\"")?
+        assert "$view ${std.text.join(reports, ", ")}" == "$view BV5010 viewBox" && !words.starts_with("not")
+    }
+    // If only one side is tiny, the other one sets the scale.
+    for view in ["0 0 0.0001 0.0001", "0 0 1e-9 10", "0 0 1e-9 0", "-10000 0 10 10"] { assert "$view ${std.text.join(drawn(rect, "viewBox=\"$view\"")?.1, ", ")}" != "$view BV5010 viewBox" }
+}
+
 test "dashes that end along a curve give one warning" {
     let circle: fn(str) -> str = { style => "<circle cx=\"20\" cy=\"20\" r=\"10\" stroke=\"#000\" stroke-width=\"3\" fill=\"none\" $style></circle>" }
     // The circle is 62.83 long.
