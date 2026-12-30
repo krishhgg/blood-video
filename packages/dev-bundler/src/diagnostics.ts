@@ -1,6 +1,6 @@
 // Diagnostics, version 0: docs/contracts/diagnostics.md. It also lists the codes below.
 import { builtinModules } from "node:module";
-import type { Message } from "esbuild";
+import type { Location, Message } from "esbuild";
 import { ONLY_THESE } from "./react-dom.ts";
 
 export interface SourcePosition {
@@ -69,15 +69,48 @@ const isExplanation = (detail: unknown): detail is Explanation => typeof detail 
 
 const builtins = new Set(builtinModules);
 
+/** The names of settings that esbuild reads, of tsconfig.json and then of package.json. Any other key could be a secret too. */
+const SETTINGS = new Set([
+  ...["extends", "compilerOptions", "target", "jsx", "jsxFactory", "jsxFragmentFactory", "jsxImportSource", "baseUrl", "paths", "strict", "alwaysStrict"],
+  ...["experimentalDecorators", "useDefineForClassFields", "importsNotUsedAsValues", "preserveValueImports", "verbatimModuleSyntax"],
+  ...["name", "type", "main", "module", "browser", "exports", "imports", "sideEffects"],
+]);
+
+/**
+ * esbuild quotes what is wrong in a package.json or tsconfig.json. That can be an address with a password, and a message ends up
+ * in logs. The position says where to look.
+ */
+function explainSettings({ file, lineText, column }: Location, id: string): Explanation {
+  const key = /"(\w+)"\s*:\s*$/.exec(Buffer.from(lineText).subarray(0, column).toString())?.[1] ?? "";
+  const feature = SETTINGS.has(key) ? key : file.slice(file.lastIndexOf("/") + 1);
+  if (id === "" || id === "js-comment-in-json") return { code: "invalidCode", feature, message: "this file is not valid JSON", fix: "Correct it at this position." };
+  const message = id === "duplicate-object-key" ? "the same key is there twice" : "this setting cannot be used as it is written";
+  return { code: "suspiciousCode", feature, message, fix: "Look at this position in the file." };
+}
+
+export const customJsx = (feature: string): Explanation => ({
+  code: "customJsx",
+  feature,
+  message: "only the standard React JSX runtime is supported",
+  fix: "Remove jsxImportSource from tsconfig.json, or the @jsxImportSource comment from this file.",
+});
+
 function explain(message: Message): Explanation {
-  if (isExplanation(message.detail)) return message.detail;
   const { text, location, id } = message;
   // esbuild counts columns and lengths in UTF-8 bytes.
   const written = location ? Buffer.from(location.lineText).subarray(location.column, location.column + location.length).toString() : "";
   const feature = written.replace(/^(["'`])(.*)\1$/, "$2") || "code";
+  // The import that JSX needs is not in the code. Its path is from tsconfig.json or a comment.
+  const isMadeUp = (path: string) => location !== null && !location.file.endsWith(".css") && !/^["'`]/.test(written) && written !== path;
+  const fromJsx = () => customJsx("the JSX runtime");
+  if (isExplanation(message.detail)) {
+    const { code, feature: path } = message.detail;
+    return ["customJsx", "remotionImport", "notFound", "needsBrowser"].includes(code) && isMadeUp(path) ? fromJsx() : message.detail;
+  }
 
   const unresolved = /^Could not resolve "(.*)"/.exec(text)?.[1];
   if (unresolved !== undefined) {
+    if (isMadeUp(unresolved)) return fromJsx();
     if (unresolved.startsWith("node:") || builtins.has(unresolved)) {
       return {
         code: "nodeBuiltin",
@@ -138,7 +171,7 @@ function explain(message: Message): Explanation {
           : "Import the file directly, or put it in public/ and use staticFile().",
       };
     case "unsupported-jsx-comment":
-      return { code: "customJsx", feature, message: "only the standard React JSX runtime is supported", fix: "Remove the JSX comment." };
+      return { ...customJsx(feature), fix: "Remove the JSX comment." };
     case "":
     case "css-syntax-error":
       return { code: "invalidCode", feature, message: text, fix: "Correct the code at this position." };
@@ -147,8 +180,9 @@ function explain(message: Message): Explanation {
   }
 }
 
-export function fromEsbuild(message: Message, severity: Diagnostic["severity"]): Diagnostic {
-  const { code, feature, message: text, fix } = explain(message);
+/** `isCode` is false for a message about a file with settings, and for JSON. */
+export function fromEsbuild(message: Message, severity: Diagnostic["severity"], isCode: boolean): Diagnostic {
+  const { code, feature, message: text, fix } = message.location === null || isCode ? explain(message) : explainSettings(message.location, message.id);
   const at = message.location;
   const source = at && { file: at.file, line: at.line, column: Buffer.from(at.lineText).subarray(0, at.column).toString().length + 1 };
   return { ...problem(code, feature, text, fix, source), severity };

@@ -138,6 +138,12 @@ function fileProblem(root: string, { path, bytes, sha256 }: LockedFile): Diagnos
   return wrong(`this file has changed: ${difference}`, `Put the old file back. If the new one is right, write its size and SHA-256 into ${FONT_LOCK}.`);
 }
 
+/** Without the rest of the message of Node, which quotes the file. An address in it could hold a password. */
+function notJson({ message }: SyntaxError): string {
+  const at = /\bat position \d+/.exec(message)?.[0];
+  return at === undefined ? "is not JSON" : `is not JSON ${at}`;
+}
+
 /** Reads the lock file of a project and checks every file in it. No lock file means no fonts. */
 export function readFontLock(projectRoot: string): { families: LockedFamily[]; problems: Diagnostic[] } {
   const root = realPath(projectRoot);
@@ -165,7 +171,7 @@ export function readFontLock(projectRoot: string): { families: LockedFamily[]; p
   try {
     value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(contents));
   } catch (error) {
-    wrong("", error instanceof SyntaxError ? `is not JSON: ${error.message}` : "is not UTF-8");
+    wrong("", error instanceof SyntaxError ? notJson(error) : "is not UTF-8");
     return failed();
   }
   // Paths start at the top of the file, such as "families[0].family".

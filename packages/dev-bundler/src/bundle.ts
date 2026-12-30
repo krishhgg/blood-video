@@ -9,13 +9,13 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
-import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
+import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { loaderOf, readable } from "./loader.ts";
-import { explainMissing } from "./not-found.ts";
+import { explainMissing, isPlainVersion } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
@@ -133,6 +133,8 @@ interface Context {
   styleAssets: Import[];
   /** From the font lock file of the project. */
   fonts: LockedFamily[];
+  /** The files that esbuild loaded as a part of the bundle, by absolute path. It reads files with settings too. */
+  loaded: Set<string>;
 }
 
 const TAILWIND = {
@@ -141,7 +143,7 @@ const TAILWIND = {
   fix: "Compile the stylesheet with the Tailwind command line tool and import the result.",
 } as const;
 
-function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts }: Context): esbuild.Plugin {
+function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, loaded }: Context): esbuild.Plugin {
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (path: string): Asset => {
     const file = realPath(path);
@@ -170,12 +172,7 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts }:
 
       build.onResolve({ filter: /(^|\/)jsx-dev-runtime$/ }, ({ path }) => {
         if (path === "react/jsx-dev-runtime") return useOwn(api.jsxRuntime);
-        return failure({
-          code: "customJsx",
-          feature: path,
-          message: "only the standard React JSX runtime is supported",
-          fix: "Remove jsxImportSource from tsconfig.json, or the @jsxImportSource comment from this file.",
-        });
+        return failure(customJsx(path));
       });
 
       build.onResolve({ filter: /^react(\/|$)/ }, ({ path }) => {
@@ -248,6 +245,7 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts }:
         return { path: useAsset(found.path).url + found.suffix, external: true };
       });
 
+      build.onLoad({ filter: /.*/, namespace: "file" }, ({ path }) => void loaded.add(path));
       build.onLoad({ filter: /\.[a-z0-9]+$/i, namespace: "file" }, ({ path, suffix }) => {
         if (toPosix(relative(root, path)).includes("\\")) {
           // esbuild lists such a file under a name that does not exist.
@@ -406,7 +404,8 @@ function ignoredSettings(root: string): Diagnostic[] {
 
 function installedReact(root: string): string | null {
   try {
-    return String(readJson(createRequire(join(root, "package.json")).resolve("react/package.json"))["version"]);
+    const { version } = readJson(createRequire(join(root, "package.json")).resolve("react/package.json"));
+    return isPlainVersion(version) ? version : "of an unknown version";
   } catch {
     return null;
   }
@@ -474,25 +473,43 @@ function isMetaEnv(code: string, at: number): boolean {
   });
 }
 
+type Lines = (file: string) => { code: string; starts: number[] } | null;
+
+/** The code of a file and where its lines start. Each file is read once. */
+function linesIn(root: string): Lines {
+  const known = new Map<string, ReturnType<Lines>>();
+  return (file) => {
+    let found = known.get(file);
+    if (found === undefined) {
+      const path = resolve(root, file);
+      const code = existsSync(path) ? readFileSync(path, "utf8") : null;
+      found = code === null ? null : { code, starts: [...code.matchAll(/(?<=^|\r\n|[\n\u2028\u2029]|\r(?!\n))/g)].map(({ index }) => index) };
+      known.set(file, found);
+    }
+    return found;
+  };
+}
+
 /** The package that reads `import.meta.env` here, or null. Some bundlers set it, and without them it is undefined, as here. */
-function readsEnv(root: string, { id, location }: esbuild.Message): string | null {
+function readsEnv(linesOf: Lines, { id, location }: esbuild.Message): string | null {
   const name = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(location?.file ?? "")?.[1];
   if (id !== "empty-import-meta" || location === null || name === undefined) return null;
   // The message has one line, and the code may go on in the next one. Columns are counted in bytes.
   const start = Buffer.from(location.lineText).subarray(location.column).toString();
   if (isMetaEnv(start, 0)) return name;
-  const file = resolve(root, location.file);
   // Mostly the line has another whole name, and the file need not be read.
-  if (/^import\.meta\.\w/.test(start) || !["", "file"].includes(location.namespace) || !existsSync(file)) return null;
-  const code = readFileSync(file, "utf8");
-  const line = [...code.matchAll(/(?<=^|\r\n|[\n\u2028\u2029]|\r(?!\n))/g)][location.line - 1]?.index ?? code.length;
-  return isMetaEnv(code, line + Buffer.from(code.slice(line)).subarray(0, location.column).toString().length) ? name : null;
+  if (/^import\.meta\.\w/.test(start) || !["", "file"].includes(location.namespace)) return null;
+  const lines = linesOf(location.file);
+  if (lines === null) return null;
+  const { code, starts } = lines;
+  const line = starts[location.line - 1] ?? code.length;
+  return isMetaEnv(code, line + Buffer.from(code.slice(line, line + location.column)).subarray(0, location.column).toString().length) ? name : null;
 }
 
 /** A build that failed has its other findings too. Of these, only import.meta is an error. */
-function withMetaErrors(root: string, error: unknown): unknown {
+function withMetaErrors(linesOf: Lines, error: unknown): unknown {
   const { errors, warnings } = error as Partial<esbuild.BuildFailure>;
-  errors?.push(...(warnings ?? []).filter((message) => message.id === "empty-import-meta" && readsEnv(root, message) === null));
+  errors?.push(...(warnings ?? []).filter((message) => message.id === "empty-import-meta" && readsEnv(linesOf, message) === null));
   return error;
 }
 
@@ -501,11 +518,17 @@ const envWarning = (name: string, { source }: Diagnostic): Diagnostic => ({
   severity: "warning",
 });
 
+/** Whether a message is about a file of the bundle, and not about settings. JSON may hold the same as those, so it counts as them. */
+function isAboutCode({ root, loaded }: Context, { id, location }: esbuild.Message): boolean {
+  if (location === null || !["", "file"].includes(location.namespace) || !isOnDisk(location.file)) return true;
+  return !/^(tsconfig|package)\.json/.test(id) && !/\.json$/i.test(location.file) && loaded.has(resolve(root, location.file));
+}
+
 /** The diagnostics of a build that failed. Any other error is a fault of this program. */
-function failures(error: unknown, correct = (message: esbuild.Message) => message): Diagnostic[] {
+function failures(context: Context, error: unknown, correct = (message: esbuild.Message) => message): Diagnostic[] {
   const { errors } = error as Partial<esbuild.BuildFailure>;
   if (!Array.isArray(errors) || errors.length === 0) throw error;
-  return errors.map((message) => fromEsbuild(correct(message), "error"));
+  return errors.map((message) => fromEsbuild(correct(message), "error", isAboutCode(context, message)));
 }
 
 /** Whether the tsconfig asks for strict mode. It may do so through a file that it extends, so esbuild has to say. */
@@ -598,7 +621,7 @@ async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"],
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
     return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, starts: [0, looseSide.script.split("\n").length - 1], sizes };
   } catch (error) {
-    return failures(error);
+    return failures(context, error);
   }
 }
 
@@ -629,7 +652,8 @@ const major = (version: string) => version.split(".")[0];
 export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const report = (diagnostics: Diagnostic[]): Report => ({
     bundler: { name: "dev-bundler", temporary: true, engine: `esbuild ${esbuild.version}` },
-    diagnostics,
+    // esbuild reads some settings twice.
+    diagnostics: [...new Map(diagnostics.map((one) => [JSON.stringify(one), one])).values()],
   });
   const fail = (...diagnostics: Diagnostic[]): BundleResult => ({ ...report(diagnostics), ok: false });
 
@@ -674,8 +698,9 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   }
 
   const lock = readFontLock(root);
-  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families };
+  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
   const settings = [...(options.ignoreBundlerSettings ? [] : ignoredSettings(root)), ...lock.problems];
+  const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
     try {
@@ -734,7 +759,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         ],
       });
     } catch (error) {
-      throw withMetaErrors(root, error);
+      throw withMetaErrors(linesOf, error);
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
@@ -761,17 +786,17 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       first = outputOf(second);
     }
   } catch (error) {
-    return fail(...failures(error, (message) => withoutMark(root, message)).map((found) => explainMissing(root, found)), ...settings);
+    return fail(...failures(context, error, (message) => withoutMark(root, message)).map((found) => explainMissing(root, found)), ...settings);
   }
 
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const messages = built.warnings.flatMap((message) => {
     if (message.id === "empty-import-meta") {
-      const [name, found] = [readsEnv(root, message), fromEsbuild(withoutMark(root, message), "error")];
+      const [name, found] = [readsEnv(linesOf, message), fromEsbuild(withoutMark(root, message), "error", true)];
       return name === null ? found : envWarning(name, found);
     }
-    const diagnostic = fromEsbuild(withoutMark(root, message), "warning");
+    const diagnostic = fromEsbuild(withoutMark(root, message), "warning", isAboutCode(context, message));
     // Dependencies often look whether another package has some function.
     const fromDependency = inDependency(diagnostic.source?.file ?? "");
     if (fromDependency && message.id === "import-is-undefined" && diagnostic.code === CODES.suspiciousCode) return [];
@@ -805,7 +830,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
   const cleaner = readableFiles(root, built.metafile.inputs);
   const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...always, ...(cleaner === null ? [] : [cleaner])]);
-  const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(error)));
+  const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(context, error)));
   const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
   const { script: code, map, styles, starts, sizes } = output;
