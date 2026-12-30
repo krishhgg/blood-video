@@ -69,7 +69,7 @@ const FIX = "Calculate the size from useVideoConfig(), or give the element a fix
 type Ask<R> = (changes: Uint8Array | null, node: number, fonts: string) => R;
 /** What a report about a question says. */
 interface Words {
-  code: "elementSize" | "browserGlobal";
+  code: "elementSize" | "elementAccess" | "browserGlobal";
   feature: string;
   /** Such as "a size". */
   what: string;
@@ -122,14 +122,14 @@ export const sizeOf = (node: HostElement, part: string, isAsked = true): Size =>
 export const visiblePartOf = (node: HostElement, part: string): Box | null =>
   askFor<Box | null, readonly number[]>(node, sizeWords(node, part), visiblePart, "which part of an element is in view", ({ parts }) => parts, () => null, (all) => (all.length !== 4 ? undefined : all[2]! < 0 || all[3]! < 0 ? null : [all[0]!, all[1]!, all[2]!, all[3]!]), false);
 /** What a browser says about a property of an element, with everything that a style sheet, a variable or an animation does to it. */
-export function computedOf(node: HostElement, name: string, feature: string, fix: string): string {
-  const elsewhere = () => refuse("browserGlobal", feature, "the element is not in the page", fix, node.source);
+export function computedOf(node: HostElement, name: string, feature: string, fix: string, code: Words["code"] = "browserGlobal", isAsked = true): string {
+  const elsewhere = () => refuse(code, feature, "the element is not in the page", fix, node.source);
   const ask = computed && ((changes: Uint8Array | null, id: number, fonts: string) => computed!(changes, id, fonts, name));
   const answersOf = ({ computed: all }: NonNullable<typeof known>) => {
     if (!all.has(name)) all.set(name, new Map());
     return all.get(name)!;
   };
-  return askFor<string, unknown>(node, { code: "browserGlobal", feature, what: "a computed style", fix }, ask, "which style an element has", answersOf, elsewhere, (text) => (typeof text === "string" && text !== "" ? text : undefined));
+  return askFor<string, unknown>(node, { code, feature, what: "a computed style", fix }, ask, "which style an element has", answersOf, elsewhere, (text) => (typeof text === "string" && text !== "" ? text : undefined), isAsked);
 }
 /** In the order of the fields of Size. */
 function sizeFrom(all: readonly number[]): Size | null {
