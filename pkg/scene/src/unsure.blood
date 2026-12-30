@@ -8,7 +8,8 @@ priv const ALLOWED_STEPS: u32 = 2
 priv struct CutBy { feature: str, source: Option<bvideo.contract.SourcePos> }
 
 /// Warns if rounding may move an edge of a clip. See "The last digit of a clip" in docs/drawing.md. The answer is a bound, so
-/// the texts name no cause. A single edge moves by a quarter of a pixel at most, or the bound is not known. Only
+/// the texts name no cause, and no number of steps: drawings over each other and two edges in one pixel add up. A straight
+/// edge moves by a quarter of a pixel at most, or the bound is not known. The curve of a round corner is not looked at. Only
 /// the first element is named, for each feature and each of the two texts. `cut_by` has the clips in the order of the list, which stays as it is.
 priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut found: Findings) {
     // The outermost first.
@@ -29,9 +30,9 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
                 let steps = bvideo.draw.unsure_clip_steps(shape, open, list.width, list.height)
                 if steps <= ALLOWED_STEPS || !named.insert((by.feature.clone(), steps == 255)) { continue }
                 let why = if steps == 255 {
-                    "rounding can add up over the transforms around this element, and we cannot tell how far, so the picture may differ. Look at each edge where it is cut off: a browser can cut somewhere else"
+                    "rounding can add up over the transforms around this element, and we cannot tell how far, so the picture may differ. Look at each edge where it is cut off: a browser can cut somewhere else, so the pixels there can be lighter or darker"
                 } else {
-                    "rounding can add up over the transforms around this element, so the picture may differ. Look at each edge where it is cut off: in a browser it can be up to a quarter of a pixel elsewhere, which makes the pixels there lighter or darker by up to 64 of 255. One possible reason is an edge half way between two quarters of a pixel"
+                    "rounding can add up over the transforms around this element, so the picture may differ. Look at each edge where it is cut off: in a browser a straight edge can be up to a quarter of a pixel elsewhere, so the pixels there can be lighter or darker"
                 }
                 found.warning("BV5013", by.feature, "$why. Other elements can have this too", by.source, "Compare this frame with a browser. If you see a difference, put fewer transforms inside each other, or move or scale the element by another amount.")
             },

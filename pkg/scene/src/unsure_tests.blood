@@ -53,7 +53,7 @@ test "the warning names no cause that is not there" {
         assert "$levels $radius ${found.len()}" == "$levels $radius ${if wanted == "" { 0u64 } else { 1u64 }}"
         for d in found {
             assert d.code == "BV5013" && d.message.contains("rounding can add up") && d.message.contains(wanted) && d.fix.contains("fewer transforms inside each other")
-            assert !d.message.contains("so large") && !d.message.contains("lies")
+            assert !d.message.contains("so large") && !d.message.contains("half way") && !d.message.contains("of 255")
         }
     }
 }
