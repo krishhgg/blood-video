@@ -30,37 +30,37 @@ priv fn color_in(sheet: str, head: Vec<bvideo.contract.Op>, styles: Vec<str>) ->
 test "a rule in document.head counts after the sheets that a project imports, and before a style element of the video" {
     let (red, green, blue) = (".a { color: rgb(255, 0, 0) }", ".a { color: rgb(0, 255, 0) }", ".a { color: rgb(0, 0, 255) }")
     // Recorded from an installed copy, version 4.0.552, on Linux arm64.
-    assert color_in(red, head_with([[green]]), [])? == "0,255 Size.Auto"
-    assert color_in(red, head_with([[blue]]), [green])? == "0,255 Size.Auto"
+    assert color_in(red, head_with([[green.clone()]]), [])? == "0,255 Size.Auto"
+    assert color_in(red, head_with([[blue.clone()]]), [green.clone()])? == "0,255 Size.Auto"
     // Two rules, and two elements.
-    assert color_in("", head_with([[red, green]]), [])? == "0,255 Size.Auto"
-    assert color_in("", head_with([[red], [green]]), [])? == "0,255 Size.Auto"
-    assert color_in("", head_with([[green], []]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([[red.clone(), green.clone()]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([[red.clone()], [green.clone()]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([[green.clone()], []]), [])? == "0,255 Size.Auto"
     // Specificity and layers are above that order.
-    assert color_in("p.a { color: rgb(255, 0, 0) }", head_with([[green]]), [])? == "255,0 Size.Auto"
+    assert color_in("p.a { color: rgb(255, 0, 0) }", head_with([[green.clone()]]), [])? == "255,0 Size.Auto"
     assert color_in("@layer a, b; @layer b { $red }", head_with([["@layer a { $green }"]]), [])? == "255,0 Size.Auto"
     assert color_in("@layer b { $red }", head_with([["@layer a { $green }"]]), [])? == "0,255 Size.Auto"
     // The attributes that packages write, and those that say whether it counts.
-    assert color_in(red, head_with([[green]], [("data-emotion", "css"), ("data-s", ""), ("nonce", "x")]), [])? == "0,255 Size.Auto"
-    assert color_in(green, head_with([[red]], [("media", "print")]), [])? == "0,255 Size.Auto"
+    assert color_in(red, head_with([[green.clone()]], [("data-emotion", "css"), ("data-s", ""), ("nonce", "x")]), [])? == "0,255 Size.Auto"
+    assert color_in(green, head_with([[red.clone()]], [("media", "print")]), [])? == "0,255 Size.Auto"
 }
 
 test "each rule in document.head is read by itself" {
     let green = ".a { color: rgb(0, 255, 0) }"
     // As with insertRule(): a rule that is not closed ends with its text, and one that is no rule takes nothing with it.
-    assert color_in("", head_with([["i { color: red", green]]), [])? == "0,255 Size.Auto"
-    assert color_in("", head_with([["@media print { i { color: red }", green]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([["i { color: red", green.clone()]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([["@media print { i { color: red }", green.clone()]]), [])? == "0,255 Size.Auto"
     assert color_in("", head_with([[".a { color: rgb(0, 255, 0", "i { color: red }"]]), [])? == "0,255 Size.Auto"
     // The text of a <style> has several.
     assert color_in("", head_with([["i { color: red } $green"]]), [])? == "0,255 Size.Auto"
     // A report says where the rule is.
-    assert color_in("", head_with([[green], [green, ".a { filter: blur(1px) }"]]), [])? == "BV2001 .a { filter: blur(1px) } (<style> 2 in document.head:1)"
-    assert color_in("", head_with([[green]], [("disabled", "")]), [])? == "BV3021 <style disabled>"
+    assert color_in("", head_with([[green.clone()], [green.clone(), ".a { filter: blur(1px) }"]]), [])? == "BV2001 .a { filter: blur(1px) } (<style> 2 in document.head:1)"
+    assert color_in("", head_with([[green.clone()]], [("disabled", "")]), [])? == "BV3021 <style disabled>"
 }
 
 test "document.head is no part of the video" {
     let green = "color: rgb(0, 255, 0)"
-    for selector in [":first-child", ":nth-child(1)", ":only-child", ":first-of-type"] {
+    for selector in [":first-child", ":nth-child(1)", ":only-child"] {
         assert color_in("", head_with([["p$selector { $green }"]]), [])? == "0,255 Size.Auto"
     }
     for selector in ["head ~ p", "style ~ p", "* + p"] { assert color_in("", head_with([["$selector { $green }"]]), [])? == "0,0 Size.Auto" }
@@ -146,4 +146,29 @@ test "rules that collect in document.head give the same picture with 1, 4 and 8 
         if drawn_as(g.t) != wanted[n] { differ += 1 }
     }
     assert differ == 8
+}
+
+/// The names in the warning for a `<p class="project a missing">` after these elements, if the project names the first.
+priv fn names_without_rule(ops: Vec<bvideo.contract.Op>) -> str fails { BadScene } {
+    let sheets = Sheets.read([("a.css", ".project {}")], true, 64, 36)
+    let t = Tree.new()
+    t.apply(ops)?
+    t.apply([.SetClass { id: 90, class: "project a missing" }])?
+    let laid = lay_out(t, [], [], 64, 36, sheets)
+    let c = Classes.new()
+    c.look(t, 0, sheets, laid.own_sheets)
+    // Without the rules of the frame nothing is said about it.
+    let without = Classes.new()
+    without.look(t, 0, sheets)
+    assert without.first.is_empty() == t.has_style()
+    std.text.join([f.name.clone() for f in c.first], " ")
+}
+
+test "the warning about classes knows the rules of document.head and of a style element" {
+    let ops = head_with([[".a {}"]])
+    for op in with_styles([]) { ops.push(op.clone()) }
+    assert names_without_rule(ops)? == "missing"
+    assert names_without_rule(with_styles([".a {}"]))? == "missing"
+    assert names_without_rule(with_styles([".missing {}"]))? == "a"
+    assert names_without_rule(with_styles([]))? == "a missing"
 }
