@@ -38,6 +38,9 @@ const Wrapped = (props: { durationInFrames: number }) => h(Series.Sequence, prop
 const parts = { AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
 
 const Trees = ({ set, index }: { set: string; index: number }) => build(h as never, parts, sets[set]![index]!) as ReactNode;
+/** Outside of the loop the frame is already beside a whole one. */
+const Beside = () => h(Sequence, { from: 0.9999999999999999 }, h(Loop, { durationInFrames: 1 }, h(Sequence, null, h(Frame))));
+const Frame = () => String(useCurrentFrame());
 const Classes = () => classNames.map((name) => h(AbsoluteFill, { key: name, className: name }));
 registerRoot(() =>
   h(
@@ -45,6 +48,7 @@ registerRoot(() =>
     { value: "from around the composition" },
     h(Composition, { id: "Trees", component: Trees, width: 64, height: 48, fps: 30, durationInFrames: 60 }),
     h(Composition, { id: "Far", component: Trees, width: 64, height: 48, fps: 30, durationInFrames: 100_060 }),
+    h(Composition, { id: "Beside", component: Beside, width: 64, height: 48, fps: 30, durationInFrames: 60 }),
     h(Composition, { id: "Classes", component: Classes, width: 64, height: 48, fps: 30, durationInFrames: 1 }),
   ),
 );
@@ -143,6 +147,15 @@ test("a loop that hands out a frame just beside a whole one says so, in every or
   for (const frame of [43, 2, 48, 43, 44]) assert.deepEqual(await said(frame), frame === 2 ? [] : warning, `frame ${frame}`);
   assert.match(uncertain[0]!.message, /useCurrentFrame\(\) can give 7e-15 where Remotion gives 0/);
   assert.match(uncertain[0]!.fix, /Math\.round/);
+});
+
+test("the first loop says so too if the frame around it is already beside a whole one, and only once", async () => {
+  // Rounding brings frame 5 to exactly 0 again.
+  for (const frame of [1, 5, 1]) {
+    const shown = Number(textOf((await show("Beside", frame, {}))!));
+    assert.equal(shown === 0, frame === 5, `frame ${frame}`);
+    assert.deepEqual(uncertain.map(({ feature }) => feature), frame === 5 ? [] : ["<Loop> in a loop with a fraction"], `frame ${frame}`);
+  }
 });
 
 test("AbsoluteFill leaves out the same inline styles for class names", async () => {

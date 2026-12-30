@@ -20,7 +20,8 @@ export function Freeze(props: FreezeProps): ReactNode {
   // Recorded: a function may return anything, but a value that is neither true nor a function does not freeze.
   const stops = typeof active === "function" ? Boolean(active(now)) : active === true;
   const time = useMemo(() => (stops ? frozenAt(clock, frame) : clock), [stops, clock, frame]);
-  return createElement(Clock.Provider, { value: time }, children, uncertainFrame("Freeze", clock, time, useContext(Iteration) !== null, sourceOf(props)));
+  const inLoop = useContext(Iteration) !== null;
+  return createElement(Clock.Provider, { value: time }, children, uncertainFrame("Freeze", clock, inLoop, time, inLoop, sourceOf(props)));
 }
 
 /** Docs, loop: these props, and those that a Sequence has for loading ahead in a player. */

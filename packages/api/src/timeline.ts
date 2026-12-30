@@ -90,10 +90,11 @@ const NO_EFFECT = ["name", "showInTimeline", "premountFor", "postmountFor", "sty
 
 /**
  * In a loop, rounding can give 7e-15 where Remotion gives 0, and a component that asks for frame 0 then takes the other way. The report
- * comes from the outermost one that hands out such a frame. See "last digit" in the README.
+ * comes from the outermost one in a loop that hands out such a frame. Outside of loops nothing is said, so there a parent does not
+ * silence it. See "last digit" in the README.
  */
-export function uncertainFrame(component: string, outer: Time, inner: Time, inLoop: boolean, source: SourcePosition | null): ReactNode {
-  if (!inLoop || !isNearlyWhole(inner) || isNearlyWhole(outer)) return null;
+export function uncertainFrame(component: string, outer: Time, outerInLoop: boolean, inner: Time, inLoop: boolean, source: SourcePosition | null): ReactNode {
+  if (!inLoop || !isNearlyWhole(inner) || (outerInLoop && isNearlyWhole(outer))) return null;
   return report(problem("apiPart", `<${component}> in a loop with a fraction`, "the last digit of the frame is not certain, so useCurrentFrame() can give 7e-15 where Remotion gives 0, and the picture may differ", "Use whole numbers of frames, for example with Math.round(). Or compare Math.round(frame) and not the frame.", source, "warning"));
 }
 function isNearlyWhole({ at, start }: Time): boolean {
@@ -160,5 +161,5 @@ export function Timed({ component, source, timing, times = Infinity, width, heig
     return freeze == null ? { at, start: start + own, own, last } : frozenAt({ own, last }, freeze);
   }, [at, start, last, from, trimBefore, freeze]);
   if (hidden || (loop && !(iteration >= 0 && iteration < times)) || at - (start + from) < -rounding || at - (start + (from + duration)) >= -rounding) return null;
-  return createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: inner }, createElement(Iteration.Provider, { value: round }, children, uncertainFrame(component, outer!, inner, round !== null, source))));
+  return createElement(Video.Provider, { value: video }, createElement(Clock.Provider, { value: inner }, createElement(Iteration.Provider, { value: round }, children, uncertainFrame(component, outer!, outerLoop !== null, inner, round !== null, source))));
 }
