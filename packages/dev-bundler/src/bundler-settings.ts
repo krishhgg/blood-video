@@ -1,4 +1,4 @@
-// Settings for other bundlers, which are not applied, and the public folder, in remotion.config.ts and what it imports.
+// Settings for other bundlers and for the video, which are not applied, and the public folder, in remotion.config.ts and what it imports.
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { builtinModules, SourceMap, type SourceMapPayload } from "node:module";
@@ -8,6 +8,7 @@ import { byText, isImportableAsset, isInside, toPosix } from "./assets.ts";
 import { type Diagnostic, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { loaderOf, readable } from "./loader.ts";
 import { isPlainPath } from "./not-found.ts";
+import { argumentOf, outputSettings, REPORTED_NAMES, type SettingUse, uncertainSetting } from "./output-settings.ts";
 import { realPath } from "./real-path.ts";
 import { sourcePath } from "./source-map.ts";
 
@@ -32,11 +33,13 @@ const configLoader = (path: string) => (CODE.test(path) ? loaderOf(path) : "js")
  * and nothing of it runs. `others` are more names that it
  * imports from the module of Config, each as its file writes it.
  */
-async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[]; publicFolder: PublicFolder | null }> {
+async function read(root: string, config: string, others: ReadonlyMap<string, string> = new Map()): Promise<{ files: Map<string, string>; unknown: string[]; publicFolders: Diagnostic[]; publicFolder: PublicFolder | null; settings: SettingUse[]; unread: Diagnostic[] }> {
   const files = new Map<string, string>();
   const unknown = new Set<string>();
   const publicFolders: Diagnostic[] = [];
   let publicFolder: PublicFolder | null = null;
+  const settings: SettingUse[] = [];
+  const unread: Diagnostic[] = [];
   // No code of a project has this name. So wherever it is in the output, the code uses Config there.
   const name = `config_${randomUUID().replaceAll("-", "")}`;
   const follow: esbuild.Plugin = {
@@ -94,11 +97,13 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
       plugins: [follow],
     });
     const [output = "", map = "{}"] = [".js", ".js.map"].map((ending) => outputFiles.find(({ path }) => path.endsWith(ending))?.text);
-    const { found, only } = otherPublicFolders(root, config, files, name, output, JSON.parse(map) as SourceMapPayload);
+    const uses = usesOf(config, files, name, output, JSON.parse(map) as SourceMapPayload);
+    const { found, only } = otherPublicFolders(root, uses);
     publicFolders.push(...found);
     for (const { detail, location } of warnings) if (detail === MADE_UP && location) publicFolders.push(uncertainFolder(positionOf(location)));
     for (const { id, location } of warnings) if (/^(unsupported-(dynamic-import|require-call)|indirect-require)$/.test(id)) unknown.add(`loads something in ${location?.file}:${location?.line}, and it cannot be told what`);
     if (only !== null && publicFolders.length === 1 && (await startsStatement(output, name))) publicFolder = only;
+    settings.push(...(await settingUses(output, name, uses)));
   } catch (error) {
     const { errors } = error as Partial<esbuild.BuildFailure>;
     if (!errors?.length) throw error;
@@ -118,9 +123,13 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
     for (const [file, code] of files) {
       const found = locate(file, code, /\bsetPublicDir\b/);
       if (found) publicFolders.push(uncertainFolder(found.at));
+      for (const setting of REPORTED_NAMES) {
+        const use = locate(file, code, new RegExp(`\\b${setting}\\b`));
+        if (use) unread.push(uncertainSetting(setting, use.at));
+      }
     }
   }
-  return { files, unknown: [...unknown].sort(byText), publicFolders, publicFolder };
+  return { files, unknown: [...unknown].sort(byText), publicFolders, publicFolder, settings, unread };
 }
 
 const positionOf = ({ file, line, column, lineText }: esbuild.Location): SourcePosition => ({ file: file.replace(REQUIRED, ""), line, column: Buffer.from(lineText).subarray(0, column).toString().length + 1 });
@@ -131,26 +140,34 @@ const uncertainFolder = (at: SourcePosition): Diagnostic => ({
   severity: "warning",
 });
 
+/** Config itself is passed on, or used in another way than for a call of a setting. */
+const uncertainConfig = (at: SourcePosition): Diagnostic => ({
+  ...uncertainFolder(at),
+  message: "it cannot be told what is set with Config here. public/ is used, and other settings may be missing in this report",
+});
+
 const SPACE = /(?:\s|\/\*[^]*?\*\/|\/\/.*\n)*/.source;
 /** After the name of Config: a member by its name, and for setPublicDir its first argument, if that is a plain text. */
 const MEMBER = /^\??\.\s*([\w$]+)/;
 const FOLDER = new RegExp(`^\\??\\.\\s*setPublicDir(?:\\?\\.)?\\(${SPACE}(?:"((?:[^"\\\\]|\\\\.)*)"|'((?:[^'\\\\]|\\\\.)*)'|\`((?:[^\`\\\\$]|\\\\.)*)\`)${SPACE}[,)]`);
 
-/**
- * Where the config sets another public folder than public/. `output` is its code as esbuild prints it, with `name` for every use of
- * Config, whatever it is called in a file. Anything but a member by its name could be a call too, so it is a warning.
- * `only` is the one folder that is set, if there is no other call.
- */
-function otherPublicFolders(root: string, config: string, files: ReadonlyMap<string, string>, name: string, output: string, payload: SourceMapPayload): { found: Diagnostic[]; only: PublicFolder | null } {
+/** A use of Config. `member` is the name after it, and undefined if there is none. `after` is the code from there on. */
+interface ConfigUse {
+  member: string | undefined;
+  after: string;
+  at: SourcePosition;
+}
+
+/** Every use of Config that `name` stands for, but not its import, and not what the config itself exports. */
+const usePattern = (name: string) => new RegExp(`\\n|${name}(${WHOLE})?\\b(?! \\} from | as )`, "g");
+
+/** `output` is the code of the config as esbuild prints it, with `name` for every use of Config, whatever it is called in a file. */
+function usesOf(config: string, files: ReadonlyMap<string, string>, name: string, output: string, payload: SourceMapPayload): ConfigUse[] {
   const map = new SourceMap(payload);
-  const found: Diagnostic[] = [];
-  const set: PublicFolder[] = [];
-  let calls = 0;
-  // Not in the import of the made-up module, and not in what the config itself exports.
-  const uses = new RegExp(`\\n|${name}(${WHOLE})?\\b(?! \\} from | as )`, "g");
+  const uses: ConfigUse[] = [];
   let line = 0;
   let start = 0;
-  for (const { 0: text, 1: whole, index } of output.matchAll(uses)) {
+  for (const { 0: text, 1: whole, index } of output.matchAll(usePattern(name))) {
     if (text === "\n") {
       line += 1;
       start = index + 1;
@@ -158,14 +175,39 @@ function otherPublicFolders(root: string, config: string, files: ReadonlyMap<str
     }
     const entry = map.findEntry(line, index - start);
     const file = "originalSource" in entry ? sourcePath(entry.originalSource)?.replace(REQUIRED, "") : undefined;
-    const known = "originalSource" in entry && file && files.has(file) ? { file, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : { file: config, line: 1, column: 1 };
+    const at = "originalSource" in entry && file && files.has(file) ? { file, line: entry.originalLine + 1, column: entry.originalColumn + 1 } : { file: config, line: 1, column: 1 };
     const after = output.slice(index + text.length);
-    const member = whole === undefined ? MEMBER.exec(after)?.[1] : undefined;
+    uses.push({ member: whole === undefined ? MEMBER.exec(after)?.[1] : undefined, after, at });
+  }
+  return uses;
+}
+
+/** The settings by their name, with what the code without comments says about them. */
+async function settingUses(output: string, name: string, uses: readonly ConfigUse[]): Promise<SettingUse[]> {
+  const code = await withoutComments(output);
+  const plain = [...code.matchAll(usePattern(name))].filter(([text]) => text !== "\n");
+  if (plain.length !== uses.length) throw new Error("the config has other settings without its comments");
+  return uses.flatMap(({ member, at }, index) => {
+    if (member === undefined) return [];
+    const { 0: text, index: start } = plain[index]!;
+    return [{ name: member, value: argumentOf(code.slice(start + text.length)), runs: start === 0 || code[start - 1] === "\n", at }];
+  });
+}
+
+/**
+ * Where the config sets another public folder than public/. Anything but a member by its name could be a call too, so it is a
+ * warning. `only` is the one folder that is set, if there is no other call.
+ */
+function otherPublicFolders(root: string, uses: readonly ConfigUse[]): { found: Diagnostic[]; only: PublicFolder | null } {
+  const found: Diagnostic[] = [];
+  const set: PublicFolder[] = [];
+  let calls = 0;
+  for (const { member, after, at: known } of uses) {
     if (member !== undefined && member !== "setPublicDir") continue;
     calls += 1;
     const folder = member === undefined ? undefined : FOLDER.exec(after)?.slice(1).find((text) => text !== undefined);
     if (folder === undefined) {
-      found.push(uncertainFolder(known));
+      found.push(member === undefined ? uncertainConfig(known) : uncertainFolder(known));
       continue;
     }
     // Recorded with Remotion 4.0.550: an empty text means public/.
@@ -180,9 +222,14 @@ function otherPublicFolders(root: string, config: string, files: ReadonlyMap<str
 
 /** Whether the code begins a statement with a call of setPublicDir on `name`, outside of functions, blocks and conditions. */
 async function startsStatement(output: string, name: string): Promise<boolean> {
+  // Without comments, esbuild begins a line at the left edge only with a statement or with the end of one.
+  return new RegExp(`^${name}\\??\\.setPublicDir\\b`, "m").test(await withoutComments(output));
+}
+
+/** The first pass takes the comments out, and the second one gives each statement its line. */
+async function withoutComments(output: string): Promise<string> {
   const print = async (code: string, minifyWhitespace: boolean) => (await esbuild.transform(code, { format: "esm", charset: "utf8", logLevel: "silent", minifyWhitespace })).code;
-  // Without comments, esbuild begins a line at the left edge only with a statement or with the end of one. The first pass takes them out.
-  return new RegExp(`^${name}\\??\\.setPublicDir\\b`, "m").test(await print(await print(output, true), false));
+  return print(await print(output, true), false);
 }
 
 /** A public folder that the config sets, as it is written there. */
@@ -195,6 +242,8 @@ export interface PublicFolder {
 export interface ConfigReport {
   /** Settings for a bundler that are not applied. */
   ignored: Diagnostic[];
+  /** Settings for the video that are not applied. */
+  settings: Diagnostic[];
   /** Public folders that are not used. */
   publicFolders: Diagnostic[];
   /** The folder that is used. Without it, that is public/. */
@@ -220,16 +269,19 @@ export async function readConfig(root: string): Promise<ConfigReport> {
   // What is certain comes last, and so it stays.
   const publicFolders = publicFolder !== null ? [] : [...new Map(found.map((one) => [JSON.stringify(one.source), one])).values()];
   const isPublicFolderSure = configs.every(({ unknown }) => unknown.length === 0) && publicFolders.length === 0;
+  // With two configs, it cannot be told which one runs.
+  const uses = configs.flatMap((config) => (configs.length === 1 ? config.settings : config.settings.map((use) => ({ ...use, runs: false }))));
+  const settings = [...outputSettings(uses), ...configs.flatMap(({ unread }) => unread)];
   const overrides = sorted.flatMap(([file, code]) => {
     const override = locate(file, code, /\boverride(Webpack|Rspack|Bundler)Config\b/);
     return override ? [problem("ignoredSettings", override.found, "this override is not applied", "Move path aliases to compilerOptions.paths in tsconfig.json. If it is for Tailwind or PostCSS, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.", override.at)] : [];
   });
   const postcss = names.find((name) => POSTCSS.test(name));
   const [config] = configs.filter(({ unknown }) => unknown.length > 0);
-  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, publicFolders, publicFolder, isPublicFolderSure };
+  if (overrides.length > 0 || postcss === undefined || config === undefined) return { ignored: overrides, settings, publicFolders, publicFolder, isPublicFolderSure };
   const warning: Diagnostic = {
     ...problem("ignoredSettings", postcss, `these settings are not applied, and it is not known whether they should be: ${config.name} ${config.unknown[0]}`, "If the stylesheets of the video need them, import stylesheets that PostCSS has already processed. If they are only for a website, pass --ignore-bundler-settings.", { file: postcss, line: 1, column: 1 }),
     severity: "warning",
   };
-  return { ignored: [warning], publicFolders, publicFolder, isPublicFolderSure };
+  return { ignored: [warning], settings, publicFolders, publicFolder, isPublicFolderSure };
 }
