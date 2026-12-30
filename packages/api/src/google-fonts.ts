@@ -1,7 +1,7 @@
 // What `import … from "@remotion/google-fonts/Inter"` gets. The fonts are files of the project, listed in its font lock file
 // (docs/contracts/font-lock.md). Nothing comes from the network.
 // Sources: https://www.remotion.dev/docs/google-fonts/load-font, and get-info and load-variable-font beside it.
-import { FontFace, fontSet } from "./environment.ts";
+import { FontFace, fontSet, keep } from "./environment.ts";
 import { note, problem, refuse } from "./problem.ts";
 
 /** A file from the lock file, with the URL that the bundle gives it. */
@@ -34,7 +34,8 @@ export function googleFont(name: string, family: string | null, files: readonly 
   const fontFamily = family ?? name;
   /** "TitanOne" is the family "Titan One", and only the lock file can say so. The bundler calls this if a project uses the name. */
   function unknownFamily(): string {
-    note(problem("fontMissing", `fontFamily of ${module}`, `the name of this family is not known, because it is not in the project's ${LOCK}`, "List the family there with its files. docs/contracts/font-lock.md describes the format."));
+    // This runs once, but a component may be what has asked for the module. Every later frame uses the name too.
+    keep([problem("fontMissing", `fontFamily of ${module}`, `the name of this family is not known, because it is not in the project's ${LOCK}`, "List the family there with its files. docs/contracts/font-lock.md describes the format.")]);
     return name;
   }
 

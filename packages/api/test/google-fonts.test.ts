@@ -219,11 +219,13 @@ test("does not guess the name of a family that is not in the project", async (t)
     ["an import by name", 'import { fontFamily as named } from "@remotion/google-fonts/TitanOne";\nShows = () => createElement("p", null, named === "a" ? "yes" : "no");', [UNKNOWN]],
     ["the whole module", 'const pass = (all) => Object.keys(all).length;\nShows = () => createElement("p", null, pass(titan));', [UNKNOWN]],
     ["require", 'const all = require("@remotion/google-fonts/TitanOne");\nShows = () => createElement("p", null, typeof all.loadFont);', [UNKNOWN]],
+    ["require in a component", 'Shows = () => createElement("p", null, require("@remotion/google-fonts/OtherName").fontFamily);', ["BV4010 fontFamily of @remotion/google-fonts/OtherName"]],
+    ["require in a branch of a component", 'Shows = () => createElement("p", null, useCurrentFrame() < 9 && require("@remotion/google-fonts/OtherName").fontFamily === "Other Name" ? "yes" : "no");', ["BV4010 fontFamily of @remotion/google-fonts/OtherName"]],
     ["what loadFont() returns", 'const font = loadFont("normal", { weights: ["400"], ...LATIN });\nShows = () => createElement("p", null, font.fontFamily === "Titan One" ? "yes" : "no");', ["BV4010 @remotion/google-fonts/TitanOne: normal 400, latin"]],
   ];
   for (const [use, code, reported] of uses) {
     await inBoth((await bundled(project(t, code, []))).files["bundle.js"], async (host, engine) => {
-      for (const at of [0, 1]) assert.deepEqual(said((await frame(host, "Shows", at)).diagnostics), reported, `${engine}: ${use}, frame ${at}`);
+      for (const at of [0, 1, 2]) assert.deepEqual(said((await frame(host, "Shows", at)).diagnostics), reported, `${engine}: ${use}, frame ${at}`);
     });
   }
 });

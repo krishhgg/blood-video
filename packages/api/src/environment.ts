@@ -12,8 +12,8 @@ let evaluating = false;
 let loadProblems: Diagnostic[] = [];
 /** From while the project loaded, and about what packages have asked for since then. They hold for every later frame. */
 export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
-/** Each problem once, however often it happened. */
-function keep(found: readonly Diagnostic[]): void {
+/** For what a module does while it is evaluated, which can be in a frame too, but only once. Each problem is there once. */
+export function keep(found: readonly Diagnostic[]): void {
   const all = [...loadProblems];
   for (const one of found) addNew(all, one);
   loadProblems = all;
