@@ -567,3 +567,10 @@ test "of two files for the same font the later one wins, as in Chromium" {
         }
     }
 }
+
+test "tabular numbers reach the font, and are set apart from other text" {
+    // The rows "border" of `pkg/font/testdata/tabular.tsv`: "AV" is not kerned if only one of the letters has them.
+    let look: fn(bool) -> Look = { tabular_numbers => Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { tabular_numbers, ..TextStyle {} }, ..Style {} }, is_decorated: false } }
+    for (a, b) in [(false, false), (true, false), (false, true), (true, true)] { assert is_same_font(look(a), look(b)) == (a == b) }
+    assert options_of(look(true)).tabular_numbers && !options_of(look(false)).tabular_numbers
+}

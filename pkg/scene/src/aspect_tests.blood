@@ -1,0 +1,39 @@
+namespace bvideo.scene
+
+test "layouts with aspect-ratio are as in Chromium" {
+    provide { std.sys.Host } {
+        let (refused, inexact) = compare("ratios.txt")?
+        assert "$refused refused, $inexact not exact" == "58 refused, 6 not exact"
+    }
+}
+
+priv fn ratio_of(style: str) -> Option<(f64, f64)> { styled(style).ratio }
+
+test "ratios" {
+    assert ratio_of("aspect-ratio: 16 / 9") == .Some((16.0, 9.0))
+    assert ratio_of("aspect-ratio: 0.5") == .Some((0.5, 1.0))
+    // As good as none, but not wrong.
+    for value in ["auto", "0", "1/0", "calc(-1)", "initial"] { assert "$value ${ratio_of("aspect-ratio: 2; aspect-ratio: $value").is_none()}" == "$value true" }
+    assert refusals("aspect-ratio: auto 1/2") == ["BV2002"]
+    assert refusals("aspect-ratio: 0/1; aspect-ratio: -1") == ["BV2002"]
+}
+
+/// The codes and the first box of a page of 640 x 360.
+priv fn first_box(html: str) -> str fails { BadScene } {
+    let (boxes, codes) = page(html, 640, 360, [], false)?
+    if !codes.is_empty() { return std.text.join(codes, " ") }
+    let .Some((x, y, w, h)) = boxes[0] else { return "none" }
+    "${x / 64},${y / 64},${w / 64},${h / 64}"
+}
+
+test "what the ratio of a box does not decide in every case is refused" {
+    assert first_box("<div style=\"width: 160px; aspect-ratio: 16/9\"></div>")? == "0,0,160,90"
+    assert first_box("<div style=\"width: 160px; aspect-ratio: 16/9\"><div style=\"height: 200px\"></div></div>")? == "0,0,160,200"
+    let pulled = "position: absolute; top: 0; bottom: 0; aspect-ratio: 1"
+    assert first_box("<div style=\"$pulled\"></div>")? == "0,0,360,360"
+    assert first_box("<div style=\"$pulled; align-self: stretch\"></div>")? == "BV5001"
+    assert first_box("<div style=\"$pulled; width: 20px\"><div style=\"width: 30px\"></div></div>")? == "BV5001"
+    let tall = "<div style=\"height: 200px\"></div><div style=\"height: 50%\"></div>"
+    assert first_box("<div style=\"width: 160px; aspect-ratio: 16/9\">$tall</div>")? == "BV5001"
+    assert first_box("<div style=\"width: 160px; min-height: 0; aspect-ratio: 16/9\">$tall</div>")? == "0,0,160,90"
+}

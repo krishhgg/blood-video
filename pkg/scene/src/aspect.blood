@@ -1,0 +1,120 @@
+/// `aspect-ratio`, from CSS Box Sizing 4, section 5. An image keeps its own ratio, see `image_size`.
+namespace bvideo.scene
+
+/// A ratio with a 0 is as good as none: CSS Values 4, section 5.7. `auto` beside a ratio is for images.
+priv fn read_aspect(mut v: Values) -> Option<(f64, f64)> fails { BadValue } {
+    if v.take_word("auto") { return .None }
+    let width = read_factor(mut v)?
+    let height = if v.take(.Slash) { read_factor(mut v)? } else { 1.0 }
+    if width == 0.0 || height == 0.0 { .None } else { .Some((width, height)) }
+}
+
+/// The border box in one direction that follows from the other one. The ratio is that of the box which `box-sizing`
+/// names. `frame` is the border and padding in the direction of `length`, and `other` in the other one.
+priv fn by_ratio(length: i64, from: f64, to: f64, is_border_box: bool, frame: i64, other: i64) -> i64 {
+    let part = if is_border_box { length } else { std.num.max(length - frame, 0) }
+    let size = limit(part.to_f64() * to / from)
+    if is_border_box { std.num.max(size, other) } else { limited(size + other) }
+}
+
+/// Gives a box the height that follows from its `width`. Section 5.1.1: without a `min-height` it is no less than that of the
+/// contents. Recorded: shares in the contents count from the height by the ratio, also if the box is higher then.
+priv fn set_height_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, width: i64, space: Space, frame: Edges, mut inside: Inside, mut l: Layout) -> i64 fails { TooComplex } {
+    let s = boxes[at].style
+    let (w, h) = s.ratio ?? (1.0, 1.0)
+    let height = fit_height(s, by_ratio(width, w, h, s.border_box, frame.across(), frame.down()), space.base_height, frame.down())
+    inside.height = .Some(height - frame.down())
+    inside.is_definite = true
+    inside.room = inside.height
+    if s.min_height != .Auto || s.clips { return height }
+    let content = match boxes[at].content {
+        .Blocks => {
+            let filled = stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, false, mut l)?
+            filled.height + if boxes[at].isolated || frame.bottom > 0 { filled.bottom.sum() } else { 0 }
+        },
+        .Lines => lines(boxes, faces, at, inside, false, mut l)?.height,
+        .Flex => flex(boxes, faces, at, inside, false, mut l)?.extent,
+        .Image { .. } => 0,
+    }
+    let grown = std.num.max(height, fit_height(s, content + frame.down(), space.base_height, frame.down()))
+    if grown > height { refuse_growth(boxes, at, mut l) }
+    inside.share_base = inside.height
+    inside.height = .Some(grown - frame.down())
+    inside.room = inside.height
+    grown
+}
+
+/// The width of the border box of `height`, in the same way. `base` is the width that percentages refer to, if it is known.
+priv fn width_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: i64, base: Option<i64>, base_height: Option<i64>, mut l: Layout) -> i64 fails { TooComplex } {
+    let s = boxes[at].style
+    let padding = paddings(s, base ?? 0)
+    let (across, down) = (borders(s).across() + padding.across(), borders(s).down() + padding.down())
+    let (w, h) = s.ratio ?? (1.0, 1.0)
+    let width = by_ratio(height, h, w, s.border_box, down, across)
+    if s.min_width == .Auto && !s.clips { width = std.num.max(width, widths_of(boxes, faces, at, .Some(height - down), mut l)?.0 + across) }
+    fit_width(s, width, base, across)
+}
+
+/// A width that nothing but the space or the contents decide, within its limits.
+priv fn fit_free_width(s: Style, width: i64, base: Option<i64>, base_height: Option<i64>, across: i64, down: i64) -> i64 {
+    fit_width(s, if s.ratio.is_some() { by_other_limits(s, width, base_height, across, down) } else { width }, base, across)
+}
+
+/// The height that the contents of an item in a column ask for at least, within the limits for its width. CSS Flexible
+/// Box Layout 1, section 4.5, "content size suggestion". Recorded: in a row the limits for the height do not count.
+priv fn suggested(s: Style, least: i64, base: i64, down: i64, across: i64) -> i64 {
+    let (w, h) = s.ratio ?? return least
+    let low = outer(s.min_width, .Some(base), s.border_box, across)
+    let high = outer(s.max_width, .Some(base), s.border_box, across)
+    between(least, low.map({ move x => by_ratio(x, w, h, s.border_box, across, down) }), high.map({ move x => by_ratio(x, w, h, s.border_box, across, down) }))
+}
+
+/// Section 5.1.2: with a ratio the limits of the height count for the width too. So do the border and padding.
+priv fn by_other_limits(s: Style, width: i64, base_height: Option<i64>, across: i64, down: i64) -> i64 {
+    let (w, h) = s.ratio ?? (1.0, 1.0)
+    let is_border_box = s.border_box
+    let least = std.num.max(least_outer(s.min_height, base_height, is_border_box, down) ?? 0, down)
+    let most = outer(s.max_height, base_height, is_border_box, down)
+    between(width, .Some(by_ratio(least, h, w, is_border_box, down, across)), most.map({ move x => by_ratio(x, h, w, is_border_box, down, across) }))
+}
+
+/// The contents are higher than the ratio allows. Recorded: in these cases the box does not always grow with them.
+priv fn refuse_growth(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
+    let s = boxes[at].style
+    let has_gap = boxes[at].content == .Flex && s.row_gap.is_share()
+    if !s.height.is_share() && !has_gap && !has_shares(boxes, at) { return }
+    if l.found.list.any({ d => d.feature == "aspect-ratio" && d.source == boxes[at].source }) { return }
+    l.found.error("BV5001", "aspect-ratio", "the contents are higher than the ratio allows, and how high the box is then depends on a share of a height", boxes[at].source, "Give the box `min-height: 0`, or use lengths without %.")
+}
+
+/// Whether something in the flow of a box counts from its height, itself or through boxes without a height of their own.
+priv fn has_shares(boxes: Vec<LayoutBox>, at: u64) -> bool {
+    let open = boxes[at].children.clone()
+    while open.try_pop() is .Some(child) {
+        let s = boxes[child].style
+        if s.position == .Absolute { continue }
+        if s.height.is_share() || s.min_height.is_share() || s.max_height.is_share() || s.basis.is_share() || (s.position != .Static && (s.inset.a.is_share() || s.inset.c.is_share())) { return true }
+        if s.height == .Auto { open.append_cloned(boxes[child].children) }
+    }
+    false
+}
+
+/// Reports a ratio where the size of the box did not follow the rules above in the recordings.
+priv fn refuse_ratio(s: Style, content: Content, n: Node, mut found: Findings) {
+    let is_pulled = s.position == .Absolute && s.inset.a != .Auto && s.inset.c != .Auto
+    if content is .Image { .. } {
+        if s.border_box && (s.border != NO_BORDERS || s.padding != ZERO_LENGTHS) {
+            found.error("BV5001", "aspect-ratio", "it is not supported on an image with a border or a padding", n.source, "Put the border or the padding on an element around the image.")
+        }
+    } else if is_pulled && s.align_self == .Some(.Stretch) && !s.self_is_normal {
+        found.error("BV5001", "aspect-ratio", "it is not supported on a box that `align-self: stretch` pulls from `top` to `bottom`", n.source, "Remove `align-self`, or give the box a height.")
+    }
+}
+
+/// An image whose own ratio is replaced: it keeps its own width, and the height follows. Without `auto` beside it, the
+/// ratio of the style counts and not that of the file.
+priv fn with_ratio(content: Content, ratio: Option<(f64, f64)>) -> Content {
+    let .Some((w, h)) = ratio else { return content }
+    let .Image { width, image, .. } = content else { return content }
+    .Image { width, height: limit(width.to_f64() * h / w), image }
+}

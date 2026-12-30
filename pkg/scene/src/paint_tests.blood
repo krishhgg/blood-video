@@ -239,6 +239,17 @@ test "what cannot be painted is reported" {
             ("border: 4px solid #000; border-top-width: 9px; border-radius: 8px", "BV5010 border-radius")
             ("border: 4px solid rgba(0, 0, 0, 0.5); background-image: linear-gradient(#000, #fff)", "BV5010 background-image")
         ] { assert painted_reports(fonts, "<div style=\"$box; $style\"></div>")? == [wanted.clone()] }
+        // A gradient fills the box, whatever these say. A share moves it if the box is not on whole pixels.
+        for (style, is_same) in [
+            ("background-size: cover; background-position: center; background-repeat: no-repeat", true), ("background-size: 100% 100%", true), ("background-size: 20px", false), ("background-size: 100% 50%", false)
+            ("background-position: 1px 0", false), ("background-repeat: round", false), ("background-repeat: space", false), ("margin-left: 0.25px; background-position: center", false), ("margin-left: 0.25px", true)
+            ("background-size: 20px; background-image: none", true), ("background-size: 20px; margin-left: -200px", true)
+        ] { assert "$style ${painted_reports(fonts, "<div style=\"$box; background-image: linear-gradient(#000, #fff); $style\"></div>")? == (if is_same { [] } else { ["BV5010 background-image"] })}" == "$style true" }
+        // Without a background to cut there is nothing to report.
+        for (style, wanted) in [("", ""), ("background-color: #000", "BV5010 background-clip"), ("background-image: linear-gradient(#000, #fff)", "BV5010 background-clip"), ("background-color: #000; margin-left: -200px", "")] {
+            assert "$style ${std.text.join(painted_reports(fonts, "<div style=\"$box; background-clip: text; $style\"></div>")?, ", ")}" == "$style $wanted"
+        }
+        assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"background: text #000\">b</span></div>")? == ["BV5010 background-clip"]
         for (style, wanted) in [("opacity: 0.5", "opacity"), ("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
             assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$style\">b</span></div>")? == ["BV5010 $wanted"]
         }
@@ -756,5 +767,16 @@ test "every page can be written or is reported" (seed: u64) {
         }
         // Layout refuses the others.
         assert reached >= 30 && written > 0
+    }
+}
+
+test "letters have the colour of -webkit-text-fill-color" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"font-family: 'Poppins'; color: #f00\">a<span style=\"-webkit-text-fill-color: #0f0\">b<b style=\"color: #00f; font-weight: 400\">c</b><b style=\"-webkit-text-fill-color: currentcolor; color: #00f; font-weight: 400\">d</b></span></div>"))?
+        let faces = faces()?
+        let colors: Vec<bvideo.contract.Color> = []
+        for command in paint(lay_out(t, [], faces, 640, 360), [], faces, 640, 360).list.commands { if command is .DrawGlyphs { color, .. } { colors.push(color) } }
+        assert colors == [color(255, 0, 0), color(0, 255, 0), color(0, 255, 0), color(0, 0, 255)]
     }
 }

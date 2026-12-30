@@ -1,0 +1,1040 @@
+style	
+style	font-variant-numeric: tabular-nums
+style	font-variant-numeric: normal
+style	font-variant: tabular-nums
+style	font: 9px Poppins
+div	0	0	font-variant-numeric: normal	
+div	0	0	font-variant-numeric: tabular-nums	font-variant-numeric: tabular-nums
+div	0	0	font-variant-numeric: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	0	0	font-variant-numeric: Normal	
+div	0	0	font-variant-numeric: tabular-nums tabular-nums	-
+div	0	0	font-variant-numeric: normal tabular-nums	-
+div	0	0	font-variant-numeric: tabular-nums normal	-
+div	0	0	font-variant-numeric: tabular-nums, normal	-
+div	0	0	font-variant-numeric: none	-
+div	0	0	font-variant-numeric: auto	-
+div	0	0	font-variant-numeric: tnum	-
+div	0	0	font-variant-numeric: 0	-
+div	0	0	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	0	0	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	0	0	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	0	0	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	0	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	0	0	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	0	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	0	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	0	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	0	font-variant-numeric: proportional-nums tabular-nums	-
+div	0	0	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	0	font-variant-numeric: small-caps	-
+div	0	0	font-variant-numeric: small-caps tabular-nums	-
+div	0	0	font-variant-numeric: common-ligatures tabular-nums	-
+div	0	0	font-variant-numeric: inherit	
+div	0	0	font-variant-numeric: initial	
+div	0	0	font-variant-numeric: unset	
+div	0	0	font-variant-numeric: revert	
+div	0	0	font-variant-numeric: inherit normal	-
+div	0	0	font-variant: normal	
+div	0	0	font-variant: tabular-nums	font-variant-numeric: tabular-nums
+div	0	0	font-variant: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	0	0	font-variant: Normal	
+div	0	0	font-variant: tabular-nums tabular-nums	-
+div	0	0	font-variant: normal tabular-nums	-
+div	0	0	font-variant: tabular-nums normal	-
+div	0	0	font-variant: tabular-nums, normal	-
+div	0	0	font-variant: none	
+div	0	0	font-variant: auto	-
+div	0	0	font-variant: tnum	-
+div	0	0	font-variant: 0	-
+div	0	0	font-variant: ordinal	font-variant-numeric: ordinal
+div	0	0	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	0	0	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	0	0	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	0	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	0	0	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	0	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	0	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	0	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	0	font-variant: proportional-nums tabular-nums	-
+div	0	0	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	0	font-variant: small-caps	
+div	0	0	font-variant: small-caps tabular-nums	font-variant-numeric: tabular-nums
+div	0	0	font-variant: common-ligatures tabular-nums	font-variant-numeric: tabular-nums
+div	0	0	font-variant: inherit	
+div	0	0	font-variant: initial	
+div	0	0	font-variant: unset	
+div	0	0	font-variant: revert	
+div	0	0	font-variant: inherit normal	-
+div	0	0	font: 20px Poppins	font-size: 20px
+div	0	0	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; line-height: 40px
+div	0	0	font: tabular-nums 20px Poppins	-
+div	0	0	font: 20px tabular-nums Poppins	font-size: 20px
+div	0	0	font: inherit	
+div	0	0	font: initial	
+div	0	0	font: unset	
+div	0	1	font-variant-numeric: normal	font-variant-numeric: normal
+div	0	1	font-variant-numeric: tabular-nums	
+div	0	1	font-variant-numeric: TABULAR-NUMS	
+div	0	1	font-variant-numeric: Normal	font-variant-numeric: normal
+div	0	1	font-variant-numeric: tabular-nums tabular-nums	-
+div	0	1	font-variant-numeric: normal tabular-nums	-
+div	0	1	font-variant-numeric: tabular-nums normal	-
+div	0	1	font-variant-numeric: tabular-nums, normal	-
+div	0	1	font-variant-numeric: none	-
+div	0	1	font-variant-numeric: auto	-
+div	0	1	font-variant-numeric: tnum	-
+div	0	1	font-variant-numeric: 0	-
+div	0	1	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	0	1	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	0	1	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	0	1	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	1	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	0	1	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	1	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	1	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	1	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	1	font-variant-numeric: proportional-nums tabular-nums	-
+div	0	1	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	1	font-variant-numeric: small-caps	-
+div	0	1	font-variant-numeric: small-caps tabular-nums	-
+div	0	1	font-variant-numeric: common-ligatures tabular-nums	-
+div	0	1	font-variant-numeric: inherit	font-variant-numeric: normal
+div	0	1	font-variant-numeric: initial	font-variant-numeric: normal
+div	0	1	font-variant-numeric: unset	font-variant-numeric: normal
+div	0	1	font-variant-numeric: revert	font-variant-numeric: normal
+div	0	1	font-variant-numeric: inherit normal	-
+div	0	1	font-variant: normal	font-variant-numeric: normal
+div	0	1	font-variant: tabular-nums	
+div	0	1	font-variant: TABULAR-NUMS	
+div	0	1	font-variant: Normal	font-variant-numeric: normal
+div	0	1	font-variant: tabular-nums tabular-nums	-
+div	0	1	font-variant: normal tabular-nums	-
+div	0	1	font-variant: tabular-nums normal	-
+div	0	1	font-variant: tabular-nums, normal	-
+div	0	1	font-variant: none	font-variant-numeric: normal
+div	0	1	font-variant: auto	-
+div	0	1	font-variant: tnum	-
+div	0	1	font-variant: 0	-
+div	0	1	font-variant: ordinal	font-variant-numeric: ordinal
+div	0	1	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	0	1	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	0	1	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	1	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	0	1	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	1	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	1	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	1	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	1	font-variant: proportional-nums tabular-nums	-
+div	0	1	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	1	font-variant: small-caps	font-variant-numeric: normal
+div	0	1	font-variant: small-caps tabular-nums	
+div	0	1	font-variant: common-ligatures tabular-nums	
+div	0	1	font-variant: inherit	font-variant-numeric: normal
+div	0	1	font-variant: initial	font-variant-numeric: normal
+div	0	1	font-variant: unset	font-variant-numeric: normal
+div	0	1	font-variant: revert	font-variant-numeric: normal
+div	0	1	font-variant: inherit normal	-
+div	0	1	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	0	1	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	0	1	font: tabular-nums 20px Poppins	-
+div	0	1	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	0	1	font: inherit	font-variant-numeric: normal
+div	0	1	font: initial	font-variant-numeric: normal
+div	0	1	font: unset	font-variant-numeric: normal
+div	0	2	font-variant-numeric: normal	
+div	0	2	font-variant-numeric: tabular-nums	font-variant-numeric: tabular-nums
+div	0	2	font-variant-numeric: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	0	2	font-variant-numeric: Normal	
+div	0	2	font-variant-numeric: tabular-nums tabular-nums	-
+div	0	2	font-variant-numeric: normal tabular-nums	-
+div	0	2	font-variant-numeric: tabular-nums normal	-
+div	0	2	font-variant-numeric: tabular-nums, normal	-
+div	0	2	font-variant-numeric: none	-
+div	0	2	font-variant-numeric: auto	-
+div	0	2	font-variant-numeric: tnum	-
+div	0	2	font-variant-numeric: 0	-
+div	0	2	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	0	2	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	0	2	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	0	2	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	2	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	0	2	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	2	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	2	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	2	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	2	font-variant-numeric: proportional-nums tabular-nums	-
+div	0	2	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	2	font-variant-numeric: small-caps	-
+div	0	2	font-variant-numeric: small-caps tabular-nums	-
+div	0	2	font-variant-numeric: common-ligatures tabular-nums	-
+div	0	2	font-variant-numeric: inherit	
+div	0	2	font-variant-numeric: initial	
+div	0	2	font-variant-numeric: unset	
+div	0	2	font-variant-numeric: revert	
+div	0	2	font-variant-numeric: inherit normal	-
+div	0	2	font-variant: normal	
+div	0	2	font-variant: tabular-nums	font-variant-numeric: tabular-nums
+div	0	2	font-variant: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	0	2	font-variant: Normal	
+div	0	2	font-variant: tabular-nums tabular-nums	-
+div	0	2	font-variant: normal tabular-nums	-
+div	0	2	font-variant: tabular-nums normal	-
+div	0	2	font-variant: tabular-nums, normal	-
+div	0	2	font-variant: none	
+div	0	2	font-variant: auto	-
+div	0	2	font-variant: tnum	-
+div	0	2	font-variant: 0	-
+div	0	2	font-variant: ordinal	font-variant-numeric: ordinal
+div	0	2	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	0	2	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	0	2	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	2	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	0	2	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	2	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	2	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	2	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	2	font-variant: proportional-nums tabular-nums	-
+div	0	2	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	2	font-variant: small-caps	
+div	0	2	font-variant: small-caps tabular-nums	font-variant-numeric: tabular-nums
+div	0	2	font-variant: common-ligatures tabular-nums	font-variant-numeric: tabular-nums
+div	0	2	font-variant: inherit	
+div	0	2	font-variant: initial	
+div	0	2	font-variant: unset	
+div	0	2	font-variant: revert	
+div	0	2	font-variant: inherit normal	-
+div	0	2	font: 20px Poppins	font-size: 20px
+div	0	2	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; line-height: 40px
+div	0	2	font: tabular-nums 20px Poppins	-
+div	0	2	font: 20px tabular-nums Poppins	font-size: 20px
+div	0	2	font: inherit	
+div	0	2	font: initial	
+div	0	2	font: unset	
+div	0	3	font-variant-numeric: normal	font-variant-numeric: normal
+div	0	3	font-variant-numeric: tabular-nums	
+div	0	3	font-variant-numeric: TABULAR-NUMS	
+div	0	3	font-variant-numeric: Normal	font-variant-numeric: normal
+div	0	3	font-variant-numeric: tabular-nums tabular-nums	-
+div	0	3	font-variant-numeric: normal tabular-nums	-
+div	0	3	font-variant-numeric: tabular-nums normal	-
+div	0	3	font-variant-numeric: tabular-nums, normal	-
+div	0	3	font-variant-numeric: none	-
+div	0	3	font-variant-numeric: auto	-
+div	0	3	font-variant-numeric: tnum	-
+div	0	3	font-variant-numeric: 0	-
+div	0	3	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	0	3	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	0	3	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	0	3	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	3	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	0	3	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	3	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	3	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	3	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	3	font-variant-numeric: proportional-nums tabular-nums	-
+div	0	3	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	3	font-variant-numeric: small-caps	-
+div	0	3	font-variant-numeric: small-caps tabular-nums	-
+div	0	3	font-variant-numeric: common-ligatures tabular-nums	-
+div	0	3	font-variant-numeric: inherit	font-variant-numeric: normal
+div	0	3	font-variant-numeric: initial	font-variant-numeric: normal
+div	0	3	font-variant-numeric: unset	font-variant-numeric: normal
+div	0	3	font-variant-numeric: revert	font-variant-numeric: normal
+div	0	3	font-variant-numeric: inherit normal	-
+div	0	3	font-variant: normal	font-variant-numeric: normal
+div	0	3	font-variant: tabular-nums	
+div	0	3	font-variant: TABULAR-NUMS	
+div	0	3	font-variant: Normal	font-variant-numeric: normal
+div	0	3	font-variant: tabular-nums tabular-nums	-
+div	0	3	font-variant: normal tabular-nums	-
+div	0	3	font-variant: tabular-nums normal	-
+div	0	3	font-variant: tabular-nums, normal	-
+div	0	3	font-variant: none	font-variant-numeric: normal
+div	0	3	font-variant: auto	-
+div	0	3	font-variant: tnum	-
+div	0	3	font-variant: 0	-
+div	0	3	font-variant: ordinal	font-variant-numeric: ordinal
+div	0	3	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	0	3	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	0	3	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	3	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	0	3	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	3	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	3	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	3	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	3	font-variant: proportional-nums tabular-nums	-
+div	0	3	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	3	font-variant: small-caps	font-variant-numeric: normal
+div	0	3	font-variant: small-caps tabular-nums	
+div	0	3	font-variant: common-ligatures tabular-nums	
+div	0	3	font-variant: inherit	font-variant-numeric: normal
+div	0	3	font-variant: initial	font-variant-numeric: normal
+div	0	3	font-variant: unset	font-variant-numeric: normal
+div	0	3	font-variant: revert	font-variant-numeric: normal
+div	0	3	font-variant: inherit normal	-
+div	0	3	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	0	3	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	0	3	font: tabular-nums 20px Poppins	-
+div	0	3	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	0	3	font: inherit	font-variant-numeric: normal
+div	0	3	font: initial	font-variant-numeric: normal
+div	0	3	font: unset	font-variant-numeric: normal
+div	0	4	font-variant-numeric: normal	
+div	0	4	font-variant-numeric: tabular-nums	font-variant-numeric: tabular-nums
+div	0	4	font-variant-numeric: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	0	4	font-variant-numeric: Normal	
+div	0	4	font-variant-numeric: tabular-nums tabular-nums	-
+div	0	4	font-variant-numeric: normal tabular-nums	-
+div	0	4	font-variant-numeric: tabular-nums normal	-
+div	0	4	font-variant-numeric: tabular-nums, normal	-
+div	0	4	font-variant-numeric: none	-
+div	0	4	font-variant-numeric: auto	-
+div	0	4	font-variant-numeric: tnum	-
+div	0	4	font-variant-numeric: 0	-
+div	0	4	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	0	4	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	0	4	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	0	4	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	4	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	0	4	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	4	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	4	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	4	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	4	font-variant-numeric: proportional-nums tabular-nums	-
+div	0	4	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	4	font-variant-numeric: small-caps	-
+div	0	4	font-variant-numeric: small-caps tabular-nums	-
+div	0	4	font-variant-numeric: common-ligatures tabular-nums	-
+div	0	4	font-variant-numeric: inherit	
+div	0	4	font-variant-numeric: initial	
+div	0	4	font-variant-numeric: unset	
+div	0	4	font-variant-numeric: revert	
+div	0	4	font-variant-numeric: inherit normal	-
+div	0	4	font-variant: normal	
+div	0	4	font-variant: tabular-nums	font-variant-numeric: tabular-nums
+div	0	4	font-variant: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	0	4	font-variant: Normal	
+div	0	4	font-variant: tabular-nums tabular-nums	-
+div	0	4	font-variant: normal tabular-nums	-
+div	0	4	font-variant: tabular-nums normal	-
+div	0	4	font-variant: tabular-nums, normal	-
+div	0	4	font-variant: none	
+div	0	4	font-variant: auto	-
+div	0	4	font-variant: tnum	-
+div	0	4	font-variant: 0	-
+div	0	4	font-variant: ordinal	font-variant-numeric: ordinal
+div	0	4	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	0	4	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	0	4	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	0	4	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	0	4	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	0	4	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	0	4	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	0	4	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	0	4	font-variant: proportional-nums tabular-nums	-
+div	0	4	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	0	4	font-variant: small-caps	
+div	0	4	font-variant: small-caps tabular-nums	font-variant-numeric: tabular-nums
+div	0	4	font-variant: common-ligatures tabular-nums	font-variant-numeric: tabular-nums
+div	0	4	font-variant: inherit	
+div	0	4	font-variant: initial	
+div	0	4	font-variant: unset	
+div	0	4	font-variant: revert	
+div	0	4	font-variant: inherit normal	-
+div	0	4	font: 20px Poppins	font-size: 20px
+div	0	4	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; line-height: 40px
+div	0	4	font: tabular-nums 20px Poppins	-
+div	0	4	font: 20px tabular-nums Poppins	font-size: 20px
+div	0	4	font: inherit	font-size: 16px
+div	0	4	font: initial	font-size: 16px
+div	0	4	font: unset	font-size: 16px
+div	1	0	font-variant-numeric: normal	font-variant-numeric: normal
+div	1	0	font-variant-numeric: tabular-nums	
+div	1	0	font-variant-numeric: TABULAR-NUMS	
+div	1	0	font-variant-numeric: Normal	font-variant-numeric: normal
+div	1	0	font-variant-numeric: tabular-nums tabular-nums	-
+div	1	0	font-variant-numeric: normal tabular-nums	-
+div	1	0	font-variant-numeric: tabular-nums normal	-
+div	1	0	font-variant-numeric: tabular-nums, normal	-
+div	1	0	font-variant-numeric: none	-
+div	1	0	font-variant-numeric: auto	-
+div	1	0	font-variant-numeric: tnum	-
+div	1	0	font-variant-numeric: 0	-
+div	1	0	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	1	0	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	1	0	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	1	0	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	0	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	1	0	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	0	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	0	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	0	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	0	font-variant-numeric: proportional-nums tabular-nums	-
+div	1	0	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	0	font-variant-numeric: small-caps	-
+div	1	0	font-variant-numeric: small-caps tabular-nums	-
+div	1	0	font-variant-numeric: common-ligatures tabular-nums	-
+div	1	0	font-variant-numeric: inherit	
+div	1	0	font-variant-numeric: initial	font-variant-numeric: normal
+div	1	0	font-variant-numeric: unset	
+div	1	0	font-variant-numeric: revert	
+div	1	0	font-variant-numeric: inherit normal	-
+div	1	0	font-variant: normal	font-variant-numeric: normal
+div	1	0	font-variant: tabular-nums	
+div	1	0	font-variant: TABULAR-NUMS	
+div	1	0	font-variant: Normal	font-variant-numeric: normal
+div	1	0	font-variant: tabular-nums tabular-nums	-
+div	1	0	font-variant: normal tabular-nums	-
+div	1	0	font-variant: tabular-nums normal	-
+div	1	0	font-variant: tabular-nums, normal	-
+div	1	0	font-variant: none	font-variant-numeric: normal
+div	1	0	font-variant: auto	-
+div	1	0	font-variant: tnum	-
+div	1	0	font-variant: 0	-
+div	1	0	font-variant: ordinal	font-variant-numeric: ordinal
+div	1	0	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	1	0	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	1	0	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	0	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	1	0	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	0	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	0	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	0	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	0	font-variant: proportional-nums tabular-nums	-
+div	1	0	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	0	font-variant: small-caps	font-variant-numeric: normal
+div	1	0	font-variant: small-caps tabular-nums	
+div	1	0	font-variant: common-ligatures tabular-nums	
+div	1	0	font-variant: inherit	
+div	1	0	font-variant: initial	font-variant-numeric: normal
+div	1	0	font-variant: unset	
+div	1	0	font-variant: revert	
+div	1	0	font-variant: inherit normal	-
+div	1	0	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	1	0	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	1	0	font: tabular-nums 20px Poppins	-
+div	1	0	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	1	0	font: inherit	
+div	1	0	font: initial	font-variant-numeric: normal
+div	1	0	font: unset	
+div	1	1	font-variant-numeric: normal	font-variant-numeric: normal
+div	1	1	font-variant-numeric: tabular-nums	
+div	1	1	font-variant-numeric: TABULAR-NUMS	
+div	1	1	font-variant-numeric: Normal	font-variant-numeric: normal
+div	1	1	font-variant-numeric: tabular-nums tabular-nums	-
+div	1	1	font-variant-numeric: normal tabular-nums	-
+div	1	1	font-variant-numeric: tabular-nums normal	-
+div	1	1	font-variant-numeric: tabular-nums, normal	-
+div	1	1	font-variant-numeric: none	-
+div	1	1	font-variant-numeric: auto	-
+div	1	1	font-variant-numeric: tnum	-
+div	1	1	font-variant-numeric: 0	-
+div	1	1	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	1	1	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	1	1	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	1	1	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	1	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	1	1	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	1	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	1	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	1	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	1	font-variant-numeric: proportional-nums tabular-nums	-
+div	1	1	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	1	font-variant-numeric: small-caps	-
+div	1	1	font-variant-numeric: small-caps tabular-nums	-
+div	1	1	font-variant-numeric: common-ligatures tabular-nums	-
+div	1	1	font-variant-numeric: inherit	
+div	1	1	font-variant-numeric: initial	font-variant-numeric: normal
+div	1	1	font-variant-numeric: unset	
+div	1	1	font-variant-numeric: revert	
+div	1	1	font-variant-numeric: inherit normal	-
+div	1	1	font-variant: normal	font-variant-numeric: normal
+div	1	1	font-variant: tabular-nums	
+div	1	1	font-variant: TABULAR-NUMS	
+div	1	1	font-variant: Normal	font-variant-numeric: normal
+div	1	1	font-variant: tabular-nums tabular-nums	-
+div	1	1	font-variant: normal tabular-nums	-
+div	1	1	font-variant: tabular-nums normal	-
+div	1	1	font-variant: tabular-nums, normal	-
+div	1	1	font-variant: none	font-variant-numeric: normal
+div	1	1	font-variant: auto	-
+div	1	1	font-variant: tnum	-
+div	1	1	font-variant: 0	-
+div	1	1	font-variant: ordinal	font-variant-numeric: ordinal
+div	1	1	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	1	1	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	1	1	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	1	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	1	1	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	1	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	1	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	1	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	1	font-variant: proportional-nums tabular-nums	-
+div	1	1	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	1	font-variant: small-caps	font-variant-numeric: normal
+div	1	1	font-variant: small-caps tabular-nums	
+div	1	1	font-variant: common-ligatures tabular-nums	
+div	1	1	font-variant: inherit	
+div	1	1	font-variant: initial	font-variant-numeric: normal
+div	1	1	font-variant: unset	
+div	1	1	font-variant: revert	
+div	1	1	font-variant: inherit normal	-
+div	1	1	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	1	1	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	1	1	font: tabular-nums 20px Poppins	-
+div	1	1	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	1	1	font: inherit	
+div	1	1	font: initial	font-variant-numeric: normal
+div	1	1	font: unset	
+div	1	2	font-variant-numeric: normal	
+div	1	2	font-variant-numeric: tabular-nums	font-variant-numeric: tabular-nums
+div	1	2	font-variant-numeric: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	1	2	font-variant-numeric: Normal	
+div	1	2	font-variant-numeric: tabular-nums tabular-nums	-
+div	1	2	font-variant-numeric: normal tabular-nums	-
+div	1	2	font-variant-numeric: tabular-nums normal	-
+div	1	2	font-variant-numeric: tabular-nums, normal	-
+div	1	2	font-variant-numeric: none	-
+div	1	2	font-variant-numeric: auto	-
+div	1	2	font-variant-numeric: tnum	-
+div	1	2	font-variant-numeric: 0	-
+div	1	2	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	1	2	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	1	2	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	1	2	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	2	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	1	2	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	2	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	2	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	2	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	2	font-variant-numeric: proportional-nums tabular-nums	-
+div	1	2	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	2	font-variant-numeric: small-caps	-
+div	1	2	font-variant-numeric: small-caps tabular-nums	-
+div	1	2	font-variant-numeric: common-ligatures tabular-nums	-
+div	1	2	font-variant-numeric: inherit	font-variant-numeric: tabular-nums
+div	1	2	font-variant-numeric: initial	
+div	1	2	font-variant-numeric: unset	font-variant-numeric: tabular-nums
+div	1	2	font-variant-numeric: revert	font-variant-numeric: tabular-nums
+div	1	2	font-variant-numeric: inherit normal	-
+div	1	2	font-variant: normal	
+div	1	2	font-variant: tabular-nums	font-variant-numeric: tabular-nums
+div	1	2	font-variant: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	1	2	font-variant: Normal	
+div	1	2	font-variant: tabular-nums tabular-nums	-
+div	1	2	font-variant: normal tabular-nums	-
+div	1	2	font-variant: tabular-nums normal	-
+div	1	2	font-variant: tabular-nums, normal	-
+div	1	2	font-variant: none	
+div	1	2	font-variant: auto	-
+div	1	2	font-variant: tnum	-
+div	1	2	font-variant: 0	-
+div	1	2	font-variant: ordinal	font-variant-numeric: ordinal
+div	1	2	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	1	2	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	1	2	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	2	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	1	2	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	2	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	2	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	2	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	2	font-variant: proportional-nums tabular-nums	-
+div	1	2	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	2	font-variant: small-caps	
+div	1	2	font-variant: small-caps tabular-nums	font-variant-numeric: tabular-nums
+div	1	2	font-variant: common-ligatures tabular-nums	font-variant-numeric: tabular-nums
+div	1	2	font-variant: inherit	font-variant-numeric: tabular-nums
+div	1	2	font-variant: initial	
+div	1	2	font-variant: unset	font-variant-numeric: tabular-nums
+div	1	2	font-variant: revert	font-variant-numeric: tabular-nums
+div	1	2	font-variant: inherit normal	-
+div	1	2	font: 20px Poppins	font-size: 20px
+div	1	2	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; line-height: 40px
+div	1	2	font: tabular-nums 20px Poppins	-
+div	1	2	font: 20px tabular-nums Poppins	font-size: 20px
+div	1	2	font: inherit	font-variant-numeric: tabular-nums
+div	1	2	font: initial	
+div	1	2	font: unset	font-variant-numeric: tabular-nums
+div	1	3	font-variant-numeric: normal	font-variant-numeric: normal
+div	1	3	font-variant-numeric: tabular-nums	
+div	1	3	font-variant-numeric: TABULAR-NUMS	
+div	1	3	font-variant-numeric: Normal	font-variant-numeric: normal
+div	1	3	font-variant-numeric: tabular-nums tabular-nums	-
+div	1	3	font-variant-numeric: normal tabular-nums	-
+div	1	3	font-variant-numeric: tabular-nums normal	-
+div	1	3	font-variant-numeric: tabular-nums, normal	-
+div	1	3	font-variant-numeric: none	-
+div	1	3	font-variant-numeric: auto	-
+div	1	3	font-variant-numeric: tnum	-
+div	1	3	font-variant-numeric: 0	-
+div	1	3	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	1	3	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	1	3	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	1	3	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	3	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	1	3	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	3	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	3	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	3	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	3	font-variant-numeric: proportional-nums tabular-nums	-
+div	1	3	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	3	font-variant-numeric: small-caps	-
+div	1	3	font-variant-numeric: small-caps tabular-nums	-
+div	1	3	font-variant-numeric: common-ligatures tabular-nums	-
+div	1	3	font-variant-numeric: inherit	
+div	1	3	font-variant-numeric: initial	font-variant-numeric: normal
+div	1	3	font-variant-numeric: unset	
+div	1	3	font-variant-numeric: revert	
+div	1	3	font-variant-numeric: inherit normal	-
+div	1	3	font-variant: normal	font-variant-numeric: normal
+div	1	3	font-variant: tabular-nums	
+div	1	3	font-variant: TABULAR-NUMS	
+div	1	3	font-variant: Normal	font-variant-numeric: normal
+div	1	3	font-variant: tabular-nums tabular-nums	-
+div	1	3	font-variant: normal tabular-nums	-
+div	1	3	font-variant: tabular-nums normal	-
+div	1	3	font-variant: tabular-nums, normal	-
+div	1	3	font-variant: none	font-variant-numeric: normal
+div	1	3	font-variant: auto	-
+div	1	3	font-variant: tnum	-
+div	1	3	font-variant: 0	-
+div	1	3	font-variant: ordinal	font-variant-numeric: ordinal
+div	1	3	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	1	3	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	1	3	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	3	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	1	3	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	3	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	3	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	3	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	3	font-variant: proportional-nums tabular-nums	-
+div	1	3	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	3	font-variant: small-caps	font-variant-numeric: normal
+div	1	3	font-variant: small-caps tabular-nums	
+div	1	3	font-variant: common-ligatures tabular-nums	
+div	1	3	font-variant: inherit	
+div	1	3	font-variant: initial	font-variant-numeric: normal
+div	1	3	font-variant: unset	
+div	1	3	font-variant: revert	
+div	1	3	font-variant: inherit normal	-
+div	1	3	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	1	3	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	1	3	font: tabular-nums 20px Poppins	-
+div	1	3	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	1	3	font: inherit	
+div	1	3	font: initial	font-variant-numeric: normal
+div	1	3	font: unset	
+div	1	4	font-variant-numeric: normal	
+div	1	4	font-variant-numeric: tabular-nums	font-variant-numeric: tabular-nums
+div	1	4	font-variant-numeric: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	1	4	font-variant-numeric: Normal	
+div	1	4	font-variant-numeric: tabular-nums tabular-nums	-
+div	1	4	font-variant-numeric: normal tabular-nums	-
+div	1	4	font-variant-numeric: tabular-nums normal	-
+div	1	4	font-variant-numeric: tabular-nums, normal	-
+div	1	4	font-variant-numeric: none	-
+div	1	4	font-variant-numeric: auto	-
+div	1	4	font-variant-numeric: tnum	-
+div	1	4	font-variant-numeric: 0	-
+div	1	4	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	1	4	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	1	4	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	1	4	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	4	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	1	4	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	4	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	4	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	4	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	4	font-variant-numeric: proportional-nums tabular-nums	-
+div	1	4	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	4	font-variant-numeric: small-caps	-
+div	1	4	font-variant-numeric: small-caps tabular-nums	-
+div	1	4	font-variant-numeric: common-ligatures tabular-nums	-
+div	1	4	font-variant-numeric: inherit	font-variant-numeric: tabular-nums
+div	1	4	font-variant-numeric: initial	
+div	1	4	font-variant-numeric: unset	font-variant-numeric: tabular-nums
+div	1	4	font-variant-numeric: revert	font-variant-numeric: tabular-nums
+div	1	4	font-variant-numeric: inherit normal	-
+div	1	4	font-variant: normal	
+div	1	4	font-variant: tabular-nums	font-variant-numeric: tabular-nums
+div	1	4	font-variant: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	1	4	font-variant: Normal	
+div	1	4	font-variant: tabular-nums tabular-nums	-
+div	1	4	font-variant: normal tabular-nums	-
+div	1	4	font-variant: tabular-nums normal	-
+div	1	4	font-variant: tabular-nums, normal	-
+div	1	4	font-variant: none	
+div	1	4	font-variant: auto	-
+div	1	4	font-variant: tnum	-
+div	1	4	font-variant: 0	-
+div	1	4	font-variant: ordinal	font-variant-numeric: ordinal
+div	1	4	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	1	4	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	1	4	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	1	4	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	1	4	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	1	4	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	1	4	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	1	4	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	1	4	font-variant: proportional-nums tabular-nums	-
+div	1	4	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	1	4	font-variant: small-caps	
+div	1	4	font-variant: small-caps tabular-nums	font-variant-numeric: tabular-nums
+div	1	4	font-variant: common-ligatures tabular-nums	font-variant-numeric: tabular-nums
+div	1	4	font-variant: inherit	font-variant-numeric: tabular-nums
+div	1	4	font-variant: initial	
+div	1	4	font-variant: unset	font-variant-numeric: tabular-nums
+div	1	4	font-variant: revert	font-variant-numeric: tabular-nums
+div	1	4	font-variant: inherit normal	-
+div	1	4	font: 20px Poppins	font-size: 20px
+div	1	4	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; line-height: 40px
+div	1	4	font: tabular-nums 20px Poppins	-
+div	1	4	font: 20px tabular-nums Poppins	font-size: 20px
+div	1	4	font: inherit	font-size: 16px; font-variant-numeric: tabular-nums
+div	1	4	font: initial	font-size: 16px
+div	1	4	font: unset	font-size: 16px; font-variant-numeric: tabular-nums
+div	3	0	font-variant-numeric: normal	font-variant-numeric: normal
+div	3	0	font-variant-numeric: tabular-nums	
+div	3	0	font-variant-numeric: TABULAR-NUMS	
+div	3	0	font-variant-numeric: Normal	font-variant-numeric: normal
+div	3	0	font-variant-numeric: tabular-nums tabular-nums	-
+div	3	0	font-variant-numeric: normal tabular-nums	-
+div	3	0	font-variant-numeric: tabular-nums normal	-
+div	3	0	font-variant-numeric: tabular-nums, normal	-
+div	3	0	font-variant-numeric: none	-
+div	3	0	font-variant-numeric: auto	-
+div	3	0	font-variant-numeric: tnum	-
+div	3	0	font-variant-numeric: 0	-
+div	3	0	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	3	0	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	3	0	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	3	0	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	0	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	3	0	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	0	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	0	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	0	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	0	font-variant-numeric: proportional-nums tabular-nums	-
+div	3	0	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	0	font-variant-numeric: small-caps	-
+div	3	0	font-variant-numeric: small-caps tabular-nums	-
+div	3	0	font-variant-numeric: common-ligatures tabular-nums	-
+div	3	0	font-variant-numeric: inherit	
+div	3	0	font-variant-numeric: initial	font-variant-numeric: normal
+div	3	0	font-variant-numeric: unset	
+div	3	0	font-variant-numeric: revert	
+div	3	0	font-variant-numeric: inherit normal	-
+div	3	0	font-variant: normal	font-variant-numeric: normal
+div	3	0	font-variant: tabular-nums	
+div	3	0	font-variant: TABULAR-NUMS	
+div	3	0	font-variant: Normal	font-variant-numeric: normal
+div	3	0	font-variant: tabular-nums tabular-nums	-
+div	3	0	font-variant: normal tabular-nums	-
+div	3	0	font-variant: tabular-nums normal	-
+div	3	0	font-variant: tabular-nums, normal	-
+div	3	0	font-variant: none	font-variant-numeric: normal
+div	3	0	font-variant: auto	-
+div	3	0	font-variant: tnum	-
+div	3	0	font-variant: 0	-
+div	3	0	font-variant: ordinal	font-variant-numeric: ordinal
+div	3	0	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	3	0	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	3	0	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	0	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	3	0	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	0	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	0	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	0	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	0	font-variant: proportional-nums tabular-nums	-
+div	3	0	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	0	font-variant: small-caps	font-variant-numeric: normal
+div	3	0	font-variant: small-caps tabular-nums	
+div	3	0	font-variant: common-ligatures tabular-nums	
+div	3	0	font-variant: inherit	
+div	3	0	font-variant: initial	font-variant-numeric: normal
+div	3	0	font-variant: unset	
+div	3	0	font-variant: revert	
+div	3	0	font-variant: inherit normal	-
+div	3	0	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	3	0	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	3	0	font: tabular-nums 20px Poppins	-
+div	3	0	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	3	0	font: inherit	
+div	3	0	font: initial	font-variant-numeric: normal
+div	3	0	font: unset	
+div	3	1	font-variant-numeric: normal	font-variant-numeric: normal
+div	3	1	font-variant-numeric: tabular-nums	
+div	3	1	font-variant-numeric: TABULAR-NUMS	
+div	3	1	font-variant-numeric: Normal	font-variant-numeric: normal
+div	3	1	font-variant-numeric: tabular-nums tabular-nums	-
+div	3	1	font-variant-numeric: normal tabular-nums	-
+div	3	1	font-variant-numeric: tabular-nums normal	-
+div	3	1	font-variant-numeric: tabular-nums, normal	-
+div	3	1	font-variant-numeric: none	-
+div	3	1	font-variant-numeric: auto	-
+div	3	1	font-variant-numeric: tnum	-
+div	3	1	font-variant-numeric: 0	-
+div	3	1	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	3	1	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	3	1	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	3	1	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	1	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	3	1	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	1	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	1	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	1	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	1	font-variant-numeric: proportional-nums tabular-nums	-
+div	3	1	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	1	font-variant-numeric: small-caps	-
+div	3	1	font-variant-numeric: small-caps tabular-nums	-
+div	3	1	font-variant-numeric: common-ligatures tabular-nums	-
+div	3	1	font-variant-numeric: inherit	
+div	3	1	font-variant-numeric: initial	font-variant-numeric: normal
+div	3	1	font-variant-numeric: unset	
+div	3	1	font-variant-numeric: revert	
+div	3	1	font-variant-numeric: inherit normal	-
+div	3	1	font-variant: normal	font-variant-numeric: normal
+div	3	1	font-variant: tabular-nums	
+div	3	1	font-variant: TABULAR-NUMS	
+div	3	1	font-variant: Normal	font-variant-numeric: normal
+div	3	1	font-variant: tabular-nums tabular-nums	-
+div	3	1	font-variant: normal tabular-nums	-
+div	3	1	font-variant: tabular-nums normal	-
+div	3	1	font-variant: tabular-nums, normal	-
+div	3	1	font-variant: none	font-variant-numeric: normal
+div	3	1	font-variant: auto	-
+div	3	1	font-variant: tnum	-
+div	3	1	font-variant: 0	-
+div	3	1	font-variant: ordinal	font-variant-numeric: ordinal
+div	3	1	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	3	1	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	3	1	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	1	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	3	1	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	1	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	1	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	1	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	1	font-variant: proportional-nums tabular-nums	-
+div	3	1	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	1	font-variant: small-caps	font-variant-numeric: normal
+div	3	1	font-variant: small-caps tabular-nums	
+div	3	1	font-variant: common-ligatures tabular-nums	
+div	3	1	font-variant: inherit	
+div	3	1	font-variant: initial	font-variant-numeric: normal
+div	3	1	font-variant: unset	
+div	3	1	font-variant: revert	
+div	3	1	font-variant: inherit normal	-
+div	3	1	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	3	1	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	3	1	font: tabular-nums 20px Poppins	-
+div	3	1	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	3	1	font: inherit	
+div	3	1	font: initial	font-variant-numeric: normal
+div	3	1	font: unset	
+div	3	2	font-variant-numeric: normal	
+div	3	2	font-variant-numeric: tabular-nums	font-variant-numeric: tabular-nums
+div	3	2	font-variant-numeric: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	3	2	font-variant-numeric: Normal	
+div	3	2	font-variant-numeric: tabular-nums tabular-nums	-
+div	3	2	font-variant-numeric: normal tabular-nums	-
+div	3	2	font-variant-numeric: tabular-nums normal	-
+div	3	2	font-variant-numeric: tabular-nums, normal	-
+div	3	2	font-variant-numeric: none	-
+div	3	2	font-variant-numeric: auto	-
+div	3	2	font-variant-numeric: tnum	-
+div	3	2	font-variant-numeric: 0	-
+div	3	2	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	3	2	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	3	2	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	3	2	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	2	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	3	2	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	2	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	2	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	2	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	2	font-variant-numeric: proportional-nums tabular-nums	-
+div	3	2	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	2	font-variant-numeric: small-caps	-
+div	3	2	font-variant-numeric: small-caps tabular-nums	-
+div	3	2	font-variant-numeric: common-ligatures tabular-nums	-
+div	3	2	font-variant-numeric: inherit	font-variant-numeric: tabular-nums
+div	3	2	font-variant-numeric: initial	
+div	3	2	font-variant-numeric: unset	font-variant-numeric: tabular-nums
+div	3	2	font-variant-numeric: revert	font-variant-numeric: tabular-nums
+div	3	2	font-variant-numeric: inherit normal	-
+div	3	2	font-variant: normal	
+div	3	2	font-variant: tabular-nums	font-variant-numeric: tabular-nums
+div	3	2	font-variant: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	3	2	font-variant: Normal	
+div	3	2	font-variant: tabular-nums tabular-nums	-
+div	3	2	font-variant: normal tabular-nums	-
+div	3	2	font-variant: tabular-nums normal	-
+div	3	2	font-variant: tabular-nums, normal	-
+div	3	2	font-variant: none	
+div	3	2	font-variant: auto	-
+div	3	2	font-variant: tnum	-
+div	3	2	font-variant: 0	-
+div	3	2	font-variant: ordinal	font-variant-numeric: ordinal
+div	3	2	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	3	2	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	3	2	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	2	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	3	2	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	2	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	2	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	2	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	2	font-variant: proportional-nums tabular-nums	-
+div	3	2	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	2	font-variant: small-caps	
+div	3	2	font-variant: small-caps tabular-nums	font-variant-numeric: tabular-nums
+div	3	2	font-variant: common-ligatures tabular-nums	font-variant-numeric: tabular-nums
+div	3	2	font-variant: inherit	font-variant-numeric: tabular-nums
+div	3	2	font-variant: initial	
+div	3	2	font-variant: unset	font-variant-numeric: tabular-nums
+div	3	2	font-variant: revert	font-variant-numeric: tabular-nums
+div	3	2	font-variant: inherit normal	-
+div	3	2	font: 20px Poppins	font-size: 20px
+div	3	2	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; line-height: 40px
+div	3	2	font: tabular-nums 20px Poppins	-
+div	3	2	font: 20px tabular-nums Poppins	font-size: 20px
+div	3	2	font: inherit	font-variant-numeric: tabular-nums
+div	3	2	font: initial	
+div	3	2	font: unset	font-variant-numeric: tabular-nums
+div	3	3	font-variant-numeric: normal	font-variant-numeric: normal
+div	3	3	font-variant-numeric: tabular-nums	
+div	3	3	font-variant-numeric: TABULAR-NUMS	
+div	3	3	font-variant-numeric: Normal	font-variant-numeric: normal
+div	3	3	font-variant-numeric: tabular-nums tabular-nums	-
+div	3	3	font-variant-numeric: normal tabular-nums	-
+div	3	3	font-variant-numeric: tabular-nums normal	-
+div	3	3	font-variant-numeric: tabular-nums, normal	-
+div	3	3	font-variant-numeric: none	-
+div	3	3	font-variant-numeric: auto	-
+div	3	3	font-variant-numeric: tnum	-
+div	3	3	font-variant-numeric: 0	-
+div	3	3	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	3	3	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	3	3	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	3	3	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	3	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	3	3	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	3	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	3	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	3	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	3	font-variant-numeric: proportional-nums tabular-nums	-
+div	3	3	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	3	font-variant-numeric: small-caps	-
+div	3	3	font-variant-numeric: small-caps tabular-nums	-
+div	3	3	font-variant-numeric: common-ligatures tabular-nums	-
+div	3	3	font-variant-numeric: inherit	
+div	3	3	font-variant-numeric: initial	font-variant-numeric: normal
+div	3	3	font-variant-numeric: unset	
+div	3	3	font-variant-numeric: revert	
+div	3	3	font-variant-numeric: inherit normal	-
+div	3	3	font-variant: normal	font-variant-numeric: normal
+div	3	3	font-variant: tabular-nums	
+div	3	3	font-variant: TABULAR-NUMS	
+div	3	3	font-variant: Normal	font-variant-numeric: normal
+div	3	3	font-variant: tabular-nums tabular-nums	-
+div	3	3	font-variant: normal tabular-nums	-
+div	3	3	font-variant: tabular-nums normal	-
+div	3	3	font-variant: tabular-nums, normal	-
+div	3	3	font-variant: none	font-variant-numeric: normal
+div	3	3	font-variant: auto	-
+div	3	3	font-variant: tnum	-
+div	3	3	font-variant: 0	-
+div	3	3	font-variant: ordinal	font-variant-numeric: ordinal
+div	3	3	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	3	3	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	3	3	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	3	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	3	3	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	3	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	3	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	3	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	3	font-variant: proportional-nums tabular-nums	-
+div	3	3	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	3	font-variant: small-caps	font-variant-numeric: normal
+div	3	3	font-variant: small-caps tabular-nums	
+div	3	3	font-variant: common-ligatures tabular-nums	
+div	3	3	font-variant: inherit	
+div	3	3	font-variant: initial	font-variant-numeric: normal
+div	3	3	font-variant: unset	
+div	3	3	font-variant: revert	
+div	3	3	font-variant: inherit normal	-
+div	3	3	font: 20px Poppins	font-size: 20px; font-variant-numeric: normal
+div	3	3	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; font-variant-numeric: normal; line-height: 40px
+div	3	3	font: tabular-nums 20px Poppins	-
+div	3	3	font: 20px tabular-nums Poppins	font-size: 20px; font-variant-numeric: normal
+div	3	3	font: inherit	
+div	3	3	font: initial	font-variant-numeric: normal
+div	3	3	font: unset	
+div	3	4	font-variant-numeric: normal	
+div	3	4	font-variant-numeric: tabular-nums	font-variant-numeric: tabular-nums
+div	3	4	font-variant-numeric: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	3	4	font-variant-numeric: Normal	
+div	3	4	font-variant-numeric: tabular-nums tabular-nums	-
+div	3	4	font-variant-numeric: normal tabular-nums	-
+div	3	4	font-variant-numeric: tabular-nums normal	-
+div	3	4	font-variant-numeric: tabular-nums, normal	-
+div	3	4	font-variant-numeric: none	-
+div	3	4	font-variant-numeric: auto	-
+div	3	4	font-variant-numeric: tnum	-
+div	3	4	font-variant-numeric: 0	-
+div	3	4	font-variant-numeric: ordinal	font-variant-numeric: ordinal
+div	3	4	font-variant-numeric: slashed-zero	font-variant-numeric: slashed-zero
+div	3	4	font-variant-numeric: lining-nums	font-variant-numeric: lining-nums
+div	3	4	font-variant-numeric: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	4	font-variant-numeric: proportional-nums	font-variant-numeric: proportional-nums
+div	3	4	font-variant-numeric: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	4	font-variant-numeric: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	4	font-variant-numeric: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	4	font-variant-numeric: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	4	font-variant-numeric: proportional-nums tabular-nums	-
+div	3	4	font-variant-numeric: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	4	font-variant-numeric: small-caps	-
+div	3	4	font-variant-numeric: small-caps tabular-nums	-
+div	3	4	font-variant-numeric: common-ligatures tabular-nums	-
+div	3	4	font-variant-numeric: inherit	font-variant-numeric: tabular-nums
+div	3	4	font-variant-numeric: initial	
+div	3	4	font-variant-numeric: unset	font-variant-numeric: tabular-nums
+div	3	4	font-variant-numeric: revert	font-variant-numeric: tabular-nums
+div	3	4	font-variant-numeric: inherit normal	-
+div	3	4	font-variant: normal	
+div	3	4	font-variant: tabular-nums	font-variant-numeric: tabular-nums
+div	3	4	font-variant: TABULAR-NUMS	font-variant-numeric: tabular-nums
+div	3	4	font-variant: Normal	
+div	3	4	font-variant: tabular-nums tabular-nums	-
+div	3	4	font-variant: normal tabular-nums	-
+div	3	4	font-variant: tabular-nums normal	-
+div	3	4	font-variant: tabular-nums, normal	-
+div	3	4	font-variant: none	
+div	3	4	font-variant: auto	-
+div	3	4	font-variant: tnum	-
+div	3	4	font-variant: 0	-
+div	3	4	font-variant: ordinal	font-variant-numeric: ordinal
+div	3	4	font-variant: slashed-zero	font-variant-numeric: slashed-zero
+div	3	4	font-variant: lining-nums	font-variant-numeric: lining-nums
+div	3	4	font-variant: oldstyle-nums	font-variant-numeric: oldstyle-nums
+div	3	4	font-variant: proportional-nums	font-variant-numeric: proportional-nums
+div	3	4	font-variant: diagonal-fractions	font-variant-numeric: diagonal-fractions
+div	3	4	font-variant: stacked-fractions	font-variant-numeric: stacked-fractions
+div	3	4	font-variant: ordinal tabular-nums	font-variant-numeric: tabular-nums ordinal
+div	3	4	font-variant: tabular-nums slashed-zero	font-variant-numeric: tabular-nums slashed-zero
+div	3	4	font-variant: proportional-nums tabular-nums	-
+div	3	4	font-variant: lining-nums tabular-nums ordinal	font-variant-numeric: lining-nums tabular-nums ordinal
+div	3	4	font-variant: small-caps	
+div	3	4	font-variant: small-caps tabular-nums	font-variant-numeric: tabular-nums
+div	3	4	font-variant: common-ligatures tabular-nums	font-variant-numeric: tabular-nums
+div	3	4	font-variant: inherit	font-variant-numeric: tabular-nums
+div	3	4	font-variant: initial	
+div	3	4	font-variant: unset	font-variant-numeric: tabular-nums
+div	3	4	font-variant: revert	font-variant-numeric: tabular-nums
+div	3	4	font-variant: inherit normal	-
+div	3	4	font: 20px Poppins	font-size: 20px
+div	3	4	font: bold 20px/2 Poppins	font-size: 20px; font-weight: 700; line-height: 40px
+div	3	4	font: tabular-nums 20px Poppins	-
+div	3	4	font: 20px tabular-nums Poppins	font-size: 20px
+div	3	4	font: inherit	font-size: 16px; font-variant-numeric: tabular-nums
+div	3	4	font: initial	font-size: 16px
+div	3	4	font: unset	font-size: 16px; font-variant-numeric: tabular-nums
