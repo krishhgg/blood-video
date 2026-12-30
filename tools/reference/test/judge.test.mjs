@@ -108,7 +108,7 @@ function project(dir, name, change = () => {}) {
   };
   files.each = (action) => [1, 4, 8].forEach((workers) => action(`ours/${workers}`));
   // What the reference says about its text. The hashes are those of the pictures after `change`.
-  files.text = { version: 0, source: "made by the test", width: W, height: H, frames: [0, 1, 2].map(() => ({ characters: 4, ink: 60, loose: 0, lines: [{ ...line, box: { ...box } }] })) };
+  files.text = { version: 0, source: "made by the test", width: W, height: H, frames: [0, 1, 2].map(() => ({ characters: 4, uncleared: 0, ink: 60, loose: 0, lines: [{ ...line, box: { ...box } }], plain: [] })) };
   files.put("reference/environment.json", { platform: "linux", arch: "x64" });
   for (let n = 0; n < 3; n++) files.put(`reference/frames/frame-${n}.png`, reference);
   files.each((run) => {
@@ -138,11 +138,14 @@ const cases = [
   ["equal", undefined, "passed", []],
   ["same-pixels-other-bytes", ({ put }) => put("ours/8/000001.png", pngjs.PNG.sync.write(Object.assign(new pngjs.PNG({ width: W, height: H }), { data: reference.data }), { deflateLevel: 0 })), "passed", []],
   ["warning", all(({ put }, run) => put(`${run}.json`, report(problem("BV5013", "warning", { first_frame: 1, frames: 2 })))), "passed", []],
-  ["no-text", (files) => { files.text.frames = Array(3).fill({ characters: 0, ink: 0, loose: 0, lines: [] }); }, "passed", []],
+  ["no-text", (files) => { files.text.frames = Array(3).fill({ characters: 0, uncleared: 0, ink: 0, loose: 0, lines: [], plain: [] }); }, "passed", []],
   ["one-frame-with-faint-text", (files) => { files.text.frames[1].ink = 0; }, "passed", []],
 
   ["flat-off-by-3", all(({ put }, run) => put(`${run}/000001.png`, paint(cardOff(3)))), "failed", ["frame 1: flat areas differ by 3, more than 2"]],
   ["text-shifted", all(({ put }, run) => put(`${run}/000002.png`, paint(textShifted(1, 0)))), "failed", [/^frame 2: text 1 at 18,18: SSIM 0\.\d+ is below 0.95$/]],
+  // The check of flat areas does not reach the two outermost rows and columns.
+  ["ink-at-the-edge", (files) => { files.text.frames[1].plain = [{ x: 0, y: 100, width: 2, height: 20 }]; all(({ put }, run) => put(`${run}/000001.png`, paint((x, y) => (x === 0 && y === 110 ? [145, 140, 130] : page(x, y)))))(files); }, "failed", ["frame 1: plain place at 0,100: differs by 101, more than 2"]],
+  ["edge-off-by-2", (files) => { files.text.frames[1].plain = [{ x: 0, y: 100, width: 2, height: 20 }]; all(({ put }, run) => put(`${run}/000001.png`, paint((x, y) => (x === 0 && y === 110 ? [244, 241, 231] : page(x, y)))))(files); }, "passed", []],
   ["missing-frame", all(({ remove }, run) => remove(`${run}/000001.png`)), "failed", [1, 4, 8].map((n) => `with ${n} workers: frame 1 missing`)],
   ["last-frame-missing-once", ({ remove }) => remove("ours/1/000002.png"), "failed", ["with 1 workers: frame 2 missing"]],
   ["extra-frame", ({ put }) => put("ours/4/000003.png", reference), "failed", ["with 4 workers: frame 3 not in the reference"]],
@@ -186,6 +189,9 @@ const cases = [
     ["a-line-is-missing", (f) => { f.characters = 9; }, "frame 1 shows 9 characters, but its text boxes have 4"],
     ["ink-outside", (f) => { f.loose = 1; }, "frame 1 has 1 pixels that change with the text outside of every text box"],
     ["ink-without-any-character", (f) => { f.characters = 0; f.lines = []; f.loose = 60; }, "frame 1 has 60 pixels that change with the text outside of every text box"],
+    ["text-that-stays-visible", (f) => { f.uncleared = 1; f.characters = 0; f.lines = []; f.ink = 0; }, "frame 1 has text that stays visible when all text is made transparent, so nothing proves where it is"],
+    ["plain-place-outside", (f) => { f.plain = [{ x: 239, y: 0, width: 2, height: 2 }]; }, "frame 1 has a plain place that is empty or outside the 240x160 picture"],
+    ["plain-place-with-text", (f) => { f.plain = [{ ...box }]; }, "frame 1: the reference has more than one colour in the plain place at 18,18"],
     ["ink-not-counted", (f) => { delete f.loose; }, '"loose" is missing in the text of frame 1'],
     ["no-characters-in-the-box", (f) => { f.lines[0].characters = 0; }, "frame 1 has an empty text box"],
     ["box-without-size", (f) => { f.lines[0].box.width = 0; }, "frame 1 has an empty text box"],
@@ -247,6 +253,20 @@ test("a line narrower than the window of SSIM is judged with its surroundings", 
   const mark = (dx) => paint((x, y) => (x === dx && y >= 24 && y < 27 ? [0, 0, 0] : PAGE));
   assert.deepEqual(judgeFrame(mark(0), mark(0), [narrow]).failures, []);
   assert.match(judgeFrame(mark(0), mark(1), [narrow]).failures.join(), /text 1 at 0,24: SSIM/);
+});
+
+test("text of which only the outermost pixels show is judged up to the edge", () => {
+  // The dark end of a letter comes in, one pixel after its soft edge.
+  const letter = (edge, by) => paint((x, y) => {
+    const inside = edge === 0 ? by - x : by - (W - 1 - x);
+    return y >= 110 && y < 112 && inside >= 0 && inside < 2 ? [[200, 200, 200], [18, 18, 18]][inside] : page(x, y);
+  });
+  for (const edge of [0, W - 1]) {
+    const place = { x: edge, y: 98, width: 1, height: 48 };
+    assert.deepEqual(judgeFrame(letter(edge, 0), letter(edge, 0), [place]).failures, []);
+    // Nothing else of the judge finds it, as the only failure shows.
+    assert.match(judgeFrame(letter(edge, 0), letter(edge, 1), [place]).failures.join(), /^text 1 at \d+,98: SSIM 0\.\d+ up to the edge is below 0.95$/);
+  }
 });
 
 test("command line: every project is printed, with warnings, browsers, exit codes, JSON and diff pictures", (t) => {

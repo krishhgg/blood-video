@@ -4,6 +4,30 @@
 /** False only for what never draws by itself: spaces, joiners, and marks that turn or shape other characters. */
 const DRAWS = /[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u;
 
+/** 0 if nothing of the element, or of a part such as `::before`, can be seen, whatever its size. */
+function opacityOf(element, part) {
+  const view = element.ownerDocument.defaultView;
+  const own = view.getComputedStyle(element, part);
+  if (own.visibility !== "visible" || own.display === "none") return 0;
+  let opacity = part ? Number(own.opacity) : 1;
+  for (let e = element; e && opacity > 0; e = e.parentElement) {
+    const style = view.getComputedStyle(e);
+    if (style.display === "none") return 0;
+    if (style.display !== "contents") opacity *= Number(style.opacity); // Without a box, opacity does nothing.
+  }
+  return opacity;
+}
+
+/** Runs in the page before anything else does. Closed shadow roots cannot be found later. */
+export function noteShadowRoots(window) {
+  const attach = window.Element.prototype.attachShadow;
+  const hosts = (window.document.shadowHosts = new Set());
+  window.Element.prototype.attachShadow = function (options) {
+    hosts.add(this);
+    return attach.call(this, options);
+  };
+}
+
 /**
  * Runs in the page. Returns the rectangle of every character of every text on it, in drawing size:
  * { characters: [[block, isSpace, opacity, x, y, width, height]], unplaced }. `block` is the number of the box whose lines
@@ -13,18 +37,6 @@ export function readCharacters(document) {
   const view = document.defaultView;
   const blocks = new Map();
   const split = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  /** 0 if nothing of the element can be seen, whatever its size. */
-  const opacityOf = (element, part) => {
-    const own = view.getComputedStyle(element, part);
-    if (own.visibility !== "visible" || own.display === "none") return 0;
-    let opacity = part ? Number(own.opacity) : 1;
-    for (let e = element; e && opacity > 0; e = e.parentElement) {
-      const style = view.getComputedStyle(e);
-      if (style.display === "none") return 0;
-      if (style.display !== "contents") opacity *= Number(style.opacity); // Without a box, opacity does nothing.
-    }
-    return opacity;
-  };
   const blockOf = (element) => {
     let block = element;
     while (block.parentElement && /^(inline|contents)$/.test(view.getComputedStyle(block).display)) block = block.parentElement;
@@ -39,6 +51,11 @@ export function readCharacters(document) {
     const parent = node.parentElement;
     const opacity = DRAWS.test(node.data) ? opacityOf(parent) : 0;
     if (opacity === 0) continue;
+    // Such text is not drawn where it stands, but it can give a drawing its shape.
+    if (parent.closest("clipPath, mask, pattern, marker, symbol, defs")) {
+      unplaced++;
+      continue;
+    }
     const block = blockOf(parent);
     const range = document.createRange();
     for (const { segment, index } of split.segment(node.data)) {
@@ -54,7 +71,7 @@ export function readCharacters(document) {
 
   // Text that is not in a text node, whatever the size of its element.
   for (const element of document.querySelectorAll("*")) {
-    if (opacityOf(element) > 0 && (/^(INPUT|TEXTAREA|SELECT|METER|PROGRESS|IFRAME|FRAME|OBJECT|EMBED)$/.test(element.tagName) || element.tagName.includes("-") || element.shadowRoot)) unplaced++;
+    if (opacityOf(element) > 0 && (/^(INPUT|TEXTAREA|SELECT|METER|PROGRESS|IFRAME|FRAME|OBJECT|EMBED)$/.test(element.tagName) || element.tagName.includes("-") || element.shadowRoot || document.shadowHosts?.has(element))) unplaced++;
     const { display, listStyleType } = view.getComputedStyle(element);
     const isItem = display.includes("list-item");
     if (isItem && !/^(none|disc|circle|square)$/.test(listStyleType) && opacityOf(element) > 0) unplaced++;
@@ -71,12 +88,14 @@ export function readCharacters(document) {
 
 /**
  * Puts the characters of one frame together to lines, cut at the edges of the picture:
- * { characters, lines: [{ characters, width, height, box, isFaint, isCut }] }. `width` is the sum of the widths of the
+ * { characters, lines: [{ characters, width, height, box, isFaint, isCut }], outside }. `width` is the sum of the widths of the
  * characters and `height` that of the tallest, so that a box that is too large shows. Every character counts of which any part is in
- * the picture. `characters` counts the unplaced ones too, so they are missing in the lines.
+ * the picture. `characters` counts the unplaced ones too, so they are missing in the lines. `outside` has the places at the
+ * edge, 2 px deep, next to which a line stands outside of the picture, at most its own height away.
  */
 export function textLines({ characters, unplaced }, width, height) {
   const lines = [];
+  const outside = [];
   let line;
   let last;
   for (const [block, isSpace, opacity, x, y, w, h] of characters) {
@@ -85,7 +104,10 @@ export function textLines({ characters, unplaced }, width, height) {
     if (!goesOn) lines.push((line = []));
     last = { block, x, y, w, h };
     const [left, top, right, bottom] = [Math.max(0, x), Math.max(0, y), Math.min(width, x + w), Math.min(height, y + h)];
-    if (right > left && bottom > top) line.push({ isSpace, opacity, left, top, right, bottom, isCut: right - left < w || bottom - top < h });
+    if (right <= left || bottom <= top) {
+      const isNear = Math.max(-(x + w), x - width, -(y + h), y - height) <= h;
+      if (!isSpace && isNear) outside.push(place(x, y, x + w, y + h, width, height));
+    } else line.push({ isSpace, opacity, left, top, right, bottom, isCut: right - left < w || bottom - top < h });
   }
   const found = lines.flatMap((all) => {
     // Spaces at the ends of a line draw nothing.
@@ -103,20 +125,28 @@ export function textLines({ characters, unplaced }, width, height) {
       isCut: parts.some((c) => c.isCut),
     }];
   });
-  return { characters: found.reduce((sum, l) => sum + l.characters, 0) + unplaced, lines: found };
+  return { characters: found.reduce((sum, l) => sum + l.characters, 0) + unplaced, lines: found, outside };
+}
+
+/** The part of these edges that is in the picture, in whole pixels, and at least 2 px wide and high. */
+function place(left, top, right, bottom, width, height) {
+  const within = (value, least, most) => Math.max(least, Math.min(value, most));
+  const [x, y] = [within(Math.floor(left), 0, Math.max(0, width - 2)), within(Math.floor(top), 0, Math.max(0, height - 2))];
+  return { x, y, width: within(Math.ceil(right), Math.min(2, width), width) - x, height: within(Math.ceil(bottom), Math.min(2, height), height) - y };
 }
 
 const isInside = (box, x, y) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
 
 /**
  * Checks the lines of a frame with a second picture of it, in which all text is transparent. Where the two differ, there is
- * text. Returns what text.json holds: { characters, ink, loose, lines }. `ink` counts those pixels, and `loose` those in no box.
+ * text. Returns what text.json holds: { characters, ink, loose, lines, plain }. `ink` counts those pixels, and `loose` those in no box.
  *
  * Letters can reach a little out of their rectangle. So a box grows to text that is at most a quarter of its line away. The
  * judge refuses a box that got too large. A line that is almost clear or cut off at the edge can show nothing at all. It
- * is left out if its box has one single colour, with and without the text. The check of flat areas covers that place.
+ * is left out if its box has one single colour, with and without the text. Its box is then in `plain`, where ours must have that
+ * colour too. So are the places beside which text stands outside of the picture. The check of flat areas does not reach the edge.
  */
-export function proveLines({ characters, lines }, picture, clear) {
+export function proveLines({ characters, lines, outside = [] }, picture, clear) {
   const { width, height, data } = picture;
   if (clear.width !== width || clear.height !== height) throw new Error("The picture without text has another size");
   const ink = [];
@@ -150,14 +180,52 @@ export function proveLines({ characters, lines }, picture, clear) {
   };
   const [kept, gone] = [[], []];
   for (const { isFaint, isCut, ...line } of grown) ((isFaint || isCut) && isPlain(line.box) ? gone : kept).push(line);
-  return { characters: characters - gone.reduce((sum, l) => sum + l.characters, 0), ink: ink.length, loose, lines: kept };
+  const plain = new Map();
+  for (const { box } of gone) {
+    const larger = place(box.x, box.y, box.x + box.width, box.y + box.height, width, height);
+    const found = isPlain(larger) ? larger : box;
+    plain.set(JSON.stringify(found), found);
+  }
+  for (const box of outside) if (isPlain(box)) plain.set(JSON.stringify(box), box);
+  return { characters: characters - gone.reduce((sum, l) => sum + l.characters, 0), ink: ink.length, loose, lines: kept, plain: [...plain.values()] };
 }
 
 /**
  * Makes all text transparent, and changes nothing else: `color` stays, because borders and icons may use it. All of this is
- * inherited, so it reaches list numbers and shadow roots. `::first-letter` is not named, because that would split words.
+ * inherited except for the lines, so it reaches list numbers and shadow roots. `::first-letter` is not named, because that
+ * would split words. A project can still win over these rules, so `uncleared` looks what became of them.
  */
 export const CLEAR_TEXT = ["*", "*::before", "*::after"]
-  .map((what) => `${what} { -webkit-text-fill-color: transparent !important; -webkit-text-stroke-color: transparent !important; text-shadow: none !important; text-emphasis-color: transparent !important }`)
+  .map((what) => `${what} { -webkit-text-fill-color: transparent !important; -webkit-text-stroke-color: transparent !important; text-shadow: none !important; text-emphasis-color: transparent !important; text-decoration-color: transparent !important }`)
   .concat("svg text, svg text * { fill: transparent !important; stroke: transparent !important }")
   .join("\n");
+
+/**
+ * Runs in the page that has `CLEAR_TEXT`. Returns how many elements can still show text, wherever they stand: their style is
+ * not the one of those rules, or their text is the shape of a background that something else draws again.
+ */
+export function uncleared(document) {
+  const view = document.defaultView;
+  const isClear = (colour) => colour === "rgba(0, 0, 0, 0)";
+  const isDone = (style) =>
+    isClear(style.getPropertyValue("-webkit-text-fill-color")) && isClear(style.getPropertyValue("-webkit-text-stroke-color")) &&
+    style.textShadow === "none" && isClear(style.getPropertyValue("text-emphasis-color")) &&
+    (style.textDecorationLine === "none" || isClear(style.textDecorationColor));
+  const hasTextShape = (element) => {
+    let [isShape, isDrawnAgain] = [false, false];
+    for (let e = element; e; e = e.parentElement) {
+      const style = view.getComputedStyle(e);
+      isShape ||= style.getPropertyValue("-webkit-background-clip").includes("text");
+      isDrawnAgain ||= style.filter !== "none" || style.textDecorationLine !== "none" || !/^(none|)$/.test(style.getPropertyValue("-webkit-box-reflect"));
+    }
+    return isShape && isDrawnAgain;
+  };
+  let count = 0;
+  for (const element of document.querySelectorAll("*")) {
+    if (opacityOf(element) === 0) continue;
+    const parts = [undefined, "::before", "::after", "::first-letter", "::first-line"].map((part) => view.getComputedStyle(element, part));
+    const isDrawing = element.closest("svg text") !== null;
+    if (!parts.every(isDone) || (isDrawing && !(isClear(parts[0].fill) && isClear(parts[0].stroke))) || hasTextShape(element)) count++;
+  }
+  return count;
+}

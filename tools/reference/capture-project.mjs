@@ -77,10 +77,10 @@ try {
   const { width, height } = measured.composition;
   const version = execFileSync(browserPath, ["--version"], { encoding: "utf8" }).trim();
   const frames = measured.files.map((file, n) => {
-    if (!measured.text.has(n)) throw new Error(`Frame ${n} did not report its text`);
+    if (!measured.text.has(n) || !cleared.text.has(n)) throw new Error(`Frame ${n} did not report its text`);
     const picture = decode(readFileSync(join(temporary, "measured", file)));
     const clear = decode(readFileSync(join(temporary, "clear", cleared.files[n])));
-    return { sha256: measured.hashes[n], again: plain.hashes[n], ...proveLines(textLines(JSON.parse(measured.text.get(n)), width, height), picture, clear) };
+    return { sha256: measured.hashes[n], again: plain.hashes[n], uncleared: JSON.parse(cleared.text.get(n)), ...proveLines(textLines(JSON.parse(measured.text.get(n)), width, height), picture, clear) };
   });
   cpSync(join(temporary, "measured"), join(out, "frames"), { recursive: true, force: false, errorOnExist: true });
   save(join(out, "text.json"), { version: 0, source: `rectangles of the characters in ${version}`, width, height, frames });
@@ -96,6 +96,8 @@ try {
   console.log(`${frames.length} frames, ${frames.reduce((sum, f) => sum + f.lines.length, 0)} lines of text in ${out}`);
   const missed = frames.flatMap((f, n) => (f.loose > 0 ? [n] : []));
   if (missed.length > 0) console.log(`Text outside of every box in frame ${missed.join(", ")}`);
+  const shown = frames.flatMap((f, n) => (f.uncleared > 0 ? [n] : []));
+  if (shown.length > 0) console.log(`Text that cannot be made transparent in frame ${shown.join(", ")}`);
   console.log(differ.length === 0 ? "The frames are the same with and without the reporter" : `The renders differ in frame ${differ.join(", ")}`);
 } catch (error) {
   // Only the message: a stack trace of Node quotes lines of the installed packages.

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { availableParallelism } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { compare, decode, diffImage, encode, WINDOW } from "./compare.mjs";
+import { compare, compareBox, decode, diffImage, encode, score, WINDOW } from "./compare.mjs";
 import { save, sha256 } from "./files.mjs";
 
 /** The pass lines. They are the same as in docs/drawing.md and docs/css.md. No option changes them. */
@@ -54,20 +54,62 @@ function grown({ x, y, width, height }, picture) {
   return { x: start(x, width, w, picture.width), y: start(y, height, h, picture.height), width: w, height: h };
 }
 
-/** Judges one frame. `boxes` are the places of its lines of text: [{ x, y, width, height }]. */
-export function judgeFrame(reference, candidate, boxes = []) {
+/**
+ * SSIM hardly notices the outermost pixels, because they are only ever at the rim of its window. So for text near the edge
+ * the outermost pixels are repeated outwards, and the window goes over each pixel of the box itself. 1 for all other text.
+ */
+function edgeSsim(reference, candidate, { x, y, width, height }) {
+  const rim = (WINDOW - 1) / 2;
+  if (x >= rim && y >= rim && x + width + rim <= reference.width && y + height + rim <= reference.height) return 1;
+  const larger = { x: 0, y: 0, width: width + 2 * rim, height: height + 2 * rim };
+  const within = (value, end) => Math.max(0, Math.min(value, end - 1));
+  const cut = (picture) => {
+    const data = Buffer.alloc(larger.width * larger.height * 4);
+    for (let row = 0; row < larger.height; row++) for (let column = 0; column < larger.width; column++) {
+      const from = (within(y - rim + row, picture.height) * picture.width + within(x - rim + column, picture.width)) * 4;
+      picture.data.copy(data, (row * larger.width + column) * 4, from, from + 4);
+    }
+    return { width: larger.width, height: larger.height, data };
+  };
+  return compareBox(cut(reference), cut(candidate), larger).ssim;
+}
+
+/** Compares places that have one colour in the reference, up to the edge of the picture. Returns what is wrong in ours. */
+function comparePlain(reference, candidate, places) {
+  return places.flatMap(({ x: left, y: top, width, height }) => {
+    const first = (top * reference.width + left) * 4;
+    let largest = 0;
+    for (let y = top; y < top + height; y++) for (let x = left; x < left + width; x++) for (let c = 0; c < 4; c++) {
+      const at = (y * reference.width + x) * 4 + c;
+      if (reference.data[at] !== reference.data[first + c]) throw new Error(`the reference has more than one colour in the plain place at ${left},${top}`);
+      largest = Math.max(largest, Math.abs(reference.data[at] - candidate.data[at]));
+    }
+    return largest > LINES.flat ? [`plain place at ${left},${top}: differs by ${largest}, more than ${LINES.flat}`] : [];
+  });
+}
+
+/**
+ * Judges one frame. `boxes` are the places of its lines of text, and `plain` those of text that shows nothing in the
+ * reference: [{ x, y, width, height }].
+ */
+export function judgeFrame(reference, candidate, boxes = [], plain = []) {
   const limits = { ssim: LINES.ssim, ...(boxes.length > 0 && { boxSsim: LINES.textSsim }) };
   const named = Object.fromEntries(boxes.map((box, i) => [`text ${i + 1} at ${box.x},${box.y}`, grown(box, reference)]));
   const { failures, frame, boxes: text } = compare(reference, candidate, { boxes: named, limits });
   if (!frame) return { failures };
   const flat = compareFlat(reference, candidate);
   if (flat.largest > LINES.flat) failures.push(`frame: flat areas differ by ${flat.largest}, more than ${LINES.flat}`);
+  const edges = boxes.map((box) => edgeSsim(reference, candidate, box));
+  for (const [i, name] of Object.keys(named).entries()) {
+    if (edges[i] < LINES.textSsim && text[name].ssim >= LINES.textSsim) failures.push(`${name}: SSIM ${score(edges[i])} up to the edge is below ${LINES.textSsim}`);
+  }
+  failures.push(...comparePlain(reference, candidate, plain));
   return {
     failures,
     ssim: frame.ssim,
     maxDifference: frame.maxDifference,
     flat,
-    text: Object.values(text).map((box) => box.ssim),
+    text: Object.values(text).map((box, i) => Math.min(box.ssim, edges[i])),
     emptyText: Object.entries(text).flatMap(([name, box]) => (box.referenceFlat ? [name] : [])),
   };
 }
@@ -180,8 +222,9 @@ function checkSystem(reference) {
 /**
  * Reads what capture-project.mjs wrote about the text of its frames. Each frame has the hash of its picture,
  * the number of its visible characters, its lines, and the pixels that change when the text is transparent (`ink`) and are
- * in no box (`loose`). The boxes must hold all characters and pixels, and none may be
- * much larger than the characters in it: a large box hides a shift.
+ * in no box (`loose`). `uncleared` counts what could not be made transparent. The boxes must hold all characters and
+ * pixels, and none may be much larger than the characters in it: a large box hides a shift. `plain` has the places where
+ * text could show and does not.
  */
 function readText({ reference, width, height, frames: count }) {
   const text = JSON.parse(readFileSync(join(reference, "text.json"), "utf8"));
@@ -191,20 +234,26 @@ function readText({ reference, width, height, frames: count }) {
   if (text.width !== width || text.height !== height) throw new Error(`the text is for ${text.width}x${text.height}, not ${width}x${height}`);
   if (!Array.isArray(text.frames) || text.frames.length !== count) throw new Error(`the text is for ${text.frames?.length} frames, not ${count}`);
   for (const [n, frame] of text.frames.entries()) {
-    checkKeys(frame, ["sha256", "again", "characters", "ink", "loose", "lines"], `the text of frame ${n}`);
-    if (!isCount(frame.characters, 0) || !isCount(frame.ink, 0) || !isCount(frame.loose, 0) || !Array.isArray(frame.lines)) throw new Error(`the text of frame ${n} has a wrong entry`);
+    checkKeys(frame, ["sha256", "again", "characters", "uncleared", "ink", "loose", "lines", "plain"], `the text of frame ${n}`);
+    if (!isCount(frame.characters, 0) || !isCount(frame.ink, 0) || !isCount(frame.loose, 0) || !isCount(frame.uncleared, 0) || !Array.isArray(frame.lines) || !Array.isArray(frame.plain)) throw new Error(`the text of frame ${n} has a wrong entry`);
+    const isInside = (box) => isCount(box.x, 0) && isCount(box.y, 0) && box.x + box.width <= width && box.y + box.height <= height;
+    for (const box of frame.plain) {
+      checkKeys(box, ["x", "y", "width", "height"], `a plain place of frame ${n}`);
+      if (!isCount(box.width, 1) || !isCount(box.height, 1) || !isInside(box)) throw new Error(`frame ${n} has a plain place that is empty or outside the ${width}x${height} picture`);
+    }
     for (const line of frame.lines) {
       checkKeys(line, ["characters", "width", "height", "box"], `a line of frame ${n}`);
       checkKeys(line.box, ["x", "y", "width", "height"], `a text box of frame ${n}`);
       const { box } = line;
       if (!isCount(line.characters, 1) || !(line.width > 0) || !(line.height > 0) || !isCount(box.width, 1) || !isCount(box.height, 1)) throw new Error(`frame ${n} has an empty text box`);
-      if (!isCount(box.x, 0) || !isCount(box.y, 0) || box.x + box.width > width || box.y + box.height > height) throw new Error(`frame ${n} has a text box outside the ${width}x${height} picture`);
+      if (!isInside(box)) throw new Error(`frame ${n} has a text box outside the ${width}x${height} picture`);
       // Whole pixels add up to 2, and parts of a line may stand a little higher than others.
       if (box.width > line.width * 1.1 + 4 || box.height > line.height * 1.5 + 4) {
         throw new Error(`frame ${n} has a text box of ${box.width}x${box.height} for characters that take ${Math.ceil(line.width)}x${Math.ceil(line.height)}`);
       }
     }
     const inLines = frame.lines.reduce((sum, line) => sum + line.characters, 0);
+    if (frame.uncleared > 0) throw new Error(`frame ${n} has text that stays visible when all text is made transparent, so nothing proves where it is`);
     if (frame.loose > 0) throw new Error(`frame ${n} has ${frame.loose} pixels that change with the text outside of every text box`);
     if (inLines !== frame.characters) throw new Error(`frame ${n} shows ${frame.characters} characters, but its text boxes have ${inLines}`);
   }
@@ -269,6 +318,7 @@ export async function judgeProject(project, { jobs = availableParallelism(), dif
       sha256: text.frames[n].sha256,
       ours: ours.flatMap((files, i) => (files.has(n) ? [{ workers: WORKERS[i], path: join(project.runs[i].frames, files.get(n)) }] : [])),
       boxes: text.frames[n].lines.map((line) => line.box),
+      plain: text.frames[n].plain,
     }));
     const frames = await judgePairs(pairs, { width: project.width, height: project.height, diff }, jobs);
     const broken = frames.find((f) => f.broken);
@@ -316,7 +366,7 @@ async function judgePairs(pairs, settings, jobs) {
   return results.sort((a, b) => a.frame - b.frame);
 }
 
-function judgeFiles({ frame, reference: path, sha256: hash, ours, boxes }, { width, height, diff }) {
+function judgeFiles({ frame, reference: path, sha256: hash, ours, boxes, plain }, { width, height, diff }) {
   let reference;
   try {
     const bytes = readFileSync(path);
@@ -343,7 +393,7 @@ function judgeFiles({ frame, reference: path, sha256: hash, ours, boxes }, { wid
   const isSame = ({ picture: a }) => a === first.picture || (a.width === first.picture.width && a.height === first.picture.height && a.data.equals(first.picture.data));
   const changed = others.filter((other) => !isSame(other)).map((other) => other.workers);
   try {
-    const result = judgeFrame(reference, first.picture, boxes);
+    const result = judgeFrame(reference, first.picture, boxes, plain);
     if (diff && result.failures.length > 0 && result.flat) save(join(diff, `${frame}.png`), encode(diffImage(reference, first.picture)));
     if (changed.length > 0) result.failures.push(`other pixels with ${changed.join(" and ")} workers than with ${first.workers}`);
     return { frame, ...result };

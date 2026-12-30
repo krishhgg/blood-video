@@ -11,6 +11,7 @@ test("characters of one row are one line, with its spaces and its own size", () 
   assert.deepEqual(lines(word("ab cd", 10.5, 20.25)), {
     characters: 4,
     lines: [{ characters: 4, width: 50, height: 20, box: { x: 10, y: 20, width: 51, height: 21 }, ...whole }],
+    outside: [],
   });
 });
 
@@ -24,20 +25,33 @@ test("a new row, another block and a wide gap start a new line", () => {
 });
 
 test("spaces alone are no line, and those at the ends do not count", () => {
-  assert.deepEqual(lines(word("   ", 0, 0)), { characters: 0, lines: [] });
+  assert.deepEqual(lines(word("   ", 0, 0)), { characters: 0, lines: [], outside: [] });
+  assert.deepEqual(lines(word("   ", -31, 0)), { characters: 0, lines: [], outside: [] });
   assert.deepEqual(lines(word(" ab ", 0, 0)).lines[0].box, { x: 10, y: 0, width: 20, height: 20 });
 });
 
 test("text outside of the picture is left out, and boxes end at its edge", () => {
-  assert.deepEqual(lines(word("ab", -40, 0)), { characters: 0, lines: [] });
-  assert.deepEqual(lines(word("ab", 300, 0)), { characters: 0, lines: [] });
-  assert.deepEqual(lines(word("abc", -15, 0)), { characters: 2, lines: [{ characters: 2, width: 15, height: 20, box: { x: 0, y: 0, width: 15, height: 20 }, isFaint: false, isCut: true }] });
+  assert.deepEqual(lines(word("ab", -60, 0)), { characters: 0, lines: [], outside: [] });
+  assert.deepEqual(lines(word("ab", 300, 0)), { characters: 0, lines: [], outside: [] });
+  assert.deepEqual(lines(word("abc", -15, 0)), { characters: 2, lines: [{ characters: 2, width: 15, height: 20, box: { x: 0, y: 0, width: 15, height: 20 }, isFaint: false, isCut: true }], outside: [{ x: 0, y: 0, width: 2, height: 20 }] });
 });
 
 test("a letter counts if any part of it is in the picture, at each edge", () => {
   for (const [x, y] of [[-9.9, 0], [199.9, 0], [50, -19.9], [50, 99.9]]) assert.equal(lines(word("a", x, y)).characters, 1, `${x},${y}`);
   assert.equal(lines(word("a", 50, 50)).lines[0].isCut, false);
   assert.equal(lines(word("a", -9.9, 0)).lines[0].isCut, true);
+});
+
+test("text beside the picture names the edge where it would come in", () => {
+  const outside = (x, y) => lines(word("a", x, y)).outside;
+  assert.deepEqual(outside(-10, 30), [{ x: 0, y: 30, width: 2, height: 20 }]);
+  assert.deepEqual(outside(-30, 30), [{ x: 0, y: 30, width: 2, height: 20 }]);
+  assert.deepEqual(outside(-30.5, 30), []);
+  assert.deepEqual(outside(200, 30.5), [{ x: 198, y: 30, width: 2, height: 21 }]);
+  assert.deepEqual(outside(50, -20), [{ x: 50, y: 0, width: 10, height: 2 }]);
+  assert.deepEqual(outside(50, 100), [{ x: 50, y: 98, width: 10, height: 2 }]);
+  assert.deepEqual(outside(-12, 105), [{ x: 0, y: 98, width: 2, height: 2 }]);
+  assert.deepEqual(outside(50, 50), []);
 });
 
 test("text without a rectangle is counted, so that the boxes do not hold all characters", () => {
@@ -59,7 +73,7 @@ const found = (more = {}) => ({ characters: 2, lines: [{ characters: 2, width: 2
 
 test("pixels that change with the text have to be in a box", () => {
   const proof = proveLines(found(), picture({ "20,10": 0, "39,25": 9, "55,5": 0, "0,39": 254, "10,10": 7 }), picture({ "10,10": 7 }));
-  assert.deepEqual(proof, { characters: 2, ink: 4, loose: 2, lines: [{ characters: 2, width: 20, height: 16, box: { x: 20, y: 10, width: 20, height: 16 } }] });
+  assert.deepEqual(proof, { characters: 2, ink: 4, loose: 2, lines: [{ characters: 2, width: 20, height: 16, box: { x: 20, y: 10, width: 20, height: 16 } }], plain: [] });
   assert.equal(proveLines({ characters: 0, lines: [] }, picture({ "3,3": 254 }), picture()).loose, 1);
   assert.throws(() => proveLines(found(), picture(), { width: 1, height: 1, data: Buffer.alloc(4) }), /another size/);
 });
@@ -86,4 +100,15 @@ test("only a cut or almost clear line is left out, and only where nothing shows"
   assert.deepEqual(count({ isCut: true }, full, empty), [2, 1]);
   // Characters without a place stay missing.
   assert.equal(proveLines({ ...found({ isCut: true }), characters: 5 }, empty, empty).characters, 3);
+});
+
+test("a place where text shows nothing is kept, at least 2 px deep", () => {
+  const plain = (what, ...pictures) => proveLines(what, ...pictures).plain;
+  const cut = { characters: 1, lines: [{ characters: 1, width: 1, height: 16, box: { x: 0, y: 10, width: 1, height: 16 }, isFaint: false, isCut: true }] };
+  assert.deepEqual(plain(cut, picture(), picture()), [{ x: 0, y: 10, width: 2, height: 16 }]);
+  // The second column has something else in it.
+  assert.deepEqual(plain(cut, picture({ "1,12": 0 }), picture({ "1,12": 0 })), [{ x: 0, y: 10, width: 1, height: 16 }]);
+  const beside = { x: 58, y: 5, width: 2, height: 16 };
+  assert.deepEqual(plain({ characters: 0, lines: [], outside: [beside, beside] }, picture(), picture()), [beside]);
+  assert.deepEqual(plain({ characters: 0, lines: [], outside: [beside] }, picture({ "59,8": 0 }), picture({ "59,8": 0 })), []);
 });
