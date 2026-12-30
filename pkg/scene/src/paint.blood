@@ -394,8 +394,10 @@ fn Painter.matrix(p: Painter, at: u64) -> bvideo.contract.Transform {
     bvideo.contract.Transform { a: f(m[0]), b: f(m[1]), c: f(m[2]), d: f(m[3]), e: f(start.start_x.to_f64() + place(m[4], m[0], m[2], x, y)), f: f(start.start_y.to_f64() + place(m[5], m[1], m[3], x, y)) }
 }
 
-/// Whether the transform of an element only scales it. Its place and its origin do not count.
+/// Whether the transform of an element only scales it. Its place and its origin do not count. Never for an `<svg>`: "Pure scales" in
+/// docs/contracts/display-list.md.
 fn Painter.is_pure_scale(p: Painter, at: u64) -> bool {
+    if p.boxes[at].content is .Drawing { .. } { return false }
     let (w, h) = (p.placed[at].width.to_f64() / 64.0, p.placed[at].height.to_f64() / 64.0)
     let m = product([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], p.boxes[at].style.transform, w, h)
     // A scale by almost 1 is 1 in the 32 bits of the list.
