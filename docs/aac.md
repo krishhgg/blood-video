@@ -49,4 +49,12 @@ The same films, read by AVFoundation on the same Mac, once from the track and on
 
 So without the sample group AVFoundation cuts off 2112 samples too many, 44 ms. ffmpeg gives 240,123 and 96,004 for all of these files.
 
+`python3 pkg/encode_frames/open_mac.py PATH_TO_ENCODE_FRAMES` checks complete videos this way. It needs Xcode's command line tools. The lines for the sound are those above, and:
+
+- AVFoundation calls the file playable, and finds one track of pictures and one of sound.
+- All 150 pictures come out in the right order. Each one shows its own number.
+- Each picture is shown at its time, to 1 ms.
+
+It has to refuse sound that is 40 ms late, sound that is one sample late, two pictures swapped, a missing last picture, half a file, and a file without the sample group. On GitHub's Mac both films passed, with the same numbers as in the table for ffmpeg, and all six wrong files were refused.
+
 Not checked yet: a file with sound in QuickTime Player, and a real Mac.
