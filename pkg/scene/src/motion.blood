@@ -341,6 +341,9 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.opacity != b.opacity { out.push("opacity") }
     // Chromium keeps the word, also where both are the same colour.
     if a.background_is_current != b.background_is_current || (!a.background_is_current && a.background != b.background) { out.push("background-color") }
+    if a.lie.x != b.lie.x { out.push("background-position-x") }
+    if a.lie.y != b.lie.y { out.push("background-position-y") }
+    if a.lie.size != b.lie.size && has_between(a.lie.size, b.lie.size) { out.push("background-size") }
     if shadows_differ(a.shadows, b.shadows) { out.push("box-shadow") }
     if a.transform != b.transform { out.push("transform") }
     if a.origin_x != b.origin_x || a.origin_y != b.origin_y { out.push("transform-origin") }

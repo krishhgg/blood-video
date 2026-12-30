@@ -1,0 +1,35 @@
+namespace bvideo.scene
+
+test "a background has a size, a place and repeats" {
+    let s = styled("background: #f00 linear-gradient(red, blue) no-repeat right 25% / cover")
+    assert s.lie == Lie { size: .Cover, x: .Percent(100.0), y: .Percent(25.0), repeat_x: .Never, repeat_y: .Never } && s.gradient.is_some() && s.background == color(255, 0, 0)
+    // The shorthand resets all of it.
+    assert styled("background-size: 3px; background-repeat: round; background-position-y: 3px; background: red").lie == Lie {}
+    let s = styled("font-size: 10px; background-size: 2em; background-position: bottom; background-repeat: repeat-x")
+    assert s.lie == Lie { size: .Set { width: .Set(.Px(20.0)), height: .Auto }, x: .Percent(50.0), y: .Percent(100.0), repeat_x: .Always, repeat_y: .Never }
+    assert styled("background: linear-gradient(red, blue) calc(10% + 5px) 0 / 100% 50% blue").lie.size == .Set { width: .Set(.Percent(100.0)), height: .Set(.Percent(50.0)) }
+    let s = styled("background-position: 1px 2px; background-position-x: right")
+    assert s.lie.x == .Percent(100.0) && s.lie.y == .Px(2.0)
+    assert styled("color: red; background: currentcolor").background == color(255, 0, 0)
+    // Several of them, and what would change where they are cut or stand.
+    for value in [
+        "background: linear-gradient(red, blue), red", "background-image: linear-gradient(red, blue), none", "background-size: 1px, 2px", "background-position: 0 0, 1px 1px", "background-repeat: repeat, repeat"
+        "background: red fixed", "background: red padding-box", "background-size: -1px"
+        "background: red / cover", "background: ", "background: red red", "background-position-x: top", "background-position: right 10px bottom 20px"
+    ] { assert "$value ${refusals(value) == ["BV2002"]}" == "$value true" }
+    // Of these only the initial value is known.
+    for value in ["background-attachment: fixed", "background-clip: text", "background-clip: padding-box", "background-origin: content-box"] { assert "$value ${refusals(value) == ["BV2001"]}" == "$value true" }
+    assert refusals("background-attachment: scroll; background-clip: border-box; background-origin: padding-box; background: red scroll padding-box border-box") == []
+}
+
+test "the place of a background can be inherited or reset" {
+    let outside = "background: linear-gradient(red, blue) 3px 40% / cover no-repeat blue"
+    let found = Findings { list: [] }
+    let whole = child_of(outside, "background: inherit", mut found)
+    assert whole.lie == Lie { size: .Cover, x: .Px(3.0), y: .Percent(40.0), repeat_x: .Never, repeat_y: .Never } && whole.gradient.is_some()
+    let parts = child_of(outside, "background-size: inherit; background-position: inherit; background-repeat: inherit", mut found)
+    assert parts.lie == whole.lie && parts.gradient.is_none()
+    assert child_of(outside, "background-position-y: inherit", mut found).lie == Lie { y: .Percent(40.0) }
+    assert child_of("", "$outside; background: initial", mut found).lie == Lie {} && child_of("", "$outside; background-position: unset", mut found).lie.y == .Percent(0.0)
+    assert found.list == []
+}

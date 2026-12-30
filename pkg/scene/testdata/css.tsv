@@ -1863,6 +1863,354 @@ font-family	"revert-rule"	1
 font-family	"revert-rule" Foo	0	
 line-height	-1	0	
 box-shadow	0 0 -1px red	0	
+background-size	0 calc(10% - 3px)	1	
+background-size	0 2em	1	
+background-size	auto	1	
+background-size	contain	1	
+background-size	cover	1	
+background-size	calc(10% - 3px)	1	
+background-size	calc(10% - 3px) 0	1	
+background-size	1.25% 0 1.25%	0	
+background-size	-1px 0 auto	0	
+background-size	2em	1	
+background-size	0.0px 2em	1	
+background-size	-1%	0	
+background-size	calc(10% - 3px) calc(10% - 3px)	1	
+background-size	0	1	
+background-size	100% calc(10% - 3px) 0	0	
+background-size	0 auto 0	0	
+background-size	1.25px	1	
+background-size	1.25px 2em	1	
+background-size	0 0 0	0	
+background-size	calc(10% - 3px) 12px 1.25%	0	
+background-size	calc(10% - 3px) 0px 250px	0	
+background-size	.5px 0 auto	0	
+background-size	auto -0.75px 2em	0	
+background-size	2em auto 0	0	
+background-size	0 -0.75%	0	
+background-position	center bottom bottom	0	
+background-position	right left	0	
+background-position	left right right	0	
+background-position	top	1	
+background-position	auto bottom	0	
+background-position	center right right center	0	
+background-position	bottom	1	
+background-position	right	1	
+background-position	top auto right left	0	
+background-position	top right left top	0	
+background-position	top top	0	
+background-position	right normal	0	
+background-position	left left center	0	
+background-position	left	1	
+background-position	center right right	0	
+background-position	auto top	0	
+background-position	center top	1	
+background-position	top right right bottom	0	
+background-position	right right	0	
+background-position	+3px bottom center bottom	0	
+background-position	250px top right right	0	
+background-position	top top left top	0	
+background-position	center top center	0	
+background-position	12em left bottom	0	
+background-position	left top left	0	
+background-position	bottom center	1	
+background-position	center	1	
+background-position	right right right	0	
+background-position	bottom +3% right left	0	
+background-position	none	0	
+background-position	0 top top	0	
+background-position	right 0.0rem	1	
+background-position	250rem	1	
+background-position	none left	0	
+background-position	center left	1	
+background-position	left right bottom center	0	
+background-position	left 0px	1	
+background-position	0	1	
+background-position	bottom left 100em	1	
+background-position	center top top	0	
+background-position	center center left left	0	
+background-position	.5deg bottom -0.75px right	0	
+background-position	bottom left 7e1deg	0	
+background-position	top -0.75%	0	
+background-position	top bottom	0	
+background-position	right auto top	0	
+background-position	center bottom	1	
+background-position	bottom right	1	
+background-position	center bottom bottom left	0	
+background-position	none bottom bottom	0	
+background-position	left center top bottom	0	
+background-position	250% center	1	
+background-position	bottom top 0	0	
+background-position	none bottom top	0	
+background-position	100	0	
+background-position	right bottom top center	0	
+background-position	250% right	0	
+background-position	left right bottom 100px	0	
+background-position	1%	1	
+background-position	right center	1	
+background-position	top bottom bottom	0	
+background-position	right right top	0	
+background-position	center right left +3rem	0	
+background-position	bottom right bottom	0	
+background-position	center -0.75rem	1	
+background-position	right auto	0	
+background-position	right bottom left	0	
+background-position	bottom center left bottom	0	
+background-position	top center	1	
+background-position	center left 1rem	1	
+background-position	0px bottom	1	
+background-position	left top	1	
+background-position	1deg center center left	0	
+background-position	left top bottom top	0	
+background-position	0 0	1	
+background-position	+3% center .5rem 0.0	0	
+background-position	top top top center	0	
+background-position	top bottom 12deg	0	
+background-position	right bottom right center	0	
+background-position	center left bottom	0	
+background-position	bottom left bottom	0	
+background-position	left center right	0	
+background-position-x	right	1	
+background-position-x	top	0	
+background-position-x	bottom	0	
+background-position-x	left	1	
+background-position-x	1.25deg	0	
+background-position-x	center	1	
+background-position-x	-1%	1	
+background-position-x	+3em	1	
+background-position-x	0	1	
+background-position-x	250px	1	
+background-position-x	normal	0	
+background-position-x	-0.75em	1	
+background-position-x	100	0	
+background-position-x	auto	0	
+background-position-x	100em	1	
+background-position-x	none	0	
+background-position-x	.5	0	
+background-position-x	100rem	1	
+background-position-x	+3rem	1	
+background-position-x	100deg	0	
+background-position-x	1em	1	
+background-position-y	right	0	
+background-position-y	center	1	
+background-position-y	normal	0	
+background-position-y	none	0	
+background-position-y	bottom	1	
+background-position-y	1.25rem	1	
+background-position-y	left	0	
+background-position-y	top	1	
+background-position-y	250	0	
+background-position-y	0	1	
+background-position-y	1.25%	1	
+background-position-y	12px	1	
+background-position-y	-1	0	
+background-position-y	0.0	1	
+background-position-y	1.25deg	0	
+background-position-y	-0.75deg	0	
+background-position-y	auto	0	
+background-position-y	7e1	0	
+background-position-y	.5deg	0	
+background-position-y	1%	1	
+background-repeat	repeat-y	1	
+background-repeat	repeat	1	
+background-repeat	repeat-x	1	
+background-repeat	repeat-y round	0	
+background-repeat	repeat-x space	0	
+background-repeat	repeat-y repeat-x	0	
+background-repeat	repeat no-repeat	1	
+background-repeat	round round	1	
+background-repeat	no-repeat repeat-y	0	
+background-repeat	repeat-y no-repeat	0	
+background-repeat	repeat repeat-x	0	
+background-repeat	space repeat-y	0	
+background-repeat	no-repeat no-repeat	1	
+background-repeat	space	1	
+background-repeat	round	1	
+background-repeat	round space	1	
+background-repeat	space repeat	1	
+background-repeat	repeat-y repeat	0	
+background-repeat	no-repeat round	1	
+background-repeat	space no-repeat	1	
+background-repeat	repeat-x repeat-y	0	
+background-repeat	repeat repeat-y	0	
+background-repeat	no-repeat repeat-x	0	
+background-repeat	repeat-y repeat-y	0	
+background-repeat	repeat-x no-repeat	0	
+background-repeat	space round	1	
+background-repeat	repeat round	1	
+background-repeat	no-repeat	1	
+background-repeat	no-repeat repeat	1	
+background-repeat	no-repeat space	1	
+background-repeat	repeat-x round	0	
+background-repeat	space space	1	
+background-repeat	repeat repeat	1	
+background-repeat	repeat-x repeat-x	0	
+background	darkslategrey no-repeat round 1px 250em none	1	
+background	repeat-x round tan padding-box border-box	0	
+background	right bottom / contain space space fixed none	1	
+background	linear-gradient(red, blue) border-box	1	
+background	space repeat-x	0	
+background	none border-box	1	
+background	right Tomato fixed	1	
+background	repeat-x center red	1	
+background	none padding-box border-box	1	
+background	repeat-y no-repeat currentcolor border-box bottom	0	
+background	tan border-box	1	
+background	tan repeat-y no-repeat	0	
+background	no-repeat repeat-x grayish padding-box border-box	0	
+background	linear-gradient(red, blue) space tan scroll	1	
+background	grayish	0	
+background	linear-gradient(red, blue) border-box no-repeat round	1	
+background	bottom repeat	1	
+background	scroll linear-gradient(red, blue) repeat repeat-x	0	
+background	round space border-box bottom left	1	
+background	red border-box	1	
+background	Tomato none	1	
+background	fixed	1	
+background	border-box darkslategrey	1	
+background	repeat-y darkslategrey scroll	1	
+background	border-box repeat-x repeat-y linear-gradient(red, blue)	0	
+background	center right fixed none grayish round round	0	
+background	repeat-x space darkslategrey top top	0	
+background	linear-gradient(red, blue) padding-box border-box no-repeat space	1	
+background	linear-gradient(red, blue) repeat-y right	1	
+background	right none / cover rebeccapurple	0	
+background	repeat no-repeat	1	
+background	linear-gradient(red, blue)	1	
+background	border-box none repeat	1	
+background	transparent border-box bottom / contain	1	
+background	padding-box border-box 0 bottom	1	
+background	repeat none	1	
+background	none currentcolor right	1	
+background	top -1px / calc(10% - 3px) linear-gradient(red, blue) transparent border-box	0	
+background	currentcolor right left / contain scroll	0	
+background	repeat-y repeat-x right bottom / contain	0	
+background	padding-box border-box none right / -0.75% calc(10% - 3px) auto	0	
+background	tan none center 100px scroll	1	
+background	none fixed	1	
+background	currentcolor	1	
+background	currentcolor fixed	1	
+background	2 center currentcolor	0	
+background	bottom right	1	
+background	border-box right top no-repeat repeat-y grayish	0	
+background	repeat repeat fixed none currentcolor center right	1	
+background	repeat-y space	0	
+background	scroll red	1	
+background	fixed space round bottom right / calc(10% - 3px) 2em none	1	
+background	none left top / 7e1% 0 2em repeat repeat-y	0	
+background	fixed right center	1	
+background	tan none	1	
+background	none bottom bottom repeat	0	
+background	bottom right / cover round linear-gradient(red, blue)	1	
+background	repeat linear-gradient(red, blue)	1	
+background	none darkslategrey	1	
+background	fixed none	1	
+background	Tomato top left / cover fixed repeat-x	1	
+background	red none	1	
+background	linear-gradient(red, blue) currentcolor fixed	1	
+background	currentcolor none	1	
+background	border-box linear-gradient(red, blue)	1	
+background	1em right linear-gradient(red, blue) tan	0	
+background	normal	0	
+background	tan right auto space	0	
+background	left Tomato none no-repeat space	1	
+background	linear-gradient(red, blue) left top transparent	1	
+background	left 0 border-box	1	
+background	no-repeat red	1	
+background	border-box -0.75px	1	
+background	none center	1	
+background	bottom bottom scroll rebeccapurple	0	
+background	none transparent left left	0	
+background	rebeccapurple padding-box border-box none	1	
+background	scroll space linear-gradient(red, blue) left darkslategrey	1	
+background	padding-box border-box none repeat red	1	
+background	linear-gradient(red, blue) fixed	1	
+background	none left bottom	1	
+background	Tomato	1	
+background	border-box center space repeat-y	0	
+background	center top rebeccapurple	1	
+background	fixed repeat-x repeat top top / cover none	0	
+background	rebeccapurple none	1	
+background	no-repeat space	1	
+background	none round	1	
+background	right no-repeat padding-box border-box linear-gradient(red, blue)	1	
+background	round repeat-x fixed linear-gradient(red, blue)	0	
+background	padding-box border-box repeat repeat darkslategrey left	1	
+background	bottom center / contain border-box repeat-x none	1	
+background	right round repeat-x	0	
+background	left fixed linear-gradient(red, blue)	1	
+background	round darkslategrey top / cover	1	
+background	scroll center bottom	1	
+background	padding-box border-box	1	
+background	scroll round top center linear-gradient(red, blue)	1	
+background	repeat space linear-gradient(red, blue) border-box	1	
+background	repeat-x repeat-y border-box left	0	
+background	transparent space round	1	
+background	right top	1	
+background	left bottom	1	
+background	tan	1	
+background	tan scroll	1	
+background	no-repeat linear-gradient(red, blue) left	1	
+background	border-box top round no-repeat	1	
+background-size	cover, contain	1	
+background-size	contain, cover	1	
+background-size	contain, contain	1	
+background-size	calc(10% - 3px), 0 2em	1	
+background-size	calc(10% - 3px) 0, contain	1	
+background-size	cover, cover	1	
+background-size	0 auto, contain	1	
+background-size	1px calc(10% - 3px), 2em auto 2em	0	
+background-size	calc(10% - 3px) 0 -0.75%, calc(10% - 3px) 2em calc(10% - 3px)	0	
+background-size	auto calc(10% - 3px), cover	1	
+background-size	100% calc(10% - 3px) auto, -1px auto auto	0	
+background-size	1.25%, cover	1	
+background-size	auto 0.0% 0, cover	0	
+background-size	cover, +3px 0.0px	1	
+background-size	contain, -0.75px 0% 0	0	
+background-size	0 -0.75px, 7e1%	0	
+background-size	.5% 100px, contain	1	
+background-size	-0.75px 2em 1.25%, contain	0	
+background-size	calc(10% - 3px) 100px -1%, contain	0	
+background-size	100px, cover	1	
+background-size	calc(10% - 3px), cover	1	
+background-size	cover, 0	1	
+background-size	.5px +3px calc(10% - 3px), cover	0	
+background-size	1px calc(10% - 3px), 2em	1	
+background-size	2em auto, 100% -1px	0	
+background-size	-0.75px, contain	0	
+background-size	0, cover	1	
+background-size	0 2% +3%, cover	0	
+background-size	2em auto 2em, cover	0	
+background-size	7e1px 0, 0 7e1%	1	
+background-size	cover, calc(10% - 3px) 1%	1	
+background-size	auto 100px, contain	1	
+background-size	100px, contain	1	
+background-size	cover, auto	1	
+background-size	cover, 2em 0 7e1px	0	
+background-size	12px auto, cover	1	
+background-size	auto, calc(10% - 3px)	1	
+background-size	contain, auto calc(10% - 3px)	1	
+background-size	contain, 1% 0px	1	
+background-size	cover, 0% auto	1	
+background-size	auto, 2em 0 auto	0	
+background-size	contain, calc(10% - 3px)	1	
+background-size	cover, 2px calc(10% - 3px) calc(10% - 3px)	0	
+background-size	0, contain	1	
+background-size	cover, -1% -1%	0	
+background-size	0 0, contain	1	
+background-size	contain, auto	1	
+background-size	contain, 7e1px	1	
+background-size	-0.75%, contain	0	
+background-size	cover, 250px 0	1	
+background-size	calc(10% - 3px) 2em, contain	1	
+background-size	+3px auto 0, calc(10% - 3px) 250%	0	
+background-size	calc(10% - 3px), contain	1	
+background-size	cover, auto 7e1% .5%	0	
+background-size	contain, 2em calc(10% - 3px) 2em	0	
+background-size	1.25px auto calc(10% - 3px), 0 2em	0	
+background-size	1px 12px calc(10% - 3px), cover	0	
+background-size	0, 2em auto 0.0px	0	
+background-size	calc(10% - 3px), calc(10% - 3px) calc(10% - 3px)	1	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)
