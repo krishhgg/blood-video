@@ -1,0 +1,650 @@
+namespace bvideo.draw
+
+/// A box of tiles on white, under a scale and a move.
+priv fn tiled_paint(width: u32, height: u32, matrix: [f32; 4], paint: str, rect: bvideo.contract.Rect, tile: bvideo.contract.Rect) -> bvideo.contract.DisplayList {
+    let m = bvideo.contract.Transform { a: matrix[0], b: 0.0, c: 0.0, d: matrix[1], e: matrix[2], f: matrix[3] }
+    small(width, height, [
+        fill(box(0.0, 0.0, width.to_f32(), height.to_f32()), 0xffffff)
+        transform(m)
+        .FillTiles { rect, tile, repeat_x: true, repeat_y: true, paint: colours_of(paint) }
+        .PopTransform
+    ])
+}
+
+/// Black for the first `n` px from `start` and clear after that.
+priv fn line_of(start: f32, n: f32, down: bool) -> str {
+    let way = if down { "0,$start,0,${start + n}" } else { "$start,0,${start + n},0" }
+    "linear:$way:srgb:pad:0,0,0,0,1/1,0,0,0,1/1,0,0,0,0"
+}
+
+priv fn reds_drawn(list: bvideo.contract.DisplayList) -> Vec<u8> needs { std.tasks.Tasks } fails { Error } {
+    let bytes = draw_once(list, [])?.bytes
+    [bytes[i * 4] for i in 0..bytes.len() / 4]
+}
+
+/// The picture of the copy at `tile`, or why it cannot be drawn.
+priv fn picture_of(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> Raster fails { Refused } { make_tile(plan_tile(paint, tile, columns, rows)?) }
+
+test "tiles between pixels are mixed from the pixels around, also over a seam" {
+    provide { std.tasks.PoolTasks } {
+        // Black, black, clear, clear, moved by a quarter: each pixel has 1/4 of the one before.
+        let rect = box(0.0, 0.0, 10.0, 1.0)
+        let across = tiled_paint(10, 1, [1.0, 1.0, 0.0, 0.0], line_of(0.25, 2.0, false), rect, box(0.25, 0.0, 4.0, 1.0))
+        assert reds_drawn(across)? == [64u8, 0, 191, 255, 64, 0, 191, 255, 64, 0]
+        let down = tiled_paint(1, 10, [1.0, 1.0, 0.0, 0.0], line_of(0.25, 2.0, true), box(0.0, 0.0, 1.0, 10.0), box(0.0, 0.25, 1.0, 4.0))
+        assert reds_drawn(down)? == [64u8, 0, 191, 255, 64, 0, 191, 255, 64, 0]
+        // On pixels they are the picture itself.
+        assert reds_drawn(tiled_paint(6, 1, [1.0, 1.0, 0.0, 0.0], line_of(1.0, 2.0, false), rect, box(1.0, 0.0, 4.0, 1.0)))? == [255u8, 0, 0, 255, 255, 0]
+    }
+}
+
+test "the picture of a tile has whole pixels, rounded up as an f32" {
+    for (side, scale, want) in [(20.0f32, 1.0f64, 20.0f64), (20.0, 1.01, 21.0), (20.0, 0.99, 20.0), (25.0, 0.6, 16.0), (5.76, 1.0, 6.0), (3.0, 0.1, 1.0), (0.01, 0.01, 1.0)] {
+        assert pixels_of_tile(side, scale) == want
+    }
+    provide { std.tasks.PoolTasks } {
+        // 4 px at a scale of 1.1 are 5 pixels, whose middles are at 0.4, 1.2, 2.0, 2.8 and 3.6 px.
+        let picture = try { picture_of(colours_of("linear:0,0,4,0:srgb:pad:0,0,0,0,1/1,1,1,1,1"), box(0.0, 0.0, 4.0, 1.0), 5, 1)? } catch { Refused { .. } => { assert false; return } }
+        assert [picture.pixels[i * 4] for i in 0..5u64] == [26u8, 77, 128, 179, 230]
+    }
+}
+
+test "naming another copy only changes the last digit" {
+    provide { std.tasks.PoolTasks } {
+        for matrix in [[1.0f32, 1.0, 0.0, 0.0], [1.25, 1.75, 3.5, -2.25], [0.5, 1.0, 0.0, 0.0]] {
+            let rect = box(4.0, 6.0, 90.0, 80.0)
+            let seen: Vec<Vec<u8>> = []
+            for (across, down) in [(0.0f32, 0.0f32), (1.0, 0.0), (0.0, 1.0), (-7.0, 5.0), (300.0, -1000.0)] {
+                let (x, y) = (9.5 + across * 55.0, 2.0 + down * 44.0)
+                let paint = "linear:$x,$y,${x + 20.0},${y + 10.0}:srgb:pad:0,1,0,0,1/1,0,0.5,0,0.3"
+                seen.push(draw_once(tiled_paint(160, 140, matrix, paint, rect, box(x, y, 55.0, 44.0)), [])?.bytes.clone())
+            }
+            for one in seen {
+                // The numbers of the gradient are others, so a colour can round to the next step.
+                let changed = 0u64
+                for i in 0..one.len() {
+                    let gap = (one[i].to_i64() - seen[0][i].to_i64()).abs()
+                    assert gap <= 1
+                    if gap > 0 { changed += 1 }
+                }
+                assert changed < one.len() / 1000
+            }
+        }
+    }
+}
+
+test "some copies show the last row or column of the tile in place of the first" {
+    let lost: fn(u64, u64) -> Vec<u64> = { side, count => [k for k in 0..count if loses_first(k.to_f64(), side)] }
+    assert lost(55, 13) == [1u64, 2, 4, 8]
+    assert lost(41, 17) == [1u64, 2, 4, 7, 8, 13, 14, 15, 16]
+    for side in [1u64, 16, 20, 24, 32, 40, 48, 64, 100] { assert lost(side, 200).is_empty() }
+}
+
+test "on whole pixels every copy begins with its first row and column" {
+    provide { std.tasks.PoolTasks } {
+        for down in [false, true] {
+            let list = tiled_paint(if down { 1 } else { 500 }, if down { 500 } else { 1 }, [1.0, 1.0, 0.0, 0.0], line_of(0.0, 1.0, down), box(0.0, 0.0, 500.0, 500.0), box(0.0, 0.0, 55.0, 55.0))
+            assert reds_drawn(list)? == [(if i % 55 == 0 { 0u8 } else { 255 }) for i in 0..500u64]
+        }
+    }
+}
+
+test "copies are counted from the first one that reaches the box" {
+    provide { std.tasks.PoolTasks } {
+        // On pixels across and between two down. The copies 1, 2, 4 and 8 have the white last column in place of the black one.
+        for named in [0.0f32, 1.0, -1.0, -3.0, 7.0, -1000.0] {
+            let list = tiled_paint(700, 1, [1.0, 1.0, 0.0, 0.5], line_of(named * 55.0, 1.0, false), box(0.0, -10.0, 700.0, 20.0), box(named * 55.0, 0.0, 55.0, 55.0))
+            let red = reds_drawn(list)?
+            assert [k for k in 0..13u64 if red[k * 55] == 255] == [1u64, 2, 4, 8]
+        }
+    }
+}
+
+test "tiles that begin very far away are drawn without a crash" {
+    provide { std.tasks.PoolTasks } {
+        for (far, size) in [(1.0e10f32, 3.0f32), (7.0963224e24, 180.0), (-7.0963224e24, 180.0)] {
+            let list = tiled_paint(8, 8, [1.0, 1.0, 0.0, 0.0], line_of(far, 1.0, false), box(-1.0e30, -1.0e30, 2.0e30, 2.0e30), box(far, far, size, size))
+            // The rounding of such large numbers leaves the picture of the tile.
+            assert reds_drawn(list)?.len() == 64
+        }
+    }
+}
+
+test "the first pixels of every copy are those of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (copies, lost) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/tile_seams.tsv")?.lines() {
+            let field = line.split("\t")
+            let (scale, size, side, place) = (numbers(field[1])[0].to_f32(), numbers(field[2])[0].to_f32(), numbers(field[3])[0].to_u64(), numbers(field[4])[0].to_f32())
+            let start = 20.0 + place / scale
+            // The edge lies on no pixel of any of these tiles. 27.3 px, cut to 1/64. So the other direction lies between pixels.
+            let list = if field[0] == "across" {
+                tiled_paint(760, 20, [scale, scale, 0.0, 0.0], line_of(start, size * 0.4713, false), box(20.0, 0.0, 720.0 / scale, 40.0), box(start, 27.296875, size, 36.0))
+            } else {
+                tiled_paint(20, 760, [scale, scale, 0.0, 0.0], line_of(start, size * 0.4713, true), box(0.0, 20.0, 40.0, 720.0 / scale), box(27.296875, start, 36.0, size))
+            }
+            let red = reds_drawn(list)?
+            for word in field[5].split(" ") {
+                let at = numbers(word[0..word.len() - 1])[0].to_u64() + (20.0 * scale + 0.5).to_u64()
+                let (here, before) = if field[0] == "across" { (red[5 * 760 + at], red[5 * 760 + at - 1]) } else { (red[at * 20 + 5], red[at * 20 - 15]) }
+                copies += 1
+                if word.ends_with("L") { lost += 1 }
+                if (here, before) != (if word.ends_with("L") { 255u8 } else { 0u8 }, 255u8) { wrong.push("${field[0]} ${field[1]} ${field[2]} ${field[3]} ${field[4]} $word $here $before") }
+            }
+        }
+        assert glued(wrong[0..std.num.min(wrong.len(), 4)].to_vec(), "; ") == ""
+        assert (copies, lost) == (8876, 2754)
+    }
+}
+
+test "repeated gradients that cannot be drawn are refused" {
+    provide { std.tasks.PoolTasks } {
+        let (paint, rect, tile) = (colours_of(line_of(0.0, 1.0, false)), box(0.0, 0.0, 60.0, 60.0), box(0.0, 0.0, 20.0, 20.0))
+        for (across, down) in [(true, false), (false, true)] {
+            let one = box(0.0, 0.0, if across { 60.0 } else { 20.0 }, if across { 20.0 } else { 60.0 })
+            assert problem(small(60, 60, [.FillTiles { rect: one, tile, repeat_x: across, repeat_y: down, paint: paint.clone() }])) == .Some(Error.Unsupported { command: 0, why: "gradients that repeat in one direction only are not drawn yet" })
+        }
+        let under: fn(f32, f32, f32, f32, bvideo.contract.Rect, bvideo.contract.Paint) -> bvideo.contract.DisplayList = { a, b, c, d, tile, paint =>
+            small(60, 60, [transform(bvideo.contract.Transform { a, b, c, d, e: 0.0, f: 0.0 }), .FillTiles { rect: box(0.0, 0.0, 60.0, 60.0), tile, repeat_x: true, repeat_y: true, paint: paint.clone() }, .PopTransform])
+        }
+        let turned: Option<Error> = .Some(Error.Unsupported { command: 1, why: "repeated gradients that are turned, skewed or mirrored are not drawn yet" })
+        for (a, b, c, d) in [(0.8f32, 0.6f32, -0.6f32, 0.8f32), (1.0, 0.0, 0.2, 1.0), (1.0, 0.2, 0.0, 1.0), (0.0, 1.0, -1.0, 0.0), (-1.0, 0.0, 0.0, 1.0), (1.0, 0.0, 0.0, -1.0)] {
+            assert problem(under(a, b, c, d, tile, paint)) == turned
+        }
+        assert problem(under(1.5, 0.0, 0.0, 0.7, tile, paint)) == .None
+        // A flat box is nothing, and so is one that cannot be seen, however large its tiles are.
+        for (a, d) in [(0.0f32, 1.0f32), (1.0, 0.0)] { assert problem(under(a, 0.0, 0.0, d, tile, paint)) == .None }
+        let huge = box(0.0, 0.0, 40000.0, 40000.0)
+        assert problem(under(1.0, 0.0, 0.0, 1.0, huge, paint)) == .Some(Error.TooManyCopies { command: 1 })
+        assert problem(small(60, 60, [.FillTiles { rect: box(0.0, 70.0, 60.0, 60.0), tile: huge, repeat_x: true, repeat_y: true, paint: paint.clone() }])) == .None
+        // All pictures of a list count together: 8,192 by 4,096 px take 128 MiB.
+        let big: bvideo.contract.Command = .FillTiles { rect, tile: box(0.0, 0.0, 8192.0, 4096.0), repeat_x: true, repeat_y: true, paint: .Solid { color: hex(0x336699, 1.0) } }
+        assert problem(small(60, 60, [big.clone(), big.clone(), big])) == .Some(Error.TooManyCopies { command: 2 })
+    }
+}
+
+/// Whether a line of `edge` px in a tile of `size` px is drawn if its picture has `pixels` pixels.
+priv fn line_is_drawn(size: f32, edge: f32, pixels: u64, down: bool) -> bool {
+    let tile = if down { box(3.0, 5.0, 9.0, size) } else { box(3.0, 5.0, size, 9.0) }
+    match try picture_of(colours_of(line_of(if down { 5.0 } else { 3.0 }, edge, down)), tile, if down { 9 } else { pixels }, if down { pixels } else { 9 }) { .Ok(_) => true, .Err(_) => false }
+}
+
+test "a hard edge on a pixel of the tile is drawn only where it was recorded" {
+    for down in [false, true] {
+        // 1 px of 20 is 1.5 pixels of 30.
+        for (size, edge, pixels) in [(20.0f32, 1.0f32, 30u64), (20.0, 1.0, 50), (40.0, 2.0, 30), (8.0, 4.0, 3), (64.0, 1.0, 32), (64.0, 4.0, 40), (8.0, 1.0, 20)] { assert line_is_drawn(size, edge, pixels, down) }
+        // Another edge, a tile that is too small or too large or not even, and pictures beyond the recorded scales.
+        for (size, edge, pixels) in [(20.0f32, 3.0f32, 30u64), (20.0, 0.5, 20), (6.0, 1.0, 9), (66.0, 1.0, 33), (10.4, 1.0, 26), (64.0, 4.0, 8), (8.0, 1.0, 28)] {
+            assert !line_is_drawn(size, edge, pixels, down)
+        }
+        // Beside a pixel every edge is drawn.
+        for edge in [1.01f32, 2.98, 3.02, 0.99] { assert line_is_drawn(20.0, edge, 30, down) }
+    }
+    // The band: 1/100,000 of the side on each side of the middle of a pixel.
+    for (edge, drawn) in [(3.0001f32, false), (3.0003, true), (2.9999, false), (2.9997, true)] { assert line_is_drawn(20.0, edge, 30, false) == drawn }
+    let drawn: fn(str) -> bool = { paint => match try picture_of(colours_of(paint), box(0.0, 0.0, 20.0, 20.0), 30, 30) { .Ok(_) => true, .Err(_) => false } }
+    let stops = "0,0,0,0,1/1,0,0,0,1/1,0,0,0,0"
+    assert drawn("linear:0,0,1,0:srgb:pad:$stops")
+    // To the left, to the top, across, another mix, one that repeats, and one that goes back and forth.
+    for other in ["linear:20,0,19,0:srgb:pad:$stops", "linear:0,20,0,19:srgb:pad:$stops", "linear:2,0,1,0:srgb:pad:$stops", "linear:0,2,0,1:srgb:pad:$stops", "linear:0,0,1,0.0001:srgb:pad:$stops", "linear:0,0,1,0:pad:$stops", "linear:0,0,1,0:srgb:repeat:0,0,0,0,1/1,0,0,0,0", "linear:0,0,2,0:srgb:reflect:0,0,0,0,1/0.5,0,0,0,1/0.5,0,0,0,0/1,0,0,0,0"] {
+        assert !drawn(other)
+    }
+    // A circle through the middle of a pixel, or a little beside it, also if it is written half as large.
+    for (circle, drawn) in [("1:1,0,0,1", false), ("1.0001:1,0,0,1", false), ("1.0003:1,0,0,1", true), ("0.50005:2,0,0,2", false), ("0.50015:2,0,0,2", true)] {
+        let middle = if circle.ends_with("2,0,0,2") { "5.25,5.25" } else { "10.5,10.5" }
+        let ours = try picture_of(colours_of("radial:$middle,0,$middle,$circle,0,0:srgb:pad:$stops"), box(0.0, 0.0, 20.0, 20.0), 20, 20)
+        assert (ours is .Ok(_)) == drawn
+    }
+    // A pixel 5 px from the middle of a circle of 10 px, and one half way along a slanted line: the band follows the gradient.
+    for (paint, offset, drawn) in [("radial:10.5,10.5,0,10.5,10.5,10:1,0,0,1,0,0", "0.50001", false), ("radial:10.5,10.5,0,10.5,10.5,10:1,0,0,1,0,0", "0.50005", true), ("linear:0,0,10,10", "0.500012", false), ("linear:0,0,10,10", "0.500017", true)] {
+        let ours = try picture_of(colours_of("$paint:srgb:pad:0,0,0,0,1/$offset,0,0,0,1/$offset,0,0,0,0/1,0,0,0,0"), box(0.0, 0.0, 20.0, 20.0), 20, 20)
+        assert (ours is .Ok(_)) == drawn
+    }
+    // Two stops a little apart, and two of one colour, are no hard edge.
+    assert drawn("linear:20,0,19,0:srgb:pad:0,0,0,0,1/0.98,0,0,0,1/1,0,0,0,0") && drawn("linear:20,0,19,0:srgb:pad:0,0,0,0,1/1,0,0,0,1/1,0,0,0,1")
+    // Clear is clear, whatever its colour is.
+    assert drawn("linear:20,0,19,0:srgb:pad:0,1,0,0,0/1,1,0,0,0/1,0,1,0,0")
+}
+
+test "the edges that are drawn are exactly those of the recording" {
+    provide { std.sys.Host } {
+        let recorded: Map<str, bool> = Map.new()
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/tile_edges.tsv")?.lines() {
+            let f = line.split("\t")
+            for side in f[5].split(" ") { assert side == "after" }
+            recorded.insert("${f[0]} ${f[1]} ${f[2]} ${f[3]} ${f[4]}", true)
+        }
+        assert recorded.len() == 1060
+        // Every edge at a whole or half px of a side up to 80 px, on every picture where it lies on a pixel.
+        let (drawn, refused) = (0u64, 0u64)
+        for (mix, name) in [(bvideo.contract.Mix.Premultiplied, "srgb"), (.Oklab, "oklab"), (.Plain, "other"), (.PlainOklab, "other")] { for down in [false, true] { for half_side in 2..161u64 {
+            let side = half_side.to_f32() / 2.0
+            let tile = if down { box(3.0, 5.0, 9.0, side) } else { box(3.0, 5.0, side, 9.0) }
+            let one = colours_of(line_of(if down { 5.0 } else { 3.0 }, 1.0, down))
+            for half_edge in 1..std.num.min(half_side, 13) {
+                let .Linear { start, stops, .. } = one else { continue }
+                let length = half_edge.to_f32() / 2.0
+                let end = bvideo.contract.Point { x: if down { start.x } else { start.x + length }, y: if down { start.y + length } else { start.y } }
+                let paint = bvideo.contract.Paint.Linear { start, end, spread: .Pad, mix, stops: stops.clone() }
+                for pixels in 1..half_side * 2 {
+                    // `pixels * edge / side` is a whole number and a half.
+                    if pixels * half_edge * 2 % (half_side * 2) != half_side { continue }
+                    let ours = is_recorded_edge(paint, tile, 1.0, if down { 9 } else { pixels }, if down { pixels } else { 9 }, 0.00001 * pixels.to_f64() / length.to_f64())
+                    let key = "${if down { "bottom" } else { "right" }} $side ${half_edge.to_f32() / 2.0} $pixels $name"
+                    let theirs = recorded.lookup(key.replace(".0 ", " ")) is .Some(_)
+                    assert ours == theirs
+                    if ours { drawn += 1 } else { refused += 1 }
+                }
+            }
+        } } }
+        assert drawn == 1060 && refused > 10000
+        // A gradient that begins beside the start of its tile was not recorded.
+        for other in ["linear:-1,0,1,0:srgb:pad:0,0,0,0,1/1,0,0,0,1/1,0,0,0,0", "linear:0.5,0,1,0:srgb:pad:0,0,0,0,1/1,0,0,0,1/1,0,0,0,0"] {
+            assert can_be_drawn(other, 20.0, 20) && !can_be_drawn(other, 20.0, 30)
+        }
+    }
+}
+
+/// Whether the picture of a line has every pixel on its right side, computed without the code that looks for edges. A pixel within
+/// 1/1,000 of the edge may have either colour.
+priv fn keeps_its_line(edge: f64, size: f32, other: f32, pixels: u64, others: u64, down: bool) -> Option<bool> {
+    let tile = if down { box(0.0, 0.0, other, size) } else { box(0.0, 0.0, size, other) }
+    let paint = colours_of(line_of(0.0, edge.to_f32(), down))
+    let picture = try { picture_of(paint, tile, if down { others } else { pixels }, if down { pixels } else { others })? } catch { Refused { .. } => return .None }
+    for k in 0..pixels {
+        let past = (k.to_f64() + 0.5) * size.to_f64() / pixels.to_f64() - edge
+        if past.abs() < size.to_f64() / pixels.to_f64() / 1000.0 { continue }
+        for m in [0u64, others - 1] {
+            let at = if down { k * others + m } else { m * pixels + k }
+            if picture.pixels[at * 4 + 3] != (if past < 0.0 { 255u8 } else { 0u8 }) { return .Some(false) }
+        }
+    }
+    .Some(true)
+}
+
+test "no pixel of a line goes to the other side, however long or flat its tile is" {
+    let (drawn, refused) = (0u64, 0u64)
+    let wrong: Vec<str> = []
+    for down in [false, true] {
+        for size in [8.0f32, 20.0, 33.5, 64.0, 1000.0, 60000.0] { for other in [0.25f32, 10.0, 60000.0] { for scale in [0.5f64, 1.0, 1.3, 2.0, 3.0] {
+            let (pixels, others) = (pixels_of_tile(size, scale).to_u64(), pixels_of_tile(other, scale).to_u64())
+            if pixels * others > 2000000 { continue }
+            for edge in [1.0f64, 1.75, 2.0, 4.0] {
+                match keeps_its_line(edge, size, other, pixels, others, down) {
+                    .Some(right) => { if right { drawn += 1 } else { wrong.push("$size $other $scale $edge $down") } },
+                    .None => refused += 1,
+                }
+            }
+        } } }
+    }
+    assert glued(wrong, "; ") == ""
+    // Refused are 26 edges on a pixel, and 52 in tiles of 60,000 px along the line, where 1/100,000 of the way is a large part of
+    // a pixel.
+    assert (drawn, refused) == (450, 78)
+}
+
+test "a line of 1 px stays in a tile of 20 by 60,000 px" {
+    provide { std.tasks.PoolTasks } {
+        for down in [false, true] {
+            let (rect, tile) = if down { (box(0.0, 0.0, 10.0, 60.0), box(0.0, 0.0, 60000.0, 20.0)) } else { (box(0.0, 0.0, 60.0, 10.0), box(0.0, 0.0, 20.0, 60000.0)) }
+            for scale in [1.0f32, 2.0] {
+                let long = (60.0 * scale).to_u64()
+                let list = if down { tiled_paint(1, long.to_u32(), [1.0, scale, 0.0, 0.0], line_of(0.0, 1.0, true), rect, tile) } else { tiled_paint(long.to_u32(), 1, [scale, 1.0, 0.0, 0.0], line_of(0.0, 1.0, false), rect, tile) }
+                let n = scale.to_u64()
+                assert reds_drawn(list)? == [(if i % (20 * n) < n { 0u8 } else { 255 }) for i in 0..long]
+            }
+        }
+    }
+}
+
+test "an edge on a pixel is found wherever the tile is" {
+    // 3 px of 20 on 30 pixels is always on one, but a place far away has only 24 bits. It must never be drawn as if it were
+    // beside the pixel.
+    let far = 0u64
+    for k in 0..4000u64 {
+        let start = (k.to_f64() * k.to_f64() * 0.0625 * 1.0173).to_f32()
+        // 2.2 px of 20 on 50 pixels is one too, and has no exact number.
+        for (edge, pixels, may_draw) in [(3.0f32, 30u64, false), (2.2, 50, false), (1.0, 30, true)] {
+            let tile = box(start, 0.0, 20.0, 4.0)
+            let ours = try picture_of(colours_of(line_of(start, edge, false)), tile, pixels, 1)
+            if ours is .Ok(p) {
+                assert may_draw && p.pixels[4 + 3] == 0
+                far = k
+            }
+        }
+    }
+    // Up to a start of 54,000 px. Further away the place is not sure enough for the recorded edges.
+    assert far > 900 && far < 1000
+}
+
+test "one of many edges is found, and two at once are refused" {
+    let stops = "0,0,0,0,1"
+    for k in 1..512u64 {
+        let (at, before) = (k.to_f64() / 512.0, k % 2)
+        stops = "$stops/$at,0,0,0,$before/$at,0,0,0,${1 - before}"
+    }
+    stops = "$stops/1,0,0,0,0"
+    let .Linear { stops: many, .. } = colours_of("linear:0,0,512,0:srgb:pad:$stops") else { assert false; return }
+    let edges = hard_edges(many, .Pad)
+    assert edges.len() == 511
+    let at: fn(Vec<HardEdge>, f64, f64) -> Option<u64> = { edges, t, near => try { edge_at(edges, t, near)? } catch { Refused { .. } => .Some(9999) } }
+    for k in 1..512u64 {
+        let t = k.to_f64() / 512.0
+        for near in [-0.00001f64, 0.0, 0.00001] { assert at(edges, t + near, 0.0001) == .Some(k - 1) }
+        assert at(edges, t + 0.0002, 0.0001) == .None && at(edges, t - 0.0002, 0.0001) == .None
+        // The last one has no other behind it.
+        assert at(edges, t + 0.0009, 0.0011) == .Some(if k < 511 { 9999 } else { 510 })
+    }
+    // Both on the same side of the place.
+    for t in [0.0f64, 1.0] { assert at(edges, t, 0.0045) == .Some(9999) && at(edges, t, 0.0039) == .Some(if t == 0.0 { 0 } else { 510 }) }
+    assert at(edges, 0.0, 0.0001) == .None && at(edges, 1.0, 0.0001) == .None && at([], 0.5, 0.1) == .None
+}
+
+priv fn can_be_drawn(paint: str, size: f32, side: u64) -> bool {
+    match try picture_of(colours_of(paint), box(0.0, 0.0, size, size), side, side) { .Ok(_) => true, .Err(_) => false }
+}
+
+/// How many of 6,000 frames cannot be drawn: 300 frames of grids and dots of 1 and 2 px in tiles of five sizes.
+priv fn refused_frames(scales: Vec<f64>) -> u64 {
+    let refused = 0u64
+    for scale in scales {
+        for size in [16.0f32, 20.0, 24.0, 32.0, 40.0] {
+            let side = pixels_of_tile(size, scale).to_u64()
+            for n in [1.0f32, 2.0] {
+                let half = size / 2.0
+                let dot = "radial:$half,$half,0,$half,$half,$n:1,0,0,1,0,0:srgb:pad:0,0,0,0,1/1,0,0,0,1/1,0,0,0,0"
+                if !(can_be_drawn(line_of(0.0, n, false), size, side) && can_be_drawn(line_of(0.0, n, true), size, side)) { refused += 1 }
+                if !can_be_drawn(dot, size, side) { refused += 1 }
+            }
+        }
+    }
+    refused
+}
+
+test "no frame of an even zoom from 1/2 to 2 is refused" {
+    assert refused_frames([(0.5 + 1.5 * i.to_f64() / 299.0) for i in 0..300u64]) == 0
+}
+
+/// A spring from 0 to 1 over 300 frames, in small steps.
+priv fn spring(damping: f64, stiffness: f64) -> Vec<f64> {
+    let (at, speed) = (0.0f64, 0.0f64)
+    let out: Vec<f64> = []
+    for _ in 0..300u64 {
+        for _ in 0..100u64 {
+            speed += (stiffness * (1.0 - at) - damping * speed) / 3000.0
+            at += speed / 3000.0
+        }
+        out.push(at)
+    }
+    out
+}
+
+test "no frame of a spring is refused" {
+    for (damping, stiffness) in [(10.0f64, 100.0f64), (200.0, 100.0), (14.0, 180.0)] { assert refused_frames(spring(damping, stiffness)) == 0 }
+}
+
+test "tiles of one opaque colour are a box" {
+    provide { std.tasks.PoolTasks } {
+        let (rect, tile) = (box(3.3, 4.6, 40.0, 31.7), box(1.0, 2.0, 7.3, 9.1))
+        let list = tiled_paint(64, 64, [1.1, 0.9, 0.0, 0.0], "0,102,51,1", rect, tile)
+        let same = list.clone()
+        same.commands[2] = .FillRect { rect, color: hex(0x006633, 1.0) }
+        // They are blended like a gradient, which can round to another step at the edges.
+        let (a, b) = (draw_once(list, [])?.bytes, draw_once(same, [])?.bytes)
+        for y in 0..64u64 { for x in 0..64u64 {
+            let whole = x > 4 && x < 47 && y > 4 && y < 32
+            assert channel_gap(a, b, (y * 64 + x) * 4) <= (if whole { 0u32 } else { 1u32 })
+        } }
+    }
+}
+
+test "the opacity of a group goes into the tiles alone in it" {
+    provide { std.tasks.PoolTasks } {
+        let list = tiled_paint(64, 64, [1.0, 1.0, 0.0, 0.0], "linear:0,0,10,20:srgb:pad:0,1,0,0,1/1,0,0,1,0.4", box(5.5, 6.0, 40.0, 40.0), box(0.0, 0.0, 10.0, 20.0))
+        let tiles = list.commands[2].clone()
+        let alone = small(64, 64, [fill(box(0.0, 0.0, 64.0, 64.0), 0xffffff), .PushLayer { opacity: 0.4 }, tiles.clone(), .PopLayer])
+        // The other box is clear, but then the group needs a layer.
+        let layer = small(64, 64, [fill(box(0.0, 0.0, 64.0, 64.0), 0xffffff), .PushLayer { opacity: 0.4 }, tiles.clone(), tiles.clone(), .PopLayer])
+        let (a, b, whole) = (draw_once(alone, [])?.bytes, draw_once(layer, [])?.bytes, draw_once(list, [])?.bytes)
+        assert a != b && a != whole
+        for i in 0..64u64 * 64 {
+            for c in 0..3u64 {
+                let want = 255.0 + (whole[i * 4 + c].to_f64() - 255.0) * 0.4
+                assert (a[i * 4 + c].to_f64() - want).abs() <= 1.5
+            }
+        }
+    }
+}
+
+priv fn tiles(paint: str, rect: bvideo.contract.Rect, tile: bvideo.contract.Rect) -> bvideo.contract.Command {
+    .FillTiles { rect, tile, repeat_x: true, repeat_y: true, paint: colours_of(paint) }
+}
+
+/// Tiles over several bands: lines, dots, large tiles, in a clip and in a group, and a seam that loses its first row.
+priv fn many_tiles() -> bvideo.contract.DisplayList {
+    small(200, 150, [
+        tiles("linear:0,0,0,20:srgb:pad:0,0.9,0.4,0.1,1/1,0.1,0.3,0.9,1", box(0.0, 0.0, 200.0, 150.0), box(0.3, 0.0, 17.0, 20.0))
+        transform(bvideo.contract.Transform { a: 1.31, b: 0.0, c: 0.0, d: 0.87, e: 5.0, f: 7.5 })
+        .PushClip { shape: rounded(box(10.0, 10.0, 120.0, 130.0), 20.0, 0.0, 9.0, 40.0) }
+        tiles(line_of(3.0, 1.0, false), box(10.0, 10.0, 120.0, 130.0), box(3.0, 4.0, 24.0, 24.0))
+        tiles("radial:0,0,0,0,0,1:9,0,0,5,40,30:oklab:pad:0,0.7,0.1,0.1,1/1,0.5,-0.05,0.05,0.3", box(10.0, 10.0, 120.0, 130.0), box(28.0, 25.0, 24.5, 11.25))
+        .PopClip
+        .PopTransform
+        .PushLayer { opacity: 0.6 }
+        tiles("linear:0,0,30,55:srgb:reflect:0,0,1,0,1/0.3,1,1,0,0.2", box(20.0, 3.0, 150.0, 140.0), box(20.4, 3.0, 33.0, 55.0))
+        .PopLayer
+    ])
+}
+
+test "tiny tiles under a large scale keep their pixels, whichever copy names them" {
+    provide { std.tasks.PoolTasks } {
+        // 2 px of the surface for each tile, from black to white: its pixels are 1/4 and 3/4 of the way.
+        let size = 1.0f32 / 4096.0
+        for copy in [0.0f32, 1.0, -1.0, 4096.0, -4096.0, 1048000.0, -1048000.0] {
+            let start = copy * size
+            let list = tiled_paint(6, 1, [8192.0, 1.0, 0.0, 0.0], "linear:$start,0,${start + size},0:srgb:pad:0,0,0,0,1/1,1,1,1,1", box(0.0, 0.0, 3.0 * size, 1.0), box(start, 0.0, size, 1.0))
+            assert reds_drawn(list)? == [64u8, 191, 64, 191, 64, 191]
+        }
+    }
+}
+
+test "tiles have the same bytes everywhere" {
+    provide { std.tasks.PoolTasks } {
+        assert problem(many_tiles()) == .None
+        assert is_same_in_bands(many_tiles())?
+        // The number of threads comes from BLOOD_THREADS, and the machine from CI.
+        assert std.enc.hex_str(std.crypto.sha256(draw_once(many_tiles(), [])?.bytes)) == "a49bd60c1c30c2b88f3451a06d4b6e29ddb1c3786aaf073650d720bb5f47799a"
+    }
+}
+
+/// A case of capture_gradient_tiles.mjs on white, drawn by us.
+/// The part of a writer for one box: `layers` have square shapes, a colour is a FillRect.
+priv fn add_box(mut s: Sheet, shape: bvideo.contract.RoundedRect, layers: Vec<bvideo.contract.Command>) {
+    if !(bvideo.contract.needs_of_tiles(shape, layers) is .Group | .GroupAndWarning) {
+        for layer in layers {
+            match layer {
+                .FillRect { color, .. } => add(mut s, .FillRoundedRect { shape, color }),
+                .FillPaint { paint, .. } => add(mut s, .FillPaint { shape, paint: paint.clone() }),
+                _ => {
+                    if !is_box(shape.radii) { add(mut s, .PushClip { shape }) }
+                    add(mut s, layer.clone())
+                    if !is_box(shape.radii) { add(mut s, .PopClip) }
+                },
+            }
+        }
+        return
+    }
+    for one in [bvideo.contract.Command.PushClip { shape }, .PushGroup] { add(mut s, one.clone()) }
+    for layer in layers { add(mut s, layer.clone()) }
+    for one in [bvideo.contract.Command.PopLayer, .PopClip] { add(mut s, one.clone()) }
+}
+
+/// The shape of `own x y w h radius`.
+priv fn own_shape(part: str) -> bvideo.contract.RoundedRect {
+    let v = [(std.num.parse_f64(w) ?? 0.0).to_f32() for w in part.split(" ")]
+    rounded(box(v[1], v[2], v[3], v[4]), v[5], v[5], v[5], v[5])
+}
+
+/// A program of gradient_tiles.tsv on a white page.
+priv fn drawn_cell(program: str) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    s.list = small(128, 128, [fill(box(0.0, 0.0, 128.0, 128.0), 0xffffff)])
+    let open: Vec<bvideo.contract.Command> = []
+    let shape = own_shape("own 0 0 0 0 0")
+    let from = 0u64
+    for part in program.split(";") {
+        if part.starts_with("own ") {
+            shape = own_shape(part)
+            from = s.list.commands.len()
+        } else if part == "done" {
+            let layers = s.list.commands[from..s.list.commands.len()].to_vec()
+            s.list.commands.truncate(from)
+            add_box(mut s, shape, layers)
+        } else { add_part(mut s, part, mut open)? }
+    }
+    s.drawer.draw(s.list, [])?.bytes
+}
+
+priv fn glued(parts: Vec<str>, by: str) -> str {
+    let all = ""
+    for i in 0..parts.len() { all = if i == 0 { parts[i].clone() } else { "$all$by${parts[i]}" } }
+    all
+}
+
+/// The same boxes in black and without a group.
+priv fn blackened(program: str) -> str {
+    let out: Vec<str> = []
+    for part in program.split(";") {
+        let w = part.split(" ")
+        out.push(if w[0] == "ground" { "ground ${w[1]} ${w[2]} ${w[3]} ${w[4]} 0,0,0,1" } else if w[0] == "tiles" || w[0] == "paint" { "paint 0,0,0,1 ${w[2]} ${w[3]} ${w[4]} ${w[5]} 0" } else if w[0] == "group" { "group 1" } else { part.clone() })
+    }
+    glued(out, ";")
+}
+
+priv fn is_layer(part: str) -> bool { part.starts_with("tiles ") || part.starts_with("paint ") || part.starts_with("ground ") }
+
+/// What a writer has to do for the box of the program, with its own shape.
+priv fn needs_of(program: str) -> bvideo.contract.TileNeeds needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    // The page is no layer of the box.
+    s.list.commands.clear()
+    let open: Vec<bvideo.contract.Command> = []
+    let shape = own_shape("own 0 0 0 0 0")
+    for part in program.split(";") { if is_layer(part) { add_part(mut s, part, mut open)? } else if part.starts_with("own ") { shape = own_shape(part) } }
+    bvideo.contract.needs_of_tiles(shape, s.list.commands)
+}
+
+/// Whether a gradient of the program is neither opaque nor clear anywhere, read from its text and not with the code of the contract.
+priv fn is_translucent(program: str) -> bool {
+    for part in program.split(";") {
+        if !(part.starts_with("tiles ") || part.starts_with("paint ")) { continue }
+        let sections = part.split(" ")[1].split(":")
+        let (before, last) = ("", 0.0f64)
+        for stop in sections[sections.len() - 1].split("/") {
+            let v = stop.split(",")
+            let alpha = std.num.parse_f64(v[v.len() - 1]) ?? 0.0
+            if alpha > 0.0 && alpha < 1.0 { return true }
+            if before != "" && before != v[0] && alpha != last { return true }
+            before = v[0].clone()
+            last = alpha
+        }
+    }
+    false
+}
+
+/// The pictures of the program with only one of its layers, for each of them.
+priv fn layers_alone(program: str) -> Vec<Vec<u8>> needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let parts = program.split(";")
+    let out: Vec<Vec<u8>> = []
+    for one in 0..parts.len() {
+        if !is_layer(parts[one]) { continue }
+        out.push(drawn_cell(glued([parts[k].clone() for k in 0..parts.len() if k == one || !is_layer(parts[k])], ";"))?)
+    }
+    out
+}
+
+/// One drawn cell: the most that a pixel inside of the box differs, how many are more than 2 steps off, and how many of those
+/// are not changed by two layers or more, which are all if there is one layer. `far` has the places of those more than 3 steps off.
+priv struct Judged { warned: bool, translucent: bool, most: u32, beyond: u64, far: Vec<str>, apart: u64, inside: u64, gap: Difference }
+
+priv fn judged(program: str, theirs: Vec<u8>) -> Judged needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let ours = drawn_cell(program)?
+    let black = drawn_cell(blackened(program))?
+    let out = Judged { warned: needs_of(program)? is .Warning | .GroupAndWarning, translucent: is_translucent(program), most: 0, beyond: 0, far: [], apart: 0, inside: 0, gap: compare(ours, theirs, 128, 128) }
+    let off: Vec<u64> = []
+    for y in 1..127u64 { for x in 1..127u64 {
+        let i = y * 128 + x
+        let covered = true
+        for around in [i - 129, i - 128, i - 127, i - 1, i, i + 1, i + 127, i + 128, i + 129] { if black[around * 4] != 0 { covered = false } }
+        if !covered { continue }
+        out.inside += 1
+        let gap = channel_gap(ours, theirs, i * 4)
+        out.most = std.num.max(out.most, gap)
+        if gap > 2 { off.push(i * 4) }
+        if gap > 3 { out.far.push("$x,$y") }
+    } }
+    out.beyond = off.len()
+    if off.is_empty() { return out }
+    let alone = layers_alone(program)?
+    if alone.len() < 2 {
+        out.apart = off.len()
+        return out
+    }
+    for i in off {
+        let layers = 0u64
+        for one in alone { if !(one[i] == 255 && one[i + 1] == 255 && one[i + 2] == 255) { layers += 1 } }
+        if layers < 2 { out.apart += 1 }
+    }
+    out
+}
+
+/// Of some cells of gradient_tiles.png: those that break a limit, how many are refused, then the drawn ones, those with a pixel more than 2 steps off,
+/// and all such pixels: first for the boxes that get a warning, then for those with a translucent gradient and no warning, and then for all others.
+priv fn recorded_tiles(from: u64, to: u64) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { Error, std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, font.OutOfRange, image.Error } {
+    let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/gradient_tiles.png")?, image.Caps.default())?
+    let lines = std.sys.Fs.read_text("pkg/draw/testdata/gradient_tiles.tsv")?.lines()
+    let (refused, warned, translucent, others) = (0u64, [0u64; 3], [0u64; 3], [0u64; 3])
+    let wrong: Vec<str> = []
+    for k in from..to {
+        let theirs = crop(want.pixels, want.w.to_u64(), [k % 10 * 128, k / 10 * 128, 128, 128])
+        let cell = try { judged(lines[k].split("\t")[1], theirs)? } catch { Error.Unsupported { .. } => { refused += 1; continue }, _ => ? }
+        let is_right = cell.most <= 3 && cell.apart == 0 && cell.gap.ssim >= 0.985
+        if !is_right { wrong.push("${lines[k].split("\t")[0]}: ${cell.most} steps, ${cell.far.len()} above 3 at ${glued(cell.far, " ")}, ${cell.apart} apart, SSIM ${cell.gap.ssim}") }
+        let own = [1u64, if cell.beyond > 0 { 1 } else { 0 }, cell.beyond]
+        for i in 0..3u64 { if cell.warned { warned[i] += own[i] } else if cell.translucent { translucent[i] += own[i] } else { others[i] += own[i] } }
+    }
+    "refused $refused, warned ${warned[0]} ${warned[1]} ${warned[2]}, translucent ${translucent[0]} ${translucent[1]} ${translucent[2]}, others ${others[0]} ${others[1]} ${others[2]}${glued([", $w" for w in wrong], "")}"
+}
+
+test "grids and dots are tiled as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        assert recorded_tiles(0, 60)? == "refused 0, warned 0 0 0, translucent 30 2 5, others 30 0 0"
+    }
+}
+
+test "grids and dots at more scales are tiled as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        assert recorded_tiles(60, 120)? == "refused 0, warned 0 0 0, translucent 30 5 13, others 30 0 0"
+    }
+}
+
+test "random gradients are tiled as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // One of the cells with one layer misses the limit of 2 steps.
+        assert recorded_tiles(120, 200)? == "refused 4, warned 3 2 17, translucent 48 1 4, others 25 0 0, radial, ordinary, whole, one scale, 11: 3 steps, 0 above 3 at , 4 apart, SSIM 0.9997131239901506"
+    }
+}
+
+test "hard edges on pixels of a tile are drawn as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        assert recorded_tiles(200, 240)? == "refused 0, warned 3 1 212, translucent 31 3 86, others 6 0 0"
+    }
+}
+
+test "layers in round boxes, and with a colour below, are drawn as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // One pixel of a cell with three translucent layers misses the limit of 3 steps. docs/drawing.md lists it.
+        assert recorded_tiles(240, 300)? == "refused 5, warned 30 4 149, translucent 9 1 23, others 16 0 0, colour below two, 32: 4 steps, 1 above 3 at 60,52, 0 apart, SSIM 0.9962185316041939"
+    }
+}
