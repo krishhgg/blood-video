@@ -4,7 +4,8 @@ namespace bvideo.scene
 /// Diagnostics of one frame, each of them once.
 pub struct Findings {
     pub list: Vec<bvideo.contract.Diagnostic>
-    /// The families that a text of the frame asks for first, and that no loaded font has. A style sheet can have them.
+    /// The families that a text of the frame needs and that no loaded font has: the first one of a text, and a later one if those before
+    /// it have no file for a character or the space. A style sheet can have them.
     pub families: Vec<str> = []
 }
 

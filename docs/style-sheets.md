@@ -126,11 +126,11 @@ Every element starts with `box-sizing: border-box`, and `body` with `margin: 0`.
 
 ## `@font-face`
 
-A text gets the font files of a style sheet as soon as it names their family first in `font-family`. The render command loads them then, all files of that family together.
+A text gets the font files of a style sheet if it names their family first in `font-family`. It gets those of a later family only if a character of the text, or the space, is in no file of the families before it. The render command loads them then, all files of that family together.
 
 - **One number for `font-weight`,** `normal` or `bold`, and `normal` or `italic` for `font-style`. `unicode-range` works as in [css.md](css.md). BV4007 reports the rest: ranges of weights, every other value that changes the letters, such as `size-adjust`, `font-display: optional`, with which a browser can go on without the font, and rules for one family in different layers.
 - **`src`** counts as in a browser: the last one in the rule, and of its entries the first with a format that browsers read. That one has to be a `url()` with a file of the project. BV4002 reports a web address, a `data:` address and `local()`, which is a font of the computer.
-- **One wrong rule stops the family,** because a browser could take its file for some of the text. A family that no text names first is not looked at.
+- **One wrong rule stops the family,** because a browser could take its file for some of the text. A family that no text needs is not looked at.
 - **BV4008:** the code adds a font with a family that a style sheet has too. A browser could take the file of either.
 - `@media` and `@supports` around the rule count. If they are *not known*, BV2012 says so.
 
