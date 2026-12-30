@@ -224,6 +224,18 @@ export class Mount {
   }
 }
 
+/**
+ * Only what React puts into the page, with useLayoutEffect(). The host then runs the promise jobs of that, and only after them finishReactWork()
+ * runs the effects of useEffect(), as in a page that renders with createRoot().
+ */
+export function commitReactWork(): boolean {
+  const before = commitCount();
+  for (let round = 0; round < MOST_ROUNDS; round++) {
+    reconciler.flushSyncWork();
+    if (commitCount() !== before || !doReactWork()) return true;
+  }
+  return false;
+}
 /** Does everything React has planned: renders, effects and what they lead to. Returns false if there is no end to it. */
 export function finishReactWork(): boolean {
   for (let round = 0; round < MOST_ROUNDS; round++) {

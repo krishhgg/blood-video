@@ -31,6 +31,12 @@ before(async () => {
         useEffect(() => { if (when === "effect" || when === "pulled") change(); }, []);
         return h("p", { ref, style: how === "state" ? { opacity } : { opacity: "0" } });
       };
+      const Jobs = () => {
+        const frame = useCurrentFrame(), ref = useRef(null), said = useRef([]);
+        useLayoutEffect(() => { said.current = ["layout"]; queueMicrotask(() => { said.current.push("job"); ref.current.style.opacity = "1"; }); }, [frame]);
+        useEffect(() => { said.current.push("effect"); const all = said.current; Promise.resolve().then(() => ref.current.setAttribute("title", all.join(" "))); }, [frame]);
+        return h("p", { ref, style: { opacity: "0" } });
+      };
       const Later = ({ children }) => (useCurrentFrame() >= 2 ? children : null);
       /** A timer between two frames puts it into the page, and React has to do it at once. */
       const Sync = ({ children }) => {
@@ -74,7 +80,7 @@ before(async () => {
         scenes[name + "-later"] = () => h(Later, null, h(Fade, { hook }));
         scenes[name + "-sync"] = () => h(Sync, null, h(Fade, { hook }));
       }
-      Object.assign(scenes, { Inner, Known, Moved, Back, Shuffled, Text: Texts, Heavy, Still: () => h("p", { style: { opacity: useCurrentFrame() / 10 } }), Suspended: () => h(Suspense, { fallback: "waits" }, h(Waits)) });
+      Object.assign(scenes, { Jobs, Inner, Known, Moved, Back, Shuffled, Text: Texts, Heavy, Still: () => h("p", { style: { opacity: useCurrentFrame() / 10 } }), Suspended: () => h(Suspense, { fallback: "waits" }, h(Waits)) });
       for (const at of ["render", "layout", "effect"]) {
         scenes["throws-" + at] = () => h(Throws, { at });
         scenes["catches-" + at] = () => h(Boundary, null, h(Throws, { at }));
@@ -122,6 +128,13 @@ test("a new element that changes after React's work at once has the styles of be
       assert.deepEqual(made[1]!.ops, [], `${name}: nothing is left for the next frame`);
     }
   }
+});
+
+test("promise jobs of useLayoutEffect() run before useEffect(), and what they change comes before the moment", async () => {
+  // As in a plain page with createRoot(). A page also does its promise jobs before it computes any style.
+  const all = await frames("Jobs", 2);
+  assert.deepEqual(all.map(({ tree }) => tree![0]!.attributes), Array(3).fill([["title", "layout job effect"]]));
+  assert.deepEqual(all[0]!.moments.map((tree) => [opacity(tree), tree[0]!.attributes]), [["1", []]]);
 });
 
 test("each commit with a new element has its own moment, if something changes after it", async () => {
