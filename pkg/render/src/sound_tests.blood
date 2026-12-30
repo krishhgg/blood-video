@@ -1,9 +1,15 @@
 /// What a render says about sounds, with one worker and with several.
 namespace bvideo.render
 
-/// What a film says about its sounds: one from the start, one from frame 6, one that is not in the project, one on the network and one without an address.
+/// JavaScript that adds sounds to the message of a frame: `play(address, line)`, as docs/contracts/scene-ops.md has them.
+priv fn playing() -> str {
+    "const played = [], finish = writer.finish.bind(writer), play = (asset, line) => played.push([asset, line]), with_sounds = () => { const out = [...finish()], view = new DataView(new ArrayBuffer(8)); const put = (size, set) => { set(); for (let i = 0; i < size; i++) out.push(view.getUint8(i)); }, u32 = (n) => put(4, () => view.setUint32(0, n, true)), f64 = (n) => put(8, () => view.setFloat64(0, n, true)), str = (s) => { u32(s.length); for (const c of s) out.push(c.charCodeAt(0)); }; out.length -= 4; u32(played.length); for (const [asset, line] of played) { out.push(1); str('src/a.tsx'); u32(line); u32(1); str(asset); u32(0); f64(1); f64(1); f64(1); out.push(0); f64(0); out.push(0); } view.setUint32(0, out.length, true); for (let i = 0; i < 4; i++) out[8 + i] = view.getUint8(i); return new Uint8Array(out); }; Object.defineProperty(writer, 'finish', { value: with_sounds }); "
+}
+
+/// What a film says about its sounds: one from the start, one from frame 6, one that is not in the project, one on the network,
+/// one without an address, and one with a setting that is not supported.
 priv fn said_of_sounds(folder: str, names: str, workers: u64, leaves_out_sound: bool) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
-    let body = "const say = (feature, line) => diagnostics.push({ code: 'BV7001', severity: 'error', feature, message: 'no', source: { file: 'src/a.tsx', line, column: 1 }, fix: '' }); const all = { early: () => say('<Audio src=\"/public/a.wav\">', 9), late: () => frame >= 6 && say('<Audio src=\"/public/a.wav\">', 2), gone: () => frame >= 3 && say('<Audio src=\"/public/b.wav\">', 5), far: () => say('<Audio src=\"https://example.com/a.mp3\">', 7), bare: () => say('Audio', 8) }; for (const name of '$names'.split(' ')) all[name]()"
+    let body = "${playing()} const say = (code, feature, line) => diagnostics.push({ code, severity: 'error', feature, message: 'no', source: { file: 'src/a.tsx', line, column: 1 }, fix: '' }); const all = { early: () => play('/public/a.wav', 9), late: () => frame >= 6 && play('/public/a.wav', 2), gone: () => frame >= 3 && play('/public/b.wav', 5), far: () => play('https://example.com/a.mp3', 7), bare: () => say('BV7001', 'Audio', 8), pitch: () => { play('/public/a.wav', 4); say('BV7003', '<Audio toneFrequency>', 4); } }; for (const name of '$names'.split(' ')) all[name]()"
     write_bundle(folder, std.bytes.of_str(scripted("", body)), [("/public/a.wav", [0])])?
     let p = open_project(folder)?
     defer Project.close(move p)
@@ -25,6 +31,9 @@ test "pictures of a film with sound are a warning, once, and a missing file is a
             assert lines_said(said_of_sounds(at, "late early far", workers, true)?) == ["Warning 7 BV7001 Audio 0/12"]
             assert lines_said(said_of_sounds(at, "late", workers, true)?) == ["Warning 2 BV7001 Audio 6/6"]
             assert lines_said(said_of_sounds(at, "early gone bare", workers, true)?) == ["Error 8 BV7001 Audio 0/12", "Warning 9 BV7001 Audio 0/12", "Error 5 BV7002 <Audio src=\"/public/b.wav\"> 3/9"]
+            // How it should be played does not matter then.
+            assert lines_said(said_of_sounds(at, "pitch", workers, true)?) == ["Warning 4 BV7001 Audio 0/12"]
+            assert lines_said(said_of_sounds(at, "pitch", workers, false)?) == ["Error 4 BV7001 Audio 0/12", "Error 4 BV7003 <Audio toneFrequency> 0/12"]
             // For anything else than pictures, each sound is an error at its own place.
             assert lines_said(said_of_sounds(at, "late early far gone", workers, false)?) == ["Error 7 BV7001 Audio 0/12", "Error 9 BV7001 Audio 0/12", "Error 5 BV7002 <Audio src=\"/public/b.wav\"> 3/9", "Error 2 BV7001 Audio 6/6"]
         }

@@ -116,7 +116,7 @@ fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
     let out = rt.evaluate(job.video.id, job.props, n, n.to_f64() * 1000.0 / job.video.fps)?
     let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9004", "diagnostics", "the project reported a problem in a form that is not known", .None)].to_vec() }
     for one in move reported {
-        let d = about_sound(job.project, one, job.leaves_out_sound)
+        let d = as_reported(move one, job.leaves_out_sound)
         let stack = if d.severity == .Error { (out.stack ?? "").clone() } else { "" }
         found.push(Found { frame: .Some(n), frames: 1, diagnostic: d, stack })
     }
@@ -126,7 +126,7 @@ fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
     }
     try { w.load_fonts(job.project, move out.fonts)? } catch { Stopped { list } => for f in list { found.push(at_frame(n, f.diagnostic.clone())) } }
     let scene = bvideo.contract.SceneOps.decode(out.ops) catch { e => { found.push(at_frame(n, problem("BV9004", "scene message", "$e", .None))); return .None } }
-    if !scene.audio.is_empty() { found.push(at_frame(n, problem("BV7001", "sound", "sound is not supported yet", .Some("Remove it.")))) }
+    for clip in scene.audio { found.push(at_frame(n, about_sound(job.project, clip, job.leaves_out_sound))) }
     w.tree.apply(scene.ops) catch { e => { found.push(at_frame(n, e.to_diagnostic())); return .None } }
     let laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height)
     let painted = bvideo.scene.paint(move laid, job.project.images, w.faces, job.video.width, job.video.height)

@@ -298,7 +298,7 @@ test "a frame that was not made is not looked at, and the next one is as if noth
             // The picture is in the 12 frames that were made. Frame 13 has an error, and is looked at all the same.
             assert short(found) == [
                 "BV5012 <img src=\"damaged.png\"> 0/12", "BV3001 component 1/1", "BV3001 component 4/1", "BV3013 component 7/1", "BV3009 data 10/1"
-                "BV7001 Audio 13/1", "BV2001 filter: blur(2px) 13/1"
+                "BV7001 Audio 13/1", "BV7003 <Audio toneFrequency> 13/1", "BV2001 filter: blur(2px) 13/1"
             ]
             let stop = Stop.new()
             defer stop.close()
