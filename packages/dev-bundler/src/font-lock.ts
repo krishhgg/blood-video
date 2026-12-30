@@ -1,0 +1,164 @@
+// The font lock file, version 0: docs/contracts/font-lock.md.
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { hashFile, isInside } from "./assets.ts";
+import { type Diagnostic, problem } from "./diagnostics.ts";
+import { realPath } from "./real-path.ts";
+
+export const FONT_LOCK = "blood-video.fonts.json";
+
+export interface LockedFile {
+  /** Relative to the project root, with forward slashes. */
+  path: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface LockedFont extends LockedFile {
+  style: "normal" | "italic";
+  weight: number;
+  subset: string;
+  unicode_range: string;
+  source: string | null;
+}
+
+export interface LockedFamily {
+  family: string;
+  license: LockedFile;
+  /** In the order in which they count: a later file wins. */
+  files: LockedFont[];
+}
+
+type Problems = (where: string, message: string) => void;
+type Check = (value: unknown, where: string, wrong: Problems) => void;
+
+const text = (pattern: RegExp, rule: string): Check => (value, where, wrong) => {
+  if (typeof value !== "string" || !pattern.test(value)) wrong(where, `must be ${rule}`);
+};
+
+const wholeNumber = (first: number, last: number, rule: string): Check => (value, where, wrong) => {
+  if (!Number.isInteger(value) || (value as number) < first || (value as number) > last) wrong(where, `must be ${rule}`);
+};
+
+/** An object with exactly these keys. */
+const object = (keys: Record<string, Check>): Check => (value, where, wrong) => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return wrong(where, "must be an object");
+  for (const key of Object.keys(value)) if (!Object.hasOwn(keys, key)) wrong(`${where}.${key}`, "is not known");
+  for (const [key, check] of Object.entries(keys)) {
+    if (Object.hasOwn(value, key)) check((value as Record<string, unknown>)[key], `${where}.${key}`, wrong);
+    else wrong(`${where}.${key}`, "is missing");
+  }
+};
+
+const list = (item: Check): Check => (value, where, wrong) => {
+  if (!Array.isArray(value)) return wrong(where, "must be a list");
+  if (value.length === 0) wrong(where, "must not be empty");
+  for (const [index, one] of value.entries()) item(one, `${where}[${index}]`, wrong);
+};
+
+const LAST_CHARACTER = 0x10ffff;
+const unicodeRange: Check = (value, where, wrong) => {
+  const parts = typeof value === "string" ? value.split(/, ?/) : [];
+  const isRange = (part: string) => {
+    const [, first, last] = /^U\+([0-9a-f]{1,6})(?:-([0-9a-f]{1,6}))?$/i.exec(part) ?? [];
+    if (first === undefined) return false;
+    const [from, to] = [parseInt(first, 16), parseInt(last ?? first, 16)];
+    return from <= to && to <= LAST_CHARACTER;
+  };
+  if (parts.length === 0 || !parts.every(isRange)) wrong(where, 'must be ranges such as "U+0000-00FF, U+20AC"');
+};
+
+const FILE = {
+  // The rules of docs/contracts/bundle.md for a path.
+  path: text(/^(?!\.{0,2}(\/|$))(?!.*\/\.{0,2}(\/|$))[^:\\\0-\x1f\x7f-\x9f]+$/, 'a path below the lock file, with "/" and without "..", ":" and "\\"'),
+  bytes: wholeNumber(0, Number.MAX_SAFE_INTEGER, "a whole number"),
+  sha256: text(/^[0-9a-f]{64}$/, "64 lowercase hexadecimal digits"),
+};
+
+const LOCK = object({
+  version: wholeNumber(0, 0, "0. Another version needs another Blood Video"),
+  families: list(
+    object({
+      family: text(/^[A-Za-z0-9]+( [A-Za-z0-9]+)*$/, "words of ASCII letters and digits, with one space between them"),
+      license: object(FILE),
+      files: list(
+        object({
+          style: text(/^(normal|italic)$/, '"normal" or "italic"'),
+          weight: wholeNumber(1, 1000, "a whole number from 1 to 1000"),
+          subset: text(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'a name such as "latin-ext"'),
+          unicode_range: unicodeRange,
+          ...FILE,
+          source: (value, where, wrong) => {
+            if (value !== null && !(typeof value === "string" && value.startsWith("https://") && URL.canParse(value))) wrong(where, 'must be an "https:" address or null');
+          },
+        }),
+      ),
+    }),
+  ),
+});
+
+/** Where the same thing is there twice. */
+function repeated(families: readonly LockedFamily[], wrong: Problems): void {
+  const names = new Map<string, string>();
+  for (const [index, { family, files }] of families.entries()) {
+    const at = `families[${index}]`;
+    const name = family.replaceAll(" ", "").toLowerCase();
+    const known = names.get(name);
+    if (known !== undefined) wrong(`${at}.family`, known === family ? `"${family}" is there twice` : `"${family}" and "${known}" are too much alike`);
+    names.set(name, family);
+    const fonts = new Set<string>();
+    for (const [number, { style, weight, subset, unicode_range }] of files.entries()) {
+      const key = `${style} ${weight} ${subset} ${unicode_range}`;
+      if (fonts.has(key)) wrong(`${at}.files[${number}]`, "has the same style, weight, subset and unicode_range as one before it");
+      fonts.add(key);
+    }
+  }
+}
+
+function fileProblem(root: string, { path, bytes, sha256 }: LockedFile): Diagnostic | null {
+  const wrong = (message: string, fix: string) => problem("lockedFile", path, `${message} (listed in ${FONT_LOCK})`, fix);
+  const file = join(root, path);
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return wrong("this file is missing", "Put it back from where the project is stored, such as its Git repository.");
+  if (!isInside(root, realPath(file))) return wrong("this is a link to a file outside the project", "Put the file itself into the project.");
+  const found = hashFile(file);
+  if (found.size === bytes && found.sha256 === sha256) return null;
+  const difference = found.size === bytes ? `the SHA-256 is ${found.sha256}, not ${sha256}` : `it has ${found.size} bytes, not ${bytes}`;
+  return wrong(`this file has changed: ${difference}`, `Put the old file back. If the new one is right, write its size and SHA-256 into ${FONT_LOCK}.`);
+}
+
+/** Reads the lock file of a project and checks every file in it. No lock file means no fonts. */
+export function readFontLock(projectRoot: string): { families: LockedFamily[]; problems: Diagnostic[] } {
+  const root = realPath(projectRoot);
+  const problems: Diagnostic[] = [];
+  const wrong = (where: string, message: string) =>
+    void problems.push(problem("fontLock", where === "" ? FONT_LOCK : `${FONT_LOCK}: ${where}`, message, "The format is in docs/contracts/font-lock.md."));
+  const failed = () => ({ families: [], problems });
+
+  const target = statSync(join(root, FONT_LOCK), { throwIfNoEntry: false });
+  if (target === undefined) return failed();
+  if (!target.isFile()) {
+    wrong("", "must be a file");
+    return failed();
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(join(root, FONT_LOCK))));
+  } catch (error) {
+    wrong("", error instanceof SyntaxError ? `is not JSON: ${error.message}` : "is not UTF-8");
+    return failed();
+  }
+  // Paths start at the top of the file, such as "families[0].family".
+  LOCK(value, "", (where, message) => wrong(where.replace(/^\./, ""), message));
+  if (problems.length > 0) return failed();
+  const { families } = value as { families: LockedFamily[] };
+  repeated(families, wrong);
+  if (problems.length > 0) return failed();
+
+  for (const { license, files } of families) {
+    for (const file of [license, ...files]) {
+      const found = fileProblem(root, file);
+      if (found !== null) problems.push(found);
+    }
+  }
+  return problems.length > 0 ? failed() : { families, problems };
+}

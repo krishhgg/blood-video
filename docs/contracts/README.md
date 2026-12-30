@@ -1,6 +1,6 @@
 # Contracts, version 0
 
-These are the formats and types that pass between the parts of Blood Video. The code is in `pkg/contract`, namespace `bvideo.contract`.
+These are the formats and types that pass between the parts of Blood Video. The code is in `pkg/contract`, namespace `bvideo.contract`, except for the font lock file, which only the bundler reads.
 
 They are drafts. A v0 format can change in any pull request that also updates its page, its code and its golden files. We freeze them after real code has used them.
 
@@ -11,6 +11,7 @@ They are drafts. A v0 format can change in any pull request that also updates it
 | [DisplayList](display-list.md) | layout and text | drawing | binary |
 | [FrameSink, Encoder and Muxer](media.md) | drawing | video file | Blood types |
 | [Diagnostics](diagnostics.md) | every part | people and tools | text, JSON |
+| [Font lock file](font-lock.md) | project | bundler | JSON, written for people |
 
 [AudioTimeline](audio-timeline.md) is a provisional note, not a contract.
 
