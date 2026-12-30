@@ -102,6 +102,17 @@ test("with too many names, either the name or the warning that the list is not c
   assert.deepEqual(await report(0, 5), ["warning BV3018 matchMedia"]);
 });
 
+test("known limit: what a component asks for when the next frame removes it depends on the order of the frames", async () => {
+  const report = async (...order: number[]) => {
+    const show = await runtime();
+    const found: string[] = [];
+    for (const frame of order) found.push(...short((await show("LeavesLater", frame)).found).map((said) => `${frame}: ${said}`));
+    return found;
+  };
+  assert.deepEqual(await report(5, 0), ["0: warning BV3018 indexedDB"]);
+  assert.deepEqual(await report(0, 5), []);
+});
+
 test("a name from listing the compositions is said with the frames of the same runtime", async () => {
   const show = await runtime(listing);
   await show.list();
@@ -113,7 +124,7 @@ test("a host that does not know the names changes nothing", async () => {
   assert.deepEqual([shown.text, shown.found], ["caught", []]);
 });
 
-test("the report of a video is the same with any number of workers and any order of frames", async () => {
+test("without such components and with few names, the report of a video is the same with any number of workers and any order of frames", async () => {
   let seed = 20270701;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const shuffled = (frames: number[]) => frames.map((frame) => [random(), frame] as const).sort(([a], [b]) => a - b).map(([, frame]) => frame);
