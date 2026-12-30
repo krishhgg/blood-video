@@ -70,6 +70,11 @@ fn sounds_of(p: Content, video: Composition, first: u32, last: u32, all: Vec<Pla
                 if mixer.lacks(clip.asset) {
                     let .Some(a) = p.assets.find_index({ a => a.url == clip.asset }) else { fail problem("BV9004", "Audio", "its file was not looked for", .None) }
                     let bytes = read_listed(p.folder, p.assets[a].file) catch { Stopped { list } => fail list[0].diagnostic.clone() }
+                    // Without this, an MP3 file would be a damaged WAV file.
+                    if bytes.len() < 12 || bytes[0..4] != b"RIFF" || bytes[8..12] != b"WAVE" {
+                        refused.insert(clip.asset.clone())
+                        fail problem(SOUND_CODE, "<Audio src=\"${clip.asset}\">", "this is not a WAV file, and no other kind of sound file is supported yet", .Some("Convert the file to WAV, and use that one."))
+                    }
                     mixer.add_file(clip.asset, bytes) catch { e => {
                         refused.insert(clip.asset.clone())
                         fail cannot_play("<Audio src=\"${clip.asset}\">", e)

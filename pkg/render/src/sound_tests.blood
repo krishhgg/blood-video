@@ -118,7 +118,7 @@ test "a file or a setting that cannot be mixed is an error before anything is wr
             let other = half_loud()
             other[20] = 0x55
             for (names, file, want) in [
-                ("late early", half_loud()[0..60].to_vec(), "Error 9 BV7004 <Audio src=\"/public/a.wav\"> 0/1"), ("late", move other, "Error 2 BV7005 <Audio src=\"/public/a.wav\"> 6/1")
+                ("early", std.bytes.of_str("ID3 and the rest of an MP3 file").to_vec(), "Error 9 BV7001 <Audio src=\"/public/a.wav\"> 0/1"), ("late early", half_loud()[0..60].to_vec(), "Error 9 BV7004 <Audio src=\"/public/a.wav\"> 0/1"), ("late", move other, "Error 2 BV7005 <Audio src=\"/public/a.wav\"> 6/1")
                 ("fast", half_loud(), "Error 3 BV7003 <Audio playbackRate> 0/1")
             ] {
                 let Film { found, sounds } = film_of(dir.path(), names, file.clone(), 0, workers)?
