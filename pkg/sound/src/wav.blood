@@ -36,7 +36,11 @@ priv struct Format { priv is_float: bool, priv channels: u64, priv rate: u32, pr
 
 /// Reads a file of any supported kind. Whoever needs only its length asks here too, so that everybody counts the same
 /// samples: `len` and `rate` of the answer are exact.
-pub fn read_sound(file: [u8]) -> Sound fails { Error } { read_wav(file)? }
+pub fn read_sound(file: [u8]) -> Sound fails { Error } {
+    // Another kind of file is not damaged.
+    if !file.starts_with(b"RIFF") { fail unsupported("it is not a WAV file, and no other kind is supported yet") }
+    read_wav(file)?
+}
 
 /// PCM with 8, 16, 24 or 32 bits, or 32-bit float, with one or two channels.
 priv fn read_wav(file: [u8]) -> Sound fails { Error } {

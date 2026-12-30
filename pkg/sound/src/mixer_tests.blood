@@ -22,16 +22,23 @@ priv fn one_frame(rate: timeline.Timebase, files: Vec<(str, Vec<u8>)>, records: 
 
 priv fn side(samples: Vec<f32>, which: u64) -> Vec<f32> { [samples[i * 2 + which] for i in 0..samples.len() / 2] }
 
-priv fn mix_error(files: Vec<(str, Vec<u8>)>, move record: bvideo.contract.AudioClip) -> str {
-    try {
-        let _ = one_frame(NTSC, files, [move record])?
-        "mixed"
-    } catch {
-        Error.Damaged { why } => "damaged: $why",
-        Error.Unsupported { why } => "unsupported: $why",
-        Error.Setting { feature, why } => "$feature: $why",
-        Error.Invalid { why } => "invalid: $why",
+priv fn why_not(move result: Result<(), Error>) -> str {
+    match move result {
+        .Ok(_) => "mixed",
+        .Err(Error.Damaged { why }) => "damaged: $why",
+        .Err(Error.Unsupported { why }) => "unsupported: $why",
+        .Err(Error.Setting { feature, why }) => "$feature: $why",
+        .Err(Error.Invalid { why }) => "invalid: $why",
     }
+}
+
+/// What `mix` says about a record in frame 0, and what `check` says before it.
+priv fn mix_error(file: [u8], record: bvideo.contract.AudioClip) -> (str, str) fails { Error } {
+    let m = Mixer.new(NTSC)
+    m.add_file("a", file)?
+    let before = why_not(try m.check(0, record))
+    let out: Vec<f32> = []
+    (why_not(try m.mix(0, [record.clone()], mut out)), before)
 }
 
 priv fn tone(rate: u32, hertz: f64, count: u64) -> Vec<f32> { [(0.5 * (2.0 * PI * hertz * i.to_f64() / rate.to_f64()).sin()).to_f32() for i in 0..count] }
@@ -183,23 +190,32 @@ test "what cannot be mixed says why, and which file it is" {
         (clip("b", 0), "invalid: \"b\": the file was not added"),
         (clip("data:", 0), "unsupported: \"data:\": a sound inside its address is not supported, only one in a file of its own"),
         (bvideo.contract.AudioClip { volume: nan, ..base.clone() }, "invalid: \"a\": its volume or speed is not a number that can be used"),
-        (bvideo.contract.AudioClip { volume: 1.0e300, mono_volume: 1.0e300, ..base.clone() }, "invalid: \"a\": its volume or speed is not a number that can be used"),
+        (bvideo.contract.AudioClip { mono_volume: nan, ..base.clone() }, "invalid: \"a\": its volume or speed is not a number that can be used"),
+        (bvideo.contract.AudioClip { volume: 1.0e300, mono_volume: 1.0e300, ..base.clone() }, "volume: \"a\": its volume is more than 1e200"),
+        (bvideo.contract.AudioClip { volume: 1.1e200, ..base.clone() }, "volume: \"a\": its volume is more than 1e200"),
         (bvideo.contract.AudioClip { playback_rate: 0.0, ..base.clone() }, "invalid: \"a\": its volume or speed is not a number that can be used"),
         (bvideo.contract.AudioClip { playback_rate: 64.1, ..base.clone() }, "playbackRate: \"a\": it is played too fast: this file can be played at most 64 times as fast"),
         (bvideo.contract.AudioClip { looped: true, trim_start: 1.0, trim_end: .Some(1.0005), ..base.clone() }, "loop: \"a\": a round of the loop is shorter than one sample"),
         (bvideo.contract.AudioClip { looped: true, trim_start: 100.0, ..base.clone() }, "loop: \"a\": a round of the loop is shorter than one sample"),
         (bvideo.contract.AudioClip { playback_rate: 64.0, ..base.clone() }, "mixed"),
     ] {
-        assert mix_error([("a", good.clone())], record.clone()) == why
+        let (said, before) = mix_error(good, record)?
+        assert said == why
+        // `check` says the same, but not which file it is.
+        assert before == why.replace("\"${record.asset}\": ", "")
     }
     // The largest speed depends on the file.
     let fast = bvideo.contract.AudioClip { playback_rate: 70.0, ..base.clone() }
-    assert mix_error([("a", floats(1, 44100, steps(2000)))], fast) == "playbackRate: \"a\": it is played too fast: this file can be played at most 69 times as fast"
-    // A sound that is louder than any number.
-    let huge = floats(1, 48000, [3.0e38])
-    let most = bvideo.contract.AudioClip { volume: 1.0e300, ..base.clone() }
-    let sum = try one_frame(NTSC, [("a", huge)], [most])
-    assert (move sum).err() == .Some(Error.Setting { feature: "volume", why: "the sounds of frame 0 together are louder than a number can say" })
+    assert mix_error(floats(1, 44100, steps(2000)), fast)?.0 == "playbackRate: \"a\": it is played too fast: this file can be played at most 69 times as fast"
+    // As loud as it may be, the sum of two sounds is still a number.
+    let most = bvideo.contract.AudioClip { volume: 1.0e200, ..base.clone() }
+    assert side(one_frame(NTSC, [("a", floats(1, 48000, [3.0e38]))], [most.clone(), most])?, 0)[0] == 1.0
+    // `check` refuses a frame that `mix` cannot place.
+    let long = Mixer.new(timeline.Timebase.new(1, 18446744073709551)?)
+    long.add_file("a", good)?
+    let out: Vec<f32> = []
+    assert why_not(try long.mix(4000000000, [], mut out)) == "invalid: frame 4000000000 is too late"
+    assert why_not(try long.check(4000000000, base)) == "invalid: frame 4000000000 is too late"
 }
 
 test "files are kept once, and only up to the limit" {

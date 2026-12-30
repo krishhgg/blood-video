@@ -5,12 +5,15 @@
 ```blood
 let m = bvideo.sound.Mixer.new(rate)
 for clip in scene.audio { if m.lacks(clip.asset) { m.add_file(clip.asset, bytes)? } }
+for clip in scene.audio { m.check(scene.frame, clip)? }
 m.mix(scene.frame, scene.audio, mut samples)?
 ```
 
 - `add_file` decodes a file and keeps it. The mixer opens nothing itself, so the caller reads the file.
 - `mix` appends the samples of one frame, left and right in turn. They depend only on the records of that frame and on the files. The frames can be mixed in any order.
-- If `mix` fails, it has appended nothing.
+- `check` finds what `mix` would refuse in a record, without mixing. So a program can look at a whole film before it makes the first frame. If every file was added and `check` accepted every record, `mix` does not fail. If it does fail, it has appended nothing.
+- A `volume` over 1e200 is an error. That limit is our own choice, far above any real use: up to there, the sum of all sounds is a number that an `f64` can hold, so `check` can promise that `mix` will not fail.
+- One mixer is enough for a film. It keeps the decoded samples of every file, 4 bytes for each sample of each channel.
 - `read_sound` reads a file without mixing it. `rate` and `len` of its answer are the exact sample rate and number of samples. The mixer uses the same function.
 - A sound inside its address (`data:`) is an error, because the record does not hold the file.
 
@@ -29,7 +32,7 @@ All decoded files together may take 1 GiB of memory, which is about 46 minutes o
 | `Setting` | BV7003 | A setting of the project that does not work with this file. `feature` is `playbackRate`, `volume` or `loop` |
 | `Invalid` | BV9004 | A record that breaks the contract, or a file that was not added: a fault of the caller |
 
-The caller adds the code and the place in the project. An error of `mix` names the file, except for the sum of all sounds. An error of `add_file` and `read_sound` does not, because the caller knows it.
+The caller adds the code and the place in the project. An error of `mix` about a record names the file. An error of `add_file`, `check` and `read_sound` does not, because the caller knows it.
 
 ## Between two samples
 
