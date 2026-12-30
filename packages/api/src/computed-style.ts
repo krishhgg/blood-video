@@ -1,14 +1,14 @@
-// getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value, and for `background-color`, which the
-// renderer is asked for, because it has the cascade and this does not. Of <html> and <body> it knows `writing-mode`, `flex-direction` and
-// `direction`, which useScroll() of motion asks for, where nothing gives them a value. Everything else is an error with its name. Only if the
-// time follows the video.
+// getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value, and for `background-color` and
+// `animation-name`, which the renderer is asked for, because it has the cascade and this does not. Of <html> and <body> it knows
+// `writing-mode`, `flex-direction` and `direction`, which useScroll() of motion asks for, where nothing gives them a value. Everything else is
+// an error with its name. Only if the time follows the video.
 // https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts and page-cases.ts.
 import { elementOf, readBack } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
 import { sheetText } from "./host.ts";
 import { refuse } from "./problem.ts";
 import { SheetNames } from "./sheet-names.ts";
-import { backgroundColorOf } from "./sizes.ts";
+import { styleOf } from "./sizes.ts";
 import { hasStyleElement, type HostElement } from "./tree.ts";
 
 /** What sets each of the two, beside `all`. */
@@ -25,7 +25,7 @@ const ANIMATIONS = ["animation", "animation-name", "-webkit-animation", "-webkit
 const TRANSITIONS = ["transition", "transition-property", "transition-duration", "-webkit-transition", "-webkit-transition-property", "-webkit-transition-duration"];
 const FIX = "Give the element the value in its style, and keep it in a variable.";
 
-const KNOWN = "only transform, opacity and background-color are known here";
+const KNOWN = "only transform, opacity, background-color and animation-name are known here";
 
 let read: SheetNames | null = null;
 const sheets = (text: string): SheetNames => (read ??= new SheetNames(text, [...Object.values(NAMES).flat(), ...Object.values(PAGE_NAMES).flat(), "all", ...ANIMATIONS, ...TRANSITIONS]));
@@ -114,11 +114,15 @@ export function getComputedStyle(element: unknown, pseudo?: unknown): object {
       return valueOf(node, "opacity");
     },
     get backgroundColor() {
-      return backgroundColorOf(node, "getComputedStyle().backgroundColor", FIX);
+      return styleOf(node, "background-color", "getComputedStyle().backgroundColor", FIX);
+    },
+    get animationName() {
+      return styleOf(node, "animation-name", "getComputedStyle().animationName", FIX);
     },
     getPropertyValue(given: unknown): string {
       const name = String(given).toLowerCase();
       if (name === "background-color") return this.backgroundColor;
+      if (name === "animation-name") return this.animationName;
       return Object.hasOwn(NAMES, name) ? valueOf(node, name) : stop(`getComputedStyle().getPropertyValue(${JSON.stringify(String(given))})`, KNOWN);
     },
   };
