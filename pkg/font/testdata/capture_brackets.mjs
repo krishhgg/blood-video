@@ -16,6 +16,7 @@ const LETTERS = ['a', '\u0430', '\u03b1'];
 const PAIRS = ['()', '[]', '{}', '\u2045\u2046', '\u207d\u207e', '\u208d\u208e'];
 const texts = new Set();
 // A bracket after a Latin letter, then n other ones, a Cyrillic letter, and the closing one of the first.
+// Without other brackets, the first and the third text are the same, so these are 212 texts and not 213.
 for (let n = 0; n <= 70; n++) {
   texts.add(`a[${'('.repeat(n)}\u0430],`);
   texts.add(`a(${'[{'.repeat(n).slice(0, n)}\u0430),`);

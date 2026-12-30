@@ -130,7 +130,8 @@ priv fn from_two_files(f: Font, text: str, scripts: [Script]) -> Vec<i64> fails 
 }
 
 priv fn place_part(f: Font, text: str, scripts: [Script], from: u64, to: u64, pen: i64, mut out: Vec<i64>) -> i64 fails { Malformed, Unsupported, OutOfRange } {
-    let run = f.shape_part(text[from..to], if scripts.is_empty() { scripts } else { scripts[from..to] }, 60 * ONE, ShapeOptions {})?
+    let work = Work.new()
+    let run = f.shape_part(text[from..to], if scripts.is_empty() { scripts } else { scripts[from..to] }, 60 * ONE, ShapeOptions {}, mut work)?
     for g in run.glyphs { out.push(pen + g.x) }
     run.width
 }

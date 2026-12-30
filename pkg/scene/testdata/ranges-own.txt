@@ -1,0 +1,600 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,64,3847,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 1.3; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,4,0,-64,5193,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 30px; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,320,2558,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 0.9; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,4,0,-576,6479,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: normal; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,2560
+0,3,0,64,4276,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 1.3; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,3,0,-64,2106,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 30px; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,3,0,-576,5334,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,3,0,-320,3167,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: normal; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,1,0,0,1158,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 1.3; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,1,0,-128,2933,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,1,0,64,1741,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 0.9; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,1,0,-448,2351,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: normal; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,3200
+0,1,0,64,2933,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,1,0,-64,1741,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 30px; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,1,0,-256,2351,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 0.9; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,765
+0,1,0,-256,1158,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,64,2484,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 1.3; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,2,0,-64,3353,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 30px; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,320,1651,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 0.9; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,2,0,-576,4183,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: normal; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,2560
+0,2,0,64,3353,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 1.3; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,2,0,-64,1651,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 30px; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,-576,4183,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,2,0,-320,2484,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: normal; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,4,0,0,2392,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 1.3; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,4,0,-128,6059,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,64,3597,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 0.9; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,4,0,-448,4856,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: normal; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,3200
+0,5,0,64,6492,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,5,0,-64,3855,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 30px; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,5,0,-256,5203,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 0.9; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,765
+0,5,0,-256,2563,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,64,2933,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 1.3; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,4,0,-64,3959,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 30px; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,320,1950,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 0.9; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,4,0,-576,4940,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: normal; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,2560
+0,2,0,64,2961,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 1.3; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,2,0,-64,1458,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 30px; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,-576,3694,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,2,0,-320,2193,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: normal; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,5,0,0,3256,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 1.3; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,5,0,-128,8249,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,5,0,64,4898,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 0.9; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,5,0,-448,6612,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: normal; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,3200
+0,2,0,64,3636,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,2,0,-64,2159,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 30px; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,-256,2914,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 0.9; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,765
+0,2,0,-256,1435,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,12,0,64,9127,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 1.3; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,12,0,-64,12321,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 30px; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,12,0,320,6068,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 0.9; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,12,0,-576,15373,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: normal; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,2560
+0,13,0,64,12686,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 1.3; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,13,0,-64,6248,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 30px; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,13,0,-576,15828,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,13,0,-320,9397,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: normal; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,8,0,0,3798,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: 1.3; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,8,0,-128,9621,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,8,0,64,5712,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 0.9; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,8,0,-448,7711,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 33.7px; line-height: normal; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,3200
+0,10,0,64,11389,3008
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,10,0,-64,6761,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 27px; line-height: 30px; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,10,0,-256,9128,2368
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 13.3px; line-height: 0.9; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,765
+0,10,0,-256,4495,1216
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,24960
+0,2,0,64,2079,1792+4,6,0,1984,2662,1792+8,11,0,3904,2674,1792+13,17,0,5824,3482,1792+19,24,0,7744,4134,1792+26,29,0,9664,2898,1792+31,35,0,11584,3847,1792+37,39,0,13504,1974,1792+41,43,0,15424,1881,1792+45,47,0,17344,2287,1792+49,51,0,19264,2550,1792+53,54,0,21184,1639,1792+56,59,0,23104,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,17280
+0,6,0,64,5082,1792+8,11,0,1984,2674,1792+13,17,0,3904,3482,1792+19,24,0,5824,4134,1792+26,29,0,7744,2898,1792+31,39,0,9664,6162,1792+41,47,0,11584,4509,1792+49,54,0,13504,4530,1792+56,59,0,15424,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,9600
+0,11,0,64,8098,1792+13,24,0,1984,7957,1792+26,35,0,3904,7087,1792+37,47,0,5824,6824,1792+49,59,0,7744,8281,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,7680
+0,6,0,64,4689,1792 0,1,0,1984,1618,1792 0,2,0,3904,2083,1792 0,1,0,5824,1282,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 16px; line-height: normal; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,6720 966,64,1169,2368 966,2624,1182,2368 701,5184,2061,1472
+0,1,0,768,966,1472 0,0,966,64,1169,2368 0,1,2135,768,895,1472 0,1,0,3328,966,1472 0,0,966,2624,1182,2368 0,1,2148,3328,895,1472 0,0,0,5184,701,1472 0,2,701,5184,2061,1472 0,0,2762,5184,701,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,6558,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,6310,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: normal; width: 240px">a<span style="font-family: 'PT Serif', 'Own Sans'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1920 866,64,1618,1728
+0,0,0,64,866,1792 0,1,866,64,1618,1728 0,0,2484,64,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Sans'; font-size: 20px; line-height: normal"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,3200 0,896,3482,1920 3482,0,2933,3200 6415,896,876,1920
+0,4,0,960,3482,1792 0,1,3482,64,2933,3008 0,0,6415,960,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,21632
+0,2,0,-64,2079,1792+4,6,0,1600,2662,1792+8,11,0,3264,2674,1792+13,17,0,4928,3482,1792+19,24,0,6592,4134,1792+26,29,0,8256,2898,1792+31,35,0,9920,3847,1792+37,39,0,11584,1974,1792+41,43,0,13248,1881,1792+45,47,0,14912,2287,1792+49,51,0,16576,2550,1792+53,54,0,18240,1639,1792+56,59,0,19904,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,14976
+0,6,0,-64,5082,1792+8,11,0,1600,2674,1792+13,17,0,3264,3482,1792+19,24,0,4928,4134,1792+26,29,0,6592,2898,1792+31,39,0,8256,6162,1792+41,47,0,9920,4509,1792+49,54,0,11584,4530,1792+56,59,0,13248,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,8320
+0,11,0,-64,8098,1792+13,24,0,1600,7957,1792+26,35,0,3264,7087,1792+37,47,0,4928,6824,1792+49,59,0,6592,8281,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,6656
+0,6,0,-64,4689,1792 0,1,0,1600,1618,1792 0,2,0,3264,2083,1792 0,1,0,4928,1282,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 16px; line-height: 1.3; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,5823 966,-64,1169,2368 966,2182,1182,2368 701,4364,2061,1472
+0,1,0,640,966,1472 0,0,966,-64,1169,2368 0,1,2135,640,895,1472 0,1,0,2886,966,1472 0,0,966,2182,1182,2368 0,1,2148,2886,895,1472 0,0,0,4364,701,1472 0,2,701,4364,2061,1472 0,0,2762,4364,701,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1664
+0,7,0,-64,6558,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1664
+0,7,0,-64,6310,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 1.3; width: 240px">a<span style="font-family: 'PT Serif', 'Own Sans'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1664 866,-64,1618,1728
+0,0,0,-64,866,1792 0,1,866,-64,1618,1728 0,0,2484,-64,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Sans'; font-size: 20px; line-height: 1.3"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,2804 0,832,3482,1664 3482,0,2933,2804 6415,832,876,1664
+0,4,0,768,3482,1792 0,1,3482,-128,2933,3008 0,0,6415,768,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,24960
+0,2,0,64,2079,1792+4,6,0,1984,2662,1792+8,11,0,3904,2674,1792+13,17,0,5824,3482,1792+19,24,0,7744,4134,1792+26,29,0,9664,2898,1792+31,35,0,11584,3847,1792+37,39,0,13504,1974,1792+41,43,0,15424,1881,1792+45,47,0,17344,2287,1792+49,51,0,19264,2550,1792+53,54,0,21184,1639,1792+56,59,0,23104,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,17280
+0,6,0,64,5082,1792+8,11,0,1984,2674,1792+13,17,0,3904,3482,1792+19,24,0,5824,4134,1792+26,29,0,7744,2898,1792+31,39,0,9664,6162,1792+41,47,0,11584,4509,1792+49,54,0,13504,4530,1792+56,59,0,15424,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,9600
+0,11,0,64,8098,1792+13,24,0,1984,7957,1792+26,35,0,3904,7087,1792+37,47,0,5824,6824,1792+49,59,0,7744,8281,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,7680
+0,6,0,64,4689,1792 0,1,0,1984,1618,1792 0,2,0,3904,2083,1792 0,1,0,5824,1282,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 16px; line-height: 30px; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,6272 966,-256,1169,2368 966,1920,1182,2368 701,4544,2061,1472
+0,1,0,448,966,1472 0,0,966,-256,1169,2368 0,1,2135,448,895,1472 0,1,0,2624,966,1472 0,0,966,1920,1182,2368 0,1,2148,2624,895,1472 0,0,0,4544,701,1472 0,2,701,4544,2061,1472 0,0,2762,4544,701,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,6558,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,6310,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 30px; width: 240px">a<span style="font-family: 'PT Serif', 'Own Sans'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1920 866,64,1618,1728
+0,0,0,64,866,1792 0,1,866,64,1618,1728 0,0,2484,64,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Sans'; font-size: 20px; line-height: 30px"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,2176 0,256,3482,1920 3482,0,2933,1920 6415,256,876,1920
+0,4,0,320,3482,1792 0,1,3482,-576,2933,3008 0,0,6415,320,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,14976
+0,2,0,-320,2079,1792+4,6,0,832,2662,1792+8,11,0,1984,2674,1792+13,17,0,3136,3482,1792+19,24,0,4288,4134,1792+26,29,0,5440,2898,1792+31,35,0,6592,3847,1792+37,39,0,7744,1974,1792+41,43,0,8896,1881,1792+45,47,0,10048,2287,1792+49,51,0,11200,2550,1792+53,54,0,12352,1639,1792+56,59,0,13504,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,10368
+0,6,0,-320,5082,1792+8,11,0,832,2674,1792+13,17,0,1984,3482,1792+19,24,0,3136,4134,1792+26,29,0,4288,2898,1792+31,39,0,5440,6162,1792+41,47,0,6592,4509,1792+49,54,0,7744,4530,1792+56,59,0,8896,3409,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,5760
+0,11,0,-320,8098,1792+13,24,0,832,7957,1792+26,35,0,1984,7087,1792+37,47,0,3136,6824,1792+49,59,0,4288,8281,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,4608
+0,6,0,-320,4689,1792 0,1,0,832,1618,1792 0,2,0,1984,2083,1792 0,1,0,3136,1282,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 16px; line-height: 0.9; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,4031 966,-448,1169,2368 966,1107,1182,2368 701,2790,2061,1472
+0,1,0,256,966,1472 0,0,966,-448,1169,2368 0,1,2135,256,895,1472 0,1,0,1811,966,1472 0,0,966,1107,1182,2368 0,1,2148,1811,895,1472 0,0,0,2790,701,1472 0,2,701,2790,2061,1472 0,0,2762,2790,701,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1152
+0,7,0,-320,6558,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1152
+0,7,0,-320,6310,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Sans'; font-size: 20px; line-height: 0.9; width: 240px">a<span style="font-family: 'PT Serif', 'Own Sans'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1152 866,-320,1618,1728
+0,0,0,-320,866,1792 0,1,866,-320,1618,1728 0,0,2484,-320,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Sans'; font-size: 20px; line-height: 0.9"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,1941 0,640,3482,1152 3482,0,2933,1941 6415,640,876,1152
+0,4,0,320,3482,1792 0,1,3482,-576,2933,3008 0,0,6415,320,876,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,64,4319,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 1.3; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,4,0,-64,5831,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 30px; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,384,2872,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 0.9; width: 301.7px">AVAVA</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,4,0,-512,7275,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: normal; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,2304
+0,3,0,0,3498,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 1.3; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,3,0,-64,1723,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 30px; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,3,0,-512,4364,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 301.7px">avav</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,3,0,-320,2591,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: normal; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,1,0,0,1006,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 1.3; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,1,0,-64,2547,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,1,0,64,1512,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 0.9; width: 301.7px">Va</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,1,0,-384,2041,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: normal; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,3200
+0,1,0,64,2547,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,1,0,-64,1512,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 30px; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,1,0,-192,2041,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 0.9; width: 301.7px">aV</div></div>
+0,0,40960,23040 0,0,19308,765
+0,1,0,-256,1006,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,64,2375,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 1.3; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,2,0,-64,3206,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 30px; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,384,1579,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 0.9; width: 301.7px">AVa</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,2,0,-512,4000,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: normal; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,2560
+0,2,0,64,3206,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 1.3; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,2,0,-64,1579,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 30px; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,-512,4000,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 301.7px">aVA</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,2,0,-320,2375,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: normal; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,4,0,0,2106,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 1.3; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,4,0,-64,5334,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,64,3167,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 0.9; width: 301.7px">To Yo</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,4,0,-384,4276,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: normal; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,3200
+0,5,0,64,5546,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,5,0,-64,3293,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 30px; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,5,0,-192,4445,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 0.9; width: 301.7px">Ta. Te</div></div>
+0,0,40960,23040 0,0,19308,765
+0,5,0,-256,2189,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,64,2912,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 1.3; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,4,0,-64,3932,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 30px; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,4,0,384,1937,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 0.9; width: 301.7px">fA Af</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,4,0,-512,4905,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: normal; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,2560
+0,2,0,64,2826,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 1.3; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,2,0,-64,1392,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 30px; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,-512,3526,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 301.7px">ТаT</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,2,0,-320,2093,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: normal; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,5,0,0,3403,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 1.3; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,5,0,-64,8620,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,5,0,64,5118,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 0.9; width: 301.7px">AVAВАV</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,5,0,-384,6909,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: normal; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,2880
+0,2,0,0,3267,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,2,0,-64,1940,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 30px; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,2,0,-192,2618,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 0.9; width: 301.7px">ауa</div></div>
+0,0,40960,23040 0,0,19308,765
+0,2,0,-256,1290,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,12,0,64,8057,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 1.3; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,2246
+0,12,0,-64,10877,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 30px; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,12,0,384,5357,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 0.9; width: 301.7px">one Two three</div></div>
+0,0,40960,23040 0,0,19308,1941
+0,12,0,-512,13570,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: normal; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,2560
+0,13,0,64,11642,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 1.3; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,1106
+0,13,0,-64,5734,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 30px; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,13,0,-512,14525,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 301.7px">Wa We, Yes. Ty</div></div>
+0,0,40960,23040 0,0,19308,1152
+0,13,0,-320,8624,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: normal; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,1280
+0,8,0,0,3264,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: 1.3; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,2804
+0,8,0,-64,8269,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,8,0,64,4909,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 0.9; width: 301.7px">a A a A a</div></div>
+0,0,40960,23040 0,0,19308,1555
+0,8,0,-384,6627,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 33.7px; line-height: normal; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,3200
+0,10,0,64,9832,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,1664
+0,10,0,-64,5837,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 27px; line-height: 30px; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,1920
+0,10,0,-192,7880,2304
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 13.3px; line-height: 0.9; width: 301.7px">(V) [A] V a</div></div>
+0,0,40960,23040 0,0,19308,765
+0,10,0,-256,3881,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,23232
+0,2,0,0,1871,1728+4,6,0,1792,2317,1728+8,11,0,3648,2500,1728+13,17,0,5376,3076,1728+19,24,0,7104,3692,1728+26,29,0,8832,2631,1728+31,35,0,10624,4319,1728+37,39,0,12480,1974,1728+41,43,0,14272,1707,1728+45,47,0,16192,1946,1728+49,51,0,18048,2118,1728+53,54,0,19776,1469,1728+56,59,0,21504,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,14400
+0,6,0,64,4498,1728+8,17,0,1920,5887,1728+19,24,0,3648,3692,1728+26,29,0,5376,2631,1728+31,35,0,7168,4319,1728+37,47,0,9088,6248,1728+49,54,0,10944,3897,1728+56,59,0,12672,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,9216
+0,11,0,64,7309,1728+13,24,0,1920,7079,1728+26,35,0,3712,7261,1728+37,47,0,5632,6248,1728+49,59,0,7488,7156,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,7296
+0,6,0,0,4034,1728 0,1,0,1792,1728,1728 0,2,0,3712,1823,1728 0,1,0,5568,1282,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 16px; line-height: normal; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,6464 766,0,942,2304 766,2368,1169,2304 693,4928,2073,1408
+0,1,0,704,766,1408 0,0,766,0,942,2304 0,1,1708,704,727,1408 0,1,0,3072,766,1408 0,0,766,2368,1169,2304 0,1,1935,3072,727,1408 0,0,0,4928,693,1408 0,2,693,4928,2073,1408 0,0,2766,4928,693,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,6110,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,5598,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: normal; width: 240px">a<span style="font-family: 'PT Serif', 'Own Serif'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1920 647,64,1618,1728
+0,0,0,64,647,1728 0,1,647,64,1618,1728 0,0,2265,64,866,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Serif'; font-size: 20px; line-height: normal"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,3200 0,960,3076,1728 3076,0,2547,3200 5623,896,866,1920
+0,4,0,960,3076,1728 0,1,3076,64,2547,2880 0,0,5623,960,866,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,21632
+0,2,0,-64,1871,1728+4,6,0,1600,2317,1728+8,11,0,3264,2500,1728+13,17,0,4928,3076,1728+19,24,0,6592,3692,1728+26,29,0,8256,2631,1728+31,35,0,9920,4319,1728+37,39,0,11584,1974,1728+41,43,0,13248,1707,1728+45,47,0,14912,1946,1728+49,51,0,16576,2118,1728+53,54,0,18240,1469,1728+56,59,0,19904,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,13312
+0,6,0,-64,4498,1728+8,17,0,1600,5887,1728+19,24,0,3264,3692,1728+26,29,0,4928,2631,1728+31,35,0,6592,4319,1728+37,47,0,8256,6248,1728+49,54,0,9920,3897,1728+56,59,0,11584,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,8320
+0,11,0,-64,7309,1728+13,24,0,1600,7079,1728+26,35,0,3264,7261,1728+37,47,0,4928,6248,1728+49,59,0,6592,7156,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,6656
+0,6,0,-64,4034,1728 0,1,0,1600,1728,1728 0,2,0,3264,1823,1728 0,1,0,4928,1282,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 16px; line-height: 1.3; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,5823 766,-64,942,2304 766,2182,1169,2304 693,4428,2073,1408
+0,1,0,640,766,1408 0,0,766,-64,942,2304 0,1,1708,640,727,1408 0,1,0,2886,766,1408 0,0,766,2182,1169,2304 0,1,1935,2886,727,1408 0,0,0,4428,693,1408 0,2,693,4428,2073,1408 0,0,2766,4428,693,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1664
+0,7,0,-64,6110,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1664
+0,7,0,-64,5598,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 1.3; width: 240px">a<span style="font-family: 'PT Serif', 'Own Serif'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1664 647,-64,1618,1728
+0,0,0,-64,647,1728 0,1,647,-64,1618,1728 0,0,2265,-64,866,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Serif'; font-size: 20px; line-height: 1.3"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,2804 0,896,3076,1664 3076,0,2547,2804 5623,896,866,1664
+0,4,0,832,3076,1728 0,1,3076,-64,2547,2880 0,0,5623,832,866,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,24960
+0,2,0,64,1871,1728+4,6,0,1984,2317,1728+8,11,0,3904,2500,1728+13,17,0,5824,3076,1728+19,24,0,7744,3692,1728+26,29,0,9664,2631,1728+31,35,0,11584,4319,1728+37,39,0,13504,1974,1728+41,43,0,15424,1707,1728+45,47,0,17344,1946,1728+49,51,0,19264,2118,1728+53,54,0,21184,1469,1728+56,59,0,23104,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,15360
+0,6,0,64,4498,1728+8,17,0,1984,5887,1728+19,24,0,3904,3692,1728+26,29,0,5824,2631,1728+31,35,0,7744,4319,1728+37,47,0,9664,6248,1728+49,54,0,11584,3897,1728+56,59,0,13504,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,9600
+0,11,0,64,7309,1728+13,24,0,1984,7079,1728+26,35,0,3904,7261,1728+37,47,0,5824,6248,1728+49,59,0,7744,7156,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,7680
+0,6,0,64,4034,1728 0,1,0,1984,1728,1728 0,2,0,3904,1823,1728 0,1,0,5824,1282,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 16px; line-height: 30px; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,6272 766,-192,942,2304 766,1984,1169,2304 693,4608,2073,1408
+0,1,0,512,766,1408 0,0,766,-192,942,2304 0,1,1708,512,727,1408 0,1,0,2688,766,1408 0,0,766,1984,1169,2304 0,1,1935,2688,727,1408 0,0,0,4608,693,1408 0,2,693,4608,2073,1408 0,0,2766,4608,693,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,6110,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1920
+0,7,0,64,5598,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 30px; width: 240px">a<span style="font-family: 'PT Serif', 'Own Serif'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1920 647,64,1618,1728
+0,0,0,64,647,1728 0,1,647,64,1618,1728 0,0,2265,64,866,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Serif'; font-size: 20px; line-height: 30px"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,2240 0,320,3076,1920 3076,0,2547,1920 5623,320,866,1920
+0,4,0,384,3076,1728 0,1,3076,-512,2547,2880 0,0,5623,384,866,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 60px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,3840,14976
+0,2,0,-320,1871,1728+4,6,0,832,2317,1728+8,11,0,1984,2500,1728+13,17,0,3136,3076,1728+19,24,0,4288,3692,1728+26,29,0,5440,2631,1728+31,35,0,6592,4319,1728+37,39,0,7744,1974,1728+41,43,0,8896,1707,1728+45,47,0,10048,1946,1728+49,51,0,11200,2118,1728+53,54,0,12352,1469,1728+56,59,0,13504,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 100px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,6400,9216
+0,6,0,-320,4498,1728+8,17,0,832,5887,1728+19,24,0,1984,3692,1728+26,29,0,3136,2631,1728+31,35,0,4288,4319,1728+37,47,0,5440,6248,1728+49,54,0,6592,3897,1728+56,59,0,7744,2948,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 133.3px">the Two only small words, then AVAVA так To. Yes and no more</div></div>
+0,0,40960,23040 0,0,8531,5760
+0,11,0,-320,7309,1728+13,24,0,832,7079,1728+26,35,0,1984,7261,1728+37,47,0,3136,6248,1728+49,59,0,4288,7156,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 240px">small a<br>AV<br>a V<br>та</div></div>
+0,0,40960,23040 0,0,15360,4608
+0,6,0,-320,4034,1728 0,1,0,832,1728,1728 0,2,0,1984,1823,1728 0,1,0,3136,1282,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 16px; line-height: 0.9; width: 240px">a <span style="font-size: 27px">b</span> c<br>a <span style="font-size: 27px">V</span> c<br>V<span style="font-weight: 700">aVA</span>V</div></div>
+0,0,40960,23040 0,0,15360,4031 766,-384,942,2304 766,1171,1169,2304 693,2854,2073,1408
+0,1,0,320,766,1408 0,0,766,-384,942,2304 0,1,1708,320,727,1408 0,1,0,1875,766,1408 0,0,766,1171,1169,2304 0,1,1935,1875,727,1408 0,0,0,2854,693,1408 0,2,693,2854,2073,1408 0,0,2766,2854,693,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 240px; letter-spacing: 1px">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1152
+0,7,0,-320,6110,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 240px; font-kerning: none">aVAVa To</div></div>
+0,0,40960,23040 0,0,15360,1152
+0,7,0,-320,5598,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Own Serif'; font-size: 20px; line-height: 0.9; width: 240px">a<span style="font-family: 'PT Serif', 'Own Serif'">AV</span>V</div></div>
+0,0,40960,23040 0,0,15360,1152 647,-320,1618,1728
+0,0,0,-320,647,1728 0,1,647,-320,1618,1728 0,0,2265,-320,866,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="display: flex; align-items: baseline; font-family: 'Own Serif'; font-size: 20px; line-height: 0.9"><div>small</div><div style="font-size: 33.7px">aV</div><div>V</div></div></div>
+0,0,40960,23040 0,0,40960,1941 0,704,3076,1152 3076,0,2547,1941 5623,704,866,1152
+0,4,0,384,3076,1728 0,1,3076,-512,2547,2880 0,0,5623,384,866,1728

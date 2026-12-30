@@ -1,0 +1,184 @@
+/// Which font file sets which character, as CSS Fonts 4 says and as measured in Chromium 161.
+namespace bvideo.scene
+
+/// Reads a `unicode-range`: CSS Fonts 4, 4.5, and CSS Syntax 3, 7.1. None if it is not one.
+pub fn ranges_of(text: str) -> Option<Vec<(u32, u32)>> {
+    let out: Vec<(u32, u32)> = []
+    for part in text.split(",") {
+        let word = part.trim().upper()
+        if !word.starts_with("U+") { return .None }
+        let ends = [e.clone() for e in word[2..].clone().split("-")]
+        if ends.len() > 2 { return .None }
+        let low = code_point(ends[0], '0')?
+        // `U+4??` is all numbers that the question marks can stand for.
+        let is_open = ends[0].ends_with("?")
+        if is_open && ends.len() == 2 { return .None }
+        let high = if is_open { code_point(ends[0], 'F')? } else if ends.len() == 1 { low } else if ends[1].contains("?") { return .None } else { code_point(ends[1], '0')? }
+        if low > high || high > 0x10FFFF { return .None }
+        out.push((low, high))
+    }
+    .Some(out)
+}
+
+/// One to six hex digits. Question marks may only be at the end, and count as `open`.
+priv fn code_point(digits: str, open: u32) -> Option<u32> {
+    if digits.is_empty() || digits.len() > 6 { return .None }
+    let value = 0u32
+    let is_open = false
+    for c in digits.chars() {
+        let d = if c == '?' { open } else { code(c) }
+        if c == '?' { is_open = true } else if is_open { return .None }
+        let digit = if d >= '0' && d <= '9' { d - '0' } else if d >= 'A' && d <= 'F' { d - 'A' + 10 } else { return .None }
+        value = value * 16 + digit
+    }
+    .Some(value)
+}
+
+priv fn is_for(face: Face, c: u32) -> bool {
+    if face.ranges.is_empty() { return true }
+    for (low, high) in face.ranges {
+        if c >= low && c <= high { return true }
+    }
+    false
+}
+
+/// Why the files of a family cannot set the text of an element.
+priv struct Gap { feature: str, message: str, fix: str }
+
+/// The files of a family in the wanted style, or else the other one, and in the weight that is nearest to the
+/// wanted one, the last loaded first, as it comes before the others. Files of another style or weight are not
+/// used, not even for characters that these do not have. The second value is why they cannot be used.
+priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, Option<Gap>) {
+    let files: Vec<u64> = []
+    // These stand for a font of the computer, even if a loaded font has such a name.
+    if holds(FONT_KINDS, family.lower()) { return (files, .None) }
+    let best = 0u32
+    for i in 0..faces.len() {
+        if !same_name(faces[i].family, family) { continue }
+        let rank = distance(faces[i].weight, style.weight) + if faces[i].italic != style.italic { 10000 } else { 0u32 }
+        if files.is_empty() || rank < best {
+            files = []
+            best = rank
+        }
+        if rank == best { files.insert(0, i) ?? () }
+    }
+    if files.is_empty() { return (files, .None) }
+    let face = faces[files[0]]
+    let gap: Option<Gap> = if style.italic && !face.italic {
+        .Some(Gap { feature: "font-style: italic", message: "is loaded without an italic file, and artificially slanted text is not supported", fix: "Load the italic file, or use `fontStyle: \"normal\"`." })
+    } else if style.weight >= 600 && face.weight < 600 {
+        .Some(Gap { feature: "font-weight: ${style.weight}", message: "is loaded only up to weight ${face.weight}, and artificial bold is not supported", fix: "Load the bold file, or use a lower weight." })
+    } else { .None }
+    (files, gap)
+}
+
+/// Lists the files of the element's families, up to the first family that cannot be used. A browser
+/// would look for that one on the computer.
+priv fn add_files(faces: Vec<Face>, mut look: Look) {
+    look.stop = "no other font is named after it"
+    let families = look.style.text.families.clone()
+    for family in families {
+        let (files, gap) = files_of(faces, family, look.style.text)
+        if files.is_empty() || gap.is_some() {
+            look.stop = "\"$family\" ${if gap is .Some(g) { g.message.clone() } else { "is not loaded" }}"
+            return
+        }
+        for i in files { look.files.push(i) }
+    }
+}
+
+/// The files that one layout has chosen so far, because a search takes much longer than to look here.
+/// It is new for each frame, so it holds at most one entry for each character of the page.
+priv struct Choices {
+    /// The number of each list of files, by its text.
+    lists: Map<str, u64>
+    /// The file for the number of a list and a character. See `choice_key`.
+    files: Map<u64, u64>
+    /// How often `file_for` has searched.
+    searches: u64
+}
+
+priv fn choice_key(list: u64, c: u32) -> u64 { (list << 21) | c.to_u64() }
+
+/// Finds the file for every character of the text. False if there is none, which is reported.
+priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut found: Findings) -> bool {
+    p.files = Vec.filled(p.text.len(), 0)
+    let lists: Vec<u64> = []
+    for k in p.looks {
+        let name = std.text.join(["$i" for i in k.files], ",")
+        let list = choices.lists.get(name) ?? choices.lists.len()
+        choices.lists.insert(move name, list)
+        lists.push(list)
+    }
+    for part in p.parts {
+        let .Text { look, from, to, .. } = part else { continue }
+        let k = p.looks[look]
+        let at = from
+        for char in p.text[from..to].chars() {
+            let end = char_end(p.text, at)
+            let key = choice_key(lists[look], code(char))
+            if (try choices.files.get(key)).ok() is .Some(file) {
+                for i in at..end { p.files[i] = file.to_u32() }
+                at = end
+                continue
+            }
+            match file_for(faces, k, code(char), mut choices) {
+                .Ok(file) => {
+                    choices.files.insert(key, file)
+                    for i in at..end { p.files[i] = file.to_u32() }
+                },
+                .Err(why) => {
+                    found.error("BV4006", "text \"${p.text[from..to].trim()}\"", "$why (at byte ${at - from}, U+${hex(code(char))})", k.source, "Load a font file with this character and name it in `fontFamily`, or change the text.")
+                    return false
+                },
+            }
+            at = end
+        }
+    }
+    true
+}
+
+/// A file is used if its range and its glyphs have the character. The space must come from the file
+/// that gives the line its height, because we have not measured other lines.
+priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Result<u64, str> {
+    choices.searches += 1
+    for i in k.files {
+        if sets(faces[i], c) { return .Ok(i) }
+        if c == 0x20 && is_for(faces[i], c) { return .Err("the file of \"${faces[i].family}\" for the space has no glyph for it") }
+        if may_replace(faces[i], c) { return .Err("a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it") }
+    }
+    .Err("\"${k.style.text.families[0]}\" has no file with it, and ${k.stop}")
+}
+
+priv fn has_glyph(face: Face, c: u32) -> bool {
+    // A damaged file is reported when it sets the text.
+    let .Ok(id) = (try face.font.glyph_id(c)) else { return true }
+    id != 0
+}
+
+/// Whether a browser may set a character from other glyphs of a file that is asked before the right
+/// one, or has no glyph for it. In Chromium 161 a file makes a letter with a mark if it is for both
+/// and has both, even if it is not for the whole letter: Google's latin files are for U+0304, so
+/// where one has it, "ā" does not come from the latin-ext file. If no other character near it comes
+/// from that file, Chromium does not ask it. We do not tell these apart.
+priv fn may_replace(face: Face, c: u32) -> bool {
+    if c < 0xA0 { return false }
+    if c == 0xA0 || c == 0x202F || c == 0x205F || (c >= 0x2000 && c <= 0x200A) { return is_for(face, c) || sets(face, 0x20) }
+    if c == 0x2011 { return is_for(face, c) || sets(face, 0x2010) }
+    // Another form of a single character: UnicodeData.txt 15.0, field 5.
+    for (from, to) in [(0x374u32, 0x2B9u32), (0x37E, 0x3B), (0x387, 0xB7), (0x2126, 0x3A9), (0x212A, 0x4B), (0x212B, 0xC5)] {
+        if c == from { return is_for(face, c) || sets(face, to) || may_replace(face, to) }
+    }
+    let .Some((letter, mark)) = parts_of(c) else { return false }
+    sets(face, mark) && (sets(face, letter) || may_replace(face, letter))
+}
+
+/// Whether the file is for the character and has a glyph for it.
+priv fn sets(face: Face, c: u32) -> bool { is_for(face, c) && has_glyph(face, c) }
+
+/// Where the text of the same file ends, at most at `to`.
+priv fn file_end(p: Paragraph, from: u64, to: u64) -> u64 {
+    let end = from + 1
+    while end < to && p.files[end] == p.files[from] { end += 1 }
+    end
+}

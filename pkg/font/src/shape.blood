@@ -51,6 +51,16 @@ priv const MAX_UNITS: i64 = 2147483647
 /// Widest line, a million million pixels. With `MAX_SHIFT` it keeps every sum inside 64 bits.
 priv const MAX_WIDTH: i64 = 72057594037927936
 
+/// What is left of the limits for a text that is set in several parts. It cannot be copied, as a copy would start
+/// the limits again: `blood-lint.json` lists it for that.
+pub struct Work {
+    priv left: u64
+    /// Of all parts so far.
+    priv width: i64
+}
+
+pub fn Work.new() -> Work { Work { left: LINE_WORK, width: 0 } }
+
 /// Places one line of text, left to right, with the widths that it has in Chromium. `size` is the
 /// `page_size` of the font size, and the glyphs are drawn at its `drawn_size`.
 ///
@@ -61,20 +71,22 @@ priv const MAX_WIDTH: i64 = 72057594037927936
 /// Characters that all scripts share, such as spaces, digits and commas, take their script from this text
 /// alone. `shape_part` takes it from the whole paragraph.
 pub fn Font.shape(f: Font, text: str, size: i64, options: ShapeOptions) -> Run fails { Malformed, Unsupported, OutOfRange } {
-    f.shape_part(text, [], size, options)?
+    let work = Work.new()
+    f.shape_part(text, [], size, options, mut work)?
 }
 
 /// The same for a part of a paragraph. `scripts` has one for each byte of `text`, cut out of what `scripts_of`
-/// gives for the paragraph. Empty means that only this text decides.
-pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options: ShapeOptions) -> Run fails { Malformed, Unsupported, OutOfRange } {
+/// gives for the paragraph: the part from the same bytes as `text`. Only the length is checked, so the part of another
+/// text would give wrong kerning. Empty means that only this text decides. Use one `Work` for all parts of a text that
+/// belong together, such as those from several files.
+pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options: ShapeOptions, mut work: Work) -> Run fails { Malformed, Unsupported, OutOfRange } {
     assert scripts.is_empty() || scripts.len() == text.len()
     if size < 0 || size > MAX_SIZE { fail OutOfRange.Size }
-    let work = LINE_WORK
     let chars: Vec<Char> = []
     let at = 0u64
     for c in text.chars() {
-        work += CHAR_WORK
-        chars.push(read_char(f, c, at, mut work)?)
+        work.left += CHAR_WORK
+        chars.push(read_char(f, c, at, mut work.left)?)
         at += utf8_len(c)
     }
     if scripts.is_empty() {
@@ -93,13 +105,13 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
     for c in chars {
         if lists(done, c.script) { continue }
         done.push(c.script)
-        if is_foreign(c.script) { refuse_rules_for(f, c.script, chars, mut work)? }
+        if is_foreign(c.script) { refuse_rules_for(f, c.script, chars, mut work.left)? }
         let (line, starters) = line_of(chars, c.script)
-        let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work)?
-        if in_doubt(f, line, mut starters, plan, mut work)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
-        let hit = check_substitutions(f, chars, line, mut starters, plan, mut work)?
+        let plan = make_plan(f, if c.script == COMMON { DFLT } else { c.script }, options, mut work.left)?
+        if in_doubt(f, line, mut starters, plan, mut work.left)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
+        let hit = check_substitutions(f, chars, line, mut starters, plan, mut work.left)?
         if hit is .Some(h) { fail refuse(chars[h.glyph], .Substitution, h.feature) }
-        let moved = apply_positions(f, line, mut starters, plan, mut shifts, mut work)?
+        let moved = apply_positions(f, line, mut starters, plan, mut shifts, mut work.left)?
         if moved is .Some(h) { fail refuse(chars[h.glyph], .Positioning, h.feature) }
     }
 
@@ -112,7 +124,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
             if distance(v, 0) > MAX_SHIFT { fail OutOfRange.Position }
         }
         // No glyph is narrower than nothing.
-        let units = std.num.max(0, units_at(f, c.glyph, options.weight, mut work)?)
+        let units = std.num.max(0, units_at(f, c.glyph, options.weight, mut work.left)?)
         // Chromium's numbers overflow here, which only a damaged font can reach. Ours do much later.
         if units > MAX_UNITS { fail OutOfRange.Position }
         let advance = advance_of(f, units, drawn_size(size))
@@ -123,6 +135,8 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         pen += advance
         if distance(pen, 0) > MAX_WIDTH { fail OutOfRange.Position }
     }
+    work.width += distance(pen, 0)
+    if work.width > MAX_WIDTH { fail OutOfRange.Position }
     Run { glyphs, width: pen }
 }
 
@@ -263,8 +277,8 @@ priv fn resolve_scripts(mut chars: Vec<Char>) {
 
 /// For each byte of a paragraph, whether browsers leave out the letter spacing after its character. That is so
 /// from the narrow space of "1\u{202F}000" on, unless the text around it is Latin: it counts as Mongolian there,
-/// whose letters join. Spaces keep it. `scripts` is what `scripts_of` gives for the paragraph. Recorded in
-/// `pkg/scene/testdata/spacing.txt`.
+/// whose letters join. Spaces keep it. `scripts` is what `scripts_of` gives for the same paragraph, and
+/// empty only if that is. Recorded in `pkg/scene/testdata/spacing.txt`.
 pub fn joined_bytes(paragraph: str, scripts: [Script]) -> Vec<bool> {
     let out = Vec.with_capacity<bool>(paragraph.len())
     for c in paragraph.chars() {
