@@ -40,6 +40,8 @@ const script = await (async () => {
         pageBefore: Says(plain, () => getComputedStyle(document.documentElement, "::before").writingMode),
         writingMode: Says(plain, () => [getComputedStyle(document.documentElement).writingMode, window.getComputedStyle(document.documentElement).getPropertyValue("writing-mode")]),
         flexDirection: Says(plain, () => [getComputedStyle(document.documentElement).flexDirection, window.getComputedStyle(document.documentElement, null).getPropertyValue("Flex-Direction")]),
+        direction: Says(plain, () => [getComputedStyle(document.documentElement).direction, window.getComputedStyle(document.documentElement).getPropertyValue("direction")]),
+        bodyDirection: Says(plain, () => [getComputedStyle(document.body).direction, window.getComputedStyle(document.body).getPropertyValue("DIRECTION")]),
         pageSize: Says(plain, () => [document.documentElement.clientWidth, document.documentElement.clientHeight]),
         pageScroll: Says(plain, () => document.documentElement.scrollHeight),
         pageWithStyle: Says((_, ref) => [h("style", { key: 1 }, ""), h("div", { key: 2, ref })], () => getComputedStyle(document.documentElement).writingMode),
@@ -126,10 +128,12 @@ test("everything else is an error with its name", async () => {
   assert.deepEqual(await show(bareRealm(), "", "nothing"), { text: '"TypeError"', said: [], why: "" });
 });
 test("it says of the page what Chrome says, or that it does not know", async () => {
-  for (const [name, { sheet = "", writingMode = "horizontal-tb", flexDirection = "row", unsure = [], body = {} }] of Object.entries(PAGE_CASES)) {
+  for (const [name, { sheet = "", writingMode = "horizontal-tb", flexDirection = "row", direction = "ltr", unsure = [], body = {} }] of Object.entries(PAGE_CASES)) {
     const all = [
       ["writingMode", "writingMode", writingMode, "documentElement", unsure],
       ["flexDirection", "flexDirection", flexDirection, "documentElement", unsure],
+      ["direction", "direction", direction, "documentElement", unsure],
+      ["bodyDirection", "direction", body.direction ?? "ltr", "body", body.unsure ?? []],
       ["bodyWritingMode", "writingMode", body.writingMode ?? "horizontal-tb", "body", body.unsure ?? []],
       ["bodyFlexDirection", "flexDirection", body.flexDirection ?? "row", "body", body.unsure ?? []],
     ] as const;

@@ -54,7 +54,9 @@ export const PAGE_CASES: Record<string, PageCase> = {
   "variables only": { sheet: ":root { --flex-direction: column; --writing-mode: vertical-rl; --direction: rtl; display: flex }" },
   "a direction": { sheet: ":root { direction: rtl }", direction: "rtl", unsure: ["direction"], body: { direction: "rtl", unsure: ["direction"] } },
   "a direction of the body": { sheet: "body { direction: rtl }", body: { direction: "rtl", unsure: ["direction"] } },
-  "a direction of a class": { sheet: ".rtl, .rtl body { direction: rtl }" },
+  "a direction of a class": { sheet: ".rtl, .rtl p { direction: rtl }" },
+  // Our reading of a selector looks only at its last part.
+  "a direction of the body in a class": { sheet: ".rtl body { direction: rtl }", body: { unsure: ["direction"] } },
   "a direction for everything": { sheet: "* { direction: rtl }", direction: "rtl", unsure: ["direction"], body: { direction: "rtl", unsure: ["direction"] } },
   "a direction of an attribute": { sheet: `[dir="rtl"] { direction: rtl }`, unsure: ["direction"], body: { unsure: ["direction"] } },
   all: { sheet: `:root { all: unset }`, unsure: ["writingMode", "flexDirection", "direction"], body: { unsure: ["writingMode", "direction"] } },
