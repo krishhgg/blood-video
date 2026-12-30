@@ -288,6 +288,10 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
     for clip in wanted[same..] {
         let shape = p.cut_shape(clip)
         p.commands.push(.PushClip { shape })
+        // Chromium draws what is in such a box apart, on whole pixels, and then moves it. Recorded.
+        if p.boxes[clip].style.scrolls && !is_whole_move(p.map()) {
+            p.refuse(clip, "overflow", "this box can scroll, and it is turned, scaled or moved by a part of a pixel. A browser then draws its content in a way that is not supported", "Use `overflow: hidden`, or move it by whole pixels only.")
+        }
         let area = mapped(p.map(), p.raw(clip, p.placed[clip].border, Edges {}))
         p.cuts.push(Cut { area: both(p.cut().area, area), is_thin: p.cut().is_thin || p.is_cut_thin(clip) })
         p.open.push(clip)
@@ -410,6 +414,11 @@ priv fn is_stretched(m: [f64; 6]) -> bool {
 priv fn tangent(degrees: f64) -> f64 {
     let (s, c) = sin_cos(degrees)
     s / c
+}
+
+/// Whether nothing is turned, scaled or between two pixels.
+priv fn is_whole_move(m: [f64; 6]) -> bool {
+    single(m[0]) == 1.0 && single(m[1]) == 0.0 && single(m[2]) == 0.0 && single(m[3]) == 1.0 && single(m[4]).floor() == single(m[4]) && single(m[5]).floor() == single(m[5])
 }
 
 priv fn times(m: [f64; 6], n: [f64; 6]) -> [f64; 6] {

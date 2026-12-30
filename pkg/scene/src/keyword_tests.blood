@@ -108,11 +108,12 @@ priv fn compare_overflow() -> (u64, u64, Vec<str>, Vec<str>) needs { std.sys.Fs 
         // In a style sheet, because the `style` of React has no `!important`.
         let (got, reports) = sheet_style(".a { ${p[0]} } p { ${p[1]} }")?
         let is_silent = reports == ""
-        let is_supported = p[2] == p[3] && (p[2] == "hidden" || p[2] == "visible")
+        let is_supported = p[2] != "clip" && p[3] != "clip"
+        let scrolls = p[2] == "auto" || p[2] == "scroll" || p[3] == "auto" || p[3] == "scroll"
         // A word that is no value is reported, and so is a parent with another pair.
         let is_free = p[0] == "" && !p[1].contains("nonsense")
         if is_silent {
-            if !is_supported || got.clips != (p[2] == "hidden") { bad.push(line.clone()) } else if got.clips { cut += 1 } else { open += 1 }
+            if !is_supported || got.clips != (p[2] != "visible") || got.scrolls != scrolls { bad.push(line.clone()) } else if got.clips { cut += 1 } else { open += 1 }
         } else if is_supported && is_free {
             needless.push("${p[1]}: $reports")
         }
@@ -124,19 +125,19 @@ test "overflow in two directions is read as in Chromium" {
     provide { std.sys.Host } {
         let (cut, open, bad, needless) = compare_overflow()?
         assert std.text.join(bad, "\n") == ""
-        assert (cut, open) == (36, 153)
-        // The word that is refused no longer counts here, because the last declaration takes its place. Only the whole declaration is looked at.
-        let known = "overflow: visible; overflow: scroll visible; overflow-inline: auto; overflow-inline: visible !important"
-        assert std.text.join(needless, "\n") == "$known: BV2002 p { overflow: scroll visible } (1.css:1)"
+        assert "$cut $open; ${std.text.join(needless, "; ")}" == "307 189; "
     }
 }
 
-test "overflow in only one direction is reported once" {
-    for css in ["overflow-x: hidden", "overflow-y: hidden", "overflow: hidden visible", "overflow: hidden; overflow-x: visible", "overflow-x: hidden; overflow-y: scroll", "overflow: clip"] {
-        assert refusals(css) == ["BV2002"]
+test "overflow in only one direction makes a box that scrolls" {
+    for css in ["overflow-x: hidden", "overflow-y: hidden", "overflow: hidden visible", "overflow: hidden; overflow-x: visible", "overflow-x: hidden; overflow-y: scroll", "overflow: auto", "overflow-block: scroll"] {
+        let s = styled(css)
+        assert "$css: ${refusals(css)} ${s.clips} ${s.scrolls}" == "$css: [] true true"
     }
+    for css in ["overflow: clip", "overflow: auto clip", "overflow-x: clip; overflow-y: auto"] { assert refusals(css) == ["BV2002"] }
+    assert !styled("overflow: hidden").scrolls && !styled("overflow: visible").scrolls
     assert styled("overflow-y: hidden; overflow-x: hidden").clips && !styled("overflow: hidden; overflow-inline: visible; overflow-block: visible").clips
-    assert sheet_reports("p { overflow: hidden } p { overflow-x: visible }")? == "BV2002 overflow-y: hidden"
+    assert sheet_reports("p { overflow: hidden } p { overflow-x: visible }")? == ""
     assert sheet_reports("p { overflow: hidden } p { overflow-x: visible; overflow-y: visible }")? == ""
 }
 

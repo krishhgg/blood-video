@@ -129,6 +129,7 @@ Rules such as `*`, `div` or `body > div` also match the page in which a video is
     - `display` on `script`, `style` or `head`, as in `* { display: flex }`. A browser writes their text into the video.
     - rules that show other elements of the page, or that need their size. `body` has empty `div`s below the video and one far above it. How many there are depends on the version. A rule such as `div { height: 100px !important; background: blue !important }` shows them. With `div { padding: 10px; background: red }` they are below the picture, and there is no report.
     - `display: inline` on one of the five while something there can be seen, and `overflow` on `body` if `html` is a flex box.
+    - `html` or `body` that can scroll, with `overflow` set to `auto`, `scroll` or only one direction, is BV2002 if the five elements are painted.
 - **Places among siblings** in `body` are *not known*. Another version may have other elements there.
 
 Every element starts with `box-sizing: border-box`, and `body` with `margin: 0`. Every rule of the project wins against these two, except in an `@layer`. This is recorded for both: the page acts as if it had one sheet without a layer before those of the project.

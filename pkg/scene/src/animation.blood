@@ -127,7 +127,7 @@ priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s
         let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone() }
         mover.move_to(where_now, values, m, parent, n.source, mut s, mut found)
     }
-    if s.motion[0].moved.any({ name => name == "overflow-x" || name == "overflow-y" }) { join_overflow(mut s, m, mut found, n.source) }
+    if s.motion[0].moved.any({ name => name == "overflow-x" || name == "overflow-y" }) { join_overflow(mut s, m) }
 }
 
 /// One animation and what it moves.

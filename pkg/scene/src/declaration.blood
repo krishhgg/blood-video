@@ -75,7 +75,7 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
         }
     }
     c.style.is_placed_in_line = !lines.list.is_empty()
-    join_overflow(mut c.style, m, mut found, source)
+    join_overflow(mut c.style, m)
     let Cascade { style, .. } = move c
     let color = style.text.color
     let sides = style.sides
@@ -345,22 +345,23 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     c.style.text.size = in_32(std.f64.min(if length is .Percent(p) { c.size * p / 100.0 } else { length.of(c.size) }, MAX_FONT_SIZE))
 }
 
-/// `visible` or `hidden`. The others are refused, and `out` remembers it.
+/// All but `clip`, which is refused, and `out` remembers it.
 priv fn read_overflow(mut v: Values, mut out: Overflow) -> () fails { BadValue } {
     out = .Refused
-    out = pick(mut v, [("visible", Overflow.Visible), ("hidden", .Hidden)])?
+    out = pick(mut v, [("visible", Overflow.Visible), ("hidden", .Hidden), ("auto", .Scrolls), ("scroll", .Scrolls)])?
 }
 
-/// Works out `clips`. If only one direction is hidden, a browser makes the other one `auto`, and the box can scroll: CSS Overflow 3, section 3.1.
-priv fn join_overflow(mut s: Style, m: Matches, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
-    s.clips = s.overflow_x == .Hidden && s.overflow_y == .Hidden
-    if m.is_free { return }
-    let (hidden, other) = match (s.overflow_x, s.overflow_y) {
-        (.Hidden, .Visible) => ("overflow-x", "overflow-y"),
-        (.Visible, .Hidden) => ("overflow-y", "overflow-x"),
-        _ => return,
-    }
-    found.error("BV2002", "$hidden: hidden", "without `$other: hidden`, a browser makes a box that scrolls, and that is not supported", source, "Use `overflow: hidden` to cut off what is outside of the box in both directions.")
+/// What `one` is beside `other`, for children that take it over: CSS Overflow 3, section 3.1.
+priv fn beside(one: Overflow, other: Overflow) -> Overflow { if one == .Visible && other != .Visible { .Scrolls } else { one } }
+
+/// Works out `clips` and `scrolls`. CSS Overflow 3, section 3.1: beside another value, `visible` becomes `auto`. The browser of a render hides
+/// scroll bars, and nobody scrolls, so such a box is like one with `overflow: hidden`. Recorded, see `testdata/record_scrolling.mjs`.
+priv fn join_overflow(mut s: Style, m: Matches) {
+    let (x, y) = (s.overflow_x, s.overflow_y)
+    let is_hidden = x == .Hidden && y == .Hidden
+    let is_cut = !(x == .Visible && y == .Visible) && x != .Refused && y != .Refused
+    s.clips = is_hidden || (is_cut && !m.is_free)
+    s.scrolls = s.clips && !is_hidden
 }
 
 /// The value that belongs to the next word.

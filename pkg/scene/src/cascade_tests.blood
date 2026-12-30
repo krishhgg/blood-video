@@ -286,11 +286,12 @@ test "overflow in one direction on the page around the video changes nothing" {
     for css in ["body { overflow-x: hidden }", "html, body { overflow-x: hidden; overflow-y: auto }", "html, body, #video-container, #remotion-canvas { overflow-y: hidden }", "body { overflow-inline: hidden }"] {
         assert "$css: ${sheet_reports(css)?}" == "$css: "
     }
-    // The video itself has the size of the picture, but takes over what is reported.
-    assert sheet_reports("#remotion-canvas > div { overflow-x: hidden }")? == "BV2002 overflow-x: hidden"
-    assert sheet_reports("#remotion-canvas { overflow-x: hidden } #remotion-canvas > div { overflow: inherit }")? == "BV2002 overflow-x: hidden"
+    // What the video takes over from the page around it is a box that scrolls, which nobody sees there.
+    assert sheet_reports("#remotion-canvas > div { overflow-x: hidden }")? == ""
+    assert sheet_reports("#remotion-canvas { overflow-x: hidden } #remotion-canvas > div { overflow: inherit }")? == ""
     // If the page has boxes, it is a report.
-    assert sheet_reports("body { overflow-x: hidden; position: relative }")? == "BV2002 overflow-x: hidden"
+    assert sheet_reports("body { overflow-x: hidden; position: relative }")? == "BV2002 overflow"
+    assert sheet_reports("body { overflow: auto; position: relative }")? == "BV2002 overflow"
     // However it is written, an item of a flex box that cuts off is a report.
     let page = "html { display: flex; position: relative }"
     assert sheet_reports("$page body { overflow: hidden }")? == "BV2013 body { overflow: hidden } (1.css:1)"

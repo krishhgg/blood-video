@@ -157,6 +157,8 @@ priv fn read_around(nodes: Vec<Node>, winners: Vec<bvideo.css.Winners>, is_stric
         m.is_free = !is_strict && at < PAGE.len() - 1
         let style = style_of(nodes[at], place, m, parent, true, mut found)
         m.is_free = false
+        // CSS Overflow 3, section 3.3: `html` and `body` give theirs to the whole page. That one was not recorded with scrolling.
+        if is_strict && at < 2 && style.scrolls { found.error("BV2002", "overflow", "`html` or `body` that scrolls is not supported if the page around the video changes the picture", .None, "Use `overflow: hidden`, or leave it out.") }
         if at == 0 { m.units.rem = style.text.size }
         // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
         if style.display == .Inline && (at == 0 || style.position == .Absolute || parent.display == .Flex) { style.display = .Block }

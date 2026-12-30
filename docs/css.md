@@ -76,7 +76,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
-| `overflow`, `overflow-x`, `overflow-y`, `overflow-inline`, `overflow-block` | `visible`, `hidden`, the same in both directions |
+| `overflow`, `overflow-x`, `overflow-y`, `overflow-inline`, `overflow-block` | `visible`, `hidden`, `auto`, `scroll`. The last two are like `hidden`: a render hides scroll bars, and nobody scrolls. |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
@@ -209,6 +209,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
+| Content of a box that can scroll, with `overflow` set to `auto`, `scroll` or only one direction, under a rotation, a scale or a move by a part of a pixel. Chromium draws it on whole pixels first and moves it then. | Use `overflow: hidden`, or move it by whole pixels. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
 Drawn with the warning BV5013:
@@ -314,7 +315,9 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
 
-`record_overflow.mjs` records what every pair of values of `overflow-x` and `overflow-y` becomes, and what 600 random parents and elements get. If only one of the two is `hidden`, the browser makes the other one `auto` and the box can scroll, so that is an error.
+`record_overflow.mjs` records what every pair of values of `overflow-x` and `overflow-y` becomes, and what 600 random parents and elements get. If only one of the two is `hidden`, the browser makes the other one `auto` and the box can scroll.
+
+`record_scrolling.mjs` compares `overflow: hidden` with `auto`, `scroll` and one direction, in the layouts of eight of these files and in chosen ones, and compares pictures with 14 kinds of content. On Linux x86-64 all boxes of 2,141 layouts are the same. If the box is moved by whole pixels only, at most a few pixels at round corners differ, by up to 43 of 255. Under a rotation, a scale or a move by a part of a pixel two in three pictures differ, so that is refused. Room for scroll bars, a size or a colour for them, and places to stop at change nothing. `clip` stays an error: a browser keeps it beside another `clip`, and then nothing in the box can scroll.
 
 `record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
 

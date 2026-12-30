@@ -162,21 +162,21 @@ test "what an animation cannot do is reported" {
     assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: none") == []
 }
 
-test "overflow in keyframes cuts off only in both directions" {
+test "overflow in keyframes cuts off" {
     let moved: fn(str, str) -> str = { frames, style =>
         let found = Findings { list: [] }
         let s = try styles_at("@keyframes a { $frames }", "animation: a 1s linear; $style", [250.0], mut found)
-        let out = match s { .Ok(all) => std.text.join(["${one.clips}" for one in all], " "), .Err(_) => "no style" }
+        let out = match s { .Ok(all) => std.text.join(["${one.clips}${if one.scrolls { " scrolls" } else { "" }}" for one in all], " "), .Err(_) => "no style" }
         for d in found.list { out.push("; ${d.code} ${d.feature}") }
         out
     }
     for both in ["overflow: hidden", "overflow-x: hidden; overflow-y: hidden", "overflow-inline: hidden; overflow-block: hidden"] {
         assert "$both: ${moved("from, to { $both }", "")}" == "$both: true"
     }
-    assert moved("from, to { overflow-x: hidden }", "") == "false; BV2002 overflow-x: hidden"
-    assert moved("from, to { overflow-y: hidden }", "") == "false; BV2002 overflow-y: hidden"
+    assert moved("from, to { overflow-x: hidden }", "") == "true scrolls"
+    assert moved("from, to { overflow-y: auto }", "") == "true scrolls"
     assert moved("from, to { overflow: visible }", "overflow: hidden") == "false"
-    assert moved("from, to { overflow-y: visible }", "overflow: hidden") == "false; BV2002 overflow-x: hidden"
+    assert moved("from, to { overflow-y: visible }", "overflow: hidden") == "true scrolls"
 }
 
 test "an animated transform holds and lifts its element also where it does nothing" {

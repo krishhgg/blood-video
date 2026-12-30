@@ -43,9 +43,9 @@ pub fn Display.is_in_line(d: Display) -> bool { d == .Inline || d == .InlineBloc
 /// What it is outside of a line, from CSS Display 3, section 2.7.
 pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineBlock => .Block, .InlineFlex => .Flex, _ => d } }
 
-/// `overflow` in one direction. `Refused` is reported where it is read.
+/// `overflow` in one direction. `Scrolls` is `auto` or `scroll`. `Refused` is reported where it is read.
 @derive(Copy, Eq, Show)
-priv enum Overflow { Visible, Hidden, Refused }
+priv enum Overflow { Visible, Hidden, Scrolls, Refused }
 
 @derive(Copy, Eq, Show)
 pub enum Position { Static, Relative, Absolute }
@@ -189,8 +189,10 @@ pub struct Style {
     priv has_row_gap: bool = false
     priv has_column_gap: bool = false
 
-    /// Whether it is `hidden` in both directions.
+    /// Whether it cuts off what is outside of it.
     pub clips: bool = false
+    /// Whether it does so because it could be scrolled in one direction or in both. Its boxes are those of `overflow: hidden`.
+    scrolls: bool = false
     priv overflow_x: Overflow = .Visible
     priv overflow_y: Overflow = .Visible
     pub background: bvideo.contract.Color = CLEAR

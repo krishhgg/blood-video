@@ -5,7 +5,7 @@
 //   node pkg/scene/testdata/record_scrolling.mjs [every which layout has a picture, 6 if not given]
 //
 // Takes the layouts of the files below that have `overflow: hidden`, as they are and with words in the empty boxes, and then the ones of CHOSEN.
-// It writes no file. Each line is a difference, and the last one has the counts.
+// It writes no file. Each line is a difference, and the last ones have the counts.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
@@ -66,8 +66,9 @@ const page = await browser.newPage({ viewport: { width: 640, height: 360 }, devi
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
 await page.addStyleTag({ content: "body { margin: 0; font: 15px/1.4 Poppins } * { box-sizing: border-box }" });
 const show = (html) =>
-  page.evaluate((html) => {
+  page.evaluate(async (html) => {
     document.body.innerHTML = html;
+    await Promise.all([...document.images].map((one) => one.decode()));
     const all = [...document.body.querySelectorAll("*:not(style)")];
     // Each box has a colour of its own, and those under it show through.
     all.forEach((one, at) => (one.style.backgroundColor = `hsl(${(at * 67) % 360} 80% 50% / 0.5)`));
@@ -100,5 +101,52 @@ for (const [at, [name, html]] of layouts.entries()) {
     if (most > 2) count["more than 2 of 255 off"]++;
   }
 }
+// What is drawn inside, by what moves the box. Only a box that is moved by a part of a pixel, scaled or turned may differ.
+const words = "Words of many letters";
+const plain = (style) => `<div style="background: #27a8; ${style}">${words}</div>${big}`;
+const above = '<div style="background: #fc3; height: 30px; width: 40px"></div>';
+const INSIDE = {
+  words, moved: plain("transform: translate(3.4px, 5.7px)"), turned: plain("transform: rotate(5deg)"), scaled: plain("transform: scale(1.4)"),
+  faint: plain("opacity: 0.4"), blurred: plain("filter: blur(3px)"), masked: plain("mask-image: linear-gradient(red, transparent)"),
+  "blurred behind": above + plain("backdrop-filter: blur(3px); margin-top: -20px"), blended: above + plain("mix-blend-mode: multiply; margin-top: -20px"),
+  image: `<img src="../title-card/public/river.png" style="width: 133.3px; height: 77.7px; border-radius: 9px">${big}`,
+  gradient: `<div style="background: linear-gradient(30deg, red, blue 40%, #fc3); height: 77.7px; margin: 3.3px"></div>${big}`,
+  shadow: `<div style="box-shadow: 3px 4px 9px #000; height: 40px; margin: 12.6px; border-radius: 9px"></div>${big}`,
+  "a layer": plain("will-change: transform"), absolute: plain("position: absolute; top: 12.3px; left: 14.6px"),
+};
+const OWN = ["", "position: relative", "margin: 7.3px 9.6px", "border-radius: 20px", "opacity: 0.5", "transform: translate(3px, 4px)", "will-change: transform", "filter: blur(2px)", "mask-image: linear-gradient(red, transparent)", "background: linear-gradient(red, blue)", "transform: translate(3.5px, 4.2px)", "transform: scale(1.3)", "transform: rotate(5deg)"];
+const AROUND = ["", "transform: translate(3px, 5px)", "transform: translateZ(0)", "will-change: transform; margin: 3.3px 4.6px", "transform: translate(3.4px, 5.7px)", "transform: scale(1.3)"];
+const isPart = (style) => /^transform: .*(\d\.\d|rotate)/.test(style);
+const inside = { "moved by whole pixels": [0, 0, 0], "moved by parts, scaled or turned": [0, 0, 0] };
+for (const around of AROUND) for (const own of OWN) for (const [name, content] of Object.entries(INSIDE)) {
+  const html = (overflow) => `<div style="padding: 20px; ${around}"><div style="width: 120px; height: 80px; ${own}; overflow: ${overflow}">${content}</div></div>`;
+  const drawn = [];
+  for (const overflow of ["hidden", "auto", "scroll"]) {
+    await page.evaluate(async (html) => { document.body.innerHTML = html; await Promise.all([...document.images].map((one) => one.decode())); }, html(overflow));
+    drawn.push(await picture());
+  }
+  const counts = inside[isPart(around) || isPart(own) ? "moved by parts, scaled or turned" : "moved by whole pixels"];
+  for (const now of drawn.slice(1)) {
+    let [most, bytes] = [0, 0];
+    for (let i = 0; i < now.length; i++) { const off = Math.abs(now[i] - drawn[0][i]); most = Math.max(most, off); if (off > 2) bytes++; }
+    counts[0]++;
+    if (most > 2) counts[1]++;
+    counts[2] = Math.max(counts[2], most);
+    if (most > 20 && counts === inside["moved by whole pixels"]) console.log(`inside\t${name}\t${around}\t${own}\t${bytes} bytes, up to ${most}`);
+  }
+}
+for (const [what, [pictures, other, most]] of Object.entries(inside)) console.log(`inside: ${what}\t${pictures} pictures, ${other} with more than 2 of 255 off, up to ${most}`);
+
+// Where it starts, if it has places to stop at.
+const places = new Set();
+for (const overflow of ["hidden", "auto", "scroll"]) for (const type of ["none", "x mandatory", "y mandatory", "both mandatory", "x proximity"]) for (const align of ["none", "start", "center", "end"]) {
+  places.add(await page.evaluate(([overflow, type, align]) => {
+    const item = `<div style="flex: none; width: 140px; height: 90px; scroll-snap-align: ${align}"></div>`;
+    document.body.innerHTML = `<div style="overflow: ${overflow}; scroll-snap-type: ${type}; width: 100px; height: 60px; display: flex">${item}${item}</div>`;
+    const box = document.body.firstChild;
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(`${box.scrollLeft},${box.scrollTop}`))));
+  }, [overflow, type, align]));
+}
+console.log("starts at", [...places].join(" "));
 console.log(browser.version(), process.platform, process.arch, JSON.stringify(count));
 await browser.close();

@@ -151,11 +151,11 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "justify-items" => to.justifies_items = from.justifies_items,
         "justify-self" => to.justifies_self = from.justifies_self,
         "overflow" => {
-            to.overflow_x = from.overflow_x
-            to.overflow_y = from.overflow_y
+            to.overflow_x = beside(from.overflow_x, from.overflow_y)
+            to.overflow_y = beside(from.overflow_y, from.overflow_x)
         },
-        "overflow-x" => to.overflow_x = from.overflow_x,
-        "overflow-y" => to.overflow_y = from.overflow_y,
+        "overflow-x" => to.overflow_x = beside(from.overflow_x, from.overflow_y),
+        "overflow-y" => to.overflow_y = beside(from.overflow_y, from.overflow_x),
         "opacity" => to.opacity = from.opacity,
         "background-color" => {
             to.background = from.background
