@@ -30,9 +30,12 @@ priv struct Job {
 priv struct Worker {
     tree: bvideo.scene.Tree
     drawer: bvideo.draw.Drawer
-    /// Of the pictures that the drawer has.
-    pictures: Vec<[u8; 32]>
+    pictures: Vec<Tried>
 }
+
+/// A picture that was decoded once, and what is wrong with it. Its pixels are not kept: a video can show a thousand
+/// pictures, and the check needs only the answer.
+priv struct Tried { sha256: [u8; 32], wrong: Vec<bvideo.contract.Diagnostic> }
 
 priv fn new_worker() -> Worker { Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE, PICTURE_CACHE), pictures: [] } }
 
@@ -44,19 +47,47 @@ priv fn next_of(job: Job, n: u32) -> Option<u32> {
     if next > job.last.to_u64() { .None } else { .Some(next.to_u32()) }
 }
 
-/// Decodes the pictures of a display list that this worker does not have. The start of each file was
-/// read before, but the rest can be damaged.
-fn Worker.load_pictures(mut w: Worker, p: Content, list: bvideo.contract.DisplayList) -> () needs { std.sys.Fs } fails { Stopped } {
+/// Reads and decodes the picture `r` of a display list. The start of its file was read before, but the rest can be damaged.
+fn Content.decode(p: Content, r: bvideo.contract.Resource) -> bvideo.picture.Picture needs { std.sys.Fs } fails { Stopped } {
+    let .Some(i) = p.images.find_index({ i => i.sha256 == r.sha256 }) else { fail stopped(problem("BV9004", "display list", "it names a picture that is not in the bundle", .None)) }
+    let url = p.images[i].url.clone()
+    let .Some(a) = p.assets.find_index({ a => a.url == url }) else { fail stopped(problem("BV9004", "display list", "$url is not in the bundle", .None)) }
+    let bytes = read_listed(p.folder, p.assets[a].file)?
+    bvideo.picture.decode(bytes) catch { e => fail stopped(as_problem(unreadable_picture(url, e))) }
+}
+
+/// Whether the display list of frame `n` can be drawn: every picture can be decoded, and the drawer can plan it. A
+/// damaged picture does not hide another one, or a limit of the drawer.
+fn Worker.prove(mut w: Worker, p: Content, list: bvideo.contract.DisplayList, n: u32, mut found: Vec<Found>) needs { std.sys.Fs } {
     for r in list.resources {
-        if r.kind != .Image || w.pictures.contains(r.sha256) { continue }
-        let .Some(i) = p.images.find_index({ i => i.sha256 == r.sha256 }) else { fail stopped(problem("BV9004", "display list", "it names a picture that is not in the bundle", .None)) }
-        let url = p.images[i].url.clone()
-        let .Some(a) = p.assets.find_index({ a => a.url == url }) else { fail stopped(problem("BV9004", "display list", "$url is not in the bundle", .None)) }
-        let bytes = read_listed(p.folder, p.assets[a].file)?
-        let picture = bvideo.picture.decode(bytes) catch { e => fail stopped(as_problem(unreadable_picture(url, e))) }
-        w.drawer.add_picture(r.sha256, move picture)
-        w.pictures.push(r.sha256)
+        if r.kind != .Image { continue }
+        let at = w.pictures.find_index({ t => t.sha256 == r.sha256 }) ?? w.pictures.len()
+        if at == w.pictures.len() {
+            let wrong: Vec<bvideo.contract.Diagnostic> = try { let _ = p.decode(r)?; [] } catch { e => [f.diagnostic.clone() for f in e.list] }
+            // Its size is known from the start of the file, even if the rest is damaged.
+            if p.images.find_index({ i => i.sha256 == r.sha256 }) is .Some(i) { w.drawer.add_picture_size(r.sha256, p.images[i].width, p.images[i].height) }
+            w.pictures.push(Tried { sha256: r.sha256, wrong })
+        }
+        for d in w.pictures[at].wrong { found.push(at_frame(n, bvideo.contract.Diagnostic { source: place_of(w.tree, d.feature), ..d.clone() })) }
     }
+    w.drawer.check(list) catch { e => found.push(at_frame(n, cannot_draw(e))) }
+}
+
+/// The text names no command, so that one cause in many frames is one problem.
+priv fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
+    let (feature, why, fix) = match e {
+        .TooLarge { .. } => ("transform", "transforms inside each other make something too large", "Use smaller scales, moves and shadows.")
+        .Size { width, height } => ("size of the video", "$width x $height pixels cannot be drawn", "Use sides from 1 to 32768 pixels.")
+        .TooManyClips { .. } => ("overflow", "too many elements inside each other cut off their content, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
+        .Missing { .. } => ("display list", "it names a font or a picture that was not loaded", "")
+        .Glyph { why, .. } => ("text", "a letter cannot be drawn: $why", "Use another font or a smaller size.")
+        .TooMuchText { .. } => ("text", "one frame has too much large text", "Show less of it at once.")
+        .OutsidePicture { .. } => ("display list", "it shows a part that lies outside of a picture", "")
+        .TooManyCopies { .. } => ("<img>", "one frame shows too many large pictures at a smaller size", "Use picture files with fewer pixels, or show fewer at once.")
+        .TooManyLayers { .. } => ("opacity", "too many elements inside each other have an opacity or a scale, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
+        .TooManyShadows { .. } => ("box-shadow", "one frame has too many large blurred shadows", "Use fewer or smaller ones.")
+    }
+    problem("BV5011", feature, why, .Some(fix))
 }
 
 /// Where the first image is that is called `feature` in a report.
@@ -71,11 +102,10 @@ priv fn place_of(tree: bvideo.scene.Tree, feature: str) -> Option<bvideo.contrac
     .None
 }
 
-/// Everything about a frame but its pixels. Goes on after an error, so that one look finds what
-/// JavaScript, layout and painting have to say.
-fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.contract.DisplayList> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
+/// Everything that JavaScript, layout and painting have to say about a frame. Goes on after an error, so that one look
+/// finds all of it. The list has what could be painted, and is only right if nothing here is an error.
+fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.contract.DisplayList> needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let out = rt.evaluate(job.video.id, job.props, n, n.to_f64() * 1000.0 / job.video.fps)?
-    let before = found.len()
     let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9004", "diagnostics", "the project reported a problem in a form that is not known", .None)].to_vec() }
     for d in move reported {
         let stack = if d.severity == .Error { (out.stack ?? "").clone() } else { "" }
@@ -89,11 +119,6 @@ fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
     let laid = bvideo.scene.lay_out(w.tree, job.project.images, faces, job.video.width, job.video.height)
     let painted = bvideo.scene.paint(move laid, job.project.images, faces, job.video.width, job.video.height)
     for d in painted.found.list { found.push(at_frame(n, say_why(job.project, d))) }
-    try { w.load_pictures(job.project, painted.list)? } catch { Stopped { list } => for f in list {
-        let source = place_of(w.tree, f.diagnostic.feature)
-        found.push(at_frame(n, bvideo.contract.Diagnostic { source, ..f.diagnostic }))
-    } }
-    for i in before..found.len() { if is_error(found[i]) { return .None } }
     .Some(painted.list)
 }
 
@@ -103,7 +128,10 @@ fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, m
     let at: Option<u32> = .Some(from)
     while at is .Some(n) {
         let new: Vec<Found> = []
-        let failure: Option<bvideo.js.Error> = try { let _ = w.look(mut rt, job, n, mut new)?; .None } catch { e => .Some(e) }
+        let failure: Option<bvideo.js.Error> = try {
+            if w.look(mut rt, job, n, mut new)? is .Some(list) { w.prove(job.project, list, n, mut new) }
+            .None
+        } catch { e => .Some(e) }
         at = next_of(job, n)
         if failure is .Some(e) { new.push(Found { frame: .Some(n), frames: 1, ..explain(e) }) }
         collect_frame(mut found, move new)
@@ -127,6 +155,10 @@ fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, m
 /// because its first message builds one.
 priv fn check_part(job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs } {
     let w = new_worker()
+    check_with(mut w, job, k)
+}
+
+priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs } {
     let found: Vec<Found> = []
     let rest: Option<u32> = .Some((job.first.to_u64() + k).to_u32())
     while rest is .Some(n) {
@@ -135,8 +167,9 @@ priv fn check_part(job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std
             let rt = job.project.open_runtime(job.engine)?
             defer bvideo.js.Runtime.close(move rt)
             w.check(mut rt, job, n, mut found)
-        } catch { e => { collect(mut found, [explain(e)]); .None } }
+        } catch { e => { collect(mut found, [explain(e), cut("the project's code cannot be loaded")]); .None } }
     }
+    limit(mut found)
     found
 }
 

@@ -69,7 +69,8 @@ test "a warning about the whole video comes once, as in its first frame, with an
                 ("BV3008 the time in a: first seed 5", .Some(5)), ("BV3008 the time in b: first seed 5", .Some(5)), ("BV3017 random(): first seed 5", .Some(5))
                 ("BV3003 style: no", .Some(9)), ("BV3003 style: no", .Some(9))
             ]
-            assert to_text(found) == to_text(p.check(film(20)?, "{}", 0, 19, 1)?)
+            assert found == p.check(film(20)?, "{}", 0, 19, 1)?
+            assert [f.frames for f in found] == [0, 0, 0, 11, 11]
         }
     }
 }
@@ -120,6 +121,78 @@ test "a picture that is damaged after its start is found by the check" {
             let p = open_project(dir.path())?
             defer Project.close(move p)
             assert short(p.check(film(6)?, "{}", 0, 5, 2)?) == want
+        }
+    }
+}
+
+/// `n` pictures of one colour each, and as many damaged ones, as `good0.png`, `bad0.png` and so on.
+priv fn some_pictures(n: u64) -> Vec<(str, Vec<u8>)> fails { std.NotFound } {
+    let out: Vec<(str, Vec<u8>)> = []
+    for i in 0..n {
+        let whole = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, (90 + i).to_u8()) }) catch { _ => fail std.NotFound {} }
+        let damaged = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, (190 + i).to_u8()) }) catch { _ => fail std.NotFound {} }
+        let at = damaged.len() - 22
+        damaged[at] = damaged[at] ^ 0xff
+        out.push(("bad$i.png", damaged))
+        out.push(("good$i.png", whole))
+    }
+    out.sort_by_key { p => p.0.clone() }
+    out
+}
+
+test "each damaged picture of a frame is named, and each limit of the drawer is found" {
+    let picture: fn(u64, str) -> str = { id, src => element(id, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", src.clone())]) }
+    let clips: fn(u64) -> str = { n => "for (let i = 1; i <= $n; i++) { const id = 9 + i; writer.create(id, 'div', { file: 'src/a.tsx', line: id, column: 1 }); for (const [name, value] of [['position', 'absolute'], ['width', '32000px'], ['height', '30px'], ['overflow', 'hidden']]) writer.setStyle(id, name, value); writer.insert(id, i === 1 ? 0 : id - 1, 0) } writer.create(99, 'div', { file: 'src/a.tsx', line: 99, column: 1 }); for (const [name, value] of [['width', '9px'], ['height', '9px'], ['background-color', 'red']]) writer.setStyle(99, name, value); writer.insert(99, ${9 + n}, 0);" }
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let video = film(6)?
+        video.width = 32768
+        let bad = ["BV5012 <img src=\"bad0.png\"> 0/6", "BV5012 <img src=\"bad1.png\"> 0/6"]
+        let cases: Vec<(str, Vec<str>)> = [
+            (std.text.join([picture(1, "bad0.png"), picture(2, "good0.png"), picture(3, "bad1.png")], ""), bad.to_vec())
+            (clips(16), [])
+            (clips(17), ["BV5011 overflow 0/6"])
+            // A damaged picture does not hide the limit.
+            (std.text.join([picture(1, "bad0.png"), picture(2, "bad1.png"), clips(17)], ""), ["BV5011 overflow 0/6", bad[0].clone(), bad[1].clone()])
+        ]
+        for (build, want) in cases {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), some_pictures(2)?)?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            for workers in [1u64, 4] { assert short(p.check(video, "{}", 0, 5, workers)?) == want }
+        }
+    }
+}
+
+test "the check keeps no pixels of pictures, and decodes each of them once" {
+    provide { std.sys.Host, bvideo.js.Engine } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        // Another picture in each of the first five frames, then the same ones again.
+        let build = element(1, "img", [("position", "absolute"), ("width", "3px"), ("height", "3px")], [("src", "good0.png")])
+        write_bundle(dir.path(), std.bytes.of_str(scripted(build, "writer.setAttribute(1, 'src', 'good' + frame % 5 + '.png')")), some_pictures(5)?)?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let video = film(10)?
+        let job = Job { project: p.content, video, props: "{}", first: 0, last: 9, workers: 1 }
+        let w = new_worker()
+        assert check_with(mut w, job, 0).is_empty()
+        assert w.pictures.len() == 5 && w.drawer.picture_bytes() == 0
+    }
+}
+
+test "a project that cannot be loaded says that no frame was checked" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        write_bundle(dir.path(), std.bytes.of_str("throw new Error('at the start')"), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        for workers in [1u64, 4] {
+            let found = p.check(film(12)?, "{}", 0, 11, workers)?
+            assert [f.diagnostic.code.clone() for f in found] == ["BV3030", "BV3032"]
+            assert found[0].diagnostic.message.contains("at the start") && errors_in(found) == 2
         }
     }
 }
