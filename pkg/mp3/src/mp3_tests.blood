@@ -1,0 +1,274 @@
+/// The files are in `testdata`. Its README says how they were made.
+namespace bvideo.mp3
+
+priv const PI: f64 = 3.141592653589793
+priv const MOST: u64 = 100000000
+
+priv fn read(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("pkg/mp3/testdata/$name.mp3")? }
+
+priv fn read_error(file: [u8], most: u64) -> str needs { Decoder } {
+    match try read_mp3(file, most) {
+        .Ok(_) => "read",
+        .Err(Error.Damaged { why }) => "damaged: $why",
+        .Err(Error.Unsupported { why }) => "unsupported: $why",
+    }
+}
+
+/// How loud the error of one channel is, as a part of the tone that went into the encoder. The first and last 20 ms are
+/// left out, because a tone that starts at once is hard to encode.
+priv fn error_of(d: Decoded, channel: u64, loud: f64, hertz: f64) -> f64 {
+    let (off, all) = (0.0f64, 0.0f64)
+    let rate = d.rate.to_u64()
+    for i in rate / 50..d.samples.len() / d.channels - rate / 50 {
+        let want = loud * (2.0 * PI * hertz * i.to_f64() / rate.to_f64()).sin()
+        let wrong = d.samples[i * d.channels + channel].to_f64() - want
+        off += wrong * wrong
+        all += want * want
+    }
+    (off / all).sqrt()
+}
+
+test "every sample rate gives the sound that went in, from its first to its last sample" {
+    provide { std.sys.Host, Decoder } {
+        for (name, rate, count) in [
+            ("stereo-44100-cbr", 44100u32, 8820u64), ("stereo-48000-vbr", 48000, 9600), ("mono-32000-cbr", 32000, 6400), ("tagged-44100", 44100, 8820),
+            ("mono-22050-vbr", 22050, 4410), ("stereo-24000-cbr", 24000, 4800), ("mono-16000-cbr", 16000, 3200),
+            ("mono-11025-cbr", 11025, 4410), ("mono-8000-cbr", 8000, 3200),
+        ] {
+            let d = read_mp3(read(name)?, MOST)?
+            assert d.rate == rate && d.samples.len() == count * d.channels
+            assert d.channels == if name.starts_with("stereo") { 2 } else { 1 }
+            // With a constant bit rate this encoder makes every sound 5% quieter. ffmpeg's decoder finds the same.
+            let level = if name.ends_with("vbr") { 1.0f64 } else { 0.95 }
+            // One sample too early or late would be at least 5.7% in every file.
+            if d.channels == 1 { assert error_of(d, 0, 0.5 * level, 440.0) < 0.03 } else {
+                assert error_of(d, 0, 0.5 * level, 997.0) < 0.03 && error_of(d, 1, 0.25 * level, 440.0) < 0.03
+            }
+        }
+    }
+}
+
+test "what goes past full level is cut" {
+    provide { std.sys.Host, Decoder } {
+        for name in ["loud-44100", "loud-48000"] {
+            let d = read_mp3(read(name)?, MOST)?
+            let (over, high, low) = (0u64, 0u64, 0u64)
+            for v in d.samples {
+                if v > 1.0 || v < -1.0 { over += 1 }
+                if v == 1.0 { high += 1 }
+                if v == -1.0 { low += 1 }
+            }
+            // A sine of 1.33 is past 1 for 46% of the time, half of it on each side.
+            assert over == 0 && high * 5 > d.samples.len() && low * 5 > d.samples.len()
+        }
+    }
+}
+
+test "a file that says nothing about its start is played as it is" {
+    provide { std.sys.Host, Decoder } {
+        let d = read_mp3(read("plain-44100")?, MOST)?
+        assert d.samples.len() == 9 * 1152 * 2
+    }
+}
+
+test "the decoder gives the same bits on every processor" {
+    provide { std.sys.Host, Decoder } {
+        let bits: Vec<u8> = []
+        for name in ["stereo-44100-cbr", "stereo-48000-vbr", "mono-32000-cbr", "mono-22050-vbr", "stereo-24000-cbr", "mono-16000-cbr", "mono-11025-cbr", "mono-8000-cbr", "plain-44100"] {
+            for v in read_mp3(read(name)?, MOST)?.samples { bits.push_u32_le(v.to_bits()) }
+        }
+        assert std.enc.hex_str(std.crypto.sha256(bits)) == "0e44575a4e1f310df129a35e59abff84075df8dc323c2d1876dab4674e311657"
+    }
+}
+
+test "tags are passed over, even with frames inside" {
+    provide { std.sys.Host, Decoder } {
+        let plain = read("plain-44100")?
+        let want = read_mp3(plain, MOST)?.samples
+        // 835 bytes, 6 * 128 + 67: two frames that must not be heard.
+        let tag: Vec<u8> = [0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 6, 67]
+        tag.push_bytes(plain[0..835])
+        let longer = tag.clone()
+        longer[5] = 0x10
+        longer.push_bytes(Vec.filled<u8>(10, 0x33))
+        for front in [tag, longer] {
+            let file = front.clone()
+            file.push_bytes(front)
+            let sound = file.len()
+            file.push_bytes(plain)
+            assert read_mp3(file, MOST)?.samples == want
+            // The first frame counts even if damage follows it, because it is directly behind the tag.
+            let hurt = file[0..sound + 417].to_vec()
+            hurt.push_bytes([1, 2, 3])
+            hurt.push_bytes(plain[417..plain.len()])
+            assert read_mp3(hurt, MOST)?.samples == want
+        }
+        // A tag that is longer than the file.
+        let cut: Vec<u8> = [0x49, 0x44, 0x33, 4, 0, 0, 0, 127, 0, 0]
+        cut.push_bytes(plain)
+        assert read_error(cut, MOST) == "damaged: it has no MP3 frame"
+    }
+}
+
+test "what is not a frame is passed over" {
+    provide { std.sys.Host, Decoder } {
+        let plain = read("plain-44100")?
+        let want = read_mp3(plain, MOST)?.samples
+        // Between two frames, and before the first one. Four of the bytes look like a header.
+        for at in [0u64, 417, 835] {
+            assert header_at(plain, at).is_some()
+            let file = plain[0..at].to_vec()
+            file.push_bytes([1, 2, 0xFF, 0xFB, 0x90, 0, 7])
+            file.push_bytes(plain[at..plain.len()])
+            assert read_mp3(file, MOST)?.samples == want
+        }
+        // One frame alone is a frame if the file ends behind it, or if a tag follows.
+        let nothing: Vec<u8> = []
+        for behind in [nothing, std.bytes.of_str("TAG"), std.bytes.of_str("APETAGEX"), std.bytes.of_str("LYRICSBEGIN"), std.bytes.of_str("ID3")] {
+            let file = plain[0..417].to_vec()
+            file.push_bytes(behind)
+            assert is_mp3(file)
+            let long = plain.clone()
+            long.push_bytes(behind)
+            assert read_mp3(long, MOST)?.samples == want
+        }
+        assert !is_mp3(plain[0..416])
+    }
+}
+
+test "a frame that cannot be decoded is silent for as long as it lasts" {
+    provide { std.sys.Host, Decoder } {
+        let file = read("plain-44100")?
+        let want = read_mp3(file, MOST)?.samples
+        // The fifth frame.
+        assert header_at(file, 1671).is_some()
+        for i in 1675u64..1707 { file[i] = 0xFF }
+        let found = read_mp3(file, MOST)?.samples
+        assert found.len() == want.len()
+        assert found[0..4 * 2304] == want[0..4 * 2304]
+        for i in 4u64 * 2304..5 * 2304 { assert found[i] == 0.0 }
+    }
+}
+
+test "the note of the encoder is read as its description says" {
+    for name in ["LAME", "Lavf", "Lavc", "Othr"] {
+        for (kind, flags, at) in [("Xing", 0u8, 44u64), ("Info", 1, 48), ("Info", 2, 48), ("Info", 4, 144), ("Info", 8, 48), ("Xing", 15, 156)] {
+            let frame = Vec.filled<u8>(417, 0)
+            put(mut frame, 36, kind)
+            frame[43] = flags
+            frame[47] = 7
+            put(mut frame, at, name)
+            for (i, v) in [(21u64, 0x45u8), (22, 0x17), (23, 0xAB)] { frame[at + i] = v }
+            let .Some(found) = note_in(frame, 32) else { assert false; return }
+            assert found.frames == if (flags & 1) != 0 { .Some(7u64) } else { .None }
+            assert found.added == if name == "Othr" { .None } else { .Some((0x451u64, 0x7ABu64)) }
+        }
+    }
+    let other = Vec.filled<u8>(417, 0)
+    assert note_in(other, 32).is_none()
+    put(mut other, 36, "VBRI")
+    let .Some(found) = note_in(other, 32) else { assert false; return }
+    assert found.frames.is_none() && found.added.is_none()
+}
+
+priv fn put(mut to: Vec<u8>, at: u64, text: str) {
+    let bytes = std.bytes.of_str(text)
+    for i in 0..bytes.len() { to[at + i] = bytes[i] }
+}
+
+test "a file with a cut end keeps the sound that it has" {
+    provide { std.sys.Host, Decoder } {
+        let file = read("stereo-44100-cbr")?
+        let whole = read_mp3(file, MOST)?.samples
+        // One frame less than the note says. Nothing is cut away at the end any more.
+        let cut = read_mp3(file[0..file.len() - 1], MOST)?.samples
+        assert cut.len() == (8 * 1152 - 1105) * 2 && cut[0..cut.len()] == whole[0..cut.len()]
+    }
+}
+
+test "a file is an MP3 file only if it starts like one" {
+    provide { std.sys.Host } {
+        for name in ["stereo-44100-cbr", "plain-44100"] { assert is_mp3(read(name)?) }
+        let late: Vec<u8> = [0]
+        late.push_bytes(read("plain-44100")?)
+        assert !is_mp3(late) && !is_mp3([]) && !is_mp3([0xFF, 0xFB, 0x90, 0, 0, 0]) && !is_mp3(std.bytes.of_str("OggS and more"))
+    }
+}
+
+test "headers are read as the standard says" {
+    let cases: Vec<([u8; 4], Option<Header>)> = [
+        ([0xFFu8, 0xFB, 0x90, 0x00], .Some(Header { size: 417, rate: 44100, channels: 2, count: 1152, side: 32 })),
+        ([0xFF, 0xFA, 0x92, 0xC0], .Some(Header { size: 418, rate: 44100, channels: 1, count: 1152, side: 17 })),
+        ([0xFF, 0xFB, 0xEA, 0x40], .Some(Header { size: 1441, rate: 32000, channels: 2, count: 1152, side: 32 })),
+        ([0xFF, 0xF3, 0x84, 0xC0], .Some(Header { size: 192, rate: 24000, channels: 1, count: 576, side: 9 })),
+        ([0xFF, 0xE3, 0xE8, 0x00], .Some(Header { size: 1440, rate: 8000, channels: 2, count: 576, side: 17 })),
+        // No sync, version 1, layer 2, no fixed size, a size and a rate that do not exist.
+        ([0xFF, 0xDB, 0x90, 0x00], .None), ([0xFF, 0xEB, 0x90, 0x00], .None), ([0xFF, 0xFD, 0x90, 0x00], .None),
+        ([0xFF, 0xFB, 0x00, 0x00], .None), ([0xFF, 0xFB, 0xF0, 0x00], .None), ([0xFF, 0xFB, 0x9C, 0x00], .None),
+    ]
+    for (bytes, want) in cases { assert header_at(bytes, 0) == want }
+}
+
+test "each fault of a file has its own message" {
+    provide { std.sys.Host, Decoder } {
+        let good = read("stereo-44100-cbr")?
+        assert read_error([], MOST) == "damaged: it has no MP3 frame"
+        assert read_error(std.bytes.of_str("This is no sound at all."), MOST) == "damaged: it has no MP3 frame"
+        assert read_error([0x49, 0x44, 0x33, 4, 0, 0, 127, 127, 127, 127], MOST) == "damaged: it has no MP3 frame"
+        // 9 frames of 1152 samples on two sides.
+        assert read_error(good, 9 * 2304) == "read"
+        assert read_error(good, 9 * 2304 - 1) == "unsupported: it is too long: more than 0 MiB of samples"
+        for other in ["stereo-48000-vbr", "tagged-44100", "stereo-24000-cbr"] {
+            let both = good.clone()
+            both.push_bytes(read(other)?)
+            assert read_error(both, MOST) == "unsupported: its sample rate or its number of channels changes in the middle"
+        }
+        // The headers are right, and nothing else is.
+        let plain = read("plain-44100")?
+        let at: u64 = 0
+        while header_at(plain, at) is .Some(h) {
+            for i in at + 4..at + h.size { plain[i] = 0xFF }
+            at += h.size
+        }
+        assert read_error(plain, MOST) == "damaged: none of its frames can be decoded"
+    }
+}
+
+test "the C function refuses what is not one frame, and writes nothing" {
+    provide { std.sys.Host, Decoder } {
+        let file = read("plain-44100")?
+        let state = Vec.filled<u64>(STATE_WORDS, 0)
+        let out = Vec.filled<f32>(FRAME_ROOM, 7.0)
+        for (from, length, words, room) in [
+            (0u64, 416u64, STATE_WORDS, FRAME_ROOM), (0, 418, STATE_WORDS, FRAME_ROOM), (1, 417, STATE_WORDS, FRAME_ROOM), (0, 4, STATE_WORDS, FRAME_ROOM),
+            (0, 0, STATE_WORDS, FRAME_ROOM), (0, 1442, STATE_WORDS, FRAME_ROOM), (0, 417, STATE_WORDS - 1, FRAME_ROOM), (0, 417, STATE_WORDS, FRAME_ROOM - 1),
+        ] {
+            assert Decoder.frame(mut state, words, file[from..from + length], length, mut out, room) == -1
+        }
+        // No sync, and a bit rate and a sample rate that do not exist.
+        for (at, v) in [(0u64, 0u8), (2, 0xF0), (2, 0x9C)] {
+            let bad = file[0..417].to_vec()
+            bad[at] = v
+            assert Decoder.frame(mut state, STATE_WORDS, bad, 417, mut out, FRAME_ROOM) == -1
+        }
+        assert out.all({ v => v == 7.0 }) && state.all({ v => v == 0 })
+        assert Decoder.frame(mut state, STATE_WORDS, file[0..417], 417, mut out, FRAME_ROOM) == 1152
+    }
+}
+
+test "damaged files are refused or read, never a crash" {
+    provide { std.sys.Host, Decoder } {
+        for name in ["stereo-48000-vbr", "mono-22050-vbr", "mono-8000-cbr"] {
+            let good = read(name)?
+            for cut in 0..good.len() / 7 { let _ = read_error(good[0..cut * 7], MOST) }
+            verify.property(seed: 71, trials: 500) { mut t =>
+                let file = good.clone()
+                for _ in 0..1 + t.pick(8) { file[t.pick(file.len())] = t.pick(256).to_u8() }
+                match try read_mp3(file, MOST) {
+                    .Ok(d) => d.samples.len() % d.channels == 0 && d.samples.all({ v => v.is_finite() }),
+                    .Err(_) => true,
+                }
+            }
+        }
+    }
+}

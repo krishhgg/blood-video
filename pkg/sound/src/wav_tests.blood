@@ -88,10 +88,21 @@ test "the longer header, other parts and an unknown length are read" {
     for i in 40u64..44 { piped[i] = 0xFF }
     assert read_wav(piped)?.samples == [0.5f32]
     assert read_wav(wav(1, 1, 48000, 16, []))?.len() == 0
-    let length = read_sound(wav(1, 2, 8000, 16, [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]))?
-    assert length.len() == 3 && length.rate == 8000
-    assert (try read_sound(b"ID3 and a sound")).err() == .Some(Error.Unsupported { why: "it is not a WAV file, and no other kind is supported yet" })
-    assert (try read_sound(b"RIFF")).err() == .Some(Error.Damaged { why: "it does not start like a WAV file" })
+}
+
+test "a WAV file and an MP3 file are told apart" {
+    provide { std.sys.Host, bvideo.mp3.Decoder } {
+        let length = read_sound(wav(1, 2, 8000, 16, [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]))?
+        assert length.len() == 3 && length.rate == 8000
+        let tone = read_sound(std.sys.Fs.read("pkg/mp3/testdata/mono-32000-cbr.mp3")?)?
+        assert tone.len() == 6400 && tone.rate == 32000 && tone.channels == 1
+        let tag: Vec<u8> = [0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]
+        for file in [std.bytes.of_str("OggS"), []] {
+            assert (try read_sound(file)).err() == .Some(Error.Unsupported { why: "it is neither a WAV file nor an MP3 file" })
+        }
+        assert (try read_sound(tag)).err() == .Some(Error.Damaged { why: "it has no MP3 frame" })
+        assert (try read_sound(b"RIFF")).err() == .Some(Error.Damaged { why: "it does not start like a WAV file" })
+    }
 }
 
 test "each fault of a file has its own message" {

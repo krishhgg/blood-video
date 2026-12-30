@@ -1,0 +1,193 @@
+/// Reads MP3 files. minimp3 decodes single frames. Finding them, the tags and the exact start and end are ours, by the
+/// public descriptions of the MPEG audio frame header, ID3v2.4 and the Xing and LAME tags.
+namespace bvideo.mp3
+
+@derive(Eq, Show)
+pub enum Error {
+    /// This is no MP3 file, or it has nothing that can be decoded.
+    Damaged { why: str },
+    /// The file is in order, but cannot be read here.
+    Unsupported { why: str },
+}
+
+/// The function of `c/mp3.c`.
+pub extern service Decoder {
+    priv fn frame(@ptr mut state: [u64], words: u64, @ptr data: [u8], length: u64, @ptr mut out: [f32], room: u64) -> i32 = "bvmp3_frame"
+}
+
+pub struct Decoded {
+    /// Samples a second.
+    pub rate: u32
+    /// 1 or 2.
+    pub channels: u64
+    /// From -1 to 1. One sample of each channel in turn.
+    pub samples: Vec<f32>
+}
+
+/// As in `c/mp3.c`.
+priv const STATE_WORDS: u64 = 1024
+priv const FRAME_ROOM: u64 = 2304
+/// A decoder's output comes this much later than the input of the encoder, beside the delay of the encoder itself.
+priv const DECODER_DELAY: u64 = 529
+
+/// What the four bytes at the start of a frame say.
+@derive(Copy, Eq, Show)
+priv struct Header {
+    /// Bytes of the whole frame.
+    priv size: u64
+    priv rate: u32
+    priv channels: u64
+    /// Samples of each channel.
+    priv count: u64
+    /// Bytes between these four and the first sample data.
+    priv side: u64
+}
+
+/// Nothing if this is not a frame of layer III with a known length.
+priv fn header_at(b: [u8], at: u64) -> Option<Header> {
+    if at + 4 > b.len() || b[at] != 0xFF || b[at + 1] < 0xE0 { return .None }
+    let (version, layer) = ((b[at + 1] >> 3) & 3, (b[at + 1] >> 1) & 3)
+    let (bits, speed) = ((b[at + 2] >> 4).to_u64(), ((b[at + 2] >> 2) & 3).to_u64())
+    if version == 1 || layer != 1 || bits == 0 || bits == 15 || speed == 3 { return .None }
+    let is_first = version == 3
+    let first: [u64] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+    let second: [u64] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+    let rates: [u64] = [44100, 48000, 32000]
+    // MPEG 2 has half of the rates and samples of MPEG 1, and MPEG 2.5 a quarter of the rates.
+    let rate = rates[speed] / match version { 3 => 1, 2 => 2, _ => 4 }
+    let count: u64 = if is_first { 1152 } else { 576 }
+    let size = count / 8 * 1000 * (if is_first { first[bits] } else { second[bits] }) / rate + ((b[at + 2] >> 1) & 1).to_u64()
+    let is_mono = (b[at + 3] >> 6) == 3
+    let side: u64 = if is_first { if is_mono { 17 } else { 32 } } else { if is_mono { 9 } else { 17 } }
+    .Some(Header { size, rate: rate.to_u32(), channels: if is_mono { 1 } else { 2 }, count, side })
+}
+
+/// Whether a frame starts here that fits into the file. Four bytes alone can look like a header by accident. So it has to
+/// be directly behind a frame or the tags of the start, or another one or the end of the sound has to follow.
+priv fn frame_at(b: [u8], at: u64, is_next: bool) -> Option<Header> {
+    let .Some(h) = header_at(b, at) else { return .None }
+    let end = at + h.size
+    if end > b.len() { return .None }
+    if is_next || end == b.len() || is_tag(b, end) || header_at(b, end).is_some() { .Some(h) } else { .None }
+}
+
+/// The tags that programs put behind the sound.
+priv fn is_tag(b: [u8], at: u64) -> bool {
+    let rest = b[at..b.len()]
+    rest.starts_with(b"TAG") || rest.starts_with(b"APETAGEX") || rest.starts_with(b"LYRICSBEGIN") || rest.starts_with(b"ID3")
+}
+
+/// The end of the ID3v2 tags at the start of the file.
+priv fn behind_tags(b: [u8]) -> u64 {
+    let at: u64 = 0
+    while b.len() - at >= 10 && b[at..at + 3] == b"ID3" {
+        let size: u64 = 0
+        for i in 6u64..10 { size = size * 128 + (b[at + i] & 0x7F).to_u64() }
+        // Bit 4 says that the ten bytes of the start come again at the end.
+        size += if (b[at + 5] & 0x10) != 0 { 20 } else { 10 }
+        if size > b.len() - at { return b.len() }
+        at += size
+    }
+    at
+}
+
+/// The first frame of a file can hold a note about the file instead of sound.
+@derive(Copy)
+priv struct Note {
+    /// The frames that follow it, if it says so.
+    priv frames: Option<u64>
+    /// Samples that the encoder put before and after the sound, if it says so.
+    priv added: Option<(u64, u64)>
+}
+
+priv fn u32_at(b: [u8], at: u64) -> u64 { b[at].to_u64() * 16777216 + b[at + 1].to_u64() * 65536 + b[at + 2].to_u64() * 256 + b[at + 3].to_u64() }
+
+priv fn note_in(frame: [u8], side: u64) -> Option<Note> {
+    // Another kind of note, from the encoder of Fraunhofer. What it says is not needed.
+    if frame.len() >= 40 && frame[36..40] == b"VBRI" { return .Some(Note { frames: .None, added: .None }) }
+    let at = 4 + side
+    if frame.len() < at + 8 || (frame[at..at + 4] != b"Xing" && frame[at..at + 4] != b"Info") { return .None }
+    let flags = frame[at + 7]
+    at += 8
+    let note = Note { frames: .None, added: .None }
+    if (flags & 1) != 0 && frame.len() >= at + 4 { note.frames = .Some(u32_at(frame, at)) }
+    // Four bits announce the number of frames, the size, a table with 100 entries and a quality.
+    for (bit, size) in [(1u8, 4u64), (2, 4), (4, 100), (8, 4)] { if (flags & bit) != 0 { at += size } }
+    if frame.len() < at + 24 { return .Some(note) }
+    let name = frame[at..at + 4]
+    if name == b"LAME" || name == b"Lavf" || name == b"Lavc" {
+        let (a, b, c) = (frame[at + 21].to_u64(), frame[at + 22].to_u64(), frame[at + 23].to_u64())
+        note.added = .Some((a * 16 + b / 16, b % 16 * 256 + c))
+    }
+    .Some(note)
+}
+
+/// Whether the file starts like an MP3 file: with a tag, or with a frame that another one follows.
+pub fn is_mp3(file: [u8]) -> bool { file.starts_with(b"ID3") || frame_at(file, 0, false).is_some() }
+
+/// Decodes a whole file, unless it has more than `most` samples, all channels together. The first and the last sample
+/// are those that went into the encoder, if the file says what the encoder added. What the decoder gives past -1 and 1 is
+/// cut, as recorded in Remotion 4.0.550 and in Chromium 161.
+pub fn read_mp3(file: [u8], most: u64) -> Decoded needs { Decoder } fails { Error } {
+    // First only the headers, so that a file that is too long is refused before anything is decoded.
+    let frames: Vec<(u64, u64)> = []
+    let kind: Option<Header> = .None
+    let note: Option<Note> = .None
+    let at = behind_tags(file)
+    // The end of the last frame, or of the tags.
+    let end = at
+    while at < file.len() {
+        let .Some(h) = frame_at(file, at, at == end) else {
+            // What is not a frame is passed over, as players do.
+            at += 1
+            continue
+        }
+        let from = at
+        at += h.size
+        end = at
+        if kind is .Some(k) {
+            if h.rate != k.rate || h.channels != k.channels { fail unsupported("its sample rate or its number of channels changes in the middle") }
+        } else {
+            kind = .Some(h)
+            note = note_in(file[from..at], h.side)
+            if note.is_some() { continue }
+        }
+        frames.push((from, at))
+        if frames.len() * h.count * h.channels > most { fail unsupported("it is too long: more than ${most / 1048576 * 4} MiB of samples") }
+    }
+    let .Some(k) = kind else { fail damaged("it has no MP3 frame") }
+
+    let samples = Vec.with_capacity<f32>(frames.len() * k.count * k.channels)
+    let state = Vec.filled<u64>(STATE_WORDS, 0)
+    let out = Vec.filled<f32>(FRAME_ROOM, 0.0)
+    let heard: u64 = 0
+    for (from, to) in frames {
+        let count = Decoder.frame(mut state, STATE_WORDS, file[from..to], to - from, mut out, FRAME_ROOM)
+        // A frame that needs bytes of one before it that is missing has no sound. It still takes its time.
+        let is_silent = count != k.count.to_i32()
+        if !is_silent { heard += 1 }
+        for i in 0..k.count * k.channels {
+            let v = if is_silent { 0.0 } else { out[i] }
+            if !v.is_finite() { fail damaged("a sample of it is not a number") }
+            samples.push(std.num.clamp(v, -1.0, 1.0))
+        }
+    }
+    if heard == 0 { fail damaged("none of its frames can be decoded") }
+    let (start, end) = sound_in(samples.len() / k.channels, frames.len(), note)
+    Decoded { rate: k.rate, channels: k.channels, samples: samples[start * k.channels..end * k.channels].to_vec() }
+}
+
+/// Where the sound begins and ends in the `count` decoded samples.
+priv fn sound_in(count: u64, frames: u64, note: Option<Note>) -> (u64, u64) {
+    let .Some(n) = note else { return (0, count) }
+    let .Some((before, after)) = n.added else { return (0, count) }
+    // If frames are missing at the end, what the encoder put there is missing, too.
+    let is_whole = if n.frames is .Some(f) { frames >= f } else { true }
+    let start = std.num.min(before + DECODER_DELAY, count)
+    let end = if is_whole { count - std.num.min(after.saturating_sub(DECODER_DELAY), count) } else { count }
+    (start, std.num.max(start, end))
+}
+
+priv fn damaged(why: str) -> Error { Error.Damaged { why: why.clone() } }
+
+priv fn unsupported(why: str) -> Error { Error.Unsupported { why: why.clone() } }

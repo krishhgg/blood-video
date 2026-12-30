@@ -26,7 +26,7 @@ priv const INSIDE: str = "data:"
 pub fn Mixer.lacks(m: Mixer, asset: str) -> bool { asset != INSIDE && !m.files.contains(asset) }
 
 /// Decodes a file and keeps it, under the name that the records use.
-pub fn Mixer.add_file(mut m: Mixer, asset: str, file: [u8]) -> () fails { Error } {
+pub fn Mixer.add_file(mut m: Mixer, asset: str, file: [u8]) -> () needs { bvideo.mp3.Decoder } fails { Error } {
     if m.files.contains(asset) { fail invalid("the file is there already") }
     let sound = read_sound(file)?
     let bytes = sound.samples.len() * 4
