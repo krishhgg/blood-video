@@ -241,7 +241,7 @@ function hostOf(text: string, isOpaque: boolean): string | null {
   if (domain.includes("\ufffd")) return null; // UTS 46 forbids it.
   if (/[^\0-\x7f]|(^|\.)xn--/.test(domain)) {
     const written = domain.split(".").map(labelOf);
-    if (written.includes(null)) refuse("browserGlobal", `URL with the host ${JSON.stringify(text)}`, "a name with these letters is not supported", "Use a name with letters from a to z, or with Cyrillic, Japanese, Chinese or Korean letters or those of Western Europe.");
+    if (written.includes(null) || /[ *]/.test(domain)) refuse("browserGlobal", `URL with the host ${JSON.stringify(text)}`, "a name with these letters is not supported", "Use a name with letters from a to z, or with Cyrillic, Japanese, Chinese or Korean letters or those of Western Europe.");
     domain = written.join(".");
   }
   if (domain === "" || NO_DOMAIN_CHARACTER.test(domain)) return null;

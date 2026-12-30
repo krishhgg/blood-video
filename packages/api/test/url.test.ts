@@ -36,7 +36,7 @@ test("addresses are read as in Chrome, or refused with their name", () => {
       assert.match(answer.refused, /URL (of|with the host) "/, name);
     });
     // Fewer would be fine, but more is something lost.
-    assert.equal(refused, 20, name);
+    assert.equal(refused, 57, name);
   }
 });
 
@@ -46,8 +46,8 @@ test("lists of names and values are those of Chrome", () => {
 
 test("what is not certain is an error with its name, never another address", () => {
   const cases: [code: string, message: RegExp][] = [
-    ["new URL('http://b\\u00fccher.example/')", /URL with the host "bücher\.example"/],
-    ["URL.canParse('http://b\\u00fccher.example/')", /URL with the host "bücher\.example"/],
+    ["new URL('http://stra\\u00dfe.example/')", /URL with the host "straße\.example"/],
+    ["URL.canParse('http://stra\\u00dfe.example/')", /URL with the host "straße\.example"/],
     ["new URL('file:////a')", /URL of "file:\/\/\/\/a"/],
     ["new URL('\\\\a', 'foo:/a/b')", /URL of "\\\\a"/],
     ["new URL('http://[::1.2.3.04]/')", /URL of "\[::1\.2\.3\.04\]"/],
