@@ -24,10 +24,19 @@ pub struct ElementSize {
     pub content: SizeRect = SizeRect {}
     /// Its `borderBoxSize`: width and height.
     pub border_box: [f64; 2] = [0.0; 2]
+    /// `scrollWidth` and `scrollHeight`: how large the contents are, but at least as large as `client`. Each is None if we
+    /// cannot tell it. 0 for an inline element.
+    pub scroll: (Option<i64>, Option<i64>) = no_scroll()
 }
 
+priv fn no_scroll() -> (Option<i64>, Option<i64>) { (.Some(0), .Some(0)) }
+
 /// The sizes of the elements of one layout.
-pub struct Sizes { priv known: Map<u32, Known> }
+pub struct Sizes {
+    priv known: Map<u32, Known>
+    /// `scrollWidth` and `scrollHeight` of the page, `document.documentElement`: at least the frame. Each is None if we cannot tell it.
+    pub page: (Option<i64>, Option<i64>)
+}
 
 /// `visible` is None if we cannot tell it.
 priv enum Known { Size { size: ElementSize, visible: Option<Visible> }, Not(str) }
@@ -95,6 +104,7 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
     }
     let next: Vec<Visit> = [Visit { at: 0, x: 0, y: 0, map: .None, origin: SizeOrigin { id: .None, x: 0, y: 0 }, view: View { map: .None, cut: EVERYWHERE, around: EVERYWHERE } }]
     let sites = sites_of(laid.boxes, laid.placed)
+    let scrolls = scrolls_of(laid)
     while (try next.pop()).ok() is .Some(v) {
         let b = laid.boxes[v.at]
         let p = laid.placed[v.at]
@@ -110,7 +120,7 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
         let origin = v.origin
         if !b.is_anonymous && v.at != 0 {
             let id = t.nodes[b.place].id
-            let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
+            let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin, scrolls[v.at]), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
             if holds_absolutes(b.style) { origin = SizeOrigin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks } }
         }
         if b.style.clips {
@@ -134,7 +144,7 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
             })
         }
     }
-    Sizes { known: move known }
+    Sizes { known: move known, page: scrolls[0] }
 }
 
 /// The box around these edges on the page, cut by the boxes around each clip there. So a turned clip leaves more than it
@@ -187,7 +197,7 @@ priv fn rect_of(e: Extent, is_turned: bool) -> SizeRect {
     SizeRect { x: left, y: top, width: single(single(e.right) - left), height: single(single(e.bottom) - top) }
 }
 
-priv fn size_of_box(x: i64, y: i64, p: Placed, map: Option<[f64; 6]>, origin: SizeOrigin) -> ElementSize {
+priv fn size_of_box(x: i64, y: i64, p: Placed, map: Option<[f64; 6]>, origin: SizeOrigin, scroll: (Option<i64>, Option<i64>)) -> ElementSize {
     let (wide, high) = (p.width - p.border.across(), p.height - p.border.down())
     ElementSize {
         rect: rect_of(seen_at(map, x, y, x + p.width, y + p.height), map.is_some())
@@ -197,6 +207,7 @@ priv fn size_of_box(x: i64, y: i64, p: Placed, map: Option<[f64; 6]>, origin: Si
         client: WholeRect { x: snap(p.border.left), y: snap(p.border.top), width: snap(wide), height: snap(high) }
         content: SizeRect { x: px_of(p.padding.left), y: px_of(p.padding.top), width: px_of(wide - p.padding.across()), height: px_of(high - p.padding.down()) }
         border_box: [px_of(p.width), px_of(p.height)]
+        scroll
     }
 }
 

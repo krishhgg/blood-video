@@ -39,6 +39,8 @@ pub struct Lines {
     pub pieces: Vec<Piece> = []
     pub fragments: Vec<Fragment> = []
     priv images: Vec<InlineImage> = []
+    /// The line boxes: left, top, width and height.
+    priv rows: Vec<(i64, i64, i64, i64)> = []
     /// Places in `pieces`, sorted by node, and in `fragments`, sorted by look. So what belongs to one of them is found
     /// without going through all.
     priv by_node: Vec<u64> = []
@@ -399,6 +401,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         }
         if baseline.is_none() { baseline = .Some(base) }
         last = .Some(base)
+        if write { out.rows.push((x, inside.y + y, row.width, row.up + row.down)) }
         y += row.up + row.down
         if write { check_reach(boxes, at, inside.y.abs() + y, mut l) }
     }
@@ -415,6 +418,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         line.nth += 1
         spend(mut l, drop_empty(p, first, mut line, mut out))?
         out.sort_places()
+        for (x, _, width, _) in out.rows { fill_to(mut l, at, x + width, inside.y + y) }
         l.lines[at] = move out
     }
     Filled { height: y, baseline, last, is_through: p.text.is_empty() }
