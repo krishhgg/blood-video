@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     src: "src"
     caps: []
-    test_caps: [.Fs, .Stdio, .Scheduler]
+    test_caps: [.Clock, .Fs, .Stdio, .Scheduler]
     ffi: .Some { value: Ffi {
         symbols: ["bvjs_*"]
         common: Link {

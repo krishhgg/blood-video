@@ -853,6 +853,10 @@ static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueCo
     BvQuestion question = {.about = about, .fonts = (const uint8_t *)"[]", .fonts_len = 2};
     const char *fonts = NULL, *asked = NULL;
     uint64_t number = 0, samples = 0;
+    /* QuickJS looks at the clock only after many steps, and a loop that asks takes few of them for each question. */
+    if (on_interrupt(ctx, h)) {
+        return JS_ThrowInternalError(ctx, "interrupted");
+    }
     switch (about) {
     case BVJS_ABOUT_SOUND_SAMPLES:
         if (!whole_number(ctx, argv[2], (1ull << 53) - 1, name, "the first sample", &question.start)

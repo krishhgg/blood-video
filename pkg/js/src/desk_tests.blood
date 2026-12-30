@@ -12,6 +12,7 @@ priv const ASKS: str = r#"
         compositions: () => [typeof sizes],
         evaluate({ composition, frame }) {
             if (composition === "Fonts") return done(sizes(null, frame, "no list"));
+            if (composition === "Endless") for (;;) try { sizes(null, frame, "[]"); } catch {}
             const ask = () => [sizes(new Uint8Array([frame, 7]), frame, FONTS), sizes(null, frame, "[]")];
             if (composition === "Catches") { try { return done(ask()); } catch (error) { return done(error.message); } }
             if (composition === "Handles") return Promise.resolve().then(ask).catch((error) => error.message).then(done);
@@ -384,6 +385,31 @@ test "a renderer that never answers meets the time limit of the call" {
         let ended = match desk.next() { .CallEnded => true, _ => false }
         let left = match desk.next() { .Left => true, _ => false }
         assert ended && left
+    }
+}
+
+test "a script that asks without end meets the time limit, although each answer comes in time" {
+    provide { std.sys.Host, Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "Endless", first: 0, step: 1, count: 1, run_limit_ms: 100.0 })?
+        let asked = 0u32
+        while true {
+            match desk.next() {
+                .Asked(_) => {
+                    asked += 1
+                    let start = std.sys.Clock.now()
+                    while std.sys.Clock.now() - start < 10_000_000 {}
+                    desk.answer([1.0])
+                },
+                .CallEnded => (),
+                .Left => break,
+            }
+        }
+        let out = std.sys.Thread.join(move script)
+        assert out.len() == 1 && out[0].contains("RunLimit")
+        // Each takes 10 ms or more, so the eleventh ends after the limit. The first one can start a little later than the call.
+        assert asked > 0 && asked <= 11
     }
 }
 
