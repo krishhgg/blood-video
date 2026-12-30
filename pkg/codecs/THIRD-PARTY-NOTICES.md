@@ -4,6 +4,8 @@ Paths are from the top of the repository. `pkg/codecs/build.sh` downloads the of
 
 `pkg/codecs` links libvpx into every Linux program that encodes VP9. libopus is built and not linked yet.
 
+`pkg/codecs` also uses `timeline`, one of Blood's standard packages. Its notice is in [pkg/THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+
 **If you pass on a program with these libraries in it, pass on all the texts for them too.**
 
 ## libvpx
