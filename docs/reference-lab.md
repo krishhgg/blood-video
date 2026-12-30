@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 73 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 79 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |

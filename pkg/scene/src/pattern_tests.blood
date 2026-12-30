@@ -1,0 +1,66 @@
+namespace bvideo.scene
+
+/// A pattern with the id `p`, in front of a square that is filled with it.
+priv fn with_pattern(attributes: str, inside: str, fill: str = "url(#p)") -> str {
+    "<defs><pattern id=\"p\" $attributes>$inside</pattern></defs><rect width=\"9\" height=\"9\" fill=\"$fill\"></rect>"
+}
+
+priv const PLAIN: str = "patternUnits=\"userSpaceOnUse\" width=\"4\" height=\"4\""
+
+test "a reference to nothing leaves a shape empty, or in the colour behind it" {
+    let square: fn(str) -> str = { fill => "<rect width=\"9\" height=\"9\" fill=\"$fill\"></rect>" }
+    for (fill, wanted) in [("url(#no) #000", "rect(0 0 9 9 a1)"), ("url(#no) rgba(0, 0, 0, 0.5)", "rect(0 0 9 9 a0.5)"), ("url('#no') currentColor", "rect(0 0 9 9 a1)")] {
+        assert shapes(square(fill))? == wanted
+    }
+    for fill in ["url(#no)", "url( #no )", "url(#no) none"] {
+        let (words, reports) = drawn(square(fill))?
+        assert reports == ["BV3021 fill: url(#no)"] && words == ""
+    }
+    // The id counts as it is written, and the first element that has it.
+    assert drawn(with_pattern(PLAIN, "", "url(#P)"))?.1 == ["BV3021 fill: url(#P)"]
+    // A pattern without a size, without elements, or with `display: none` is like none at all, so the colour behind it counts.
+    let units = "patternUnits=\"userSpaceOnUse\""
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    for (attributes, inside) in [(units.clone(), inner.clone()), ("$units width=\"0\" height=\"4\"", inner.clone()), ("$units width=\"4\"", inner.clone()), (PLAIN, " "), ("$PLAIN style=\"display: none\"", inner.clone())] {
+        assert shapes(with_pattern(attributes, inside, "url(#p) #000"))? == "rect(0 0 9 9 a1)"
+        assert drawn(with_pattern(attributes, inside))?.1 == ["BV3021 fill: url(#p)"]
+    }
+    assert drawn("<rect id=\"p\"></rect>${with_pattern(PLAIN, "")}")?.1 == ["BV3021 fill: url(#p)"]
+}
+
+test "what a pattern cannot have yet is reported" {
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    for (attributes, inside, wanted) in [
+        ("width=\"4\" height=\"4\"", inner.clone(), "BV3021 <pattern> without patternUnits"), ("$PLAIN x=\"10%\"", inner.clone(), "BV3021 x=\"10%\""), ("$PLAIN viewBox=\"0 0 1 1\"", inner.clone(), "BV3021 viewBox=\"0 0 1 1\"")
+        ("$PLAIN patternTransform=\"rotate(9)\"", inner.clone(), "BV3021 patternTransform=\"rotate(9)\""), ("$PLAIN href=\"#q\"", inner.clone(), "BV3021 href=\"#q\""), ("$PLAIN patternContentUnits=\"objectBoundingBox\"", inner.clone(), "BV3021 patternContentUnits=\"objectBoundingBox\"")
+        ("patternUnits=\"userSpaceOnUse\" width=\"-4\" height=\"4\"", inner.clone(), "BV3021 <pattern> of -4.0 by 4.0"), (PLAIN, "<text>a</text>", "BV3020 <text> in an <svg>")
+        // In itself, or in another one.
+        (PLAIN, "<rect width=\"2\" height=\"2\" fill=\"url(#p)\"></rect>", "BV5010 url(#p)")
+    ] {
+        let (_, reports) = drawn(with_pattern(attributes, inside))?
+        if !reports.contains(wanted) { assert std.text.join(reports, "; ") == wanted }
+    }
+    assert drawn("<linearGradient id=\"g\"></linearGradient><rect width=\"9\" height=\"9\" fill=\"url(#g)\"></rect>")?.1.contains("BV5010 url(#g)")
+    assert drawn("${with_pattern(PLAIN, inner)}<rect width=\"9\" height=\"9\" fill=\"none\" stroke=\"url(#p)\"></rect>")?.1.contains("BV5010 stroke: url(#p)")
+}
+
+test "a pattern takes its style from the elements around it" {
+    let t = Tree.new()
+    t.apply(operations("<svg><g fill=\"none\"><pattern id=\"p\" $PLAIN stroke=\"#000\"><path d=\"M0 1h4\"></path></pattern></g><rect width=\"9\" height=\"9\" stroke=\"red\" fill=\"url(#p)\"></rect></svg>"))?
+    let found = Findings { list: [] }
+    let links = Links {}
+    let d = drawing_of(t, t.children(ROOT)[0], Style {}, mut links, mut found)
+    assert std.text.join(["${r.code} ${r.feature}" for r in found.list], "; ") == ""
+    assert d.tiles.len() == 1 && d.tiles[0].width == 4.0 && d.tiles[0].marks.len() == 1
+    let .Shape { fill, stroke, .. } = d.tiles[0].marks[0] else { assert false }
+    assert fill == CLEAR && stroke == BLACK
+}
+
+test "an animation that could change a pattern is reported" {
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    let wanted = "BV3020 <set> in an <svg>"
+    for (attributes, inside) in [(PLAIN, "$inner<set></set>"), (PLAIN, "<rect width=\"2\" height=\"2\"><set></set></rect>"), ("patternUnits=\"userSpaceOnUse\" height=\"4\"", "$inner<set></set>"), ("$PLAIN style=\"display: none\"", "$inner<set></set>")] {
+        let (_, reports) = drawn(with_pattern(attributes, inside, "url(#p) #000"))?
+        if !reports.contains(wanted) { assert std.text.join(reports, "; ") == wanted }
+    }
+}

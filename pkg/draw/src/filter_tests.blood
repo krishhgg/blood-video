@@ -70,8 +70,8 @@ test "groups with a mask are within 2 steps of Chromium" {
             if d.largest <= 2 { near += 1 } else if !NOT_EXACT.any({ n => name.contains(n) }) || d.largest > 40 || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
         }
         assert wrong == ""
-        assert (cases, near, pixels) == (106u64, 82u64, 51523u64)
+        assert (cases, near, pixels) == (106u64, 85u64, 51514u64)
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "e02d0cb1904a8efa0403eb0dedd11736d49a05e6bd442da8ac49d23bd9a1dce1"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "9754b7cf9d6bc4faa2097c7ba4e00f1c42ccca9acf742eec76b59122a3b63a5a"
     }
 }

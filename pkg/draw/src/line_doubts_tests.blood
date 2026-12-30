@@ -1,0 +1,46 @@
+namespace bvideo.draw
+
+priv const HALF: bvideo.contract.Transform = bvideo.contract.Transform { a: 0.5, b: 0.0, c: 0.0, d: 0.5, e: 0.0, f: 0.0 }
+priv const AS_IS: bvideo.contract.Transform = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+
+test "a dash that ends along a curve is found" {
+    // A quarter of a circle, 15.708 long, and a line of 10.
+    let curve = "M10,0 W10,10,0,10,0.70710677"
+    let cases: Vec<(str, Vec<f32>, f32, bvideo.contract.Cap, bool)> = [
+        // From the start, up to a place along the curve or beyond its end.
+        (curve.clone(), [9.0, 40.0], 0.0, .Butt, true), (curve.clone(), [15.70, 40.0], 0.0, .Butt, false), (curve.clone(), [15.6, 40.0], 0.0, .Butt, true), (curve.clone(), [16.0, 40.0], 0.0, .Round, false)
+        // Beginning along it, also if it goes to the end. All of it in the gap, as at the start of a line that draws itself.
+        (curve.clone(), [30.0, 40.0], 60.0, .Butt, true), (curve.clone(), [30.0, 40.0], 30.0, .Butt, false), (curve.clone(), [15.7, 15.7], 15.7, .Round, false), (curve.clone(), [15.7, 15.7], 15.0, .Round, true)
+        // Ends of two dashes that meet just at the start, and one that is over there.
+        (curve.clone(), [5.0, 20.0], 5.0, .Butt, false), (curve.clone(), [5.0, 5.0], 5.0, .Butt, true)
+        // Dots.
+        (curve.clone(), [0.0, 6.0], 0.0, .Butt, false), (curve.clone(), [0.0, 6.0], 0.0, .Round, true), (curve.clone(), [0.0, 60.0], 0.0, .Square, false), (curve.clone(), [0.0, 60.0], 55.0, .Square, true)
+        // Straight lines, and a contour by itself beside another one.
+        ("M0,0 L10,0 L10,20 Z", [3.0, 2.0], 1.0, .Round, false), ("M0,0 L90,0 M10,0 W10,10,0,10,0.70710677", [20.0, 7.0], 0.0, .Butt, false), ("M0,0 L9,0 M10,0 W10,10,0,10,0.70710677", [10.0, 7.0], 0.0, .Butt, true)
+        // Straight and round sides in one contour count as a whole, and a curve without a length is none.
+        ("M0,0 L10,0 W20,0,20,10,0.70710677", [5.0, 90.0], 0.0, .Butt, true), ("M0,0 Q0,0,0,0 L9,0", [5.0, 90.0], 0.0, .Butt, false)
+        // Very many dashes, and none at all.
+        (curve.clone(), [0.0000001, 0.0000001], 0.0, .Butt, true), (curve.clone(), [], 0.0, .Butt, false)
+    ]
+    for (path, dashes, offset, cap, wanted) in cases {
+        assert "$path $dashes $offset $cap ${has_dash_end_on_curve(segments_of(path.split(" ")), dashes, offset, cap, AS_IS)}" == "$path $dashes $offset $cap $wanted"
+    }
+    // What is left out at the end is a length on the surface.
+    assert !has_dash_end_on_curve(segments_of(curve.split(" ")), [15.62, 40.0], 0.0, .Butt, HALF) && has_dash_end_on_curve(segments_of(curve.split(" ")), [15.62, 40.0], 0.0, .Butt, AS_IS)
+}
+
+test "a thin line that is refused is found before" {
+    provide { std.tasks.PoolTasks } {
+        let wide = bvideo.contract.Transform { a: 2.0, b: 0.0, c: 0.0, d: 0.5, e: 0.0, f: 0.0 }
+        for (width, transform, wanted) in [(0.4f32, wide, true), (1.0, wide, false), (0.4, AS_IS, false), (0.4, HALF, false)] {
+            let commands: Vec<bvideo.contract.Command> = [
+                .PushTransform { matrix: transform, pure_scale: false }
+                .StrokePath { path: segments_of(["M2,2", "L9,9"]), width, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 } } }
+                .PopTransform
+            ]
+            let list = bvideo.contract.DisplayList { width: 30, height: 30, resources: [], commands }
+            let is_refused = problem(list) == .Some(Error.Unsupported { command: 1, why: "thin lines under a transform that stretches are not drawn yet" })
+            assert is_thin_and_stretched(width, transform) == wanted && is_refused == wanted
+        }
+    }
+}

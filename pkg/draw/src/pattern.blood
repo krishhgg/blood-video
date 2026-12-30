@@ -11,7 +11,7 @@ priv fn prepare_pattern(mut d: Drawer, list: bvideo.contract.DisplayList, mut pl
     let m = outer.matrix
     let end = end_of_pattern(list, command)
     if flattens(m) { return (end, .None) }
-    let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, m, outer.width, outer.height)
+    let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, m, outer.width, outer.height, .None)
     if shape.top >= shape.bottom { return (end, .None) }
     // The length of a side of the tile on the surface, in whole pixels. The numbers of a list are `f32`, so 50 px at a scale of 1.1 are a
     // little more than 55 px in `f64`. Rounded to `f32` they are 55, as in Chromium.

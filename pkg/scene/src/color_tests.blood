@@ -70,6 +70,13 @@ priv fn tokens(text: str) -> Vec<Token> {
     (move read).ok().map({ move v => v.tokens }).unwrap_or([.Word { name: "", source: "" }])
 }
 
+test "a reference is one token, with its name as written" {
+    for (text, name) in [("url(#aB-c_1)", "aB-c_1"), ("URL( '#a b' )", "a b"), ("url(\"#:r1:\")", ":r1:"), ("url(#«r1»)", "«r1»")] { assert tokens(text) == [.Link(name.clone())] }
+    assert tokens("url(#a) red") == [.Link("a"), .Word { name: "red", source: "red" }]
+    // Not the id of an element, not closed, or with an escape.
+    for text in ["url(#)", "url(#a", "url('#a)", "url(#a\"b)", "url(#a\\62)", "url(#a b)"] { assert !tokens(text).any({ x => x is .Link(_) }) }
+}
+
 test "text is cut into tokens" {
     assert tokens("1 +.5e1 -2E-1 1.0 1.") == [.Word { name: "", source: "" }]
     assert tokens("1 +.5e1 -2E-1 1.0") == [

@@ -151,7 +151,7 @@ They are elements with the CSS property `backdrop-filter`. What lies behind such
 
 ## Paths
 
-`pkg/draw` does not draw FillPath and StrokePath yet. It refuses a list that has one.
+`pkg/draw` draws FillPath and StrokePath. It refuses lines of at most 1 px on the surface if a transform stretches them. [drawing.md](../drawing.md#thin-lines) says how it measures the width and the stretch.
 
 **The path** has 2 to 65,536 segments. A `Move` begins a subpath. The first segment is a `Move`, and so is each one after a `Close`. No `Move` stands before another `Move` or at the end. The writer leaves such a move out, because nothing is drawn for it, and so equal shapes get equal bytes.
 
@@ -178,7 +178,7 @@ They are elements with the CSS property `backdrop-filter`. What lies behind such
 - Every dash has a cap at both ends, and a join at each corner that it goes over.
 - A dash with a length of 0 in `dashes` is only its two caps: a circle if they are round, a square if they are square, and nothing if they are butt.
 
-Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`, which come with the pull request that draws dashes (#143).
+Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`. [drawing.md](../drawing.md#dashes) has the other rules of the drawing.
 
 - **An offset that is just the end of a dash.** The line begins with the gap after it. In the specification it begins with a dash of length 0, which would be a dot with round caps. Cells "ends, an offset of a gap" and "dots, at the offset".
 - **The square of a dash of length 0** lies along the axes of the path's own space, like that of a subpath without a length. In the specification it is turned with the path. Cells "dots, slanted".
@@ -187,7 +187,7 @@ Chromium differs from that text in four points, and this contract follows Chromi
 
 **`smooth`** is true for edges as all other shapes have them. It is false for `shape-rendering: crispEdges`. How such edges are drawn is not decided yet, so a writer reports them, and a backend refuses `smooth: false`. The field is there already because the fields of a command cannot change later.
 
-A backend can have a limit for how far points reach on the surface, and must report a path beyond it.
+A backend can have a limit for how far points reach on the surface, and must report a path beyond it. That of `pkg/draw` is in [drawing.md](../drawing.md#limits).
 
 ## Pure scales
 
@@ -221,7 +221,7 @@ The two shapes are intersected in their own space, before any transform and any 
 
 **All other clips multiply their coverage,** each rounded by itself: `(a * b + 127) / 255`, rounded down.
 
-**A drawing uses the clips** that are open around it if its box shares an area with them. That is the box before anything is rounded, in the space of the drawing. The clips and the frame count there as boxes too: a clip seen through a transform is the smallest upright box around it. That box is taken again at each PushTransform, from the box before, and not once from the product of all transforms. After a turn by 45 degrees and one back it is larger than the clip. These details matter:
+**A drawing uses the clips** that are open around it if its box shares an area with them. The box of the drawing is not rounded, and is taken in its own space. The clips and the frame count there as boxes too, together as the box that they share. At each PushTransform this box is taken again from the one before, and not once from the product of all transforms: it becomes the smallest upright box around it in the new space, **and then its sides go outwards to whole numbers of that space**. So a drawing up to 1 unit beside a clip can still use it. A side that is less than 0.0001 beyond a whole number stays there, because the numbers of the list are only `f32`. Without a PushTransform nothing is rounded. After a turn by 45 degrees and one back the box is larger than the clip. These details matter:
 
 - Here a group is a layer with an opacity below 1 or a [pure scale](#pure-scales).
 - A FillRect, FillRoundedRect or FillRing with an alpha byte of 0 only uses the clips around the innermost group that it is in, and none without a group. Text, shadows, gradients, images and paths always count.

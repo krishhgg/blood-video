@@ -39,15 +39,15 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .PushFilter { functions } | .PushBackdrop { functions, .. } => functions.len() * 2, _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPath { path, .. } | .StrokePath { path, .. } => path.len(), .PushFilter { functions } | .PushBackdrop { functions, .. } => functions.len() * 2, _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
-        // A ring takes 114, a glyph 12 and a stop 20.
-        bytes += 120 + many * 20
+        // A ring takes 114, a glyph 12, a stop 20 and a piece of a path at most 25.
+        bytes += 120 + many * 25
     }
     commands.len() <= bvideo.contract.MAX_RECORDS && bytes <= bvideo.contract.MAX_MESSAGE
 }
 
-priv struct Painter {
+struct Painter {
     boxes: Vec<LayoutBox>
     placed: Vec<Placed>
     lines: Vec<Lines>
@@ -229,6 +229,7 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
 fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
+        .Drawing { .. } => p.drawing(at),
         .Lines => p.text(faces, at),
         _ => {},
     }
