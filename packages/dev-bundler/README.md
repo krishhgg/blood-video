@@ -115,6 +115,15 @@ Settings files of PostCSS are not reported: Remotion's own bundler does not read
 
 The public folder is always `public/`. If the config sets another one with `setPublicDir`, that is BV1016 too: Remotion's documentation does not say what a relative path there starts at. If it cannot be told which folder the config sets, because the path is computed or `Config` is passed on, that is a warning. To use the folder, make `public/` a link to it. With `--ignore-bundler-settings` the message stays as a warning. Nothing is said about a folder that is set by an installed package, by code in a text for `eval`, through `Config` from `createRequire`, on the result of another call of `Config`, or by a call that can never run. In a config that does not parse, only the word `setPublicDir` is looked for.
 
+### When a stylesheet is imported
+
+All stylesheets are joined in `styles.css`, so the script cannot see when each would get its place in a page. Therefore `bundle.js` calls `globalThis.bloodVideoCssImported?.()` when a module that imports a stylesheet runs, at the place of the import. It has no arguments, and nothing happens if nobody has set it.
+
+- **Once for each file that a script imports,** at its first import, also for `require()` and `import()` at the moment when they run. A file that comes in only by an `@import` belongs to the file that has the `@import`.
+- **Only if the file adds rules to `styles.css`,** itself or by an `@import`.
+- A file that comes in both ways is in `styles.css` once, at the later place. The calls do not tell that.
+- A stylesheet that is found through a computed path, such as `require("./themes/" + name + ".css")`, has no call.
+
 ## Limits
 
 - Elements that a dependency creates without JSX have no source position.

@@ -16,6 +16,7 @@ import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, readDataText, withoutInlineMaps } from "./inline-maps.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
+import { CSS_MARK, cssMarks, isCssMark, markedSheets } from "./css-marks.ts";
 import { cssLoaderOf, loaderOf, readable, readableCss } from "./loader.ts";
 import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
@@ -493,6 +494,8 @@ interface Output {
   starts: number[];
   /** By input, how many bytes of the script or the styles come from it. */
   sizes: Map<string, number>;
+  /** The inputs that have a part of the styles. One that is only in the script, as an empty module, is not among them. */
+  styled: Set<string>;
   /** The addresses that the script still imports from. */
   addresses: Set<string>;
 }
@@ -500,17 +503,21 @@ interface Output {
 /** The map of a project without style sheets. */
 const NO_STYLES = '{"version":3,"sources":[],"names":[],"mappings":""}';
 
+/** Whether it is a small module that we put between two files. */
+const isBetween = (input: string) => isNodeImport(input) || isCssMark(input);
+
 function outputOf({ outputFiles, metafile }: Built): Output {
   const contents = (name: string) => Buffer.from(outputFiles.find((file) => file.path.endsWith(name))?.contents ?? []);
   const sizes = new Map<string, number>();
   for (const { inputs } of Object.values(metafile.outputs)) for (const [input, { bytesInOutput }] of Object.entries(inputs)) sizes.set(input, (sizes.get(input) ?? 0) + bytesInOutput);
+  const styled = new Set(Object.entries(metafile.outputs).flatMap(([file, { inputs }]) => (CSS.test(file) ? Object.entries(inputs).filter(([, { bytesInOutput }]) => bytesInOutput > 0).map(([input]) => input) : [])));
   const script = contents("bundle.js").toString();
   let map = contents("bundle.js.map").toString();
-  if (Object.keys(metafile.inputs).some(isNodeImport)) map = JSON.stringify(joinMaps([{ script, map: JSON.parse(map) as SourceMapPayload }], new Set([NODE_IMPORT])));
+  if (Object.keys(metafile.inputs).some(isBetween)) map = JSON.stringify(joinMaps([{ script, map: JSON.parse(map) as SourceMapPayload }], new Set([NODE_IMPORT, CSS_MARK])));
   // In the script, an `import` has become a require().
   const imports = Object.values(metafile.outputs).flatMap((output) => output.imports);
   const addresses = new Set(imports.filter(({ external, kind, path }) => external && kind === "require-call" && ADDRESS.test(path)).map(({ path }) => path));
-  return { script, map, styles: contents("bundle.css"), stylesMap: contents("bundle.css.map").toString() || NO_STYLES, starts: [0], sizes, addresses };
+  return { script, map, styles: contents("bundle.css"), stylesMap: contents("bundle.css.map").toString() || NO_STYLES, starts: [0], sizes, styled, addresses };
 }
 
 const GAP = /\s+|\/\/.*|\/\*[^]*?\*\//y;
@@ -723,19 +730,21 @@ async function bundleApart(context: Context, inputs: esbuild.Metafile["inputs"],
       await buildLoose(new Map(refused.map((input) => [input, why(input)])));
     }
     const parts = [outputOf(looseBuilt), outputOf(strictBuilt)] as const;
-    const unknown = [looseBuilt, strictBuilt].flatMap(({ metafile }) => sides.unknown(metafile.inputs)).filter((input) => !isNodeImport(input));
+    const unknown = [looseBuilt, strictBuilt].flatMap(({ metafile }) => sides.unknown(metafile.inputs)).filter((input) => !isBetween(input));
     if (unknown.length > 0) return [fault(`the builds have different files: ${unknown.join(", ")}`)];
-    if (!styles.equals(parts[1].styles)) return [fault("the builds have different styles")];
+    if (!styles.equals(parts[1].styles)) return [OTHER_STYLES];
     const [looseSide, strictSide] = parts;
     const map = joinMaps(parts.map(({ script, map }) => ({ script, map: JSON.parse(map) as SourceMapPayload })), sides.made);
     const sizes = new Map(Object.keys(inputs).map((input) => [input, (loose.has(input) ? looseSide : strictSide).sizes.get(input) ?? 0]));
-    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, stylesMap: strictSide.stylesMap, starts: [0, looseSide.script.split("\n").length - 1], sizes, addresses: new Set([...looseSide.addresses, ...strictSide.addresses]) };
+    return { script: looseSide.script + strictSide.script, map: JSON.stringify(map), styles, stylesMap: strictSide.stylesMap, starts: [0, looseSide.script.split("\n").length - 1], sizes, styled: strictSide.styled, addresses: new Set([...looseSide.addresses, ...strictSide.addresses]) };
   } catch (error) {
     return failures(context, error);
   }
 }
 
 const fault = (message: string) => problem("bundlerFault", "development bundler", message, "This is a fault of the bundler. Please report it with the project.");
+
+const OTHER_STYLES = fault("the builds have different styles");
 
 /** The place in the project for a line and a column of the script, both from 0. */
 function sourceAt(map: string, line: number, column: number): SourcePosition | null {
@@ -1032,8 +1041,14 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
   const cleaner = readableFiles(context, built.metafile.inputs);
-  const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...always, ...(cleaner === null ? [] : [cleaner])]);
-  const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(context, error)));
+  const sheets = markedSheets(built.metafile.inputs, first.styled);
+  const last = [...(sheets.size === 0 ? [] : [cssMarks(sheets, built.metafile.inputs, inputNamesOf(context).nameOf, RESOLVING)]), ...always, ...(cleaner === null ? [] : [cleaner])];
+  const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...last]);
+  const once = async () => {
+    if (cleaner === null && sheets.size === 0) return first;
+    const output = await again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(context, error));
+    return Array.isArray(output) || output.styles.equals(first.styles) ? output : [OTHER_STYLES];
+  };
   const output = loose.size === 0 ? await once() : await bundleApart(context, built.metafile.inputs, first, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);
   const { script: code, styles, starts, sizes } = output;
