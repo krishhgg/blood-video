@@ -224,7 +224,7 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
         .Drawing { .. } => p.drawing(at),
-        .Canvas { .. } => p.canvas(at),
+        .Canvas { .. } => p.canvas(faces, at),
         .Lines => p.text(faces, at),
         _ => {},
     }
@@ -820,15 +820,20 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // Glyphs can reach out of their line, so for text the place does not count.
         if item.color.a > 0.0 { p.seen += 1 }
         let piece = p.lines[at].pieces[item.i].clone()
-        let font = p.resource(.Font, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        // The baseline stays where it is, so the places of the letters do too.
-        if piece.slanted { p.commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: 0.0, c: -SLANT, d: 1.0, e: f(SLANT.to_f64() * baseline), f: 0.0 }, pure_scale: false }) }
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
-        if piece.slanted { p.commands.push(.PopTransform) }
+        p.glyphs(faces, piece, baseline, item.color, glyphs)
     }
+}
+
+/// The letters of a piece, slanted if the file is not.
+fn Painter.glyphs(mut p: Painter, faces: Vec<Face>, piece: Piece, baseline: f64, color: bvideo.contract.Color, move glyphs: Vec<bvideo.contract.Glyph>) {
+    let font = p.resource(.Font, faces[piece.face].sha256)
+    // The baseline stays where it is, so the places of the letters do too.
+    if piece.slanted { p.commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: 0.0, c: -SLANT, d: 1.0, e: f(SLANT.to_f64() * baseline), f: 0.0 }, pure_scale: false }) }
+    p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color, glyphs })
+    if piece.slanted { p.commands.push(.PopTransform) }
 }
 
 /// Where a part of an inline element is, before any rounding.

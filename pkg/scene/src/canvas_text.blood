@@ -1,0 +1,97 @@
+/// `fillText()` of a `<canvas>`. The letters are those of the text of a page. What is different is recorded, see "Text on a
+/// canvas" in docs/fonts.md.
+namespace bvideo.scene
+
+/// A word or a space on its own, and its width in 1/65536 px. A project often draws the same ones many times.
+priv struct CanvasWord { pieces: Vec<Piece>, width: i64 }
+
+/// By font and text. None if it cannot be set, which is reported once.
+priv struct CanvasWords { known: Map<str, Option<CanvasWord>> = Map.new(), choices: Choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
+
+/// Sets text with one style, as if nothing was around it. None if that is not possible, which is reported.
+priv fn set_alone(faces: Vec<Face>, text: str, style: TextStyle, place: u64, source: Option<bvideo.contract.SourcePos>, mut choices: Choices, mut found: Findings) -> Option<CanvasWord> {
+    let n = text.len()
+    let q = Paragraph { text: text.clone() }
+    q.looks.push(Look { place, parent: 0, source: source.clone(), style: Style { text: style.clone() }, is_decorated: false })
+    q.parts.push(.Text { node: 0, look: 0, from: 0, to: n, is_apart: false })
+    if !prepare(faces, mut q, mut choices, mut found) { return .None }
+    let shaped = shape(q, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found)?
+    let (row, lines, width) = (Row { up: 0, down: 0 }, Lines {}, 0i64)
+    for s in shaped {
+        write_pieces(q, faces, s, q.looks[0], 0, mut row, mut lines)
+        width += s.exact
+    }
+    .Some(CanvasWord { pieces: lines.pieces, width })
+}
+
+/// A word, a space, the next word and so on. Nothing is kerned with a space, and none is left out.
+priv fn words_apart(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let from = 0u64
+    for at in 0..text.len() {
+        if text.byte(at) != ' ' { continue }
+        if at > from { out.push(text[from..at].clone()) }
+        out.push(" ")
+        from = at + 1
+    }
+    if from < text.len() { out.push(text[from..text.len()].clone()) }
+    out
+}
+
+/// Paints one text. The transform of the canvas is one of the page: Chromium cuts the font size to 1/100 px and sets the letters
+/// before it scales them. Recorded.
+fn Painter.canvas_text(mut p: Painter, faces: Vec<Face>, at: u64, texts: Vec<str>, shape: bvideo.contract.CanvasShape, color: bvideo.contract.Color, mut words: CanvasWords) {
+    let .Text { x, y, scale, size, text, family, weight, is_italic, align, baseline, .. } = shape else { return }
+    if x.abs() > MAX_LENGTH || y.abs() > MAX_LENGTH || scale > MAX_LENGTH || size > MAX_LENGTH {
+        p.refuse(at, "<canvas> with a text that is too large or too far away", "a number of it is more than $MAX_LENGTH", "Use smaller numbers.")
+        return
+    }
+    let source = p.boxes[at].source.clone()
+    let names = texts[family.to_u64()]
+    let parsed: Option<Vec<str>> = try {
+        let v = Values.read(names)?
+        let list = read_families(mut v)?
+        if v.is_empty() { .Some(list) } else { .None }
+    } catch { BadValue { .. } => .None }
+    let .Some(families) = parsed else {
+        p.refuse(at, "font on a <canvas>", "the font families \"$names\" cannot be read", "Write names in quotes, with commas between them.")
+        return
+    }
+    let style = TextStyle { families, size, has_size: true, weight, italic: is_italic, language: p.boxes[at].style.text.language.clone() }
+    // Where each word starts, in 1/65536 px.
+    let (line, width): (Vec<(str, i64)>, i64) = ([], 0)
+    for word in words_apart(texts[text.to_u64()]) {
+        let key = "$size $weight $is_italic $names|$word"
+        if !words.known.contains(key) {
+            let made = set_alone(faces, word, style, p.boxes[at].place, source, mut words.choices, mut p.found)
+            words.known.insert(key.clone(), made)
+        }
+        let .Some(.Some(set)) = words.known.lookup(key) else { return }
+        let wide = set.width
+        line.push((move key, width))
+        width += wide
+    }
+    if line.is_empty() { return }
+    let em = font.page_size(size)
+    let down = if baseline == .Alphabetic { 0.0 } else {
+        // The first font of the list counts, as for the height of a line.
+        let look = Look { place: p.boxes[at].place, parent: 0, source: source.clone(), style: Style { text: style.clone() }, is_decorated: false }
+        if !find_font(faces, mut look, mut p.found) { return }
+        let .Some(over) = faces[look.face].font.em_over(em) else {
+            p.refuse(at, "textBaseline on a <canvas>", "the font \"${style.families[0]}\" does not say where its em box is in a way that we know", "Set textBaseline to \"alphabetic\", and move the text with `y`.")
+            return
+        }
+        over.to_f64() / 65536.0 - (if baseline == .Middle { font.to_px(em) / 2.0 } else { 0.0 })
+    }
+    let left = -(width.to_f64() / 65536.0) * (match align { .Left => 0.0, .Center => 0.5, .Right => 1.0 })
+    p.commands.push(.PushTransform { matrix: matrix_of([scale, 0.0, 0.0, scale, x, y]), pure_scale: false })
+    for (key, start) in line {
+        let .Some(.Some(word)) = words.known.lookup(key) else { continue }
+        for piece in word.pieces.clone() {
+            if piece.glyphs.is_empty() { continue }
+            let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + (start + g.x).to_f64() / 65536.0), y: f(down + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
+            p.glyphs(faces, piece, down, color, glyphs)
+        }
+    }
+    p.commands.push(.PopTransform)
+}

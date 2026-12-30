@@ -23,6 +23,7 @@ priv const KERN: u32 = 0x6B65726E
 priv const GPOS: u32 = 0x47504F53
 priv const GSUB: u32 = 0x47535542
 priv const GDEF: u32 = 0x47444546
+priv const BASE: u32 = 0x42415345
 
 /// A TrueType font held in memory. Make one with `parse`.
 pub struct Font {
@@ -38,6 +39,8 @@ pub struct Font {
     priv ascent: i64
     priv descent: i64
     priv line_gap: i64
+    /// The typographic ascent, and the descent as a distance.
+    priv em_box: Option<(i64, i64)>
     priv chars: CharMap
     priv hmtx: Table
     priv loca: Table
@@ -152,6 +155,9 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     if stated >= 1 && stated <= 1000 { weight = stated }
     let selection = u16_at(d, os2, 62)?
     let italic = selection & 1 != 0
+    let (over, under) = (i16_at(d, os2, 68)?, -i16_at(d, os2, 70)?)
+    // Fonts with baselines of their own have another rule, which was not recorded.
+    let em_box: Option<(i64, i64)> = if over + under > 0 && dir.find(BASE).is_none() { .Some((over, under)) } else { .None }
     // The flag for the typographic values exists since version 4.
     line = choose_line(d, os2, line, selection & 128 != 0 && u16_at(d, os2, 0)? >= 4)?
 
@@ -167,7 +173,7 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     Font {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
-        ascent: line.ascent, descent: -line.descent, line_gap: line.gap
+        ascent: line.ascent, descent: -line.descent, line_gap: line.gap, em_box
         chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis
         data: move data
     }

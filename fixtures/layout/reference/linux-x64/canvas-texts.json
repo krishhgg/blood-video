@@ -1,0 +1,39 @@
+{
+  "name": "canvas-texts",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 320, "y": 0, "width": 320, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.1",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 8, "y": 8, "width": 304, "height": 344 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2",
+      "tag": "canvas",
+      "display": "block",
+      "box": { "x": 328, "y": 8, "width": 304, "height": 344 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    }
+  ]
+}

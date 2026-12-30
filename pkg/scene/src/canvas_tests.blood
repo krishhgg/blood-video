@@ -31,6 +31,73 @@ priv fn canvas_drawn(attributes: str, shapes: Vec<bvideo.contract.CanvasShape>, 
     (words, ["${d.code} ${d.feature}" for d in painted.found.list])
 }
 
+/// Where the letters of these texts are, as "scale x y: first second …" for each text, and the reports. Poppins is at 0 and PT Serif at 1.
+priv fn letters_of(shapes: Vec<(str, str, bvideo.contract.CanvasShape)>, faces: Vec<Face>) -> (Vec<str>, Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex\"><canvas width=\"640\" height=\"360\"></canvas></div>"))?
+    let d = bvideo.contract.Drawing { width: 640, height: 360, colors: [RED], shapes: [], texts: [] }
+    for (text, family, shape) in shapes {
+        let .Text { x, y, scale, size, weight, is_italic, align, baseline, .. } = shape else { continue }
+        let at = d.texts.len().to_u32()
+        d.shapes.push(.Text { color: 0, x, y, scale, size, text: at, family: at + 1, weight, is_italic, align, baseline })
+        d.texts.push(text.clone())
+        d.texts.push(family.clone())
+    }
+    t.apply([.SetDrawing { id: 2, drawing: d }])?
+    let laid = lay_out(t, [], faces, 640, 360)
+    let painted = paint(move laid, [], faces, 640, 360)
+    let out: Vec<str> = []
+    for command in painted.list.commands {
+        match command {
+            .PushTransform { matrix: m, .. } => out.push("${m.a} ${m.e} ${m.f}:"),
+            .DrawGlyphs { size, glyphs, .. } => {
+                let last = out.len() - 1
+                for g in glyphs { out[last].push(" ${(g.x.to_f64() * 100.0).round() / 100.0},${(g.y.to_f64() * 64.0).round()}") }
+                out[last].push(" ($size)")
+            },
+            _ => {},
+        }
+    }
+    (out, ["${d.code} ${d.feature}" for d in painted.found.list])
+}
+
+priv fn line_at(size: f64, align: bvideo.contract.CanvasAlign, baseline: bvideo.contract.CanvasBaseline, scale: f64 = 1.0) -> bvideo.contract.CanvasShape {
+    .Text { color: 0, x: 10.0, y: 20.0, scale, size, text: 0, family: 0, weight: 400, is_italic: false, align, baseline }
+}
+
+test "the top of a text on a canvas is that of the em box, not of the ascent" { provide { std.sys.Host } {
+    let faces = faces()?
+    // Poppins: 1050 above and 350 below, together 1.4 times its size. So 3/4 of the size is above, and not 1.05 times the size.
+    let (found, reports) = letters_of([
+        ("a", "Poppins", line_at(40.0, .Left, .Alphabetic)), ("a", "Poppins", line_at(40.0, .Left, .Top)), ("a", "Poppins", line_at(40.0, .Left, .Middle)), ("a", "Poppins", line_at(10.0, .Left, .Top, 3.7))
+        // PT Serif: 1039 / 1325 of 17.5 px is 878.25 of 1/64 px.
+        ("a", "PT Serif", line_at(17.5, .Left, .Top)), ("a", "PT Serif", line_at(17.5, .Left, .Middle))
+    ], faces)?
+    assert reports == []
+    assert ["${f[(f.find(",") ?? 0) + 1..f.len()]}" for f in found[1..found.len()]] == ["0.0 (40.0)", "1920.0 (40.0)", "640.0 (40.0)", "480.0 (10.0)", "878.0 (17.5)", "318.0 (17.5)"]
+} }
+
+test "words on a canvas are not kerned with a space, and no space is left out" { provide { std.sys.Host } {
+    let faces = faces()?
+    let place = line_at(100.0, .Left, .Alphabetic)
+    let (found, reports) = letters_of([("r. T", "PT Serif", place), ("r.", "PT Serif", place), (" ", "PT Serif", place), ("T", "PT Serif", place), ("  T", "PT Serif", place)], faces)?
+    assert reports == []
+    // The run with PT Serif in a page is narrower: `r. T` has kerning at the space.
+    let run = faces[2].font.shape("r. T", 100 * font.ONE, font.ShapeOptions {})?
+    let alone: i64 = faces[2].font.shape("r.", 100 * font.ONE, font.ShapeOptions {})?.width + faces[2].font.shape(" ", 100 * font.ONE, font.ShapeOptions {})?.width
+    assert run.glyphs[3].x != alone
+    let x = (font.to_px(alone) * 100.0).round() / 100.0
+    assert found[1].contains(" $x,0.0 (100.0)")
+    let two = (font.to_px(faces[2].font.shape(" ", 100 * font.ONE, font.ShapeOptions {})?.width * 2) * 100.0).round() / 100.0
+    assert found[5].contains(" $two,0.0 (100.0)")
+} }
+
+test "text on a canvas without a sure font is an error, once" { provide { std.sys.Host } {
+    let place = line_at(20.0, .Left, .Top)
+    let (found, reports) = letters_of([("a b", "Nowhere", place), ("a", "Nowhere", place), ("b", "Nowhere, Poppins", place)], faces()?)?
+    assert found.len() == 1 && reports == ["BV4004 font-family: Nowhere", "BV4004 font-family: Nowhere, Poppins"]
+} }
+
 priv const SIZE: str = "width=\"40\" height=\"30\""
 priv fn one() -> Vec<bvideo.contract.CanvasShape> { [.Rectangle { color: 0, x: 1.0, y: 2.0, width: 3.0, height: 4.0 }] }
 

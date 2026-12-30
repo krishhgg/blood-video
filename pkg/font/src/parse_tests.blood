@@ -124,6 +124,18 @@ test "OS/2 gives weight, slope and line metrics" {
     assert line(parse(sample_with("OS/2", os2(3, 650, 129)))?) == [800, 200, 90]
 }
 
+test "the em box is as high as the font size, whatever the ascent and descent add up to" {
+    // 900 and 300 become 3/4 and 1/4.
+    let f = parse(sample_with("OS/2", os2(4, 400, 0)))?
+    assert f.em_over(40 * ONE) == .Some(30 * ONE)
+    // 3/4 of 10.03 px is 481.44 of 1/64 px, and of 10.05 px it is 482.4.
+    assert f.em_over(10 * ONE + 1966) == .Some(481 * ONE / 64) && f.em_over(10 * ONE + 3277) == .Some(482 * ONE / 64)
+    assert f.em_over(0) == .Some(0)
+    let none = os2(4, 400, 0)
+    for i in 68..72u64 { none[i] = 0 }
+    assert parse(sample_with("OS/2", none))?.em_over(40 * ONE).is_none()
+}
+
 /// Name records for Windows, English, with one letter each.
 priv fn names(records: [(i64, u8)]) -> Vec<u8> {
     let head: Vec<i64> = [0, records.len().to_i64(), 6 + 12 * records.len().to_i64()]

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>canvas-texts</title>
+    <link rel="stylesheet" href="fonts.css" />
+    <script>
+      // Each text: t x y scale size colour weight look families text. `_` is a space in a name. `look` is that of docs/contracts/scene-ops.md.
+      // A canvas does not wait for a font, so all of them are loaded first.
+      document.addEventListener("DOMContentLoaded", async () => {
+        await Promise.all([...document.fonts].map((face) => face.load()));
+        for (const canvas of document.querySelectorAll("canvas")) {
+          const context = canvas.getContext("2d");
+          for (const shape of canvas.dataset.shapes.split("; ")) {
+            const [, x, y, scale, size, color, weight, look, families, ...words] = shape.split(" ");
+            const names = families.split(",").map((name) => `"${name.replace("_", " ")}"`);
+            context.setTransform(scale, 0, 0, scale, x, y);
+            context.fillStyle = color;
+            context.font = `${look % 2 ? "italic " : ""}${weight} ${size}px ${names}`;
+            context.textAlign = ["left", "center", "right"][Math.floor(look / 2) % 3];
+            context.textBaseline = ["alphabetic", "top", "middle"][Math.floor(look / 6)];
+            context.fillText(words.join(" "), 0, 0);
+          }
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 320px; top: 0; width: 320px; height: 360px; background-color: #1b2a3c"></div>
+      <canvas width="304" height="344" style="position: absolute; left: 8px; top: 8px" data-shapes="t 4 2 1 40 #101828ff 400 6 Poppins Top Ég; t 150 2 1 40 #6b7280b0 700 6 PT_Serif r. T AV; t 4 60 1 17.5 #c0566aff 400 12 Poppins Middle 01; t 110 60 1 17.5 #0b4f6cff 700 12 Poppins Middle 01; t 215 60 1 17.5 #101828ff 400 12 PT_Serif Middle; t 4 90 1 24 #6b7280b0 400 0 PT_Serif r. T P A , 0 To, Yes; t 230 90.5 1 12 #c0566aff 400 0 PT_Serif half y .5; t 152 112 1 13 #0b4f6cff 400 2 Poppins in the middle, AVA; t 300 126.25 1 13 #101828ff 700 4 Poppins to the right, To; t 4.3 126.25 1 13 #6b7280b0 400 0 Poppins x 4.3; t 4 140 1.1 12 #c0566aff 400 6 PT_Serif scaled 1.1 r. T; t 130 140.3 0.123 100 #0b4f6cff 400 6 Poppins 0.123 of 100 px; t 4 175 2.7183 13.333 #101828ff 400 12 Poppins AV 13.333; t 300 178 3.7 10 #6b7280b0 700 16 PT_Serif To r. T; t 152 212.5 1.7 12.5 #c0566aff 400 8 PT_Serif Center and top, 1.7; t 4 262 1 20 #0b4f6cff 400 1 Poppins slanted r. T; t 300 262 1.5 14 #101828ff 700 5 PT_Serif slanted 21 px; t 4 284 1 12 #6b7280b0 400 6 Poppins,PT_Serif   two  spaces   each ; t 170 284 1 12 #c0566aff 400 6 PT_Serif a - b (c) 1 + 1 = 2; t 4 304 1 9.99 #0b4f6cff 400 0 Poppins 9.99 px letters; t 100 304 1 8.4 #101828ff 400 0 PT_Serif 8.4 px letters, quite small; t -30 340 1 48 #6b7280b0 700 0 PT_Serif cut off; t 290 341 1 33.337 #c0566aff 400 4 Poppins 33.337 px"></canvas>
+      <canvas width="304" height="344" style="position: absolute; left: 328px; top: 8px" data-shapes="t 4 2 1 40 #ffffffff 400 6 Poppins Top Ég; t 150 2 1 40 #ffd278b0 700 6 PT_Serif r. T AV; t 4 60 1 17.5 #7dd3fcff 400 12 Poppins Middle 01; t 110 60 1 17.5 #6b72804d 700 12 Poppins Middle 01; t 215 60 1 17.5 #ffffffff 400 12 PT_Serif Middle; t 4 90 1 24 #ffd278b0 400 0 PT_Serif r. T P A , 0 To, Yes; t 230 90.5 1 12 #7dd3fcff 400 0 PT_Serif half y .5; t 152 112 1 13 #6b72804d 400 2 Poppins in the middle, AVA; t 300 126.25 1 13 #ffffffff 700 4 Poppins to the right, To; t 4.3 126.25 1 13 #ffd278b0 400 0 Poppins x 4.3; t 4 140 1.1 12 #7dd3fcff 400 6 PT_Serif scaled 1.1 r. T; t 130 140.3 0.123 100 #6b72804d 400 6 Poppins 0.123 of 100 px; t 4 175 2.7183 13.333 #ffffffff 400 12 Poppins AV 13.333; t 300 178 3.7 10 #ffd278b0 700 16 PT_Serif To r. T; t 152 212.5 1.7 12.5 #7dd3fcff 400 8 PT_Serif Center and top, 1.7; t 4 262 1 20 #6b72804d 400 1 Poppins slanted r. T; t 300 262 1.5 14 #ffffffff 700 5 PT_Serif slanted 21 px; t 4 284 1 12 #ffd278b0 400 6 Poppins,PT_Serif   two  spaces   each ; t 170 284 1 12 #7dd3fcff 400 6 PT_Serif a - b (c) 1 + 1 = 2; t 4 304 1 9.99 #6b72804d 400 0 Poppins 9.99 px letters; t 100 304 1 8.4 #ffffffff 400 0 PT_Serif 8.4 px letters, quite small; t -30 340 1 48 #ffd278b0 700 0 PT_Serif cut off; t 290 341 1 33.337 #7dd3fcff 400 4 Poppins 33.337 px"></canvas>
+    </div>
+  </body>
+</html>
