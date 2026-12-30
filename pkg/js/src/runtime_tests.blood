@@ -160,6 +160,33 @@ test "tasks load one cache at the same time, each with its own limits" {
     }
 }
 
+/// What a worker of the render command does: it has only the number of the cache.
+priv fn render_by_key(key: CacheKey) -> str needs { Engine } {
+    try {
+        let rt = Runtime.open(Config {})?
+        defer Runtime.close(move rt)
+        rt.load_key(key)?
+        "${rt.render(4, 0.0)?[0]} ${rt.render(5, 0.0)?[0]}"
+    } catch { e => "$e" }
+}
+
+test "threads load one cache by its number, as the workers of a render do" {
+    provide { Engine, std.sys.Threads.Live } {
+        let cache = compiled("bundle.js", SOURCE)?
+        defer Cache.close(move cache)
+        let threads: Vec<std.sys.Thread<str>> = []
+        for _ in 0..4 {
+            match std.sys.Thread.spawn(cache.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => render_by_key(key) }) {
+                .Ok(t) => threads.push(move t),
+                .Err(e) => { assert e.error.kind.message() == "" },
+            }
+        }
+        let answers: Vec<str> = []
+        for t in move threads { answers.push(std.sys.Thread.join(move t)) }
+        assert answers == ["8 10", "8 10", "8 10", "8 10"]
+    }
+}
+
 /// A linear value inside of a struct that tasks read.
 @derive(Copy)
 priv struct Shares { cache: view Cache }
