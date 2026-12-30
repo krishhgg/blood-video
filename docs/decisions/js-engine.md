@@ -156,7 +156,7 @@ The same with `bench project-split`, which is written in Blood, and the writing 
 - 500 elements and 8 runtimes.
 - The renderer compiles the bundle once and gives every runtime the cache. `bench project-split` does that. If every runtime loads the source, the limit is missed.
 
-Since then, the process also has the source and the compiled code only once. A cache is one block that all runtimes read, and the renderer does not keep the source next to it. With 500 elements and 8 runtimes, that took the peak from 49.7 to 49.1 MB (10 runs each, taking turns, on a busy machine).
+Since then, the process also has the source and the compiled code only once. A cache is one block that all runtimes read, and the renderer does not keep the source next to it. With 500 elements and 8 runtimes, that took the peak from 49.68 MB (49.66 to 49.68) to 49.05 MB (49.04 to 49.06). These are the medians of 10 runs each, taking turns on a busy machine, with the lowest and highest in brackets.
 
 About 15 of the 16 processors were busy during the runs in the tables. At the end of phase 1 we measure again, on a quiet machine and on macOS. If the peak is over 50 MB there, this line is a miss again.
 
