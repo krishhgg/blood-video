@@ -44,6 +44,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
+| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values |
 | `color` | colour |
@@ -127,7 +128,7 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 ## Painting
 
-`paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform, a `filter` or an opacity below 1 holds its layers together. If its own transform only scales it, `pure_scale` tells the drawing to put these layers together before a clip cuts them. A half turn is such a scale too, by -1. Lengths in `translate()` are added with 64 bits here and with 32 in Chromium, so `translate(0.1px) translate(0.2px) translate(-0.3px) scale(1.2)` is only a scale there and not here. At a clip between two pixels that was up to 60 of 255. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
+`paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform, a `filter`, a mask or an opacity below 1 holds its layers together. If its own transform only scales it, `pure_scale` tells the drawing to put these layers together before a clip cuts them. A half turn is such a scale too, by -1. Lengths in `translate()` are added with 64 bits here and with 32 in Chromium, so `translate(0.1px) translate(0.2px) translate(-0.3px) scale(1.2)` is only a scale there and not here. At a clip between two pixels that was up to 60 of 255. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
 
 `overflow: hidden` cuts off what is in a box, its own text too, but not its background, border and shadow. It cuts at whole pixels, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
 
@@ -158,7 +159,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
-| A gradient, a radius with a background, a shadow, an opacity, a `filter` or a `z-index` on an inline element. The opacity also if only an absolute box is in the element, and a `filter` also if nothing of it can be seen. | Make the element a flex item. |
+| A gradient, a radius with a background, a shadow, an opacity, a `filter`, a mask or a `z-index` on an inline element. The opacity also if only an absolute box is in the element, and a `filter` or a mask also if nothing of it can be seen. | Make the element a flex item. |
 | `blur()` or `drop-shadow()` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |

@@ -163,6 +163,9 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if !s.filters.is_empty() {
         b.found.error("BV5010", "filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it or in it.")
     }
+    if s.mask.is_some() {
+        b.found.error("BV5010", "mask-image", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the mask on an element around it or in it.")
+    }
     if s.text.wraps != p.looks[0].style.text.wraps {
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }

@@ -67,10 +67,13 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
 | 128 | PushFilter | `functions: Filter[]` |
 | 129 | PopFilter | |
+| 130 | PushMask | |
+| 131 | UseMask | |
+| 132 | PopMask | |
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
-- **Stacks.** Transforms, clips, layers and filters share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
+- **Stacks.** Transforms, clips, layers, filters and masks share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing, FillPath, StrokePath, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
@@ -82,6 +85,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **TileImage** fills `to` with copies of the whole image, side by side without gaps. `tile` is the place and size of one copy, and all others lie whole tiles away from it, in both directions. It may lie outside of `to`, and `to` often begins left of it or above it. `repeat_x` and `repeat_y` say in which directions there are more copies, and at least one is true. In a direction that does not repeat, `to` lies inside `tile`, and the reader takes up to 1/64 px outside as rounding. Clips, groups and the hash treat the command like a DrawImage whose box is `to`, and it colours a pixel at most once. [Repeated images](#repeated-images) says which colour each pixel gets, and what the limits are. Under a turn or a skew a backend may draw it, but the painter does not send it yet: turned ones [missed a limit](../drawing.md#known-differences).
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
 - **PushFilter** draws its contents to a clear surface, changes the colours of that surface with its functions, and then composites it once. There is at least one function. [Filters](#filters) has the formulas and the rounding. The transforms and clips that are open around it hold as for any other command.
+- **PushMask** begins a mask and **UseMask** its content, and **PopMask** ends both. [Masks](#masks) has the rule.
 
 ## Filters
 
@@ -105,6 +109,14 @@ They are functions of the CSS property `filter`, in the order of the page. The f
 - **They are refused** in a transform that turns, skews or mirrors, with more than 200 pixels of deviation on the surface, and a DropShadow without a blur that moves by parts of a pixel. The writer reports the first.
 - **A filter is always a group,** also with one drawing in it, and also with functions that change nothing. The writer sends `grayscale(0)` too, but nothing for `filter: none`.
 - **The order in CSS** is filter, then clip, then opacity. So the PushFilter of an element comes inside of its PushTransform and PushLayer, and around everything that the element draws.
+
+## Masks
+
+What is drawn between PushMask and UseMask is the mask, and what is drawn between UseMask and PopMask is its content. Each of the two may use every command, masks and filters too, and closes in itself all that it opens: on the stack UseMask takes the place of its PushMask.
+
+- **The mask counts by its alpha,** and its colours do not matter. It is drawn to a clear surface like anything else, with the rounding and the dither of what is in it. Where nothing is drawn, nothing of the content is seen. So a mask without a drawing hides everything.
+- **The rounding.** The content is drawn to a clear surface of its own. Each of its bytes is multiplied by the alpha of the mask, `round(byte * alpha / 255)`. Then it is blended to the nearest step, `color + round(there * (255 - alpha) / 255)`, like a [filter](#filters).
+- **CSS.** `mask-image` is one linear gradient over the border box of the element. Chromium also cuts each drawing of the content at that box. So the writer puts a PushClip with the box right after the UseMask, and an edge between two pixels counts twice. The order is filter, then mask, then opacity: the PushMask of an element comes inside of its PushTransform and PushLayer and around its PushFilter.
 
 ## Paths
 

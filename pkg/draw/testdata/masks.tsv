@@ -1,0 +1,106 @@
+fill, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;fill 6 6 20 30 200,40,90,0.7 0;end
+fill, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;end
+opaque fill, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;fill 30 6 20 30 30,220,120,1 0;end
+opaque fill, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;fill 30 6 20 30 30,220,120,1 0;end
+two fills, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+two fills, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+image, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end
+image, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end
+image, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;image 8 8 37 24 alpha;end
+image, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end
+image, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;image 8 8 37 24 alpha;end
+image, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;image 8 8 37 24 alpha;end
+image, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;image 8 8 37 24 alpha;end
+image, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;image 8 8 37 24 alpha;end
+opaque image, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 4 4 48 36 even;end
+opaque image, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 4 4 48 36 even;end
+opaque image, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;image 4 4 48 36 even;end
+opaque image, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;image 4 4 48 36 even;end
+opaque image, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;image 4 4 48 36 even;end
+opaque image, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;image 4 4 48 36 even;end
+opaque image, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;image 4 4 48 36 even;end
+opaque image, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;image 4 4 48 36 even;end
+round fill, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;fill 6 6 40 30 200,40,90,0.7 9;end
+round fill, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;fill 6 6 40 30 200,40,90,0.7 9;end
+run, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+run, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;run 6 6 40 30 255,128,0,0.3 0,128,255,0.9;end
+stretched image, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 5 5 42 31 even;end
+stretched image, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;image 5 5 42 31 even;end
+stretched image, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;image 5 5 42 31 even;end
+stretched image, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;image 5 5 42 31 even;end
+stretched image, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;image 5 5 42 31 even;end
+stretched image, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;image 5 5 42 31 even;end
+stretched image, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;image 5 5 42 31 even;end
+stretched image, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;image 5 5 42 31 even;end
+text, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;text 6 28 20 200,40,90,1 Hago;end
+text, right	mask 6 6 40 30 90 0,0,0,1 0,0,0,0;text 6 28 20 200,40,90,1 Hago;end
+text, partly clear	mask 6 6 40 30 0 0,0,0,0.2 0,0,0,0.9;text 6 28 20 200,40,90,1 Hago;end
+text, slanted	mask 6 6 40 30 120 0,0,0,1 0,0,0,0;text 6 28 20 200,40,90,1 Hago;end
+text, coloured	mask 6 6 40 30 90 255,0,0,1 0,255,0,0.3;text 6 28 20 200,40,90,1 Hago;end
+text, one alpha	mask 6 6 40 30 90 0,0,0,0.5 0,0,0,0.5;text 6 28 20 200,40,90,1 Hago;end
+text, opaque	mask 6 6 40 30 90 0,0,0,1 255,255,255,1;text 6 28 20 200,40,90,1 Hago;end
+text, clear	mask 6 6 40 30 90 0,0,0,0 0,0,0,0;text 6 28 20 200,40,90,1 Hago;end
+opacity around, down	group 0.6;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+opacity around, right	group 0.6;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+opacity inside, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+opacity inside, right	mask 12 10 30 21 90 0,0,0,1 0,0,0,0;group 0.6;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+filter inside, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;filter grayscale 1;image 8 8 37 24 alpha;end;end
+filter inside, right	mask 12 10 30 21 90 0,0,0,1 0,0,0,0;filter grayscale 1;image 8 8 37 24 alpha;end;end
+filter around, down	filter grayscale 1;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+filter around, right	filter grayscale 1;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+mask in a mask, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;mask 10 4 30 34 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+mask in a mask, right	mask 12 10 30 21 90 0,0,0,1 0,0,0,0;mask 10 4 30 34 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+two beside each other, down	group 0.6;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;end;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+two beside each other, right	group 0.6;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;end;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip around, down	clip 10 9 30 22 0;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip around, right	clip 10 9 30 22 0;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip inside, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;clip 10 9 30 22 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+clip inside, right	mask 12 10 30 21 90 0,0,0,1 0,0,0,0;clip 10 9 30 22 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+round clip around, down	clip 10 9 30 24 9;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+round clip around, right	clip 10 9 30 24 9;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+round clip inside, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;clip 10 9 30 24 9;image 8 8 37 24 alpha;end;end
+round clip inside, right	mask 12 10 30 21 90 0,0,0,1 0,0,0,0;clip 10 9 30 24 9;image 8 8 37 24 alpha;end;end
+moved, down	move 1 0 0 1 0.3 0.4;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+moved, right	move 1 0 0 1 0.3 0.4;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+scaled, down	move 1.3 0 0 1.3 -4 -3;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+scaled, right	move 1.3 0 0 1.3 -4 -3;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+stretched, down	move 0.7 0 0 1.2 3 -3;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+stretched, right	move 0.7 0 0 1.2 3 -3;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end;end
+turned, down	move 0.96 0.28 -0.28 0.96 6 -2;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+turned, right	move 0.96 0.28 -0.28 0.96 6 -2;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;image 8 8 37 24 alpha;end;end
+overlap at the edges, down	move 1.3 0 0 1.5 -4 -3;mask 6 6 40 30 180 0,0,0,1 0,0,0,0;fill 2 2 36 30 200,40,90,1 0;fill 10 4 40 36 40,90,200,1 0;end;end
+overlap at the edges, right	move 1.3 0 0 1.5 -4 -3;mask 12 10 30 21 90 0,0,0,1 0,0,0,0;fill 2 2 36 30 200,40,90,1 0;fill 10 4 40 36 40,90,200,1 0;end;end
+moved inside, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;move 1 0 0 1 0.3 0.4;image 8 8 37 24 alpha;end;end
+moved inside, right	mask 12 10 30 21 90 0,0,0,1 0,0,0,0;move 1 0 0 1 0.3 0.4;image 8 8 37 24 alpha;end;end
+turned inside, down	mask 6 6 40 30 180 0,0,0,1 0,0,0,0;move 0.96 0.28 -0.28 0.96 6 -2;image 8 8 37 24 alpha;end;end
+turned inside, right	mask 12 10 30 21 90 0,0,0,1 0,0,0,0;move 0.96 0.28 -0.28 0.96 6 -2;image 8 8 37 24 alpha;end;end

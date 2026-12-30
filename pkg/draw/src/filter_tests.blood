@@ -59,3 +59,19 @@ test "blurs and shadows of a group are within 2 steps of Chromium" {
         assert std.enc.hex_str(std.crypto.sha256(all)) == "3b2b41a5ebabc37aeacae525e81a7b4228fe0348152d7a24c25390cf1da934a9"
     }
 }
+
+test "groups with a mask are within 2 steps of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "masks", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 } else if !NOT_EXACT.any({ n => name.contains(n) }) || d.largest > 40 || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert (cases, near, pixels) == (106u64, 82u64, 51523u64)
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "e02d0cb1904a8efa0403eb0dedd11736d49a05e6bd442da8ac49d23bd9a1dce1"
+    }
+}

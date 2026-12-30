@@ -113,6 +113,21 @@ A blur and a drop shadow read other pixels too. So their contents become a pictu
 
 **Where these rules come from.** The formulas are those of [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents), also the three averages of a blur and their sizes. Read from recordings, each against other forms: that alpha is divided out of colours that are rounded already, that each function is limited to 0 to 1 and not rounded, that a filter always makes a layer, that a layer whose colours are changed is blended to the nearest step, how often a blur is rounded, and that the move of a shadow goes down to a whole px before the scale. The limits, and which blurs are refused, are our own choice.
 
+### Masks
+
+[The contract](contracts/display-list.md#masks) has the rule. The mask and its content are two layers that are open at the same time, also around one drawing, and both count in the limit for [layers](#limits). Each holds 32 rows at a time.
+
+`node pkg/draw/testdata/capture_filters.mjs masks` records 106 drawings over noise on Linux x86-64: nine kinds of content under eight gradients, and masks with an opacity, a filter, a clip, a transform or another mask around them or in them. 82 are within 2 steps of 255 in every pixel. The other 24 have a text, a round corner, a turned edge or a gradient, which differ a little also without a mask. The largest difference is 17 steps, at a round clip, and the lowest SSIM is 0.9997.
+
+400 random drawings (`MASKS=1`, seed 4716) were recorded twice, the second time with a clip and an opacity in place of the mask (`CONTROL=1`). The bounds were written down before the recording:
+
+- **The SSIM is at least 0.99.** This holds. The lowest is 0.9994.
+- **Drawings that are within 2 steps without the mask** (339) stay within 2 steps with it. **This bound is missed by 46.** 28 are 3 steps off, in at most a few pixels. 11 are up to 9 steps off, in single rows or columns of a scaled image, where a place lies exactly between two weights, as in [Known differences](#known-differences). The last seven are 4 to 6 steps off in up to 10 pixels. We found no rule that is better.
+
+An earlier set (seed 4715) found a mistake: we cut the finished group at the border box, and Chromium cuts each drawing in it. That was up to 20 steps at an edge between two pixels where drawings overlap. So the set above is a new one.
+
+**Where these rules come from.** That a mask multiplies by its alpha, that it covers the border box, and the order of filter, mask and opacity: [CSS Masking 1](https://www.w3.org/TR/css-masking-1/). Read from recordings, each against other forms: that the gradient counts with its dither, that the product is rounded to the nearest of 255, that the group is blended to the nearest step, and that each drawing is cut at the border box.
+
 ### Clips
 
 [The contract](contracts/display-list.md#clips-inside-each-other) says which clips become one shape and which multiply their coverage. `capture_clips.mjs` records 485 drawings on Linux x86-64: two to four clips inside each other, with and without round corners, under eight transforms, with a transform, a group or a drawing between them, and with fills, images and groups inside. 100 of them are random. No case has a text. How far shadows and texts reach was tried one by one, and is only in our own tests.

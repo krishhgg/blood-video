@@ -12,6 +12,12 @@
 // `node capture_filters.mjs blurs` records blurs.png and blurs.tsv, with the functions that read other pixels too.
 // `node capture_filters.mjs SEED` records 400 random cases in place of the list. With BLUR=1 they have blurs and shadows too. With CONTROL=1 each
 // function is `brightness 1`, which changes nothing: what differs then does not come from the filter. The stored files are from Linux x86-64.
+//
+// `node capture_filters.mjs masks` records masks.png and masks.tsv, elements with the CSS property `mask-image`:
+//
+//   mask 6 6 40 30 90 0,0,0,1 0,0,0,0    end            a box, and a linear gradient in it with its angle and two colours
+//
+// `MASKS=1 node capture_filters.mjs SEED` records 400 random ones.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -71,6 +77,22 @@ const blurs = () => [
   }).flatMap(([name, make]) => blurred.map((f) => [`${name}, ${f}`, make(`filter ${f}`)])),
 ];
 
+const FADE = "0,0,0,1 0,0,0,0";
+const masks = () => [
+  ...Object.entries({ "fill": A, "opaque fill": B, "two fills": `${A};${OVER}`, "image": NOISE, "opaque image": EVEN, "round fill": "fill 6 6 40 30 200,40,90,0.7 9", "run": "run 6 6 40 30 255,128,0,0.3 0,128,255,0.9", "stretched image": "image 5 5 42 31 even", "text": "text 6 28 20 200,40,90,1 Hago" })
+    .flatMap(([name, d]) => Object.entries({ "down": `180 ${FADE}`, "right": `90 ${FADE}`, "partly clear": "0 0,0,0,0.2 0,0,0,0.9", "slanted": `120 ${FADE}`, "coloured": "90 255,0,0,1 0,255,0,0.3", "one alpha": "90 0,0,0,0.5 0,0,0,0.5", "opaque": "90 0,0,0,1 255,255,255,1", "clear": "90 0,0,0,0 0,0,0,0" }).map(([kind, m]) => [`${name}, ${kind}`, `mask 6 6 40 30 ${m};${d};end`])),
+  ...Object.entries({
+    "opacity around": (m) => `group 0.6;${m};${NOISE};end;end`, "opacity inside": (m) => `${m};group 0.6;${A};${OVER};end;end`,
+    "filter inside": (m) => `${m};filter grayscale 1;${NOISE};end;end`, "filter around": (m) => `filter grayscale 1;${m};${NOISE};end;end`,
+    "mask in a mask": (m) => `${m};mask 10 4 30 34 90 ${FADE};${NOISE};end;end`, "two beside each other": (m) => `group 0.6;${m};${A};end;${m};${OVER};end;end`,
+    "clip around": (m) => `clip 10 9 30 22 0;${m};${A};${OVER};end;end`, "clip inside": (m) => `${m};clip 10 9 30 22 0;${A};${OVER};end;end`, "round clip around": (m) => `clip 10 9 30 24 9;${m};${NOISE};end;end`, "round clip inside": (m) => `${m};clip 10 9 30 24 9;${NOISE};end;end`,
+    "moved": (m) => `move 1 0 0 1 0.3 0.4;${m};${NOISE};end;end`, "scaled": (m) => `move 1.3 0 0 1.3 -4 -3;${m};${NOISE};end;end`, "stretched": (m) => `move 0.7 0 0 1.2 3 -3;${m};${A};${OVER};end;end`, "turned": (m) => `move ${TURNED};${m};${NOISE};end;end`,
+    // Chromium cuts each of the two at the edge, so the lower one shows through there.
+    "overlap at the edges": (m) => `move 1.3 0 0 1.5 -4 -3;${m};fill 2 2 36 30 200,40,90,1 0;fill 10 4 40 36 40,90,200,1 0;end;end`,
+    "moved inside": (m) => `${m};move 1 0 0 1 0.3 0.4;${NOISE};end;end`, "turned inside": (m) => `${m};move ${TURNED};${NOISE};end;end`,
+  }).flatMap(([name, make]) => [[`${name}, down`, make(`mask 6 6 40 30 180 ${FADE}`)], [`${name}, right`, make(`mask 12 10 30 21 90 ${FADE}`)]]),
+];
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -86,16 +108,19 @@ const random = (seed) => {
     return `${kind} ${(below(101) / (kind === "grayscale" ? 100 : 40)).toFixed(3).replace(/\.?0+$/, "")}`;
   };
   const thing = () => { const [x, y, w, h] = [below(30), below(24), 6 + below(30), 6 + below(24)]; return pick([`fill ${x} ${y} ${w} ${h} ${color()} 0`, `run ${x} ${y} ${w} ${h} ${color()} ${color()}`, `image ${x} ${y} 37 24 alpha`, `image ${x - 9} ${y - 9} ${w + 12} ${h + 12} even`, `fill ${x} ${y} ${w} ${h} ${color()} ${below(6)}`, `text ${x} ${y + 14} 20 ${color()} Hago`]); };
+  // With MASKS=1 there is a mask in place of a filter. The control is a clip with the same box around a group.
+  const mask = () => { const at = `${below(16)} ${below(12)} ${20 + below(26)} ${16 + below(20)}`, look = `${pick([0, 90, 180, 270, below(360)])} ${color()} ${color()}`; return process.env.CONTROL ? [`clip ${at} 0`, "group 0.5"] : [`mask ${at} ${look}`]; };
   const around = () => pick([null, null, () => `clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} 0`, () => `group 0.${1 + below(9)}`, () => `move 1 0 0 1 ${below(12)} ${below(8)}`, () => `move 1.${below(6)} 0 0 1.${below(6)} -4 -3`]);
   return Array.from({ length: 400 }, (_, i) => {
     const [outer, inner] = [around(), around()], plain = process.env.CONTROL;
     const things = Array.from({ length: 1 + below(3) }, thing);
-    const parts = [outer?.(), `filter ${Array.from({ length: 1 + below(3) }, value).map((v) => (plain ? "brightness 1" : v)).join(" ")}`, inner?.(), ...things, inner && "end", "end", outer && "end"];
+    const effect = process.env.MASKS ? mask() : [`filter ${Array.from({ length: 1 + below(3) }, value).map((v) => (plain ? "brightness 1" : v)).join(" ")}`];
+    const parts = [outer?.(), ...effect, inner?.(), ...things, inner && "end", ...effect.map(() => "end"), outer && "end"];
     return [`random ${seed} ${i}`, parts.filter(Boolean).join(";")];
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : random(Number(wanted));
 
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
@@ -118,7 +143,8 @@ const html = (drawing) => drawing.split(";").map((part) => {
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
     case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ")}`);
     case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:matrix(${v})`);
-    // Inside, everything still counts from the corner of the page. A clip is two boxes, so its end closes two.
+    // Inside, everything still counts from the corner of the page. A clip or a mask is two boxes, so its end closes two.
+    case "mask": return box(...v.slice(0, 4), `mask-image:linear-gradient(${v[4]}deg,rgba(${v[5]}),rgba(${v[6]}))`, box(-v[0], -v[1], 0, 0, ""));
     case "clip": return box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`, box(-v[0], -v[1], 0, 0, ""));
     default: return "</div>";
   }
@@ -127,8 +153,8 @@ const close = (drawing) => {
   const open = [];
   return drawing.split(";").flatMap((part) => {
     const kind = part.split(" ")[0];
-    if (["group", "filter", "move", "clip"].includes(kind)) open.push(kind);
-    return kind === "end" && open.pop() === "clip" ? ["end", "end"] : [part];
+    if (["group", "filter", "move", "clip", "mask"].includes(kind)) open.push(kind);
+    return kind === "end" && ["clip", "mask"].includes(open.pop()) ? ["end", "end"] : [part];
   }).join(";");
 };
 
@@ -143,6 +169,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : wanted === "blurs" ? "blurs" : `filters-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks"].includes(wanted) ? wanted : `${process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));
