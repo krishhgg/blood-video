@@ -34,6 +34,8 @@ pub struct Node {
     priv last: u64
     priv before: u64
     priv after: u64
+    /// The number of its last insertion.
+    priv since: u64
 }
 
 /// One tree for all messages of a project. A message changes it into the tree of its frame.
@@ -46,6 +48,8 @@ pub struct Tree {
     priv ids: Vec<Entry>
     /// Nodes other than the root without a parent.
     priv loose: u64
+    /// How many insertions there were so far.
+    priv insertions: u64
     priv broken: bool
 }
 
@@ -100,13 +104,13 @@ pub fn BadScene.to_diagnostic(bad: BadScene) -> bvideo.contract.Diagnostic {
 }
 
 pub fn Tree.new() -> Tree {
-    Tree { nodes: [new_node(0, .Root, "", .None)], free: [], ids: [Entry { id: 0, place: ROOT }], loose: 0, broken: false }
+    Tree { nodes: [new_node(0, .Root, "", .None)], free: [], ids: [Entry { id: 0, place: ROOT }], loose: 0, insertions: 0, broken: false }
 }
 
 priv fn new_node(id: u32, kind: Kind, text: str, source: Option<bvideo.contract.SourcePos>) -> Node {
     Node {
         id, kind, text: text.clone(), class: "", style: [], attributes: [], source: source.clone()
-        parent: NONE, first: NONE, last: NONE, before: NONE, after: NONE
+        parent: NONE, first: NONE, last: NONE, before: NONE, after: NONE, since: 0
     }
 }
 
@@ -289,6 +293,8 @@ priv fn insert(mut t: Tree, parent_id: u32, id: u32, before_id: u32) -> () fails
     }
     if t.nodes[node].parent == NONE { t.loose -= 1 } else { unlink(mut t, node) }
     let before = if after == NONE { t.nodes[parent].last } else { t.nodes[after].before }
+    t.insertions += 1
+    t.nodes[node].since = t.insertions
     t.nodes[node].parent = parent
     t.nodes[node].before = before
     t.nodes[node].after = after

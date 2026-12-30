@@ -14,10 +14,17 @@ priv struct Matches {
     page: Style
     /// If the page around the video is not the usual one: the styles of all elements of `PAGE`, that one included.
     around: Vec<Style> = []
+    /// The styles of all elements of `PAGE`, always, as they are computed.
+    outside: Vec<Style> = []
     /// What to report if the end of the second `div` around the video is in the picture.
     if_above: Findings = Findings { list: [] }
     /// What `rem` and `vw` count from.
     units: Units
+    /// The names of the `@keyframes`, and whether there may be an `@starting-style`.
+    keyframes: Vec<str> = []
+    has_starting_style: bool = false
+    /// Custom properties with a type.
+    typed: Vec<str> = []
     /// While the style of `html` is worked out. Its own `rem` count from its new size, but in `font-size` from the
     /// initial one: CSS Values and Units Level 4, section 6.1.1.
     is_root: bool = false
@@ -47,7 +54,7 @@ priv fn add_elements(t: Tree, around: u64, mut page: bvideo.css.Page) -> Vec<(u6
 
 /// `width` and `height` are those of the video.
 priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
-    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() } }
+    let m = Matches { elements: [no_winners() for _ in 0..t.nodes.len() + 1], inner_lists: inner_lists(t), texts: Map.new(), page: page_style(), units: Units { width: width.to_f64(), height: height.to_f64() }, keyframes: styles.keyframes.clone(), has_starting_style: styles.has_starting_style, typed: styles.typed_names() }
     let page = bvideo.css.Page.new()
     let outside = add_page(mut page)
     let pairs = add_elements(t, outside.around[PAGE.len() - 1], mut page)
