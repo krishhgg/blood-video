@@ -66,7 +66,7 @@ function shortNumbers(text: string, cut: boolean): string | null {
 const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${NUMBER}deg\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
-function readBack(name: string, text: string): string | null {
+export function readBack(name: string, text: string): string | null {
   if (name.startsWith("--")) return text;
   if (LENGTHS.has(name)) {
     if (text === "auto") return text;
