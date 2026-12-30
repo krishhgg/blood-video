@@ -20,13 +20,6 @@ priv struct Blend { way: Way, spread: bvideo.contract.Spread, parts: Vec<Part> }
 /// Largest number in the way from the surface to a gradient. Its square and that of an `f32` fit an `f64` together.
 priv const MAX_BACK: f64 = 1.0e60
 
-/// The circles touch in one point if `|step|` is `|more|` up to this part of the largest number of the two circles. Each
-/// `f32` can be wrong by 1/2^24 of itself, and both lengths together by less than 5 of these.
-priv const TOUCH: f64 = 1.0 / 2097152.0
-
-/// Closer to that than this part of `|more|` is refused. This is our own choice.
-priv const NEARLY_TOUCH: f64 = 1.0 / 20.0
-
 priv fn is_near(m: Matrix) -> bool {
     for v in [m.a, m.b, m.c, m.d, m.e, m.f] {
         if !(v.abs() <= MAX_BACK) { return false }
@@ -61,11 +54,9 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
             if !is_near(back) { return .Err(steep) }
             let step = Spot { x: centre.x.to_f64() - fx, y: centre.y.to_f64() - fy }
             let more = radius.to_f64() - first
-            let largest = first
-            for v in [fx, fy, centre.x.to_f64(), centre.y.to_f64(), radius.to_f64()] { largest = std.f64.max(largest, v.abs()) }
-            let gap = (size_of(step) - more.abs()).abs()
-            let square = if gap <= TOUCH * largest { 0.0 } else { step.x * step.x + step.y * step.y - more * more }
-            if square != 0.0 && gap < NEARLY_TOUCH * more.abs() { return .Err("a radial gradient whose focus is almost on the circle") }
+            let place = bvideo.contract.focus_place(focus, focus_radius, centre, radius)
+            if place is .Almost { return .Err("a radial gradient whose focus is almost on the circle") }
+            let square = if place is .On { 0.0 } else { step.x * step.x + step.y * step.y - more * more }
             .Ok(Paint.Mixed { blend: Blend { way: .Rings { back, first, step, more, square }, spread, parts: parts_of(stops, opacity) } })
         },
     }
