@@ -241,6 +241,18 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
+## Sizes that a script asks for
+
+`sizes_of` in `pkg/scene/src/sizes.blood` lays out a tree and answers what a script would read from its elements. All rules come from what Chromium 161.0.8219.4 gives on Linux x86-64 (`pkg/scene/testdata/sizes.txt`):
+
+- `getBoundingClientRect()` is the border box after all transforms. For an inline element it is around all of its lines, and each line is transformed by itself.
+- `offsetWidth` and `offsetHeight` are the exact size without transforms, rounded to whole pixels. The painted box can be one pixel wider or narrower, because painting rounds its two edges instead.
+- `offsetLeft` and `offsetTop` count from inside the border of the `offsetParent`: the nearest element around it with a `position` or a `transform`. If that is an inline element, they count from the left of its first line and the top of all its lines, with its border.
+- `clientLeft`, `clientTop`, `clientWidth` and `clientHeight` are for the box inside the border, and 0 for inline elements. So are the `contentRect` and the `borderBoxSize` of a `ResizeObserver`, which are not rounded.
+- An element with `display: none`, or inside of one, has zeros.
+
+There is no answer, but a reason, for a `<br>`, for an inline element with a block in it, and for what counts from such an element. If the layout reports an error, no element has an answer.
+
 ## What elements start with
 
 Every element starts with `box-sizing: border-box`, and the language of the page is `en`. That is how the pages of a Remotion project are, unlike an empty page in a browser. [`page.json`](../fixtures/title-card/reference/linux-x64/values/page.json) has the recorded values.
@@ -260,6 +272,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+
+`sizes.txt` has 150 layouts by `record_sizes.mjs`, with what a script reads from each of their elements. 12 of them have something that we report, and 51 of the other elements have no answer. The remaining 1,697 have the same whole numbers, and the others differ by at most a millionth of the largest number in the rectangle, because Chromium rounds transforms to 32 bits on the way.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 
