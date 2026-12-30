@@ -11,7 +11,7 @@ priv const CBDT: u32 = 0x43424454
 
 /// Our own limits. Noto Color Emoji has one strike.
 priv const MAX_STRIKES: u64 = 64
-/// Records to look at for one glyph.
+/// Records to look at for one glyph. A text that is shaped has one limit for all of its glyphs, see `Work`.
 priv const MAX_LOOKS: u64 = 262144
 
 /// The longest PNG. A picture has at most 255 by 255 pixels, which are 260,100 bytes before they are packed.
@@ -94,8 +94,7 @@ priv fn strike_for(p: Pictures, size: i64) -> u64 {
 }
 
 /// The picture of a glyph for a font size, or none if the font has none for it.
-priv fn picture_of(p: Pictures, d: [u8], glyph: u64, size: i64) -> Option<GlyphPicture> fails { Malformed, Unsupported } {
-    let work = MAX_LOOKS
+priv fn picture_of(p: Pictures, d: [u8], glyph: u64, size: i64, mut work: u64) -> Option<GlyphPicture> fails { Malformed, Unsupported } {
     let chosen = strike_for(p, size)
     let found = find_in(d, p, p.strikes[chosen], glyph, mut work)?
     if found.is_none() {
@@ -120,8 +119,14 @@ priv fn has_picture(p: Pictures, d: [u8], glyph: u64) -> bool fails { Malformed 
 /// None if the font has none for the glyph. Fails by name if the glyph also has an outline, because no
 /// recording shows which of the two a browser draws.
 pub fn Font.picture(f: Font, glyph: u32, size: i64) -> Option<GlyphPicture> fails { Malformed, Unsupported } {
+    let work = MAX_LOOKS
+    picture_within(f, glyph, size, mut work)?
+}
+
+/// The same with the work that is left for a whole text.
+priv fn picture_within(f: Font, glyph: u32, size: i64, mut work: u64) -> Option<GlyphPicture> fails { Malformed, Unsupported } {
     let .Some(p) = f.pictures else { return .None }
-    let found = picture_of(p, f.data, glyph.to_u64(), size)?
+    let found = picture_of(p, f.data, glyph.to_u64(), size, mut work)?
     if found.is_some() && f.glyf.len > 0 {
         let outlines = Glyphs { glyf: f.glyf, loca: f.loca, long_loca: f.long_loca, count: f.glyphs }
         let (from, to) = range_of(outlines, f.data, glyph.to_u64())?

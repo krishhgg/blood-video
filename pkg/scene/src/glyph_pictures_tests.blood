@@ -103,5 +103,11 @@ test "a picture of a glyph that is skewed, turned or stretched has a warning" {
         // Letters are drawn exactly, and so is what cannot be seen.
         assert painted_runs(faces, "transform: $transform", "A")?.1 == []
         assert painted_runs(faces, "color: transparent; transform: $transform", "B")?.1 == []
+        assert painted_runs(faces, "opacity: 0; transform: $transform", "B")?.1 == []
+    }
+    // The picture is 19 px wide and begins 0.5 px to the right of the text. It ends left of the page, and then on it.
+    for (left, warns) in [(-40i64, false), (-10, true), (630, true), (650, false)] {
+        let wanted: Vec<str> = if warns { ["BV5013 font-family"] } else { [] }
+        assert (left, painted_runs(faces, "position: absolute; left: ${left}px; top: 60px; font-size: 16px; transform: skewX(9deg)", "B")?.1) == (left, wanted)
     }
 }

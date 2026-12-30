@@ -69,13 +69,19 @@ priv fn tables_from(first: u64, ppems: [u8], index_format: u64, image_format: u6
     (move whole, Table { tag: CBLC, at: 0, len: at }, Table { tag: CBDT, at, len })
 }
 
+/// With the work for one glyph.
+priv fn picture_alone(p: Pictures, d: [u8], glyph: u64, size: i64) -> Option<GlyphPicture> fails { Malformed, Unsupported } {
+    let work = MAX_LOOKS
+    picture_of(p, d, glyph, size, mut work)?
+}
+
 test "all formats give the picture of a glyph" {
     for (index_format, image_format) in [(1u64, 17u64), (1, 18), (3, 17), (3, 18), (4, 17), (4, 18), (2, 19), (5, 19)] {
         let (d, index, data) = tables([20, 40], index_format, image_format)
         let p = read_pictures(d, index, data)?
         for s in 0..2u64 {
             for g in [5u64, 6, 8] {
-                let picture = picture_of(p, d, g, (20 + 20 * s).to_i64() * ONE)?
+                let picture = picture_alone(p, d, g, (20 + 20 * s).to_i64() * ONE)?
                 assert (index_format, image_format, g, picture.is_some()) == (index_format, image_format, g, true)
                 if picture is .Some(found) {
                     let width = if image_format == 19 { 77 } else { 10 * s + g }
@@ -84,9 +90,9 @@ test "all formats give the picture of a glyph" {
                     assert png_of(p, d, found) == [s.to_u8(), g.to_u8(), 99]
                 }
             }
-            if index_format != 2 { assert picture_of(p, d, 7, 20 * ONE)?.is_none() }
-            assert picture_of(p, d, 4, 20 * ONE)?.is_none()
-            assert picture_of(p, d, 9, 20 * ONE)?.is_none()
+            if index_format != 2 { assert picture_alone(p, d, 7, 20 * ONE)?.is_none() }
+            assert picture_alone(p, d, 4, 20 * ONE)?.is_none()
+            assert picture_alone(p, d, 9, 20 * ONE)?.is_none()
         }
     }
 }
@@ -95,7 +101,7 @@ test "a size takes the smallest strike that is not smaller, else the largest" {
     let (d, index, data) = tables([109, 32], 1, 17)
     let p = read_pictures(d, index, data)?
     for (size, ppem) in [(1 * ONE, 32i64), (32 * ONE, 32), (32 * ONE + 1, 109), (109 * ONE, 109), (500 * ONE, 109)] {
-        assert picture_of(p, d, 5, size)?.map({ move f => f.ppem }) == .Some(ppem)
+        assert picture_alone(p, d, 5, size)?.map({ move f => f.ppem }) == .Some(ppem)
     }
 }
 
@@ -105,7 +111,7 @@ priv fn outcome(d: [u8], index: Table, data: Table) -> str {
         let p = read_pictures(d, index, data)?
         for g in 0..12u64 {
             for size in [20 * ONE, 40 * ONE] {
-                if picture_of(p, d, g, size)? is .Some(found) { let _ = png_of(p, d, found) }
+                if picture_alone(p, d, g, size)? is .Some(found) { let _ = png_of(p, d, found) }
             }
         }
         "ok"
@@ -205,6 +211,36 @@ test "pictures next to other ways to draw a glyph are refused by name" {
     assert verdict(assemble([Part { tag: p.tag.clone(), body: p.body.clone() } for p in pictures if p.tag != "CBLC"])) == "Feature.ColorGlyphs"
     assert verdict(assemble(replace(pictures, "COLR", words([0, 0])))) == "Feature.ColorGlyphs"
     assert verdict(assemble(replace(pictures, "loca", words([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])))) == "glyf Problem.Truncated"
+    // The outlines of the letters would be missing without a word.
+    for tag in ["CFF ", "CFF2"] { assert verdict(assemble(replace(pictures, tag, words([1, 0])))) == "Feature.CffOutlines" }
+}
+
+priv fn shaping(f: Font, text: str) -> str {
+    try {
+        let _ = f.shape(text, 10 * ONE, ShapeOptions {})?
+        "ok"
+    } catch {
+        Malformed { table, problem, .. } => "$table $problem",
+        Unsupported { feature, .. } => "$feature",
+        _ => "out of range",
+    }
+}
+
+test "a long list of parts is not read again for every character of a text" {
+    let (d, index, _) = tables_from(1, [20], 1, 17)
+    let long = d[0..index.len].to_vec()
+    let list: Vec<u8> = []
+    push32(mut list, long.len())
+    let count: Vec<u8> = []
+    push32(mut count, 20000)
+    for i in 0..4u64 {
+        long[8 + i] = list[i]
+        long[16 + i] = count[i]
+    }
+    for _ in 0..20000u64 { push32(mut long, 0xFFFFFFFF); push32(mut long, 0) }
+    let f = parse(assemble(replace(picture_parts(.None), "CBLC", long)))?
+    assert shaping(f, "CCC") == "ok"
+    assert shaping(f, std.text.join(["C" for _ in 0..200u64], "")) == "CBLC Problem.TooComplex"
 }
 
 test "a damaged font of pictures never traps" (seed: u64) {

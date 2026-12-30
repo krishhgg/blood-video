@@ -130,6 +130,12 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
     if dir.find(CBLC) is .Some(index) && dir.find(CBDT) is .Some(images) { pictures = .Some(read_pictures(d, index, images)?) }
     // A font of pictures may have no outlines at all. Then both tables stay empty, and `outline_at` does not read them.
     let has_outlines = pictures.is_none() || dir.find(LOCA).is_some() || dir.find(GLYF).is_some()
+    if !has_outlines {
+        // Then its letters would be empty without a word.
+        for tag in [0x43464620u32, 0x43464632] {
+            if dir.find(tag).is_some() { fail Unsupported { feature: .CffOutlines, tag: tag_text(tag) } }
+        }
+    }
     let (loca, glyf) = if has_outlines { (dir.require(LOCA)?, dir.require(GLYF)?) } else {
         (Table { tag: LOCA, at: 0, len: 0 }, Table { tag: GLYF, at: 0, len: 0 })
     }

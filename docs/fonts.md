@@ -294,6 +294,7 @@ Fonts for emoji can have a PNG picture for a glyph, in the tables `CBDT` and `CB
 5. **Colours:** upright pictures, also mirrored ones and those turned by 180 degrees, have weights in steps of 1/16, as in step 7 there. All others have exact weights, rounded to the nearest number.
 6. **Edges:** hard. The box of an upright picture goes to whole pixels, halves up. In all others a pixel counts if its centre is in the picture.
 7. **Colour of the text:** only its alpha counts, for each glyph by itself. Bold text has the same picture.
+8. **Sharp shadow:** `text-shadow` without a blur gives a flat shape in the colour of the shadow, with the alpha of the picture. This is recorded for two pictures, and `pkg/draw` does not do it yet: a `DrawGlyphs` in another colour draws the picture again. A blurred shadow is not recorded.
 
 The width of such a glyph is that of its picture times size / ppem, and not the number in `hmtx`.
 

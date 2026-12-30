@@ -2,22 +2,39 @@ namespace bvideo.scene
 
 // Glyphs that are a picture in colour. docs/fonts.md, "Colour pictures of glyphs", has the rules and the numbers.
 
-/// Glyphs of one piece that are drawn at one size.
+/// Glyphs of one piece that are drawn at one size. `reach` is around their pictures, in px from the start of the piece's
+/// baseline.
 @derive(Copy)
-priv struct GlyphRun { from: u64, to: u64, size: i64, has_pictures: bool }
+priv struct GlyphRun { from: u64, to: u64, size: i64, has_pictures: bool, reach: Extent }
+
+priv const NO_REACH: Extent = Extent { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9 }
 
 /// Cuts a piece where glyphs with a picture begin and end. Letters are drawn at a size that is cut to 1/64 px, and
 /// pictures are not.
 priv fn runs_of(f: font.Font, piece: Piece) -> Vec<GlyphRun> {
-    if !f.has_pictures() { return [GlyphRun { from: 0, to: piece.glyphs.len(), size: piece.size, has_pictures: false }] }
+    if !f.has_pictures() { return [GlyphRun { from: 0, to: piece.glyphs.len(), size: piece.size, has_pictures: false, reach: NO_REACH }] }
     let runs: Vec<GlyphRun> = []
     for i in 0..piece.glyphs.len() {
-        // What cannot be read was reported when the text was shaped at this size.
+        // What cannot be read in the pictures for this size was reported when the text was shaped. With a transform the
+        // drawing can take the pictures of another size. If those are damaged, `Drawer.check` reports it, but it knows
+        // only the command and not the element.
         let found: Option<Option<font.GlyphPicture>> = try f.picture(piece.glyphs[i].id, piece.page_size)
         let has_pictures = found is .Some(.Some(_))
         let n = runs.len()
-        if n > 0 && runs[n - 1].has_pictures == has_pictures { runs[n - 1].to = i + 1 } else {
-            runs.push(GlyphRun { from: i, to: i + 1, size: if has_pictures { piece.page_size } else { piece.size }, has_pictures })
+        if n == 0 || runs[n - 1].has_pictures != has_pictures {
+            runs.push(GlyphRun { from: i, to: i, size: if has_pictures { piece.page_size } else { piece.size }, has_pictures, reach: NO_REACH })
+            n += 1
+        }
+        runs[n - 1].to = i + 1
+        if found is .Some(.Some(picture)) {
+            let scale = piece.page_size.to_f64() / 65536.0 / picture.ppem.to_f64()
+            let left = piece.glyphs[i].x.to_f64() / 65536.0 + picture.left.to_f64() * scale
+            let top = piece.glyphs[i].y.to_f64() / 65536.0 - picture.top.to_f64() * scale
+            let r = runs[n - 1].reach
+            runs[n - 1].reach = Extent {
+                left: std.f64.min(r.left, left), top: std.f64.min(r.top, top)
+                right: std.f64.max(r.right, left + picture.width.to_f64() * scale), bottom: std.f64.max(r.bottom, top + picture.height.to_f64() * scale)
+            }
         }
     }
     runs

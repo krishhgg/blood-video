@@ -129,8 +129,10 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         // Chromium's numbers overflow here, which only a damaged font can reach. Ours do much later.
         if units > MAX_UNITS { fail OutOfRange.Position }
         // A picture brings its own width, at the size that is not cut to 1/64 px. Seen in the recordings of
-        // testdata/capture_pictures.mjs at 112 sizes.
-        let picture = f.picture(c.glyph.to_u32(), size)?
+        // testdata/capture_pictures.mjs at 112 sizes. A transform does not change it, although the text may then be drawn
+        // from the picture of another size: a transform applies after layout (CSS
+        // Transforms 1, "The Transform Rendering Model").
+        let picture = picture_within(f, c.glyph.to_u32(), size, mut work.left)?
         let advance = if picture is .Some(p) { p.advance * size / p.ppem } else { advance_of(f, units, drawn_size(size)) }
         if options.weight.place != 0 && advance >= 32768 * ONE { fail OutOfRange.Position }
         // Text that is too small to draw has no width, not even a negative one.
