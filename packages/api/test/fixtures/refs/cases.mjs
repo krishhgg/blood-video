@@ -83,3 +83,30 @@ export const CASES = [
   { name: "React adds an element where the project has written text", steps: [[render({}), { text: "" }], [text("c"), { text: "c" }], [render({ children: { tag: "b", children: "y" } }), REFUSED]] },
   { name: "React takes away an element that the text has replaced", steps: [[render({ children: { tag: "b", children: "x" } }), { text: "x" }], [text("c"), { text: "c" }], [render({}), REFUSED]] },
 ];
+
+// ---- Reading a style back: [name, text that is written, text that is expected back]. Also written before the recording.
+// Expected for every number: rounded to six digits that count, without zeros at the end. Below 0.0001 and from 1000000 on it is written with
+// an exponent of at least two digits. CSSOM asks for six decimals and no exponent (https://drafts.csswg.org/cssom/#serialize-a-css-component-value),
+// so the recording decides.
+const NUMBERS_READ = [
+  ["0.1", "0.1"], ["0.50", "0.5"], ["+3", "3"], [".25", "0.25"], ["0.1234567", "0.123457"], ["-27.9544854783533", "-27.9545"], ["99.99999999", "100"], ["148.33333333333331", "148.333"],
+  ["1234.5678", "1234.57"], ["12345.678", "12345.7"], ["123456.78", "123457"], ["999999", "999999"], ["999999.4", "999999"], ["999999.6", "1e+06"], ["1000000", "1e+06"], ["1234567", "1.23457e+06"],
+  ["0.001", "0.001"], ["0.0001", "0.0001"], ["0.00012345678", "0.000123457"], ["0.00009999999", "0.0001"], ["0.00005", "5e-05"], ["-0.0000123456789", "-1.23457e-05"], ["1.5e-7", "1.5e-07"], ["2e2", "200"],
+  ["1e-12", "1e-12"], ["0", "0"], ["-0", "0"], ["0.1234565", "0.123457"], ["2.0000005", "2"], ["1.0000050000001", "1.00001"],
+];
+export const READS = [
+  ...NUMBERS_READ.map(([text, back]) => ["opacity", text, back]),
+  ...NUMBERS_READ.map(([text, back]) => ["left", `${text}px`, `${back}px`]),
+  ...NUMBERS_READ.map(([text, back]) => ["transform", `translateX(${text}px)`, `translateX(${back}px)`]),
+  ...NUMBERS_READ.map(([text, back]) => ["transform", `rotate(${text}deg) scale(${text})`, `rotate(${back}deg) scale(${back})`]),
+  ["transform", "translateX(0)", "translateX(0px)"],
+  ["transform", "translate(1.23456789px, 0)", "translate(1.23457px, 0px)"],
+  ["transform", "translate3d(0, 10.00000001%, 0)", "translate3d(0px, 10%, 0px)"],
+  ["transform", "rotate(0)", "rotate(0deg)"],
+  ["transform", "translateX(10px)  rotate(5deg)", "translateX(10px) rotate(5deg)"],
+  ["transform", "translate(1px,2px)", "translate(1px, 2px)"],
+  ["transform", "scale(0.5,0.25)", "scale(0.5, 0.25)"],
+  ["transform", "scale(2, 2)", "scale(2, 2)"],
+  ["transform", "translate(5px, 0px)", "translate(5px, 0px)"],
+  ["transform", "none", "none"],
+];
