@@ -13,9 +13,15 @@ export interface ProjectFont {
   url: string;
 }
 
-export interface LoadFontOptions {
-  weights: string[];
+/** Everything that the family has, as the lock file says. The project need not have files for all of it. */
+export interface Available {
+  styles: Partial<Record<string, number[]>>;
   subsets: string[];
+}
+
+export interface LoadFontOptions {
+  weights?: string[];
+  subsets?: string[];
   ignoreTooManyRequestsWarning?: boolean;
 }
 
@@ -31,8 +37,8 @@ const EXAMPLE = `loadFont("normal", { weights: ["400"], subsets: ["${SUBSET}"] }
  */
 const report = (found: Diagnostic): void => keep([found]);
 
-/** `name` is the last part of the import, and `family` is null if the lock file does not have it. */
-export function googleFont(name: string, family: string | null, files: readonly ProjectFont[]) {
+/** `name` is the last part of the import. `family` is null if the lock file does not have it, and `available` if it does not say that. */
+export function googleFont(name: string, family: string | null, files: readonly ProjectFont[], available: Available | null = null) {
   const module = `@remotion/google-fonts/${name}`;
   const made = new Map<ProjectFont, FontFace>();
 
@@ -50,8 +56,23 @@ export function googleFont(name: string, family: string | null, files: readonly 
 
   function listOf(option: "weights" | "subsets", value: unknown): string[] {
     const usable = Array.isArray(value) && value.length > 0 && value.every((one) => typeof one === "string");
-    if (!usable) unsupported("loadFont()", `it needs a list of ${option} here. Without one, Remotion 4 loads all of them, and that is not supported yet`, `Write for example ${EXAMPLE}.`);
+    if (!usable) unsupported("loadFont()", `${option} must be a list of strings with at least one in it`, `Write for example ${EXAMPLE}.`);
     return value as string[];
+  }
+  /** What a call without a style or without weights loads: all of them. Documented for a call without arguments, and recorded for the others. */
+  function everything(): Available {
+    if (family === null) unsupported("loadFont()", `without a style or without weights, it loads all that the family has, and the family is not in the project's ${LOCK}`, `List the family there with its files and with "available", or name what you need: ${EXAMPLE}.`);
+    if (available === null) unsupported("loadFont()", `without a style or without weights, it loads all that the family has, and ${LOCK} does not say what that is`, `Add "available" to the family there, or name what you need: ${EXAMPLE}. docs/contracts/font-lock.md describes the format.`);
+    return available!;
+  }
+  /** A character of another subset would come from the next font of the text, if that one has it. A browser takes it from this family. */
+  function onlyLatin(): void {
+    const others = available?.subsets.filter((one) => one !== SUBSET);
+    if (others?.length === 0) return;
+    const which = others === undefined ? "the others" : others.join(", ");
+    report(
+      problem("fontMissing", `subsets of ${module}`, `without a list of subsets, loadFont() loads all of them. Only "${SUBSET}" is supported yet, and not ${which}. Other characters are an error, or come from the next font in font-family that has them`, `Write subsets: ["${SUBSET}"], if the text needs no other characters.`, null, "warning"),
+    );
   }
   function missing(style: string, weight: string): void {
     const path = `fonts/${name.toLowerCase()}/${weight}${style === "normal" ? "" : `-${style}`}-${SUBSET}.woff2`;
@@ -94,23 +115,30 @@ export function googleFont(name: string, family: string | null, files: readonly 
 
   /** Reports every font that is missing, not only the first. The frame waits for the fonts, as for any other. */
   function loadFont(style?: string, options?: LoadFontOptions) {
-    if (style === undefined) unsupported("loadFont()", "it needs a style here. Without one, Remotion loads all of them, and that is not supported yet", `Write for example ${EXAMPLE}.`);
-    if (!STYLES.includes(style!)) unsupported("loadFont()", `there is no style "${String(style)}"`, `Use "${STYLES.join('" or "')}".`);
+    if (style !== undefined && !STYLES.includes(style)) unsupported("loadFont()", `there is no style "${String(style)}"`, `Use "${STYLES.join('" or "')}".`);
     const { weights, subsets, ignoreTooManyRequestsWarning: _, ...others } = (options ?? {}) as LoadFontOptions & Record<string, unknown>;
     for (const [option, value] of Object.entries(others)) {
       if (value !== undefined) unsupported(`loadFont({ ${option} })`, "this option is not supported", option === "document" ? "Remove it. The video is the only document." : "Remove it.");
     }
-    const wanted = listOf("weights", weights);
-    for (const subset of listOf("subsets", subsets)) {
-      if (subset !== SUBSET) report(problem("apiPart", `loadFont({ subsets: ["${subset}"] }) of ${module}`, `only the subset "${SUBSET}" is supported yet`, `Use subsets: ["${SUBSET}"], if the text needs no other characters.`));
+    const named = weights === undefined ? null : listOf("weights", weights);
+    if (subsets !== undefined) {
+      for (const subset of listOf("subsets", subsets)) {
+        if (subset !== SUBSET) report(problem("apiPart", `loadFont({ subsets: ["${subset}"] }) of ${module}`, `only the subset "${SUBSET}" is supported yet`, `Use subsets: ["${SUBSET}"], if the text needs no other characters.`));
+      }
     }
     const faces: FontFace[] = [];
-    for (const weight of wanted) {
-      const found = files.filter((one) => one.style === style && String(one.weight) === weight);
-      if (found.length === 0) missing(style!, weight);
-      faces.push(...found.map(faceOf));
+    for (const one of style === undefined ? STYLES.filter((all) => everything().styles[all] !== undefined) : [style]) {
+      const all = available?.styles[one];
+      if (available !== null && all === undefined) unsupported("loadFont()", `${fontFamily} has no style "${one}"`, `Use "${Object.keys(available.styles).join('" or "')}".`);
+      for (const weight of named ?? everything().styles[one]!.map(String)) {
+        if (all !== undefined && !all.map(String).includes(weight)) unsupported("loadFont()", `${fontFamily} has no weight "${weight}" in style "${one}"`, `It has ${all.join(", ")}.`);
+        const found = files.filter((file) => file.style === one && String(file.weight) === weight);
+        if (found.length === 0) missing(one, weight);
+        faces.push(...found.map(faceOf));
+      }
     }
     const described = describe();
+    if (subsets === undefined) onlyLatin();
     // This loads them too. A font that is there already stays where it is.
     for (const face of faces) fontSet.add(face);
     return { ...described, waitUntilDone: () => Promise.all(faces.map((face) => face.loaded)).then(() => undefined) };
