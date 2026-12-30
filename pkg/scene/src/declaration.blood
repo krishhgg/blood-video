@@ -24,7 +24,7 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 53] = [
+priv const WITHOUT_EFFECT: [(str, str); 52] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
@@ -32,7 +32,7 @@ priv const WITHOUT_EFFECT: [(str, str); 53] = [
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
-    ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
+    ("outline", "none"), ("outline-style", "none"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
     ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
@@ -204,6 +204,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { ZERO } else { read_length(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
+        // `anywhere` also makes the narrowest width of a box smaller, and is not supported.
+        "overflow-wrap" => c.style.text.breaks_words = pick(mut v, [("normal", false), ("break-word", true)])?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
 
         // It changes only form controls, and of those only a button is supported. Its own look has a border that is
