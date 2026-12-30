@@ -432,9 +432,9 @@ priv fn find_ends(faces: Vec<Face>, mut p: Paragraph) {
 priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
     p.is_safe = Vec.filled(p.text.len() + 1, false)
     p.is_safe[0] = true
-    // For each character, the look it was measured with and whether it is joined, and its width. `kind_of`
-    // knows no others.
-    let widths: Vec<(u32, i64)> = Vec.filled(0x2600, (0xFFFF_FFFF, 0))
+    // The character that was measured, the look it was measured with and whether it is joined, and its width. Characters
+    // from U+2600 on share a place with another one. Then the last one stays.
+    let widths: Vec<(u64, u32, i64)> = Vec.filled(0x2600, (0, 0xFFFF_FFFF, 0))
     let at = 0u64
     for char in p.text.chars() {
         let c = code(char).to_u64()
@@ -447,12 +447,13 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
         let look = p.owners[from]
         let k = p.looks[look.to_u64()]
         let key = look * 2 + if p.is_joined[from] { 1 } else { 0 }
-        if widths[c].0 != key {
+        let place = c % widths.len()
+        if widths[place].0 != c || widths[place].1 != key {
             // -1 is never the width: alone the font cannot set it, so the text around it matters.
             let width = width_between(faces, p, k, from, at) ?? -1
-            widths[c] = (key, width)
+            widths[place] = (c, key, width)
         }
-        p.is_safe[at] = widths[c].1 == p.pen[at] - p.pen[from]
+        p.is_safe[at] = widths[place].2 == p.pen[at] - p.pen[from]
     }
 }
 

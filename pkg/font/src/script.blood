@@ -22,6 +22,7 @@ priv fn script_of(c: u32) -> Result<u32, Feature> {
     if c == 0xAD || c == 0x34F || c == 0x61C || c == 0x180E || c == 0xFEFF { return .Err(.InvisibleCharacter) }
     if (c >= 0x200B && c <= 0x200D) || (c >= 0x2060 && c <= 0x206F) { return .Err(.InvisibleCharacter) }
     if (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0xE0000 && c <= 0xE0FFF) { return .Err(.InvisibleCharacter) }
+    if is_emoji(c) { return .Ok(COMMON) }
     if c == 0x200E || c == 0x200F || (c >= 0x202A && c <= 0x202E) { return .Err(.BidirectionalText) }
     if (c >= 0x590 && c <= 0x8FF) || (c >= 0xFB1D && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFE) { return .Err(.BidirectionalText) }
     if (c >= 0x10800 && c <= 0x10FFF) || (c >= 0x1E800 && c <= 0x1EFFF) { return .Err(.BidirectionalText) }
