@@ -18,7 +18,7 @@ A bundled project connects once, while it loads:
 
 ```js
 bloodVideo.connect({
-  // The list that Runtime.compositions returns as JSON, or a promise of it
+  // The list that Runtime.compositions returns as JSON, or a promise of it. The host does not look inside it.
   compositions({ props }) {},
   // { ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
