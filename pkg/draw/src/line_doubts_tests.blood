@@ -29,6 +29,15 @@ test "a dash that ends along a curve is found" {
     assert !has_dash_end_on_curve(segments_of(curve.split(" ")), [15.62, 40.0], 0.0, .Butt, HALF) && has_dash_end_on_curve(segments_of(curve.split(" ")), [15.62, 40.0], 0.0, .Butt, AS_IS)
 }
 
+test "the length of a path is that of all its subpaths" {
+    let near: fn([str], f64) -> bool = { words, wanted => (length_of_path(segments_of(words)) - wanted).abs() < 0.001 }
+    assert length_of_path([]) == 0.0 && near(["M5,5", "M9,9"], 0.0)
+    // What a move jumps over does not count, and a line after the end begins at the start of the closed one.
+    assert near(["M0,0", "L30,0", "M90,90", "L90,100"], 40.0) && near(["M0,0", "L3,0", "L3,4", "Z", "L0,2"], 14.0)
+    // Half of a circle, and a curve that is a straight line.
+    assert near(["M10,0", "W10,10,0,10,0.70710677", "W-10,10,-10,0,0.70710677"], 31.41593) && near(["M0,0", "Q5,0,10,0"], 10.0)
+}
+
 test "a thin line that is refused is found before" {
     provide { std.tasks.PoolTasks } {
         let wide = bvideo.contract.Transform { a: 2.0, b: 0.0, c: 0.0, d: 0.5, e: 0.0, f: 0.0 }
