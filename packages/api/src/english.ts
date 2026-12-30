@@ -1,5 +1,5 @@
 // Texts in English, as Chrome writes them with "en-US". Other languages are refused, because we have no words and rules for them.
-// The steps are those of ECMA-402. What it leaves open is recorded in test/observed-numbers.json.
+// The steps are those of ECMA-402. What it leaves open is recorded in test/observed-numbers.json and test/observed-dates.json.
 import { refuse } from "./problem.ts";
 
 const ONLY_ENGLISH = "only English texts are supported, as in en-US";
@@ -21,7 +21,17 @@ export interface NumberRules {
   grouped: boolean;
 }
 /** The options that ECMA-402 knows, and the only values that change nothing here. Every other name is ignored, as in a browser. */
-const PLAIN: Record<string, readonly unknown[]> = {
+type Plain = Record<string, readonly unknown[]>;
+function optionsOf(options: unknown, plain: Plain, feature: string): Record<string, unknown> {
+  if (options === null) throw new TypeError("Cannot convert null to an object");
+  const given = Object(options ?? {}) as Record<string, unknown>;
+  for (const name in plain) {
+    const value = given[name];
+    if (value !== undefined && !plain[name]!.includes(value)) refuse("browserGlobal", `${name} of ${feature}`, "this option is not supported yet", "Build this part of the text yourself.");
+  }
+  return given;
+}
+const PLAIN_NUMBER: Plain = {
   localeMatcher: ["lookup", "best fit"], numberingSystem: ["latn"], style: ["decimal"], currency: [], currencyDisplay: [], currencySign: [], unit: [], unitDisplay: [],
   notation: ["standard"], compactDisplay: [], signDisplay: ["auto"], minimumIntegerDigits: [1], minimumSignificantDigits: [], maximumSignificantDigits: [],
   roundingIncrement: [1], roundingMode: ["halfExpand"], roundingPriority: ["auto"], trailingZeroDisplay: ["auto"],
@@ -29,12 +39,7 @@ const PLAIN: Record<string, readonly unknown[]> = {
 
 /** https://tc39.es/ecma402/#sec-setnfdigitoptions, for decimals only. */
 export function numberRules(options: unknown, feature: string): NumberRules {
-  if (options === null) throw new TypeError("Cannot convert null to an object");
-  const given = Object(options ?? {}) as Record<string, unknown>;
-  for (const name in PLAIN) {
-    const value = given[name];
-    if (value !== undefined && !PLAIN[name]!.includes(value)) refuse("browserGlobal", `${name} of ${feature}`, "this option is not supported yet", "Build this part of the text yourself.");
-  }
+  const given = optionsOf(options, PLAIN_NUMBER, feature);
   const digits = (name: string): number | undefined => {
     if (given[name] === undefined) return undefined;
     const value = Number(given[name]);
@@ -78,4 +83,73 @@ export function numberText(value: number | bigint, { least, most, grouped }: Num
   const before = digits.slice(0, point).replace(/^0+(?=\d)/, "") || "0";
   const after = digits.slice(point).replace(/0+$/, "").padEnd(least, "0");
   return sign + (grouped ? before.replace(/\B(?=(\d{3})+$)/g, ",") : before) + (after === "" ? "" : `.${after}`);
+}
+
+// ---- Dates and times, in UTC
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const NUMBERS = ["numeric", "2-digit"] as const;
+const WORDS = ["long", "short", "narrow"] as const;
+const DATE_PARTS = { weekday: WORDS, year: NUMBERS, month: [...NUMBERS, ...WORDS], day: NUMBERS } as const;
+const TIME_PARTS = { hour: NUMBERS, minute: NUMBERS, second: NUMBERS } as const;
+const PARTS = { ...DATE_PARTS, ...TIME_PARTS };
+type Part = keyof typeof PARTS;
+export type DateRules = { [P in Part]?: (typeof PARTS)[P][number] } & { hour12: boolean };
+const PLAIN_DATE: Plain = {
+  localeMatcher: ["lookup", "best fit"], calendar: ["gregory"], numberingSystem: ["latn"], timeZone: ["UTC"], hourCycle: [], era: [], dayPeriod: [],
+  fractionalSecondDigits: [], timeZoneName: [], formatMatcher: ["basic", "best fit"], dateStyle: [], timeStyle: [],
+};
+
+/** https://tc39.es/ecma402/#sec-createdatetimeformat. A method for dates adds a date if no part of one is asked for, and one for times a time. */
+export function dateRules(options: unknown, kind: "date" | "time" | "any", feature: string): DateRules {
+  const given = optionsOf(options, PLAIN_DATE, feature);
+  const rules: DateRules = { hour12: given["hour12"] === undefined || Boolean(given["hour12"]) };
+  for (const name in PARTS) {
+    if (given[name] === undefined) continue;
+    const value = String(given[name]);
+    if (!(PARTS[name as Part] as readonly string[]).includes(value)) throw new RangeError(`Value ${value} out of range for ${feature} options property ${name}`);
+    Object.assign(rules, { [name]: value });
+  }
+  const has = (parts: object) => Object.keys(parts).some((name) => name in rules);
+  if (kind === "any" ? !has(PARTS) : !has(kind === "date" ? DATE_PARTS : TIME_PARTS)) {
+    if (kind !== "time") Object.assign(rules, { year: "numeric", month: "numeric", day: "numeric" });
+    if (kind !== "date") Object.assign(rules, { hour: "numeric", minute: "numeric", second: "numeric" });
+  }
+  // Browsers have no form for these either. They write "2026 (day: 5)" or "3 PM (second: 5)", and not in the same way for all values.
+  const { weekday, year, month, day, hour, minute, second } = rules;
+  const lack = (what: string, missing: string) => refuse("browserGlobal", `${what} without ${missing} in ${feature}`, "there is no usual way to write this in English", `Ask for the ${missing} too, or build the text yourself.`);
+  if (year && day && !month) lack("year and day", "month");
+  if (weekday && (year || month) && !day) lack(`weekday and ${month ? "month" : "year"}`, "day");
+  if (hour && second && !minute) lack("hour and second", "minute");
+  return rules;
+}
+
+/** The order of the parts and what stands between them is recorded: test/observed-dates.json. */
+export function englishDate(date: Date, { weekday, year, month, day, hour, minute, second, hour12 }: DateRules): string {
+  const number = (value: number, style: string) => (style === "2-digit" ? String(value % 100).padStart(2, "0") : String(value));
+  const word = (name: string, style: string) => (style === "long" ? name : name.slice(0, style === "short" ? 3 : 1));
+  const isWord = month !== undefined && month !== "numeric" && month !== "2-digit";
+  const fullYear = date.getUTCFullYear();
+  // The year before 1 is 1 too, namely 1 BC.
+  const years = year && number(fullYear > 0 ? fullYear : 1 - fullYear, year);
+  const months = month && (isWord ? word(MONTHS[date.getUTCMonth()]!, month) : number(date.getUTCMonth() + 1, month));
+  const days = day && number(date.getUTCDate(), day);
+  const weekdays = weekday && word(DAYS[date.getUTCDay()]!, weekday);
+  const joined = (parts: (string | undefined)[], between: string) => parts.filter((part) => part !== undefined).join(between);
+
+  let dates = !isWord ? joined([months, days, years], "/") : joined([joined([months, days], " "), years], days ? ", " : " ");
+  if (weekdays) dates = month ? `${weekdays}, ${dates}` : joined([days, weekdays], " ");
+
+  const hours = date.getUTCHours();
+  const clock: string[] = [];
+  if (hour) clock.push(hour12 ? number(hours % 12 || 12, hour) : number(hours, "2-digit"));
+  // Two digits, except for one that stands alone.
+  const alone = !hour && !(minute && second);
+  if (minute) clock.push(number(date.getUTCMinutes(), alone ? "numeric" : "2-digit"));
+  if (second) clock.push(number(date.getUTCSeconds(), alone ? "numeric" : "2-digit"));
+  const times = clock.join(":") + (hour && hour12 ? (hours < 12 ? " AM" : " PM") : "");
+  if (dates === "" || times === "") return dates + times;
+  const onlyWeekday = weekday && !month && !day && hour && (minute || hour12);
+  return `${dates}${month === "long" ? " at " : onlyWeekday ? " " : ", "}${times}`;
 }
