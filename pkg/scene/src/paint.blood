@@ -787,6 +787,10 @@ fn Painter.resource(mut p: Painter, kind: bvideo.contract.ResourceKind, sha256: 
     (p.resources.len() - 1).to_u32()
 }
 
+/// How far a letter without an italic file leans to the right, for each pixel above the baseline. General knowledge of 2D libraries,
+/// source unknown, and confirmed by our recordings: see "Slanted letters" in docs/fonts.md.
+priv const SLANT: f32 = 0.25
+
 /// One thing in a line: text, or the background of an inline element.
 @derive(Copy)
 priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: bvideo.contract.Color }
@@ -820,7 +824,10 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
+        // The baseline stays where it is, so the places of the letters do too.
+        if piece.slanted { p.commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: 0.0, c: -SLANT, d: 1.0, e: f(SLANT.to_f64() * baseline), f: 0.0 }, pure_scale: false }) }
         p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        if piece.slanted { p.commands.push(.PopTransform) }
     }
 }
 

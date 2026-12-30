@@ -621,6 +621,26 @@ test "a baseline is on a whole pixel before a transform" {
     }
 }
 
+test "slanted letters lean around their baseline" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let commands: Vec<Vec<bvideo.contract.Command>> = []
+        for style in ["", "font-style: italic"] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"font-family: 'Poppins'; font-size: 20px; $style\">ab</div>"))?
+            let painted = paint(lay_out(t, [], fonts, 640, 360), [], fonts, 640, 360)
+            commands.push(painted.list.commands.clone())
+        }
+        let (upright, slanted) = (commands[0].clone(), commands[1].clone())
+        assert upright.len() == 1 && slanted.len() == 3 && slanted[1] == upright[0] && slanted[2] is .PopTransform
+        let .DrawGlyphs { glyphs, .. } = upright[0] else { assert false }
+        let .PushTransform { matrix: m, .. } = slanted[0] else { assert false }
+        // A point on the baseline stays, and one 8 px above it moves by 2 px.
+        let moved = [m.c * y + m.e for y in [glyphs[0].y, glyphs[0].y - 8.0]]
+        assert m.a == 1.0 && m.b == 0.0 && m.d == 1.0 && m.f == 0.0 && moved == [0.0, 2.0]
+    }
+}
+
 /// A list with this many different warnings, and then this many different errors.
 priv fn filled(warnings: u64, errors: u64) -> Vec<bvideo.contract.Diagnostic> {
     let found = Findings { list: [] }

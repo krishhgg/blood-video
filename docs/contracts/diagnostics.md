@@ -119,7 +119,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
 | BV4004 | The first font named for this text is not loaded, or none is named |
-| BV4005 | Bold or italic font file missing |
+| BV4005 | Bold font file missing |
 | BV4006 | Text that the font cannot set |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
 | BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
