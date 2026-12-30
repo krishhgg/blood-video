@@ -1858,3 +1858,63 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; line-height: 1.2; width: 200px"><img src="lantern.png" style="width: 20px; height: 20px" /><br />B</div></div>
 0,0,40960,23040 0,0,12800,3136 0,0,1280,1280
 0,0,0,1472,788,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 15px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,2174 1298,0,576,640
+0,2,0,895,1298,1280 0,2,1874,895,1298,1280
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 15px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,2303 1298,1663,576,640
+0,2,0,0,1298,1280 0,2,1874,0,1298,1280
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.75px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,3198 2142,0,576,640
+0,2,0,1087,2142,2112 0,2,2718,1087,2142,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.75px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,3775 2142,3135,576,640
+0,2,0,0,2142,2112 0,2,2718,0,2142,2112
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 49.5px; line-height: 2.6666667">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,12158 4284,0,576,640
+0,2,0,5823,4284,4160 0,2,4860,5823,4284,4160
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 49.5px; line-height: 2.6666667">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,13823 4284,13183,576,640
+0,2,0,2112,4284,4160 0,2,4860,2112,4284,4160
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 93.75px; line-height: 0.827">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,5890 8112,0,576,640
+0,2,0,-607,8112,7936 0,2,8688,-607,8112,7936
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 93.75px; line-height: 0.827">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,9633 8112,8993,576,640
+0,2,0,-1536,8112,7936 0,2,8688,-1536,8112,7936
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 93.75px; line-height: 2.973">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,25178 8112,0,576,640
+0,2,0,12269,8112,7936 0,2,8688,12269,8112,7936
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 93.75px; line-height: 2.973">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,28973 8112,28333,576,640
+0,2,0,4928,8112,7936 0,2,8688,4928,8112,7936
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 15px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,2238 1236,0,576,640
+0,2,0,895,1236,1344 0,2,1812,895,1236,1344
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 15px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,2239 1236,1599,576,640
+0,2,0,-64,1236,1344 0,2,1812,-64,1236,1344
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 24.75px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,3262 2039,0,576,640
+0,2,0,1087,2039,2240 0,2,2615,1087,2039,2240
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 24.75px; line-height: 1.3333333">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,3711 2039,3071,576,640
+0,2,0,-64,2039,2240 0,2,2615,-64,2039,2240
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 49.5px; line-height: 2.6666667">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,12222 4078,0,576,640
+0,2,0,5759,4078,4416 0,2,4654,5759,4078,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 49.5px; line-height: 2.6666667">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,13759 4078,13119,576,640
+0,2,0,1984,4078,4416 0,2,4654,1984,4078,4416
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 93.75px; line-height: 0.827">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,6018 7722,0,576,640
+0,2,0,-671,7722,8384 0,2,8298,-671,7722,8384
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 93.75px; line-height: 0.827">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,9505 7722,8865,576,640
+0,2,0,-1728,7722,8384 0,2,8298,-1728,7722,8384
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 93.75px; line-height: 2.973">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: 100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,25370 7722,0,576,640
+0,2,0,12205,7722,8384 0,2,8298,12205,7722,8384
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 93.75px; line-height: 2.973">Tx <img src="lantern.png" style="width: 9px; height: 10px; vertical-align: -100%" /> Tx</div></div>
+0,0,40960,23040 0,0,40960,28781 7722,28141,576,640
+0,2,0,4672,7722,8384 0,2,8298,4672,7722,8384

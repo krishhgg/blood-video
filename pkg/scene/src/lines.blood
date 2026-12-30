@@ -73,7 +73,7 @@ priv fn raise_of(s: Style) -> i64 {
     resolve(length, match s.text.line_height {
         // `paragraph` reports a share of it.
         .Normal => 0,
-        .Times(n) => units(n * rounded(s.text.size) + 0.00001),
+        .Times(n) => times_size(n, s.text.size),
         .Px(px) => units(rounded(px)),
     })
 }
@@ -103,7 +103,7 @@ priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Insi
     out
 }
 
-/// Bytes of text that count as one step of work.
+/// Bytes of text that count as one step of work. The number is ours.
 priv const STEP: u64 = 16
 
 priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
