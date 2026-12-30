@@ -1,0 +1,116 @@
+// What `window`, `document` and media queries answer, and listeners for `resize`. fixtures/page has one composition for each case.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import { ask, Replayer, shuffled } from "./engine-host.ts";
+
+const script = await bundled(join(import.meta.dirname, "fixtures/page/src/index.jsx"));
+async function viewer(realm = bareRealm(), code = script) {
+  const host = await load(realm, code);
+  const replayer = new Replayer();
+  return async (composition: string, frame = 0) => {
+    const result = await ask(host, { kind: "frame", composition, props: "{}", frame });
+    const text = result.status === "frame" ? (replayer.apply(result.bytes).tree()[0]?.children?.[0]?.text ?? null) : null;
+    // The package motion asks for the time while it loads.
+    const found = result.diagnostics.filter(({ severity }) => severity === "error");
+    return { text, said: found.map(({ code, feature }) => `${code} ${feature}`), messages: found.map(({ message, fix }) => `${message}. ${fix}`) };
+  };
+}
+async function inBoth(run: (show: Awaited<ReturnType<typeof viewer>>) => Promise<void>): Promise<void> {
+  await run(await viewer());
+  const quickjs = await quickJsRealm();
+  try {
+    await run(await viewer(quickjs));
+  } finally {
+    quickjs.dispose();
+  }
+}
+const right = (text: string) => ({ text, said: [], messages: [] });
+
+test("the page is as large as the composition, visible, and has a bare <html>", () =>
+  inBoth(async (show) => {
+    assert.deepEqual(await show("Values", 3), right('[3,640,360,1,"undefined","function",false,"visible"]'));
+    assert.deepEqual(await show("Html"), right('["",false,"en"]'));
+    // Another composition of another size, and back.
+    assert.deepEqual(await show("Values", 4), right('[4,640,360,1,"undefined","function",false,"visible"]'));
+  }));
+
+test("media queries answer by the size of the composition and as recorded", () =>
+  inBoth(async (show) => {
+    const bySize = [true, true, false, false, false, false, true, true];
+    assert.deepEqual(await show("Queries"), right(JSON.stringify([...bySize, false, false, false, true, false, false, false])));
+    assert.deepEqual(await show("Square"), right("true"));
+    for (let index = 0; index < 10; index++) {
+      const { text, said } = await show(`Bad${index}`);
+      assert.equal(text, null);
+      assert.match(said.join(), /^BV3007 window\.matchMedia\("[^"]*"\)$/, `Bad${index}`);
+    }
+  }));
+
+const SAME = {
+  Sets: (at: number) => `1280 in frame ${at}`,
+  SetsAll: () => "1280",
+  Once: () => "1",
+  Twice: () => '[[true,"resize",1280]]',
+  FromTop: () => "1280",
+  FirstHeard: (at: number) => `${at}`,
+  Later: () => "later",
+  Mobile: () => "true",
+  QuietQuery: () => "quiet",
+};
+test("a listener for resize is called, and calling it again with the same values changes nothing", () =>
+  inBoth(async (show) => {
+    for (const [scene, text] of Object.entries(SAME)) for (const at of [2, 0, 0]) assert.deepEqual(await show(scene, at), right(text(at)), scene);
+  }));
+
+test("a listener that does something else each time is an error in every frame", () =>
+  inBoth(async (show) => {
+    for (const scene of ["CountsState", "CountsRef", "CountsInRef", "CountsMemo", "CountsClass", "CountsInstance", "CountsShown", "CountsText"]) {
+      for (const at of [1, 2]) {
+        const { said, messages } = await show(scene, at);
+        assert.deepEqual(said, ['BV3008 a listener for "resize"'], scene);
+        assert.match(messages[0]!, /it changed something when it was called again.*useVideoConfig\(\)/);
+      }
+    }
+    // The listener at the top of the module is there too.
+    assert.deepEqual((await show("QueryHeard")).said, ['BV3008 a listener for "resize" or "change"']);
+    assert.match((await show("Large")).messages.join(), /remember too much/);
+    assert.deepEqual((await show("Sets")).said, [], "the next frame is not touched by it");
+  }));
+
+test("everything else about the page is an error that names it", () =>
+  inBoth(async (show) => {
+    const cases: Record<string, string> = {
+      Throws: "BV3001 component",
+      Moves: "BV3008 the time in motion-dom",
+      EventPart: 'BV3007 the "resize" event.timeStamp',
+      QueryPart: 'BV3007 window.matchMedia("(hover)").media',
+      QueryEvent: 'BV3007 window.matchMedia("(hover)").addEventListener("click")',
+      Writes: "BV3007 window.innerWidth =",
+      WritesClass: "BV3007 document.documentElement.className",
+      AddsClass: "BV3007 document.documentElement.classList.add",
+    };
+    for (const [scene, said] of Object.entries(cases)) assert.deepEqual(await show(scene).then(({ text, said }) => [text, said]), [null, [said]], scene);
+  }));
+
+test("the size is an error where the composition is not known yet", async () => {
+  assert.throws(() => bareRealm().run(`globalThis.asksEarly = true; ${script}`), /BV3007: window\.innerWidth: .*not known yet which one is rendered/);
+  const show = await viewer();
+  // The size of one composition is not that of the next.
+  assert.deepEqual(await show("LetsRootAsk"), right("true"));
+  for (const at of [0, 1]) assert.deepEqual((await show("Values", at)).said, ["BV3007 window.innerWidth"]);
+});
+
+test("1, 4 and 8 workers give the same frames in any order", async () => {
+  const scenes = Object.entries(SAME);
+  const jobs = Array.from({ length: 48 }, (_, index) => index);
+  for (const [count, order] of [[1, jobs], [1, shuffled(jobs)], [4, shuffled(jobs, 2)], [8, shuffled(jobs, 3)]] as const) {
+    const workers = await Promise.all(Array.from({ length: count }, () => viewer()));
+    for (const [index, job] of order.entries()) {
+      const [scene, text] = scenes[job % scenes.length]!;
+      const at = job % 7;
+      assert.deepEqual(await workers[index % count]!(scene, at), right(text(at)), `${scene} in frame ${at}, ${count} workers`);
+    }
+  }
+});

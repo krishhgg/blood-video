@@ -292,6 +292,17 @@ const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
 let frameTime = 0;
 export const setFrameTime = (time: number): void => void (frameTime = time);
 
+export interface Size {
+  width: number;
+  height: number;
+}
+let size: Size | null = null;
+/** Null until the composition is known. */
+export const setPageSize = (next: Size | null): void => void (size = next);
+/** Recorded in Remotion 4.0.550: the page is as large as the composition, also with a scale. */
+export const pageSize = (feature: string): Size =>
+  size ?? refuse("browserGlobal", feature, "the page is as large as the composition, and it is not known yet which one is rendered", "Ask for it inside the component of the composition, or use width and height from useVideoConfig() there.");
+
 /** What packages have asked for. */
 const asked = new Set<string>();
 let answered = false;
@@ -581,10 +592,13 @@ export const fontSet = {
   },
 };
 
+const parts = new WeakSet<object>();
+/** Made by only(). To list what is in one is reported. */
+export const isPagePart = (value: object): boolean => parts.has(value);
 /** An object whose missing parts are reported instead of being undefined. */
-function only(name: string, known: object, message: string, fix: string): object {
+export function only(name: string, known: object, message: string, fix: string): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
-  return new Proxy(known, {
+  const made = new Proxy(known, {
     // A promise that resolves with the object asks for "then".
     get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : report(part)),
     set: (_, part) => report(part),
@@ -594,6 +608,8 @@ function only(name: string, known: object, message: string, fix: string): object
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
+  parts.add(made);
+  return made;
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
 
@@ -610,7 +626,10 @@ const LOOKS = {
   childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
 const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document");
-const html = only("document.documentElement", listenersOf("document.documentElement"), NO_BROWSER, USE_ELEMENTS);
+// Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
+const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
+const html = only("document.documentElement", { className: "", classList, lang: "en", ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
+const VISIBLE = { hidden: false, visibilityState: "visible" };
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
 /** For a host that runs promise jobs first and timers after them. */
@@ -682,7 +701,7 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", { fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,

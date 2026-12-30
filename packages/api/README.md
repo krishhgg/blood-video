@@ -149,18 +149,32 @@ Anything else in this table's right column is reported when it is used. Other na
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
 - **Refs** have no DOM element. Reading anything from one is an error, except `addEventListener` and `removeEventListener`.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
-- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS, with the counts in [`observed-listeners.json`](test/observed-listeners.json):
+- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS, with the counts in [`observed-listeners.json`](test/observed-listeners.json):
 
   | In Remotion | Events | Here |
   | --- | --- | --- |
   | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that, and so does `scrollend`, because nothing scrolls. | Never |
   | For each browser tab, before the first effect | `load` and `pageshow` on `window`, `DOMContentLoaded` on both, `readystatechange` on `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
-  | In every frame | `resize` | An error |
+  | In every frame | `resize` on `window` | In every frame, [see below](#resize) |
   | By real time | `transitionend`, `animationend` and the like | An error |
 
   **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. `window` and `document` get `mouseover`, and an element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
 - **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. Any other use is an error.
-- **`window.addEventListener` works, and there is still no `window`.** `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. Only a name that is written in the code works: `globalThis[name]` is undefined.
+- **Parts of the page answer as recorded in Remotion 4.0.550** on Linux x64 and macOS:
+
+  | Name | Answer |
+  | --- | --- |
+  | `window.innerWidth`, `window.innerHeight` | The size of the composition. An error at the top of a module and in the list of compositions, where it is not known yet. |
+  | `window.devicePixelRatio` | 1. In Remotion it is the scale of the render, which we do not have. |
+  | `window.matchMedia()` | `min-`, `max-` or exact `width` and `height` in px, `orientation`, `prefers-reduced-motion`, `prefers-color-scheme`, `hover`, `any-hover`, `pointer`, `any-pointer: fine`, joined by `and` or commas, after `screen` or `all`. The page is light, and nobody asks for less motion. There is no mouse, as on Linux; on macOS there is one. Any other query is an error. |
+  | `document.hidden`, `document.visibilityState` | `false`, `"visible"` |
+  | `document.documentElement` | `className` is empty, `classList.contains()` is `false`, `lang` is `"en"`. Changing them is an error. |
+
+- <a id="resize"></a>**A listener for `resize` is called in every frame, and must do the same each time.** Remotion sends `resize` once in every frame, after the effects, although the size stays the same, and the picture shows what the listener did. We do that too. Then we call the listeners a second time, which must change nothing. If it does, the picture would depend on how many frames a browser tab has rendered, so it is an error (BV3008). `setWidth(window.innerWidth)` is fine, and `setCount((count) => count + 1)` is not.
+  - Listeners for `change` of a media query are only called in the second round, because it is not recorded for which queries Remotion sends it. So what they set must be there already. For `prefers-reduced-motion` it never comes.
+  - Compared are the elements, the state of components, and what is in refs and memos. **Not seen** is a change to a variable outside the components, to a field of a class instance, or to a store outside React that no component shows. A value of `motion` cannot be set in a frame at all (BV3008).
+  - More than about a million values in the state cannot be compared and are an error.
+- **`window.innerWidth` works, and there is still no `window`.** `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. The names also work after `globalThis.` and `self.`, but not alone, as in `innerWidth`, and not by a name that is worked out: `globalThis[name]` is undefined.
 - **Components of `motion` and `framer-motion`**, such as `<motion.div>`, animate by real time, and here only their first render counts. Every frame with one starts from a fresh tree, so these are right:
   - `style` with values from `useCurrentFrame()`, also the shorthands such as `x` and `rotate`
   - `animate` with such values, if the component itself has `initial={false}`

@@ -6,6 +6,7 @@ import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
 import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
+import { snapshot } from "./snapshot.ts";
 import { ID_PREFIX } from "./style.ts";
 import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
 
@@ -175,6 +176,10 @@ export class Mount {
   /** To be asked when the frame is complete. */
   motionProblems(): Diagnostic[] {
     return this.container.hasMotion ? motionProblems(this.container.root!.current) : [];
+  }
+  /** What the tree shows and what its components remember. */
+  snapshot(): unknown[] | null {
+    return snapshot(this.container.root!.current);
   }
   render(element: ReactNode): void {
     reconciler.updateContainerSync(element, this.#root, null, null);

@@ -1,0 +1,186 @@
+// What a page answers, and listeners for `resize` and for media queries. One composition for each case.
+import { motion, motionValue } from "motion/react";
+import { Component, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Composition, registerRoot, useCurrentFrame } from "remotion";
+
+const say = (use) => () => <p>{JSON.stringify(use(useCurrentFrame()))}</p>;
+const matches = (query) => window.matchMedia(query).matches;
+const onResize = (run) => useEffect(() => (window.addEventListener("resize", run), () => window.removeEventListener("resize", run)));
+const outside = { count: 0, rootAsks: false };
+const moved = motionValue(0);
+/** Made at the top of a module, before the size is known. */
+const wide = window.matchMedia("(min-width: 768px)");
+let fromTop = null;
+window.addEventListener("resize", () => fromTop?.());
+
+/** As shadcn/ui has it. */
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(undefined);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const heard = () => setIsMobile(window.innerWidth < 768);
+    query.addEventListener("change", heard);
+    heard();
+    return () => query.removeEventListener("change", heard);
+  }, []);
+  return isMobile;
+}
+class Counts extends Component {
+  state = { count: 0 };
+  heard = () => this.setState(({ count }) => ({ count: count + 1 }));
+  componentDidMount = () => window.addEventListener("resize", this.heard);
+  render = () => <p>still</p>;
+}
+
+const cases = {
+  Values: say((frame) => [frame, window.innerWidth, globalThis.innerHeight, self.devicePixelRatio, typeof window, typeof window.matchMedia, document.hidden, document.visibilityState]),
+  Square: say(() => matches("(orientation: portrait)")),
+  LetsRootAsk: say(() => (outside.rootAsks = true)),
+  Html: say(() => [document.documentElement.className, document.documentElement.classList.contains("dark"), document.documentElement.lang]),
+  Queries: say(() => [
+    wide.matches,
+    ...["(min-width: 768px)", "(max-width: 767px)", "only screen and (min-width:100px) and (max-width: 767.5px)", "(min-width: 9999px), (orientation: portrait)", "(MAX-HEIGHT: 0)", "(width: 1920px)", "screen"].map(matches),
+    ...["(prefers-reduced-motion: reduce)", "(prefers-reduced-motion)", "(prefers-color-scheme: dark)", "(prefers-color-scheme: light)", "(hover: hover)", "(pointer: coarse)", "(any-pointer: fine)"].map(matches),
+  ]),
+  ...Object.fromEntries(["print", "", "(min-width: 48rem)", "(min-width: 5)", "not (hover)", "(min-width: 1px) or (hover)", "(any-pointer: coarse)", "(made-up: 1px)", "(constructor)", "(hover: constructor)"].map((query, index) => [`Bad${index}`, say(() => matches(query))])),
+  Sets: () => {
+    const [size, setSize] = useState({ width: 0 });
+    onResize(() => setSize({ width: window.innerWidth }));
+    return <p>{`${size.width} in frame ${useCurrentFrame()}`}</p>;
+  },
+  // A ref, a memo and a state that are written again with the same.
+  SetsAll: () => {
+    const [, again] = useReducer((count) => count, 0);
+    const [size, setSize] = useState(new Map());
+    const ref = useRef(null);
+    const element = useRef(null);
+    const memo = useMemo(() => ({ list: [size, new (class {})()] }), [size]);
+    useEffect(() => {}, [memo.list[1]]);
+    const made = <i>made while rendering</i>;
+    onResize(() => {
+      ref.current = { made, all: new Set([1]), width: window.innerWidth, html: document.documentElement, query: wide, node: element.current, at: new Date(5), run: () => {} };
+      ref.current.self = ref.current;
+      memo.last = [1, 2];
+      setSize(new Map([["width", { is: window.innerWidth, shown: <b>{window.innerWidth}</b> }]]));
+      again();
+    });
+    return <p ref={element}>{`${size.get("width")?.is}`}</p>;
+  },
+  Once: () => {
+    const [count, setCount] = useState(0);
+    useEffect(() => {
+      const run = () => setCount((old) => old + 1);
+      window.addEventListener("resize", run, { once: true });
+      window.addEventListener("resize", run, { once: true }); // The same one.
+    }, []);
+    return <p>{count}</p>;
+  },
+  Twice: () => {
+    const [heard, setHeard] = useState([]);
+    useEffect(() => {
+      const all = [];
+      const run = () => setHeard([...new Set([...heard, "same"])]);
+      const listener = { handleEvent(event) { all[0] = [this === listener, event.type, event.target.innerWidth]; setHeard([...all]); } };
+      window.addEventListener("resize", run);
+      window.removeEventListener("resize", run);
+      window.addEventListener("resize", null);
+      window.addEventListener("resize", listener);
+      window.addEventListener("resize", listener, { passive: true });
+      window.removeEventListener("resize", listener, true); // Another one.
+    }, []);
+    return <p>{JSON.stringify(heard)}</p>;
+  },
+  FromTop: () => {
+    const [width, setWidth] = useState(0);
+    useEffect(() => ((fromTop = () => setWidth(window.innerWidth)), () => void (fromTop = null)), []);
+    return <p>{width}</p>;
+  },
+  // The first frame that it hears stays, so a tree that has shown another frame would show that one.
+  FirstHeard: () => {
+    const [first, setFirst] = useState(null);
+    const frame = useCurrentFrame();
+    useEffect(() => ((fromTop = () => setFirst((old) => old ?? frame)), () => void (fromTop = null)));
+    return <p>{first}</p>;
+  },
+  // What the listener sets starts a timer of 0 ms, and that shows something.
+  Later: () => {
+    const [text, setText] = useState("no");
+    onResize(() => setTimeout(() => setText("later"), 0));
+    return <p>{text}</p>;
+  },
+  Mobile: () => <p>{String(useIsMobile())}</p>,
+  QuietQuery: () => {
+    const [text, setText] = useState("quiet");
+    useEffect(() => window.matchMedia("(prefers-reduced-motion: reduce)").addListener(() => setText("heard")), []);
+    return <p>{text}</p>;
+  },
+  // Errors.
+  CountsState: () => {
+    const [, setCount] = useState(0);
+    onResize(() => setCount((count) => count + 1));
+    return <p>still</p>;
+  },
+  CountsRef: () => {
+    const ref = useRef(0);
+    onResize(() => void ref.current++);
+    return <p>still</p>;
+  },
+  CountsInRef: () => {
+    const ref = useRef({ all: [] });
+    onResize(() => void ref.current.all.push(1));
+    return <p>still</p>;
+  },
+  CountsMemo: () => {
+    const memo = useMemo(() => ({ count: 0 }), []);
+    onResize(() => void memo.count++);
+    return <p>still</p>;
+  },
+  CountsClass: Counts,
+  CountsInstance: () => {
+    const [, set] = useState(null);
+    onResize(() => set(new (class {})()));
+    return <p>still</p>;
+  },
+  CountsShown: () => {
+    const [, again] = useState({});
+    onResize(() => (outside.count++, again({})));
+    return <p title={`${outside.count}`}>shown</p>;
+  },
+  CountsText: () => {
+    const [, again] = useState({});
+    onResize(() => (outside.count++, again({})));
+    return <p>it is {outside.count}</p>;
+  },
+  Moves: () => {
+    onResize(() => moved.set(window.innerWidth));
+    return <motion.p>still</motion.p>;
+  },
+  QueryHeard: () => {
+    const [text, setText] = useState("no");
+    useEffect(() => window.matchMedia("(min-width: 100px)").addEventListener("change", ({ matches }) => setText(`heard ${matches}`)), []);
+    return <p>{text}</p>;
+  },
+  Throws: () => {
+    useEffect(() => window.addEventListener("resize", () => { throw new Error("in the listener"); }));
+    return <p>still</p>;
+  },
+  Large: () => {
+    const [list] = useState(() => new Float32Array(1_100_000));
+    onResize(() => {});
+    return <p>{list.length}</p>;
+  },
+  EventPart: () => (onResize((event) => event.timeStamp), <p>still</p>),
+  QueryPart: say(() => window.matchMedia("(hover)").media),
+  QueryEvent: say(() => window.matchMedia("(hover)").addEventListener("click", () => {})),
+  Writes: say(() => (window.innerWidth = 5)),
+  WritesClass: () => (useEffect(() => void (document.documentElement.className = "dark")), <p>still</p>),
+  AddsClass: () => (useEffect(() => document.documentElement.classList.add("dark")), <p>still</p>),
+};
+if (globalThis.asksEarly) window.innerWidth;
+
+const sizes = { Values: [640, 360], Queries: [1920, 1080], Mobile: [640, 360], Square: [100, 100] };
+const Root = () => {
+  if (outside.rootAsks) window.innerWidth;
+  return Object.entries(cases).map(([id, component]) => <Composition key={id} id={id} component={component} width={sizes[id]?.[0] ?? 1280} height={sizes[id]?.[1] ?? 720} fps={30} durationInFrames={24} />);
+};
+registerRoot(Root);
