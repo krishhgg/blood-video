@@ -124,6 +124,18 @@ test "a size that we do not know has a reason" {
     }
 }
 
+test "a size that we do not know: a table has none, and what is in it has one" {
+    let t = Tree.new()
+    // A table with a block in it, and a table that the block in it counts from.
+    t.apply(operations("<div><div style=\"display: table\"><div style=\"width: 30px; height: 20px\"></div></div><div style=\"display: table; position: relative\"><div style=\"width: 40px; height: 20px\"></div></div></div>"))?
+    let sizes = sizes_of(t, [], [], 640, 360)?
+    let answers: Vec<str> = []
+    for id in [2u32, 3, 4, 5] {
+        answers.push(try { if sizes.of(id)? is .Some(s) { "${s.offset.width}" } else { "none" } } catch { NoSize { reason } => reason.clone() })
+    }
+    assert answers == [TABLE, "30", TABLE, IN_MIXED]
+}
+
 test "the visible part of an element is that of Chromium" {
     provide { std.sys.Host } {
         let (count, nothing, refused, skipped, wrong) = compare_visible("pkg/scene/testdata/visible.txt")?

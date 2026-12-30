@@ -39,8 +39,8 @@ pub enum Visible { Nothing, Part(SizeRect) }
 /// Why there are no sizes: the layout has an error, so they could be wrong.
 pub struct Unsure { pub found: Findings }
 
-/// We cannot tell the size of this element: it is a `<br>` or an inline element with blocks in it, or such an element with
-/// `position: relative` is its `offsetParent`.
+/// We cannot tell the size of this element: it is a `<br>`, a table or an inline element with blocks in it, or its
+/// `offsetParent` is a table or such an inline element.
 pub struct NoSize { pub reason: str }
 
 /// The sizes in a frame of this size, in pixels. `images` and `faces` are as for `lay_out`.
@@ -70,7 +70,7 @@ pub fn Sizes.visible(s: Sizes, id: u32) -> Option<Visible> fails { NoSize } {
 }
 
 /// An element that `offsetLeft` and `offsetTop` count from, and where they start on the page before transforms. That is not
-/// `known` in an inline element with blocks in it.
+/// `known` in a table or an inline element with blocks in it.
 @derive(Copy)
 priv struct SizeOrigin { id: Option<u32>, x: i64, y: i64, known: bool = true }
 
@@ -110,8 +110,8 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
         let origin = v.origin
         if !b.is_anonymous && v.at != 0 {
             let id = t.nodes[b.place].id
-            let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
-            if holds_absolutes(b.style) { origin = SizeOrigin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks } }
+            let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if b.style.is_table { Known.Not(TABLE) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
+            if holds_absolutes(b.style) { origin = SizeOrigin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks && !b.style.is_table } }
         }
         if b.style.clips {
             let clip = seen_at(view.map, left + p.border.left, top + p.border.top, left + p.width - p.border.right, top + p.height - p.border.bottom)
@@ -161,7 +161,8 @@ priv fn may_touch(a: Extent, b: Extent) -> bool {
 priv fn is_exact(v: f64) -> bool { v.abs() < 8192.0 && (v * 1024.0).floor() == v * 1024.0 }
 
 priv const MIXED: str = "we do not know the size of an inline element with a block in it"
-priv const IN_MIXED: str = "its offsetParent is an inline element with a block in it, and we do not know where that starts"
+priv const TABLE: str = "we do not know the sizes of an element with `display: table`"
+priv const IN_MIXED: str = "its offsetParent is an inline element with a block in it or has `display: table`, and we do not know where that starts"
 
 priv const NO_TRANSFORM: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
 
