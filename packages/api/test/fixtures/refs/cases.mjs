@@ -102,6 +102,7 @@ const inPixels = ([text, back]) => [text, LOSSY[text] ?? back];
 const NEAR = [
   ["0.01234567", "0.0123456", "0.0123457"], ["-0.05678999", "-0.0567899", "-0.05679"], ["0.00345678912", "0.0034567", "0.00345679"], ["0.123456789", "0.123457", "0.123457"], ["0.000000123456", "1e-07", "1.23456e-07"],
   ["0.00000001", "0", "1e-08"], ["-0.00000001", "0", "-1e-08"], ["1.23456789e-2", "0.0123457", "0.0123457"], ["3.4567891e-5", "3.45679e-05", "3.45679e-05"], ["0.0999999999", "0.0999999", "0.1"],
+  ["0.01234567e0", "0.0123457", "0.0123457"], ["0.000000012345e3", "1.2345e-05", "1.2345e-05"], // Expected before the fourth recording: with an exponent nothing is dropped.
 ];
 export const ONE_OF_TWO = [["opacity", "0.1234565"], ["left", "0.1234565px"], ["transform", "rotate(0.1234565deg)"], ["transform", "translateX(0.1234565px)"], ["left", "100000.5px"], ["opacity", "100000.5"]];
 // The second recording and a probe showed that it is not only px. A transform loses decimals if every function in it is one of CUT, and keeps them
