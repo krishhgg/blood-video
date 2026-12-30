@@ -52,7 +52,7 @@ These sums work in a browser, but are reported here: a division by 0 or by a len
 | `inherit` | The value of the parent. |
 | `initial` | The value in the standard, for example `inline` for `display`, and `content-box` for `box-sizing`. |
 | `unset` | `inherit` for the properties that children take over anyway (those of text and `color`), and `initial` for all others. |
-| `revert` | What the browser has for the tag, see [Tags](#tags), for example `block` for `display` of a `<div>` and the margins of a `<p>`. Without such a value it is `unset`. It skips the page's `border-box`, so `box-sizing: revert` is `content-box`. |
+| `revert` | What the browser has for the tag, see [Tags](#tags), for example `block` for `display` of a `<div>` and the margins of a `<p>`. Without such a value it is `unset`. It skips the page's `border-box`, so `box-sizing: revert` is `content-box`, except on a `<button>`. |
 | `revert-layer`, `revert-rule` | The value without all style sheets, or the `style` attribute, whichever has the word. With `revert-rule` only without the same rule. |
 
 One use of `inherit` is reported. A background, shadow or border that has the parent's text colour may be `currentcolor`, and would then change with the colour of the child. It is reported if the two text colours differ.
@@ -65,8 +65,9 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 
 | Property | Values |
 |---|---|
-| `display` | `none`, `block`, `inline`, `flex`, and `list-item`, which is a block with a marker, see `list-style` |
+| `display` | `none`, `block`, `inline`, `flex`. `inline-block` and `inline-flex` too, but not in a line of text: a flex item or an absolute box is a `block` or a `flex` box then. `list-item` is a block with a marker, see `list-style`. |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
+| `appearance` | `none`, `auto`, `button`. It does nothing: only the browser's own look of a form control depends on it, and that is reported, see [Tags](#tags). |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides, and `inset-` and `margin-` with `block`, `inline`, `block-start` and so on | length, `%`, `auto` |
 | `padding` and its sides, and `padding-block`, `padding-inline` and their `-start` and `-end` | length, `%` |
@@ -236,6 +237,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 | `u`, `ins`, `s`, `del`, `strike`, `abbr` with `title` | a line under or through the text, see below |
 | `code`, `kbd`, `samp`, `tt`, `pre` | `font-family: monospace`, see below |
 | `mark` | black on yellow |
+| `button` | see below |
 | `span`, `time`, `data`, `label`, `a` without `href`, `abbr` | nothing |
 | `img`, `br` | see [Layout](#layout) and [Text](#text) |
 
@@ -247,6 +249,10 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.
 - **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address. That was recorded in a browser started fresh, as for a render. One that has been to other pages before could paint links to them as visited.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
+- **A `button`** has its text in the middle, in black Arial of 40/3 px, on a grey background, and `border-box`. Without a width it is only as wide as its contents, also with `display: block` or `flex`, unless it is stretched as a flex item. Contents that are lower than the button are in the middle of it, except with `display: flex`. All of this is as recorded.
+  - The border that a browser gives it is reported with BV2002, so a button needs a `border` of its own, such as `none`. The reset sheets of Tailwind and others have one.
+  - It starts as an `inline-block`, and that is reported in a line of text with BV5001. Give it `display: block` or `flex`, or put it in a flex box.
+  - `type` is allowed. `disabled` is reported, because it changes the look.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
 ## What elements start with
@@ -268,6 +274,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
 `record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows.
+
+`buttons.txt` has 292 layouts like those of `words.txt`, but about half of the elements are buttons. `labels.txt` has 300 like those of `text.txt` with text in buttons.
 
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 

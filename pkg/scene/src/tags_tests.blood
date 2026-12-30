@@ -36,13 +36,19 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "margin-left" => same_px(s.margin.d, wanted.margin.d),
         "color" => s.text.color == wanted.text.color,
         "background-color" => s.background == wanted.background,
+        "text-align" => s.text.align == wanted.text.align,
+        "box-sizing" => s.border_box == wanted.border_box,
         "font-family" => s.text.families == wanted.text.families,
         "padding-top" => s.padding.a == wanted.padding.a,
         "padding-right" => s.padding.b == wanted.padding.b,
         "padding-bottom" => s.padding.c == wanted.padding.c,
         "padding-left" => s.padding.d == wanted.padding.d,
-        // What no picture shows, and what `text-decoration-line` and `white-space-collapse` say.
-        "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
+        "border-top-width" | "border-right-width" | "border-bottom-width" | "border-left-width" => [s.sides.a.width, s.sides.b.width, s.sides.c.width, s.sides.d.width] == [2.0, 2.0, 2.0, 2.0] && value == "2px",
+        // This style is reported.
+        "border-top-style" | "border-right-style" | "border-bottom-style" | "border-left-style" => value == "outset",
+        // The same as above, and what no picture shows.
+        "appearance" | "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
+        _ if name.starts_with("border-block-") || name.starts_with("border-inline-") => return .None,
         // Only text from right to left could show it.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
@@ -105,6 +111,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         if tag == "img" || tag == "br" { continue }
         if !drawn.contains(tag) { drawn.push(tag.clone()) }
         let is_right = reports.all({ r => match r.clone() {
+            "border-style: outset" => tag == "button",
             // Each of these is looked for below, but only if Chromium has it.
             "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
             "white-space: pre" => p[3].contains("white-space-collapse"),
@@ -125,7 +132,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
     }
     assert wrong == []
     drawn.sort()
-    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
+    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote button cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
 } }
 
 test "layouts with the browser's own styles are as in Chromium" {

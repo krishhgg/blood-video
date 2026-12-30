@@ -184,6 +184,13 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         l.heights[at] = base_height(inside)
     }
 
+    if s.is_button && boxes[at].content != .Flex {
+        // The contents are in the middle, and at the top if they are too long.
+        let first = if boxes[at].content == .Lines { lines(boxes, faces, at, inside, false, mut l)? } else { stack(boxes, faces, at, inside, true, false, mut l)? }
+        let content = std.num.max(first.height + first.bottom.sum(), 0)
+        let height = inside.height ?? if space.is_natural { content } else { fit_height(s, content + frame.down(), space.base_height, frame.down()) - frame.down() }
+        inside.y += std.num.max(height - content, 0) / 2
+    }
     let filled = match boxes[at].content {
         .Blocks => stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
         .Flex => flex(boxes, faces, at, inside, write, mut l)?,
@@ -329,7 +336,8 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             }
             continue
         }
-        let done = flow(boxes, faces, child, Space { base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
+        let width: Option<i64> = if s.is_button && s.width == .Auto { .Some(button_width(boxes, faces, at, child, inside, mut l)?) } else { .None }
+        let done = flow(boxes, faces, child, Space { width, base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
         reach += done.top.reach() + done.height + done.bottom.reach()
         strut = strut.join(done.top)
         let place = y + if pending { 0 } else { strut.sum() }
@@ -353,6 +361,15 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     }
     if write { check_reach(boxes, at, reach, mut l) }
     Filled { height: y, top: if is_first { strut } else { top }, bottom: strut, is_through: is_first, baseline }
+}
+
+/// The width of a button without one of its own in a block. Unlike other blocks, it does not fill the parent.
+priv fn button_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> i64 fails { TooComplex } {
+    let s = boxes[at].style
+    let height = height_for(boxes, parent, at, base_height(inside), inside.width)
+    let widths = child_widths(boxes, faces, at, height, base_height(inside), .Some(inside.width), mut l)?
+    let room = inside.width - margins(s, inside.width).across()
+    fit_width(s, shrink_to_fit(widths, room), .Some(inside.width), borders(s).across() + paddings(s, inside.width).across())
 }
 
 /// The boxes of a frame and where they are.
