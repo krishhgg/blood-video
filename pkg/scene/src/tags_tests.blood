@@ -18,8 +18,8 @@ priv fn same_px(a: Size, b: Size) -> bool {
 
 /// Whether a style has what `getComputedStyle` gave. None for a property that says nothing about our text.
 priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<bool> {
-    // None of these is drawn, so each has to be reported.
-    if name == "text-decoration-line" { return .Some(reports.contains("text-decoration-line: $value")) }
+    if name == "text-decoration-line" { return .Some(if value == "underline" { s.decoration.underline } else { reports.contains("text-decoration-line: $value") }) }
+    if name == "text-decoration-style" { return .Some(value == "solid" || !s.decoration.is_solid) }
     if name == "white-space-collapse" { return .Some(reports.contains("white-space: pre")) }
     if reports.contains("font-family: monospace") && (name == "font-size" || name.starts_with("margin")) { return .None }
     let wanted = styled("$name: $value")
@@ -47,7 +47,7 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         // This style is reported.
         "border-top-style" | "border-right-style" | "border-bottom-style" | "border-left-style" => value == "outset",
         // The same as above, and what no picture shows.
-        "appearance" | "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
+        "appearance" | "cursor" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
         _ if name.starts_with("border-block-") || name.starts_with("border-inline-") => return .None,
         // Only text from right to left could show it.
         "unicode-bidi" if value == "isolate" => return .None,
@@ -113,7 +113,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         let is_right = reports.all({ r => match r.clone() {
             "border-style: outset" => tag == "button",
             // Each of these is looked for below, but only if Chromium has it.
-            "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
+            "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
             "white-space: pre" => p[3].contains("white-space-collapse"),
             "font-family: monospace" => p[3].contains("font-family: monospace") && !p[1].contains("font-size"),
             _ => false,
@@ -205,9 +205,9 @@ test "sizes of code are reported where the font of the computer changes them" {
 priv fn href(address: str) -> Vec<Named> { [Named { name: "href", value: address.clone() }, Named { name: "target", value: "_blank" }] }
 
 test "links and the attributes of tags" {
-    assert element_refusals(element("a", href("https://a.b"), "")).len() == 1 && element_refusals(element("a", href("https://a.b"), ""))[0].contains("text-decoration-line: underline")
+    assert element_refusals(element("a", href("https://a.b"), "")).is_empty()
     // It leads to the page itself.
-    assert element_refusals(element("a", href(""), "")).len() == 2
+    assert element_refusals(element("a", href(""), "")).len() == 1
     assert element_refusals(element("span", href("a"), "")).len() == 2
     assert element_refusals(element("label", [Named { name: "for", value: "a" }], "")).is_empty()
 }
@@ -325,10 +325,10 @@ test "text in a link is painted in the colour of links" { provide { std.sys.Host
     }
     assert links == 3067
     for (html, reports, wanted) in [
-        ("<a href=\"#a\" style=\"text-decoration: none\">ab<u>cde</u></a>f", "BV2001 text-decoration-line: underline", (5u64, 1u64)),
+        ("<a href=\"#a\" style=\"text-decoration: none\">ab<u>cde</u></a>f", "", (5u64, 1u64)),
         ("<a href=\"#a\" style=\"text-decoration: none\">ab<u style=\"text-decoration: none\">cde</u></a>f", "", (5, 1)),
         ("<a href=\"#a\" style=\"text-decoration: none; color: black\">ab<u style=\"text-decoration: none\">cde</u></a>f", "", (0, 6)),
-        ("<a href=\"#a\">ab</a>f", "BV2001 text-decoration-line: underline", (2, 1)),
+        ("<a href=\"#a\">ab</a>f", "", (2, 1)),
         ("<a>ab</a>f", "", (0, 3)),
     ] {
         let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\">$html</div>", 640, 360)?
@@ -356,24 +356,24 @@ test "kerning goes over the border of an element only if the size has the same 3
 
 test "the last declaration decides whether a line or a space of the browser counts" {
     for (tag, more, style, wanted) in [
-        ("u", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "", "text-decoration: none; text-decoration-line: revert", "underlined "),
+        ("u", "", "text-decoration-line: none; text-decoration: revert", "underlined "),
         ("u", "", "text-decoration-line: revert; text-decoration: none", ""),
         ("u", "", "text-decoration: revert; text-decoration-line: none", ""),
         ("u", "", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
-        ("u", "", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
-        ("u", "", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "underlined "),
+        ("u", "", "text-decoration: initial; text-decoration-line: revert", "underlined "),
         ("u", "", "text-decoration-line: revert; text-decoration: unset", ""),
-        ("s", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
+        ("s", "", "text-decoration: none; text-decoration-line: revert", "BV2002 text-decoration-line: line-through"),
         ("pre", "font-family: A; ", "white-space: normal; white-space: revert", "BV2002 white-space: pre"),
         ("pre", "font-family: A; ", "white-space: revert; white-space: nowrap", ""),
         // It is not read, and reported itself.
-        ("u", "", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
+        ("u", "", "text-decoration: none !important; text-decoration-line: revert", "underlined BV2002 text-decoration: none !important"),
         ("u", "", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
     ] {
         let found = Findings { list: [] }
-        let _ = tag_style(tag, TextStyle {}, "$more$style", mut found)
-        let got = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
+        let s = tag_style(tag, TextStyle {}, "$more$style", mut found)
+        let got = "${if s.decoration.underline { "underlined " } else { "" }}${std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")}"
         assert "<$tag> $style: $got" == "<$tag> $style: $wanted"
     }
 }

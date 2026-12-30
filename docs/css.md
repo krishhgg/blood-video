@@ -68,6 +68,9 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 |---|---|
 | `display` | `none`, `block`, `inline`, `flex`. `inline-block` and `inline-flex` too, but not in a line of text: a flex item or an absolute box is a `block` or a `flex` box then. `list-item` is a block with a marker, see `list-style`. |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
+| `text-decoration`, `text-decoration-line` | `none`, `underline`. See [Lines under text](#lines-under-text). `line-through`, `overline` and several lines are not read. |
+| `text-decoration-color` | A colour |
+| `text-decoration-style`, `text-decoration-thickness`, `text-decoration-skip-ink`, `text-underline-offset`, `text-underline-position` | All values are read. If there is a line, only `solid` and `auto` are drawn, and the others are reported with BV5010. |
 | `appearance` | `none`, `auto`, `button`. It does nothing: only the browser's own look of a form control depends on it, and that is reported, see [Tags](#tags). |
 | `position` | `static`, `relative`, `absolute` |
 | `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides, and `inset-` and `margin-` with `block`, `inline`, `block-start` and so on | length, `%`, `auto` |
@@ -261,6 +264,51 @@ Drawn with the warning BV5013:
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
+### Lines under text
+
+`text-decoration: underline` draws a solid line, in the thickness and at the place that Chromium takes for `auto`, with gaps where letters get into it. *s* is the font size, *f* the baseline before it is rounded, *h* a tenth of *s* but at least 1 px, and *o* is *s* / 20, rounded up.
+
+| Rule | Where it comes from |
+|---|---|
+| The line is a tenth of *s* thick, in whole pixels, rounded down, and at least 1 | Our recordings. That it is a tenth: general knowledge, source unknown |
+| Its first row is *o* below the rounded baseline | Our recordings |
+| Each text node has its own line on each line of text, right behind its letters. It goes from the start of the first letter to the end of the last one, with its `letter-spacing`, and both ends are soft. | Our recordings |
+| Its colour is `text-decoration-color`, or else the colour of the letters of the element that asks for the line | [CSS Text Decoration 3](https://www.w3.org/TR/css-text-decor-3/), sections 2.2 and 2.4, and our recordings for `-webkit-text-fill-color` |
+| If two elements around a text ask for a line, both are drawn, the outer one first | Our recordings |
+| A letter makes a gap if its outline gets into a band. With *d* for *f* + ½ − ⌊*f* + ½⌋, the band goes from *o* + *d* to *o* + *d* + *h* − 1 below the rounded baseline. There is one gap for each letter, `Font.reach` says from where to where, and it is *h* wider at both sides. | Our recordings. That there are gaps, and that their width depends on the thickness: general knowledge, source unknown |
+| `/`, `\` and `_` never make a gap | Our recordings, with all of ASCII |
+| The ends of a gap are hard: a pixel has no line if its middle is in the gap | Our recordings |
+| Under a scale, all of this is done first, and then scaled. The upper and lower edge of the line are soft then. A gap reaches from *f* + *o* − ½ to *f* + *o* + *h* + ½, so a row that the line only touches can go through. | Our recordings: 1,125 rows, no exception |
+
+No source of a browser or of a drawing library was read.
+
+Reported with BV5010, because we have not recorded them, or because they need more than rectangles:
+
+- Other styles, thicknesses, offsets and places, and `text-decoration-skip-ink: none` or `all`.
+- Text of another size than the element with the line has, for example `<u>a <small>b</small></u>`, and one text in two fonts.
+- An element with a line around a box that has the text. The line has to be on the element with the text, or on an inline element.
+- Text with Chinese, Japanese or Korean letters.
+- Turned, skewed, mirrored and stretched elements. Moving and scaling them is fine.
+
+**How close it is.** 1,200 texts were recorded with Chromium 161 on Linux x86-64 and judged once, with our own pictures. The line was written down before: 99 of 100 gaps begin and end at the right pixel, and texts with visible letters have an SSIM of at least 0.985. Both held.
+
+| Texts | Right in every pixel, to 2 steps of 255 |
+|---|---|
+| Letters that make no gap | 120 of 120 |
+| With gaps | 236 of 240 |
+| With an element of another weight inside | 117 of 120 |
+| On several lines | 115 of 120 |
+| On several lines, centred | 117 of 120 |
+| Scaled by 0.5 to 1.5 | 117 of 120 |
+| Moved by parts of a pixel | 119 of 120 |
+| One line in another | 118 of 120 |
+| Letters visible, a link in the text | 120 of 120 by SSIM, the lowest 0.9992 |
+
+- **Gaps:** 5,271 of 5,291 are right, 99.6%. In 16 of the 20 others one end is off by one pixel.
+- **Three gaps under an "@"** in PT Serif, at 12, 15 and 20 px, are 3, 5 and 6 pixels too long. We do not know why. The other 15 texts with that sign in that font are right.
+- **One gap** at the end of a line was not counted, because the last pixel behind it differs by 11 steps.
+- **Texts:** 21 of the 1,080 with letters that cannot be seen have a wrong pixel, 1 to 12 of them.
+
 ## Tags
 
 These have the styles that a browser gives them, from the [HTML standard, "Rendering"](https://html.spec.whatwg.org/multipage/rendering.html#non-replaced-elements). `own_styles` in `tags.blood` has the values.
@@ -278,8 +326,9 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 | `ul`, `ol`, `menu`, `dir` | `display: block`, 40 px of padding at the left, a marker for each item, and margins of 1em above and below. In another list, at any depth, they have no margins. |
 | `li` | `display: list-item` |
 | `dl`, `dt`, `dd` | `display: block`. `dl` has the margins of the other lists, `dd` one of 40 px at the left. |
-| `a` with `href` | blue and underlined, see below |
-| `u`, `ins`, `s`, `del`, `strike`, `abbr` with `title` | a line under or through the text, see below |
+| `a` with `href` | blue and [underlined](#lines-under-text) |
+| `u`, `ins` | [a line under the text](#lines-under-text) |
+| `s`, `del`, `strike`, `abbr` with `title` | a line through the text, or a dotted one under it. Both are reported, see below. |
 | `code`, `kbd`, `samp`, `tt`, `pre` | `font-family: monospace`, see below |
 | `mark` | black on yellow |
 | `button` | see below |
@@ -290,7 +339,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
 - **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
 - **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
-- **Lines under and through text** are not drawn. They are reported with BV2002, unless there is `text-decoration: none` or `inherit`.
+- **Lines through and over text** are not drawn. They are reported with BV2002, unless there is `text-decoration: none` or `inherit`. The dotted line of `abbr` is BV5010.
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.
 - **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address. That was recorded in a browser started fresh, as for a render. One that has been to other pages before could paint links to them as visited.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
@@ -335,7 +384,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 ## How it is checked
 
-`pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
+`pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all 3,640 of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
 `record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 

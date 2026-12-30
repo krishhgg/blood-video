@@ -100,6 +100,18 @@ pub enum Transform {
     Matrix(bvideo.contract.Transform),
 }
 
+/// What `text-decoration` says. Children do not take it over, but the line goes on under their text.
+@derive(Copy, Eq, Show)
+pub struct Decoration {
+    pub underline: bool = false
+    /// None for `currentcolor`.
+    pub color: Option<bvideo.contract.Color> = .None
+    /// `text-decoration-style: solid`
+    pub is_solid: bool = true
+    /// Whether `text-decoration-thickness` is anything but `auto`.
+    pub has_thickness: bool = false
+}
+
 /// What children take over from their parent.
 @derive(Eq, Show)
 pub struct TextStyle {
@@ -122,6 +134,10 @@ pub struct TextStyle {
     pub kerning: Option<bool> = .None
     /// `font-variant-numeric: tabular-nums`
     pub tabular_numbers: bool = false
+    /// Whether `text-underline-offset`, `text-underline-position` and `text-decoration-skip-ink` are `auto`. Nothing else is drawn.
+    pub offset_is_auto: bool = true
+    pub position_is_auto: bool = true
+    pub skips_ink: bool = true
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false
@@ -142,6 +158,7 @@ fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > NO_SI
 @derive(Eq, Show)
 pub struct Style {
     pub text: TextStyle = TextStyle {}
+    pub decoration: Decoration = Decoration {}
 
     pub display: Display = .Inline
     /// `display: list-item`, which is a block with a marker.

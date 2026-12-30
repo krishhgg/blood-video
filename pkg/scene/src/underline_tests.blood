@@ -1,0 +1,167 @@
+namespace bvideo.scene
+
+priv fn has_ink(pixels: [u8], x: u64, y: u64) -> bool {
+    let i = (y * 480 + x) * 4
+    pixels[i] < 253 || pixels[i + 1] < 253 || pixels[i + 2] < 253
+}
+
+priv fn has_row(pixels: [u8], y: u64) -> bool {
+    for x in 0..480u64 { if has_ink(pixels, x, y) { return true } }
+    false
+}
+
+/// The rows and columns of the gaps in the lines of one cell. The letters are transparent, so all that is there is a line. Of the
+/// rows that touch each other, the middle one counts.
+priv fn gaps_in(pixels: [u8], top: u64) -> Vec<(u64, u64, u64)> {
+    let out: Vec<(u64, u64, u64)> = []
+    let start = top
+    for y in top..top + 121 {
+        if y < top + 120 && has_row(pixels, y) { continue }
+        if y > start {
+            let row = (start + y) / 2
+            let end: Option<u64> = .None
+            for x in 0..480u64 {
+                if !has_ink(pixels, x, row) { continue }
+                if end is .Some(e) { if x > e { out.push((start, e, x)) } }
+                end = .Some(x + 1)
+            }
+        }
+        start = y + 1
+    }
+    out
+}
+
+/// Left, top, width and height of what one cell shows, at least 11 by 11.
+priv fn ink_box(pixels: [u8], top: u64) -> (u64, u64, u64, u64) {
+    let (left, right, first, last) = (480u64, 0u64, top + 120, top)
+    for y in top..top + 120 { for x in 0..480u64 { if has_ink(pixels, x, y) {
+        left = std.num.min(left, x)
+        right = std.num.max(right, x + 1)
+        first = std.num.min(first, y)
+        last = std.num.max(last, y + 1)
+    } } }
+    left = std.num.min(left, 469)
+    first = std.num.min(first, top + 109)
+    (left, first, std.num.max(right, left + 11) - left, std.num.max(last, first + 11) - first)
+}
+
+/// How many texts and gaps of each kind there are, and how many are right in every pixel, to 2 steps.
+priv struct Lined { kinds: Vec<(str, u64, u64)>, gaps: u64, exact: u64, off: Vec<str> }
+
+/// Draws the pages of a folder of `testdata/record_underlines.mjs` and compares each text.
+///
+/// The line was written down before the set on Linux x86-64 was recorded, and that set is judged once: 99 of 100 gaps begin and end
+/// at the pixel where Chromium's do, and each text with visible letters has an SSIM of at least 0.985. A text that is refused has
+/// missed. Texts with a pixel that differs by more than 2 steps are named, with how many pixels and by how much.
+priv fn compare_underlines(folder: str) -> Lined needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, std.Overflow, font.Malformed, font.Unsupported, image.Error, BadScene } {
+    let (faces, files): (Vec<Face>, Vec<(str, Vec<u8>)>) = ([], [])
+    for (family, weight, file) in [("Poppins", 400u32, "poppins/Poppins-Regular"), ("Poppins", 700, "poppins/Poppins-Bold"), ("PT Serif", 400, "ptserif/PT_Serif-Web-Regular"), ("PT Serif", 700, "ptserif/PT_Serif-Web-Bold")] {
+        let bytes = std.sys.Fs.read("fixtures/fonts/$file.ttf")?
+        faces.push(Face { family: family.clone(), weight, italic: false, sha256: std.crypto.sha256(bytes), font: font.parse(bytes.clone())? })
+        files.push(("$file.ttf", move bytes))
+    }
+    let out = Lined { kinds: [], gaps: 0, exact: 0, off: [] }
+    let (last, got, wanted): (str, Vec<u8>, Vec<u8>) = ("", [], [])
+    for line in std.sys.Fs.read_text("$folder/cells.tsv")?.lines() {
+        let p = line.split("\t")
+        if p[0] != last {
+            last = p[0].clone()
+            got = match draw_page(faces, [], files, std.sys.Fs.read_text("$folder/$last.html")?, 480, 360, 0)? { .Ok(bytes) => bytes, .Err(why) => { out.off.push("$last $why"); [] } }
+            wanted = image.decode(std.sys.Fs.read("$folder/page$last.png")?, image.Caps.default())?.pixels
+        }
+        let top = std.num.parse_u64(p[2])? * 120
+        let (over, most) = (0u64, 0u8)
+        if got.is_empty() {
+            over = 1
+            if p[1] != "seen" { out.gaps += gaps_in(wanted, top).len() }
+        } else {
+            for i in top * 480 * 4..(top + 120) * 480 * 4 {
+                let gap = std.num.max(got[i], wanted[i]) - std.num.min(got[i], wanted[i])
+                most = std.num.max(most, gap)
+                if gap > 2 { over += 1 }
+            }
+            if p[1] == "seen" {
+                // Letters have single pixels that differ, see docs/fonts.md. So here SSIM counts, in the box around what is seen.
+                let alike = ssim(got, wanted, 480, ink_box(wanted, top))
+                out.off.push("$line SSIM $alike, with $over pixels")
+                over = if alike >= 0.985 { 0 } else { over }
+            } else {
+                let (a, b) = (gaps_in(got, top), gaps_in(wanted, top))
+                let same = 0u64
+                for g in b { if a.contains(g) { same += 1 } }
+                out.exact += same
+                // A gap that ends in another place is one miss, and so is one too many.
+                out.gaps += std.num.max(a.len(), b.len())
+                if same < a.len() || same < b.len() { out.off.push("$line gaps $a, not $b") }
+            }
+        }
+        let at = out.kinds.find_index({ k => k.0 == p[1] }) ?? out.kinds.len()
+        if at == out.kinds.len() { out.kinds.push((p[1].clone(), 0, 0)) }
+        if over == 0 { out.kinds[at].1 += 1 } else { out.off.push("$line over $over most $most") }
+        out.kinds[at].2 += 1
+    }
+    out
+}
+
+/// What is painted under a text, and what is reported.
+priv fn lines_of(fonts: Vec<Face>, html: str) -> (Vec<(bvideo.contract.Rect, bvideo.contract.Color)>, str) fails { BadScene } {
+    let (_, laid) = lay_out_page(fonts, "<div style=\"font: 40px 'Poppins'; white-space: nowrap\">$html</div>", 640, 360)?
+    let Painted { list, found, .. } = paint(move laid, [], fonts, 640, 360)
+    let fills: Vec<(bvideo.contract.Rect, bvideo.contract.Color)> = []
+    for command in list.commands { if command is .FillRect { rect, color } { fills.push((rect, color)) } }
+    (fills, std.text.join(["${d.code} ${d.feature}" for d in found.list], ", "))
+}
+
+test "a line under text that we have not recorded is reported" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let inner = "BV5010 text-decoration-line under text of another size"
+    let turned = "BV5010 text-decoration-line in a turned, skewed, mirrored or stretched element"
+    for (html, wanted) in [
+        ("<u>xg</u>", ""), ("<ins>xg</ins>", ""), ("<a href=\"#a\">xg</a>", ""), ("<u style=\"text-decoration: none\">xg</u>", "none"),
+        ("<span style=\"text-decoration: underline wavy\">xg</span>", "BV5010 text-decoration-style"), ("<abbr title=\"a\">xg</abbr>", "BV5010 text-decoration-style"),
+        ("<u style=\"text-decoration-thickness: 2px\">xg</u>", "BV5010 text-decoration-thickness"), ("<u style=\"text-decoration-thickness: auto\">xg</u>", ""),
+        ("<u style=\"text-underline-offset: 2px\">xg</u>", "BV5010 text-underline-offset"), ("<u style=\"text-underline-position: under\">xg</u>", "BV5010 text-underline-position"),
+        ("<u style=\"text-decoration-skip-ink: none\">xg</u>", "BV5010 text-decoration-skip-ink"), ("<u><span style=\"text-decoration-skip-ink: none\">xg</span></u>", "BV5010 text-decoration-skip-ink"),
+        ("<u><span style=\"font-size: 20px\">xg</span></u>", inner), ("<u><span style=\"font-weight: 700\">xg</span></u>", ""),
+        ("<u style=\"display: block\"><div>xg</div></u>", "BV5010 text-decoration-line"),
+        // An absolute box has no line of the elements around it.
+        ("<u style=\"display: block\"><div style=\"position: absolute\">xg</div></u>", "none"),
+        ("<u style=\"display: block; transform-origin: 0 0; transform: translate(1.5px, 2.25px) scale(1.5)\">xg</u>", ""),
+        ("<u style=\"display: block; transform: rotate(2deg)\">xg</u>", turned.clone()), ("<u style=\"display: block; transform: scaleX(-1)\">xg</u>", turned.clone()), ("<u style=\"display: block; transform: scaleY(2)\">xg</u>", turned.clone()),
+        // Nothing of it is seen.
+        ("<u style=\"text-decoration-color: transparent; text-decoration-style: wavy\">xg</u>", "none"), ("<u style=\"display: block; position: absolute; top: 500px; text-decoration-style: wavy\">xg</u>", "none"),
+    ] {
+        let (fills, reports) = lines_of(fonts, html)?
+        // "none" is no line, and no report.
+        assert "$html $reports ${fills.is_empty()}" == "$html ${if wanted == "none" { "" } else { wanted.clone() }} ${wanted != ""}"
+    }
+} }
+
+test "a line under text is behind it, and its parts do not lie on each other" { provide { std.sys.Host } {
+    let fonts = faces()?
+    let red = styled("color: rgba(255, 0, 0, 0.5)").text.color
+    for (html, count) in [("<u style=\"text-decoration-color: rgba(255, 0, 0, 0.5)\">xx</u>", 1u64), ("<u style=\"text-decoration-color: rgba(255, 0, 0, 0.5)\">xxgxxjxx</u>", 3), ("<u style=\"display: block; transform-origin: 0 0; transform: scale(1.3); text-decoration-color: rgba(255, 0, 0, 0.5)\">xxgxxjxx</u>", 3)] {
+        let (fills, reports) = lines_of(fonts, html)?
+        let seen = [r for (r, _) in fills if r.width > 0.0 && r.height > 0.0]
+        assert "$html $reports ${fills.all({ k => k.1 == red })} ${seen.len() >= count}" == "$html  true true"
+        for i in 0..seen.len() { for j in i + 1..seen.len() {
+            let (a, b) = (seen[i], seen[j])
+            assert a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+        } }
+    }
+    // Under each other: the line of the outer element, then that of the inner one.
+    let (fills, _) = lines_of(fonts, "<u style=\"text-decoration-color: #ff0000\"><u style=\"text-decoration-color: #0000ff\">xx</u></u>")?
+    assert [k.1.r for k in fills] == [1.0f32, 0.0] && fills[0].0 == fills[1].0
+    // The colour is that of the element with the line, not of the text.
+    let (fills, _) = lines_of(fonts, "<u style=\"color: #ff0000\"><span style=\"color: #0000ff\">xx</span></u><u style=\"color: #ff0000; -webkit-text-fill-color: #0000ff\">xx</u>")?
+    assert [k.1.r for k in fills] == [1.0f32, 0.0]
+} }
+
+/// The first ten pages of the set on x86-64, and four with a miss. In three of these the gap of an "@" in PT Serif is 3 to 6 pixels too long, and we
+/// do not know why. In the other one it is a single pixel. docs/css.md has the numbers of the whole set.
+test "lines under text are those of Chromium, but for known pixels" { provide { std.sys.Host, std.tasks.PoolTasks } {
+    let t = compare_underlines("pkg/scene/testdata/underlines")?
+    let kinds = std.text.join(["$kind $right of $of" for (kind, right, of) in t.kinds], "\n")
+    let missed = [line.clone() for line in t.off if !line.contains("SSIM") && !line.contains(" gaps [")]
+    assert "$kinds\n${t.gaps - t.exact} gaps\n${std.text.join(missed, "\n")}" == "plain 3 of 3\ngap 7 of 7\nnested 5 of 6\nwrapped 5 of 7\ncenter 5 of 6\nscaled 4 of 4\nmoved 3 of 3\ntwice 3 of 3\nseen 3 of 3\n4 gaps\n11\tnested\t0 over 12 most 171\n104\twrapped\t2 over 15 most 255\n241\twrapped\t1 over 15 most 239\n248\tcenter\t1 over 36 most 255"
+} }

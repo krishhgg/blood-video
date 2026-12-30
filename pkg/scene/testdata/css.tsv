@@ -3442,3 +3442,199 @@ clip	auto auto	0
 clip	inset(0)	0	
 clip	rect(calc(1px + 2px), 0, 0, 0)	1	
 clip	rect(calc(1px + 1%), 0, 0, 0)	0	
+text-decoration	UNDERLINE	1	
+text-decoration	0px hsl(359, 12.5, 100%, .5)	0	
+text-decoration	rgb(255, -4, 254.5) nonsense	0	
+text-decoration	auto line-through dotted	1	
+text-decoration	nonsense nonsense	0	
+text-decoration	UNDERLINE auto	1	
+text-decoration	hsla(359, 33.3%, 87.5%) dashed 120%	1	
+text-decoration	overline wavy #246	1	
+text-decoration	underline 87.5% hsl(2rad 33.3% 33.3%) SOLID	1	
+text-decoration	dashed auto	1	
+text-decoration	auto nonsense	0	
+text-decoration	rgb(120% 120% 50% / 1.5) solid 100em	1	
+text-decoration	120% #cF941f	1	
+text-decoration	SOLID overline from-font	1	
+text-decoration	dotted	1	
+text-decoration	underline nonsense auto	0	
+text-decoration	.5px nonsense	0	
+text-decoration	auto rgb(10% 120% 50% / .5) nonsense	0	
+text-decoration	auto	1	
+text-decoration	wavy overline #eA0 50%	1	
+text-decoration	hsl(-40 1 100% / 1) overline	1	
+text-decoration	underline hsl(-40 128 10% / 0.25)	1	
+text-decoration	250px wavy	1	
+text-decoration		0	
+text-decoration	double none 100%	1	
+text-decoration	hsl(90 127.49 33.3% / 0) double	1	
+text-decoration	wavy overline hsl(359 255 50% / 1.5) auto	1	
+text-decoration	rebeccapurple	1	
+text-decoration	red	1	
+text-decoration	dotted hsl(2rad 1 33.3%) auto overline	1	
+text-decoration	from-font	1	
+text-decoration	none rgb(87.5%, 100%, 300, 0)	0	
+text-decoration	dotted none hsl(359, 100%, 33.3%, 55%)	1	
+text-decoration	nonsense rgba(1, 0, -4, .5)	0	
+text-decoration	SOLID	1	
+text-decoration	line-through	1	
+text-decoration	1px overline hsla(17, 120%, 100%) wavy	1	
+text-decoration	dotted hsl(0, 10%, 120%) overline	1	
+text-decoration	#A6cA	1	
+text-decoration	underline solid	1	
+text-decoration	currentcolor 2px none	1	
+text-decoration	wavy -5% rgb(50%, 100%, 127.49, 0)	0	
+text-decoration	#48d1e7Fb	1	
+text-decoration	rgba(127.49 -4 300 / .5) wavy	1	
+text-decoration	dotted none	1	
+text-decoration	line-through auto	1	
+text-decoration	underline auto hsla(359, 87.5%, 33.3%, 1.5)	1	
+text-decoration	#d8e underline 2px	1	
+text-decoration	overline rgb(0% 120% 87.5%)	1	
+text-decoration	from-font SOLID	1	
+text-decoration	tan line-through	1	
+text-decoration	hsla(-40, -5%, 10%, 1) UNDERLINE 0px	1	
+text-decoration	overline auto	1	
+text-decoration	underline auto #69095	0	
+text-decoration	wavy	1	
+text-decoration	transparent overline	1	
+text-decoration	normal	0	
+text-decoration	underline auto	1	
+text-decoration	dashed	1	
+text-decoration	1.25deg double	0	
+text-decoration	rgba(1, -4, 1) SOLID line-through from-font	1	
+text-decoration	hsl(359, 0, 0%) from-font	0	
+text-decoration	solid auto nonsense rgb(300, -4, 128, 55%)	0	
+text-decoration	hsla(400 0% -5% / 55%) auto nonsense double	0	
+text-decoration	1.25px nonsense	0	
+text-decoration	underline hsla(17, 87.5%, 120%)	1	
+text-decoration	none wavy	1	
+text-decoration	-5% wavy	1	
+text-decoration	rgba(255 -4 255 / 0)	1	
+text-decoration	auto hsl(200.5, 10%, 50%) none	1	
+text-decoration	underline 0 #bf698da7	1	
+text-decoration	7e1em	1	
+text-decoration	hsl(90, 127.49, 87.5%) wavy	0	
+text-decoration	auto hsl(90 77 87.5% / 1)	1	
+text-decoration-color	rgb(10%, 100%, 12.5)	0	
+text-decoration-color	#caAc	1	
+text-decoration-color	RGB(127.49, 255, 0)	1	
+text-decoration-color	red	1	
+text-decoration-color	hsla(17 -5% 50% / 1)	1	
+text-decoration-color	hsl(0 120% 50% / 1.5)	1	
+text-decoration-color	#b2Fd651a	1	
+text-decoration-color	#F7f8	1	
+text-decoration-color	#60Fb	1	
+text-decoration-color	hsl(-40 254.5 100% / .5)	1	
+text-decoration-color	rgb(50%, 87.5%, 127.49, 0)	0	
+text-decoration-color	hsla(400, 120%, 50%)	1	
+text-decoration-color	hsl(90, 100%, 0%)	1	
+text-decoration-color	hsla(120deg, 0%, 100%)	1	
+text-decoration-color	hsla(2rad 0% -5%)	1	
+text-decoration-color	rebeccapurple	1	
+text-decoration-color	rgb(50%, 120%, 128)	0	
+text-decoration-color	#295	1	
+text-decoration-color	rgb(10%, 10%, 0%)	1	
+text-decoration-color	hsl(120deg 87.5% 50%)	1	
+text-decoration-color	currentcolor	1	
+text-decoration-color	rgba(127.49 1 -4)	1	
+text-decoration-color	hsla(120deg, 10%, 0%, .5)	1	
+text-decoration-color	hsla(-40, 100%, 0%)	1	
+text-decoration-color	rgb(87.5% 10% -4 / 1)	1	
+text-decoration-color	hsl(0 -4 -5%)	1	
+text-decoration-color	grayish	0	
+text-decoration-color	hsl(120deg, 255, 100%)	0	
+text-decoration-color	hsla(400, 87.5%, 33.3%)	1	
+text-decoration-color	hsl(-40 254.5 0% / .5)	1	
+text-decoration-color	hsl(17, 127.49, 100%, 1)	0	
+text-decoration-color	hsl(120deg 128 33.3%)	1	
+text-decoration-color	tan	1	
+text-decoration-color	hsl(200.5, 77, 87.5%)	0	
+text-decoration-color	rgba(77 127.49 -4)	1	
+text-decoration-color	rgb(-5%, 87.5%, 0, 1.5)	0	
+text-decoration-color	rgb(10% 0% 77 / 1.5)	1	
+text-decoration-color	hsla(90 120% 100%)	1	
+text-decoration-color	hsl(-40 -4 0% / 55%)	1	
+text-decoration-thickness	from-font	1	
+text-decoration-thickness	-5%	1	
+text-decoration-thickness	0px	1	
+text-decoration-thickness	7e1px	1	
+text-decoration-thickness	auto	1	
+text-decoration-thickness	normal	0	
+text-decoration-thickness	0	1	
+text-decoration-thickness	2em	1	
+text-decoration-thickness	2px	1	
+text-decoration-thickness	100%	1	
+text-decoration-thickness	250px	1	
+text-decoration-thickness	87.5%	1	
+text-decoration-thickness	120%	1	
+text-decoration-thickness	none	0	
+text-decoration-thickness	-0.75px	1	
+text-decoration-thickness	0deg	0	
+text-decoration-thickness	-0.75rem	1	
+text-decoration-thickness	1px	1	
+text-decoration-thickness	.5px	1	
+text-underline-offset	auto	1	
+text-underline-offset	.5px	1	
+text-underline-offset	50%	1	
+text-underline-offset	12px	1	
+text-underline-offset	120%	1	
+text-underline-offset	from-font	0	
+text-underline-offset	100px	1	
+text-underline-offset	250px	1	
+text-underline-offset	none	0	
+text-underline-offset	100%	1	
+text-underline-offset	7e1px	1	
+text-underline-offset	-0.75px	1	
+text-underline-offset	.5deg	0	
+text-underline-offset	33.3%	1	
+text-underline-offset	-5%	1	
+text-underline-offset	0	1	
+text-decoration-line	none	1	
+text-decoration-line	underline	1	
+text-decoration-line	UNDERLINE	1	
+text-decoration-line	overline	1	
+text-decoration-line	line-through	1	
+text-decoration-line	blink	1	
+text-decoration-line	underline overline	1	
+text-decoration-line	none underline	0	
+text-decoration-line	underline underline	0	
+text-decoration-line	auto	0	
+text-decoration-line	spelling-error	1	
+text-decoration-style	solid	1	
+text-decoration-style	double	1	
+text-decoration-style	dotted	1	
+text-decoration-style	dashed	1	
+text-decoration-style	wavy	1	
+text-decoration-style	none	0	
+text-decoration-style	Solid	1	
+text-decoration-style	solid solid	0	
+text-decoration-skip-ink	auto	1	
+text-decoration-skip-ink	none	1	
+text-decoration-skip-ink	all	1	
+text-decoration-skip-ink	always	0	
+text-decoration-skip-ink	auto none	0	
+text-underline-position	auto	1	
+text-underline-position	under	1	
+text-underline-position	from-font	1	
+text-underline-position	left	1	
+text-underline-position	right	1	
+text-underline-position	under left	1	
+text-underline-position	left under	1	
+text-underline-position	left right	0	
+text-underline-position	from-font under	0	
+text-underline-position	from-font right	1	
+text-underline-position	under right left	0	
+text-underline-position	auto under	0	
+text-underline-position	below	0	
+text-underline-position	under under	0	
+text-decoration	underline underline	0	
+text-decoration	none none	0	
+text-decoration	underline none	0	
+text-decoration	red red	0	
+text-decoration	solid solid	0	
+text-decoration	underline line-through	1	
+text-decoration	underline 2px 3px	0	
+text-decoration	underline red solid 2px	1	
+text-decoration	auto auto	0	
+text-decoration	underline / red	0	

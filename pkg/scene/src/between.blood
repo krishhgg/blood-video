@@ -28,6 +28,11 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
             to.text.text_fill = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
         },
+        "text-decoration-color" => {
+            let (x, y) = (a.decoration.color, b.decoration.color)
+            if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
+            to.decoration.color = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
+        },
         "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
         "letter-spacing" => to.text.letter_spacing = mix(a.text.letter_spacing, b.text.letter_spacing, p),
         "line-height" => to.text.line_height = match (a.text.line_height, b.text.line_height) {

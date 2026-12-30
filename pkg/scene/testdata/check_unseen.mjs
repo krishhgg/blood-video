@@ -39,8 +39,7 @@ const VALUES = {
   "animation-composition": ["add"], "animation-delay": ["1s"], "animation-direction": ["reverse"], "animation-duration": ["1s"], "animation-fill-mode": ["both"],
   "animation-iteration-count": ["infinite"], "animation-play-state": ["paused"], "animation-timing-function": ["linear"], "transition-behavior": ["allow-discrete"],
   "transition-property": ["none", "opacity"], "transition-timing-function": ["linear"],
-  "outline-color": ["red"], "outline-offset": ["3px"], "outline-width": ["3px"], "text-decoration-color": ["red"], "text-decoration-skip-ink": ["none"],
-  "text-decoration-style": ["wavy"], "text-decoration-thickness": ["3px"], "text-underline-offset": ["3px"], "text-underline-position": ["under"],
+  "outline-color": ["red"], "outline-offset": ["3px"], "outline-width": ["3px"],
   "border-collapse": ["collapse"], "border-spacing": ["9px"], "caption-side": ["bottom"], "empty-cells": ["hide"], quotes: ["none"],
 };
 const image = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="25" height="20" fill="green"/></svg>');
