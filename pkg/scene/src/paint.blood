@@ -193,8 +193,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     if p.boxes[at].style.opacity == 0.0 { return }
     if !p.boxes[at].style.clip.is_empty() {
         let (x, y, w, h) = p.edges(at)
-        let left = p.boxes[at].style.clip[0].outline(x, y, w, h).rect
-        if left.width == 0.0 || left.height == 0.0 { return }
+        if p.boxes[at].style.clip[0].outline(x, y, w, h).is_empty() { return }
         p.refuse(at, "clip-path", "a shape that leaves something of the element is not supported", "Remove it, or cut the element with `overflow: hidden` and `border-radius`.")
     }
     if p.rect_leaves(at) is .Some(false) { return }

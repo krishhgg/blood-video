@@ -6,11 +6,20 @@ namespace bvideo.scene
 pub enum Reach { Closest, Farthest, To(Length) }
 
 /// A shape that cuts an element. It lies in the border box, and what it says is not rounded to pixels.
-@derive(Copy, Eq, Show)
+@derive(Eq, Show)
 pub enum ClipShape {
     Inset { sides: Four<Length>, corners: Four<Corner> },
     Circle { radius: Reach, x: Length, y: Length },
     Ellipse { across: Reach, down: Reach, x: Length, y: Length },
+    Polygon { points: Vec<(Length, Length)>, is_even_odd: bool },
+}
+
+/// Where the edge of a shape is in a box.
+@derive(Eq, Show)
+pub enum Outline {
+    Rounded(bvideo.contract.RoundedRect),
+    /// Lines from each point to the next one, and from the last one to the first.
+    Lines { points: Vec<bvideo.contract.Point>, is_even_odd: bool },
 }
 
 /// None for `none`. Boxes such as `content-box`, and the other shapes, are not read.
@@ -31,6 +40,13 @@ priv fn read_clip(mut v: Values, em: f64) -> Vec<ClipShape> fails { BadValue } {
             let (across, down) = if is_at_reach(v) { (read_reach(mut v, em)?, read_reach(mut v, em)?) } else { (Reach.Closest, Reach.Closest) }
             let (x, y) = read_middle(mut v, em)?
             ClipShape.Ellipse { across, down, x, y }
+        },
+        "polygon" => {
+            let is_even_odd = v.take_word("evenodd")
+            if is_even_odd || v.take_word("nonzero") { v.expect(.Comma)? }
+            let points = [(read_length(mut v, em)?, read_length(mut v, em)?)].to_vec()
+            while v.take(.Comma) { points.push((read_length(mut v, em)?, read_length(mut v, em)?)) }
+            ClipShape.Polygon { points, is_even_odd }
         },
         _ => fail BadValue {},
     }
@@ -57,15 +73,23 @@ priv fn Reach.of(r: Reach, near: f64, far: f64, whole: f64) -> f64 {
     }
 }
 
-/// The outline of the shape for a box at this place, of this size. It has no width or no height if it cuts everything away.
-fn ClipShape.outline(c: ClipShape, x: f64, y: f64, width: f64, height: f64) -> bvideo.contract.RoundedRect {
+/// Whether nothing is inside. Three points on a slanted line do not count here.
+fn Outline.is_empty(o: Outline) -> bool {
+    match o {
+        .Rounded(s) => s.rect.width == 0.0 || s.rect.height == 0.0,
+        .Lines { points, .. } => points.len() < 3 || points.all({ q => q.x == points[0].x }) || points.all({ q => q.y == points[0].y }),
+    }
+}
+
+/// The outline of the shape for a box at this place, of this size.
+fn ClipShape.outline(c: ClipShape, x: f64, y: f64, width: f64, height: f64) -> Outline {
     let (mx, my, rx, ry) = match c {
         .Inset { sides, corners } => {
             let (left, top) = (sides.d.of(width), sides.a.of(height))
             let rect = bvideo.contract.Rect { x: f(x + left), y: f(y + top), width: f(std.f64.max(width - left - sides.b.of(width), 0.0)), height: f(std.f64.max(height - top - sides.c.of(height), 0.0)) }
-            return bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii {
+            return .Rounded(bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii {
                 top_left: radius(corners.a, width, height), top_right: radius(corners.b, width, height), bottom_right: radius(corners.c, width, height), bottom_left: radius(corners.d, width, height)
-            })
+            }))
         },
         .Circle { radius: reach, x: at_x, y: at_y } => {
             let (mx, my) = (at_x.of(width), at_y.of(height))
@@ -81,19 +105,22 @@ fn ClipShape.outline(c: ClipShape, x: f64, y: f64, width: f64, height: f64) -> b
             let (mx, my) = (at_x.of(width), at_y.of(height))
             (mx, my, across.of(mx, width - mx, width), down.of(my, height - my, height))
         },
+        .Polygon { points, is_even_odd } => return .Lines { points: [bvideo.contract.Point { x: f(x + across.of(width)), y: f(y + down.of(height)) } for (across, down) in points], is_even_odd },
     }
     let half = bvideo.contract.Point { x: f(rx), y: f(ry) }
-    bvideo.contract.RoundedRect.reduced(
+    .Rounded(bvideo.contract.RoundedRect.reduced(
         bvideo.contract.Rect { x: f(x + mx - rx), y: f(y + my - ry), width: f(2.0 * rx), height: f(2.0 * ry) },
         bvideo.contract.Radii { top_left: half, top_right: half, bottom_right: half, bottom_left: half }
-    )
+    ))
 }
 
 /// Whether there are shapes between these two: CSS Shapes 1, section 4. They are of one kind, and no radius is a word.
+/// Polygons have the same number of points and the same rule. Recorded in `testdata/clips.tsv` and `testdata/polygons.tsv`.
 priv fn can_mix_clips(a: Vec<ClipShape>, b: Vec<ClipShape>) -> bool {
     if a.len() != 1 || b.len() != 1 { return false }
-    match (a[0], b[0]) {
+    match (a[0].clone(), b[0].clone()) {
         (.Inset { .. }, .Inset { .. }) => true,
+        (.Polygon { points: s, is_even_odd: r }, .Polygon { points: t, is_even_odd: q }) => s.len() == t.len() && r == q,
         (.Circle { radius: r, .. }, .Circle { radius: q, .. }) => r is .To(_) && q is .To(_),
         (.Ellipse { across: ax, down: ay, .. }, .Ellipse { across: bx, down: by, .. }) => ax is .To(_) && ay is .To(_) && bx is .To(_) && by is .To(_),
         _ => false,
@@ -107,7 +134,12 @@ priv fn mix_clips(a: Vec<ClipShape>, b: Vec<ClipShape>, p: f64) -> Vec<ClipShape
     // With `none` it is not recorded what lies on top while the animation runs.
     if a.is_empty() || b.is_empty() { fail BadValue {} }
     if !can_mix_clips(a, b) { return if p < 0.5 { a.clone() } else { b.clone() } }
-    [match (a[0], b[0]) {
+    [match (a[0].clone(), b[0].clone()) {
+        (.Polygon { points: s, is_even_odd }, .Polygon { points: t, .. }) => {
+            let points: Vec<(Length, Length)> = []
+            for i in 0..s.len() { points.push((mix_length(s[i].0, t[i].0, p, false)?, mix_length(s[i].1, t[i].1, p, false)?)) }
+            ClipShape.Polygon { points, is_even_odd }
+        },
         (.Inset { sides: s, corners: c }, .Inset { sides: t, corners: d }) => ClipShape.Inset {
             sides: Four { a: mix_length(s.a, t.a, p, false)?, b: mix_length(s.b, t.b, p, false)?, c: mix_length(s.c, t.c, p, false)?, d: mix_length(s.d, t.d, p, false)? }
             corners: Four { a: mix_corner(c.a, d.a, p)?, b: mix_corner(c.b, d.b, p)?, c: mix_corner(c.c, d.c, p)?, d: mix_corner(c.d, d.d, p)? }
@@ -178,6 +210,7 @@ priv fn is_cut_away(s: Style) -> bool {
         .Inset { sides, .. } => is_all_cut(sides.a, sides.c) || is_all_cut(sides.b, sides.d),
         .Circle { radius: r, .. } => is_no_reach(r),
         .Ellipse { across, down, .. } => is_no_reach(across) || is_no_reach(down),
+        .Polygon { points, .. } => points.len() < 3 || points.all({ q => q.0 == points[0].0 }) || points.all({ q => q.1 == points[0].1 }),
     } })
     // `clip` does nothing on other boxes.
     by_shape || (s.position == .Absolute && s.rect.any({ r => is_crossed(r.d, r.b) || is_crossed(r.a, r.c) }))
