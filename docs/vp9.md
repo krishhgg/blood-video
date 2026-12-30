@@ -6,11 +6,27 @@
 
 libvpx is part of the finished program, so users install nothing. Its source is not in the repository. `bash pkg/codecs/build.sh` downloads the official release, checks its SHA-256 and the licence texts, and builds it. The result is kept in `~/.cache/blood-video` for all copies of the repository on the machine. It is checked again each time a copy takes it, and copies that start at the same time wait for one build.
 
-Only `pkg/codecs` links the library. If it is missing, Blood refuses the tests of that package and of `pkg/encode_frames`. The error names the command above. Everything else builds and passes its tests.
+Only `pkg/codecs` links the library. If it is missing, Blood refuses the tests of that package, of `pkg/video_file` and of `pkg/encode_frames`. The error names the command above. Everything else builds and passes its tests.
 
 libopus, for [the sound](opus.md), comes in the same way.
 
 Whoever passes on a program with these libraries in it has to pass on its texts too. They are in [THIRD-PARTY-NOTICES.md](../pkg/codecs/THIRD-PARTY-NOTICES.md).
+
+## From pictures to a file
+
+`pkg/video_file` puts the encoders, the WebM writer and the file together. A program needs only this:
+
+```blood
+let v = bvideo.video_file.VideoFile.create("out/video.webm", bvideo.video_file.VideoConfig { width, height, rate })?
+defer v.close()
+for frame in frames { v.add(frame)? }
+let report = v.finish()?
+```
+
+- Pictures come in order, from the first one, and must be opaque.
+- `VideoConfig.check` refuses what the encoder cannot take, such as an odd size, before any picture is drawn.
+- With `channels: 2`, `add_sound` takes samples as [opus.md](opus.md) describes them.
+- The file has its name only after `finish`. `close` without it deletes the temporary files, and an old file with that name stays.
 
 ## Settings
 
