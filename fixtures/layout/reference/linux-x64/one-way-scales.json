@@ -1,0 +1,940 @@
+{
+  "name": "one-way-scales",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 19.796875, "y": 18.1875, "width": 17.59375, "height": 11.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "8.79688px 5.69531px",
+      "paintedBounds": { "x": 27.714061737060547, "y": 18.1875, "width": 1.7593746185302734, "height": 11.390625 }
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 81.296875, "y": 18, "width": 18, "height": 16.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1.25, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 81.296875, "y": 18, "width": 18, "height": 20.1171875 }
+    },
+    {
+      "path": "root.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 82.890625, "y": 16.203125, "width": 15.1875, "height": 6.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 82.890625, "y": 15.75390625, "width": 15.1875, "height": 8.61328125 }
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 145, "y": 17.09375, "width": 14.390625, "height": 12.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1.25, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 145, "y": 17.09375, "width": 14.390625, "height": 16.11328125 }
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 211.390625, "y": 16.09375, "width": 18.390625, "height": 23.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.1, 0, 0.3)",
+      "transformOrigin": "7.9px 2.6px",
+      "paintedBounds": { "x": 211.390625, "y": 18.733749389648438, "width": 18.390625, "height": 2.3296871185302734 }
+    },
+    {
+      "path": "root.3.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 217.1875, "y": 18.890625, "width": 9.6875, "height": 12 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 217.1875, "y": 19.013437271118164, "width": 9.6875, "height": 1.1999988555908203 }
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 272.296875, "y": 17.5, "width": 18.890625, "height": 14.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.1, 0, 0, 1, 0, -2.9)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 272.296875, "y": 14.600000381469727, "width": 1.889068603515625, "height": 14.5 }
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 336, "y": 18.5, "width": 18.59375, "height": 11.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.5, 0, 0, 1, -3.6, 0)",
+      "transformOrigin": "9px 14.9px",
+      "paintedBounds": { "x": 327.8999938964844, "y": 18.5, "width": 27.890625, "height": 11.1875 }
+    },
+    {
+      "path": "root.5.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 347, "y": 24.59375, "width": 12.1875, "height": 10.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 344.3999938964844, "y": 24.59375, "width": 18.28125, "height": 10.796875 }
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 401.390625, "y": 16, "width": 25.1875, "height": 19.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.5, 0, 0, 1, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 401.390625, "y": 16, "width": 12.59375, "height": 19.6875 }
+    },
+    {
+      "path": "root.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 467.796875, "y": 17.6875, "width": 14.1875, "height": 16.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "7.09375px 8.19531px"
+    },
+    {
+      "path": "root.7.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 465.609375, "y": 18.6875, "width": 7.6875, "height": 13.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 476.484375, "y": 18.6875, "width": 7.6875, "height": 13.796875 }
+    },
+    {
+      "path": "root.8",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 531.890625, "y": 19.6875, "width": 15.59375, "height": 10 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.8, 0, 0)",
+      "transformOrigin": "16.9px 2.9px",
+      "paintedBounds": { "x": 531.890625, "y": 20.267499923706055, "width": 15.59375, "height": 8 }
+    },
+    {
+      "path": "root.9",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 595.6875, "y": 19.796875, "width": 20.6875, "height": 11.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.5, 0, 3.5)",
+      "transformOrigin": "10.3438px 5.69531px",
+      "paintedBounds": { "x": 595.6875, "y": 26.14453125, "width": 20.6875, "height": 5.6953125 }
+    },
+    {
+      "path": "root.9.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 593.59375, "y": 30.484375, "width": 6, "height": 10.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 593.59375, "y": 31.48828125, "width": 6, "height": 5.34375 }
+    },
+    {
+      "path": "root.10",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 18.296875, "y": 78, "width": 22.390625, "height": 17.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.35, 0, 0, 1, 0, 0)",
+      "transformOrigin": "11.1953px 8.64844px",
+      "paintedBounds": { "x": 25.573827743530273, "y": 78, "width": 7.83671760559082, "height": 17.296875 }
+    },
+    {
+      "path": "root.11",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 82, "y": 76, "width": 24.296875, "height": 19.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.35, 0, 0, 1, 0, -2.7)",
+      "transformOrigin": "0.4px 7.3px",
+      "paintedBounds": { "x": 82.26000213623047, "y": 73.30000305175781, "width": 8.50390625, "height": 19.1875 }
+    },
+    {
+      "path": "root.11.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 83.6875, "y": 79.296875, "width": 5.1875, "height": 14.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 82.85062408447266, "y": 76.59687805175781, "width": 1.8156280517578125, "height": 14.390625 }
+    },
+    {
+      "path": "root.12",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 147.59375, "y": 79.09375, "width": 17.6875, "height": 9.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.1, 0, 0)",
+      "transformOrigin": "8.84375px 4.79688px",
+      "paintedBounds": { "x": 147.59375, "y": 83.41093444824219, "width": 17.6875, "height": 0.9593734741210938 }
+    },
+    {
+      "path": "root.13",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 209.296875, "y": 78.796875, "width": 18, "height": 23.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "9px 11.7969px"
+    },
+    {
+      "path": "root.13.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 217.296875, "y": 87.09375, "width": 16.1875, "height": 9.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 203.109375, "y": 87.09375, "width": 16.1875, "height": 9.09375 }
+    },
+    {
+      "path": "root.14",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 272, "y": 79.6875, "width": 13.6875, "height": 11.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, -1, 0, 0)",
+      "transformOrigin": "6.84375px 5.94531px"
+    },
+    {
+      "path": "root.15",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 339.09375, "y": 77.5, "width": 14.59375, "height": 24 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 324.5, "y": 77.5, "width": 14.59375, "height": 24 }
+    },
+    {
+      "path": "root.15.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 342.484375, "y": 76.3125, "width": 10.890625, "height": 4.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 324.8125, "y": 76.3125, "width": 10.890625, "height": 4.59375 }
+    },
+    {
+      "path": "root.16",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 400.796875, "y": 76.6875, "width": 23, "height": 13.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.8, 0, 0, 1, 0, 0)",
+      "transformOrigin": "23px 0px",
+      "paintedBounds": { "x": 405.3968811035156, "y": 76.6875, "width": 18.399993896484375, "height": 13.09375 }
+    },
+    {
+      "path": "root.17",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 465.6875, "y": 78.6875, "width": 23.1875, "height": 19.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.1, 0, 0, 1, 2, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 467.6875, "y": 78.6875, "width": 2.318756103515625, "height": 19.296875 }
+    },
+    {
+      "path": "root.17.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 467.875, "y": 80.578125, "width": 6.296875, "height": 8.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 467.90625, "y": 80.578125, "width": 0.62969970703125, "height": 8.296875 }
+    },
+    {
+      "path": "root.18",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 528.09375, "y": 79.09375, "width": 13.390625, "height": 10.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.8, 0, 0, 1, 0, 0)",
+      "transformOrigin": "19px 12px",
+      "paintedBounds": { "x": 531.8937377929688, "y": 79.09375, "width": 10.7125244140625, "height": 10.390625 }
+    },
+    {
+      "path": "root.19",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 593.5, "y": 79.890625, "width": 16.59375, "height": 20.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.5, 0, 0, 1, 0, 0)",
+      "transformOrigin": "16.5938px 0px",
+      "paintedBounds": { "x": 601.796875, "y": 79.890625, "width": 8.296875, "height": 20.59375 }
+    },
+    {
+      "path": "root.19.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 599.1875, "y": 80.484375, "width": 8.1875, "height": 11 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 604.640625, "y": 80.484375, "width": 4.09375, "height": 11 }
+    },
+    {
+      "path": "root.20",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 19.390625, "y": 139.6875, "width": 20.09375, "height": 9.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "20.0938px 0px",
+      "paintedBounds": { "x": 39.484375, "y": 139.6875, "width": 20.09375, "height": 9.390625 }
+    },
+    {
+      "path": "root.21",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 83.890625, "y": 137.296875, "width": 18.796875, "height": 16.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.8, 0, 0, 1, 0, 0)",
+      "transformOrigin": "9.39844px 8.34375px",
+      "paintedBounds": { "x": 85.77030944824219, "y": 137.296875, "width": 15.037498474121094, "height": 16.6875 }
+    },
+    {
+      "path": "root.21.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 95.28125, "y": 137.390625, "width": 5.1875, "height": 7.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 94.8828125, "y": 137.390625, "width": 4.149993896484375, "height": 7.296875 }
+    },
+    {
+      "path": "root.22",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 145.59375, "y": 138.6875, "width": 17.6875, "height": 16.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.5, 0, 0)",
+      "transformOrigin": "8.84375px 8.44531px",
+      "paintedBounds": { "x": 145.59375, "y": 142.91015625, "width": 17.6875, "height": 8.4453125 }
+    },
+    {
+      "path": "root.23",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 210.890625, "y": 139.296875, "width": 25.890625, "height": 23.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.1, 0, -1.5)",
+      "transformOrigin": "25.8906px 0px",
+      "paintedBounds": { "x": 210.890625, "y": 137.796875, "width": 25.890625, "height": 2.3390655517578125 }
+    },
+    {
+      "path": "root.23.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 208.59375, "y": 146.59375, "width": 5, "height": 11 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 208.59375, "y": 138.5265655517578, "width": 5, "height": 1.0999908447265625 }
+    },
+    {
+      "path": "root.24",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 274, "y": 136.59375, "width": 16.1875, "height": 12.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.25, 0, 0, 1, 0, 0)",
+      "transformOrigin": "8.09375px 6.34375px",
+      "paintedBounds": { "x": 271.9765625, "y": 136.59375, "width": 20.234375, "height": 12.6875 }
+    },
+    {
+      "path": "root.25",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 338.5, "y": 137.890625, "width": 19.09375, "height": 11.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.35, 0, -3.4)",
+      "transformOrigin": "18.9px 14.6px",
+      "paintedBounds": { "x": 338.5, "y": 143.98062133789062, "width": 19.09375, "height": 4.12890625 }
+    },
+    {
+      "path": "root.25.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 346.296875, "y": 135.59375, "width": 14.09375, "height": 4.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 346.296875, "y": 143.1767120361328, "width": 14.09375, "height": 1.4328155517578125 }
+    },
+    {
+      "path": "root.26",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 401.5, "y": 137.1875, "width": 14.890625, "height": 15.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.5, 0, 0, 1, 0, 0)",
+      "transformOrigin": "14.8906px 0px",
+      "paintedBounds": { "x": 408.9453125, "y": 137.1875, "width": 7.4453125, "height": 15.59375 }
+    },
+    {
+      "path": "root.27",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 465.390625, "y": 139, "width": 16.890625, "height": 9.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.5, 0, 0)",
+      "transformOrigin": "13.4px 13.1px",
+      "paintedBounds": { "x": 465.390625, "y": 145.5500030517578, "width": 16.890625, "height": 4.8984375 }
+    },
+    {
+      "path": "root.27.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 463.203125, "y": 136.609375, "width": 13.390625, "height": 8.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 463.203125, "y": 144.3546905517578, "width": 13.390625, "height": 4.25 }
+    },
+    {
+      "path": "root.28",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 531.796875, "y": 140, "width": 19.59375, "height": 14.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1.25, 0, 0)",
+      "transformOrigin": "10.5px 13.2px",
+      "paintedBounds": { "x": 531.796875, "y": 136.6999969482422, "width": 19.59375, "height": 18.49609375 }
+    },
+    {
+      "path": "root.29",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 594.6875, "y": 137.6875, "width": 13, "height": 8.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "6.5px 4.09375px"
+    },
+    {
+      "path": "root.29.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 594.875, "y": 142.28125, "width": 14.890625, "height": 13.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 592.609375, "y": 142.28125, "width": 14.890625, "height": 13.59375 }
+    },
+    {
+      "path": "root.30",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 16.09375, "y": 197.09375, "width": 25.890625, "height": 10.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.35, 0, 0, 1, 0, 0)",
+      "transformOrigin": "25.8906px 0px",
+      "paintedBounds": { "x": 32.92265701293945, "y": 197.09375, "width": 9.061717987060547, "height": 10.6875 }
+    },
+    {
+      "path": "root.31",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 83.890625, "y": 197.09375, "width": 24.59375, "height": 9 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.35, 0, 0)",
+      "transformOrigin": "12.4px 5.5px",
+      "paintedBounds": { "x": 83.890625, "y": 200.6687469482422, "width": 24.59375, "height": 3.149993896484375 }
+    },
+    {
+      "path": "root.31.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 86.890625, "y": 200.6875, "width": 17.6875, "height": 8 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 86.890625, "y": 201.9265594482422, "width": 17.6875, "height": 2.8000030517578125 }
+    },
+    {
+      "path": "root.32",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 146, "y": 197.390625, "width": 21, "height": 18.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.8, 0, 0, 1, 0, 2.4)",
+      "transformOrigin": "10.5px 9.25px",
+      "paintedBounds": { "x": 148.10000610351562, "y": 199.79061889648438, "width": 16.800003051757812, "height": 18.5 }
+    },
+    {
+      "path": "root.33",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 210.09375, "y": 197.09375, "width": 14.59375, "height": 9.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.35, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 210.09375, "y": 197.09375, "width": 14.59375, "height": 3.286712646484375 }
+    },
+    {
+      "path": "root.33.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 215.09375, "y": 205.28125, "width": 8.296875, "height": 12.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 215.09375, "y": 199.95938110351562, "width": 8.296875, "height": 4.30389404296875 }
+    },
+    {
+      "path": "root.34",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 273.796875, "y": 196.5, "width": 12.1875, "height": 14.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, -1, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 273.796875, "y": 181.609375, "width": 12.1875, "height": 14.890625 }
+    },
+    {
+      "path": "root.35",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 336.796875, "y": 197.59375, "width": 15.390625, "height": 17.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, -1, 0, 0)",
+      "transformOrigin": "15.3906px 0px",
+      "paintedBounds": { "x": 336.796875, "y": 179.796875, "width": 15.390625, "height": 17.796875 }
+    },
+    {
+      "path": "root.35.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 338.59375, "y": 197.6875, "width": 18.09375, "height": 9.5 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 338.59375, "y": 188, "width": 18.09375, "height": 9.5 }
+    },
+    {
+      "path": "root.36",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 402.796875, "y": 199.1875, "width": 25.390625, "height": 9 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.25, 0, 0, 1, 0, 0)",
+      "transformOrigin": "12.6953px 4.5px",
+      "paintedBounds": { "x": 399.623046875, "y": 199.1875, "width": 31.73828125, "height": 9 }
+    },
+    {
+      "path": "root.37",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 465.5, "y": 197.5, "width": 13.1875, "height": 20.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.25, 0, 0, 1, 0, 0)",
+      "transformOrigin": "13.1875px 0px",
+      "paintedBounds": { "x": 462.203125, "y": 197.5, "width": 16.484375, "height": 20.796875 }
+    },
+    {
+      "path": "root.37.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 467.296875, "y": 199.890625, "width": 8.1875, "height": 5.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 464.44921875, "y": 199.890625, "width": 10.234375, "height": 5.796875 }
+    },
+    {
+      "path": "root.38",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 529.390625, "y": 197.796875, "width": 16.296875, "height": 15.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, -1, 0, 0)",
+      "transformOrigin": "16.2969px 0px",
+      "paintedBounds": { "x": 529.390625, "y": 182.109375, "width": 16.296875, "height": 15.6875 }
+    },
+    {
+      "path": "root.39",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 592.796875, "y": 198, "width": 21.390625, "height": 22.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.35, 0, 0)",
+      "transformOrigin": "12.2px 1.3px",
+      "paintedBounds": { "x": 592.796875, "y": 198.84500122070312, "width": 21.390625, "height": 7.732818603515625 }
+    },
+    {
+      "path": "root.39.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 603.296875, "y": 203.796875, "width": 6.890625, "height": 6.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 603.296875, "y": 200.8739013671875, "width": 6.890625, "height": 2.20391845703125 }
+    },
+    {
+      "path": "root.40",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 17.59375, "y": 256.1875, "width": 14, "height": 19.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.5, 0, 0, 1, 1.9, 0)",
+      "transformOrigin": "7px 9.89844px",
+      "paintedBounds": { "x": 15.993749618530273, "y": 256.1875, "width": 21.000001907348633, "height": 19.796875 }
+    },
+    {
+      "path": "root.41",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 82, "y": 259.09375, "width": 15.890625, "height": 12.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1.25, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 82, "y": 259.09375, "width": 15.890625, "height": 15.859375 }
+    },
+    {
+      "path": "root.41.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 81.5, "y": 264.09375, "width": 6.296875, "height": 5.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 81.5, "y": 265.34375, "width": 6.296875, "height": 6.3671875 }
+    },
+    {
+      "path": "root.42",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 146.296875, "y": 256.09375, "width": 13.890625, "height": 11.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.1, 0, 0, 1, -1.9, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 144.39688110351562, "y": 256.09375, "width": 1.389068603515625, "height": 11.890625 }
+    },
+    {
+      "path": "root.43",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 211.6875, "y": 258.59375, "width": 16.796875, "height": 17 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.8, 0, 0, 1, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 211.6875, "y": 258.59375, "width": 13.4375, "height": 17 }
+    },
+    {
+      "path": "root.43.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 211.390625, "y": 266.984375, "width": 7.59375, "height": 5.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 211.4499969482422, "y": 266.984375, "width": 6.0749969482421875, "height": 5.59375 }
+    },
+    {
+      "path": "root.44",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 273.296875, "y": 259.59375, "width": 23.390625, "height": 13.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "5.8px 4.2px",
+      "paintedBounds": { "x": 278.5168762207031, "y": 259.59375, "width": 2.33905029296875, "height": 13.796875 }
+    },
+    {
+      "path": "root.45",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 338.390625, "y": 256.390625, "width": 22.09375, "height": 14 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.1, 0, 0, 1, 0, -2.4)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 338.390625, "y": 253.99063110351562, "width": 2.209381103515625, "height": 14 }
+    },
+    {
+      "path": "root.45.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 336.796875, "y": 266.78125, "width": 18.5, "height": 5.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 338.23126220703125, "y": 264.3812561035156, "width": 1.8499755859375, "height": 5.1875 }
+    },
+    {
+      "path": "root.46",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 402.1875, "y": 257.59375, "width": 21.1875, "height": 13.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.5, 0, 0, 1, 2.8, 0)",
+      "transformOrigin": "14.8px 10.7px",
+      "paintedBounds": { "x": 397.5874938964844, "y": 257.59375, "width": 31.78125, "height": 13.390625 }
+    },
+    {
+      "path": "root.47",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 466.6875, "y": 256.296875, "width": 17.1875, "height": 23.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.8, 0, 0, 1, 3.1, 0)",
+      "transformOrigin": "15.5px 3.7px",
+      "paintedBounds": { "x": 472.88751220703125, "y": 256.296875, "width": 13.75, "height": 23.796875 }
+    },
+    {
+      "path": "root.47.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 471.984375, "y": 267.484375, "width": 7, "height": 12.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 477.125, "y": 267.484375, "width": 5.600006103515625, "height": 12.890625 }
+    },
+    {
+      "path": "root.48",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 528.796875, "y": 259.5, "width": 18.6875, "height": 16.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.35, 0, 0, 1, 0, 0)",
+      "transformOrigin": "9.34375px 8.09375px",
+      "paintedBounds": { "x": 534.8703002929688, "y": 259.5, "width": 6.5406494140625, "height": 16.1875 }
+    },
+    {
+      "path": "root.49",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 594, "y": 256.5, "width": 18.1875, "height": 21.390625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.1, 0, 0, 1, -1.1, 0)",
+      "transformOrigin": "9.09375px 10.6953px",
+      "paintedBounds": { "x": 601.0843505859375, "y": 256.5, "width": 1.8187255859375, "height": 21.390625 }
+    },
+    {
+      "path": "root.49.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 604.890625, "y": 258.6875, "width": 12, "height": 9.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 602.1734008789062, "y": 258.6875, "width": 1.20001220703125, "height": 9.890625 }
+    },
+    {
+      "path": "root.50",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 16.6875, "y": 317.6875, "width": 24, "height": 9.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "14.4px 7.7px",
+      "paintedBounds": { "x": 21.487499237060547, "y": 317.6875, "width": 24, "height": 9.09375 }
+    },
+    {
+      "path": "root.51",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 80.09375, "y": 318.5, "width": 12.1875, "height": 21.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "12.1875px 0px",
+      "paintedBounds": { "x": 92.28125, "y": 318.5, "width": 12.1875, "height": 21.1875 }
+    },
+    {
+      "path": "root.51.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 80.28125, "y": 318.203125, "width": 15.390625, "height": 6.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 88.890625, "y": 318.203125, "width": 15.390625, "height": 6.09375 }
+    },
+    {
+      "path": "root.52",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 146.09375, "y": 316.796875, "width": 19, "height": 20.796875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.5, 0, 0.7)",
+      "transformOrigin": "17.9px 6.3px",
+      "paintedBounds": { "x": 146.09375, "y": 320.6468811035156, "width": 19, "height": 10.3984375 }
+    },
+    {
+      "path": "root.53",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 211, "y": 319.5, "width": 20.59375, "height": 14.6875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(0.35, 0, 0, 1, -3.5, 0)",
+      "transformOrigin": "10.2969px 7.34375px",
+      "paintedBounds": { "x": 214.19296264648438, "y": 319.5, "width": 7.2078094482421875, "height": 14.6875 }
+    },
+    {
+      "path": "root.53.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 221.390625, "y": 327.796875, "width": 6.6875, "height": 11.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 217.82968139648438, "y": 327.796875, "width": 2.3406219482421875, "height": 11.1875 }
+    },
+    {
+      "path": "root.54",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 272.796875, "y": 318, "width": 15.09375, "height": 11.296875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.1, 0, 0)",
+      "transformOrigin": "7.54688px 5.64844px",
+      "paintedBounds": { "x": 272.796875, "y": 323.0835876464844, "width": 15.09375, "height": 1.12969970703125 }
+    },
+    {
+      "path": "root.55",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 337.796875, "y": 316.1875, "width": 25.390625, "height": 21.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(-1, 0, 0, 1, 0, 0)",
+      "transformOrigin": "12.6953px 10.7969px"
+    },
+    {
+      "path": "root.55.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 346.984375, "y": 316.78125, "width": 14.5, "height": 13.890625 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 339.5, "y": 316.78125, "width": 14.5, "height": 13.890625 }
+    },
+    {
+      "path": "root.56",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 401.296875, "y": 316.390625, "width": 19.796875, "height": 17.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, -1, 0, 0)",
+      "transformOrigin": "18.2px 4.2px",
+      "paintedBounds": { "x": 401.296875, "y": 307.1968688964844, "width": 19.796875, "height": 17.59375 }
+    },
+    {
+      "path": "root.57",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 466.390625, "y": 317.796875, "width": 25.796875, "height": 12.1875 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1.25, 0, 0, 1, 3.1, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 469.4906311035156, "y": 317.796875, "width": 32.24609375, "height": 12.1875 }
+    },
+    {
+      "path": "root.57.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 473.390625, "y": 319.984375, "width": 15.390625, "height": 7.59375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 478.2406311035156, "y": 319.984375, "width": 19.23828125, "height": 7.59375 }
+    },
+    {
+      "path": "root.58",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 528.890625, "y": 318.5, "width": 21.1875, "height": 13 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 0.35, 0, -4.5)",
+      "transformOrigin": "17.6px 0.7px",
+      "paintedBounds": { "x": 528.890625, "y": 314.4549865722656, "width": 21.1875, "height": 4.54998779296875 }
+    },
+    {
+      "path": "root.59",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 592.59375, "y": 316.6875, "width": 15.890625, "height": 24 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "transform": "matrix(1, 0, 0, 1.25, 0, 0)",
+      "transformOrigin": "0px 0px",
+      "paintedBounds": { "x": 592.59375, "y": 316.6875, "width": 15.890625, "height": 30 }
+    },
+    {
+      "path": "root.59.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 596.28125, "y": 323.6875, "width": 17.796875, "height": 6.09375 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 596.28125, "y": 325.4375, "width": 17.796875, "height": 7.6171875 }
+    }
+  ]
+}

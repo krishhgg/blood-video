@@ -97,6 +97,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 
+`one-way-scales.html` and `one-way-scales-2.html` have 60 boxes each at places between two pixels, most of them scaled or mirrored in one direction only: alone, with `overflow: hidden`, with a box in them, and with one that has a transform of its own. No pixel may differ by more than 2 steps. Without its rule, a row or a column is missing or too much.
+
 ### Images in groups with an opacity
 
 `image-opacity.html` has six images that are alone in such a group: moved by a fraction of a pixel, scaled, turned, with a size that is not a whole number, cropped, and under a round clip. In two more groups the image is next to a second drawing.

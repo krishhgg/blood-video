@@ -188,6 +188,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 // Upright edges between two pixels, which are up to 56 off if the wrong way is taken. The two columns from 320 on are turned.
                 if name.starts_with("border-widths") && (different_in(pixels, wanted, page.width, 0, 320, 2) > 0 || different_in(pixels, wanted, page.width, 320, 448, 15) > 0 || different_in(pixels, wanted, page.width, 448, 640, 2) > 0) { wrong.push("$name: a border lies in another place\n") }
                 if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
+                if name.starts_with("one-way-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
@@ -521,6 +522,21 @@ test "a background under an opaque round border ends in its middle" {
             if command is .FillRoundedRect { shape, .. } { found.push(shape.rect) }
         }
         assert found.len() == 1 && found[0].x == inset && found[0].y == inset
+    }
+}
+
+test "a scale in one direction keeps the fraction of a pixel in the other" {
+    // From 20.25 to 47.5 px, and from 20.625 to 30.25 px. Counted from a whole pixel, that is 28 by 9 px, and 27 by 10
+    // without the fractions.
+    for (transform, wanted) in [
+        ("translate(1px, 2px)", (28.0f32, 9.0f32)), ("scale(1)", (28.0, 9.0)), ("scaleX(0.5)", (27.0, 9.0)), ("scaleY(0.5)", (28.0, 10.0)), ("scaleY(-1)", (28.0, 10.0)), ("scale(0.5)", (27.0, 10.0))
+        ("translateX(3px) scale(1, 0.1)", (28.0, 10.0)), ("scaleX(2) scaleX(0.5)", (28.0, 9.0)), ("skewX(10deg)", (27.0, 10.0)), ("rotate(90deg)", (27.0, 10.0)), ("rotate(180deg)", (27.0, 10.0))
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; left: 20.25px; top: 20.625px; width: 27.25px; height: 9.625px; background-color: #005adc; transform: $transform\"></div>"))?
+        let found: Vec<(f32, f32)> = []
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .FillRect { rect, .. } { found.push((rect.width, rect.height)) } }
+        assert "$transform: $found" == "$transform: [$wanted]"
     }
 }
 
