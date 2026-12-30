@@ -22,7 +22,9 @@ export function prototypeOfList(name: string): object | null {
     const isIterable = iterable.has(name);
     const four = isIterable ? { keys: own(all.keys), values: own(all.values), entries: own(all.entries), forEach: own(all.forEach) } : {};
     const parts = Object.create(null, { [Symbol.iterator]: { ...own(all.values), enumerable: false }, ...four, ...tagged(name) }) as object;
-    looked.set(name, only(`${name}.prototype`, parts, "this part of the browser does not exist here", COPY, (part) => (!isIterable && OF_ITERABLE.includes(part) ? false : undefined)));
+    // A package that finds none of the four may put its own in. No such list exists here, so nothing else changes with it.
+    const isMissing = (part: string | symbol) => !isIterable && OF_ITERABLE.includes(part as string);
+    looked.set(name, only(`${name}.prototype`, parts, "this part of the browser does not exist here", COPY, (part) => (isMissing(part) ? false : undefined), isMissing));
   }
   return looked.get(name)!;
 }
