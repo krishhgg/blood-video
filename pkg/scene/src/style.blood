@@ -191,6 +191,8 @@ pub struct Style {
     /// Whether it is `currentcolor`.
     priv background_is_current: bool = false
     pub gradient: Option<Gradient> = .None
+    /// How the gradient lies behind the box.
+    pub lie: Lie = Lie {}
     pub border: Four<Border> = NO_BORDERS
     /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
     /// `own_styles`.

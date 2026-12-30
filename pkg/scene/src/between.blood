@@ -16,6 +16,12 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             if a.gradient != b.gradient { fail BadValue {} }
             to.gradient = a.gradient.clone()
         },
+        "background-size" => to.lie.size = match (a.lie.size, b.lie.size) {
+            (.Set { width: aw, height: ah }, .Set { width: bw, height: bh }) if has_between(a.lie.size, b.lie.size) => .Set { width: mix_size(aw, bw, p, true)?, height: mix_size(ah, bh, p, true)? },
+            (x, y) => if p < 0.5 { x } else { y },
+        },
+        "background-position-x" => to.lie.x = mix_length(a.lie.x, b.lie.x, p, false)?,
+        "background-position-y" => to.lie.y = mix_length(a.lie.y, b.lie.y, p, false)?,
         "color" => to.text.color = mix_color(a.text.color, b.text.color, p),
         "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
         "letter-spacing" => to.text.letter_spacing = mix(a.text.letter_spacing, b.text.letter_spacing, p),

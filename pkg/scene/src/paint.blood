@@ -464,10 +464,20 @@ fn Painter.under_border(p: Painter, at: u64, shape: bvideo.contract.RoundedRect)
     less(shape, b.a.width.to_f64() / 2.0, b.b.width.to_f64() / 2.0, b.c.width.to_f64() / 2.0, b.d.width.to_f64() / 2.0)
 }
 
+/// The padding box in layout units: left, top, width and height.
+fn Painter.padding_units(p: Painter, at: u64) -> (i64, i64, i64, i64) {
+    let b = p.placed[at].border
+    (p.sites[at].x + b.left, p.sites[at].y + b.top, p.placed[at].width - b.left - b.right, p.placed[at].height - b.top - b.bottom)
+}
+
 fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect, g: Gradient) {
     let s = p.boxes[at].style
     let b = s.border
     let has_border = b != NO_BORDERS
+    let raw = p.padding_units(at)
+    if !s.lie.is_whole_box(raw.0 % PX == 0 && raw.1 % PX == 0 && raw.2 % PX == 0 && raw.3 % PX == 0) && p.is_box_on_page(at) {
+        p.refuse(at, "background-image", "a gradient with a size or a place of its own is not supported", "Remove `background-size`, `background-position` and `background-repeat`, or put the gradient on an element of that size.")
+    }
     // It ends at an opaque border. Under another one its colours would start again.
     if !has_solid_border(s) && p.is_box_on_page(at) { p.refuse(at, "background-image", "a gradient under a translucent border is not supported", "Make the border opaque, or put the gradient on an element inside.") }
     let (x, y, w, h) = p.edges(at)
