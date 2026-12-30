@@ -17,9 +17,9 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 | Lengths | `px`, `em`, `rem`, `%` and `0`, up to 10,000,000 px. `rem` is 16 px. |
 | Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, and `calc()` with plain numbers for `line-height` |
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
-| Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `transparent`, `currentcolor` |
+| Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `transparent`, `currentcolor`. See [Colours](#colours) |
 
-Not supported anywhere: `var()`, `revert-layer`, `revert-rule`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others. A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
+Not supported anywhere: `color-mix()`, relative colours such as `oklch(from red l c h)`, `var()`, `revert-layer`, `revert-rule`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others. A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
 
 Sums follow CSS Values and Units 4, section 10: `+` and `-` need a space on both sides, one factor of `*` and the right side of `/` must be a number, and sums can be inside each other, up to 32 levels. A result below 0 counts as 0 where no negative length is allowed. Where no `%` is allowed, as in `border` and `box-shadow`, a sum with one is wrong, also `max(0%, 12px)`. The last 1/64 px is as in Chromium, which rounds a `%` alone, a `%` with a length, and `line-height` each in its own way. `testdata/sums.txt` and `testdata/values.tsv` have the recordings.
 
@@ -39,6 +39,28 @@ Two uses of `inherit` are reported. The outermost element of a video can take ov
 **Logical names.** Text goes from left to right and lines go down, so `inline-start` is always the left side and `block-start` the top. `direction: rtl`, `writing-mode` and the attribute `dir` with anything but `ltr` are reported. Where a logical and a physical name mean the same side, the later one counts.
 
 **Small fonts.** If `font-size` is only a share, as in `0.2em` or `30%`, in the element and in all around it, Chromium draws letters that would be smaller than 6 px with 6 px. `em` still counts from the smaller size, but a number or a `%` for `line-height` counts from the 6 px. `testdata/small-lines.tsv` has the heights of such lines. Very small sizes count as 0 in Chromium too, and have no letters. Where that begins we have not measured: here it is up to a millionth of a pixel, a value of our own. A size in `px` or `rem`, or a `calc()` with a length, ends the rule. We assume that the page of a video gives no size of its own.
+
+## Colours
+
+New forms work wherever a colour is allowed, except in a gradient. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026. Colours outside of sRGB are cut channel by channel, as Chromium does.
+
+These are reported:
+
+| What | Why |
+|---|---|
+| A gradient with a colour in a new form: `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, or one with `none` | A browser mixes the whole gradient in Oklab then, and we only mix in sRGB. This includes `currentcolor` if the text has such a colour. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours. |
+| A colour outside of sRGB with an alpha, if a channel is more than 1 of 255 too bright. Example: `violet-500` of Tailwind at 95% | Chromium paints it brighter than the alpha allows. The display list cannot say this yet. Without the alpha, the colour works. |
+| `color-mix()`, relative colours, `light-dark()`, `contrast-color()`, system colours | Not built. |
+| `hsl()` and `hwb()` with a share above 100% | Chromium limits it in some forms and not in others. |
+
+Where the standard leaves something open, or Chromium 161 does something else, we follow the recording. These cases are at the end of `testdata/colors.tsv`, recorded on Linux x86-64:
+
+| What | Recorded | What it rules out |
+|---|---|---|
+| `rec2020` has the curve of ITU-R BT.2020-2, table 4 | eight greys. 0.02, 0.1 and 0.5 are painted as 14, 41 and 139 | the power of 2.4 in [The Predefined ITU-R BT.2020-2 Color Space](https://www.w3.org/TR/css-color-4/#predefined-rec2020): 0, 13 and 120 |
+| `prophoto-rgb` is a power of 1.8 all the way | eight greys. 0.01, 0.015, 0.02 and 0.025 are painted as 1, 2, 3 and 4 | the straight piece near black in [The Predefined ProPhoto RGB Color Space](https://www.w3.org/TR/css-color-4/#predefined-prophoto-rgb): 2, 3, 4 and 5 |
+
+`record_colors.mjs` records the pixels that Chromium paints on white and on black, for random colours and for these. `colors.tsv` has 1,526 lines. 661 of them are plain colours, of which 18 are reported for the reasons above, and all others are within 1 of 255. The rest mixes colours or makes one from another, and those are refused. Linux arm64 gave the same pixels.
 
 ## Properties
 

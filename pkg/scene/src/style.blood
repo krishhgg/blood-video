@@ -112,6 +112,8 @@ fn Moves.in_order(m: Moves) -> Vec<Transform> {
 @derive(Eq, Show)
 pub struct TextStyle {
     pub color: bvideo.contract.Color = BLACK
+    /// The same colour as it was written, because `currentcolor` can stand for it in a gradient.
+    pub wide: Wide = BLACK_TEXT
     /// In order of preference. Empty means the browser's own choice.
     pub families: Vec<str> = []
     pub size: f64 = 16.0

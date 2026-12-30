@@ -13,15 +13,37 @@ priv fn matches(c: bvideo.contract.Color, text: str) -> bool fails { std.Malform
 }
 
 /// The colour, if the whole text is one that is supported.
-priv fn color_of(text: str) -> Option<bvideo.contract.Color> {
+priv fn wide_of(text: str, current: Wide) -> Option<Wide> {
     try {
         let v = Values.read(text)?
-        let c = read_color(mut v, bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0))?
+        let c = read_wide(mut v, current)?
         v.finish()?
         .Some(c)
     } catch {
         BadValue { .. } => .None,
     }
+}
+
+/// The same as it is painted.
+priv fn color_in(text: str, current: Wide) -> Option<bvideo.contract.Color> {
+    let .Some(wide) = wide_of(text, current) else { return .None }
+    let painted = try wide.painted()
+    (move painted).ok()
+}
+
+priv fn color_of(text: str) -> Option<bvideo.contract.Color> { color_in(text, old_srgb(1, 2, 3, 1.0)) }
+
+/// How far the colour is from the recorded pixels on white and on black, in steps of 255.
+priv fn off_by(c: bvideo.contract.Color, on_white: str, on_black: str) -> i64 fails { BadValue } {
+    let worst = 0i64
+    for (ground, pixel) in [(1.0f32, on_white.clone()), (0.0f32, on_black.clone())] {
+        let found = hex_color(pixel)?.numbers()
+        for (part, i) in [(c.r, 0u64), (c.g, 1u64), (c.b, 2u64)] {
+            let ours = ((part + ground * (1.0 - c.a)) * 255.0).round().to_i64()
+            worst = std.num.max(worst, (ours - (found[i] * 255.0).round().to_i64()).abs())
+        }
+    }
+    worst
 }
 
 test "colours are those of Chromium" {
@@ -46,6 +68,80 @@ test "colours are those of Chromium" {
     }
 }
 
+test "new colours are those of Chromium" {
+    provide { std.sys.Host } {
+        let (checked, refused) = (0u64, 0u64)
+        let far: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/colors.tsv")?.lines() {
+            let p = line.split("\t")
+            assert p[2] == "1"
+            let current = if p[0] == "" { Option.Some(BLACK_TEXT) } else { wide_of(p[0], BLACK_TEXT) }
+            let .Some(current) = current else { return assert false }
+            // Colours made from others are not read yet.
+            if p[1].contains("color-mix(") || p[1].contains("(from ") {
+                assert wide_of(p[1], current).is_none()
+                continue
+            }
+            if color_in(p[1], current) is .Some(c) {
+                if off_by(c, p[3], p[4])? > 1 { far.push(line.clone()) }
+                checked += 1
+            } else {
+                // Only for one of the reasons in docs/css.md.
+                refused += 1
+                let .Some(wide) = wide_of(p[1], current) else {
+                    assert p[1].contains("hsl") || p[1].contains("hwb")
+                    continue
+                }
+                assert is_above_alpha(wide)
+            }
+        }
+        assert far == []
+        assert (checked, refused) == (643, 18)
+    }
+}
+
+test "the curves that differ from the text give exactly the recorded greys" {
+    provide { std.sys.Host } {
+        let seen = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/colors.tsv")?.lines() {
+            let p = line.split("\t")
+            let words = p[1].split(" ")
+            if words.len() != 4 || !(words[0] is "color(rec2020" | "color(prophoto-rgb") || words[1] != words[2] || "${words[1]})" != words[3] { continue }
+            let .Some(c) = color_of(p[1]) else { return assert false }
+            // With 1 of 255 more or less all eight greys of ProPhoto would fit the curve of the text too.
+            assert "$line ${off_by(c, p[3], p[4])?}" == "$line 0"
+            seen += 1
+        }
+        assert seen == 16
+    }
+}
+
+/// Whether a channel is above alpha once it is multiplied by it, which a display list cannot say.
+priv fn is_above_alpha(w: Wide) -> bool {
+    let c = as_srgb(w.space, w.numbers())
+    let alpha = w.alpha ?? 0.0
+    std.f64.max(std.f64.max(c[0], c[1]), c[2]) * alpha > alpha + 1.0 / 255.0 && alpha < 1.0 - 1.0 / 255.0
+}
+
+test "a colour keeps what was written" {
+    let .Some(tomato) = wide_of("oklch(70% none 35deg / none)", BLACK_TEXT) else { return assert false }
+    assert tomato == Wide { space: .Oklch, x: [.Some(0.7), .None, .Some(35.0)], alpha: .None, is_old: false }
+    // Not cut, and not multiplied by alpha.
+    let .Some(wide) = wide_of("color(display-p3 1.5 -0.25 0 / 50%)", BLACK_TEXT) else { return assert false }
+    assert wide.x == [.Some(1.5), .Some(-0.25), .Some(0.0)] && wide.alpha == .Some(0.5)
+    for old in ["red", "#f00", "#ff000080", "rgb(255, 0, 0)", "rgb(255 0 0 / 50%)", "hsl(0 100% 50%)", "hwb(0 0% 0%)", "transparent", "currentcolor"] { assert wide_of(old, BLACK_TEXT).map({ move w => w.is_old }) == .Some(true) }
+    for new in ["rgb(none 0 0)", "rgb(255 0 0 / none)", "hsl(0 none 50%)", "hwb(none 0% 0%)", "color(srgb 1 0 0)", "oklab(1 0 0)"] { assert wide_of(new, BLACK_TEXT).map({ move w => w.is_old }) == .Some(false) }
+    // `currentcolor` is what it stands for.
+    assert wide_of("currentcolor", wide) == .Some(wide)
+}
+
+test "deep sums do not overflow the stack" {
+    let sums: fn(u64) -> str = { n: u64 => "rgb(calc${std.text.repeat("(", n)}1${std.text.repeat(")", n)} 2 3)" }
+    assert color_of(sums(32)).is_some() && color_of(sums(33)).is_none() && color_of(sums(20000)).is_none()
+    // 1000 to the power 10 is more than the numbers here can be.
+    assert color_of("rgb(calc(1000 * 1000 * 1000 * 1000) 2 3)").is_none()
+}
+
 test "every name is a colour, and parts of names are not" {
     assert NAMED.split(" ").len() == 2 * 148
     for bad in ["", "ed", "f0f8ff", "ff0000", "red ", "white ff", "00ffff"] { assert named_color_of(bad).is_none() }
@@ -53,13 +149,18 @@ test "every name is a colour, and parts of names are not" {
     assert color_of("CurrentColor") == color_of("rgb(1, 2, 3)")
 }
 
-priv fn named_color_of(name: str) -> Option<bvideo.contract.Color> {
+priv fn named_color_of(name: str) -> Option<Wide> {
     let found = try named_color(name)
     (move found).ok()
 }
 
 test "colours that are not read" {
-    for bad in ["hsl(0 101% 50%)", "hsl(0, 50%, 101%)", "rgb(none 1 2)", "color(srgb 1 0 0)", "oklch(1 0 0)", "rgb(1, 2 3)", "rgb(1 2, 3)", "rgb(1 2 3, 1)", "rgb(1, 2, 3 / 1)", "#12", "#12345", "#ggg", "rgb(1, 2, 3", "red red", "rgb(from red r g b)", "canvas"] {
+    for bad in ["hsl(0 101% 50%)", "hsl(0, 50%, 101%)", "rgb(1, 2 3)", "rgb(1 2, 3)", "rgb(1 2 3, 1)", "rgb(1, 2, 3 / 1)", "#12", "#12345", "#ggg", "rgb(1, 2, 3", "red red", "canvas",
+        "rgb(none, 1, 2)", "rgb(1, 2, 3, none)", "rgba(1, 2, 3 / none)", "lab(1, 2, 3)", "oklch(1 0)", "oklch(1 0 0 0.5)", "oklch(1 0 10%)", "oklab(1 1deg 0)", "oklch(1 0 0 / 1deg)", "rgb(1turn 2 3)",
+        "color(1 0 0)", "color(lab 1 0 0)", "color(rec709 1 0 0)", "color(srgb, 1, 0, 0)", "color(srgb 1 0)", "hwb(0 101% 0%)", "hwb(0, 1%, 0%)", "hsl(none 101% 0%)",
+        "rgb(calc(1 + 1%) 2 3)", "rgb(calc(1 / 0) 2 3)", "rgb(calc(1 * 1% * 1%) 2 3)", "rgb(clamp(1, 2) 2 3)", "rgb(min() 2 3)", "rgb(calc(1, 2) 2 3)", "rgb(calc(none) 2 3)",
+        // Colours made from others.
+        "rgb(from red r g b)", "color(from red srgb r g b)", "color-mix(in oklab, red, blue)"] {
         assert color_of(bad).is_none()
     }
 }

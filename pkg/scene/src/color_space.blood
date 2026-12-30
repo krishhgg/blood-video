@@ -1,0 +1,175 @@
+/// Colours in the space they were written in, and their way to sRGB. Sections are those of CSS Color 4,
+/// https://www.w3.org/TR/css-color-4/, named by their link, in the text of 17 December 2026. What it leaves open is recorded in `testdata/colors.tsv`.
+namespace bvideo.scene
+
+@derive(Copy, Eq, Show)
+pub enum ColorSpace { Srgb, SrgbLinear, P3, P3Linear, A98, ProPhoto, Rec2020, XyzD50, XyzD65, Lab, Lch, Oklab, Oklch, Hsl, Hwb }
+
+/// A colour as it was written: not cut to what a screen can show, and not multiplied by its alpha.
+///
+/// `x` has the three numbers in the order of the CSS function. A channel of `Srgb` goes from 0 to 1, shares go to
+/// 100 in `Hsl` and `Hwb`, a hue is in degrees. None stands for `none`.
+@derive(Eq, Show)
+pub struct Wide {
+    pub space: ColorSpace
+    pub x: [Option<f64>; 3]
+    pub alpha: Option<f64>
+    /// Whether it has one of the forms from before the wide spaces: a name, `#`, `rgb()`, `hsl()` or `hwb()`
+    /// without `none`. #interpolation-space: only between these a gradient without a named space is in sRGB.
+    pub is_old: bool
+}
+
+priv const BLACK_TEXT: Wide = Wide { space: .Srgb, x: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: .Some(1.0), is_old: true }
+
+/// Largest number in a colour, so that nothing here gets infinite.
+priv const MAX_CHANNEL: f64 = 100_000_000.0
+
+priv fn apply(m: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+    [m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2], m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2], m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2]]
+}
+
+priv fn each(v: [f64; 3], f: fn(f64) -> f64) -> [f64; 3] { [f(v[0]), f(v[1]), f(v[2])] }
+
+// #color-conversion-code: from linear light to XYZ and back. White is D65, but D50 for
+// ProPhoto.
+priv const SRGB_TO_XYZ: [[f64; 3]; 3] = [[506752.0 / 1228815.0, 87881.0 / 245763.0, 12673.0 / 70218.0], [87098.0 / 409605.0, 175762.0 / 245763.0, 12673.0 / 175545.0], [7918.0 / 409605.0, 87881.0 / 737289.0, 1001167.0 / 1053270.0]]
+priv const XYZ_TO_SRGB: [[f64; 3]; 3] = [[12831.0 / 3959.0, -329.0 / 214.0, -1974.0 / 3959.0], [-851781.0 / 878810.0, 1648619.0 / 878810.0, 36519.0 / 878810.0], [705.0 / 12673.0, -2585.0 / 12673.0, 705.0 / 667.0]]
+priv const P3_TO_XYZ: [[f64; 3]; 3] = [[608311.0 / 1250200.0, 189793.0 / 714400.0, 198249.0 / 1000160.0], [35783.0 / 156275.0, 247089.0 / 357200.0, 198249.0 / 2500400.0], [0.0, 32229.0 / 714400.0, 5220557.0 / 5000800.0]]
+priv const A98_TO_XYZ: [[f64; 3]; 3] = [[573536.0 / 994567.0, 263643.0 / 1420810.0, 187206.0 / 994567.0], [591459.0 / 1989134.0, 6239551.0 / 9945670.0, 374412.0 / 4972835.0], [53769.0 / 1989134.0, 351524.0 / 4972835.0, 4929758.0 / 4972835.0]]
+priv const REC2020_TO_XYZ: [[f64; 3]; 3] = [[63426534.0 / 99577255.0, 20160776.0 / 139408157.0, 47086771.0 / 278816314.0], [26158966.0 / 99577255.0, 472592308.0 / 697040785.0, 8267143.0 / 139408157.0], [0.0, 19567812.0 / 697040785.0, 295819943.0 / 278816314.0]]
+priv const PROPHOTO_TO_D50: [[f64; 3]; 3] = [[0.79776664490064230, 0.13518129740053308, 0.03134773412839220], [0.28807482881940130, 0.71183523424187300, 0.00008993693872564], [0.0, 0.0, 0.82510460251046020]]
+// #color-conversion-code: from one white to the other, by Bradford.
+priv const D50_TO_D65: [[f64; 3]; 3] = [[0.955473421488075, -0.02309845494876471, 0.06325924320057072], [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323], [0.012314014864481998, -0.020507649298898964, 1.330365926242124]]
+// #color-conversion-code, "XYZ_to_OKLab" and "OKLab_to_XYZ".
+priv const LMS_TO_XYZ: [[f64; 3]; 3] = [[1.2268798758459243, -0.5578149944602171, 0.2813910456659647], [-0.0405757452148008, 1.1122868032803170, -0.0717110580655164], [-0.0763729366746601, -0.4214933324022432, 1.5869240198367816]]
+priv const OKLAB_TO_LMS: [[f64; 3]; 3] = [[1.0, 0.3963377773761749, 0.2158037573099136], [1.0, -0.1055613458156586, -0.0638541728258133], [1.0, -0.0894841775298119, -1.2914855480194092]]
+// #color-conversion-code, "Lab_to_XYZ".
+priv const WHITE_D50: [f64; 3] = [0.3457 / 0.3585, 1.0, (1.0 - 0.3457 - 0.3585) / 0.3585]
+priv const LAB_EDGE: f64 = 216.0 / 24389.0
+priv const LAB_SLOPE: f64 = 24389.0 / 27.0
+// ITU-R BT.2020-2, table 4, with more digits: the two pieces of the curve meet with the same slope.
+// #predefined-rec2020 has a power of 2.4 instead, which is not what Chromium 161 paints.
+priv const REC2020_A: f64 = 1.09929682680944
+priv const REC2020_B: f64 = 0.018053968510807
+
+priv fn rec2020_linear(x: f64) -> f64 {
+    let size = x.abs()
+    if size < REC2020_B * 4.5 { return x / 4.5 }
+    let out = bvideo.contract.power((size + REC2020_A - 1.0) / REC2020_A, 1.0 / 0.45)
+    if x < 0.0 { -out } else { out }
+}
+
+// #predefined-prophoto-rgb also has a straight piece near black. Chromium 161 does not.
+priv fn prophoto_linear(x: f64) -> f64 { bvideo.contract.signed_power(x, 1.8) }
+// #predefined-a98-rgb.
+priv fn a98_linear(x: f64) -> f64 { bvideo.contract.signed_power(x, 563.0 / 256.0) }
+priv fn cube(x: f64) -> f64 { x * x * x }
+
+priv fn lab_light(f: f64) -> f64 { if f * f * f > LAB_EDGE { f * f * f } else { (116.0 * f - 16.0) / LAB_SLOPE } }
+
+/// #color-conversion-code, "Lab_to_XYZ", with white D50.
+priv fn lab_to_xyz(c: [f64; 3]) -> [f64; 3] {
+    let y = (c[0] + 16.0) / 116.0
+    let (x, z) = (y + c[1] / 500.0, y - c[2] / 200.0)
+    [WHITE_D50[0] * lab_light(x), if c[0] > LAB_SLOPE * LAB_EDGE { y * y * y } else { c[0] / LAB_SLOPE }, WHITE_D50[2] * lab_light(z)]
+}
+
+/// #lch-to-lab: a and b from chroma and hue.
+priv fn from_hue(c: [f64; 3]) -> [f64; 3] {
+    let (s, t) = sin_cos(c[2])
+    [c[0], c[1] * t, c[1] * s]
+}
+
+/// #hsl-to-rgb.
+priv fn hsl_to_srgb(c: [f64; 3]) -> [f64; 3] {
+    let (saturation, lightness) = (c[1] / 100.0, c[2] / 100.0)
+    let turned = c[0].rem_euclid(360.0) / 30.0
+    let reach = saturation * std.f64.min(lightness, 1.0 - lightness)
+    let out: [f64; 3] = [0.0, 8.0, 4.0]
+    for i in 0..3 {
+        let k = (out[i] + turned).rem_euclid(12.0)
+        out[i] = lightness - reach * std.f64.max(-1.0, std.f64.min(std.f64.min(k - 3.0, 9.0 - k), 1.0))
+    }
+    out
+}
+
+/// #hwb-to-rgb.
+priv fn hwb_to_srgb(c: [f64; 3]) -> [f64; 3] {
+    let (white, black) = (c[1] / 100.0, c[2] / 100.0)
+    if white + black >= 1.0 {
+        let grey = white / (white + black)
+        return [grey, grey, grey]
+    }
+    let pure = hsl_to_srgb([c[0], 100.0, 50.0])
+    [pure[0] * (1.0 - white - black) + white, pure[1] * (1.0 - white - black) + white, pure[2] * (1.0 - white - black) + white]
+}
+
+priv fn to_xyz(space: ColorSpace, c: [f64; 3]) -> [f64; 3] {
+    match space {
+        .Srgb => apply(SRGB_TO_XYZ, each(c, bvideo.contract.srgb_linear)),
+        .SrgbLinear => apply(SRGB_TO_XYZ, c),
+        // #predefined-display-p3: it has the curve of sRGB.
+        .P3 => apply(P3_TO_XYZ, each(c, bvideo.contract.srgb_linear)),
+        .P3Linear => apply(P3_TO_XYZ, c),
+        .A98 => apply(A98_TO_XYZ, each(c, a98_linear)),
+        .ProPhoto => apply(D50_TO_D65, apply(PROPHOTO_TO_D50, each(c, prophoto_linear))),
+        .Rec2020 => apply(REC2020_TO_XYZ, each(c, rec2020_linear)),
+        .XyzD50 => apply(D50_TO_D65, c),
+        .XyzD65 => c,
+        .Lab => apply(D50_TO_D65, lab_to_xyz(c)),
+        .Lch => apply(D50_TO_D65, lab_to_xyz(from_hue(c))),
+        .Oklab => apply(LMS_TO_XYZ, each(apply(OKLAB_TO_LMS, c), cube)),
+        .Oklch => to_xyz(.Oklab, from_hue(c)),
+        .Hsl => to_xyz(.Srgb, hsl_to_srgb(c)),
+        .Hwb => to_xyz(.Srgb, hwb_to_srgb(c)),
+    }
+}
+
+/// `Hsl` and `Hwb` are other ways to write sRGB.
+priv fn is_srgb(s: ColorSpace) -> bool { s is .Srgb | .Hsl | .Hwb }
+
+priv fn as_srgb(space: ColorSpace, c: [f64; 3]) -> [f64; 3] {
+    match space {
+        .Srgb => c,
+        .Hsl => hsl_to_srgb(c),
+        .Hwb => hwb_to_srgb(c),
+        _ => each(apply(XYZ_TO_SRGB, to_xyz(space, c)), bvideo.contract.srgb_encoded),
+    }
+}
+
+/// Where the hue is.
+priv fn hue_at(s: ColorSpace) -> Option<u64> { match s { .Hsl | .Hwb => .Some(0), .Lch | .Oklch => .Some(2), _ => .None } }
+
+/// The numbers, with 0 for each that is missing: #missing.
+fn Wide.numbers(w: Wide) -> [f64; 3] { [w.x[0] ?? 0.0, w.x[1] ?? 0.0, w.x[2] ?? 0.0] }
+
+/// The lightness of white, where a lightness is cut.
+priv fn most_light(s: ColorSpace) -> Option<f64> { match s { .Lab | .Lch => .Some(100.0), .Oklab | .Oklch => .Some(1.0), _ => .None } }
+
+/// #specifying-lab-lch and #specifying-oklab-oklch: a lightness is cut to 0 and 100%.
+fn Wide.with_limited_light(w: Wide) -> Wide {
+    let .Some(most) = most_light(w.space) else { return w }
+    let .Some(light) = w.x[0] else { return w }
+    Wide { x: [.Some(std.f64.clamp(light, 0.0, most)), w.x[1], w.x[2]], ..w }
+}
+
+/// Halves up, then into the range of a channel.
+priv fn channel(x: f64) -> u8 { std.f64.clamp((x + 0.5).floor(), 0.0, 255.0).to_u8() }
+
+/// The colour that is painted. The old forms have 8 bits. The others are not rounded, and each channel is cut to
+/// what sRGB has.
+fn Wide.painted(w: Wide) -> bvideo.contract.Color fails { BadValue } {
+    let alpha = w.alpha ?? 0.0
+    let c = as_srgb(w.space, w.numbers())
+    if w.is_old { return bvideo.contract.Color.from_srgb8(channel(c[0] * 255.0), channel(c[1] * 255.0), channel(c[2] * 255.0), alpha.to_f32()) }
+    let out: [f64; 3] = [0.0, 0.0, 0.0]
+    for i in 0..3 {
+        if !(c[i].abs() <= MAX_CHANNEL) { fail BadValue {} }
+        let part = std.f64.clamp(c[i] * alpha, 0.0, 1.0)
+        // Chromium multiplies by alpha and cuts at 1 after that, so that a channel can be above alpha. A display
+        // list cannot say this.
+        if part > alpha + 1.0 / 255.0 { fail BadValue {} }
+        out[i] = std.f64.min(part, alpha)
+    }
+    bvideo.contract.Color { r: out[0].to_f32(), g: out[1].to_f32(), b: out[2].to_f32(), a: alpha.to_f32() }
+}

@@ -39,13 +39,13 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, own: Vec<(str, str
     if takes_over {
         if !has_parent && !is_inherited(name) { fail BadValue {} }
         copy_value(name, parent, mut c.style)?
-        if !is_inherited(name) && follows_color(name, parent) && c.style.text.color != parent.text.color { fail BadValue {} }
+        if !is_inherited(name) && follows_color(name, parent) && c.style.text.wide != parent.text.wide { fail BadValue {} }
     } else {
         copy_value(name, initial_style(), mut c.style)?
     }
     if !(keyword is .Revert) { return }
     // Those of the browser for this tag, with the size and the colour that the element has in the end.
-    let base = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color, weight: c.weight }
+    let base = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color.clone(), weight: c.weight }
     for (known, value) in own {
         if is_first(known) != is_first(name) { continue }
         base.style = style_with(base, known, value)
@@ -57,7 +57,7 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, own: Vec<(str, str
 /// The style with one more declaration of the browser. One that is not supported leaves it as it is, and is reported where
 /// the element gets it.
 priv fn style_with(c: Cascade, name: str, value: str) -> Style {
-    let next = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color, weight: c.weight }
+    let next = Cascade { style: c.style.clone(), size: c.size, has_size: c.has_size, color: c.color.clone(), weight: c.weight }
     try {
         apply_value(mut next, name, value)?
         next.style.clone()
@@ -83,7 +83,10 @@ priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { if s.gradient
 /// Copies what one property says, also if it stands for several.
 priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownProperty } {
     match name {
-        "color" => to.text.color = from.text.color,
+        "color" => {
+            to.text.color = from.text.color
+            to.text.wide = from.text.wide.clone()
+        },
         "font-size" => {
             to.text.size = from.text.size
             to.text.has_size = from.text.has_size
