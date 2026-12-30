@@ -210,7 +210,7 @@ priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo
     while rest is .Some(n) {
         w.tree = bvideo.scene.Tree.new()
         rest = try {
-            let rt = job.project.open_runtime(job.engine, mut w.asks_time)?
+            let rt = job.project.open_runtime(job.engine, job.props, job.video.metadata, mut w.asks_time)?
             defer bvideo.js.Runtime.close(move rt)
             if job.engine.time == .Asks && w.asks_time { .None } else { w.check(mut rt, job, k, n, mut found) }
         } catch { e => { collect(mut found, [explain(e), cut("the project's code cannot be loaded")]); .None } }

@@ -90,11 +90,14 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.
 priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let project = bvideo.render.open_project(folder)?
     defer bvideo.render.Project.close(move project)
-    let video = project.composition(props, o.composition)?
+    let bvideo.render.Chosen { video, warnings: all } = project.composition(props, o.composition)?
     let (first, end) = o.frames ?? (0, .None)
     let last = end ?? video.duration - 1
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
-    project.save_pngs(video, props, first, last, o.workers.threads(std.tasks.Tasks.width()), stop, o.output, overwrite)?
+    match try project.save_pngs(video, props, first, last, o.workers.threads(std.tasks.Tasks.width()), stop, o.output, overwrite) {
+        .Ok(list) => { bvideo.render.collect(mut all, move list); all }
+        .Err(s) => { bvideo.render.collect(mut all, s.list.clone()); fail bvideo.render.Stopped { list: move all } }
+    }
 }
 
 priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
