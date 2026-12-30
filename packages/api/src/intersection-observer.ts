@@ -12,8 +12,8 @@ const NAME = "IntersectionObserver";
 interface Observation {
   target: object;
   node: HostElement;
-  /** What was told last: how many thresholds were reached, and whether it was in view. */
-  last: { index: number; isIn: boolean };
+  /** How many thresholds were reached when it was told last, or -1. */
+  last: number;
 }
 interface Seen {
   target: object;
@@ -22,6 +22,7 @@ interface Seen {
   box: Box;
   part: Box | null;
   ratio: number;
+  isIn: boolean;
 }
 /** As in a browser, its parts cannot be written. */
 class Entry {
@@ -36,7 +37,7 @@ class Entry {
   get rootBounds() { return this.#rects[0]; }
   get boundingClientRect() { return this.#rects[1]; }
   get intersectionRect() { return this.#rects[2]; }
-  get isIntersecting() { return this.#seen.part !== null; }
+  get isIntersecting() { return this.#seen.isIn; }
   get intersectionRatio() { return this.#seen.ratio; }
   /** Only for trackVisibility, which is an error here. */
   get isVisible() { return false; }
@@ -57,12 +58,12 @@ function marginFrom(text: string): [Length, Length, Length, Length] {
   const [top = { value: 0, isShare: false }, right = top, bottom = top, left = right] = all;
   return [top, right, bottom, left];
 }
-/** https://w3c.github.io/IntersectionObserver/#initialize-a-new-intersectionobserver, steps 5 to 7 */
+/** https://w3c.github.io/IntersectionObserver/#initialize-a-new-intersectionobserver, steps 5 to 7. Chrome has numbers of 32 bits. */
 function thresholdsFrom(given: unknown): readonly number[] {
   const all = (Object(given) === given && Symbol.iterator in (given as object) ? [...(given as Iterable<unknown>)] : [given]).map(Number);
   if (!all.every(Number.isFinite)) throw new TypeError(`${NAME}: a threshold must be a number`);
   if (all.some((one) => one < 0 || one > 1)) throw new RangeError(`${NAME}: a threshold must be from 0 to 1`);
-  return Object.freeze(all.length === 0 ? [0] : all.sort((a, b) => a - b));
+  return Object.freeze(all.length === 0 ? [0] : all.map(Math.fround).sort((a, b) => a - b));
 }
 /** Null if they do not even touch. An edge in common counts. */
 function common([ax, ay, aw, ah]: Box, [bx, by, bw, bh]: Box): Box | null {
@@ -124,15 +125,18 @@ export class IntersectionObserver {
     const node = this.#nodeOf(target, "observe");
     // https://w3c.github.io/IntersectionObserver/#observe-target-element: one that is watched already stays as it is.
     if (this.#observations.some((one) => one.node === node)) return;
-    this.#observations.push({ target: target as object, node, last: { index: -1, isIn: false } });
+    this.#observations.push({ target: target as object, node, last: -1 });
     active.add(this);
   }
   unobserve(target: unknown): void {
     const node = this.#nodeOf(target, "unobserve");
     this.#observations = this.#observations.filter((one) => one.node !== node);
+    // Chrome does not tell it any more either. By the specification, what is noted stays.
+    this.#entries = this.#entries.filter((entry) => elementOf(entry.target) !== node);
   }
   disconnect(): void {
     this.#observations = [];
+    this.#entries = [];
   }
   takeRecords(): Entry[] {
     return this.#entries.splice(0);
@@ -155,12 +159,14 @@ export class IntersectionObserver {
       const inside = visiblePartOf(one.node, NAME);
       const part = inside === null ? null : common(inside, root);
       const area = box[2] * box[3];
-      const ratio = part === null ? 0 : area > 0 ? Math.min(1, (part[2] * part[3]) / area) : 1;
+      const ratio = part === null ? 0 : area > 0 ? Math.min(1, Math.fround((part[2] * part[3]) / area)) : 1;
       const reached = this.#thresholds.findIndex((threshold) => threshold > ratio);
       const index = part === null ? 0 : reached === -1 ? this.#thresholds.length : reached;
-      if (index === one.last.index && (part !== null) === one.last.isIn) continue;
-      one.last = { index, isIn: part !== null };
-      this.#entries.push(new Entry({ target: one.target, time, root, box, part, ratio }));
+      // Chrome. By the specification, any part of it is enough, and so is an edge.
+      const isIn = index > 0;
+      if (index === one.last) continue;
+      one.last = index;
+      this.#entries.push(new Entry({ target: one.target, time, root, box, part, ratio, isIn }));
     }
     return this.#entries.length > 0;
   }
@@ -194,9 +200,6 @@ export function intersectionStep(frame: number): boolean {
 export function forgetViews(): void {
   telling = null;
   rounds = { frame: -1, count: 0 };
-  for (const observer of active) {
-    observer.disconnect();
-    observer.takeRecords();
-  }
+  for (const observer of active) observer.disconnect();
   active.clear();
 }
