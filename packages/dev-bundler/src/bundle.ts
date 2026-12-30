@@ -9,7 +9,7 @@ import { Script } from "node:vm";
 import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
-import { browserBuilds } from "./browser-build.ts";
+import { BROWSER_BUILD, browserBuild } from "./browser-build.ts";
 import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
@@ -241,6 +241,15 @@ function redirects(context: Context): esbuild.Plugin {
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
         return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
+      });
+
+      const asked = new Map<string, ReturnType<typeof browserBuild>>();
+      build.onResolve({ filter: BROWSER_BUILD }, (args) => {
+        const key = JSON.stringify([args.path, args.kind, args.resolveDir]);
+        const answer = asked.get(key) ?? browserBuild(args, build.initialOptions as Parameters<typeof browserBuild>[1]);
+        asked.set(key, answer);
+        // Without an answer, esbuild looks again and reports what is wrong.
+        return answer;
       });
 
       // Tailwind 4 starts with an import. Its reset is plain CSS.
@@ -961,7 +970,6 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
             },
           },
           redirects(context),
-          browserBuilds(),
         ],
       });
     } catch (error) {
