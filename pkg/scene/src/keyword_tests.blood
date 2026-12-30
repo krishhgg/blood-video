@@ -1,14 +1,15 @@
 namespace bvideo.scene
 
-/// Equal but for numbers, which `getComputedStyle` cuts to six digits.
-priv fn are_near(a: str, b: str) -> bool {
+/// Equal but for numbers, which `getComputedStyle` cuts to six digits. `least` is a
+/// difference that does not count.
+priv fn are_near(a: str, b: str, least: f64 = 0.0) -> bool {
     let (x, y) = ([w.clone() for w in a.split(" ")], [w.clone() for w in b.split(" ")])
     if x.len() != y.len() { return false }
     for i in 0..x.len() {
         if x[i] == y[i] { continue }
         if x[i].ends_with(",") != y[i].ends_with(",") { return false }
         let (.Ok(m), .Ok(n)) = (try std.num.parse_f64(x[i].replace(",", "")), try std.num.parse_f64(y[i].replace(",", ""))) else { return false }
-        if !near(m, n) { return false }
+        if !near(m, n) && !((m - n).abs() < least) { return false }
     }
     true
 }
