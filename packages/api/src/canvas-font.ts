@@ -43,3 +43,15 @@ export function readFont(text: string): CanvasFont | null {
   if (normal + Number(isItalic) + Number(weight !== 0) > 4) return null;
   return { family: names, size: Number(size), weight: weight || 400, isItalic };
 }
+
+/** What document.fonts has. environment.ts gives it, which this file cannot import without a circle. */
+interface AddedFace { readonly face: object; readonly family: string; readonly isLoaded: boolean }
+let addedFaces: () => AddedFace[] = () => [];
+export const setFaceSource = (source: () => AddedFace[]): void => void (addedFaces = source);
+/** The added and loaded faces for a list of families. */
+export function usableFaces(family: string): object[] {
+  const added = addedFaces();
+  if (added.length === 0) return [];
+  const names = new Set(namesIn(family));
+  return added.filter((one) => one.isLoaded && names.has(one.family.toLowerCase())).map(({ face }) => face);
+}

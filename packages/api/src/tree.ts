@@ -248,10 +248,12 @@ export function pictureOf(nodes: readonly HostNode[], out: unknown[] = [], idNam
       const { className, style, attributes } = stableContent(node.content, idNames);
       out.push(node.tag, className, style.names.length, ...style.names, ...style.values, attributes.size, ...[...attributes].flat());
       if (node.drawing !== null) {
-        const { colors, shapes } = node.drawing;
+        const { colors, shapes, texts } = node.drawing;
         out.push(colors.length);
         for (const color of colors) out.push(color);
         for (const number of shapes) out.push(number);
+        out.push(texts.length);
+        for (const text of texts) out.push(stableText(text, idNames));
       }
       pictureOf(node.shownChildren, out, idNames);
       out.push(END);
@@ -462,10 +464,13 @@ export class Scene {
   }
 
   #drawing({ id, drawing, source }: HostElement, sent: number) {
-    if (drawing === null || drawing.version === sent) return;
+    if (drawing === null) return;
+    const family = drawing.changedFamily;
+    if (family !== null) this.#problems.push(problem("elementAccess", "canvas: fillText()", `the fonts for ${JSON.stringify(family)} are not those that were there when the text was drawn. In a browser the text would stay as it was`, "Draw it after the font is loaded, or clear the canvas and draw it again then.", source));
+    if (drawing.version === sent) return;
     if (typeof this.#writer.setDrawing !== "function") {
       this.#problems.push(problem("elementAccess", "canvas", "whoever renders this video cannot draw what is on a canvas", "Use an <svg> instead.", source));
-    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes);
+    } else this.#writer.setDrawing(id, drawing.width, drawing.height, drawing.colors, drawing.shapes, drawing.texts);
   }
 
   #content(id: number, content: Content, sent: Content) {

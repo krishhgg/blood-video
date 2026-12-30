@@ -326,7 +326,7 @@ static const uint8_t *array_bytes(JSContext *ctx, JSValueConst value, int type, 
     return bytes ? bytes + offset : NULL;
 }
 
-#define SHAPE 40 /* two u32, the place of the colour and the kind, then four f64. An ellipse and a quadrilateral are two of these. */
+#define SHAPE 40 /* two u32, the place of the colour and the kind, then four f64. An ellipse, a quadrilateral and a text are two of these. */
 _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "colours and shapes are copied as they are");
 
 static bool is_entry(const uint8_t *at, size_t colors, uint32_t start[2], double n[4]) {
@@ -340,8 +340,12 @@ static bool is_entry(const uint8_t *at, size_t colors, uint32_t start[2], double
     return start[0] < colors;
 }
 
+static bool is_whole(double number, double low, double high) {
+    return number >= low && number <= high && number == floor(number);
+}
+
 /* How many entries the shape has that begins here, or 0 if it breaks a rule. `left` is what is left of the array. */
-static size_t shape_entries(const uint8_t *at, size_t left, size_t colors) {
+static size_t shape_entries(const uint8_t *at, size_t left, size_t colors, size_t texts) {
     uint32_t start[2], rest[2];
     double n[4], m[4];
     if (!is_entry(at, colors, start, n)) {
@@ -354,21 +358,83 @@ static size_t shape_entries(const uint8_t *at, size_t left, size_t colors) {
         return n[2] > 0 && n[3] == 0;
     case 2:
     case 4:
+    case 6:
         if (left < 2 * SHAPE || !is_entry(at + SHAPE, colors, rest, m) || rest[0] != start[0] || rest[1] != start[1] + 1) {
             return 0;
+        }
+        if (start[1] == 6) {
+            return n[2] > 0 && n[3] > 0 && is_whole(m[0], 0, (double)texts - 1) && is_whole(m[1], 0, (double)texts - 1) &&
+                           is_whole(m[2], 1, 1000) && is_whole(m[3], 0, 17)
+                       ? 2
+                       : 0;
         }
         return start[1] == 4 || (n[2] > 0 && n[3] > 0 && m[1] == 0 && m[2] == 0 && m[3] == 0) ? 2 : 0;
     }
     return 0;
 }
 
-/* setDrawing(id, width, height, colors, shapes) */
-static JSValue js_set_drawing(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
-    (void)argc;
+typedef struct Texts {
+    const char **text;
+    size_t *len;
+    uint32_t count;
+    size_t bytes; /* in the message, with the length of each */
+} Texts;
+
+static void free_texts(JSContext *ctx, Texts *texts) {
+    for (uint32_t i = 0; i < texts->count; i++) {
+        JS_FreeCString(ctx, texts->text[i]);
+    }
+    js_free(ctx, texts->text);
+    js_free(ctx, texts->len);
+}
+
+/* An array of strings, or undefined for none. The caller frees them, also after a failure. */
+static int read_texts(JSContext *ctx, JSValueConst value, Texts *out) {
+    *out = (Texts){0};
+    if (JS_IsUndefined(value)) {
+        return 0;
+    }
+    if (!JS_IsArray(value)) {
+        JS_ThrowTypeError(ctx, "SceneWriter: texts must be an array of strings");
+        return -1;
+    }
+    int64_t length;
+    if (JS_GetLength(ctx, value, &length) < 0) {
+        return -1;
+    }
+    if (length > MAX_OPS) {
+        JS_ThrowTypeError(ctx, "SceneWriter: there are too many texts");
+        return -1;
+    }
+    if (length == 0) {
+        return 0;
+    }
+    out->text = js_malloc(ctx, (size_t)length * sizeof *out->text);
+    out->len = js_malloc(ctx, (size_t)length * sizeof *out->len);
+    if (!out->text || !out->len) {
+        return -1;
+    }
+    while (out->count < length) {
+        JSValue item = JS_GetPropertyUint32(ctx, value, out->count);
+        if (JS_IsException(item)) {
+            return -1;
+        }
+        const char *text = to_text(ctx, item, false, "a text", &out->len[out->count]);
+        JS_FreeValue(ctx, item);
+        if (!text) {
+            return -1;
+        }
+        out->bytes += 4 + out->len[out->count];
+        out->text[out->count++] = text;
+    }
+    return 0;
+}
+
+/* The texts are read already, so no JavaScript runs from here on. */
+static JSValue write_drawing(JSContext *ctx, JSValueConst this_val, JSValueConst *argv, const uint32_t head[3], const Texts *texts) {
+    /* Reading the texts may have run JavaScript that finished the writer. */
     Writer *w = writer_of(ctx, this_val);
-    uint32_t id, width, height;
-    if (!w || to_u32(ctx, argv[0], 1, "id", &id) < 0 || to_u32(ctx, argv[1], 0, "width", &width) < 0 ||
-        to_u32(ctx, argv[2], 0, "height", &height) < 0) {
+    if (!w) {
         return JS_EXCEPTION;
     }
     size_t colors_len, shapes_len;
@@ -384,7 +450,7 @@ static JSValue js_set_drawing(JSContext *ctx, JSValueConst this_val, int argc, J
         return JS_ThrowTypeError(ctx, "SceneWriter: shapes must have five numbers for each shape");
     }
     for (size_t at = 0; at < shapes_len;) {
-        size_t entries = shape_entries(shapes + at, shapes_len - at, colors_len / 4);
+        size_t entries = shape_entries(shapes + at, shapes_len - at, colors_len / 4, texts->count);
         if (entries == 0) {
             return JS_ThrowTypeError(ctx, "SceneWriter: shape %zu breaks the rules of SceneOps", at / SHAPE);
         }
@@ -392,18 +458,36 @@ static JSValue js_set_drawing(JSContext *ctx, JSValueConst this_val, int argc, J
     }
     JSValue result;
     /* Too long for an operation is also too long for a u32. begin_op refuses it before anything is written. */
-    if (!begin_op(ctx, w, SET_DRAWING, id, 6 + 16 + colors_len + shapes_len, &result)) {
+    if (!begin_op(ctx, w, SET_DRAWING, head[0], 6 + 20 + colors_len + shapes_len + texts->bytes, &result)) {
         return result;
     }
-    add_u32(w, width);
-    add_u32(w, height);
+    add_u32(w, head[1]);
+    add_u32(w, head[2]);
     add_u32(w, (uint32_t)(colors_len / 4));
     memcpy(w->bytes + w->len, colors, colors_len);
     w->len += colors_len;
     add_u32(w, (uint32_t)(shapes_len / SHAPE));
     memcpy(w->bytes + w->len, shapes, shapes_len);
     w->len += shapes_len;
+    add_u32(w, texts->count);
+    for (uint32_t i = 0; i < texts->count; i++) {
+        add_text(w, texts->text[i], texts->len[i]);
+    }
     return JS_UNDEFINED;
+}
+
+/* setDrawing(id, width, height, colors, shapes, texts) */
+static JSValue js_set_drawing(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)argc;
+    uint32_t head[3];
+    if (!writer_of(ctx, this_val) || to_u32(ctx, argv[0], 1, "id", &head[0]) < 0 ||
+        to_u32(ctx, argv[1], 0, "width", &head[1]) < 0 || to_u32(ctx, argv[2], 0, "height", &head[2]) < 0) {
+        return JS_EXCEPTION;
+    }
+    Texts texts;
+    JSValue result = read_texts(ctx, argv[5], &texts) < 0 ? JS_EXCEPTION : write_drawing(ctx, this_val, argv, head, &texts);
+    free_texts(ctx, &texts);
+    return result;
 }
 
 static void *resize_bytes(JSRuntime *rt, void *opaque, void *bytes, size_t size) {
@@ -512,7 +596,7 @@ int bv_add_scene_writer(JSContext *ctx, JSValueConst api, JSClassID *class_id) {
         JS_CFUNC_MAGIC_DEF("setAttribute", 3, js_two_texts, SET_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("removeAttribute", 2, js_one_text, REMOVE_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("setSource", 2, js_with_source, SET_SOURCE),
-        JS_CFUNC_DEF("setDrawing", 5, js_set_drawing),
+        JS_CFUNC_DEF("setDrawing", 6, js_set_drawing),
         JS_CFUNC_DEF("finish", 0, js_finish),
     };
     JSRuntime *rt = JS_GetRuntime(ctx);

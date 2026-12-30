@@ -32,9 +32,10 @@ test("every operation has the golden bytes", () => {
   w.setSource(2, { file, line: 11, column: 7 });
   w.remove(4);
   w.create(5, "canvas", null);
-  const shapes = new Float64Array([0, -1.5, 0, 4, 4.25, 0, 10, 20.5, 3, 0]);
+  const shapes = new Float64Array([0, -1.5, 0, 4, 4.25, 0, 10, 20.5, 3, 0, 0, 7.5, -2, 1.25, 48, 0, 1, 0, 700, 17]);
   new Uint32Array(shapes.buffer).set([1, 1], 10); // The second colour, and a circle.
-  w.setDrawing(5, 300, 150, Uint32Array.of(0xff0000ff, 0x80030201), shapes);
+  for (const [kind, at] of [[6, 10], [7, 15]] as const) new Uint32Array(shapes.buffer).set([0, kind], 2 * at);
+  w.setDrawing(5, 300, 150, Uint32Array.of(0xff0000ff, 0x80030201), shapes, ["Poppins, serif", "Né 👋"]);
   w.insert(5, 0, 0);
   const ours = w.finish()!;
   // Bytes 8 to 12 are the length, and the golden file goes on with audio, which we refuse.

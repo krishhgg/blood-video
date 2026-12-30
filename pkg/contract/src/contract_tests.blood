@@ -26,7 +26,7 @@ priv fn golden_scene() -> SceneOps {
             .SetSource { id: 2, source: at(11, 7) },
             .Remove { id: 4 },
             .Create { id: 5, tag: "canvas", source: .None },
-            .SetDrawing { id: 5, drawing: Drawing { width: 300, height: 150, colors: [0xff00_00ff, 0x8003_0201], shapes: [.Rectangle { color: 0, x: -1.5, y: 0.0, width: 4.0, height: 4.25 }, .Circle { color: 1, x: 10.0, y: 20.5, radius: 3.0 }] } },
+            .SetDrawing { id: 5, drawing: Drawing { width: 300, height: 150, colors: [0xff00_00ff, 0x8003_0201], shapes: [.Rectangle { color: 0, x: -1.5, y: 0.0, width: 4.0, height: 4.25 }, .Circle { color: 1, x: 10.0, y: 20.5, radius: 3.0 }, .Text { color: 0, x: 7.5, y: -2.0, scale: 1.25, size: 48.0, text: 1, family: 0, weight: 700, is_italic: true, align: .Right, baseline: .Middle }], texts: ["Poppins, serif", "Né 👋"] } },
             .Insert { parent: 0, id: 5, before: 0 },
         ]
         audio: [
@@ -169,18 +169,24 @@ priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
 
 priv fn draw_drawing(mut t: std.Tape) -> Drawing {
     let colors = [draw_id(mut t) for _ in 0..1 + t.pick(3)]
+    let texts = [draw_name(mut t) for _ in 0..1 + t.pick(3)]
     let shapes: Vec<CanvasShape> = []
     for _ in 0..t.pick(4) {
         let color = t.pick(colors.len()).to_u32()
         let (x, y, size) = (t.pick(1000).to_f64() / 8.0 - 60.0, t.pick(1000).to_f64(), (t.pick(1000) + 1).to_f64() / 8.0)
-        shapes.push(match t.pick(4) {
+        shapes.push(match t.pick(5) {
             0 => CanvasShape.Circle { color, x, y, radius: size },
             1 => CanvasShape.Ellipse { color, x, y, radius_x: size, radius_y: y + 1.0, turn: x },
             2 => CanvasShape.Quadrilateral { color, corners: [x, y, y, size, size, x, 0.0, -size] },
+            3 => CanvasShape.Text {
+                color, x, y, scale: size, size: y + 0.5, text: t.pick(texts.len()).to_u32(), family: t.pick(texts.len()).to_u32(), weight: t.pick(1000).to_u32() + 1, is_italic: t.bool()
+                align: match t.pick(3) { 0 => CanvasAlign.Left, 1 => CanvasAlign.Center, _ => CanvasAlign.Right }
+                baseline: match t.pick(3) { 0 => CanvasBaseline.Alphabetic, 1 => CanvasBaseline.Top, _ => CanvasBaseline.Middle }
+            },
             _ => CanvasShape.Rectangle { color, x, y, width: size, height: y + 1.0 },
         })
     }
-    Drawing { width: draw_id(mut t), height: t.pick(3).to_u32(), colors, shapes }
+    Drawing { width: draw_id(mut t), height: t.pick(3).to_u32(), colors, shapes, texts }
 }
 
 priv fn draw_op(mut t: std.Tape) -> Op {
