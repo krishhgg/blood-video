@@ -105,7 +105,7 @@ priv fn explain(e: bvideo.js.Error) -> Found {
     Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, .Some(fix)), stack }
 }
 
-/// The script and every asset are checked here, so that nothing can be missing later.
+/// Every file that the bundle lists is checked here, so that nothing can be missing later.
 pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { Stopped } {
     let (script, assets) = read_bundle(folder)?
     let (images, unreadable) = read_facts(folder, assets)?
@@ -147,6 +147,8 @@ priv fn read_bundle(folder: str) -> (str, Vec<bvideo.contract.Asset>) needs { st
     let bundle = bvideo.contract.Bundle.from_json(text) catch { _ => fail unreadable("bundle.json", "the bundle's list of files is damaged") }
     let source = read_listed(folder, bundle.script)?
     let script = std.text.from_utf8(source) catch { std.Malformed { .. } => fail unreadable(bundle.script.path, "the script is not UTF-8") }
+    // Nothing reads the source maps yet, but a bundle with a wrong one is not the bundle that was made.
+    let _ = read_listed(folder, bundle.source_map)?
     refuse_sheets(folder, bundle.stylesheets)?
     (script, bundle.assets.clone())
 }
@@ -157,6 +159,7 @@ priv fn refuse_sheets(folder: str, sheets: Vec<bvideo.contract.Stylesheet>) -> (
     let list: Vec<Found> = []
     for sheet in sheets {
         let bytes = read_listed(folder, sheet.file)?
+        let _ = read_listed(folder, sheet.source_map)?
         if bytes.all({ b => b == ' ' || (b >= 9 && b <= 13) }) { continue }
         list.push(Found { frame: .None, diagnostic: problem("BV2005", sheet.file.path, "style sheets are not applied yet", .Some("Remove the import of the CSS file. Write the styles on the elements, and add font files in the code.")) })
     }
