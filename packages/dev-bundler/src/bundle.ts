@@ -41,6 +41,8 @@ export interface BundleOptions {
   outFolder?: string;
   /** Default: the nearest folder above the entry with a package.json. */
   root?: string;
+  /** More folders that files may come from. A path is absolute, or relative to the root. */
+  alsoRead?: readonly string[];
   /** Default: tsconfig.json in the root. */
   tsconfig?: string;
   /** Folder of the package that implements the writing API. Default: packages/api. */
@@ -126,6 +128,8 @@ class OwnFiles {
 
 interface Context {
   root: string;
+  /** The real folders that files may come from. The root is the first. */
+  readable: readonly string[];
   entry: string;
   publicFolder: string;
   /** Whether the config leaves the public folder at public/, as far as that can be told. */
@@ -290,12 +294,13 @@ const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entr
 const isOwn = (input: string) => input.startsWith(`${OWN}:`);
 const realFileOf = ({ root, own }: Context, input: string) => realPath(isOwn(input) ? own.file(input.slice(OWN.length + 1)) : resolve(root, input));
 
-const outsideRoot = (feature: string, at: SourcePosition | null) =>
-  problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
+/** `folder` is the smallest one that would have to be allowed. */
+const outsideRoot = (root: string, folder: string, feature: string, at: SourcePosition | null) =>
+  problem("outsideRoot", feature, "this file is outside the project root", `Move it into the project, or allow its folder with --also-read "${toPosix(relative(root, folder))}".`, at);
 
 /** The last check on everything that goes into the output folder. It looks at real files, however they were reached. */
 function originProblems(context: Context, inputs: esbuild.Metafile["inputs"], publicFiles: readonly string[]): Diagnostic[] {
-  const { root, entry, styleAssets } = context;
+  const { root, readable: folders, entry, styleAssets } = context;
   const files = new Map(
     Object.keys(inputs)
       .filter(isOnDisk)
@@ -311,7 +316,7 @@ function originProblems(context: Context, inputs: esbuild.Metafile["inputs"], pu
       if (file !== undefined && !(isOwn(path) && !isOwn(input))) uses.push({ file, importer, specifier: original ?? path, fromOwn: isOwn(input) });
     }
   }
-  const origins = new Origins(root, entry, uses);
+  const origins = new Origins(root, folders, entry, uses);
   const check = (file: string, fromOwn: boolean, feature: string, at: SourcePosition | null, use: Import | null): Diagnostic[] => {
     const written = use && writtenPath(use);
     const remotion = origins.remotion(file, written);
@@ -321,7 +326,7 @@ function originProblems(context: Context, inputs: esbuild.Metafile["inputs"], pu
     if (!fromOwn && origins.isReactDom(file)) {
       return [problem("needsBrowser", feature, `this leads to the package "react-dom", which needs a browser`, "Import it by its name, not through an alias, a link or a file path. Then what needs no browser works.", at)];
     }
-    return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(feature, at)] : [];
+    return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(root, dirname(file), feature, at)] : [];
   };
   const start = (file: string): SourcePosition => ({ file: toPosix(relative(root, file)), line: 1, column: 1 });
 
@@ -791,8 +796,17 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (lstatSync(join(root, "public"), { throwIfNoEntry: false }) && !statSync(join(root, "public"), { throwIfNoEntry: false })?.isDirectory()) {
     return fail(problem("notFound", "public", "this is not a folder, or a link that leads nowhere", "Make it a folder, or remove it.", { file: "public", line: 1, column: 1 }));
   }
+  const readable = [root];
+  for (const folder of options.alsoRead ?? []) {
+    const path = resolve(root, folder);
+    const found = statSync(path, { throwIfNoEntry: false });
+    if (!found?.isDirectory()) {
+      return fail(problem("badOption", folder, found ? "this path to read from is not a folder" : "this folder to read from does not exist", "Pass an existing folder, as an absolute path or relative to the project root."));
+    }
+    readable.push(realPath(path));
+  }
   const publicFolder = realLocation(join(root, "public"));
-  const publicFiles = existsSync(publicFolder) ? walk(root, publicFolder) : { files: [], folders: [publicFolder], unreadable: [], outside: [] };
+  const publicFiles = existsSync(publicFolder) ? walk(readable, publicFolder) : { files: [], folders: [publicFolder], unreadable: [], outside: [] };
   const outFolder = options.outFolder === undefined ? null : realLocation(resolve(options.outFolder));
   if (options.outFolder !== undefined && outFolder !== null && publicFiles.folders.some((folder) => isInside(folder, outFolder))) {
     return fail(problem("badOption", options.outFolder, "the output folder is inside public/, so the next run would bundle this one", "Choose an output folder outside public/."));
@@ -819,7 +833,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const { ignored, publicFolders, usualPublicFolder } = await readConfig(root);
   const lock = readFontLock(root);
-  const context: Context = { root, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
+  const context: Context = { root, readable, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
   const settings = [...ofConfig, ...lock.problems];
@@ -938,7 +952,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const nameOf = (file: string) => (file === publicFolder ? "public" : toPosix(relative(root, file)));
   const publicProblems = [
     ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from public/ or correct the link.", { file, line: 1, column: 1 })),
-    ...publicFiles.outside.map(nameOf).map((file) => outsideRoot(file, { file, line: 1, column: 1 })),
+    ...publicFiles.outside.map((folder) => outsideRoot(root, realPath(folder), nameOf(folder), { file: nameOf(folder), line: 1, column: 1 })),
   ];
   const diagnostics = [
     ...messages,
