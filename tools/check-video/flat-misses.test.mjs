@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { flatMisses, sumMisses } from "./flat-misses.mjs";
+import { flatMisses, knownMiss, sumMisses } from "./flat-misses.mjs";
 
 const [WIDTH, HEIGHT] = [200, 100];
 
@@ -57,4 +57,16 @@ test("a picture of one colour has no distance and counts as far", () => {
   i420.fill(200, 0, WIDTH * HEIGHT);
   const found = flatMisses(rgba, i420, ...rest);
   assert.deepEqual([found.over, found.groups[3].over], [WIDTH * HEIGHT, WIDTH * HEIGHT]);
+});
+
+test("a miss is known only up to its largest error and its share", () => {
+  const known = { error: 6, share: 0.000001 };
+  const problems = (over, error) => knownMiss({ flat: 10000000, over, error, pictures: 2 }, 4, known).problems;
+  assert.deepEqual(problems(10, 6), []);
+  assert.match(problems(10, 7).join(), /off by 7, and 6 is the most/);
+  assert.match(problems(11, 6).join(), /0\.00011% of the flat pixels .* 0\.00010% is the most/);
+  assert.equal(problems(11, 7).length, 2);
+  // Without any flat pixel nothing was measured.
+  assert.equal(knownMiss({ flat: 0, over: 0, error: 0, pictures: 0 }, 4, known).problems.length, 1);
+  assert.equal(knownMiss({ flat: 10000000, over: 8, error: 6, pictures: 2 }, 4, known).text, "0.00008% of the flat pixels are off by more than 4, by up to 6, in 2 pictures. Allowed: 0.00010%, by up to 6");
 });
