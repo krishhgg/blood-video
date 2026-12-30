@@ -327,10 +327,9 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                         before = steps.len()
                     }
                 } else {
-                    if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && is_move(matrix) && !is_one_box(list, i, shape.rect) && !has_round_clip(fences, groups) {
-                        // With a text the contents stay where they are, but their edge counts once more.
-                        let whole = moved(all, matrix)
-                        if edges is .Some(b) { whole = shared(whole, b) }
+                    if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && is_move(matrix) && !is_one_box(list, i, shape.rect) && box_of_clips(fences, groups, w, h) is .Some(b) {
+                        // With a text the contents stay where they are, but their edge counts once more. This clip takes the place of all others.
+                        let whole = shared(moved(all, matrix), b)
                         if has_area(whole) {
                             push_box(mut fences, mut steps, whole, if is_cut(pane, room) { .Middle } else { .Exact }, groups, i, w, h)?
                             boxes += 1

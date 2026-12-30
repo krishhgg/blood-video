@@ -93,14 +93,20 @@ priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     false
 }
 
-/// What the open clips leave, if all of them that belong to the innermost open group are boxes on the surface, and one of them ends between two pixels.
-priv fn edges_of_clips(fences: Vec<Fence>, groups: Vec<Group>, w: u32, h: u32) -> Option<Bounds> {
+/// What the open clips leave, if all of them that belong to the innermost open group are boxes on the surface.
+priv fn box_of_clips(fences: Vec<Fence>, groups: Vec<Group>, w: u32, h: u32) -> Option<Bounds> {
     let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
     let all = bounds_of_area(Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() })
     for i in base..fences.len() {
         let .Some(b) = fences[i].exact else { return .None }
         all = shared(all, b)
     }
+    .Some(all)
+}
+
+/// The same, if one of them ends between two pixels.
+priv fn edges_of_clips(fences: Vec<Fence>, groups: Vec<Group>, w: u32, h: u32) -> Option<Bounds> {
+    let .Some(all) = box_of_clips(fences, groups, w, h) else { return .None }
     let is_whole: fn(f64) -> bool = { v => (v - (v + 0.5).floor()).abs() < NEAR }
     if !has_area(all) || is_whole(all.from.x) && is_whole(all.from.y) && is_whole(all.to.x) && is_whole(all.to.y) { .None } else { .Some(all) }
 }
@@ -114,12 +120,6 @@ priv fn cut_where_more(clip: Bounds, inside: Bounds) -> Bounds {
     let first: fn(f64, f64) -> f64 = { v, from => if from < v - NEAR { v } else { (v + NEAR).floor() } }
     let last: fn(f64, f64) -> f64 = { v, to => if to > v + NEAR { v } else { (v - NEAR).ceil() } }
     Bounds { from: Spot { x: first(clip.from.x, inside.from.x), y: first(clip.from.y, inside.from.y) }, to: Spot { x: last(clip.to.x, inside.to.x), y: last(clip.to.y, inside.to.y) } }
-}
-
-/// Whether a clip that is not a box belongs to the innermost open group.
-priv fn has_round_clip(fences: Vec<Fence>, groups: Vec<Group>) -> bool {
-    for i in (if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences })..fences.len() { if fences[i].exact is .None { return true } }
-    false
 }
 
 /// How a clip cuts the pixels at its edge.

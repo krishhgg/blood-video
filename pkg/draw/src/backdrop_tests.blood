@@ -57,6 +57,17 @@ test "contents between two pixels are moved as a picture, unless they have a tex
     }
 }
 
+test "contents with a text between two pixels stay inside of the clips around them" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // On whole pixels, and between two of them.
+        for clip in ["clip 14 10 20 20 0", "clip 14.5 10 20 20 0"] {
+            let parts = [p.clone() for p in "$clip;move 1 0 0 1 0.3 0;backdrop 4 4 40 34 0 1 grayscale 1;fill 10 8 30 24 255,255,255,1 0;text 20 20 9 0,0,0,0 a;end;end;end".split(";")]
+            for (x, y) in [(12u64, 20u64), (36, 20), (24, 8), (24, 31)] { assert "$clip, $x, $y: ${colour_at(parts, x, y)?}" == "$clip, $x, $y: [192, 64, 32, 255]" }
+            assert colour_at(parts, 24, 26)? == [255, 255, 255, 255]
+        }
+    }
+}
+
 test "backdrops look like in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let all: Vec<u8> = []
