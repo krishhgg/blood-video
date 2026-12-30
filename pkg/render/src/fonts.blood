@@ -19,29 +19,28 @@ priv fn check_request(f: bvideo.js.FontRequest) -> (u32, bool) fails { Stopped }
     let name = "font ${f.family}"
     if f.style != "normal" && f.style != "italic" { fail stopped(problem("BV4007", name, "the style ${f.style} is not supported", .Some("Use normal or italic."))) }
     let .Some(weight) = weight_of(f.weight) else { fail stopped(problem("BV4007", name, "the weight ${f.weight} is not supported", .Some("Use one number for each file."))) }
-    if f.stretch != "normal" { fail stopped(problem("BV4007", name, "the width ${f.stretch} is not supported", .Some("Remove `stretch`."))) }
+    if f.stretch != "normal" && f.stretch != "100%" { fail stopped(problem("BV4007", name, "the width ${f.stretch} is not supported", .Some("Remove `stretch`."))) }
     if f.unicode_range != "U+0-10FFFF" && f.unicode_range != "U+0-10ffff" { fail stopped(problem("BV4007", name, "a font for a part of the characters is not supported", .Some("Remove `unicodeRange`, and use one file with all characters."))) }
     (weight, f.style == "italic")
 }
 
-/// Reads a font file, unless this worker has it. Returns its place in `fonts`.
-fn Worker.font_at(mut w: Worker, p: Content, f: bvideo.js.FontRequest) -> u64 needs { std.sys.Fs } fails { Stopped } {
-    if w.fonts.find_index({ l => l.url == f.url }) is .Some(i) { return i }
-    let name = "font ${f.family}"
-    let .Some(a) = p.assets.find_index({ a => a.url == f.url }) else { fail stopped(problem("BV4002", name, "${f.url} is not in the bundle", .Some("Put the font file in the public folder."))) }
+/// Reads a font file, unless this worker has it. Returns its place in `fonts`. `name` is for reports.
+fn Worker.font_at(mut w: Worker, p: Content, url: str, name: str) -> u64 needs { std.sys.Fs } fails { Stopped } {
+    if w.fonts.find_index({ l => l.url == url }) is .Some(i) { return i }
+    let .Some(a) = p.assets.find_index({ a => a.url == url }) else { fail stopped(problem("BV4002", name, "$url is not in the bundle", .Some("Put the font file in the public folder."))) }
     let bytes = read_listed(p.folder, p.assets[a].file)?
     let sha256 = std.crypto.sha256(bytes)
     let unpacked = bvideo.woff.to_sfnt(move bytes) catch {
-        bvideo.woff.Error.Unsupported { feature } => fail stopped(problem("BV4002", name, "${f.url} uses $feature, which is not supported", .Some("Use a TrueType file (.ttf) without it.")))
-        bvideo.woff.Error.Damaged { reason } => fail stopped(problem("BV4002", name, "${f.url} is damaged: $reason", .Some("Replace the file.")))
-        bvideo.woff.Error.TooLarge => fail stopped(problem("BV4002", name, "${f.url} has more than ${bvideo.woff.MAX_BYTES / 1048576} MiB when unpacked", .Some("Use a smaller font.")))
+        bvideo.woff.Error.Unsupported { feature } => fail stopped(problem("BV4002", name, "$url uses $feature, which is not supported", .Some("Use a TrueType file (.ttf) without it.")))
+        bvideo.woff.Error.Damaged { reason } => fail stopped(problem("BV4002", name, "$url is damaged: $reason", .Some("Replace the file.")))
+        bvideo.woff.Error.TooLarge => fail stopped(problem("BV4002", name, "$url has more than ${bvideo.woff.MAX_BYTES / 1048576} MiB when unpacked", .Some("Use a smaller font.")))
     }
     let parsed = font.parse(move unpacked) catch {
-        font.Unsupported { feature, .. } => fail stopped(problem("BV4002", name, "${f.url} uses $feature, which is not supported", .Some("Use a TrueType file (.ttf) without it."))),
-        _ => fail stopped(problem("BV4002", name, "${f.url} is damaged", .Some("Replace the file."))),
+        font.Unsupported { feature, at, codepoint, tag } => fail stopped(problem("BV4002", name, "$url: ${font.Unsupported { feature, at, codepoint, tag }.message()}", .Some("Use a TrueType file (.ttf) without it."))),
+        font.Malformed { table, at, .. } => fail stopped(problem("BV4002", name, "$url is damaged at byte $at of the table \"$table\"", .Some("Replace the file."))),
     }
     if !w.fonts.any({ l => l.sha256 == sha256 }) { w.drawer.add_font(sha256, 0, parsed.clone()) }
-    w.fonts.push(LoadedFont { url: f.url.clone(), sha256, font: move parsed })
+    w.fonts.push(LoadedFont { url: url.clone(), sha256, font: move parsed })
     w.fonts.len() - 1
 }
 
@@ -50,19 +49,63 @@ fn Worker.load_fonts(mut w: Worker, p: Content, move wanted: Vec<bvideo.js.FontR
     if wanted == w.asked { return }
     // After an error, the next frame has to find it again.
     w.asked = []
-    w.faces = []
+    w.faces = w.sheet_faces.clone()
     let faces: Vec<bvideo.scene.Face> = []
     let wrong: Vec<Found> = []
     for f in wanted {
         try {
             // A browser may take the file of the style sheet, which is not loaded here.
-            if w.sheets.has_font_face(p.sheets, f.family) { fail stopped(problem("BV4008", "font ${f.family}", "an @font-face in a style sheet has this family too, and fonts from style sheets are not loaded yet", .Some("Remove the @font-face, and add all files of the family in the code."))) }
+            if w.sheets.has_font_face(p.sheets, f.family) { fail stopped(problem("BV4008", "font ${f.family}", "an @font-face in a style sheet has this family too, and a browser may take the file of either", .Some("Remove the @font-face, and add all files of the family in the code."))) }
             let (weight, italic) = check_request(f)?
-            let at = w.font_at(p, f)?
+            let at = w.font_at(p, f.url, "font ${f.family}")?
             faces.push(bvideo.scene.Face { family: f.family.clone(), weight, italic, sha256: w.fonts[at].sha256, font: w.fonts[at].font.clone() })
         } catch { Stopped { list } => for one in list { wrong.push(one.clone()) } }
     }
     if !wrong.is_empty() { fail Stopped { list: move wrong } }
+    // No family is in both.
+    for face in w.sheet_faces { faces.push(face.clone()) }
     w.faces = move faces
     w.asked = move wanted
+}
+
+/// What is wrong with the font files that the style sheets have for a family.
+struct SheetFamily { name: str, wrong: Vec<Found> }
+
+/// Loads the font files that the style sheets have for a family. A browser loads them too when a text asks for the family.
+/// Returns whether there are new ones.
+fn Worker.load_family(mut w: Worker, p: Content, family: str) -> bool needs { std.sys.Fs } {
+    if w.families.any({ f => f.name == family.lower() }) { return false }
+    let (fonts, reports) = w.sheets.fonts_of(family)
+    let wrong = [Found { frame: .None, diagnostic: d.clone() } for d in reports]
+    let faces: Vec<bvideo.scene.Face> = []
+    for f in fonts {
+        try {
+            let at = w.font_at(p, f.url, f.name)?
+            faces.push(bvideo.scene.Face { family: f.family.clone(), weight: f.weight, italic: f.italic, sha256: w.fonts[at].sha256, font: w.fonts[at].font.clone(), ranges: f.ranges.clone() })
+        } catch { Stopped { list } => for one in list { wrong.push(one.clone()) } }
+    }
+    let is_new = wrong.is_empty() && !faces.is_empty()
+    w.families.push(SheetFamily { name: family.lower(), wrong })
+    // With one file missing, a text could take another one.
+    if is_new { for face in move faces {
+        w.faces.push(face.clone())
+        w.sheet_faces.push(face)
+    } }
+    is_new
+}
+
+/// Lays out the frame, with the fonts of the style sheets that its text asks for.
+fn Worker.lay_out(mut w: Worker, job: Job, n: u32, mut found: Vec<Found>) -> bvideo.scene.Laid needs { std.sys.Fs } {
+    let laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height, w.sheets, job.builds_up(), time_of(job, n), w.before)
+    while true {
+        let has_new = false
+        for family in laid.found.families { if w.load_family(job.project, family) { has_new = true } }
+        if !has_new { break }
+        // Another font can show text that asks for one more.
+        laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height, w.sheets, job.builds_up(), time_of(job, n), w.before)
+    }
+    for family in laid.found.families {
+        for f in w.families { if f.name == family.lower() { for one in f.wrong { found.push(at_frame(n, one.diagnostic.clone())) } } }
+    }
+    laid
 }

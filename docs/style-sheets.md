@@ -124,6 +124,16 @@ Rules such as `*`, `div` or `body > div` also match the page in which a video is
 
 Every element starts with `box-sizing: border-box`, and `body` with `margin: 0`. Every rule of the project wins against these two, except in an `@layer`. This is recorded for both: the page acts as if it had one sheet without a layer before those of the project.
 
+## `@font-face`
+
+A text gets the font files of a style sheet as soon as it names their family first in `font-family`. The render command loads them then, all files of that family together.
+
+- **One number for `font-weight`,** `normal` or `bold`, and `normal` or `italic` for `font-style`. `unicode-range` works as in [css.md](css.md). BV4007 reports the rest: ranges of weights, every other value that changes the letters, such as `size-adjust`, `font-display: optional`, with which a browser can go on without the font, and rules for one family in different layers.
+- **`src`** counts as in a browser: the last one in the rule, and of its entries the first with a format that browsers read. That one has to be a `url()` with a file of the project. BV4002 reports a web address, a `data:` address and `local()`, which is a font of the computer.
+- **One wrong rule stops the family,** because a browser could take its file for some of the text. A family that no text names first is not looked at.
+- **BV4008:** the code adds a font with a family that a style sheet has too. A browser could take the file of either.
+- `@media` and `@supports` around the rule count. If they are *not known*, BV2012 says so.
+
 ## `<style>` in the video
 
 A `<style>` in a component is a style sheet for the frames in which it is mounted. It comes after all sheets that the project imports, and several count in the order of the elements. It can change `html` and `body` too, and its `@layer`s share one order with the others. This is recorded from the output of version 4.0.550. React's `dangerouslySetInnerHTML` works for this tag only, and its value is the text.

@@ -411,7 +411,7 @@ pub fn Sheets.of(sheets: Vec<str>, script: str) -> Sheets {
 /// how much larger the picture is.
 pub fn Sheets.read(sheets: Vec<(str, str)>, can_grow: bool, width: u32, height: u32, scale: f64 = 1.0) -> Sheets {
     // A `<style>` in the video can ask for the scale.
-    if !can_grow && scale == 1.0 && !sheets.any({ sheet => has_rules(sheet.1) }) { return .WithoutRules }
+    if !can_grow && scale == 1.0 && !sheets.any({ sheet => has_rules(sheet.1) || sheet.1.lower().contains("@font-face") }) { return .WithoutRules }
     let styles = bvideo.css.Styles.new(width, height, scale)
     for (name, css) in sheets { styles.add(name, css) }
     if can_grow { .SomeRules(styles) } else { .Rules(styles) }

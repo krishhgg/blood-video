@@ -1,0 +1,21 @@
+namespace bvideo.css
+
+test "the entries of src are read one by one" {
+    for (value, wanted) in [
+        ("url(a.ttf)", [FontSource.Url { address: "a.ttf", format: "" }].to_vec())
+        ("url( \"/public/a%20b.woff2\" ) format(\"WOFF2\"), url('b.ttf') format(truetype)", [FontSource.Url { address: "/public/a%20b.woff2", format: "woff2" }, .Url { address: "b.ttf", format: "truetype" }].to_vec())
+        ("local(\"A, b\"), URL(a.ttf)", [FontSource.Local, .Url { address: "a.ttf", format: "" }].to_vec())
+        ("url( a\\.ttf ) /* , */", [FontSource.Url { address: "a.ttf", format: "" }].to_vec())
+        ("url(a.ttf) tech(variations)", [FontSource.Other("url(a.ttf) tech(variations)")].to_vec())
+        ("url(a.ttf) format(woff2) tech(variations), b", [FontSource.Other("url(a.ttf) format(woff2) tech(variations)"), .Other("b")].to_vec())
+        ("", [FontSource.Other("")].to_vec())
+    ] { assert "$value: ${font_sources(value)}" == "$value: $wanted" }
+}
+
+test "a font rule keeps its descriptors, its layer and the condition around it" {
+    let s = Styles.new(1920, 1080)
+    s.add("a.css", "@font-face { font-family: A; SRC: url(a.ttf); src: url(b.ttf) }\n@media print { @font-face { font-family: B } }\n@container (width > 1px) { @font-face { font-family: C } }\n@layer x { @font-face { font-family: D } }")
+    let found = std.text.join(["${r.descriptors.len()} ${r.condition ?? "-"} ${r.sheet}:${r.line}" for r in s.font_rules], "; ")
+    assert "$found" == "3 - a.css:1; 1 @container (width > 1px) a.css:1; 1 - a.css:4"
+    assert s.font_rules[0].descriptors[1] == ("src", "url(a.ttf)") && s.font_rules[0].layer != s.font_rules[2].layer
+}

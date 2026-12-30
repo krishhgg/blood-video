@@ -1,0 +1,36 @@
+namespace bvideo.scene
+
+priv fn fonts_in(css: str) -> str {
+    let (fonts, wrong) = Sheets.read([("a.css", css.clone())], false, 640, 360).fonts_of("a B")
+    let words = ["${f.url} ${f.weight} ${f.italic} ${f.ranges}" for f in fonts]
+    for d in wrong { words.push("${d.code} ${d.feature}") }
+    std.text.join(words, "; ")
+}
+
+test "the font files of a family come from its rules" {
+    for (css, wanted) in [
+        ("@font-face { font-family: 'A b'; src: url(x.ttf) }", "x.ttf 400 false []")
+        ("@font-face { font-family: A B; src: url(x.eot); src: url('x.eot?#iefix') format('embedded-opentype'), url(x.woff2) format('woff2'), url(y.ttf); font-weight: bold; font-style: italic; font-display: swap; unicode-range: U+41, U+0-9 }", "x.woff2 700 true [(65, 65), (0, 9)]")
+        // The others are for other families, or a browser drops them.
+        ("@font-face { font-family: C; src: local(d) } @font-face { font-family: A, B; src: url(x) } @font-face { src: url(x) } @font-face { font-family: A B } @media print { @font-face { font-family: A B; src: url(x) } }", "")
+        ("@font-face { font-family: A B; src: url(x) } @media screen { @font-face { font-family: A B; src: url(y); font-weight: 900; font-stretch: 100% } }", "x 400 false []; y 900 false []")
+        ("@layer u { @font-face { font-family: A B; src: url(x) } }", "x 400 false []")
+        ("@font-face { font-family: A B; src: url(x) } @layer u { @font-face { font-family: A B; src: url(y) } }", "x 400 false []; y 400 false []; BV4007 @font-face A B (a.css:1)")
+    ] { assert "$css: ${fonts_in(css)}" == "$css: $wanted" }
+    assert Sheets.WithoutRules.fonts_of("a").0.is_empty()
+}
+
+test "a font rule that is not supported is reported" {
+    for (words, code) in [
+        ("src: local(A), url(x)", "BV4002"), ("src: url(https://a.b/c.ttf)", "BV4002"), ("src: url(//a.b/c.ttf)", "BV4002"), ("src: url(data:font/woff2;base64,AA)", "BV4002"), ("src: url(x) format(collection)", "BV4002")
+        ("src: url(x) tech(variations)", "BV4002"), ("src: url(x.svg) format(svg)", "BV4002"), ("src: url(x); font-weight: 100 900", "BV4007"), ("src: url(x); font-weight: 0", "BV4007"), ("src: url(x); font-style: oblique 9deg", "BV4007")
+        ("src: url(x); font-stretch: 75%", "BV4007"), ("src: url(x); size-adjust: 90%", "BV4007"), ("src: url(x); font-display: optional", "BV4007"), ("src: url(x); unicode-range: latin", "BV4007"), ("src: url(x); font-feature-settings: 'ss01'", "BV4007")
+    ] { assert "$words: ${fonts_in("@font-face { font-family: A B; $words }")}" == "$words: $code @font-face A B (a.css:1)" }
+    assert fonts_in("@container (width > 1px) { @font-face { font-family: A B; src: url(x) } }").contains("BV2012 @font-face A B")
+}
+
+test "layout names the families that no file is there for" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"font-family: Foo, Bar\">a<span style=\"font-family: 'My Font'\">b</span></div><div style=\"font-family: serif\">c</div><div style=\"font-family: Unused\"></div>"))?
+    assert lay_out(t, [], [], 640, 360).found.families == ["Foo", "My Font"]
+}

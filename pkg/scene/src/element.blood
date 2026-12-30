@@ -2,7 +2,11 @@
 namespace bvideo.scene
 
 /// Diagnostics of one frame, each of them once.
-pub struct Findings { pub list: Vec<bvideo.contract.Diagnostic> }
+pub struct Findings {
+    pub list: Vec<bvideo.contract.Diagnostic>
+    /// The families that a text of the frame asks for first, and that no loaded font has. A style sheet can have them.
+    pub families: Vec<str> = []
+}
 
 /// Most diagnostics that one frame reports. If there are more, the last one says so.
 pub const MAX_FINDINGS: u64 = 256

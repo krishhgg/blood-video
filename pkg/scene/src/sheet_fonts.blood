@@ -1,0 +1,153 @@
+/// Fonts that the style sheets of a project load with `@font-face`. CSS Fonts 4, chapter 4.
+namespace bvideo.scene
+
+/// A font file that a rule asks for.
+@derive(Eq, Show)
+pub struct SheetFont {
+    pub family: str
+    /// As in the bundle's asset list.
+    pub url: str
+    pub weight: u32
+    pub italic: bool
+    /// Empty for all characters.
+    pub ranges: Vec<(u32, u32)>
+    /// The rule, for reports.
+    pub name: str
+}
+
+/// What a browser takes for the file of a rule.
+priv const FORMATS: [str; 5] = ["", "woff2", "woff", "truetype", "opentype"]
+/// No browser of today reads these, so it goes on with the next entry.
+priv const OLD_FORMATS: [str; 2] = ["embedded-opentype", "svg"]
+
+/// Descriptors that change what is drawn, with the values that change nothing.
+priv const PLAIN: [(str, str); 11] = [
+    ("font-stretch", "normal"), ("font-stretch", "100%"), ("font-width", "normal"), ("font-width", "100%"), ("font-feature-settings", "normal"), ("font-variation-settings", "normal"),
+    ("ascent-override", "normal"), ("descent-override", "normal"), ("line-gap-override", "normal"), ("size-adjust", "100%"), ("font-language-override", "normal"),
+]
+
+/// The files of a family in the order of their rules, and what is wrong with the rules. If anything is, a browser could
+/// take another file for some text, so none of the files is of use.
+pub fn Sheets.fonts_of(sheets: Sheets, family: str) -> (Vec<SheetFont>, Vec<bvideo.contract.Diagnostic>) {
+    let fonts: Vec<SheetFont> = []
+    let found = Findings { list: [] }
+    let .Rules(styles) | .SomeRules(styles) = sheets else { return (fonts, []) }
+    let layer: Option<u32> = .None
+    for rule in styles.font_rules {
+        let .Some(own) = family_of(rule) else { continue }
+        if !same_name(own, family) { continue }
+        let name = "@font-face ${shortened(own)} (${rule.sheet}:${rule.line})"
+        if rule.condition is .Some(condition) {
+            found.error("BV2012", name, "it is not known whether ${shortened(condition)} holds in a video", .None, "Move the rule out of it.")
+        }
+        if (layer ?? rule.layer) != rule.layer {
+            found.error("BV4007", name, "rules for one family in different layers are not supported", .None, "Put all of them into the same `@layer`, or into none.")
+        }
+        layer = .Some(rule.layer)
+        // Without one, a browser drops the rule.
+        if !rule.descriptors.any({ d => d.0 == "src" }) { continue }
+        if read_font_rule(rule, own, name, mut found) is .Some(font) { fonts.push(font) }
+    }
+    (fonts, found.list)
+}
+
+/// None if a browser drops the rule.
+priv fn family_of(rule: bvideo.css.FontRule) -> Option<str> {
+    let last: Option<str> = .None
+    for (name, value) in rule.descriptors {
+        if name != "font-family" { continue }
+        let names = try {
+            let v = Values.read(value)?
+            let list = read_families(mut v)?
+            v.finish()?
+            list
+        } catch { BadValue { .. } => continue }
+        if names.len() == 1 { last = .Some(names[0].clone()) }
+    }
+    last
+}
+
+priv fn read_font_rule(rule: bvideo.css.FontRule, family: str, name: str, mut found: Findings) -> Option<SheetFont> {
+    let font = SheetFont { family: family.clone(), url: "", weight: 400, italic: false, ranges: [], name: name.clone() }
+    let is_good = true
+    for (property, written) in rule.descriptors {
+        let value = on_one_line(written)
+        let word = value.lower()
+        let is_read = match property {
+            "font-family" | "src" => true,
+            "font-weight" => match weight_word(word) {
+                .Some(n) => {
+                    font.weight = n
+                    true
+                },
+                .None => false,
+            },
+            "font-style" => {
+                font.italic = word == "italic"
+                word == "normal" || word == "italic"
+            },
+            "unicode-range" => match ranges_of(value) {
+                .Some(ranges) => {
+                    font.ranges = ranges
+                    true
+                },
+                .None => false,
+            },
+            // Every font is there before the first frame. With `optional`, a browser can go on without it.
+            "font-display" => word is "auto" | "block" | "swap" | "fallback",
+            _ => PLAIN.any({ p => p.0 == property && p.1 == word }),
+        }
+        if !is_read {
+            is_good = false
+            found.error("BV4007", name, "`$property: ${shortened(value)}` is not supported", .None, if property == "font-weight" { "Use one number, and one file for each weight." } else { "Remove it, or use another font file." })
+        }
+    }
+    let src = ""
+    for (property, value) in rule.descriptors { if property == "src" { src = value.clone() } }
+    font.url = file_of(src, name, mut found)?
+    if is_good { .Some(font) } else { .None }
+}
+
+priv fn weight_word(word: str) -> Option<u32> {
+    let n = match word {
+        "normal" => 400,
+        "bold" => 700,
+        _ => std.num.parse_u32(word) catch { std.Malformed { .. } => return .None, std.Overflow { .. } => return .None },
+    }
+    if n >= 1 && n <= 1000 { .Some(n) } else { .None }
+}
+
+/// The address of the first entry that a browser can read.
+priv fn file_of(src: str, name: str, mut found: Findings) -> Option<str> {
+    for source in bvideo.css.font_sources(src) {
+        match source {
+            .Url { address, format } => {
+                if holds(OLD_FORMATS, format) { continue }
+                if !holds(FORMATS, format) {
+                    found.error("BV4002", name, "a font file with the format \"${shortened(format)}\" is not supported", .None, "Use a file in the format woff2, woff or truetype.")
+                    return .None
+                }
+                let start = address.lower()
+                if start.starts_with("//") || start.starts_with("http:") || start.starts_with("https:") {
+                    found.error("BV4002", name, "a font from a web address is not loaded: ${shortened(address)}", .None, "Put the font file into the project, and point `url()` at it.")
+                    return .None
+                }
+                if start.starts_with("data:") {
+                    found.error("BV4002", name, "a font inside of a style sheet is not supported", .None, "Put the font file into the project, and point `url()` at it.")
+                    return .None
+                }
+                return .Some(address.clone())
+            },
+            .Local => {
+                found.error("BV4002", name, "`local()` is a font of the computer, which differs between computers", .None, "Remove `local()`, and point `url()` at a font file of the project.")
+                return .None
+            },
+            .Other(text) => {
+                found.error("BV4002", name, "this part of `src` is not supported: ${shortened(on_one_line(text))}", .None, "Use `url()` with a font file of the project.")
+                return .None
+            },
+        }
+    }
+    found.error("BV4002", name, "`src` has no file in a format that browsers of today read", .None, "Use a file in the format woff2, woff or truetype.")
+    .None
+}
