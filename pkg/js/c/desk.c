@@ -15,6 +15,7 @@ struct BvDesk {
     bool left;
     uint64_t calls_ended; /* that bvjs_desk_next has not told yet */
     State state;
+    int32_t about;
     uint32_t node;
     uint8_t *ops;
     size_t ops_len;
@@ -138,6 +139,14 @@ int32_t bvjs_desk_next(uint64_t id) {
     }
     pthread_mutex_unlock(&desks_lock);
     return what;
+}
+
+int32_t bvjs_desk_about(uint64_t id) {
+    pthread_mutex_lock(&desks_lock);
+    BvDesk *desk = find(id);
+    int32_t about = desk ? desk->about : BVJS_ABOUT_SIZES;
+    pthread_mutex_unlock(&desks_lock);
+    return about;
 }
 
 uint32_t bvjs_desk_node(uint64_t id) {
@@ -282,6 +291,7 @@ BvReply bv_desk_ask(BvDesk *desk, const BvQuestion *question, bool (*go_on)(void
                || !copy(&desk->fonts, &desk->fonts_len, question->fonts, question->fonts_len)) {
         reply = BV_NO_MEMORY;
     } else {
+        desk->about = question->about;
         desk->node = question->node;
         desk->state = ASKED;
         pthread_cond_broadcast(&desk->changed);

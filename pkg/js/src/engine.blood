@@ -80,6 +80,7 @@ pub shareable extern service Engine {
     fn desk_close(desk: u64) = "bvjs_desk_close"
     fn desk_leave(desk: u64) = "bvjs_desk_leave"
     fn desk_next(desk: u64) -> i32 = "bvjs_desk_next"
+    fn desk_about(desk: u64) -> i32 = "bvjs_desk_about"
     fn desk_node(desk: u64) -> u32 = "bvjs_desk_node"
     fn desk_has_ops(desk: u64) -> bool = "bvjs_desk_has_ops"
     fn desk_ops_len(desk: u64) -> u64 = "bvjs_desk_ops_len"

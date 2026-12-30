@@ -106,6 +106,40 @@ priv fn with_workers(workers: u32, frames: u32) -> Vec<str> needs { Engine, std.
     out
 }
 
+priv const ASKS_BOTH: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [typeof bloodVideo.visiblePart], evaluate() {
+    const { sizes, visiblePart } = bloodVideo, got = [];
+    for (const args of [[new Uint8Array([1]), 4, "[]"], [null, 5, "[]"], [new Uint8Array(0), 6, "[]"]]) got.push(sizes(...args), visiblePart(...args));
+    for (const args of [[[1], 4, "[]"], [null, "4", "[]"]]) try { visiblePart(...args); } catch (error) { got.push(error.message); }
+    return { made: true, ops: Uint8Array.from(JSON.stringify(got), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+priv fn ask_both(desk: DeskKey) -> str needs { Engine } {
+    try {
+        let rt = Runtime.open_at(Config {}, desk)?
+        defer Runtime.close(move rt)
+        rt.load_source("test.js", ASKS_BOTH)?
+        decode_text(rt.evaluate("A", "{}", 0, 0.0)?.ops)
+    } catch { e => "$e" }
+}
+
+test "a question for the visible part says so, and shares the operations with those for sizes" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_both(key) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${if q.about == .VisiblePart { "part" } else { "sizes" }} ${q.node} ${if q.ops is .Some(b) { "${b.len()}" } else { "-" }}")
+            desk.answer(if q.about == .VisiblePart { [0.0, 1.5, -1.0, -1.0] } else { [7.0] })
+        }
+        assert std.text.join(asked, ", ") == "sizes 4 1, part 4 1, sizes 5 -, part 5 -, sizes 6 0, part 6 0"
+        assert std.sys.Thread.join(move script) == "[[7],[0,1.5,-1,-1],[7],[0,1.5,-1,-1],[7],[0,1.5,-1,-1],\"bloodVideo.visiblePart needs a Uint8Array or null\",\"bloodVideo.visiblePart needs the number of a node and the fonts as text\"]"
+    }
+}
+
 test "1, 4 and 8 workers get the same answers" {
     provide { Engine, std.sys.Threads.Live } {
         let alone = with_workers(1, 64)?
