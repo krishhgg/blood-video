@@ -46,6 +46,40 @@ A byte order mark at the start of a file belongs to the decoding of the file. `r
 
 Chromium differs from the standard here, and we follow it: `[a=b s]` drops the rule, `&div` is wrong while `div&` is not, and each of the three numbers of a specificity ends at 255.
 
+## Which declaration wins
+
+`Styles` holds all style sheets of a project, and `Cascader.look` finds the winners for an element, by [CSS Cascading and Inheritance Level 5](https://www.w3.org/TR/css-cascade-5/). From weak to strong:
+
+1. What the browser has for the tag.
+2. The style sheets: each `@layer`, then the rules without one. In each of these the higher specificity wins, then the later rule.
+3. The `style` attribute.
+4. Declarations with `!important` in a style sheet: first those without a layer, then the layers the other way round.
+
+- **Shorthands** such as `margin` stand for their parts, and logical names for the side that they mean, so each part has its own winner. `all` stands for everything but `direction`, `unicode-bidi` and custom properties.
+- **Only winners are reported.** A property or value that is not supported is fine where another rule wins.
+- **Layers** have the order in which their names come first, over all style sheets. A name in a condition that is false does not count, and one in an `@container` always does, as recorded.
+- **`revert-layer`** goes back to the layer below. With `!important` it leaves out the `style` attribute and all stronger layers too, as recorded.
+
+The caller has to report these if they would win for an element that is drawn, with the selector, the file and the line:
+
+| Code | What |
+|---|---|
+| BV2011 | A selector that is *not known* to match, and `::before`, `::after`, `::first-letter` and `::first-line`. Without a `content`, `::before` and `::after` have no box and are fine. |
+| BV2012 | A rule in an `@media` or `@supports` that is *not known*, see below, or in any `@container`. |
+
+And these once for a style sheet:
+
+| Code | What |
+|---|---|
+| BV2008 | `@import`. The bundler puts files of the project in its place, so this is one from another server. |
+| BV2009 | A limit, see below. |
+| BV2010 | A warning: a name that Chromium does not know. Names such as `-moz-…` are left out. |
+| BV2012 | `@scope`, `@namespace` and unknown at-rules, an `@property` in a condition that is *not known*, and a layer whose place in the order depends on one. |
+
+`@keyframes`, `@font-face`, `@page` and others that say nothing by themselves are not reported. What uses them is.
+
+Custom properties and `var()` are not read yet: a custom property is left out, a value keeps its `var()`, and `@property` is a note.
+
 ## Conditions
 
 `condition.blood` answers yes, no or *not known*. Rules in a condition that is false are gone, and need no support.
@@ -73,6 +107,7 @@ Chromium takes two sizes for the same if they differ by 0.015 px, and not if the
 | 4 MiB of text | `TooLarge` |
 | 256 open brackets of any kind | `TooDeep`, with the line |
 | 100,000 rules, with those inside of others | `TooManyRules`, with the line |
+| 10,000 layers | `NoteKind.Limit` |
 | 32 open brackets in a condition | *not known* |
 | 1,024 simple selectors, such as `.a`, in the selectors of one rule | `SelectorError.TooLong` |
 | 256 open brackets in a selector | `SelectorError.TooDeep` |

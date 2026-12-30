@@ -104,5 +104,7 @@ test "every list of names is in order" {
         for name in list { assert knows(list, name) }
     }
     for i in 1u64..OLD_NAMES.len() { assert OLD_NAMES[i - 1].0 < OLD_NAMES[i].0 }
+    for (old, new) in OLD_NAMES { assert modern_name(old) == new }
+    assert modern_name("color") == "color" && modern_name("") == "" && modern_name("zzz") == "zzz"
     assert !knows(PROPERTIES, "colour") && !knows(PROPERTIES, "") && !knows(PROPERTIES, "zzz")
 }
