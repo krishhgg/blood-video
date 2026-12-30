@@ -433,13 +433,13 @@ test "a gradient too steep for its numbers has its last colour" {
     let steep = Matrix { a: 1.0e-190, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
     let stops: Vec<bvideo.contract.Stop> = [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]
     assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep, 1.0) is .Solid { .. }
-    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Linear { .. }
+    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Mixed { .. }
 }
 
 test "paths with hard edges are refused, not left out" {
     let path: Vec<bvideo.contract.Segment> = [.Move { to: at(1.0, 1.0) }, .Line { to: at(9.0, 1.0) }, .Line { to: at(5.0, 9.0) }, .Close]
     let paint = bvideo.contract.Paint.Solid { color: hex(0xffffff, 1.0) }
-    let hard: bvideo.contract.Command = .FillPath { path: path.clone(), rule: .NonZero, smooth: false, paint }
+    let hard: bvideo.contract.Command = .FillPath { path: path.clone(), rule: .NonZero, smooth: false, paint: paint.clone() }
     let rough: bvideo.contract.Command = .StrokePath { path, width: 2.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: false, paint }
     provide { std.tasks.PoolTasks } {
         for (command, why) in [(hard, "paths with hard edges are not drawn yet"), (rough, "paths with hard edges are not drawn yet")] {

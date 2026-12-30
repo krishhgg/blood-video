@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), and paths with `smooth: false`.
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -58,7 +58,7 @@ Measured with Chrome Headless Shell 161.0.8219.4, scale factor 1, from its outpu
 - **A ring of one width** is a wide line for Chromium, and has other curves. This holds if it is wider than 1 px on the surface, and if each corner is square, or a circle with a radius of at least the width. A quarter of an edge is one curve up to a radius of 4.12 px, two up to 76.7 px and four up to about 1,120 px, for each of the two edges by itself. The radius is that on the surface, for the longer of the two axes of the transform. A quarter is cut at the middle of the conic that it is, so the second cuts are at 21.6 and 68.4 degrees, not at 22.5 and 67.5. In Chromium on Linux arm64 paths made of these curves have the same pixels as the line, for circles with a radius of up to 2,500 px. A ring wider than 1 px by up to 1/256 px still has the curves of a fill here, while Chromium takes the line from just above 1 px. Every other ring has the curves of a fill.
 - **A shape that reaches out of the clips around it** is cut before its curves become straight pieces. It is cut at the box of whole pixels around those clips, or at the frame if there is none. Each curve is first cut where it turns up, down, left or right. After that, each part crosses every side of the box at most once. Then it is cut at the box, so every part has its own number of pieces. What lies left or right of the box goes along that side. The cut at a turn is also seen where the box does not cut anything there: the curve `M80 10 Q10 60 90 130` under a clip from y = 30 on turns right at y = 61. Without a cut there, 132 pixels differ from Chromium's picture by up to 43 steps, and with it none. Found from pairs of pictures in a local Chromium on Linux arm64, one with the clip and one with the path cut by hand. With a clip above or below, 80 of 80 are equal. With clips at the left and right 53 of 80 are, or 59 if the path cut by hand has the clip too. Then up to 32 steps are left in 29 pixels, and we do not know why. That a cut changes the curve, and where, was read from recordings.
 - **A curve** becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75 px, 8 below 63.75 px, and so on: twice as many from 1/4 px below each power of 4. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. A curve that turns up or down is cut there first. The upper end goes to 1/4 px, and the whole curve moves with it. Then each point between the ends is rounded, from the upper end down. If it lies at least 2 px below the point before it, both not rounded, it goes to the nearest whole row, and moves sideways with the line that comes from the rounded point before it. Else its height goes to 1/4 px, halves up, and it does not move sideways. No point lies below the rounded lower end. The limits are for this measure of the bend: with the longer side alone, the length or the sum of both sides, the limit is not the same in all directions, on Linux arm64. The recording `pkg/font/testdata/curves.bin`, made on Linux x86-64, shows the rule for the points, see [fonts.md](fonts.md). It was found with two runs on Linux arm64 whose pictures are not in this repository. In one, curves were drawn four times, moved by 1/4 px. The other checked the rule with 64 random curves: the largest difference fell from 77 to 13 steps, and a limit of 1.9 or 2.1 px instead of 2 fits worse. The limits at 15.75 px fit 48 sheared corners on Linux x86-64 better than 15 or 16. For the larger ones we only have captures of [glyphs](fonts.md), because such a corner is larger than a tile.
-- **The colour of a gradient** is that at the centre of the pixel. It is interpolated between colours that are multiplied by alpha.
+- **The colour of a gradient** is that at the centre of the pixel. FillLinearGradient interpolates between colours that are multiplied by alpha.
 
 `capture_blend.mjs` records 40 stacks of 1 to 25 layers, with opacities from 5% to 80%, and 600 boxes with random colours whose ends lie inside a pixel. All of them are equal to Chromium, byte for byte, on Linux arm64 and x86-64. So are white with each opacity from 0 to 1 in steps of 0.01, and on x86-64 also 40 stacks of 1 to 25 translucent images. It also draws 288 small shapes. Their edge pixels differ by 1.8 to 2.0 steps of 255 in the mean if the corners are square, and by 2.1 to 2.2 if they are round.
 
@@ -397,6 +397,58 @@ We measured this in local Chrome (Linux arm64). The first two rules fit in 60 of
 360 random boxes of 15 kinds on Linux x86-64, recorded after the rules were fixed, have an SSIM of at least 0.998. The same boxes as an empty `<div>` have that too. Kinds are, for example, a pale border, a padding on each side, `50%` corners, a shadow, a turn, a `skewY` and a `viewBox`. In the 48 square boxes without a turn or a skew, with one plain colour inside, every pixel is equal. With round corners the edge of the cut adds small differences: up to 17 steps where the `<div>` has none, and up to 12 more than the `<div>` where it has some. A skewed cut adds up to 10. `svg-borders.html` in `fixtures/layout` has 31 such boxes.
 
 **Where these rules come from.** That an `<svg>` has a CSS box: [SVG 2](https://www.w3.org/TR/SVG2/render.html#OverflowAndClipProperties) and CSS. The three rules were found by comparing all ways to round once and add once, and then two cuts together.
+
+### Gradients of paths
+
+[Gradients](contracts/display-list.md#gradients) says what the numbers mean, from [the SVG specification](https://www.w3.org/TR/SVG2/pservers.html) and for the two circles from [the text on canvas in the HTML standard](https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-createradialgradient). `capture_gradients.mjs` records 124 cells on Linux x86-64, `gradients.png`, and `gradient_tests.blood` compares them.
+
+- **The colour** is mixed in `f64` at the centre of the pixel, multiplied by its alpha and the opacity, and then rounded once to the nearest step. It is blended like that of FillLinearGradient.
+- **A thin line** that crosses itself lies over itself, each piece with the alpha of its own pixel, as a line of one colour does.
+- **Where the specification and Chromium differ, we follow Chromium,** because that is what people compare with. For a gradient without a length and with reflect or repeat, SVG 2 says: "If ‘x1’ = ‘x2’ and ‘y1’ = ‘y2’, then the area to be painted will be painted as a single color using the color and opacity of the last gradient stop." Chromium shows the mean colour. The writer resolves this, so nothing of it is in the list. For a focus on the circle and repeat, SVG 2 says that the area beyond the circle has the average colour. In Chromium it stays clear, and here too.
+- **Refused:** a focus almost on the circle. There the colours change very fast with the last digits. The limit of 1/20 is our own choice, and nothing was measured for it. Exactly on the circle, up to the rounding of an `f32`, is drawn.
+
+The limits were set before 1,200 random cells were compared (`SEED=9203 MORE=1200`, Linux x86-64). Half of them are radial. They are fills, lines, thin lines, dashed lines, and `<ellipse>` and `<rect rx>` drawn as paths of conics, a third of them each upright, turned and stretched. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. A focus between 0.95 and 1.05 radii from the centre is not among them.
+
+| | Limit | Upright | Turned or stretched |
+| --- | --- | --- | --- |
+| At most 2 steps in every pixel inside | 99% | 308 of 311 | 641 of 643 |
+| SSIM of at least 0.95 | 99% | 400 of 400 | 799 of 800 |
+
+In the 5 cells beyond the limit 8 of 217,561 pixels inside differ, by up to 14 steps. They all lie where sides or dashes of a line meet, and the same line in black differs there too. The cell below 0.95 has 0.9478: a sharply bent curve with dashes, 12.6 px wide, which differs by up to 157 steps in black.
+
+At the edges 240 of the 1,200 cells differ by more than 25 steps, up to 135. In every one of them the same shape in black (`SOLID=1`) also differs by more than 25 steps. So these come from the shapes, not from the gradients. They are 84 of 198 fills with curves, 73 of 198 dashed lines, 37 of 270 wide lines, 20 of 132 thin lines, 19 of 198 round boxes and ellipses, and 7 of 204 fills with straight sides.
+
+**Where these rules come from.** The meaning of the numbers is from the two specifications above. Read from recordings: where Chromium differs from them, and how the colour is rounded. The refused band around the circle is our own value.
+
+### Gradients of boxes, and in Oklab
+
+[Gradients](contracts/display-list.md#gradients) has the formulas. FillPaint and FillLinearGradient share one drawing code, and a test compares their bytes. `capture_css_gradients.mjs` records 144 cells on Linux x86-64, `css_gradients.png`, 48 for each `mix` from 2 to 4: linear, round, repeating, turned and in a group, with alpha and with colours outside of sRGB. All 349,326 pixels inside of the shapes are within 2 steps of Chromium.
+
+The limits were set before random cells were compared, all on Linux x86-64 and half of them radial. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. Cells with a colour that is more than 1/4 outside of sRGB are counted apart as "far".
+
+| At most 2 steps in every pixel inside | Limit | Upright | Turned or stretched | Far, upright | Far, turned |
+| --- | --- | --- | --- | --- | --- |
+| `mix` 2 | 99% | 150 of 150 | 149 of 149 | 50 of 50 | 50 of 50 |
+| `mix` 3, Oklab | 99% | 331 of 331 | 319 of 319 | 362 of 362 | 357 of 357 |
+| `mix` 4, Oklab as in SVG | 99% | 150 of 150 | 146 of 147 | 50 of 50 | 49 of 49 |
+
+`mix` 2 and 4 are 400 cells each (`SEED=8123 MORE=1200`), and `mix` 3 has 1,600 (`SEED=9461 MORE=1600 MIX=oklab WHERE=in,out,far,far`). SSIM is 0.95 or better in every cell that is drawn.
+
+**Refused colours.** In the first 1,200 cells `mix` 3 missed the limit in turned boxes, with 147 of 149. All 5 misses of `mix` 3 and 4, of up to 14 steps, had a colour outside of sRGB for which one of the three numbers between Oklab and light was almost 0. For `oklab(0.1732 -0.2815 -0.2245)` the first is 0.013, and Chromium takes 0.018. This was found by calculating the last colour back from pictures on Linux arm64. We found no rule for how far it moves. So [the contract](contracts/display-list.md#gradients) refuses such colours, with a wide limit of our own, and the 1,600 cells are a new set for that. Of them 223 are refused: none of the 408 inside of sRGB, 153 of the 400 up to 1/4 outside, and 70 of the 792 far ones. Most of these would have been right. The one miss of `mix` 4 is refused now too.
+
+At the edges 84 of the 1,377 drawn cells of `mix` 3 differ by more than 25 steps, 27 of `mix` 2 and 22 of `mix` 4, by up to 62. In every one of them the same box in black (`SOLID=1`) also differs by more than 25 steps.
+
+One gradient that covers 1920 by 1080 px, best of 30 (release build, Linux arm64 with 16 cores, load 22):
+
+| | Opaque, 1 thread | With alpha, 1 thread | Opaque, 8 threads | With alpha, 8 threads |
+| --- | --- | --- | --- | --- |
+| `mix` 2 | 19 ms | 29 ms | 3.6 ms | 4.3 ms |
+| `mix` 3 | 73 ms | 82 ms | 11.4 ms | 12.1 ms |
+| `mix` 4 | 68 ms | 77 ms | 10.8 ms | 11.5 ms |
+
+The curve of sRGB is read from a table. Where the table could give another step than the exact curve, the exact curve is calculated, so the bytes are the same.
+
+**Where these rules come from.** Mixing with alpha, the matrices of Oklab and the curve of sRGB are in [CSS Color 4](https://www.w3.org/TR/css-color-4/), and the places of the stops in [CSS Images 4](https://www.w3.org/TR/css-images-4/). Read from recordings: that colours outside of sRGB are mixed as they are and cut after that, and that SVG mixes without alpha. Which colours are refused is our own choice.
 
 ### Shadows
 

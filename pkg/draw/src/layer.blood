@@ -252,7 +252,7 @@ priv fn has_area(b: Bounds) -> bool { b.from.x < b.to.x && b.from.y < b.to.y }
 /// Whether a command draws a box or a ring that nobody can see.
 priv fn is_clear(command: bvideo.contract.Command) -> bool {
     match command {
-        .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } => rgba(color, 1.0).a == 0,
+        .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } | .FillPaint { paint: .Solid { color }, .. } => rgba(color, 1.0).a == 0,
         _ => false,
     }
 }
@@ -263,7 +263,7 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
     let bounds = match command {
         .FillRect { rect, .. } => bounds_of(rect),
         .DrawImage { to, .. } | .TileImage { to, .. } | .PushPattern { to, .. } => bounds_of(to),
-        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } => bounds_of(shape.rect),
+        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } | .FillPaint { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),
         .FillPath { path, .. } => bounds_of_path(path, IDENTITY),
         .StrokePath { path, width, cap, join, miter_limit, .. } => bounds_of_stroke(path, Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }),
