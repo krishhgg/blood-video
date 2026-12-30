@@ -1,6 +1,12 @@
 /// Gives the finished frames the name of the output, also if an older render has it.
 namespace bvideo.render
 
+/// A name beside `path` that nothing has yet.
+pub fn beside(path: str, end: str) -> str needs { std.sys.Fs } {
+    let (process, number) = std.sys.Fs.temp_seed(path)
+    "$path.$process-$number.$end"
+}
+
 /// Whether every entry of the folder is a frame that a render stored, or could be one.
 priv fn has_only_frames(folder: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
     for e in std.sys.Fs.list(folder)? {
@@ -12,7 +18,7 @@ priv fn has_only_frames(folder: str) -> bool needs { std.sys.Fs } fails { std.sy
 
 /// Fails if `output` cannot be the name of the new folder: with `overwrite` if anything but a folder of frames has it,
 /// and without it if anything has it, also a link to nothing. Says whether there is an old folder.
-priv fn look_at_place(output: str, overwrite: bool) -> bool needs { std.sys.Fs } fails { Stopped } {
+pub fn look_at_place(output: str, overwrite: bool) -> bool needs { std.sys.Fs } fails { Stopped } {
     let found = std.sys.Fs.stat(output) catch {
         std.sys.IoError { kind: .NotFound, .. } => return false
         e => fail disk(output, e)

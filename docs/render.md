@@ -1,7 +1,7 @@
 # The render command
 
 ```sh
-blood build bvideo.render.main --release -o out/blood-video
+blood build bvideo.cli.main --release -o out/blood-video
 out/blood-video render [<entry>] [<composition>] [<output>] [options]
 ```
 
@@ -16,7 +16,7 @@ You need:
 ```sh
 blood pkg fetch
 npm ci --ignore-scripts
-blood build bvideo.render.main --release -o out/blood-video
+blood build bvideo.cli.main --release -o out/blood-video
 out/blood-video render path/to/project/src/index.ts MyVideo frames/
 ```
 

@@ -9,22 +9,22 @@ pub fn Stop.new() -> Stop { Stop { asked: std.sync.Shared.new_atomic(false) } }
 
 pub fn Stop.ask(s: Stop) { s.asked.with({ a => a.store(true, .SeqCst) }) }
 
-fn Stop.is_asked(s: Stop) -> bool { s.asked.with({ a => a.load(.SeqCst) }) }
+pub fn Stop.is_asked(s: Stop) -> bool { s.asked.with({ a => a.load(.SeqCst) }) }
 
 /// The same one for another thread. End each of them.
 fn Stop.share(s: Stop) -> Stop { Stop { asked: s.asked.share() } }
 
 /// For a `fork`, which can share only this type: `Stop.of(flag.share())`. Release it.
-fn Stop.flag(s: Stop) -> std.sync.Shared<std.sync.Atomic<bool>> { s.asked.share() }
+pub fn Stop.flag(s: Stop) -> std.sync.Shared<std.sync.Atomic<bool>> { s.asked.share() }
 
-fn Stop.of(move flag: std.sync.Shared<std.sync.Atomic<bool>>) -> Stop { Stop { asked: move flag } }
+pub fn Stop.of(move flag: std.sync.Shared<std.sync.Atomic<bool>>) -> Stop { Stop { asked: move flag } }
 
 pub fn Stop.close(move s: Stop) {
     let Stop { asked } = move s
     std.sync.Shared.release_atomic(move asked)
 }
 
-priv fn interrupted() -> Stopped { stopped(problem("BV6021", "render", "stopped by the user", .None)) }
+pub fn interrupted() -> Stopped { stopped(problem("BV6021", "render", "stopped by the user", .None)) }
 
 priv fn disk(path: str, e: std.sys.IoError) -> Stopped { stopped(problem("BV6020", path, "cannot be written: ${e.kind.message()}", .Some("Check that the folder exists, the free space and your rights."))) }
 
