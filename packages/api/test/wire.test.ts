@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { rememberSource, sourceOf } from "../src/sources.ts";
-import { SceneWriter, ScriptWriter } from "../src/wire.ts";
+import { SceneWriter, ScriptWriter, type SoundRecord, withSounds } from "../src/wire.ts";
 import { Replayer } from "./engine-host.ts";
 
 const file = "src/Title.tsx";
@@ -32,12 +32,19 @@ test("every operation has the golden bytes", () => {
   w.setSource(2, { file, line: 11, column: 7 });
   w.remove(4);
   const ours = w.finish()!;
-  // Bytes 8 to 12 are the length, and the golden file goes on with audio, which we refuse.
+  // Bytes 8 to 12 are the length, and the golden file goes on with the sounds.
   assert.deepEqual(ours.subarray(0, 8), golden.subarray(0, 8));
   assert.deepEqual(ours.subarray(12, -4), golden.subarray(12, ours.length - 4));
   assert.deepEqual([...ours.subarray(-4)], [0, 0, 0, 0]);
   assert.equal(new DataView(golden.buffer).getUint32(ours.length - 4, true), 2, "the golden audio list starts where ours does");
   new Replayer().apply(ours);
+  const sounds: SoundRecord[] = [
+    { source: { file, line: 12, column: 7 }, asset: "public/music.wav", localFrame: 40, volume: 0.8, monoVolume: 0.7071, playbackRate: 1, looped: true, trimStart: 15.5, trimEnd: 315 },
+    { source: null, asset: "public/click.wav", localFrame: 0, volume: 1, monoVolume: 1, playbackRate: 1.5, looped: false, trimStart: -0, trimEnd: null },
+  ];
+  assert.deepEqual(withSounds(ours, sounds), new Uint8Array(golden));
+  assert.equal(new Replayer().apply(withSounds(ours, sounds)!).sounds.length, 2);
+  assert.equal(withSounds(ours, [{ ...sounds[1]!, asset: "x".repeat(64 * 1024 * 1024) }]), null, "too large");
 });
 
 test("text is the UTF-8 that TextEncoder writes, also for half a pair", () => {

@@ -4,7 +4,9 @@ import { engine } from "./engine.ts";
 import { afterHostJobs } from "./environment.ts";
 import { connect } from "./host.ts";
 
-export { AbsoluteFill, Audio, Img, Sequence } from "./components.ts";
+// Docs, html5-audio: `Html5Audio` was called `Audio` before.
+export { AbsoluteFill, Img, Sequence } from "./components.ts";
+export { Html5Audio as Audio, Html5Audio } from "./sound.ts";
 export type { AbsoluteFillProps, ImgProps, SequenceProps } from "./components.ts";
 export { Composition, registerRoot } from "./composition.ts";
 export type { CompositionProps } from "./composition.ts";
