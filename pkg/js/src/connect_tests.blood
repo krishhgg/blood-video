@@ -343,7 +343,7 @@ test "a request for the list can name one composition" {
         assert rt.compositions(r#"{"count":1000000}"#, .Some("Title"))?.len() > 3_000_000
         assert try { rt.compositions("{}", .Some(""))?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == "the composition needs a name"
         for (composition, overrides, why) in [(Option<str>.None, "{}", "overrides need a composition"), (.Some("Title"), "", "the overrides are empty, which is no JSON")] {
-            assert try { rt.compositions("{}", composition.clone(), .Some(overrides.clone()))?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == why
+            assert try { rt.compositions("{}", composition, .Some(overrides.clone()))?; "" } catch { Error.BadInput { reason } => reason, e => fail e } == why
         }
         assert rt.compositions("{}")? == r#"[{"id":"all","overrides":false}]"#
         assert try { rt.compositions("{}", .Some("Title"), .Some("{ width: 1 }"))?; false } catch { Error.Exception { .. } => true, e => fail e }
