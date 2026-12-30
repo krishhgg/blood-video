@@ -281,6 +281,13 @@ const MORE = await scriptOf(`
       }, []);
       return h("main", null, h("div", { ref }), text);
     },
+    /** Its document and its root. Taken away in frame 1, together with what is in it. */
+    RootOf: () => {
+      const frame = useCurrentFrame(); const [b, i] = [useRef(null), useRef(null)]; const old = useRef(null); const [text, set] = useState("");
+      const nameOf = (x) => (x === document ? "document" : x === old.current[0] ? "b" : "other");
+      useLayoutEffect(() => { old.current ??= [b.current, i.current]; set(old.current.map((one) => nameOf(one.ownerDocument) + " " + nameOf(one.getRootNode())).join(", ")); }, [frame]);
+      return h("main", null, h("p", null, text), frame < 1 ? h("b", { ref: b }, h("i", { ref: i })) : null);
+    },
     /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
     Order: () => {
       const frame = useCurrentFrame();
@@ -325,6 +332,14 @@ test("a style that the browser has and that nothing sets is empty", async () => 
   const { messages } = await (await more())("refuses-ownForm", 0);
   assert.match(messages[0]!, /may write this value in another way/);
   assert.match((await (await more())("refuses-otherName", 0)).messages[0]!, /another part of the style/);
+});
+
+test("an element knows its document, and its root also after React has taken it away", async () => {
+  const show = await more();
+  for (const said of ["document document, document document", "document b, document b"]) {
+    const { top, errors } = await show("RootOf", said.startsWith("document d") ? 0 : 1);
+    assert.deepEqual([textOf(top!), errors], [said, []]);
+  }
 });
 
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {

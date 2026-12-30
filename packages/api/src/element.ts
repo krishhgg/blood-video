@@ -255,6 +255,8 @@ function positionOf(other: HostElement, node: HostElement): number | null {
   return their === -1 || mine === -1 ? null : their < mine ? 2 : 4;
 }
 
+const thePage = (): unknown => (globalThis as { document?: unknown }).document;
+
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
@@ -282,6 +284,8 @@ function build(node: HostElement): object {
     removeAttribute: (name: unknown): void => change(withAttribute(node.writable, attribute(name, "removeAttribute"), null)),
     getAttribute: (name: unknown): string | null => read(name, "getAttribute"),
     hasAttribute: (name: unknown): boolean => read(name, "hasAttribute") !== null,
+    /** https://dom.spec.whatwg.org/#dom-node-getrootnode. Its option is about shadow trees, and there are none. */
+    getRootNode: (): unknown => (node.isInPage ? thePage() : elementOfNode(pathOf(node)[0]!)),
     compareDocumentPosition: (other: unknown): number => {
       const position = positionOf(elementOf(other) ?? report("compareDocumentPosition()", "it can only compare with another element behind a ref"), node);
       return position ?? report("compareDocumentPosition()", "the two are not inside one element of the project, so their order is not known here");
@@ -293,6 +297,8 @@ function build(node: HostElement): object {
     // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
+    // Also of one that is not in the page. https://dom.spec.whatwg.org/#dom-node-ownerdocument
+    ownerDocument: thePage,
   };
   const write = (part: string, value: unknown) => {
     if (part !== "textContent") report(part);
