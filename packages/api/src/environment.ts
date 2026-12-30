@@ -5,9 +5,11 @@ import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
+import { missingFunction } from "./missing-function.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
 import { START, VideoTime } from "./video-time.ts";
+import { DOCUMENT_METHODS } from "./window-names.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -303,6 +305,8 @@ export function handOverToProject(): void {
           }
         });
       },
+      // https://html.spec.whatwg.org/multipage/webappapis.html#dom-reporterror: like an error that nobody has caught.
+      reportError: (error: unknown) => planJob(() => { throw error; }),
       performance: { now: () => clock("performance.now()"), timeOrigin: START },
     });
     return;
@@ -710,6 +714,9 @@ const LOOKS = {
   /** underscore asks whether it is a function. https://dom.spec.whatwg.org/#dom-node-childnodes: a NodeList, which is an object. */
   childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
+/** If there is a window, code goes on to look whether `document.createElement` is there. */
+const missingMethods = (): object =>
+  timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
 const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document");
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
@@ -786,7 +793,7 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,

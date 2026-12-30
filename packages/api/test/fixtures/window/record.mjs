@@ -1,13 +1,12 @@
 // Writes ../../../src/window-names.ts, the names that Chrome has in `window`, after it has checked questions.mjs there.
 //   node packages/api/test/fixtures/window/record.mjs path/to/chrome [--check]
 // The page has nothing in it but this script. No package is loaded, and nothing of ours is measured. --check only compares.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { execFile } from "node:child_process";
 import { QUESTIONS } from "./questions.mjs";
 
 const [chrome, check] = process.argv.slice(2);
@@ -15,16 +14,21 @@ if (chrome === undefined) throw new Error("Give the path of Chrome");
 const target = join(import.meta.dirname, "../../../src/window-names.ts");
 
 function inPage(questions) {
+  const documentMethods = [];
+  for (let from = document; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
+    for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor" && typeof Object.getOwnPropertyDescriptor(from, name).value === "function") documentMethods.push(name);
+  }
   // Before the questions, because they change something. Without the names that every object has.
-  const kinds = { values: [], attributes: [], readOnly: [] };
+  const kinds = { functions: [], values: [], attributes: [], readOnly: [] };
   for (let from = window; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
     for (const name of Object.getOwnPropertyNames(from)) {
       const property = Object.getOwnPropertyDescriptor(from, name);
-      if (name !== "constructor") kinds["value" in property ? "values" : property.set ? "attributes" : "readOnly"].push(name);
+      if (name !== "constructor") kinds["value" in property ? (typeof property.value === "function" ? "functions" : "values") : property.set ? "attributes" : "readOnly"].push(name);
     }
   }
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
-  const facts = { browser: navigator.userAgent, isSecure: isSecureContext, answers, values: kinds.values.sort(), attributes: kinds.attributes.sort(), readOnly: kinds.readOnly.sort() };
+  for (const list of [...Object.values(kinds), documentMethods]) list.sort();
+  const facts = { isSecure: isSecureContext, answers, documentMethods, ...kinds };
   document.body.textContent = btoa(JSON.stringify(facts));
 }
 const html = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)})</script>`;
@@ -43,7 +47,9 @@ try {
   const text = `// Written by test/fixtures/window/record.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
 // The names that a page has in \`window\`, also those of the language.
 
-/** Functions, classes and objects. A page may put something else in their place. */
+/** Functions and classes. A page may put something else in their place, and also in the place of WINDOW_VALUES. */
+export const WINDOW_FUNCTIONS = \`
+${lines(facts.functions)}\`;
 export const WINDOW_VALUES = \`
 ${lines(facts.values)}\`;
 /** The browser reads and writes these itself. */
@@ -52,6 +58,9 @@ ${lines(facts.attributes)}\`;
 /** Writing to these is an error in strict code, and does nothing in other code. */
 export const WINDOW_READ_ONLY = \`
 ${lines(facts.readOnly)}\`;
+/** The functions of \`document\`. */
+export const DOCUMENT_METHODS = \`
+${lines(facts.documentMethods)}\`;
 `;
   if (check === "--check") {
     const names = (source) => new Set(source.replace(/^\/\/.*$|\/\*\*.*$/gm, "").match(/[\w$]+/g));
