@@ -7,33 +7,78 @@ namespace bvideo.scene
 @derive(Copy)
 priv struct Reach { left: i64, top: i64, right: i64, bottom: i64 }
 
-/// Both numbers of each box. One is None if the rounding of Chromium to 32 bits after a transform decides it.
+/// Both numbers of each box. One is None if the rounding of Chromium to 32 bits after a transform decides it, or if
+/// [[doubts_of]] says so.
 priv fn scrolls_of(laid: Laid) -> Vec<(Option<i64>, Option<i64>)> {
-    let low = scrolls_with(laid, -SLACK)
-    if !laid.boxes.any({ b => !b.style.transform.is_empty() }) { return [(Option.Some(w), Option.Some(h)) for (w, h) in low] }
-    let high = scrolls_with(laid, SLACK)
-    let same: fn(i64, i64) -> Option<i64> = { a, b => if a == b { .Some(a) } else { .None } }
-    [(same(low[at].0, high[at].0), same(low[at].1, high[at].1)) for at in 0..low.len()]
+    let way = way_out(laid)
+    let low = scrolls_with(laid, way, -SLACK)
+    let high = if laid.boxes.any({ b => !b.style.transform.is_empty() }) { scrolls_with(laid, way, SLACK) } else { low.clone() }
+    let doubts = doubts_of(laid, way)
+    let same: fn(i64, i64, bool) -> Option<i64> = { a, b, is_doubtful => if a == b && !is_doubtful { .Some(a) } else { .None } }
+    [(same(low[at].0, high[at].0, doubts[at].0), same(low[at].1, high[at].1, doubts[at].1)) for at in 0..low.len()]
 }
 
 /// How far an edge can be off after a transform, in layout units.
 priv const SLACK: f64 = 0.01
 
-priv fn scrolls_with(laid: Laid, slack: f64) -> Vec<(i64, i64)> {
-    let n = laid.boxes.len()
-    // From the outside to the inside, so that the way back has everything in a box before the box itself.
+/// All boxes, each one after everything in it, the box in which each one counts, and the one right around it. An absolute
+/// box counts in the one that it refers to.
+priv struct WayOut { order: Vec<u64>, above: Vec<u64>, parents: Vec<u64> }
+
+priv fn way_out(laid: Laid) -> WayOut {
     let order: Vec<u64> = [0]
-    let above: Vec<u64> = Vec.filled(n, 0)
+    let above: Vec<u64> = Vec.filled(laid.boxes.len(), 0)
+    let parents: Vec<u64> = Vec.filled(laid.boxes.len(), 0)
+    // The box that an absolute box refers to.
+    let around: Vec<u64> = Vec.filled(laid.boxes.len(), 0)
     let next = 0u64
     while next < order.len() {
         let at = order[next]
-        for child in laid.boxes[at].children { above[child] = at; order.push(child) }
+        for child in laid.boxes[at].children {
+            let b = laid.boxes[child]
+            above[child] = if b.style.position == .Absolute && b.holder == 0 { around[at] } else { at }
+            around[child] = if holds_absolutes(b.style) { child } else { around[at] }
+            parents[child] = at
+            order.push(child)
+        }
         next += 1
     }
+    WayOut { order: [order[order.len() - 1 - i] for i in 0..order.len()], above, parents }
+}
+
+/// Whether the width and the height of each box follow no rule that we know. Recorded in `testdata/scroll-more.txt`:
+/// - A flex box in reverse order that clips has its contents reach out at the other end.
+/// - Kept spaces that do not fit on their line do not count, so a line with them reaches less far than it is long.
+priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
+    let out: Vec<(bool, bool)> = Vec.filled(laid.boxes.len(), (false, false))
+    for at in way.order {
+        let s = laid.boxes[at].style
+        let p = laid.placed[at]
+        let (wide, high) = out[at]
+        if laid.boxes[at].paragraph.keeps && s.text.wraps {
+            let end = p.width - p.border.right - p.padding.right
+            for (x, _, width, _) in laid.lines[at].rows { if x + width > end { wide = true } }
+        }
+        // What is in a box that clips does not count further out.
+        if at != 0 && !s.clips && (wide || high) {
+            let to = way.above[at]
+            let (a, b) = out[to]
+            out[to] = if s.transform.is_empty() { (a || wide, b || high) } else { (true, true) }
+        }
+        if s.clips && laid.boxes[at].content == .Flex {
+            if if s.direction.column { s.wrap == .Reverse } else { s.direction.reverse } { wide = true }
+            if if s.direction.column { s.direction.reverse } else { s.wrap == .Reverse } { high = true }
+        }
+        out[at] = (wide, high)
+    }
+    out
+}
+
+priv fn scrolls_with(laid: Laid, way: WayOut, slack: f64) -> Vec<(i64, i64)> {
+    let n = laid.boxes.len()
     let inside: Vec<Option<Reach>> = Vec.filled(n, .None)
     let out: Vec<(i64, i64)> = Vec.filled(n, (0, 0))
-    for i in 0..order.len() {
-        let at = order[order.len() - 1 - i]
+    for at in way.order {
         let b = laid.boxes[at]
         let p = laid.placed[at]
         let own = Reach { left: 0, top: 0, right: p.width, bottom: p.height }
@@ -51,15 +96,14 @@ priv fn scrolls_with(laid: Laid, slack: f64) -> Vec<(i64, i64)> {
         // Whether it has a size counts after its transform: a line that is turned has one.
         let area = if b.style.clips { own } else { with_area(all, own) ?? own }
         if !b.style.transform.is_empty() { area = after_transform(turn_of(b.style, 0.0, 0.0, p), area, slack) }
+        // Places count from the box right around it, which an absolute box may leave.
         let (x, y) = (p.x, p.y)
-        let to = above[at]
-        // An absolute box counts in the box that it refers to.
-        if b.style.position == .Absolute && b.holder == 0 {
-            while to != 0 && !holds_absolutes(laid.boxes[to].style) {
-                x += laid.placed[to].x
-                y += laid.placed[to].y
-                to = above[to]
-            }
+        let to = way.above[at]
+        let up = way.parents[at]
+        while up != to {
+            x += laid.placed[up].x
+            y += laid.placed[up].y
+            up = way.parents[up]
         }
         inside[to] = with_area(inside[to], Reach { left: area.left + x, top: area.top + y, right: area.right + x, bottom: area.bottom + y })
     }

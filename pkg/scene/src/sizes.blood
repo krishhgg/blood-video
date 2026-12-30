@@ -32,7 +32,11 @@ pub struct ElementSize {
 priv fn no_scroll() -> (Option<i64>, Option<i64>) { (.Some(0), .Some(0)) }
 
 /// The sizes of the elements of one layout.
-pub struct Sizes { priv known: Map<u32, Known> }
+pub struct Sizes {
+    priv known: Map<u32, Known>
+    /// `scrollWidth` and `scrollHeight` of the page, `document.documentElement`: at least the frame. Each is None if we cannot tell it.
+    pub page: (Option<i64>, Option<i64>)
+}
 
 /// `visible` is None if we cannot tell it.
 priv enum Known { Size { size: ElementSize, visible: Option<Visible> }, Not(str) }
@@ -140,7 +144,7 @@ priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
             })
         }
     }
-    Sizes { known: move known }
+    Sizes { known: move known, page: scrolls[0] }
 }
 
 /// The box around these edges on the page, cut by the boxes around each clip there. So a turned clip leaves more than it
