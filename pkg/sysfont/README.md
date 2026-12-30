@@ -21,6 +21,12 @@ fontconfig is the library that knows the installed fonts on Linux. `c/fonts.c` l
 
 The answer can name a font that our font code cannot read, such as one with CFF outlines or a variable one. That is for the caller to report.
 
+## Edges of letters
+
+Chrome can draw an installed font differently from the same file as a web font. It moves the edges of the letters towards whole pixels (hinting) if fontconfig says so (`hintstyle`), and `--font-render-hinting=none` does not change that for installed fonts. We always draw without hinting. The warning BV4011 says so.
+
+Measured with one line of text in DejaVu Serif at 56 px, in Chrome 161 on Linux arm64 with `hintslight`: 1,281 pixels were more than 40 of 255 off, and the largest difference was 245. With `hintnone` in the settings of fontconfig none was, and the largest difference was 12. Other fonts and sizes are not measured.
+
 ## The rules
 
 `src/choose.blood` has them for the renderer, and `testdata/rules.mjs` for the recorder. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.

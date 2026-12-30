@@ -47,7 +47,7 @@ fn Installed.warning(i: Installed) -> Option<bvideo.contract.Diagnostic> {
     let more = if left_out == 0 { "" } else { ". fontconfig lists $left_out more that cannot be used, also of a family that is asked for" }
     .Some(bvideo.contract.Diagnostic {
         severity: .Warning
-        ..problem("BV4011", "fonts of this computer", "the project does not load ${std.text.join(used, ", ")}. Another computer can draw the text differently$more", .Some("Load a font file for each."))
+        ..problem("BV4011", "fonts of this computer", "the project does not load ${std.text.join(used, ", ")}. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels$more", .Some("Load a font file for each."))
     })
 }
 

@@ -146,7 +146,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4008 | Font that the code adds although an `@font-face` in a style sheet has its family too |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
 | BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
-| BV4011 | Font of the computer. As a warning: the film uses it, and the picture may differ on another computer. As an error: a browser would take it, but it cannot be used here |
+| BV4011 | Font of the computer. As a warning: the film uses it, and the picture may differ on another computer, and from Chrome on this one. As an error: a browser would take it, but it cannot be used here |
 | BV5001 | Layout of this kind not supported |
 | BV5002 | Layout takes too many steps |
 | BV5003 | Image missing, or not among the loaded files |

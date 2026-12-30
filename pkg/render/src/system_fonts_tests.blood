@@ -36,7 +36,7 @@ test "fonts of the computer give the same frames and one warning for any number 
         let fonts = private_fonts(dir)?
         let script = text_film("['Menlo, Poppins', 'PT Serif', 'Menlo, Poppins']", "ab")
         for workers in [1u64, 4, 8] {
-            assert std.text.join(told_with(dir, "w$workers", script, fonts, workers)?, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif`, \"Poppins\" for `font-family: Menlo, Poppins`. Another computer can draw the text differently"
+            assert std.text.join(told_with(dir, "w$workers", script, fonts, workers)?, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif`, \"Poppins\" for `font-family: Menlo, Poppins`. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels"
             for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("w$workers-out")?, n))? == std.sys.Fs.read(png_name(dir.join("w1-out")?, n))? }
         }
         let (first, second) = (std.sys.Fs.read(png_name(dir.join("w1-out")?, 0))?, std.sys.Fs.read(png_name(dir.join("w1-out")?, 1))?)
@@ -100,7 +100,7 @@ test "a font that cannot be used stops the film where it is the one, and is name
             if !told.any({ m => m.starts_with("BV4011 Severity.Error font-family: Poppins: the computer's font \"Poppins\" (") && m.contains("fonts/a.ttf) cannot be used: ") }) { assert std.text.join(told, "\n") == "a collection" }
             // Before it in the list there is a good one that has the letter.
             let fine = told_with(dir, "d$workers", text_film("['PT Serif, Poppins']", "a"), fonts, workers)?
-            assert std.text.join(fine, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif, Poppins`. Another computer can draw the text differently"
+            assert std.text.join(fine, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif, Poppins`. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels"
         }
     }
 }
