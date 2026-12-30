@@ -86,14 +86,14 @@ priv fn ground_of(list: bvideo.contract.DisplayList, at: u64, box: Bounds, all: 
             .PushClipOutline { path, .. } => .Some(Around { cut: .Some(kept(here.cut, moved(bounds_of_path(path, IDENTITY), m))), whole: false, ..here }),
             .PushLayer { opacity } => .Some(Around { opacity: here.opacity * opacity, ..here }),
             .PushGroup => .Some(Around { ..here }),
-            .PushFilter { .. } | .PushBackdrop { .. } | .PushMask | .PushPicture { .. } => .Some(Around { whole: false, ..here }),
+            .PushFilter { .. } | .PushBackdrop { .. } | .PushMask | .PushPicture { .. } | .PushBlend { .. } => .Some(Around { whole: false, ..here }),
             _ => .None,
         }
         if next is .Some(n) {
             open.push(n)
             continue
         }
-        if list.commands[i] is .PopTransform || list.commands[i] is .PopClip || list.commands[i] is .PopClipPath || list.commands[i] is .PopLayer || list.commands[i] is .PopFilter || list.commands[i] is .PopBackdrop || list.commands[i] is .PopMask || list.commands[i] is .PopPicture {
+        if list.commands[i] is .PopTransform || list.commands[i] is .PopClip || list.commands[i] is .PopClipPath || list.commands[i] is .PopLayer || list.commands[i] is .PopBlend || list.commands[i] is .PopFilter || list.commands[i] is .PopBackdrop || list.commands[i] is .PopMask || list.commands[i] is .PopPicture {
             if open.len() == 1 { break }
             open.truncate(open.len() - 1)
             continue

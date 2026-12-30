@@ -81,14 +81,21 @@ priv fn mirror_of(first: u64, end: u64, start: i64, scale: f64) -> (i64, i64) {
     (from - own, std.num.max(to, from + 1) - own)
 }
 
+/// Whether the command `at` lies in a PushBackdrop.
+priv fn is_in_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
+    let open = 0u64
+    for i in 0..at { if list.commands[i] is .PushBackdrop { .. } { open += 1 } else if list.commands[i] is .PopBackdrop { open -= 1 } }
+    open > 0
+}
+
 /// Whether a backdrop is in the group that the command `at` opens.
 priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     let open = 0u64
     for i in at + 1..list.commands.len() {
         match list.commands[i] {
             .PushBackdrop { .. } => return true,
-            .PushLayer { .. } | .PushGroup | .PushPicture { .. } | .PushClipPath { .. } | .PushClipOutline { .. } => open += 1,
-            .PopLayer | .PopClipPath | .PopPicture => if open == 0 { return false } else { open -= 1 },
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushPicture { .. } | .PushClipPath { .. } | .PushClipOutline { .. } => open += 1,
+            .PopLayer | .PopBlend | .PopClipPath | .PopPicture => if open == 0 { return false } else { open -= 1 },
             _ => {},
         }
     }
@@ -192,8 +199,8 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
         match list.commands[i] {
             .PushTransform { matrix, .. } => matrices.push(combine(matrices[matrices.len() - 1], matrix) ?? m),
             .PopTransform => matrices.truncate(matrices.len() - 1),
-            .PushLayer { .. } | .PushGroup | .PushPicture { .. } => open += 1,
-            .PopLayer | .PopPicture => if open == 0 { return false } else { open -= 1 },
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushPicture { .. } => open += 1,
+            .PopLayer | .PopBlend | .PopPicture => if open == 0 { return false } else { open -= 1 },
             .PushBackdrop { .. } => {
                 open += 1
                 inner += 1
@@ -236,13 +243,13 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
                 if states.len() == 1 { break }
                 states.truncate(states.len() - 1)
             },
-            .PushLayer { .. } | .PushGroup | .PushPicture { .. } => open += 1,
+            .PushLayer { .. } | .PushGroup | .PushBlend { .. } | .PushPicture { .. } => open += 1,
             .PushBackdrop { shape, .. } => {
                 open += 1
                 inner += 1
                 if own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
             },
-            .PopLayer | .PopPicture => if open == 0 { break } else { open -= 1 },
+            .PopLayer | .PopBlend | .PopPicture => if open == 0 { break } else { open -= 1 },
             .PopBackdrop => if open == 0 { break } else {
                 open -= 1
                 inner -= 1
@@ -300,7 +307,7 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
     for _ in 0..around { out.push(Step.PushClip { shape: all.clone(), outside: 0 }) }
     for at in from..steps.len() {
         out.push(match steps[at] {
-            .PushLayer { area: lies, weight, plain, filters, masked, end } => Step.PushLayer { area: lies, weight, plain, filters: filters.clone(), masked, end: end + around - from },
+            .PushLayer { area: lies, weight, plain, filters, masked, mixed, end } => Step.PushLayer { area: lies, weight, plain, filters: filters.clone(), masked, mixed, end: end + around - from },
             step => if misses(step, area) { Step.Nothing } else { step.clone() },
         })
     }
@@ -309,7 +316,7 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
         let g = groups[groups.len() - 1 - back]
         for _ in g.fences..open { out.push(Step.PopClip) }
         open = g.fences
-        out[g.step + around - from] = Step.PushLayer { area: Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() }, weight: 256, plain: true, filters: [], masked: false, end: out.len() }
+        out[g.step + around - from] = Step.PushLayer { area: Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() }, weight: 256, plain: true, filters: [], masked: false, mixed: .None, end: out.len() }
         out.push(Step.PopLayer)
     }
     out

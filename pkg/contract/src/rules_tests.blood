@@ -647,6 +647,18 @@ test "a clip along a path follows the rules of paths, and ends like a clip path"
     }
 }
 
+test "an element that is mixed has a mode, an opacity and its own end" {
+    let blend: fn(f32) -> Command = { opacity => .PushBlend { mode: .Luminosity, opacity } }
+    assert list_verdict([], [blend(1.0), blend(0.0), .PopBlend, .PopBlend])? == "ok"
+    assert list_verdict([], [blend(1.5), .PopBlend])? == "opacity is outside 0 to 1"
+    assert list_verdict([], [blend(1.0), .PopLayer])? == "pop does not match the last push"
+    assert list_verdict([], [.PushGroup, .PopBlend])? == "pop does not match the last push"
+    // The mode comes after the number of the command.
+    let bytes = finish_message(raw_display([], [blend(1.0), .PopBlend])?)?
+    for mode in 1u8..=5 { assert display_error(patched(bytes, 34, mode)) == .None }
+    for mode in [0u8, 6, 255] { assert reason(display_error(patched(bytes, 34, mode))) == "unknown blend mode" }
+}
+
 test "a picture has a box, a kind and its own end" {
     let picture: fn(f32) -> Command = { width => .PushPicture { box: Rect { x: 0.0, y: 0.0, width, height: 1.0 }, kind: .Layer } }
     assert list_verdict([], [picture(1.0), picture(0.0), .PopPicture, .PopPicture])? == "ok"
@@ -787,7 +799,7 @@ test "unknown numbers, flags and text are refused" {
     assert display_error(scale) == .None && display_error(patched(scale, 58, 1)) == .None
     assert reason(display_error(patched(scale, 58, 2))) == "flag is not 0 or 1"
     let pop = finish_message(raw_display([], [.PushLayer { opacity: 1.0 }, .PopLayer])?)?
-    assert reason(display_error(patched(pop, 32, 31))) == "unknown command number"
+    assert reason(display_error(patched(pop, 32, 16))) == "unknown command number"
     // A group has no fields after its number.
     let group = finish_message(raw_display([], [.PushGroup, .PopLayer])?)?
     assert display_error(group) == .None

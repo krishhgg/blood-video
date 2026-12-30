@@ -36,6 +36,13 @@
 //   outline evenodd M6,6 L40,6 L6,30 Z    end
 //
 // `POLYGONS=1 node capture_filters.mjs SEED` records 400 random ones.
+//
+// `node capture_filters.mjs blends` records blends.png and blends.tsv, elements with `mix-blend-mode`, with the mode and the opacity:
+//
+//   blend screen 0.6    end
+//   whole    end                       an element with `isolation: isolate`, which such an element cannot look out of
+//
+// `BLENDS=1 node capture_filters.mjs SEED` records 400 random ones.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -167,6 +174,20 @@ const polygons = () => [
   }).map(([what, d]) => [`${name}, ${what}`, Array.isArray(d) ? d[0] : `outline ${at};${d};end`])),
 ];
 
+const MODES = ["screen", "multiply", "luminosity", "overlay", "difference"];
+const TEXT = "text 6 28 20 200,40,90,1 Hago";
+const blends = () => [
+  ...Object.entries({ "fill": A, "opaque fill": B, "round fill": "fill 6 6 40 30 200,40,90,0.7 9", "ring": "ring 6 6 40 30 200,40,90,0.7 9 5", "run": "run 6 6 40 30 255,128,0,0.3 0,128,255,0.9", "image": NOISE, "stretched image": "image 5 5 42 31 even", "text": TEXT, "two fills": `${A};${OVER}` })
+    .flatMap(([name, d]) => MODES.flatMap((m) => [[`${name}, ${m}`, `blend ${m} 1;${d};end`], [`${name}, ${m}, opacity`, `blend ${m} 0.6;${d};end`]])),
+  ...Object.entries({
+    "in an opacity": (m) => `group 0.6;${B};${m};${A};end;end`, "in a group": (m) => `whole;${B};${m};${A};end;end`, "alone in a group": (m) => `whole;${m};${A};end;end`, "in a filter": (m) => `filter saturate 0.4;${NOISE};${m};${OVER};end;end`, "in a mask": (m) => `mask 6 6 40 30 90 ${FADE};${NOISE};${m};${OVER};end;end`,
+    "in an element with a mode": (m) => `${m};${NOISE};${m};${OVER};end;end`, "one after another": (m) => `${m};${A};end;${m};${OVER};end`, "under a fill": (m) => `${m};${A};end;${OVER}`,
+    "clip around": (m) => `clip 10 9 30 22 0;${m};${A};${OVER};end;end`, "round clip around": (m) => `clip 10 9 30 24 9;${m};${NOISE};end;end`, "clip between px around": (m) => `move 1 0 0 1 0.3 0.4;whole;${NOISE};clip 10 9 30 22 0;${m};${B};end;end;end;end`, "round clip inside": (m) => `${m};clip 10 9 30 24 9;${NOISE};end;end`,
+    "filter inside": (m) => `${m};filter grayscale 1;${NOISE};end;end`, "blur inside": (m) => `${m};filter blur 2.4;${SMALL};end;end`, "blur inside, opacity": (m) => `${m.slice(0, -1)}0.6;filter blur 2.4;${SMALL};end;end`, "mask inside": (m) => `${m};mask 6 6 40 30 90 ${FADE};${NOISE};end;end`, "path inside": (m) => `${m};path 8.3 7.4 33.6 27.7 0;${NOISE};end;end`,
+    "moved": (m) => `${m};move 1 0 0 1 0.3 0.4;${NOISE};end;end`, "scaled": (m) => `${m};move 1.3 0 0 1.3 -4 -3;${A};${OVER};end;end`, "turned": (m) => `${m};move ${TURNED};${A};${OVER};end;end`, "in a turned group": (m) => `move ${TURNED};whole;${NOISE};${m};${OVER};end;end;end`,
+  }).flatMap(([name, make]) => MODES.slice(0, 3).map((m) => [`${name}, ${m}`, make(`blend ${m} 1`)])),
+];
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -197,6 +218,14 @@ const random = (seed) => {
     return [`move ${scale} 0 0 ${scale} ${part(-4, 4)} ${part(-3, 3)}`, pick([null, null, `group 0.${1 + below(9)}`]), `clip ${2 + below(12)} ${2 + below(9)} ${24 + below(20)} ${20 + below(14)} ${pick([0, 0, 0, 7])}`, pick([null, null, `group 0.${1 + below(9)}`])].filter(Boolean);
   };
   return Array.from({ length: 400 }, (_, i) => {
+    if (process.env.BLENDS) {
+      // A transform ends what an element mixes with. The list has a group for that, and CSS needs none.
+      const scale = `0.${80 + below(20)}`, outer = pick([null, null, [`group 0.${1 + below(9)}`], ["whole"], [`move 1 0 0 1 ${part(-3, 3)} ${part(-3, 3)}`, "whole"], [`move ${scale} 0 0 ${scale} 3 2`, "whole"], [`move ${TURNED}`, "whole"], [`clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} ${pick([0, 0, 7])}`]]) ?? [];
+      const inner = pick([null, null, null, `filter ${pick(["grayscale", "saturate"])} ${pick([0.2, 0.7])}`, `filter blur ${part(1, 5)}`, mask()[0], `path ${part(2, 14)} ${part(2, 10)} ${part(20, 40)} ${part(16, 30)} ${pick([0, 6])}`, `group 0.${1 + below(9)}`]);
+      const inside = [`blend ${pick(MODES)} ${pick([1, 1, part(0.1, 1)])}`, inner].filter(Boolean), before = outer.length && below(3) ? [thing()] : [];
+      const all = [...outer, ...before, ...inside, ...Array.from({ length: 1 + below(3) }, thing), ...inside.map(() => "end"), ...(below(4) ? [] : [thing()]), ...outer.map(() => "end")];
+      return [`random ${seed} ${i}`, all.join(";")];
+    }
     if (process.env.POLYGONS) {
       // Every fifth is an upright box, and every fourth has a backdrop inside and no scale.
       const [x, y, r, b] = [part(2, 20), part(2, 14), part(30, 54), part(24, 42)], whole = below(4) === 0, spot = () => (whole ? `${below(57)},${below(45)}` : `${part(-6, 62)},${part(-6, 50)}`);
@@ -228,9 +257,9 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "clip-paths" ? paths() : wanted === "polygons" ? polygons() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "clip-paths" ? paths() : wanted === "polygons" ? polygons() : wanted === "blends" ? blends() : random(Number(wanted));
 
-const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "clip-paths" || wanted === "polygons" || process.env.POLYGONS || process.env.BACKDROPS;
+const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "clip-paths" || wanted === "polygons" || wanted === "blends" || process.env.BLENDS || process.env.POLYGONS || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
@@ -251,6 +280,8 @@ const html = (drawing) => drawing.split(";").map((part) => {
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
     case "path": return box(0, 0, WIDE, HIGH, `clip-path:inset(${+v[1]}px ${WIDE - v[0] - v[2]}px ${HIGH - v[1] - v[3]}px ${+v[0]}px round ${v[4].split("/").map((r) => `${r}px`).join("/")})`);
     case "outline": return box(0, 0, WIDE, HIGH, `clip-path:polygon(${v[0]},${v.slice(1, -1).map((p) => p.slice(1).split(",").map((n) => `${n}px`).join(" ")).join(",")})`);
+    case "blend": return box(0, 0, 0, 0, `mix-blend-mode:${v[0]};opacity:${v[1]}`);
+    case "whole": return box(0, 0, 0, 0, "isolation:isolate");
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
     case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ")}`);
     // Chromium loses digits in `matrix(0.9, ...)` that it keeps in `scale(0.9)`, and a backdrop can then be one pixel off.
@@ -266,7 +297,7 @@ const close = (drawing) => {
   const open = [];
   return drawing.split(";").flatMap((part) => {
     const kind = part.split(" ")[0];
-    if (["group", "filter", "move", "clip", "mask", "backdrop", "path", "outline"].includes(kind)) open.push(kind);
+    if (["group", "filter", "move", "clip", "mask", "backdrop", "path", "outline", "blend", "whole"].includes(kind)) open.push(kind);
     return kind === "end" && ["clip", "mask", "backdrop"].includes(open.pop()) ? ["end", "end"] : [part];
   }).join(";");
 };
@@ -282,6 +313,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "clip-paths", "polygons"].includes(wanted) ? wanted : `${process.env.POLYGONS ? "polygons" : process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "clip-paths", "polygons", "blends"].includes(wanted) ? wanted : `${process.env.BLENDS ? "blends" : process.env.POLYGONS ? "polygons" : process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

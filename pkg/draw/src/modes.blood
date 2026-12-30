@@ -1,0 +1,65 @@
+namespace bvideo.draw
+
+// `mix-blend-mode`: how a finished layer is mixed with what is below it. docs/drawing.md says where the roundings come from.
+
+@derive(Copy, Eq)
+priv struct Mixed { mode: bvideo.contract.BlendMode, opacity: f64 }
+
+/// Two numbers from 0 to 255 multiplied. What is left over always counts up.
+priv fn times_up(a: u32, b: u32) -> u32 { (a * b + 255) >> 8 }
+
+/// A colour of the layer over one below it, both multiplied with their alpha.
+priv fn mix_channel(mode: bvideo.contract.BlendMode, s: u32, d: u32, sa: u32, da: u32) -> u8 {
+    let sum = s * (255 - da) + d * (255 - sa)
+    (match mode {
+        .Screen => s + d - mul255(s, d),
+        .Multiply => (sum + s * d + 255) >> 8,
+        // In the upper half, both are counted from the other end.
+        .Overlay => (sum + (if 2 * d <= da { 2 * s * d } else { sa * da - 2 * (da - d) * (sa - s) }) + 255) >> 8,
+        .Difference => s + d - 2 * ((std.num.min(s * da, d * sa) + 255) >> 8),
+        .Luminosity => 0,
+    }).to_u8()
+}
+
+priv fn light_of(r: f64, g: f64, b: f64) -> f64 { 0.3 * r + 0.59 * g + 0.11 * b }
+
+/// The colour below with the light of the layer. All numbers go from 0 to 1, and the colours are multiplied with their alpha.
+priv fn with_light(s: [f64; 3], sa: f64, d: [f64; 3], da: f64) -> [f64; 3] {
+    let plain: fn(f64, f64) -> f64 = { v, a => if a == 0.0 { 0.0 } else { v / a } }
+    let below = [plain(d[0], da), plain(d[1], da), plain(d[2], da)]
+    let more = light_of(plain(s[0], sa), plain(s[1], sa), plain(s[2], sa)) - light_of(below[0], below[1], below[2])
+    let own = [below[0] + more, below[1] + more, below[2] + more]
+    // It is pulled towards its grey until all three are from 0 to 1.
+    let light = light_of(own[0], own[1], own[2])
+    let (least, most) = (std.f64.min(own[0], std.f64.min(own[1], own[2])), std.f64.max(own[0], std.f64.max(own[1], own[2])))
+    if least < 0.0 { for i in 0..3u64 { own[i] = light + (own[i] - light) * light / (light - least) } }
+    if most > 1.0 { for i in 0..3u64 { own[i] = light + (own[i] - light) * (1.0 - light) / (most - light) } }
+    let out = [0.0f64, 0.0, 0.0]
+    for i in 0..3u64 { out[i] = (1.0 - da) * s[i] + (1.0 - sa) * d[i] + sa * da * own[i] }
+    out
+}
+
+/// Mixes a row of a finished layer with the row that begins at `start`. `weight` is its opacity in 1/256.
+priv fn mix(mut rows: [u8], start: u64, colors: Vec<u8>, weight: u32, coverage: Vec<u8>, span: Span, mixed: Mixed) {
+    for x in span.from..span.to {
+        let (k, at, part) = (x * 4, start + x * 4, coverage[x].to_u32())
+        if part == 0 || colors[k + 3] == 0 { continue }
+        let (da, before) = (rows[at + 3].to_u32(), [rows[at].to_u32(), rows[at + 1].to_u32(), rows[at + 2].to_u32()])
+        if mixed.mode == .Luminosity {
+            let share = mixed.opacity * part.to_f64() / 65025.0
+            let sa = colors[k + 3].to_f64() * share
+            let own = with_light([colors[k].to_f64() * share, colors[k + 1].to_f64() * share, colors[k + 2].to_f64() * share], sa, [before[0].to_f64() / 255.0, before[1].to_f64() / 255.0, before[2].to_f64() / 255.0], da.to_f64() / 255.0)
+            let alpha = to_byte((sa + da.to_f64() / 255.0 * (1.0 - sa)) * 255.0)
+            for c in 0..3u64 { rows[at + c] = std.num.min(to_byte(own[c] * 255.0), alpha) }
+            rows[at + 3] = alpha
+            continue
+        }
+        let sa = times_up(times_up(colors[k + 3].to_u32(), weight - 1), part)
+        let alpha = (sa + da - mul255(sa, da)).to_u8()
+        for c in 0..3u64 {
+            let s = times_up(times_up(colors[k + c].to_u32(), weight - 1), part)
+            rows[at + c] = std.num.min(mix_channel(mixed.mode, s, before[c], sa, da), alpha)
+        }
+        rows[at + 3] = alpha
+    }
+}

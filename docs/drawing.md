@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, five blend modes, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -195,6 +195,93 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 - **One other drawing is below 0.99:** an upright box between two pixels, with an opaque image over most of the backdrop. The two columns at its sides differ. The same is seen without `polygon()`: in no. 96 of the `inset()` drawings of seed 4725 (above), where an opaque box covers the backdrop, both columns at the sides are up to 58 steps off. We did not look for the rule.
 
 **Where these rules come from.** The two fill rules and the box that the lengths refer to: [CSS Shapes 1](https://www.w3.org/TR/css-shapes-1/#funcdef-basic-shape-polygon). Read from the 230 drawings: the box around the path as one more factor, and that an upright box is not drawn like a path. We had written down before that this last point was open.
+
+### Blend modes
+
+[The contract](contracts/display-list.md#blend-modes) has the rules for `mix-blend-mode`: which elements end the group, and the order with filter, clip path, mask and opacity. An element with a mode always gets a surface of its own, also around one drawing. In the numbers from 0 to 255, with `u(x) = (x + 255) >> 8`:
+
+1. Each byte of the surface, alpha too, is multiplied by `w = round(255 * opacity)`: `s = u(s * w)`. Then it is multiplied by what the clips cover, in the same way.
+2. The formula of the mode is counted on colours that are multiplied by their alpha. `multiply`, `overlay` and `difference` divide with `u`, and `screen` is `s + d - round(s * d / 255)`.
+3. `luminosity` is counted in floating point and rounded once.
+
+These parts are refused: a mode inside of a `blur()`, a `drop-shadow()`, a backdrop or a [picture](#elements-with-a-picture-of-their-own), and a backdrop inside of an element with a mode.
+
+**Flat colours.** `capture_blend_colors.mjs` records pairs of flat colours, with and without an alpha and an opacity. The roundings were chosen from a first set on Linux x86-64. In a second one (seed 4811) all 48,000 values of `screen`, `multiply`, `overlay` and `difference` are equal. Of the 18,000 of `luminosity`, 42 are one step off, and none is further off. Chromium on Linux arm64 rounds in another way.
+
+**Whole drawings.** `node pkg/draw/testdata/capture_filters.mjs blends` records 153 drawings on Linux x86-64. 116 are within 2 steps, and the lowest SSIM is 0.9996. Two are outside of the bounds below, by up to 48 steps: a text that the page cuts off, with `screen` and with `difference`. 400 random ones (`BLENDS=1`, seed 4820) came after that, once, and nothing was changed after them. The bounds were written down before the first drawing: an SSIM of at least 0.99, 2 steps for opaque flat boxes, 40 with a text, a round corner, a turn or a blur, and 5 for all others. Seven of the 400 are refused, because they have a blur in a turned element. We expected at most 15 of the others outside of the bounds. **It does not hold: 17 of 393 are outside,** by up to 62 steps. The SSIM is never below 0.999. We did not look for the cause.
+
+| Random drawings | Number | Within 2 steps | Outside | Largest step | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- |
+| `screen` | 91 | 58 | 5 | 49 | 0.9997 |
+| `multiply` | 93 | 53 | 4 | 53 | 0.9993 |
+| `luminosity` | 57 | 33 | 2 | 27 | 0.9996 |
+| `overlay` | 88 | 54 | 3 | 62 | 0.9992 |
+| `difference` | 64 | 33 | 3 | 54 | 0.9994 |
+| All with a text | 153 | 74 | 6 | 62 | 0.9992 |
+| All without a text | 240 | 157 | 11 | 31 | 0.9992 |
+
+- **The 11 without a text** all have a scaled image. At most 3 pixels in each differ by more than 10 steps. 113 other drawings without a text have a scaled or turned image too, and are inside of the bounds. Scaled images also differ in single rows and columns without a mode, see [Known differences](#known-differences).
+- **The 6 with a text** differ by more than 10 steps in 2 to 11 pixels each.
+
+**Where these rules come from.** The formulas and what a group is: [Compositing 1](https://www.w3.org/TR/compositing-1/). That renderers divide by 255 with a few usual short forms is general knowledge, source unknown. We tried these forms, and the recording chose. Read from recordings: which elements end the group, the surface around a single drawing, and that the clips count before the mode.
+
+### Elements with a picture of their own
+
+[The contract](contracts/display-list.md#pictures) has the rules for `PushPicture`: an element that Chromium draws once by itself, and then moves as a finished picture, mostly because an animation runs on it. At whole pixels, neither scaled nor turned and in no round clip, it changes no byte. No part of the painter sends the command yet.
+
+`node pkg/draw/testdata/capture_pictures.mjs` records 441 drawings on Linux x86-64: 17 contents under nine moves, scales and turns, each with a running animation of `opacity`, `transform` or `filter`. 227 are within 2 steps in every pixel, the largest difference is 62, and the lowest SSIM is 0.9936. The rules were made while we looked at these and at 800 random ones.
+
+Then we wrote down bounds, and what we expected to miss them, and recorded 800 new ones: an SSIM of at least 0.99, and at most 10 steps, or 40 with a text or a round corner. **They are missed:**
+
+| New random drawings | Drawings | Within 2 steps | SSIM below 0.99 | More steps | Largest | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- | --- |
+| Upright (seed 4801) | 394 | 241 | 2 | 5 | 180 | 0.953 |
+| Turned (seed 4802, `TURN=1`) | 258 | 73 | 0 | 21 | 221 | 0.991 |
+| Turned, with an animation of `filter` | 138 | 17 | 2 | 18 | 103 | 0.987 |
+| An image alone that is scaled unevenly, upright and turned | 10 | 0 | 6 | 10 | 102 | 0.927 |
+
+The table has the numbers after two repairs. In these sets we saw that a text under a box ends the rule for a box alone, and that a turned picture lost a row if its size was a whole number. 400 more drawings with just these cases (`AGAIN=1`, seed 4803) confirmed both.
+
+So these numbers are not fresh for the final rules. A last set of 400 was, and nothing was changed after it. **It misses the bounds too, with 36 drawings.** In the sets above it was 54 of 800:
+
+| The last set (seed 4804, `TURN=half`) | Drawings | Within 2 steps | SSIM below 0.99 | More steps | Largest | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- | --- |
+| Upright | 199 | 116 | 2 | 9 | 153 | 0.967 |
+| Turned | 131 | 37 | 0 | 13 | 137 | 0.992 |
+| Turned, with an animation of `filter` | 65 | 8 | 0 | 9 | 55 | 0.996 |
+| An image alone that is scaled unevenly or cut | 5 | 0 | 4 | 5 | 157 | 0.915 |
+
+What is behind the misses of all sets:
+
+- **The last two rows** of both tables are classes that whoever writes the list has to warn about.
+- **An opaque image that covers the whole element, over a coloured box.** Chromium fills the last row and column then, and we do not, because our rule only looks at boxes and gradients. This is the upright one with 0.967. Whoever writes the list has to warn about these too. The next table says why the rule does not count images.
+- **Upright, and the page cuts off less than 1 px.** Our other edges are hard then, where Chromium's are soft. This is the upright one with 0.989.
+- **The two upright ones below 0.99 in seed 4801** are ties: a text whose baseline, and an edge that, lies exactly between two pixels.
+- **Turned, more steps:** mostly single pixels at the corners and edges.
+- **Turned opaque boxes with a text that the page cuts off.** Chromium gives a turned picture hard edges if a part of it is not needed. With a text in it, our rule for this is wrong in 8 of 133 drawings that were made for it, and in one of the random ones, down to an SSIM of 0.987. Without a text it was right in all. We did not find the rule.
+- **Upright, scaled by 1, with an opaque background and a text:** the last row and column are up to 50 steps off, with an SSIM of 0.9936. In the new sets it did not come up.
+- **An image that is alone, evenly scaled and smaller than its element:** its own edges are up to 44 steps off, with an SSIM of at least 0.998.
+- **Letters that reach out of the element, scaled:** a few pixels at their edges are up to 62 steps off, with an SSIM of at least 0.9983.
+
+**A rule for opaque images was tried, and missed.** We wrote it down first: an image whose file has no alpha channel counts as an opaque box. Then 400 new drawings (`OPAQUE=1 TURN=half`, seed 4805) were recorded on Linux x86-64 and compared once, with the bounds from above. 109 were outside, so the rule is not in `pkg/draw`:
+
+| Kind | The rule fills | Drawings | Outside of the bounds |
+| --- | --- | --- | --- |
+| An image without an alpha channel covers the element | yes | 80 | 29 |
+| A part of one does, by `object-fit: cover` | yes | 40 | 30 |
+| One and a box cover it together | yes | 40 | 22 |
+| One covers it, and something small lies on top | yes | 40 | 7 |
+| One covers it, and no colour has half of the size | no | 40 | 8 |
+| The file has an alpha channel, and all of it is 255 | no | 40 | 7 |
+| The image has clear pixels | no | 40 | 2 |
+| The image has round corners | no | 40 | 2 |
+| The image is 1 px too short | no | 40 | 2 |
+
+Of the 80 in the first row, all 21 over an opaque box with round corners are inside of the bounds. 11 of 36 over a smaller opaque box are outside, and 18 of 23 over a translucent one. We saw that only after the comparison, so it is a guess and no rule. The set has no control without the rule, so it does not say how much of a miss comes from the rule and how much from drawing an image in a picture.
+
+**Which kind it is** was recorded on Linux x86-64 for 33 combinations of animations, `will-change` and own transforms, each with 30 boxes in one colour that a scale moves between two pixels. Each drawing was compared with the same box that has only one animated property. In each combination all drawings in which two kinds differ show the same one, and [the contract](contracts/display-list.md#pictures) has the rule. An animated `transform` together with `backface-visibility: hidden`, a 3D function or `position: fixed` was not recorded.
+
+**Where these rules come from.** All of them were read from recordings, each against other forms: which elements get such a picture, what counts for its box, the whole number of its pixels, the colour in its last pixels, a box alone, an image alone, and the 2 px of a turned one that is cut. That Chromium counts with 32 bits here was tried because 25 px at 1.2 have 31 pixels, and it then held for 142 of 142 sizes.
 
 ### Clips
 
