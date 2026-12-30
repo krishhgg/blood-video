@@ -36,19 +36,41 @@ The times of the pictures are those that the file says, in the order of showing.
 | 2 | `OffthreadVideo` | Round `time` to the nearest tick of the video track's time base. Then the last one that starts at or before it. |
 
 - **The 1 ms is fixed.** Recorded with clips of 10 and 30 fps in films of 30 and 60 fps: a picture that is 1.0 ms late is shown. One that is 1.1 ms late is not, and neither is one that is 1.2 ms late.
-- **The nearest tick.** Recorded: with a time base of 1/1000 s the limit is between 0.45 and 0.55 ms, in MP4 and in WebM. With 1/90000 s, a picture that is 0.044 ms late is not shown.
+- **The nearest tick.** Recorded: with a time base of 1/1000 s the limit is between 0.45 and 0.55 ms, in MP4 and in WebM. A time exactly between two ticks goes up, always and not to the even one: recorded at 62.5, 187.5, 312.5, 437.5 and 562.5 ms. With 1/90000 s, a picture that is 0.044 ms late is not shown.
 - **Before the first picture**, the first one is shown. Its start is not taken off the times. Recorded with a clip that starts at 0.5 s.
 - **After the end**, the last one stays, also if `trimBefore` is already after the end. Recorded.
 
 The two rules differ in ordinary films. With a clip of 30000/1001 fps in a film of 30 fps, `Video` shows picture N up to frame 30 by these rules, and `OffthreadVideo` shows N - 1 from frame 1. Recorded at frames 1, 2, 499, 501, 1000 and 1001.
 
-**Rounding.** `time` is an `f64`, so 11 frames may come out as 11.000000000000002. In rule 1, count a picture up to 1 ns beyond the limit too. In rule 2, only a time exactly between two ticks could be affected, and that case is open.
+**Rounding.** `time` is an `f64`, so 11 frames may come out as 11.000000000000002. In rule 1, count a picture up to 1 ns beyond the limit too. In rule 2, a time up to 1 ns below the middle of two ticks counts as the middle, so it goes up.
 
 ## A clip that loops over its whole length
 
 Only `Video` has this. The round is as long as the file: the longer one of picture and sound, exact and not in whole frames. Recorded: a clip of 31.25 frames starts again at 31.25, and a clip with 31.25 frames of picture and 45 frames of sound starts again at 45. Its last picture stays until then.
 
-The writing API does not know this length. It sends the time without the loop, and the layout does the rest: `time` modulo the length. A remainder less than 1 ns below the length counts as 0.
+**With `trimBefore`**, each round starts at the trimmed place and is shorter by it. Recorded: a clip of 31.25 frames with `trimBefore={5}` starts again after 26.25 frames, and again after 52.5, each time with the picture at frame 5.
+
+The writing API does not know the length of the file. It sends the time without the loop and the start of a round, and the layout does the rest:
+
+```text
+time in the file = round_from + (time - round_from) modulo (length - round_from)
+```
+
+- **The 1 ms of rule 1 does not reach over the end of a round.** Recorded with rounds of 1.0002, 1.0005, 1.0009 and 1.0015 s in a film of 30 fps: frame 30 still shows the last picture. Inside the next round the 1 ms counts as usual.
+- A remainder less than 1 ns below the length of the round counts as 0.
+- If `round_from` is at or after the end of the file, there is no round. What is shown then was not recorded, so it is an error.
+
+## Size
+
+Recorded with a clip of 320 x 180 in a film of 640 x 640, the same for both components:
+
+| Style | Left, top | Size of the picture |
+|---|---|---|
+| none | 0, 0 | 640 x 360, as wide as the film |
+| `width: 200` | 0, 0 | 200 x 112.5 |
+| `width: 200, height: 200` | 0, 44 | the whole picture, 200 x 112.5, in the middle |
+
+So without anything else the picture is fitted like `object-fit: contain`. The CSS property `object-fit` works for `OffthreadVideo`: `cover` and `fill` were recorded. `Video` ignores it, also recorded, and has the prop `objectFit` for it.
 
 ## SceneOps
 
@@ -56,12 +78,13 @@ The element is an `img` for `OffthreadVideo` and a `canvas` for `Video`, as docu
 
 | Number | Name | Fields | Meaning |
 |---|---|---|---|
-| 64 | SetVideo | `time: f64`, `rule: u8`, `looped: bool`, `fit: u8` | The element shows a picture of the video in `src`. Each SetVideo replaces the one before. |
+| 64 | SetVideo | `time: f64`, `rule: u8`, `looped: bool`, `round_from: f64`, `fit: u8` | The element shows a picture of the video in `src`. Each SetVideo replaces the one before. |
 
 - `time` is in seconds, 0 or more.
 - `rule` is 1 or 2, from the table above.
 - `looped` is only for a loop over the whole length. It is never set with rule 2.
-- `fit` is 0 if CSS decides, which is always so for `OffthreadVideo`. For `Video` it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`, 4 `none`, 5 `scale-down`. The CSS property has no effect there. Documented.
+- `round_from` is `trimBefore / fps` if `looped` is set, and 0 otherwise.
+- `fit` is 0 if CSS decides, which is always so for `OffthreadVideo`. For `Video` it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`, 4 `none`, 5 `scale-down`. The CSS property has no effect there. The names are documented; their pictures are not recorded yet.
 
 A new node gets SetVideo in the message that creates it. It is sent again only if a value changed.
 
@@ -100,10 +123,9 @@ Nothing here is drawn approximately. Each of these stops the render with the ele
 
 These must be recorded before code depends on them:
 
-- **Rule 2, exactly between two ticks.** It happens in real files: 1/59.94 s is 1501.5 ticks of 1/90000 s.
-- **The end of a round:** does the 1 ms of rule 1 reach the first picture of the next round? And how long is a round with `trimBefore` but without `durationInFrames`?
-- **The size** of both elements if CSS gives no width, no height or neither, and `fit` with a clip of another shape.
-- **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. Whether a `canvas` gets the same pixels is not known.
+- **The size** with only a height, and the prop `objectFit` with a clip of another shape.
+- **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. So a `canvas` needs rules of its own.
+- **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Rotation** and pixels that are not square.
 - **Edit lists** that cut off the start of a clip. The recorded one only moves it.
 - **Colours:** BT.601 and BT.709, full and limited range, how the smaller colour planes are enlarged, and HDR with `toneMapped`. The two components may differ.
