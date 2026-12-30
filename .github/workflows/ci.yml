@@ -56,14 +56,15 @@ jobs:
         if: runner.os == 'Linux'
         run: blood test pkg/draw --release
       # ffmpeg only makes the input and checks the output. Our code does not use it.
-      - name: Install ffmpeg for the MP4 check
+      - name: Install ffmpeg for the MP4 and WebM checks
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: Check MP4 files with ffmpeg
+      - name: Check MP4 and WebM files with ffmpeg
         if: runner.os == 'Linux'
         run: |
           blood build bvideo.remux.main --release -o "$RUNNER_TEMP/remux"
           python3 pkg/remux/check.py "$RUNNER_TEMP/remux"
+          python3 pkg/remux/check_webm.py "$RUNNER_TEMP/remux"
       - name: Check that the JavaScript engine's C code gives the same results on every platform
         run: bash pkg/js/check-determinism.sh
       - name: Check the JavaScript engine for undefined behaviour and leaks

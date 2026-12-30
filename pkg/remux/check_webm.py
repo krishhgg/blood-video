@@ -60,13 +60,15 @@ def nearest_ms(ticks, scale):
 def check(remux, folder, rate, timescale, order, channels):
     source, output = folder / "source.mp4", folder / "output.webm"
     packed, listing = folder / "source.bin", folder / "list.txt"
-    # Some hidden pictures, and a key picture at least every 50 pictures.
-    run("ffmpeg", "-v", "error", "-y",
-        "-f", "lavfi", "-i", f"testsrc2=size=640x360:rate={rate}:duration={SECONDS},format=yuv420p,"
-        "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
-        "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000:duration={SECONDS}",
-        "-c:v", "libvpx-vp9", "-deadline", "good", "-cpu-used", "5", "-g", "50", "-crf", "30", "-b:v", "0",
-        "-auto-alt-ref", "1", "-lag-in-frames", "25",
+    pictures_in = ["-f", "lavfi", "-i", f"testsrc2=size=640x360:rate={rate}:duration={SECONDS},format=yuv420p,"
+                   "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"]
+    # libvpx makes hidden pictures only in the second of two passes. A key picture comes at least
+    # every 50 pictures.
+    vp9 = ["-c:v", "libvpx-vp9", "-deadline", "good", "-cpu-used", "5", "-g", "50", "-crf", "30", "-b:v", "0",
+           "-auto-alt-ref", "1", "-lag-in-frames", "25", "-passlogfile", folder / "pass"]
+    run("ffmpeg", "-v", "error", "-y", *pictures_in, *vp9, "-pass", "1", "-f", "null", "-")
+    run("ffmpeg", "-v", "error", "-y", *pictures_in,
+        "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000:duration={SECONDS}", *vp9, "-pass", "2",
         "-c:a", "libopus", "-ac", channels, "-video_track_timescale", timescale, source)
     data = source.read_bytes()
     # In these two boxes ffmpeg says the same as the configurations of WebM, in another form.
@@ -82,6 +84,9 @@ def check(remux, folder, rate, timescale, order, channels):
     step = pictures[0]["duration"]
     assert [p["pts"] for p in pictures] == [i * step for i in range(len(pictures))]
     assert [p["pts"] for p in sounds] == [i * 960 - skip for i in range(len(sounds))]
+    # The last byte of a packet with several frames has the bits 110 at its top.
+    ends = [data[int(p["pos"]) + int(p["size"]) - 1] for p in pictures]
+    assert any(end >> 5 == 6 for end in ends), "the test video has no hidden pictures"
     length = SECONDS * 48000
     rest = length - sounds[-1]["pts"]
     assert 0 < rest < 960, f"the last sound packet has {rest} samples to play, so it does not test a cut"

@@ -177,10 +177,11 @@ priv fn Muxer.clusters(m: Muxer) -> Vec<Cluster> {
         let size = e.size()
         let is_new = m.is_video(e.track) && e.sample.key
         if is_new {
-            // Only the last blocks, because the times in the file must not go back.
+            // Only the last blocks, because the times in the file must not go back. The picture before
+            // ends when this one starts, so it is never taken.
             while !open.entries.is_empty() {
                 let last = open.entries[open.entries.len() - 1]
-                if m.is_video(last.track) || last.end <= e.sample.time { break }
+                if last.end <= e.sample.time { break }
                 let _ = open.entries.pop() ?? last
                 open.size -= last.size()
                 taken.push(last)
