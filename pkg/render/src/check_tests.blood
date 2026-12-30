@@ -27,8 +27,8 @@ priv fn short(found: Vec<Found>) -> Vec<str> { ["${f.diagnostic.code} ${f.diagno
 fn looked(p: Project, video: Composition, first: u32, last: u32, workers: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let stop = Stop.new()
     defer stop.close()
-    let video = video.clone()
-    p.check(mut video, "{}", first, last, workers, stop)?
+    let found = video.clone()
+    p.check(mut found, "{}", first, last, workers, stop)?
 }
 
 /// What one worker with little memory and time finds in 30 frames.
