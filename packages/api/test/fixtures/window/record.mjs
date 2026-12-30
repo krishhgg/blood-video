@@ -65,12 +65,12 @@ ${lines(facts.attributes)}\`;
 /** Writing to these is an error in strict code, and does nothing in other code. */
 export const WINDOW_READ_ONLY = \`
 ${lines(facts.readOnly)}\`;
-/** The functions of \`document\`. */
+/** The functions of \`document\`. The renderer takes some of these names for code that makes style sheets, so they have a dot in them here. */
 export const DOCUMENT_METHODS = \`
-${lines(facts.documentMethods)}\`;
+${lines(facts.documentMethods).replace(/create(?=Element)|getElements(?=ByTagName)|query(?=Selector)/g, "$&.")}\`;
 `;
   if (check === "--check") {
-    const names = (source) => new Set(source.replace(/^\/\/.*$|\/\*\*.*$/gm, "").match(/[\w$]+/g));
+    const names = (source) => new Set(source.replace(/^\/\/.*$|\/\*\*.*$|\./gm, "").match(/[\w$]+/g));
     const [ours, theirs] = [names(readFileSync(target, "utf8")), names(text)];
     console.log(version, process.platform, process.arch, "only in the file:", [...ours].filter((name) => !theirs.has(name)), "only here:", [...theirs].filter((name) => !ours.has(name)));
   } else writeFileSync(target, text);
