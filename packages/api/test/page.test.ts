@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, shuffled } from "./engine-host.ts";
+import { countsByItself } from "../src/tree.ts";
 
 const script = await bundled(join(import.meta.dirname, "fixtures/page/src/index.jsx"));
 async function viewer(realm = bareRealm(), code = script) {
@@ -109,6 +110,13 @@ test("a listener that is gone after its first call is checked too", async () => 
   assert.deepEqual(await (await viewer(bareRealm(), `globalThis.withoutTop = true; ${script}`))("Once", 3), right("1"));
 });
 
+test("a listener that turns a variable of a module on and off gives the same frames in every order, and is not found", async () => {
+  for (const order of [[0, 1, 0], [5, 0], [1, 1, 1]]) {
+    const show = await viewer();
+    for (const at of order) assert.deepEqual(await show("Toggles", at), right("closed"), order.join());
+  }
+});
+
 test("a picture that changes by itself is not blamed on the listener", async () => {
   const host = await load(bareRealm(), script);
   for (const frame of [0, 1, 0]) {
@@ -117,6 +125,23 @@ test("a picture that changes by itself is not blamed on the listener", async () 
     assert.deepEqual(found.filter(([, feature]) => String(feature).startsWith("a listener")), [["warning", 'a listener for "resize"', true]], `frame ${frame}`);
   }
   assert.deepEqual((await (await viewer())("CountsIds")).said, []);
+});
+
+test("only numbers that rise by the same step each time count by themselves", () => {
+  const same = (...texts: unknown[]) => countsByItself(["p", texts[0]], ["p", texts[1]], ["p", texts[2]], ["p", texts[3]]);
+  assert.deepEqual([same("a1 b10", "a2 b20", "a3 b30", "a4 b40"), same("a9", "a10", "a11", "a12")], [true, true]);
+  // Uneven at each of the three steps, another text, another kind of value, and too large to tell.
+  for (const texts of [["1", "3", "4", "5"], ["1", "2", "4", "5"], ["1", "2", "3", "5"], ["a1", "b2", "a3", "a4"], [1, 2, 3, 4], ["90071992547409920", "90071992547409930", "90071992547409940", "90071992547409950"]]) assert.equal(same(...texts), false, texts.join());
+  assert.equal(countsByItself(["1"], ["2"], ["3", "x"], ["4"]), false);
+});
+
+test("what changes by itself does not hide what a listener does, in every order of the frames", async () => {
+  for (const scene of ["CountsBesideIds", "CountsWithIds", "CountsOnceWithIds", "TogglesOnceWithIds", "ChangesByItself", "ShownWithIds"]) {
+    for (const order of [[0, 1, 0], [5, 0]]) {
+      const show = await viewer(bareRealm(), `globalThis.withoutTop = true; ${script}`);
+      for (const at of order) assert.deepEqual((await show(scene, at)).said, ['BV3008 a listener for "resize"'], `${scene} ${order.join()}`);
+    }
+  }
 });
 
 test("everything else about the page is an error that names it", () =>

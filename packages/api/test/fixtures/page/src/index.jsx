@@ -14,7 +14,7 @@ let fromTop = null;
 // It hides that a component's own listener is gone, so a test can leave it out.
 if (!globalThis.withoutTop) window.addEventListener("resize", () => fromTop?.());
 /** Written by listeners, and never by a state. */
-const module = { count: 0, once: 0, left: 0, ids: 0, width: 0, list: [] };
+const module = { count: 0, once: 0, left: 0, ids: 0, beside: 0, open: false, width: 0, list: [] };
 
 /** As shadcn/ui has it. */
 function useIsMobile() {
@@ -177,6 +177,42 @@ const cases = {
     const [id] = useState(() => ++module.ids);
     onResize(() => {});
     return <p title={`clip-${id}`}>ids</p>;
+  },
+  // The same, and beside it, or in the same text, what a listener has counted.
+  CountsBesideIds: () => {
+    const [id] = useState(() => ++module.ids);
+    onResize(() => void module.beside++);
+    return <p title={`build ${id}`}>{module.beside}</p>;
+  },
+  CountsWithIds: () => {
+    const [id] = useState(() => ++module.ids);
+    onResize(() => void module.beside++);
+    return <p>{`${id + module.beside}`}</p>;
+  },
+  CountsOnceWithIds: () => {
+    const [id] = useState(() => ++module.ids);
+    useEffect(() => window.addEventListener("resize", () => void module.beside++, { once: true }), []);
+    return <p>{`${id + module.beside}`}</p>;
+  },
+  Toggles: () => (onResize(() => void (module.open = !module.open)), <p>{module.open ? "open" : "closed"}</p>),
+  // Two calls in one render change nothing.
+  TogglesOnceWithIds: () => {
+    const [id] = useState(() => ++module.ids);
+    useEffect(() => window.addEventListener("resize", () => void (module.beside = 1 - module.beside), { once: true }), []);
+    return <p>{`${id + module.beside}`}</p>;
+  },
+  // Not a number that rises, so nobody can tell.
+  ChangesByItself: () => {
+    const [id] = useState(() => "abcdefghijklmnopqrstuvwxyz"[module.ids++ % 26]);
+    onResize(() => {});
+    return <p>{id}</p>;
+  },
+  // Without the listener there is no such element.
+  ShownWithIds: () => {
+    const [id] = useState(() => ++module.ids);
+    const [width, setWidth] = useState(0);
+    onResize(() => setWidth(window.innerWidth));
+    return <p>{width > 0 && <b title={`${id}`}>shown</b>}</p>;
   },
   // The same value each time, but the first frame does not have it yet.
   KeepsModule: () => (onResize(() => void (module.width = window.innerWidth)), <p>{module.width}</p>),

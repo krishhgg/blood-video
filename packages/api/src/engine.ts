@@ -7,7 +7,7 @@ import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, 
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
-import { couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
+import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
@@ -61,8 +61,8 @@ let remembered: unknown[] | null = null;
 let heardAgain: string[] = [];
 /** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
 let heard = new Set<string>();
-/** A finished frame that had listeners, while it is rendered again. `alone` is null, or has the pictures of renders in which no listener is called. */
-let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; name: string; alone: unknown[][] | null } | null = null;
+/** A finished frame that had listeners, while it is rendered again. `more` has the pictures since then. From its first one on, no listener is called. */
+let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; name: string; more: unknown[][] } | null = null;
 
 /**
  * Calls the listeners for `resize`, as Remotion does once in every frame. Then it calls all of them again, which must not change anything:
@@ -70,16 +70,20 @@ let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; na
  * picture. Returns false when there is nothing left to do.
  */
 function sendPageEvents(mount: Mount): boolean {
-  if (done !== null && done.alone !== null) return false;
+  if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
     for (const name of callPageListeners(true)) heard.add(name);
     return true;
   }
-  if (done !== null) return false; // They have been compared before.
   if (calls < 2) {
     calls = 2;
     if (!hasPageListeners(false)) return false;
+    if (done !== null) {
+      // As often as in the first render, but the tree has been compared before. So one that turns a variable on and off leaves it as it was.
+      callPageListeners(false);
+      return true;
+    }
     remembered = mount.snapshot();
     heardAgain = callPageListeners(false);
     for (const name of heardAgain) heard.add(name);
@@ -99,11 +103,11 @@ function sendPageEvents(mount: Mount): boolean {
 const listenerFor = (events: Iterable<string>) => `a listener for ${[...events].map((event) => `"${event}"`).join(" or ")}`;
 /**
  * A listener can also change something at the top of a module, which no tree shows and which stays for all frames. So the same frame is
- * rendered once more from a fresh tree, and has to give the same picture. If it does not, two more renders without any call show whether the
- * picture changes by itself, for example because a package counts up for every id that it makes.
+ * rendered once more from a fresh tree, and has to give the same picture. If it does not, two more renders without any call show which places
+ * change by themselves, for example because a package counts up for every id that it makes.
  */
 function renderAgain(result: Extract<Result, { status: "frame" }>, stage: HostElement): Result {
-  done = { result, picture: pictureOf(stage.children), name: listenerFor(heard), alone: null };
+  done = { result, picture: pictureOf(stage.children), name: listenerFor(heard), more: [] };
   return renderFresh();
 }
 function renderFresh(): Result {
@@ -113,18 +117,20 @@ function renderFresh(): Result {
 }
 /** `picture` is null if there was none this time. */
 function compareAgain(picture: unknown[] | null): Result {
-  const { result, picture: before, name, alone } = done!;
-  const isSame = alone === null && isSameSnapshot(before, picture);
-  if (!isSame && picture !== null && (alone === null || alone.length === 0)) {
-    done!.alone = alone === null ? [] : [picture];
+  const { result, picture: before, name, more } = done!;
+  const isSame = more.length === 0 && isSameSnapshot(before, picture);
+  if (picture !== null && !isSame && more.length < 2) {
+    more.push(picture);
     return renderFresh();
   }
   done = null;
   finished = true;
-  if (!isSame && picture !== null && !isSameSnapshot(alone![0]!, picture)) {
-    result.diagnostics.push(problem("notRepeatable", name, "it could not be checked, because this frame gives another text or attribute each time it is made, also without the listener. Something counts on at the top of a module, such as a function that makes ids", "Compare the picture. Use useId() from react for ids.", null, "warning"));
-  } else if (!isSame) {
-    keepForAllFrames(problem("notRepeatable", name, "after it was called, the same frame gave another picture, so the picture depends on the frames before. In Remotion that differs with the number of tabs and the order of the frames", "Do not let it write to a variable at the top of a module. Keep the value in the component with useState(), or use width and height from useVideoConfig()."));
+  if (!isSame) {
+    if (picture !== null && countsByItself(before, more[0]!, more[1]!, picture)) {
+      result.diagnostics.push(problem("notRepeatable", name, "this frame has other numbers in a text or attribute each time it is made, also without the listener, so the picture depends on the frames before. Something counts on at the top of a module, such as a function that makes ids", "Compare the picture. Use useId() from react for ids.", null, "warning"));
+    } else {
+      keepForAllFrames(problem("notRepeatable", name, "after it was called, the same frame gave another picture, so the picture depends on the frames before. In Remotion that differs with the number of tabs and the order of the frames", "Do not let it write to a variable at the top of a module. Keep the value in the component with useState(), or use width and height from useVideoConfig(), also to decide which elements are there. If something else counts on there, such as a package that makes ids, remove the listener."));
+    }
   }
   unmount();
   return { ...result, diagnostics: [...problemsWhileLoading(), ...result.diagnostics] };
