@@ -572,15 +572,17 @@ const isBefore = (a: SourcePosition, b: SourcePosition) => (byText(a.file, b.fil
 
 /** One warning for each installed package that reads `import.meta.env`, at the first place. */
 function envWarnings(places: Iterable<EnvPlace & { source: SourcePosition }>): Diagnostic[] {
-  const all = [...places].sort((a, b) => byText(a.name, b.name) || byText(a.folder, b.folder));
-  const firsts = all.filter(({ folder }, index) => folder !== all[index - 1]?.folder);
-  return firsts.map(({ name, folder }, index) => {
-    const readers = all.filter((place) => place.folder === folder);
-    const { file, source: first } = readers.reduce((a, b) => (isBefore(b.source, a.source) ? b : a));
-    const hasTwin = [firsts[index - 1], firsts[index + 1]].some((other) => other?.name === name);
+  const packages = new Map<string, { first: EnvPlace & { source: SourcePosition }; count: number }>();
+  for (const place of places) {
+    const { first, count } = packages.get(place.folder) ?? { first: place, count: 0 };
+    packages.set(place.folder, { first: isBefore(place.source, first.source) ? place : first, count: count + 1 });
+  }
+  const all = [...packages.values()].sort(({ first: a }, { first: b }) => byText(a.name, b.name) || byText(a.folder, b.folder));
+  return all.map(({ first: { name, folder, file, source: first }, count }, index) => {
+    const hasTwin = [all[index - 1], all[index + 1]].some((other) => other?.first.name === name);
     const shown = first.file.slice(0, folder.length - file.length);
     return {
-      ...problem("importMeta", "import.meta.env", `the package "${name}"${hasTwin ? ` in ${shown}` : ""} reads this${readers.length > 1 ? ` in ${readers.length} places` : ""}, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", first),
+      ...problem("importMeta", "import.meta.env", `the package "${name}"${hasTwin ? ` in ${shown}` : ""} reads this${count > 1 ? ` in ${count} places` : ""}, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", first),
       severity: "warning",
     };
   });
@@ -916,7 +918,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       const [place, found] = [readsEnv(context, linesOf, message), fromEsbuild(withoutMark(root, message), "error", true)];
       if (place === null || found.source === null) return found;
       // The project and our own package can both load this file. It counts once, with our own name for it.
-      const key = `${place.file}:${message.location?.line}:${message.location?.column}`;
+      const key = `${place.file}:${found.source.line}:${found.source.column}`;
       if (!envPlaces.has(key) || isOwn(found.source.file)) envPlaces.set(key, { ...place, source: found.source });
       return [];
     }

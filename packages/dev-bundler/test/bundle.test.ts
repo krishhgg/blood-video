@@ -1237,6 +1237,8 @@ test("what the API package brings along may read import.meta.env too", async (t)
   assert.deepEqual(await linked(inOuter, `${reads}console.log(import.meta.env);\n`), [["warning", "BV1010", `${reader} in 2 places`, `${own}/index.js`, 1, 21]]);
   // Also if the name goes on in the next line.
   assert.deepEqual(await linked(inOuter, "export const mode = import.meta\n  .env?.MODE;\n"), [["warning", "BV1010", reader, `${own}/index.js`, 1, 21]]);
+  // Nobody counts a byte order mark, and our own files are read without it.
+  assert.deepEqual(await linked(inOuter, "\uFEFFexport const mode = import.meta.env;\n"), [["warning", "BV1010", reader, `${own}/index.js`, 1, 21]]);
   write(api, { [inOuter]: reads });
   // The project may have the same package. No path of this machine is shown.
   const twins = await found({ ...same("inner"), "src/index.ts": 'import { mode } from "inner";\nconsole.log(mode);\n' });
