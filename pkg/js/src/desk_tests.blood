@@ -313,6 +313,33 @@ test "a script asks whether a rule is taken, also while it loads" {
     }
 }
 
+priv const ASKS_EARLY: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const font = (id, more) => ({ id, family: "F" + id, url: id + ".ttf", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF", ...more });
+    const got = [];
+    for (const fonts of [[font(1, { waited: false }), font(2, { waited: true }), font(3), font(4, { waited: false })], [font(1, { waited: true })], [], [font(1, { waited: 0 })], [font(1, { other: true })]])
+        try { got.push(bloodVideo.sizes(null, 1, JSON.stringify(fonts))[0]); } catch (error) { got.push(error.message); }
+    return { made: true, ops: Uint8Array.from(JSON.stringify(got), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a question says which fonts the project has not waited for" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_EARLY) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${std.text.join(["${f.id} ${f.url}" for f in q.fonts], ", ")} early ${std.text.join(["$id" for id in q.early], ", ")}")
+            desk.answer([asked.len().to_f64()])
+        }
+        assert asked == ["1 1.ttf, 2 2.ttf, 3 3.ttf, 4 4.ttf early 1, 4", "1 1.ttf early ", " early "]
+        let bad = "\"the bundle did not say which fonts there are\""
+        assert std.sys.Thread.join(move script) == "[1,2,3,$bad,$bad]"
+    }
+}
+
 test "1, 4 and 8 workers get the same answers" {
     provide { Engine, std.sys.Threads.Live } {
         let alone = with_workers(1, 64)?

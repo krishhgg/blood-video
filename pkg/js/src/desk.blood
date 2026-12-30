@@ -60,7 +60,15 @@ pub struct Question {
     pub count: u32
     /// All fonts that text may use at this moment, as in [[Evaluation]]. They take the place of those of the last question.
     pub fonts: Vec<FontRequest>
+    /// The ids of those that the project has not waited for before it asked: in a browser the text could still have another font.
+    /// Empty if the bundle does not say it.
+    pub early: Vec<u64> = []
 }
+
+/// A font in the list of a question.
+@derive(std.Json)
+@std.Json(deny_unknown_fields: true, rename_all: "camelCase")
+priv struct AskedFont { id: u64, family: str, url: str, weight: str, style: str, stretch: str, unicode_range: str, waited: Option<bool> }
 
 pub enum Next {
     /// Answer it with [[Desk.answer]], [[Desk.answer_text]], [[Desk.answer_bytes]] or [[Desk.refuse]]. If you do nothing, the next [[Desk.next]] refuses it.
@@ -100,11 +108,17 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
         }
         let text = Vec.filled<u8>(Engine.desk_fonts_len(desk.id), 0)
         let _ = Engine.desk_fonts_read(desk.id, mut text)
-        let fonts = try { std.json.decode<Vec<FontRequest>>(decode_text(text))? } catch {
+        let asked = try { std.json.decode<Vec<AskedFont>>(decode_text(text))? } catch {
             std.json.Bad { .. } => {
                 desk.refuse("the bundle did not say which fonts there are")
                 continue
             },
+        }
+        let (fonts, early): (Vec<FontRequest>, Vec<u64>) = ([], [])
+        for f in move asked {
+            let AskedFont { id, family, url, weight, style, stretch, unicode_range, waited } = move f
+            if waited == .Some(false) { early.push(id) }
+            fonts.push(FontRequest { id, family, url, weight, style, stretch, unicode_range })
         }
         let ops: Option<Vec<u8>> = .None
         if Engine.desk_has_ops(desk.id) {
@@ -125,7 +139,7 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
         }
         let name = Vec.filled<u8>(Engine.desk_name_len(desk.id), 0)
         let _ = Engine.desk_name_read(desk.id, mut name)
-        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), name: decode_text(name), start: Engine.desk_start(desk.id), count: Engine.desk_count(desk.id), fonts })
+        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), name: decode_text(name), start: Engine.desk_start(desk.id), count: Engine.desk_count(desk.id), fonts, early })
     }
     .Left
 }
