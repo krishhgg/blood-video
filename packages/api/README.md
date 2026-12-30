@@ -195,9 +195,15 @@ const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["
 
 ### Captions
 
-`createTikTokStyleCaptions()` from `@remotion/captions` puts captions together to pages. It follows its [documentation](https://www.remotion.dev/docs/captions/create-tiktok-style-captions), and returns what version 4.0.552 returned for the recorded captions. The other functions of the package are missing.
+`createTikTokStyleCaptions()` from `@remotion/captions` puts captions together to pages. It follows its [documentation](https://www.remotion.dev/docs/captions/create-tiktok-style-captions), and returns what version 4.0.552 returned for the recorded captions.
 
 **In Chinese and Japanese text without spaces, a page that has to end is an error (BV3003).** Remotion finds the words there with `Intl.Segmenter`, which we do not have. The error says between which two captions that is. Set `pageBreakAfter: true` on the last caption of each phrase. There is no error if no page gets too long, if a caption begins with a space, or if the captions around the place are in another script. Before 4.0.552, Remotion never ended a page there.
+
+`parseSrt()`, `parseVtt()`, `serializeSrt()` and `serializeVtt()` read and write subtitle files. They follow their documentation pages and version 4.0.552 too, also in what they accept: without `strict`, `parseSrt()` leaves out what it does not recognise and says nothing.
+
+**A time that is not a number is an error (BV3003).** For `x0:00:01,000`, Remotion returns a caption at the time `NaN`, which is never shown. The error names the line of the file. Writing a time below 0, `NaN` or an infinite one is the same error, because Remotion then writes a time that players cannot read.
+
+`concatCaptionTracks()` is missing. It is new in version 4.0.553, and joins what several renders returned, which our renders do not return.
 
 ### Fonts in components
 
