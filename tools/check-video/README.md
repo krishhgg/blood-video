@@ -22,7 +22,7 @@ Right pictures of the title card at CRF 23 go down to 0.972: 2 of 146 fail. libx
 
 Pictures without edges or text are named as "detail not checked". If no picture has any, the output says that a shift would not be found.
 
-**Order.** No picture may be closer to the frame before or after than to its own, where the two differ in brightness. That finds doubled and swapped frames. An encoder with few bits can fail this with a right video, because it may repeat a picture when hardly anything moves. Of the title card, 10 pictures failed at CRF 18 and 22 at CRF 23. At 20 Mbit/s none of the 239 pictures that could be compared did.
+**Order.** No picture may be closer to the frame before or after than to its own, where the two differ in brightness. That finds doubled and swapped frames. An encoder with few bits can fail this with a right video, because it may repeat a picture when hardly anything moves. Of the title card, 10 pictures failed at CRF 18 and 22 at CRF 23. At 20 Mbit/s none of the 239 pictures that could be compared did. In the middle of a standstill, where the frames before and after look the same, this rule finds nothing: a wrong picture there can go unseen by it, and only the SSIM, detail and colour lines can find it.
 
 Exit codes: 0 passed, 1 failed, 2 could not compare.
 

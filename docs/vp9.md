@@ -114,6 +114,8 @@ A hard edge between two colours shows it. This is how far the edge lies from its
 
   Nine of the ten files have the same bytes on both processors. In the film with the logo, Chromium itself drew 27 of the 90 pictures differently, so the encoder got another film there, and its largest error on x86-64 is 4. Only the colour samples, Cb and Cr, are off. The brightness is within one step. We have not looked for the cause inside the encoder.
 
+- **A white area in one of 24 more films.** 13 of them use public components, 11 are our own, and one of these has no flat area to check. The film that misses has 1280x720 and 60 pictures: a word whose letters are filled with a moving gradient, on white. In picture 46, four pixels of the white (622 to 623 across, 326 to 327 down) are rgb(250, 255, 255), so off by 5 of 255. It is one sample of Cr, 125 instead of 128. Brightness and Cb are exact there, and the nearest letter is 18 pixels away. The other 52.8 million flat pixels of this film are off by 4 at most, and all but 640 of them are exact. The error comes from the encoder, not from the change of colours, which gives 128 for this white.
+
 - **Order in the title card.** 6 pictures are closer to the frame before or after than to their own. The pictures that follow each other there hardly differ, and the encoder does not spend bits on that. x264 misses the same line. We do not call this passed.
 
 | Picture | Pixels that differ from the closer neighbour | by more than 2 of 219 steps | Largest difference | Squared error to the neighbour, divided by that to the right frame |
