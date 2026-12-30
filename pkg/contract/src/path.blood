@@ -37,13 +37,14 @@ pub enum Spread { Pad, Reflect, Repeat }
 pub enum Mix {
     /// The colours are mixed first, and then multiplied by their alpha, as in SVG.
     Plain,
-    /// They are multiplied by alpha first, as in CSS.
+    /// They are multiplied by alpha first, as in CSS. Mixed colours outside of sRGB are cut to it afterwards.
     Premultiplied,
 }
 
-/// A colour at a place of a gradient. Unlike in `Color`, the channels are not multiplied by alpha.
+/// A colour at a place of a gradient. Unlike in `Color`, `x`, `y` and `z` are not multiplied by alpha. The mix of the
+/// gradient says what they are. For both kinds of today they are red, green and blue, sRGB-encoded.
 @derive(Copy, Eq, Show)
-pub struct PlainStop { pub offset: f32, pub r: f32, pub g: f32, pub b: f32, pub a: f32 }
+pub struct PlainStop { pub offset: f32, pub x: f32, pub y: f32, pub z: f32, pub a: f32 }
 
 /// Which points are inside of a path that crosses itself.
 @derive(Copy, Eq, Show)
@@ -92,27 +93,31 @@ priv fn check_path(path: Vec<Segment>, at: u64) -> () fails { Error } {
 priv fn check_paint(paint: Paint, at: u64) -> () fails { Error } {
     match paint {
         .Solid { color } => check_color(color, at)?,
-        .Linear { start, end, stops, .. } => {
+        .Linear { start, end, mix, stops, .. } => {
             if start == end { fail invalid(at, "gradient has no length") }
-            check_stops(stops, at)?
+            check_stops(stops, mix, at)?
         },
-        .Radial { focus, focus_radius, centre, radius, matrix: m, stops, .. } => {
+        .Radial { focus, focus_radius, centre, radius, matrix: m, mix, stops, .. } => {
             if !(focus_radius >= 0.0 && radius >= 0.0) { fail invalid(at, "radius of a gradient is negative") }
             if focus == centre && focus_radius == radius { fail invalid(at, "gradient has no length") }
             if focus_radius == 0.0 && radius == 0.0 { fail invalid(at, "both circles of a gradient are points") }
             // The products of two `f32` are exact in `f64`.
             if m.a.to_f64() * m.d.to_f64() == m.b.to_f64() * m.c.to_f64() { fail invalid(at, "matrix of a gradient has no way back") }
-            check_stops(stops, at)?
+            check_stops(stops, mix, at)?
         },
     }
 }
 
-priv fn check_stops(stops: Vec<PlainStop>, at: u64) -> () fails { Error } {
+priv fn check_stops(stops: Vec<PlainStop>, mix: Mix, at: u64) -> () fails { Error } {
     if stops.len() < 2 || stops.len() > MAX_STOPS { fail invalid(at, "gradient does not have 2 to 1024 stops") }
     for i in 0..stops.len() {
         let s = stops[i]
-        for x in [s.offset, s.r, s.g, s.b, s.a] {
+        for x in [s.offset, s.a] {
             if !(x >= 0.0 && x <= 1.0) { fail invalid(at, "stop of a gradient is outside 0 to 1") }
+        }
+        // CSS mixes colours outside of sRGB as they are. That their numbers are finite is checked with all others.
+        for x in [s.x, s.y, s.z] {
+            if mix is .Plain && !(x >= 0.0 && x <= 1.0) { fail invalid(at, "colour of a gradient is outside 0 to 1") }
         }
         if i > 0 && s.offset < stops[i - 1].offset { fail invalid(at, "gradient stops are out of order") }
     }
@@ -241,7 +246,7 @@ priv fn put_stops(mut out: std.bytes.Bytes, spread: Spread, mix: Mix, stops: Vec
     out.push_byte(match mix { .Plain => 1, .Premultiplied => 2 })
     put_count(mut out, stops.len())?
     for s in stops {
-        for x in [s.offset, s.r, s.g, s.b, s.a] { put_f32(mut out, x)? }
+        for x in [s.offset, s.x, s.y, s.z, s.a] { put_f32(mut out, x)? }
     }
 }
 
@@ -296,7 +301,7 @@ priv fn get_stops(mut r: std.bytes.Reader) -> Vec<PlainStop> fails { Error } {
     for _ in 0..get_count(mut r, 20)? {
         let v = [0.0f32; 5]
         for i in 0..5u64 { v[i] = get_f32(mut r)? }
-        stops.push(PlainStop { offset: v[0], r: v[1], g: v[2], b: v[3], a: v[4] })
+        stops.push(PlainStop { offset: v[0], x: v[1], y: v[2], z: v[3], a: v[4] })
     }
     stops
 }

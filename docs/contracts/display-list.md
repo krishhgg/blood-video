@@ -47,7 +47,7 @@ A `Path` is a `Segment[]`. A `Paint` is a `u8` kind and its fields:
 | 2 Linear | `start: Point`, `end: Point`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
 | 3 Radial | `focus: Point`, `focus_radius: f32`, `centre: Point`, `radius: f32`, `matrix: Transform`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
 
-A `PlainStop` is `offset: f32`, `r: f32`, `g: f32`, `b: f32`, `a: f32`. Its colour is sRGB-encoded and **not** multiplied by alpha, unlike a `Color`. [Paths](#paths) has the rules.
+A `PlainStop` is `offset: f32`, `x: f32`, `y: f32`, `z: f32`, `a: f32`. `mix` says what `x`, `y` and `z` are. They are **not** multiplied by alpha, unlike a `Color`. [Paths](#paths) has the rules.
 
 Colour channels are sRGB-encoded and already multiplied by alpha, so each is between 0 and `a`. All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
 
@@ -134,9 +134,11 @@ Chromium differs from that text in four points, and this contract follows Chromi
   - `pkg/draw` refuses a focus that is not on the circle, but where the two differ by less than 1/20 of `|radius - focus_radius|`. That is our own choice.
 - **`spread`** is 1 pad, 2 reflect or 3 repeat. With pad the colour of the first stop goes on before it, and that of the last stop after it. Repeat takes `t - floor(t)`. Reflect goes back and forth: with `k = t - 2 floor(t / 2)` it takes `k`, or `2 - k` if `k` is above 1.
 - **`stops`.** There are 2 to 1,024. Offsets are from 0 to 1 and never decrease. At an offset that several stops share, the last one of them counts.
-- **`mix`** is 1 or 2. With 1 the four numbers of the two stops around `t` are mixed as they are, and the result is multiplied by its alpha after that, as in SVG. With 2 they are multiplied first, as in CSS. `pkg/draw` refuses 2 until something sends it.
+- **`mix`** is 1 or 2. For both, `x`, `y` and `z` are red, green and blue, sRGB-encoded.
+  - **1, as in SVG.** The four numbers of the two stops around `t` are mixed as they are, and the result is multiplied by its alpha after that. The colours are from 0 to 1.
+  - **2, as in CSS.** The colours are multiplied by alpha first, and the mixed colour is divided by the mixed alpha. They may be any finite numbers, because CSS has colours outside of sRGB, and Chromium mixes them as they are. Then each channel is cut to 0 to 1, and multiplied by alpha again. A writer never cuts the stops, because that gives other colours. `pkg/draw` refuses 2 until something sends it.
 
-The reader refuses a colour or alpha outside 0 to 1, a negative radius, `start` equal to `end`, two equal circles, two circles with a radius of 0, and a `matrix` whose determinant is 0 in `f64`. The writer resolves these cases:
+The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a negative radius, `start` equal to `end`, two equal circles, two circles with a radius of 0, and a `matrix` whose determinant is 0 in `f64`. The writer resolves these cases:
 
 - **`gradientUnits` and `gradientTransform`** go into `start` and `end` of a linear gradient, with `end` moved so that the lines of equal colour stay at a right angle. Those of a radial gradient go into `matrix`, because a stretched circle is no circle.
 - **Opacity** of a stop, a fill or a stroke is multiplied into `a`.

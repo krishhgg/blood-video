@@ -72,7 +72,7 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
 }
 
 priv fn parts_of(stops: Vec<bvideo.contract.PlainStop>, opacity: f32) -> Vec<Part> {
-    let color: fn(bvideo.contract.PlainStop, f64) -> [f64; 4] = { s, alpha => [s.r.to_f64(), s.g.to_f64(), s.b.to_f64(), s.a.to_f64() * alpha] }
+    let color: fn(bvideo.contract.PlainStop, f64) -> [f64; 4] = { s, alpha => [s.x.to_f64(), s.y.to_f64(), s.z.to_f64(), s.a.to_f64() * alpha] }
     let alpha = opacity.to_f64() * 255.0
     let parts: Vec<Part> = [Part { from: stops[0].offset.to_f64(), start: color(stops[0], alpha), slope: FLAT }]
     for i in 1..stops.len() {

@@ -83,7 +83,7 @@ priv fn golden_display() -> DisplayList {
                 end: Point { x: 928.0, y: 276.0 }
                 spread: .Reflect
                 mix: .Plain
-                stops: [PlainStop { offset: 0.25, r: 1.0, g: 0.5, b: 0.0, a: 0.5 }, PlainStop { offset: 1.0, r: 0.0, g: 0.25, b: 1.0, a: 1.0 }]
+                stops: [PlainStop { offset: 0.25, x: 1.0, y: 0.5, z: 0.0, a: 0.5 }, PlainStop { offset: 1.0, x: 0.0, y: 0.25, z: 1.0, a: 1.0 }]
             } },
             .FillPath { path: golden_badge(), rule: .NonZero, smooth: true, paint: .Radial {
                 focus: Point { x: 880.0, y: 228.0 }
@@ -93,7 +93,7 @@ priv fn golden_display() -> DisplayList {
                 matrix: Transform { a: 1.0, b: 0.25, c: -0.5, d: 1.5, e: 6.0, f: -7.0 }
                 spread: .Repeat
                 mix: .Premultiplied
-                stops: [PlainStop { offset: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 0.0 }, PlainStop { offset: 0.75, r: 0.0, g: 0.0, b: 0.0, a: 1.0 }]
+                stops: [PlainStop { offset: 0.0, x: 1.0, y: 1.0, z: 1.0, a: 0.0 }, PlainStop { offset: 0.75, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }]
             } },
             .StrokePath {
                 path: [.Move { to: Point { x: 352.0, y: 300.0 } }, .Line { to: Point { x: 400.0, y: 300.0 } }]
@@ -268,8 +268,11 @@ priv fn draw_path(mut t: std.Tape) -> Vec<Segment> {
     path
 }
 
-priv fn draw_stops(mut t: std.Tape) -> Vec<PlainStop> {
-    [PlainStop { offset: i.to_f32() / 4.0, r: draw_unit(mut t), g: draw_unit(mut t), b: draw_unit(mut t), a: draw_unit(mut t) } for i in 0..t.uint_span(2, 5)]
+/// A channel of a stop. Only colours that are multiplied by alpha first may lie outside of 0 to 1.
+priv fn draw_part(mut t: std.Tape, mix: Mix) -> f32 { if mix is .Plain { draw_unit(mut t) } else { draw_number(mut t) } }
+
+priv fn draw_stops(mut t: std.Tape, mix: Mix) -> Vec<PlainStop> {
+    [PlainStop { offset: i.to_f32() / 4.0, x: draw_part(mut t, mix), y: draw_part(mut t, mix), z: draw_part(mut t, mix), a: draw_unit(mut t) } for i in 0..t.uint_span(2, 5)]
 }
 
 priv fn draw_colours(mut t: std.Tape) -> Paint {
@@ -278,11 +281,11 @@ priv fn draw_colours(mut t: std.Tape) -> Paint {
     let start = draw_point(mut t)
     match t.pick(3) {
         0 => Paint.Solid { color: draw_color(mut t) },
-        1 => Paint.Linear { start, end: if start.x > 0.0 { Point { x: -1.0, ..start } } else { Point { x: 1.0, ..start } }, spread, mix, stops: draw_stops(mut t) },
+        1 => Paint.Linear { start, end: if start.x > 0.0 { Point { x: -1.0, ..start } } else { Point { x: 1.0, ..start } }, spread, mix, stops: draw_stops(mut t, mix) },
         _ => {
             let radius = draw_size(mut t)
             let matrix = Transform { a: 1.0 + draw_unit(mut t), b: draw_unit(mut t) / 2.0, c: draw_unit(mut t), d: 1.0, e: draw_number(mut t), f: draw_number(mut t) }
-            Paint.Radial { focus: start, focus_radius: if radius > 0.0 { 0.0 } else { 1.0 }, centre: draw_point(mut t), radius, matrix, spread, mix, stops: draw_stops(mut t) }
+            Paint.Radial { focus: start, focus_radius: if radius > 0.0 { 0.0 } else { 1.0 }, centre: draw_point(mut t), radius, matrix, spread, mix, stops: draw_stops(mut t, mix) }
         },
     }
 }

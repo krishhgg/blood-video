@@ -992,7 +992,7 @@ priv fn paint_verdict(paint: Paint) -> str fails { Error } {
     if filled == drawn { filled } else { "differs" }
 }
 
-priv fn grey_stop(offset: f32) -> PlainStop { PlainStop { offset, r: 0.5, g: 0.5, b: 0.5, a: 0.5 } }
+priv fn grey_stop(offset: f32) -> PlainStop { PlainStop { offset, x: 0.5, y: 0.5, z: 0.5, a: 0.5 } }
 
 priv fn linear_verdict(stops: Vec<PlainStop>) -> str fails { Error } {
     paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Plain, stops: stops.clone() })?
@@ -1010,11 +1010,31 @@ test "the gradient of a path has 2 to 1024 stops between 0 and 1, in order" {
     assert linear_verdict(many)? == count
     assert linear_verdict([grey_stop(0.0), grey_stop(0.7), grey_stop(0.6)])? == "gradient stops are out of order"
     // A channel may be above alpha here.
-    assert linear_verdict([s, PlainStop { r: 1.0, a: 0.0, ..s }])? == "ok"
+    assert linear_verdict([s, PlainStop { x: 1.0, a: 0.0, ..s }])? == "ok"
     for x in [-0.1f32, 1.1] {
-        for bad in [PlainStop { offset: x, ..s }, PlainStop { r: x, ..s }, PlainStop { g: x, ..s }, PlainStop { b: x, ..s }, PlainStop { a: x, ..s }] {
-            assert linear_verdict([bad, bad])? == "stop of a gradient is outside 0 to 1"
+        for bad in [PlainStop { offset: x, ..s }, PlainStop { x: x, ..s }, PlainStop { y: x, ..s }, PlainStop { z: x, ..s }, PlainStop { a: x, ..s }] {
+            let what = if bad.offset == x || bad.a == x { "stop" } else { "colour" }
+            assert linear_verdict([bad, bad])? == "$what of a gradient is outside 0 to 1"
         }
+    }
+}
+
+priv fn css_verdict(s: PlainStop) -> str fails { Error } {
+    paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Premultiplied, stops: [s, s] })?
+}
+
+test "colours that are multiplied by alpha before they are mixed may lie outside of sRGB" {
+    let s = grey_stop(0.5)
+    for x in [-0.5f32, 1.5, -3.0e38, 3.0e38] {
+        for good in [PlainStop { x, ..s }, PlainStop { y: x, ..s }, PlainStop { z: x, ..s }] {
+            assert css_verdict(good)? == "ok"
+        }
+        for bad in [PlainStop { offset: x, ..s }, PlainStop { a: x, ..s }] { assert css_verdict(bad)? == "stop of a gradient is outside 0 to 1" }
+    }
+    for x in [std.f32.INFINITY, std.f32.NAN] {
+        let paint = Paint.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Premultiplied, stops: [s, PlainStop { y: x, ..s }] }
+        let written = try DisplayList { width: 1, height: 1, resources: [], commands: [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint }] }.encode()
+        assert reason((move written).err()) == "number is not finite"
     }
 }
 

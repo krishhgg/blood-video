@@ -73,7 +73,7 @@ test "a focus is on the circle or not, whatever its last digit is" {
 test "a gradient that cannot be drawn is refused, and one on a flat path is nothing" {
     provide { std.tasks.PoolTasks } {
         let paint = colours_of("linear:0,0,8,0:pad:0,255,0,0,1/1,0,0,0,1")
-        let stops: Vec<bvideo.contract.PlainStop> = [bvideo.contract.PlainStop { offset: 0.0, r: 1.0, g: 0.0, b: 0.0, a: 1.0 }, bvideo.contract.PlainStop { offset: 1.0, r: 0.0, g: 0.0, b: 0.0, a: 1.0 }]
+        let stops: Vec<bvideo.contract.PlainStop> = [bvideo.contract.PlainStop { offset: 0.0, x: 1.0, y: 0.0, z: 0.0, a: 1.0 }, bvideo.contract.PlainStop { offset: 1.0, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }]
         let css: bvideo.contract.Paint = .Linear { start: at(0.0, 0.0), end: at(8.0, 0.0), spread: .Pad, mix: .Premultiplied, stops: stops.clone() }
         let matrix = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
         let round: bvideo.contract.Paint = .Radial { focus: at(0.0, 0.0), focus_radius: 0.0, centre: at(0.0, 0.0), radius: 4.0, matrix, spread: .Pad, mix: .Premultiplied, stops: stops.clone() }

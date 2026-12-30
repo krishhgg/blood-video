@@ -16,7 +16,7 @@ priv fn colours_of(field: str) -> bvideo.contract.Paint {
     let stops: Vec<bvideo.contract.PlainStop> = []
     for stop in word[word.len() - 1].split("/") {
         let s = numbers(stop)
-        stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), r: (s[1] / 255.0).to_f32(), g: (s[2] / 255.0).to_f32(), b: (s[3] / 255.0).to_f32(), a: s[4].to_f32() })
+        stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), x: (s[1] / 255.0).to_f32(), y: (s[2] / 255.0).to_f32(), z: (s[3] / 255.0).to_f32(), a: s[4].to_f32() })
     }
     if word[0] == "linear" { return .Linear { start: at(v[0], v[1]), end: at(v[2], v[3]), spread, mix: .Plain, stops } }
     let m = [n.to_f32() for n in numbers(word[2])]
