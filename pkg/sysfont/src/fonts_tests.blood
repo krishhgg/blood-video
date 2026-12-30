@@ -1,0 +1,79 @@
+/// The computer's fontconfig library with a private settings file and fonts of this repository, so that the fonts of the computer
+/// change nothing.
+namespace bvideo.sysfont
+
+priv const FILES: [(str, str); 4] = [
+    ("poppins.ttf", "fixtures/fonts/poppins/Poppins-Regular.ttf"), ("poppins-bold.ttf", "fixtures/fonts/poppins/Poppins-Bold.ttf"),
+    ("ptserif.ttf", "fixtures/fonts/ptserif/PT_Serif-Web-Regular.ttf"), ("bebas.ttf", "pkg/scene/testdata/ranges/BebasNeue-Regular.ttf")
+]
+
+priv fn settings_in(dir: std.test.TempDir, with_fonts: bool) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir.join("fonts")?)?
+    if with_fonts { for (name, from) in FILES { std.sys.Fs.write(dir.join("fonts/$name")?, std.sys.Fs.read(from)?)? } }
+    let path = dir.join("fonts.conf")?
+    let xml = "<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\"><fontconfig><dir>${dir.join("fonts")?}</dir><cachedir>${dir.join("cache")?}</cachedir></fontconfig>"
+    std.sys.Fs.write(path, std.bytes.of_str(xml))?
+    path
+}
+
+priv fn name_of(f: Fonts, choice: Choice) -> str {
+    let (kind, place) = match choice {
+        .Has { place } => ("", place),
+        .Box { place } => ("box of ", place),
+        .Unsure { font, why } => ("unsure, $why: ", font),
+        .NoFont => return "no font",
+    }
+    match place {
+        .Project { listed } => "${kind}project $listed",
+        .Computer { font } => "$kind${f.all()[font.to_u64()].name}",
+    }
+}
+
+priv fn ask(f: Fonts, families: Vec<Listed>, weight: f64, c: str) -> str needs { Library, std.sys.Fs } fails { Error } {
+    let character = std.text.decode_char(c, 0).c
+    name_of(f, f.choose(Question { families: families.clone(), weight, is_slanted: false, character, made_of: [] })?)
+}
+
+@target(os: "linux")
+test "fonts from a private folder" {
+    provide { std.sys.Host, Library } {
+        let dir = std.test.TempDir.with_prefix("sysfont")?
+        defer std.test.TempDir.close_quiet(move dir)
+        let f = Fonts.open_with(settings_in(dir, true)?)?
+        defer Fonts.close(move f)
+        assert f.version() >= 21300
+        assert f.all().len() == 4
+
+        assert ask(f, [.Name { name: "Poppins" }], 400.0, "a")? == "Poppins-Regular"
+        assert ask(f, [.Name { name: "poppins" }], 700.0, "a")? == "Poppins-Bold"
+        assert ask(f, [.Name { name: "Menlo" }, .Name { name: "PT Serif" }], 400.0, "a")? == "PTSerif-Regular"
+        // Poppins has no Cyrillic letters.
+        assert ask(f, [.Name { name: "Poppins" }], 400.0, "Ж")? == "PTSerif-Regular"
+        assert ask(f, [.Name { name: "Poppins" }], 400.0, "漢")? == "box of Poppins-Regular"
+        assert ask(f, [.Project { has: false, has_parts: false }], 400.0, "漢")? == "box of project 0"
+        assert ask(f, [.Project { has: true, has_parts: false }, .Name { name: "Poppins" }], 400.0, "a")? == "project 0"
+        assert ask(f, [.Name { name: "Menlo" }, .Project { has: false, has_parts: true }], 400.0, "é")?.starts_with("unsure, it lacks the character")
+    }
+}
+
+@target(os: "linux")
+test "no fonts, and settings that cannot be read" {
+    provide { std.sys.Host, Library } {
+        let dir = std.test.TempDir.with_prefix("sysfont")?
+        defer std.test.TempDir.close_quiet(move dir)
+        let f = Fonts.open_with(settings_in(dir, false)?)?
+        defer Fonts.close(move f)
+        assert f.all().len() == 0
+        assert ask(f, [.Generic { name: "sans-serif" }], 400.0, "a")? == "no font"
+        let bad = try { Fonts.close(Fonts.open_with(dir.join("missing.conf")?)?); "opened" } catch { Error.BadSettings => "bad settings", e => fail e }
+        assert bad == "bad settings"
+    }
+}
+
+@target(os: "macos")
+test "only Linux has rules" {
+    provide { Library } {
+        let problem = try { Fonts.close(Fonts.open()?); "opened" } catch { Error.NotLinux => "not Linux", e => fail e }
+        assert problem == "not Linux"
+    }
+}

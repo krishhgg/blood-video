@@ -12,7 +12,7 @@ import { basename } from "node:path";
 import { environment, launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
 import { QUESTIONS } from "./questions.mjs";
-import { chooseAll, isChosen, UNSURE, withParts } from "./rules.mjs";
+import { chooseAll, isChosen, UNSURE, waysToMake } from "./rules.mjs";
 
 const [name, out] = process.argv.slice(2);
 const run = (program, ...args) => execFileSync(program, args, { encoding: "utf8", maxBuffer: 1 << 28 });
@@ -38,7 +38,9 @@ const fonts = run("fc-list", "-f", "%{file}\t%{index}\t%{family}\t%{postscriptna
 
 // What fontconfig says. All questions go through here, so that the recording has every answer that the rules use.
 const answers = {}, texts = {};
-const asked = [...new Set(QUESTIONS.flatMap((q) => [...q.text].flatMap(withParts)))];
+const inTexts = [...new Set(QUESTIONS.flatMap((q) => [...q.text]))];
+const madeOf = Object.fromEntries(inTexts.map((c) => [c, waysToMake(c)]).filter(([, ways]) => ways.length > 0));
+const asked = [...new Set([...inTexts, ...Object.values(madeOf).flatMap((ways) => [...ways.join("")])])];
 const PRINT = "%{family}\t%{postscriptname}\t%{file}\t%{index}\t%{weight}\t%{slant}\t%{color}\t%{fontformat}\t%{charset}\n";
 const read = (line) => {
   const [family, name, file, index, weight, slant, color, format, charset] = line.split("\t");
@@ -113,6 +115,7 @@ writeFileSync(`${out}/${name}.json`, `{
   "emoji": ${lines(system.emoji)},
   "project": ${JSON.stringify(project)},
   "characters": ${table(texts)},
+  "madeOf": ${table(madeOf)},
   "choices": ${lines(choices)}
 }\n`);
 await browser.close();

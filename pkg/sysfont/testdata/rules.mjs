@@ -35,20 +35,17 @@ const look = (q) => `:weight=${Math.floor(weightOf(q.weight))}:slant=${q.style =
 const REGULAR = `:weight=80:slant=0:scalable=true`;
 /** The answer of `choose` where the rules make no claim. */
 export const UNSURE = Symbol("unsure");
-/** What a character is made of, by the canonical decomposition of Unicode: another character, or a shorter one and its last part. */
-const madeOf = (c) => {
+/**
+ * What Unicode makes a character of, by its canonical decomposition, one string for each way: `Ỗ` is `Ô` and a tilde, or `O` and two marks.
+ * Chromium can write it with these. It also takes the hyphen for the one that does not break.
+ */
+export function waysToMake(c) {
+  if (c === "\u2011") return ["\u2010"];
   const one = c.normalize("NFC"), parts = [...c.normalize("NFD")];
-  if (one !== c && [...one].length === 1) return [one];
-  return parts.length === 1 ? null : [parts.slice(0, -1).join("").normalize("NFC"), parts.at(-1)];
-};
-/** Whether Chromium can write a character with others of a font. It takes the hyphen for the one that does not break. */
-function canMake(font, c, has) {
-  if (c === "\u2011") return has(font, "\u2010");
-  const [first, ...marks] = madeOf(c) ?? [];
-  return first !== undefined && marks.every((m) => has(font, m)) && (has(font, first) || canMake(font, first, has));
+  const [first, mark] = one !== c && [...one].length === 1 ? [one, ""] : parts.length === 1 ? [] : [parts.slice(0, -1).join("").normalize("NFC"), parts.at(-1)];
+  return first === undefined ? [] : [first, ...waysToMake(first)].map((way) => way + mark);
 }
-/** The character and all that `choose` can ask for instead. */
-export const withParts = (c) => [c, ...(c === "\u2011" ? ["\u2010"] : (madeOf(c) ?? []).flatMap(withParts))];
+const canMake = (font, c, has) => waysToMake(c).some((way) => [...way].every((part) => has(font, part)));
 /** Characters that Chromium looks for among the emoji fonts first. */
 const isEmoji = (c) => /^[\p{Emoji_Presentation}\p{Emoji_Modifier_Base}]$/u.test(c);
 const isBold = (font) => font.weight >= 180, isSlanted = (font) => font.slant > 0;

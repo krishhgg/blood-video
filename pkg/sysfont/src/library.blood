@@ -1,0 +1,33 @@
+/// The computer's own fontconfig library. Use [[Fonts]] instead of calling this directly.
+namespace bvideo.sysfont
+
+const NOT_LINUX: i32 = 1
+const NO_LIBRARY: i32 = 2
+const OLD_LIBRARY: i32 = 3
+const BAD_CONFIG: i32 = 4
+const OUT_OF_MEMORY: i32 = 5
+
+const NONE: i64 = -1
+
+@repr(C) @derive(Copy)
+pub struct RawFont {
+    weight: f64 = 0.0
+    slant: i32 = 0
+    index: i32 = 0
+    color: i32 = 0
+    variable: i32 = 0
+    text_len: u64 = 0
+}
+
+pub shareable extern service Library {
+    fn open(config: [u8], mut problem: i32) -> u64 = "bvsf_open"
+    fn close(handle: u64) = "bvsf_close"
+    fn version(handle: u64) -> i32 = "bvsf_version"
+    fn count(handle: u64) -> u32 = "bvsf_count"
+    fn font(handle: u64, font: u32, mut out: RawFont) -> i32 = "bvsf_font"
+    fn text(handle: u64, font: u32, mut out: [u8]) -> u64 = "bvsf_text"
+    fn has(handle: u64, font: u32, character: u32) -> i32 = "bvsf_has"
+    fn match_font(handle: u64, family: [u8], weight: i32, slant: i32, color: i32) -> i64 = "bvsf_match"
+    fn sort(handle: u64, family: [u8]) -> i64 = "bvsf_sort"
+    fn sorted(handle: u64, place: u64) -> i64 = "bvsf_sorted"
+}
