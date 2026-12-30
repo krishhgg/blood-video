@@ -744,24 +744,27 @@ static bool may_wait(void *opaque) {
     return on_interrupt(h->ctx, h) == 0;
 }
 
-/* bloodVideo.sizes(ops, node, fonts): asks the thread at the desk and waits. `ops` is a Uint8Array, or null if nothing has changed
+static const char *const ASK_NAMES[] = {[BVJS_ABOUT_SIZES] = "sizes", [BVJS_ABOUT_VISIBLE_PART] = "visiblePart"};
+
+/* bloodVideo.sizes(ops, node, fonts) and bloodVideo.visiblePart(ops, node, fonts): asks the thread at the desk and waits. `ops` is a Uint8Array, or null if nothing has changed
  * since the last question, and `fonts` is text. Neither is looked at. Returns the numbers of the answer. */
-static JSValue js_sizes(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int about) {
     (void)this_val;
     (void)argc; /* QuickJS fills up to three */
     Host *h = JS_GetContextOpaque(ctx);
-    BvQuestion question = {0};
+    const char *name = ASK_NAMES[about];
+    BvQuestion question = {.about = about};
     if (!JS_IsNull(argv[0])) {
         if (JS_GetTypedArrayType(argv[0]) != JS_TYPED_ARRAY_UINT8) {
-            return JS_ThrowTypeError(ctx, "bloodVideo.sizes needs a Uint8Array or null");
+            return JS_ThrowTypeError(ctx, "bloodVideo.%s needs a Uint8Array or null", name);
         }
         question.ops = JS_GetUint8Array(ctx, &question.ops_len, argv[0]);
         if (!question.ops) {
-            return JS_HasException(ctx) ? JS_EXCEPTION : JS_ThrowTypeError(ctx, "bloodVideo.sizes got an empty message");
+            return JS_HasException(ctx) ? JS_EXCEPTION : JS_ThrowTypeError(ctx, "bloodVideo.%s got an empty message", name);
         }
     }
     if (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2])) {
-        return JS_ThrowTypeError(ctx, "bloodVideo.sizes needs the number of a node and the fonts as text");
+        return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a node and the fonts as text", name);
     }
     JS_ToUint32(ctx, &question.node, argv[1]);
     const char *fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
@@ -858,7 +861,10 @@ static int install_globals(Host *h) {
         failed |= set_property(ctx, api, "time", JS_NewString(ctx, h->time == BVJS_TIME_ASKS ? "asks" : "video")) < 0;
     }
     if (h->desk) {
-        failed |= set_property(ctx, api, "sizes", JS_NewCFunction(ctx, js_sizes, "sizes", 3)) < 0;
+        for (int about = 0; about < (int)(sizeof ASK_NAMES / sizeof *ASK_NAMES); about++) {
+            const char *name = ASK_NAMES[about];
+            failed |= set_property(ctx, api, name, JS_NewCFunctionMagic(ctx, js_ask, name, 3, JS_CFUNC_generic_magic, about)) < 0;
+        }
     }
     failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;

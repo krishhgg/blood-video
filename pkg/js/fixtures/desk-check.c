@@ -11,9 +11,9 @@
 enum { PAIRS = 8, FRAMES = 40 };
 
 static const char BUNDLE[] =
-    "const { sizes } = bloodVideo;"
+    "const { sizes, visiblePart } = bloodVideo;"
     "bloodVideo.connect({ waitingFor: () => [], compositions: () => [], async evaluate({ frame }) {"
-    "  const ops = await Promise.resolve().then(() => { const [a, b] = sizes(frame % 3 ? new Uint8Array(1000).fill(frame) : null, frame, 'x'.repeat(frame)); return new Uint8Array([a, b]); })"
+    "  const ops = await Promise.resolve().then(() => { const [a, b] = (frame % 2 ? visiblePart : sizes)(frame % 3 ? new Uint8Array(1000).fill(frame) : null, frame, 'x'.repeat(frame)); return new Uint8Array([a, b]); })"
     "  .catch((error) => new Uint8Array([255, error.message.length]));"
     "  return { made: true, ops, diagnostics: [], fonts: [], stack: null }; } })";
 
@@ -55,7 +55,7 @@ static bool reply(Pair *pair) {
     bvjs_desk_ops_read(pair->desk, ops, len);
     bvjs_desk_fonts_read(pair->desk, fonts, fonts_len);
     double numbers[] = {node, bvjs_desk_has_ops(pair->desk) ? ops[len - 1] : 200};
-    bool right = fonts_len == node && len == (node % 3 ? 1000 : 0);
+    bool right = bvjs_desk_about(pair->desk) == (node % 2 ? BVJS_ABOUT_VISIBLE_PART : BVJS_ABOUT_SIZES) && fonts_len == node && len == (node % 3 ? 1000 : 0);
     free(ops);
     free(fonts);
     if (node + 1 == FRAMES && pair->way == CLOSES) {
