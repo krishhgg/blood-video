@@ -334,7 +334,6 @@ function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: 
   keep([problem(code, feature, message, fix, null, "warning")]);
 }
 
-
 /** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
 

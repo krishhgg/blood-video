@@ -94,7 +94,6 @@ function sendPageEvents(mount: Mount): boolean {
   }
   if (heardAgain.length > 0 && !isSameSnapshot(remembered, mount.snapshot())) {
     const name = listenerFor(heardAgain);
-    heardAgain = [];
     heard.clear(); // One report is enough.
     const isLarge = remembered === null;
     const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
@@ -102,6 +101,7 @@ function sendPageEvents(mount: Mount): boolean {
     addNew(diagnostics, found);
     if (order !== null) addNew(order.soFar, found);
   }
+  heardAgain = []; // Compared once. If the time follows the video, timers run after this, and what they change is no fault of a listener.
   remembered = null;
   return false;
 }
