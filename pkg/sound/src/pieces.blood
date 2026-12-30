@@ -1,0 +1,58 @@
+/// The samples of one file at the rate of the film, before volume and speed. A project can ask for them to draw a sound.
+namespace bvideo.sound
+
+/// Samples that one call of `samples` gives, at most.
+pub const MAX_PIECE: u64 = 1048576
+
+/// How many samples each channel of a file has at 48,000 a second, rounded down. Recorded in Chromium 161 on Linux
+/// x86-64, for WAV and MP3 files.
+pub fn Mixer.count(m: Mixer, asset: str) -> u64 fails { Error } { count_of(m.file(asset)?) }
+
+/// Appends the samples from `start` to `start + count` of one channel to `out`, at 48,000 a second. They can be past
+/// -1 and 1, as in Chromium. If this fails, `out` is as it was.
+pub fn Mixer.samples(m: Mixer, asset: str, channel: u64, start: u64, count: u64, mut out: Vec<f32>) -> () fails { Error } {
+    let file = m.file(asset)?
+    if count > MAX_PIECE { fail invalid("more than $MAX_PIECE samples at once") }
+    let all = count_of(file)
+    if channel >= file.channels || start > all || count > all - start { fail invalid("the file has ${file.channels} channels with $all samples") }
+    for i in start..start + count { out.push(value_at(m.filter, file, channel, i)) }
+}
+
+/// The lowest and the highest sample of one channel at 48,000 a second, or 0 twice if it has none. This goes through
+/// the whole file each time.
+pub fn Mixer.range(m: Mixer, asset: str, channel: u64) -> (f32, f32) fails { Error } {
+    let file = m.file(asset)?
+    if channel >= file.channels { fail invalid("the file has ${file.channels} channels") }
+    let all = count_of(file)
+    if all == 0 { return (0.0, 0.0) }
+    let low = value_at(m.filter, file, channel, 0)
+    let high = low
+    for i in 1..all {
+        let v = value_at(m.filter, file, channel, i)
+        low = std.num.min(low, v)
+        high = std.num.max(high, v)
+    }
+    (low, high)
+}
+
+priv fn Mixer.file(m: Mixer, asset: str) -> view Sound from { m } fails { Error } {
+    if asset == INSIDE { fail unsupported("a sound inside its address is not supported, only one in a file of its own") }
+    let .Some(file) = m.files.get_view(asset) else { fail invalid("the file was not added") }
+    file
+}
+
+priv fn count_of(file: Sound) -> u64 { file.len() * bvideo.SAMPLE_RATE / file.rate.to_u64() }
+
+/// Sample `i` of a channel, the same that `mix` computes at normal speed before it cuts it at full level.
+priv fn value_at(filter: Kernel, file: Sound, channel: u64, i: u64) -> f32 {
+    if file.rate.to_u64() == bvideo.SAMPLE_RATE { return file.samples[i * file.channels + channel] }
+    let step = file.rate.to_f64() / bvideo.SAMPLE_RATE.to_f64()
+    let scale = if step > 1.0 { 1.0 / step } else { 1.0 }
+    let reach = ZEROS.to_f64() / scale
+    let t = i.to_f64() * file.rate.to_f64() / bvideo.SAMPLE_RATE.to_f64()
+    let from = std.num.max((t - reach).ceil(), 0.0).to_u64()
+    let to = std.num.min((t + reach).floor().to_u64() + 1, file.len())
+    let sum = 0.0f64
+    for j in from..to { sum += file.samples[j * file.channels + channel].to_f64() * (weight_at(filter, (t - j.to_f64()).abs() * scale) * scale) }
+    sum.to_f32()
+}
