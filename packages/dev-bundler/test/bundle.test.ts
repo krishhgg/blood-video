@@ -1040,6 +1040,27 @@ test("a root without a package.json works, and still reports React 18", async (t
   assert.deepEqual((await run(root, { root })).diagnostics.map(({ code, source }) => [code, source]), [["BV1015", null]]);
 });
 
+test("a react-is older than React 19 is a warning if it is in the bundle", async (t) => {
+  const reactIs = (folder: string, version: string) => npmPackage(folder, { "index.js": 'module.exports = require("./cjs/react-is.js");\n', "cjs/react-is.js": "exports.isElement = (one) => one.is === 1;\n" }, { name: "react-is", version });
+  const chart = (name: string, code = 'import { isElement } from "react-is";\nexport const cells = (all) => all.filter(isElement);\n') => npmPackage(name, { "index.js": code }, { type: "module" });
+  const use = (...names: string[]): Files => ({ "src/index.ts": names.map((name, i) => `import { cells as c${i} } from "${name}";\nconsole.log(c${i}([]));\n`).join("") });
+  const found = async (files: Files) => succeeded(await run(installSample(tempFolder(t), files))).diagnostics;
+
+  const [warning, ...others] = await found({ ...use("@me/chart", "pie"), ...chart("@me/chart"), ...chart("pie"), ...reactIs("react-is", "18.3.1"), ...reactIs("pie/node_modules/react-is", "16.13.1") });
+  assert.deepEqual([others.length, warning?.code, warning?.severity, warning?.feature], [0, "BV1022", "warning", "react-is 16.13.1, 18.3.1"]);
+  assert.match(warning?.message ?? "", /^used by @me\/chart, pie\. .* no element of React 19 for an element/);
+  assert.match(warning?.fix ?? "", /override react-is with version 19/);
+  // Under another name, and used by the project itself.
+  const own = await found({ ...reactIs("old-is", "17.0.2"), "src/index.ts": 'import { isElement } from "old-is";\nconsole.log(isElement({}));\n' });
+  assert.deepEqual(own.map(({ feature, message }) => [feature, message.split(".")[0]]), [["react-is 17.0.2", "used by this project"]]);
+
+  assert.deepEqual(await found({ ...use("pie"), ...chart("pie"), ...reactIs("react-is", "19.3.1") }), []);
+  // Installed, but used by nothing, or only by code for development.
+  assert.deepEqual(await found(reactIs("react-is", "16.13.1")), []);
+  const development = 'if (process.env.NODE_ENV !== "production") require("react-is").isElement({});\nexports.cells = (all) => all;\n';
+  assert.deepEqual(await found({ ...use("types"), ...npmPackage("types", { "index.js": development }), ...reactIs("react-is", "16.13.1") }), []);
+});
+
 test("wrong entries and roots are errors", async (t) => {
   const root = installSample(tempFolder(t));
   for (const options of [{ root: join(root, "public") }, { root: join(root, "gone") }, { entry: join(root, "src") }, { entry: join(root, "gone.ts") }]) {
