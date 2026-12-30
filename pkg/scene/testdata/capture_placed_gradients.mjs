@@ -1,18 +1,22 @@
 // Gradients with a background-size, -position and -repeat of their own, on random boxes. See docs/drawing.md, "Repeated gradients".
 // Writes placed_gradients.tsv (kind, a tab, the element) and placed_gradients.png with cells of 160 x 120, ten in a row.
 // SEED and COUNT (cells of each kind) give other sets, RADIAL=1 has round gradients too, and KEEP=20 records only the first 20 of each kind.
+// SEE_THROUGH=1 writes see_through_gradients instead, with colours of any alpha and three more kinds: on a page without a ground, in an opacity, and other forms of colour.
 // The stored files are KEEP=20 of the set that docs/css.md names, from Linux x86-64. Run from the root of the repository, with the packages of tools/reference.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 const require = createRequire(resolve(process.env.LAB ?? "tools/reference/package.json"));
 const { chromium } = require("playwright"), { PNG } = require("pngjs");
-const OUT = process.env.OUT ?? "out", COUNT = Number(process.env.COUNT ?? 100), RADIAL = process.env.RADIAL === "1", W = 160, H = 120;
+const OUT = process.env.OUT ?? "out", COUNT = Number(process.env.COUNT ?? 100), RADIAL = process.env.RADIAL === "1", SEE = process.env.SEE_THROUGH === "1", NAME = SEE ? "see_through_gradients" : "placed_gradients", W = 160, H = 120;
 mkdirSync(OUT, { recursive: true });
 let seed = Number(process.env.SEED ?? 7301);
 const random = (a = 0, b = 1) => a + ((seed = (seed * 48271) % 2147483647) / 2147483647) * (b - a);
 const pick = (l) => l[Math.floor(random(0, l.length))], whole = (a, b) => Math.floor(random(a, b + 1)), maybe = (p) => random() < p;
-const color = () => `rgb(${whole(0, 255)}, ${whole(0, 255)}, ${whole(0, 255)})`;
+const channels = () => `${whole(0, 255)}, ${whole(0, 255)}, ${whole(0, 255)}`;
+let forms = false;
+const other = () => maybe(0.5) ? `oklch(${random(0.3, 0.9).toFixed(2)} ${random(0, 0.12).toFixed(2)} ${whole(0, 359)} / ${whole(5, 95)}%)` : `color-mix(in srgb, rgb(${channels()}) ${whole(10, 90)}%, ${maybe(0.5) ? "transparent" : `rgba(${channels()}, 0.5)`})`;
+const color = () => forms && maybe(0.6) ? other() : SEE && maybe(0.7) ? `rgba(${channels()}, ${random(0.05, 0.95).toFixed(2)})` : `rgb(${channels()})`;
 const quarter = (a, b) => whole(a, b) + (maybe(0.5) ? 0 : pick([0.25, 0.5, 0.75]));
 
 const stops = (clear) => {
@@ -36,14 +40,20 @@ const kinds = {
   tiles: () => tiles(false),
   shimmer: () => shimmer(false),
   colour: (i) => `background-color: ${color()}; ${[one, tiles][i % 2](maybe(0.5))}`,
-  border: (i) => `border: ${pick([1, 2, 5, 8])}px solid ${color()}; ${any([one, tiles])(i)}`,
+  border: (i) => `border: ${pick([1, 2, 5, 8])}px solid rgb(${channels()}); ${any([one, tiles])(i)}`,
   moved: (i) => `${any([one, tiles, shimmer])(i)}; transform: ${pick([`translate(${random(-20, 20).toFixed(3)}px, ${random(-20, 20).toFixed(3)}px)`, `scale(${random(0.5, 2).toFixed(3)})`, `translate(${random(-10, 10).toFixed(3)}px, 0px) scale(${random(0.5, 1.5).toFixed(3)})`])}`,
   round: (i) => `border-radius: ${pick([4, 8, 12, 20, 999])}px; ${i % 4 === 3 ? `background-color: ${color()}; ${tiles(maybe(0.5))}` : any([one, tiles, shimmer])(i % 4)}`,
 };
+if (SEE) Object.assign(kinds, {
+  clear: (i) => any([one, tiles, shimmer])(i),
+  group: (i) => any([tiles, one])(i),
+  forms: (i) => { forms = true; const all = any([tiles, one])(i); forms = false; return all; },
+});
 const cells = [];
 for (const [kind, style] of Object.entries(kinds)) for (let i = 0; i < COUNT; i++) {
   const w = whole(40, 130), h = whole(30, 100);
-  cells.push({ kind, html: `<div style="position: absolute; left: ${whole(5, W - 5 - w)}px; top: ${whole(5, H - 5 - h)}px; width: ${w}px; height: ${h}px; box-sizing: border-box; ${style(i)}"></div>` });
+  const [before, after] = kind === "group" ? [`<div style="opacity: ${random(0.1, 0.9).toFixed(2)}">`, "</div>"] : ["", ""];
+  cells.push({ kind, html: `${before}<div style="position: absolute; left: ${whole(5, W - 5 - w)}px; top: ${whole(5, H - 5 - h)}px; width: ${w}px; height: ${h}px; box-sizing: border-box; ${style(i)}"></div>${after}` });
 }
 if (process.env.KEEP) cells.splice(0, cells.length, ...cells.filter((_, i) => i % COUNT < Number(process.env.KEEP)));
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME, args: ["--font-render-hinting=none", "--force-device-scale-factor=1", "--force-color-profile=srgb", "--disable-lcd-text"] });
@@ -51,11 +61,12 @@ const sheet = new PNG({ width: W * 10, height: H * Math.ceil(cells.length / 10) 
 await Promise.all([0, 1, 2, 3].map(async (q) => {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   for (let i = q; i < cells.length; i += 4) {
-    await page.setContent(`<!doctype html><style>body{margin:0;background:#fff;overflow:hidden}</style>${cells[i].html}`);
-    PNG.bitblt(PNG.sync.read(await page.screenshot()), sheet, 0, 0, W, H, (i % 10) * W, Math.floor(i / 10) * H);
+    const clear = cells[i].kind === "clear";
+    await page.setContent(`<!doctype html><style>body{margin:0;${clear ? "" : "background:#fff;"}overflow:hidden}</style>${cells[i].html}`);
+    PNG.bitblt(PNG.sync.read(await page.screenshot({ omitBackground: clear })), sheet, 0, 0, W, H, (i % 10) * W, Math.floor(i / 10) * H);
   }
 }));
-writeFileSync(`${OUT}/placed_gradients.png`, PNG.sync.write(sheet));
-writeFileSync(`${OUT}/placed_gradients.tsv`, cells.map((c) => `${c.kind}\t${c.html}\n`).join(""));
+writeFileSync(`${OUT}/${NAME}.png`, PNG.sync.write(sheet));
+writeFileSync(`${OUT}/${NAME}.tsv`, cells.map((c) => `${c.kind}\t${c.html}\n`).join(""));
 console.log(browser.version(), process.platform, process.arch, cells.length, "cells");
 await browser.close();
