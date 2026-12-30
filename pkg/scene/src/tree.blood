@@ -138,10 +138,19 @@ fn Tree.has_sheet(t: Tree) -> bool {
 /// Whether there is a `<style>`, see `with_embedded`.
 fn Tree.has_style(t: Tree) -> bool { t.nodes.any({ n => n.kind == .Element && n.text == "style" }) }
 
-/// The places of the children, in order.
+/// The element for what a script has put into `document.head`. The writing API sends it before everything of the video,
+/// and refuses a `<head>` in the video itself.
+fn Tree.head(t: Tree) -> Option<u64> {
+    let first = t.nodes[ROOT].first
+    if first != NONE && t.nodes[first].kind == .Element && t.nodes[first].text == "head" { .Some(first) } else { .None }
+}
+
+/// The places of the children, in order. [[Tree.head]] is not among those of the root, because it is no part of the video:
+/// it is not drawn, and no selector counts it.
 pub fn Tree.children(t: Tree, place: u64) -> Vec<u64> {
     let out: Vec<u64> = []
     let at = t.nodes[place].first
+    if place == ROOT && t.head() is .Some(head) { at = t.nodes[head].after }
     while at != NONE {
         out.push(at)
         at = t.nodes[at].after

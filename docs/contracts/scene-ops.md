@@ -44,6 +44,7 @@ Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are u
 - A style that is not rendered at this frame is removed with RemoveStyle, never set to an empty string. An empty value would keep its place in the order.
 - Attributes have no order. An attribute that is not rendered at this frame is removed, not set to an empty string.
 - After every message, all nodes are in the tree. A node that is no longer rendered has been removed.
+- An element `head` that is the first child of the root holds what a script has put into `document.head`. It is no part of the video: it is not drawn, and no selector counts it. Its children are `<style>` elements, and each of their texts is read as a style sheet of its own. They count in this order, after the style sheets of the project and before every `<style>` in the video. The writing API sends no other `head` as the first child.
 - At most 256 levels of nodes are inside each other, not counting the root. The scene tree reports an error if there are more. The thread that lays out a frame needs 8 MiB of stack.
 - `audio` lists every clip heard in this frame, not the changes since the last one. No two records in a frame have the same `clip`. The message reader does not check this. The part that joins the records into a timeline must.
 - The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes, that `parent` is not a text node, that a `before` other than 0 is a child of `parent`, and that an insert makes no cycle. It reports an error if not.

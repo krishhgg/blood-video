@@ -1,0 +1,149 @@
+namespace bvideo.scene
+
+// What a script has put into `document.head` arrives as an element `head` before the video, with a text for each rule.
+
+priv fn head_with(styles: Vec<Vec<str>>, attributes: Vec<(str, str)> = []) -> Vec<bvideo.contract.Op> {
+    let ops: Vec<bvideo.contract.Op> = [.Create { id: 1000, tag: "head", source: .None }, .Insert { parent: 0, id: 1000, before: 0 }]
+    let id = 1001u32
+    for rules in styles {
+        let style = id
+        ops.push(.Create { id, tag: "style", source: .None })
+        for (name, value) in attributes { ops.push(.SetAttribute { id, name: name.clone(), value: value.clone() }) }
+        ops.push(.Insert { parent: 1000, id, before: 0 })
+        id += 1
+        for rule in rules {
+            ops.push(.CreateText { id, text: rule.clone() })
+            ops.push(.Insert { parent: style, id, before: 0 })
+            id += 1
+        }
+    }
+    ops
+}
+
+/// The color of a `<p class="a">` after these elements.
+priv fn color_in(sheet: str, head: Vec<bvideo.contract.Op>, styles: Vec<str>) -> str fails { BadScene } {
+    let ops = head.clone()
+    for op in with_styles(styles) { ops.push(op.clone()) }
+    color_with(sheet, ops)?
+}
+
+test "a rule in document.head counts after the sheets that a project imports, and before a style element of the video" {
+    let (red, green, blue) = (".a { color: rgb(255, 0, 0) }", ".a { color: rgb(0, 255, 0) }", ".a { color: rgb(0, 0, 255) }")
+    // Recorded from an installed copy, version 4.0.552, on Linux arm64.
+    assert color_in(red, head_with([[green]]), [])? == "0,255 Size.Auto"
+    assert color_in(red, head_with([[blue]]), [green])? == "0,255 Size.Auto"
+    // Two rules, and two elements.
+    assert color_in("", head_with([[red, green]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([[red], [green]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([[green], []]), [])? == "0,255 Size.Auto"
+    // Specificity and layers are above that order.
+    assert color_in("p.a { color: rgb(255, 0, 0) }", head_with([[green]]), [])? == "255,0 Size.Auto"
+    assert color_in("@layer a, b; @layer b { $red }", head_with([["@layer a { $green }"]]), [])? == "255,0 Size.Auto"
+    assert color_in("@layer b { $red }", head_with([["@layer a { $green }"]]), [])? == "0,255 Size.Auto"
+    // The attributes that packages write, and those that say whether it counts.
+    assert color_in(red, head_with([[green]], [("data-emotion", "css"), ("data-s", ""), ("nonce", "x")]), [])? == "0,255 Size.Auto"
+    assert color_in(green, head_with([[red]], [("media", "print")]), [])? == "0,255 Size.Auto"
+}
+
+test "each rule in document.head is read by itself" {
+    let green = ".a { color: rgb(0, 255, 0) }"
+    // As with insertRule(): a rule that is not closed ends with its text, and one that is no rule takes nothing with it.
+    assert color_in("", head_with([["i { color: red", green]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([["@media print { i { color: red }", green]]), [])? == "0,255 Size.Auto"
+    assert color_in("", head_with([[".a { color: rgb(0, 255, 0", "i { color: red }"]]), [])? == "0,255 Size.Auto"
+    // The text of a <style> has several.
+    assert color_in("", head_with([["i { color: red } $green"]]), [])? == "0,255 Size.Auto"
+    // A report says where the rule is.
+    assert color_in("", head_with([[green], [green, ".a { filter: blur(1px) }"]]), [])? == "BV2001 .a { filter: blur(1px) } (<style> 2 in document.head:1)"
+    assert color_in("", head_with([[green]], [("disabled", "")]), [])? == "BV3021 <style disabled>"
+}
+
+test "document.head is no part of the video" {
+    let green = "color: rgb(0, 255, 0)"
+    for selector in [":first-child", ":nth-child(1)", ":only-child", ":first-of-type"] {
+        assert color_in("", head_with([["p$selector { $green }"]]), [])? == "0,255 Size.Auto"
+    }
+    for selector in ["head ~ p", "style ~ p", "* + p"] { assert color_in("", head_with([["$selector { $green }"]]), [])? == "0,0 Size.Auto" }
+    // The rules may name it, and nothing of it is drawn.
+    let t = Tree.new()
+    t.apply(head_with([["[data-s] { display: block; width: 9px; height: 9px; background: rgb(255, 0, 0) }"]], [("data-s", "")]))?
+    let laid = lay_out(t, [], [], 64, 36)
+    assert laid.found.list.is_empty() && laid.boxes.len() == 1
+    assert t.children(ROOT).is_empty()
+    // Only as the first child of the root. Anywhere else it is an element of the video, and reported.
+    let u = Tree.new()
+    u.apply([.Create { id: 1, tag: "p", source: .None }, .Insert { parent: 0, id: 1, before: 0 }, .Create { id: 2, tag: "head", source: .None }, .Insert { parent: 0, id: 2, before: 0 }])?
+    assert u.children(ROOT).len() == 2 && !lay_out(u, [], [], 64, 36).found.list.is_empty()
+    // Only a <style> can be in it.
+    let v = Tree.new()
+    v.apply([.Create { id: 1, tag: "head", source: .None }, .Insert { parent: 0, id: 1, before: 0 }, .Create { id: 2, tag: "style", source: .None }, .Insert { parent: 1, id: 2, before: 0 }, .Create { id: 3, tag: "link", source: .None }, .Insert { parent: 1, id: 3, before: 0 }])?
+    assert lay_out(v, [], [], 64, 36).found.list.any({ f => f.code == "BV9002" })
+}
+
+priv fn boxed(id: u32, name: str, value: str) -> bvideo.contract.Op { .SetStyle { id, name: name.clone(), value: value.clone() } }
+
+/// The color that frame n gives to the box, one of seven.
+priv fn turn_of(n: u32) -> u32 { (n * 5 + n / 4) % 7 }
+
+/// A box that takes another class in each frame. A package gives the rule of a class when it is first used, so the order of
+/// the rules, and which one wins against `.b0`, depends on all frames before.
+priv struct Growing { t: Tree, given: Vec<u32>, next: u32 }
+
+priv fn new_growing() -> Growing fails { BadScene } {
+    let t = Tree.new()
+    t.apply([
+        .Create { id: 1, tag: "div", source: .None }, boxed(1, "width", "20px"), boxed(1, "height", "20px"), .Insert { parent: 0, id: 1, before: 0 }
+        .Create { id: 2, tag: "head", source: .None }, .Create { id: 3, tag: "style", source: .None }, .Insert { parent: 2, id: 3, before: 0 }, .Insert { parent: 0, id: 2, before: 1 }
+    ])?
+    Growing { t, given: [], next: 4 }
+}
+
+priv fn Growing.go_to(mut g: Growing, frame: u32) fails { BadScene } {
+    let ops: Vec<bvideo.contract.Op> = []
+    let kinds = [turn_of(frame), turn_of(frame + 3)]
+    for kind in kinds {
+        if g.given.contains(kind) { continue }
+        g.given.push(kind)
+        ops.push(.CreateText { id: g.next, text: ".b$kind { background-color: rgb(${kind * 30}, 0, 0) }" })
+        ops.push(.Insert { parent: 3, id: g.next, before: 0 })
+        g.next += 1
+    }
+    ops.push(.SetClass { id: 1, class: "b${kinds[0]} b${kinds[1]}" })
+    g.t.apply(ops)?
+}
+
+priv fn drawn_as(t: Tree) -> bvideo.contract.DisplayList {
+    let Painted { list, found, .. } = paint(lay_out(t, [], [], 64, 36, .WithoutRules), [], [], 64, 36)
+    assert std.text.join([d.to_text() for d in found.list], "") == ""
+    list
+}
+
+test "rules that collect in document.head give the same picture with 1, 4 and 8 workers" {
+    // What a page shows that has the winning color written on the element: that of the class whose rule came last.
+    let wanted: Vec<bvideo.contract.DisplayList> = []
+    let order: Vec<u32> = []
+    for n in 0u32..32 {
+        for kind in [turn_of(n), turn_of(n + 3)] { if !order.contains(kind) { order.push(kind) } }
+        let last = [kind for kind in order if kind == turn_of(n) || kind == turn_of(n + 3)]
+        let t = Tree.new()
+        t.apply([.Create { id: 1, tag: "div", source: .None }, boxed(1, "width", "20px"), boxed(1, "height", "20px"), boxed(1, "background-color", "rgb(${last[last.len() - 1] * 30}, 0, 0)"), .Insert { parent: 0, id: 1, before: 0 }])?
+        wanted.push(drawn_as(t))
+    }
+    // The script of every worker makes all frames from 0 on, and it draws only its own.
+    for workers in [1u32, 4, 8] { for own in 0u32..workers {
+        let g = new_growing()?
+        for n in 0u32..32 {
+            g.go_to(n)?
+            if n % workers == own { assert drawn_as(g.t) == wanted[n] }
+        }
+    } }
+    // The test would see it if a worker made only its own frames.
+    let g = new_growing()?
+    let differ = 0u32
+    for n in 0u32..32 {
+        if n % 4 != 1 { continue }
+        g.go_to(n)?
+        if drawn_as(g.t) != wanted[n] { differ += 1 }
+    }
+    assert differ == 8
+}
