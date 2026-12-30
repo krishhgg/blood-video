@@ -49,6 +49,8 @@ export const MOST_LAYOUTS = 100;
 let layouts = { frame: -1, count: 0 };
 /** The answers for one state of the page. */
 let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size> } | null = null;
+/** Another object for each layout that anybody has asked for. */
+export const lastLayout = (): object | null => known;
 /** The version that the host has. */
 let told = -1;
 

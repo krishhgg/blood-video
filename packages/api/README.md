@@ -324,6 +324,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `x instanceof` such a class | The window is a `Window` and an `EventTarget`. Otherwise `false` if we did not make `x`, and BV3007 if we did. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `scrollX`, `scrollY`, `pageXOffset`, `pageYOffset`, and `scrollTop` and `scrollLeft` of `document.scrollingElement` | 0, because nobody scrolls the page. How far it could be scrolled depends on the layout, so `scrollHeight` is an error, and so is scrolling |
 | `AbortController`, `AbortSignal` | As in a browser, also as the option `signal` of `addEventListener()`. `AbortSignal.timeout()` and `AbortSignal.any()` are errors |
+| `ResizeObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as `appendChild()` |
 | `document.defaultView` | The `window` |
 | `document.body` | An object to compare with. Every use of it is BV3007 |
@@ -334,6 +335,12 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `reportError()` | An error of the frame (BV3001) with its text |
 
 - **`getComputedStyle(ref.current)` knows `transform` and `opacity`**, as properties and with `getPropertyValue()`, where it is certain what a browser says: `"none"` and `"1"` if nothing gives the element a value, and `transform: none` or a number for `opacity` from its `style`. Anything else is BV3007 with its name, such as `getComputedStyle().height`. It is also an error if a rule of a style sheet may match, because only the renderer knows which rule wins. For that, the host gives the text of all sheets as `bloodVideo.styles`, or `""` if there is none. Without it, every answer is an error. The cases are in `test/fixtures/computed/`.
+- **A `ResizeObserver` looks once in each frame of the video**, also in those that nobody asked for: after the timers and the last animation frame, and before the picture. If its function changes something, React works and it looks again, so the change is in the same frame.
+  - **This differs from a browser**, which looks at each frame of its own. A size that comes and goes between two frames of the video is not told.
+  - More than 10 rounds of calls in one frame are an error (BV3013). In a browser such a size would go on changing. The number is our own choice.
+  - While `delayRender()` holds the frame, it looks too, so its function may call `continueRender()`.
+  - `contentRect`, `contentBoxSize` and `borderBoxSize` are there. These are BV3007: `devicePixelContentBoxSize`, watching the page itself, and watching an element inside of an `<svg>`.
+  - Each frame in which something is watched costs a layout, also if nobody asked for it.
 - The names were recorded in Chrome for Testing 161.0.8219.4 on Linux arm64, and are in `src/window-names.ts`. `test/fixtures/window/` has the recording and what we expected before it.
 - **`DOMContentLoaded`, `load` and `pageshow` come once**, before the first component, for listeners from the top of a module: `DOMContentLoaded` on `window` and `document`, the others on `window`.
 - `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.
