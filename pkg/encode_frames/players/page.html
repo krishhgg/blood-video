@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Player test</title>
+<video id="video" muted playsinline preload="auto" width="640" height="360"></video>
+<script>
+const video = document.getElementById("video");
+const TYPES = ['video/webm; codecs="vp9, opus"', 'video/webm; codecs="vp09.00.30.08, opus"', 'video/webm; codecs="vp9"', 'video/mp4; codecs="avc1.640028, mp4a.40.2"'];
+
+/** Waits for an event of the video. An error of the video or 20 seconds end the wait. */
+function wait(name, start, ms = 20000) {
+  return new Promise((done, fail) => {
+    const end = (what, value) => { clearTimeout(timer); video.removeEventListener(name, good); video.removeEventListener("error", bad); what(value); };
+    const good = () => end(done);
+    const bad = () => end(fail, new Error(`media error ${video.error?.code}: ${video.error?.message}`));
+    const timer = setTimeout(() => end(fail, new Error(`no "${name}" in ${ms} ms`)), ms);
+    video.addEventListener(name, good);
+    video.addEventListener("error", bad);
+    start();
+  });
+}
+
+const context = () => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 360 });
+  return canvas.getContext("2d", { willReadFrequently: true });
+};
+
+/** The mean colour of the middle of each of the 16 squares, and all pixels. */
+function read(source) {
+  const c = context();
+  c.drawImage(source, 0, 0, 640, 360);
+  const all = c.getImageData(0, 0, 640, 360).data;
+  const squares = [];
+  for (let i = 0; i < 16; i++) {
+    const sum = [0, 0, 0];
+    for (let y = 10; y < 30; y++) for (let x = i * 40 + 10; x < i * 40 + 30; x++) for (let k = 0; k < 3; k++) sum[k] += all[(y * 640 + x) * 4 + k];
+    squares.push(sum.map((s) => s / 400));
+  }
+  return { squares, all };
+}
+
+async function image(path) {
+  const made = new Image();
+  made.src = path;
+  await made.decode();
+  return read(made).all;
+}
+
+/** Everything that this browser does with the file. It judges nothing. */
+async function measure(file, hasSound, shown) {
+  const out = { agent: navigator.userAgent, types: Object.fromEntries(TYPES.map((t) => [t, video.canPlayType(t)])) };
+  try {
+    await wait("loadeddata", () => { video.src = file; video.load(); });
+    Object.assign(out, { duration: video.duration, width: video.videoWidth, height: video.videoHeight });
+    // Not in order, so every one is a real jump.
+    out.pictures = [];
+    for (const number of [shown[1], shown[2], shown[0]]) {
+      await wait("seeked", () => { video.currentTime = (number + 0.5) / 30; });
+      // Some browsers show the picture a little after the event.
+      await new Promise((done) => (video.requestVideoFrameCallback ? Promise.race([new Promise((r) => video.requestVideoFrameCallback(r)), new Promise((r) => setTimeout(r, 500))]).then(done) : setTimeout(done, 500)));
+      const { squares, all } = read(video);
+      const right = await image(`${number}.png`);
+      let sum = 0;
+      for (let i = 0; i < all.length; i++) if (i % 4 !== 3) sum += Math.abs(all[i] - right[i]);
+      out.pictures.push({ number, squares, meanError: sum / (640 * 360 * 3) });
+    }
+    await wait("seeked", () => { video.currentTime = 0; });
+    const from = performance.now();
+    await wait("ended", () => { video.play().catch(() => {}); }, 30000);
+    out.played = { until: video.currentTime, seconds: (performance.now() - from) / 1000 };
+  } catch (e) {
+    out.error = String(e);
+  }
+  if (hasSound) {
+    try {
+      const bytes = await (await fetch(file)).arrayBuffer();
+      const heard = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(bytes);
+      const channels = [0, 1].slice(0, heard.numberOfChannels).map((c) => heard.getChannelData(c));
+      const loud = channels[0].findIndex((v) => Math.abs(v) > 0.2);
+      const rms = (d) => Math.sqrt(d.slice(-9600, -4800).reduce((s, v) => s + v * v, 0) / 4800);
+      out.sound = { rate: heard.sampleRate, samples: heard.length, channels: channels.length, start: loud < 0 ? null : loud / heard.sampleRate, rms: channels.map(rms) };
+    } catch (e) {
+      out.soundError = String(e);
+    }
+  }
+  return out;
+}
+</script>

@@ -128,4 +128,4 @@ python3 pkg/encode_frames/check.py ./encode_frames
 
 The check makes 150 moving pictures with squares of flat colour. ffmpeg decodes the video. Size, colour tags, times, SSIM and flat colours must be right in every picture. [Sound](opus.md#checking-the-sound) is checked too. Then it makes seven wrong videos and has to refuse each: a black picture, one twice, all one late, one moved by 2 pixels, red and blue swapped, one missing, and sound that is 40 ms late.
 
-We have not tried any player yet.
+[players.md](players.md) has the tests in real players.
