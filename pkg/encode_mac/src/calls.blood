@@ -55,9 +55,9 @@ fn CallTime.end(c: CallTime) { c.running.with({ a => a.store(0, .SeqCst) }) }
 
 /// Milliseconds on a clock that stands still while the Mac sleeps, so a closed laptop does not make a call long. Only for
 /// [[CallTime.stuck]]. Other systems have no such calls, and get 0.
-pub fn awake_ms() -> u64 needs { System } {
+pub fn awake_ms() -> u64 needs { Clock } {
     // 1 is a Mac. CLOCK_UPTIME_RAW: "does not increment while the system is asleep", says clock_gettime(3).
-    if std.os.target_os() == 1 { System.nanoseconds(8) / 1000000 } else { 0 }
+    if std.os.target_os() == 1 { Clock.nanoseconds(8) / 1000000 } else { 0 }
 }
 
 test "only one call that takes a minute is stuck" {

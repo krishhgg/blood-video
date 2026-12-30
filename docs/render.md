@@ -24,7 +24,7 @@ The packages of the project have to be installed too, in its own folder.
 
 | Works today | Stops with an error today |
 |---|---|
-| On Linux a WebM file with VP9, and one PNG file for each frame everywhere | An `.mp4` file, and on a Mac any video file (BV6005) |
+| On Linux a WebM file with VP9, on a Mac an MP4 file with H.264, and one PNG file for each frame everywhere | An `.mp4` file on Linux, and a `.webm` file on a Mac (BV6005) |
 | Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
@@ -43,13 +43,15 @@ The arguments are those of [Remotion's `render`](https://www.remotion.dev/docs/c
 
 `<output>` ends with `/`, for example `frames/`. It becomes a folder with one PNG file for each frame, `000000.png` and up. The number is the number of the frame in the composition.
 
-A name that ends with `.webm` gives a video, only on Linux: VP9 in BT.709 with the frame rate of the composition. [vp9.md](vp9.md) says how close its colours are.
+A name that ends with `.webm` gives a video on Linux, with VP9. One that ends with `.mp4` gives a video on a Mac, with H.264 from the encoder built into macOS. Both have the frame rate of the composition and colours in BT.709. [vp9.md](vp9.md) and [h264.md](h264.md) say how close the colours are.
 
 - **It has no sound yet.** A film with a sound that is heard stops with an error (BV7001) before the first frame is drawn. It never becomes a silent video.
 - **It is not transparent.** Behind a frame that one can see through it is black, as in Remotion's video without transparency. PNG files keep the transparency.
 - The encoder takes only even sizes. Another size is an error before any frame is made (BV6024).
 
-**This version writes no `.mp4`.** For such a name, or without a name, it stops before any work with BV6005, and shows the command that works here. Any other name is an error.
+- On a Mac, a call to the encoder can get stuck. After 60 seconds in one call, without the time that the Mac slept, the command deletes its temporary files and ends with BV6025. An older file stays.
+
+For the video of the other system it stops before any work with BV6005, and shows what works here. Without a name, the output is an `.mp4`. Any other name is an error.
 
 An option is written as `--name value` or `--name=value`.
 

@@ -7,10 +7,10 @@
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
-//  - The name of an MP4 file stops before any work, and so does a wrong argument.
-//  - On Linux, a small film in which every frame clearly moves becomes a WebM file. It passes every line of check-video, also the
+//  - The name of a video that this system does not write, MP4 on Linux and WebM on a Mac, stops before any work, and so does a wrong argument.
+//  - A small film in which every frame clearly moves becomes a video, WebM on Linux and MP4 on a Mac. It passes every line of check-video, also the
 //    order of the pictures. Two films with a wrong order, one with a swapped and one with a doubled frame, do not pass.
-//  - The title card becomes a WebM file too, with the same bytes from 1 and from 4 workers. They are also the bytes that ENCODE_FRAMES, the
+//  - The title card becomes a video too. On a Mac it passes every line of check-video. On Linux it has the same bytes from 1 and from 4 workers. They are also the bytes that ENCODE_FRAMES, the
 //    program of pkg/encode_frames, makes from the PNG frames in their order. It passes check-video but for the order, see docs/vp9.md:
 //    hardly anything moves in some of its frames, and the encoder saves bits there. How many pictures that are is printed.
 //  - A film with sound does not become a silent video: it stops with BV7001, and an older file stays.
@@ -32,6 +32,8 @@ if (positionals.length !== 1) {
 const program = resolve(positionals[0]);
 const folder = mkdtempSync(join(tmpdir(), "end-to-end-"));
 const FRAMES = 150;
+/** The video that this system writes, and the one that it refuses. */
+const [VIDEO, OTHER] = process.platform === "darwin" ? ["mp4", "webm"] : ["webm", "mp4"];
 const UNSUPPORTED = join(root, "fixtures/title-card/unsupported.json");
 let failed = false;
 
@@ -141,18 +143,18 @@ async function titleCard() {
 
 /** Renders a video. It has to be the only thing in its folder, and nothing may be reported. */
 async function film(at, entry, composition, ...more) {
-  const { status, stdout, stderr } = await render(entry, composition, join(at, "new/film.webm"), "--json", ...more);
+  const { status, stdout, stderr } = await render(entry, composition, join(at, `new/film.${VIDEO}`), "--json", ...more);
   if (status !== 0) throw new Error(`the exit code is ${status}, with this text: ${stdout}${stderr}`);
   if (JSON.parse(stdout).diagnostics.length > 0) throw new Error(`it renders, but with warnings: ${stdout}`);
   const names = readdirSync(at, { recursive: true }).sort();
-  if (!isDeepStrictEqual(names, ["new", join("new", "film.webm")])) throw new Error(`there is not only the video: ${names.join(", ")}`);
-  return join(at, "new/film.webm");
+  if (!isDeepStrictEqual(names, ["new", join("new", `film.${VIDEO}`)])) throw new Error(`there is not only the video: ${names.join(", ")}`);
+  return join(at, `new/film.${VIDEO}`);
 }
 
 /** What check-video finds wrong with a video, and which pictures miss the line for the order. */
 async function compare(frames, video) {
   const json = `${video}.json`;
-  const { status, stdout, stderr } = await run(process.execPath, [join(root, "tools/check-video/check-video.mjs"), frames, video, "--format", "webm", "--rate", "30/1", "--json", json]);
+  const { status, stdout, stderr } = await run(process.execPath, [join(root, "tools/check-video/check-video.mjs"), frames, video, "--format", VIDEO, "--rate", "30/1", "--json", json]);
   // It writes the file only after it has compared all pictures.
   if (!existsSync(json)) throw new Error(`check-video ended with ${status}: ${stdout}${stderr}`);
   const { passed, problems, results } = JSON.parse(readFileSync(json, "utf8"));
@@ -193,8 +195,8 @@ async function order() {
     const files = join(at, wrong);
     mkdirSync(files);
     for (const file of readdirSync(frames)) copyFileSync(join(frames, name(from[Number.parseInt(file)] ?? Number.parseInt(file))), join(files, file));
-    await encode(files, `${files}.webm`, 640, 360);
-    const { wrongOrder } = await compare(frames, `${files}.webm`);
+    await encode(files, `${files}.${VIDEO}`, 640, 360);
+    const { wrongOrder } = await compare(frames, `${files}.${VIDEO}`);
     const wanted = Object.keys(from).map((n) => name(Number(n)));
     if (!isDeepStrictEqual(wrongOrder, wanted)) problems.push(`the film with ${wrong} frames: the order is wrong in ${wanted.join(", ")}, but these were found: ${wrongOrder.join(", ") || "none"}`);
   }
@@ -206,8 +208,11 @@ async function video() {
   const at = join(folder, "video");
   const [one, four] = [await film(join(at, "one"), "title-card/src/index.ts", "TitleCard", "--workers=1"), await film(join(at, "four"), "title-card/src/index.ts", "TitleCard", "--workers=4")];
   const problems = [];
-  if (!readFileSync(one).equals(readFileSync(four))) problems.push("1 and 4 workers give files with different bytes");
-  if (options.encoder === undefined) skipped("The comparison of the title card's bytes", "--encoder is not given.");
+  // The encoder of a Mac gives other bytes each time, so there both files are compared with the frames.
+  if (VIDEO === "mp4") problems.push(...(await compare(join(folder, "title-card"), one)).problems.map((problem) => `with 1 worker: ${problem}`));
+  else if (!readFileSync(one).equals(readFileSync(four))) problems.push("1 and 4 workers give files with different bytes");
+  if (VIDEO === "mp4") skipped("The comparison of the title card's bytes", "the encoder of a Mac gives other bytes each time.");
+  else if (options.encoder === undefined) skipped("The comparison of the title card's bytes", "--encoder is not given.");
   else {
     const own = join(at, "own.webm");
     await encode(join(folder, "title-card"), own, 1920, 1080);
@@ -215,6 +220,10 @@ async function video() {
   }
   const { others, wrongOrder } = await compare(join(folder, "title-card"), four);
   problems.push(...others);
+  if (VIDEO === "mp4") {
+    if (wrongOrder.length > 0) problems.push(`the frame before or after is closer in ${wrongOrder.join(", ")}`);
+    return problems;
+  }
   console.log(`  missed, as docs/vp9.md says: ${wrongOrder.length} of ${FRAMES} pictures of the title card are closer to the frame before or after${wrongOrder.length > 0 ? `: ${wrongOrder.join(", ")}` : ""}`);
   return problems;
 }
@@ -223,52 +232,55 @@ async function video() {
 async function withSound() {
   const at = join(folder, "sound");
   mkdirSync(at);
-  writeFileSync(join(at, "used.webm"), "from before");
+  writeFileSync(join(at, `used.${VIDEO}`), "from before");
   const problems = [];
-  for (const name of ["new.webm", "used.webm"]) {
+  for (const name of [`new.${VIDEO}`, `used.${VIDEO}`]) {
     const { status, stdout, stderr } = await render("refusals/late-audio/src/index.ts", "LateAudio", join(at, name), "--json");
     if (status !== 1) problems.push(`${name}: the exit code is ${status}, with this text: ${stdout}${stderr}`);
     const found = JSON.parse(stdout).diagnostics.map(({ code, severity, feature }) => [code, severity, feature]);
     if (!isDeepStrictEqual(found, [["BV7001", "error", "Audio"]])) problems.push(`${name}: found ${JSON.stringify(found)}`);
-    if (!isDeepStrictEqual(readdirSync(at), ["used.webm"]) || readFileSync(join(at, "used.webm"), "utf8") !== "from before") problems.push(`${name}: the folder did not stay as it was: ${readdirSync(at).join(", ")}`);
+    if (!isDeepStrictEqual(readdirSync(at), [`used.${VIDEO}`]) || readFileSync(join(at, `used.${VIDEO}`), "utf8") !== "from before") problems.push(`${name}: the folder did not stay as it was: ${readdirSync(at).join(", ")}`);
   }
   return problems;
 }
 
+/** By its first bytes. */
+const isVideo = (path) => (VIDEO === "mp4" ? readFileSync(path).toString("latin1", 4, 8) === "ftyp" : readFileSync(path).subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])));
+
 /** An older file stays if the render may not replace it, and after Ctrl-C. A whole render replaces it. */
 async function olderVideo() {
   const at = join(folder, "older");
-  const film = join(at, "film.webm");
+  const film = join(at, `film.${VIDEO}`);
   mkdirSync(at);
   writeFileSync(film, "from before");
   const problems = [];
   const same = (when) => {
-    if (!isDeepStrictEqual(readdirSync(at), ["film.webm"]) || readFileSync(film, "utf8") !== "from before") problems.push(`${when} the older file did not stay as it was: ${readdirSync(at).join(", ")}`);
+    if (!isDeepStrictEqual(readdirSync(at), [`film.${VIDEO}`]) || readFileSync(film, "utf8") !== "from before") problems.push(`${when} the older file did not stay as it was: ${readdirSync(at).join(", ")}`);
   };
   // The name is still free at the start, and taken as soon as the encoder has begun.
   const late = join(folder, "late");
   mkdirSync(late);
-  const rendering = render("title-card/src/index.ts", "TitleCard", join(late, "film.webm"), "--overwrite=false");
+  const rendering = render("title-card/src/index.ts", "TitleCard", join(late, `film.${VIDEO}`), "--overwrite=false");
   let isOver = false;
   void rendering.then(() => (isOver = true), () => (isOver = true));
   while (!isOver && !readdirSync(late, { withFileTypes: true }).some((entry) => entry.isFile())) await new Promise((next) => setTimeout(next, 5));
   if (isOver) problems.push("the render was over before the encoder began");
-  writeFileSync(join(late, "film.webm"), "from another program");
+  writeFileSync(join(late, `film.${VIDEO}`), "from another program");
   const beaten = await rendering;
   if (beaten.status !== 1 || !beaten.stderr.includes("BV6020") || !beaten.stderr.includes("something with this name exists")) problems.push(`for a name that is taken during the render the exit code is ${beaten.status}, with this text: ${beaten.stderr}`);
-  if (!isDeepStrictEqual(readdirSync(late), ["film.webm"]) || readFileSync(join(late, "film.webm"), "utf8") !== "from another program") problems.push(`the file of another program did not stay as it was: ${readdirSync(late).join(", ")}`);
+  if (!isDeepStrictEqual(readdirSync(late), [`film.${VIDEO}`]) || readFileSync(join(late, `film.${VIDEO}`), "utf8") !== "from another program") problems.push(`the file of another program did not stay as it was: ${readdirSync(late).join(", ")}`);
   const refused = await render("title-card/src/index.ts", "TitleCard", film, "--overwrite=false");
   if (refused.status !== 1 || !refused.stderr.includes("BV6020")) problems.push(`the exit code is ${refused.status}, with this text: ${refused.stderr}`);
   same("without the right to replace it");
 
   // The bundle's folder is there from the start. A file beside the older one means that the encoder has begun.
-  const writes = () => readdirSync(at, { withFileTypes: true }).some((entry) => entry.isFile() && entry.name !== "film.webm");
+  const writes = () => readdirSync(at, { withFileTypes: true }).some((entry) => entry.isFile() && entry.name !== `film.${VIDEO}`);
   const { status, text } = await stoppedWhen(writes, film);
   if (status !== 130 || !text.includes("BV6021")) problems.push(`after Ctrl-C the exit code is ${status}, with this text: ${text}`);
   same("after Ctrl-C");
 
   const again = await render("title-card/src/index.ts", "TitleCard", film, "--frames=0-1");
-  if (again.status !== 0 || !isDeepStrictEqual(readdirSync(at), ["film.webm"]) || !readFileSync(film).subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) problems.push(`a render over the older file ended with ${again.status}: ${again.stderr}`);
+  if (again.status !== 0 || !isDeepStrictEqual(readdirSync(at), [`film.${VIDEO}`]) || !isVideo(film)) problems.push(`a render over the older file ended with ${again.status}: ${again.stderr}`);
   return problems;
 }
 
@@ -326,7 +338,7 @@ async function early() {
   const problems = [];
   const entry = "title-card/src/index.ts";
   for (const [code, text, output, ...more] of [
-    [1, `blood-video render ${join(root, "fixtures", entry)} TitleCard ${join(at, "a")}.webm --crf=18`, "a.mp4", "--crf=18"],
+    [1, `blood-video render ${join(root, "fixtures", entry)} TitleCard ${join(at, "a")}${VIDEO === "mp4" ? "/" : ".webm"} --crf=18`, `a.${OTHER}`, "--crf=18"],
     [2, "error[BV6023]: --scale", "a/", "--scale", "2"],
     [2, "error[BV6023]: --new", "a/", "--new=2"],
   ]) {
@@ -342,7 +354,7 @@ try {
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C and videos", "the title card cannot be rendered yet.");
   else {
     await part("Ctrl-C", interrupted);
-    if (process.platform === "linux") {
+    if (process.platform === "linux" || process.platform === "darwin") {
       await part("a video where every frame moves", order);
       await part("a video of the title card", video);
       await part("a video over an older file", olderVideo);

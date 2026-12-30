@@ -570,10 +570,10 @@ priv fn some_gpu(e: Encoder) -> Gpu fails { bvideo.contract.MediaError } {
 }
 
 priv fn next_surface(mut e: Encoder, timeout_ms: u64) -> bvideo.contract.Target needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
-    let until = System.nanoseconds(8) + timeout_ms * 1000000
+    let until = Clock.nanoseconds(8) + timeout_ms * 1000000
     while take_output(mut e, 0)? {}
     while e.held + e.sent - e.received >= e.config.surfaces {
-        let now = System.nanoseconds(8)
+        let now = Clock.nanoseconds(8)
         // If the renderer holds every surface, no packet can free one.
         if now >= until || e.sent == e.received { return .Busy }
         let _ = take_output(mut e, (until - now + 999999) / 1000000)?

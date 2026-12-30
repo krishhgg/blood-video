@@ -2,11 +2,14 @@ Package {
     name: "bvideo.cli"
     entry: "bvideo.cli.main"
     deps: [
-        Dep { name: "bvideo.codecs", allow_ffi: true }
         Dep { name: "bvideo.contract" }
+        Dep { name: "encode_mac", source: .Path { path: "../encode_mac" }, allow_ffi: true }
+        Dep { name: "bvideo.file", caps: [.Fs] }
         Dep { name: "bvideo.js", allow_ffi: true }
         Dep { name: "bvideo.render", allow_ffi: true, caps: [.Fs, .Stdio, .Scheduler] }
         Dep { name: "bvideo.video_file", allow_ffi: true, caps: [.Fs] }
     ]
+    // For `std.Unsafe`, which the calls to Apple need.
+    ffi: Ffi {}
     caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
 }

@@ -70,6 +70,10 @@ pub extern service System {
     fn deadline(base: u64, nanoseconds: i64) -> u64 = "dispatch_time"
     fn lock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_lock"
     fn unlock(l: std.ffi.MutPtr<u32>) = "os_unfair_lock_unlock"
+}
+
+/// Any thread may read a clock.
+pub shareable extern service Clock {
     fn nanoseconds(clock: u32) -> u64 = "clock_gettime_nsec_np"
 }
 
@@ -182,4 +186,4 @@ pub extern service Video {
 }
 
 /// Every Apple service this package needs, for `needs` rows and `provide`.
-pub bundle Apple = { Audio, Foundation, System, Metal, CoreVideo, Video }
+pub bundle Apple = { Audio, Clock, Foundation, System, Metal, CoreVideo, Video }

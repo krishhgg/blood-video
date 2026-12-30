@@ -287,18 +287,18 @@ test "acquire gives out a limited number of surfaces and waits no longer than as
         let .Surface { frame: b } = e.acquire(0)? else { assert false; return }
         assert a.handle != b.handle && a.picture == surface_picture(SMALL)
         // The encoder has nothing, so waiting for it would be useless.
-        let asked = System.nanoseconds(8)
+        let asked = Clock.nanoseconds(8)
         assert e.acquire(5000)? is .Busy
-        assert System.nanoseconds(8) - asked < 2500000000
+        assert Clock.nanoseconds(8) - asked < 2500000000
         e.release(a)?
         assert (try { e.release(a)?; "none" } catch { e => code_of(e) }) == "invalid"
         let .Surface { frame: c } = e.acquire(0)? else { assert false; return }
         e.release(c)?
         // With a picture in the encoder, which will not answer, the whole time passes.
         e.sent = 1
-        let began = System.nanoseconds(8)
+        let began = Clock.nanoseconds(8)
         assert e.acquire(50)? is .Busy
-        assert System.nanoseconds(8) - began >= 49000000
+        assert Clock.nanoseconds(8) - began >= 49000000
         e.sent = 0
         e.release(b)?
     }
@@ -494,9 +494,9 @@ test "waiting for the GPU has a limit" {
         defer Foundation.release(gate)
         let stuck = some(Metal.command_buffer(some_gpu(e)?.queue), "command buffer")?
         Events.wait_on_gpu(stuck, gate, 1)
-        let began = System.nanoseconds(8)
+        let began = Clock.nanoseconds(8)
         assert (try { run_gpu_within(stuck, 50)?; "none" } catch { e => code_of(e) }) == "failed"
-        let waited = (System.nanoseconds(8) - began) / 1000000
+        let waited = (Clock.nanoseconds(8) - began) / 1000000
         Events.set(gate, 1)
         Metal.wait(stuck)
         assert waited >= 50 && waited < 2000 && Metal.status(stuck) == 4
