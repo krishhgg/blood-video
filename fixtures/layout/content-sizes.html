@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>content-sizes</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 5px; top: 4px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: fit-content; background-color: #e8a35c">Tag</div></div>
+      <div style="position: absolute; left: 111px; top: 4px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><div style="width: min-content; background-color: #ddd6c6">each word below</div></div>
+      <div style="position: absolute; left: 217px; top: 4px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: max-content; background-color: #ddd6c6">wider than its box</div></div>
+      <div style="position: absolute; left: 323px; top: 4px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: fit-content; margin: 0 auto; padding: 3px 8px; border-radius: 9px; background-color: #e8a35c">centred</div></div>
+      <div style="position: absolute; left: 429px; top: 4px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><div style="width: fit-content; background-color: #ddd6c6">as wide as there is room for it</div></div>
+      <div style="position: absolute; left: 535px; top: 4px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: fit-content; max-width: 60px; background-color: #ddd6c6">a limit of sixty</div></div>
+      <div style="position: absolute; left: 5px; top: 80px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="display: flex; flex-direction: column; gap: 3px"><div style="width: fit-content; background-color: #e8a35c">one</div><div style="width: fit-content; background-color: #e8a35c">three</div><div style="background-color: #ddd6c6">all of it</div></div></div>
+      <div style="position: absolute; left: 111px; top: 80px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="display: flex; gap: 4px"><div style="width: min-content; background-color: #e8a35c">two words</div><div style="flex: 1; background-color: #ddd6c6">rest</div></div></div>
+      <div style="position: absolute; left: 217px; top: 80px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><div style="display: flex; height: 50px; gap: 4px; background-color: #ddd6c6"><div style="height: fit-content; background-color: #e8a35c">low</div><div style="background-color: #e8a35c">tall</div><div style="height: min-content; align-self: flex-end; background-color: #e8a35c">end</div></div></div>
+      <div style="position: absolute; left: 323px; top: 80px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="display: inline-block; width: min-content; background-color: #e8a35c">in a line</div> next</div>
+      <div style="position: absolute; left: 429px; top: 80px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="position: relative; height: 50px; background-color: #ddd6c6"><div style="position: absolute; left: 0; right: 0; bottom: 6px; width: fit-content; margin: 0 auto; background-color: #e8a35c">middle</div></div></div>
+      <div style="position: absolute; left: 535px; top: 80px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><div style="position: relative; height: 50px; background-color: #ddd6c6"><div style="position: absolute; top: 4px; bottom: 4px; left: 6px; height: fit-content; background-color: #e8a35c">top</div></div></div>
+      <div style="position: absolute; left: 5px; top: 156px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: max-content; border: 2px solid #2f6f7a"><div style="width: 50%; background-color: #e8a35c">half</div>of the text</div></div>
+      <div style="position: absolute; left: 111px; top: 156px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: min-content; padding: 4px; background-color: #ddd6c6"><div style="display: flex; gap: 5px"><div style="background-color: #e8a35c">a b</div><div style="background-color: #e8a35c">c d</div></div></div></div>
+      <div style="position: absolute; left: 217px; top: 156px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><div style="width: fit-content; text-align: right; background-color: #ddd6c6">right<br />of the widest</div></div>
+      <div style="position: absolute; left: 323px; top: 156px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: fit-content; background-color: #ddd6c6"><img src="lantern.png" style="width: 30px; height: 20px" /> image</div></div>
+      <div style="position: absolute; left: 429px; top: 156px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: fit-content; transform: rotate(8deg); background-color: #e8a35c">turned</div></div>
+      <div style="position: absolute; left: 535px; top: 156px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: fit-content; white-space: pre; overflow: hidden; background-color: #ddd6c6">a  b&#10;long line here now</div></div>
+    </div>
+  </body>
+</html>

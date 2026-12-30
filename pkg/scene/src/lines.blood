@@ -207,7 +207,7 @@ priv fn width_in_line(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: 
     if outer(s.width, base, s.border_box, frame) is .Some(w) { return fit_width(s, w, base, frame) }
     let height = height_for(boxes, parent, at, base_height(inside), inside.width)
     let widths = child_widths(boxes, faces, at, height, base_height(inside), base, mut l)?
-    fit_width(s, shrink_to_fit(widths, inside.width - margins(s, inside.width).across()), base, frame)
+    fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, inside.width - margins(s, inside.width).across()), base, frame)
 }
 
 priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Images fails { TooComplex } {

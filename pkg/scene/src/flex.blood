@@ -159,7 +159,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
     } else if !column {
         let (a, b) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
         narrow = a
-        wide = b
+        wide = if s.basis == .Auto && s.width is .Content(fit) { by_contents(fit, (a, b), inside.width - margin.left - margin.right) } else { b }
     }
     item.base = std.num.max(from_basis ?? wide, frame)
     if is_loose {
@@ -179,9 +179,10 @@ priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item:
     let frame = borders(s).across() + paddings(s, inside.width).across()
     let free = room - item.cross_margin.0 - item.cross_margin.1
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
-    if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
+    if s.width == .Auto && boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
     if boxes[item.at].content is .Image { .. } { return .None }
-    .Some(fit_width(s, shrink_to_fit(child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), frame))
+    let widths = child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?
+    .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(inside.width), frame))
 }
 
 priv fn split(items: Vec<Item>, room: Option<i64>, gap: i64) -> Vec<Line> {
