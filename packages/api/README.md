@@ -131,7 +131,7 @@ Anything else in this table's right column is reported when it is used. Other na
 - The loudest sample is searched once for each array. Do not change an array after the first call: make a new one.
 - `channelWaveforms` must hold lists of numbers. `JSON.parse(JSON.stringify(audioData))` turns a `Float32Array` into an object without a length, which is an error.
 
-The samples of a file stay with the host. `visualizeAudio()` asks for the few that a frame needs. Reading `channelWaveforms[0]` loads that whole channel, and a script can hold 16,000,000 samples of all files together. More is an error. The arrays are the same in every frame, so do not write into them. A copy such as `{...audioData}` works and loads nothing. `JSON.stringify(audioData)` loads every channel.
+The samples of a file stay with the host. `visualizeAudio()` asks for the few that a frame needs. Reading `channelWaveforms[0]` loads that whole channel, and a script can hold 16,000,000 samples of all files together. More is an error. With several files, it can come with one worker and not with eight, because each worker holds only what its own frames read. The arrays are the same in every frame, so do not write into them. A copy such as `{...audioData}` works and loads nothing. `JSON.stringify(audioData)` loads every channel.
 
 **The bars of a loud file can differ visibly from Remotion's if it does not have 48,000 samples a second**, and a warning says so. Near full volume the smallest difference between Chrome's filter and ours decides whether a sample wraps around. Measured with WAV files against Chromium 161 on Linux x86-64, as bars of `64 * 5 * sqrt(value)` pixels, at most 64, with 256 values and smoothing:
 

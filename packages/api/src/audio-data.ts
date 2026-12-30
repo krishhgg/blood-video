@@ -74,7 +74,10 @@ class Sound {
     return range;
   }
   read(channel: number, start: number, count: number): Float32Array {
-    return new Float32Array(ask(this.asset, () => sounds!.samples(this.asset, channel, start, count)));
+    const samples = new Float32Array(ask(this.asset, () => sounds!.samples(this.asset, channel, start, count)));
+    // Fewer would leave a silent gap in the sound without a word.
+    if (samples.length !== count) refuse("audio", this.asset, `the host gave ${samples.length} samples instead of ${count}`, "This is a bug in Blood Video. Please report it.");
+    return samples;
   }
 
   #whole(list: Float32Array[], channel: number): Float32Array {

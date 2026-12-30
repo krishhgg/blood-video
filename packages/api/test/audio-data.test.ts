@@ -14,7 +14,7 @@ const HOST = `
   globalThis.asked = [];
   const sample = ${SAMPLE};
   // Samples in the file, samples a second in the file, channels.
-  const files = { "/public/a.wav": [16000, 48000, 2], "/public/loud.wav": [16000, 48000, 1], "/public/loud44.wav": [14701, 44100, 1], "/public/calm44.wav": [14701, 44100, 1], "/public/most.wav": [16000000, 48000, 1], "/public/more.wav": [16000001, 48000, 1], "/public/pieces.wav": [2500000, 48000, 1] };
+  const files = { "/public/a.wav": [16000, 48000, 2], "/public/short.wav": [16000, 48000, 1], "/public/loud.wav": [16000, 48000, 1], "/public/loud44.wav": [14701, 44100, 1], "/public/calm44.wav": [14701, 44100, 1], "/public/most.wav": [16000000, 48000, 1], "/public/more.wav": [16000001, 48000, 1], "/public/pieces.wav": [2500000, 48000, 1] };
   const lengthOf = (asset) => { if (!files[asset]) throw new Error("WAV format 6 is not supported"); return files[asset]; };
   globalThis.bloodVideo = {
     soundLength: (asset) => { asked.push("length " + asset); return lengthOf(asset); },
@@ -23,6 +23,7 @@ const HOST = `
       asked.push("samples " + channel + " " + start + " " + count);
       const [length, rate] = lengthOf(asset);
       if (count < 1 || count > 2 ** 20 || start < 0 || start + count > Math.floor(length * 48000 / rate)) throw new Error("outside the sound");
+      if (asset.includes("short")) count--;
       return (asset.includes("mo") ? new Float32Array(count) : Float32Array.from({ length: count }, (_, i) => sample(asset, channel, start + i))).buffer;
     },
   };`;
@@ -149,6 +150,16 @@ test("getAudioData() gives the same, and the length is rounded down", async (t) 
     const { value } = await show(1);
     // 14701 * 48000 / 44100 is 16001.09.
     assert.deepEqual([value.length, value.durationInSeconds], [16001, 16001 / 48000], engine);
+  });
+});
+
+test("an answer with too few samples is an error", async (t) => {
+  await inBoth(t, `(frame) => { const data = useAudioData(staticFile("short.wav")); return frame === 0 ? bars(data, 3) : data.channelWaveforms[0].length; }`, async (show, engine) => {
+    for (const [frame, wrong] of [[0, "31 samples instead of 32"], [1, "15999 samples instead of 16000"]] as const) {
+      const shown = await show(frame);
+      assert.deepEqual(said(shown), ["error BV7001 /public/short.wav"], engine);
+      assert.ok(shown.diagnostics[0]!.message.includes(wrong));
+    }
   });
 });
 
