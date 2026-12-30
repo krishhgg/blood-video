@@ -1,7 +1,7 @@
 namespace bvideo.scene
 
 @derive(std.Json)
-priv struct PageNode { parent: Option<u64>, tag: str, class: Option<str>, id: Option<str>, style: Option<str> }
+priv struct PageNode { parent: Option<u64>, tag: str, class: Option<str>, id: Option<str>, style: Option<str>, text: Option<str> = .None }
 @derive(std.Json)
 priv struct CascadeCase { css: Vec<str>, nodes: Vec<PageNode>, values: Vec<str> }
 
@@ -17,6 +17,8 @@ priv fn tree_of(nodes: Vec<PageNode>) -> Tree fails { BadScene } {
     }
     let t = Tree.new()
     t.apply(ops)?
+    // The same name can be there twice, as in a text of the browser.
+    for i in 0..nodes.len() { if nodes[i].text is .Some(text) { t.apply([.CreateText { id: 1000 + i.to_u32(), text: text.clone() }, .Insert { parent: i.to_u32() + 1, id: 1000 + i.to_u32(), before: 0 }])? } }
     for i in 0..nodes.len() { if nodes[i].style is .Some(style) { t.nodes[i + 1].style = declarations(style) } }
     t
 }
@@ -45,7 +47,8 @@ priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs 
         let t = tree_of(one.nodes)?
         // The recorded page is in a window that is not displayed, so that no `%` becomes pixels.
         let around = Findings { list: [] }
-        let styles = styles_of(one.css, 0, 0)
+        let imported = styles_of(one.css, 0, 0)
+        let styles = with_embedded(t, .Rules(imported.clone()), [], 0, 0, mut around) ?? imported
         // What the rules do to the page around the video is reported there, and is not compared.
         let m = match_all(t, styles, 640, 360, mut around)
         if around.list.any({ f => f.severity == .Error && (f.code != "BV2013" || f.message.contains("takes over")) }) {
@@ -97,6 +100,14 @@ test "whole pages with custom properties have the computed styles of Chromium" {
         let (bad, refused) = compare_cascade("pkg/scene/testdata/variables.jsonl")?
         assert bad == ""
         assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 14, below 7, page 3, elements 409"
+    }
+}
+
+test "whole pages with style elements have the computed styles of Chromium" {
+    provide { std.sys.Host } {
+        let (bad, refused) = compare_cascade("pkg/scene/testdata/embedded.jsonl")?
+        assert bad == ""
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2012 31, below 11, page 22, elements 449"
     }
 }
 
@@ -256,5 +267,87 @@ test "the deepest tree with style sheets fits on the stack of a thread" {
                 for found in std.tasks.for_n_bounded(4, 4, { _ => deep_styled_page(css, open, 256) }) { assert "$open: $found" == "$open: 257 " }
             }
         }
+    }
+}
+
+/// The colour of the first `<p>`, or what is reported, for a project with this style sheet.
+priv fn color_with(sheet: str, elements: Vec<bvideo.contract.Op>) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(elements)?
+    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("1.css", sheet.clone())], false, 640, 360))
+    if !laid.found.list.is_empty() { return std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], "; ") }
+    for b in laid.boxes { if b.place != ROOT && t.node(b.place).text == "p" { return "${(b.style.text.color.r * 255.0).round().to_u32()},${(b.style.text.color.g * 255.0).round().to_u32()} ${b.style.width}" } }
+    "none"
+}
+
+/// A `<style>` for each text, and a `<p>` after them.
+priv fn with_styles(texts: Vec<str>, attributes: Vec<(str, str)> = []) -> Vec<bvideo.contract.Op> {
+    let ops: Vec<bvideo.contract.Op> = []
+    for i in 0..texts.len() {
+        let id = (2 * i + 1).to_u32()
+        ops.push(.Create { id, tag: "style", source: .None })
+        for (name, value) in attributes { ops.push(.SetAttribute { id, name: name.clone(), value: value.clone() }) }
+        ops.push(.CreateText { id: id + 1, text: texts[i].clone() })
+        ops.push(.Insert { parent: id, id: id + 1, before: 0 })
+        ops.push(.Insert { parent: 0, id, before: 0 })
+    }
+    ops.push(.Create { id: 90, tag: "p", source: .None })
+    ops.push(.SetClass { id: 90, class: "a" })
+    ops.push(.Insert { parent: 0, id: 90, before: 0 })
+    ops
+}
+
+test "a style element counts after the sheets that a project imports" {
+    let red = "rgb(255, 0, 0)"
+    let green = "rgb(0, 255, 0)"
+    // Recorded from an installed copy, on Linux x64: at the same specificity it wins, and it reaches the page.
+    assert color_with(".a { color: $red }", with_styles([".a { color: $green }"]))? == "0,255 Size.Auto"
+    assert color_with("p.a { color: $red }", with_styles([".a { color: $green }"]))? == "255,0 Size.Auto"
+    assert color_with("", with_styles(["html { color: $green }"]))? == "0,255 Size.Auto"
+    assert color_with("", with_styles([".a { color: $red }", ".a { color: $green }"]))? == "0,255 Size.Auto"
+    // The layers of all sheets have one order.
+    assert color_with("@layer a, b; @layer b { .a { color: $red } }", with_styles(["@layer a { .a { color: $green } }"]))? == "255,0 Size.Auto"
+    assert color_with("@layer b { .a { color: $red } }", with_styles(["@layer a { .a { color: $green } }"]))? == "0,255 Size.Auto"
+    assert color_with("", with_styles(["@layer a { .a { color: $green !important } } .a { color: $red !important }"]))? == "0,255 Size.Auto"
+    // It is an element like others for selectors.
+    assert color_with("", with_styles(["p:first-child { color: $red } style + p { color: $green }"]))? == "0,255 Size.Auto"
+    // Attributes.
+    assert color_with("", with_styles([".a { color: $green }"], [("media", "screen and (min-width: 600px)"), ("type", "TEXT/CSS"), ("nonce", "x"), ("href", "a")]))? == "0,255 Size.Auto"
+    assert color_with("", with_styles([".a { color: $green }"], [("media", "print")]))? == "0,0 Size.Auto"
+    assert color_with("", with_styles([".a { color: $green }"], [("type", "text/x")]))? == "0,0 Size.Auto"
+    assert color_with("", with_styles([".a { color: $green }"], [("media", "(hover)")]))? == "BV2012 <style media=\"(hover)\">"
+    assert color_with("", with_styles([".a { color: $green }"], [("href", "a"), ("precedence", "low")]))? == "BV3021 <style href precedence>"
+    assert color_with("", with_styles([".a { color: $green }"], [("title", "a")]))? == "BV3021 <style title>"
+    // Reports name it. Its text can be displayed, and here it has no font.
+    assert color_with(".a { zed: 1 }", with_styles(["", "\n.a { filter: blur(1px) }"]))? == "BV2010 zed (1.css:1); BV2001 .a { filter: blur(1px) } (<style> 2:2)"
+    assert color_with("", with_styles(["style { display: block }"]))? == "BV4004 font-family"
+}
+
+priv fn font_reports(css: str, faces: Vec<Face>) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(with_styles([css.clone()]))?
+    std.text.join(["${d.code} ${d.feature}" for d in lay_out(t, [], faces, 640, 360, .WithoutRules).found.list], "; ")
+}
+
+test "a font of a style element is reported if another one has its name" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        assert font_reports("@font-face { font-family: 'poppins'; src: url(a.woff2) }", faces)? == "BV4001 @font-face 'poppins' (<style>:1)"
+        assert font_reports("@media screen { @font-face { src: url(a.woff2); font-family: PT Serif } }", faces)? == "BV4001 @font-face PT Serif (<style>:1)"
+        for fine in ["@font-face { font-family: Other; src: url(a.woff2) }", "@font-face { src: url(a.woff2) }", "@media print { @font-face { font-family: Poppins } }", ".a { font-family: Poppins }"] { assert font_reports(fine, faces)? == "" }
+        assert font_reports(".a { poppins: 1 }", faces)? == "BV2010 poppins (<style>:1)"
+        // The host loads those of the sheets that a project imports.
+        let t = Tree.new()
+        t.apply(with_styles([""]))?
+        assert lay_out(t, [], faces, 640, 360, Sheets.read([("1.css", "@font-face { font-family: Poppins } .b { color: red }")], false, 640, 360)).found.list == []
+    }
+}
+
+test "the scale of the output counts for a style element without other sheets" {
+    let t = Tree.new()
+    t.apply(with_styles(["@media (resolution: 2dppx) { .a { width: 1em } }"]))?
+    for (scale, width) in [(1.0f64, "Size.Auto"), (2.0, "${px(16.0)}")] {
+        let laid = lay_out(t, [], [], 640, 360, Sheets.read([], false, 640, 360, scale))
+        assert laid.found.list == [] && laid.boxes.any({ b => b.place != ROOT && t.node(b.place).text == "p" && "${b.style.width}" == width })
     }
 }

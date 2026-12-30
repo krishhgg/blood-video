@@ -42,6 +42,8 @@ priv fn is_empty_address(address: str) -> bool {
 
 /// Whether an attribute is one that this package follows, or cannot change the picture.
 priv fn is_known(tag: str, a: Named) -> bool {
+    // `counts_as_sheet` has looked at them.
+    if tag == "style" { return true }
     match a.name {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
         "src" => tag == "img",
