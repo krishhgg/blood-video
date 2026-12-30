@@ -1055,6 +1055,17 @@ test("a react-is older than React 19 is a warning if it is in the bundle", async
   assert.deepEqual(own.map(({ feature, message }) => [feature, message.split(".")[0]]), [["react-is 17.0.2", "used by this project"]]);
 
   assert.deepEqual(await found({ ...use("pie"), ...chart("pie"), ...reactIs("react-is", "19.3.1") }), []);
+  // This package was compared with old and new, in one version. Anyone else who uses the same copy is named.
+  const hoist = (version: string) => npmPackage("hoist-non-react-statics", { "index.js": 'exports.cells = require("react-is").isElement;\n' }, { version });
+  const messages = async (files: Files) => (await found(files)).map(({ feature, message }) => `${feature} ${message.split(".")[0]}`);
+  const names = use("hoist-non-react-statics", "pie");
+  const alone = use("hoist-non-react-statics");
+  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.2"), ...reactIs("react-is", "16.13.1") }), []);
+  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.1"), ...reactIs("react-is", "16.13.1") }), ["react-is 16.13.1 used by hoist-non-react-statics"]);
+  assert.deepEqual(await messages({ ...alone, ...hoist("3.3.2"), ...reactIs("react-is", "16.6.3") }), ["react-is 16.6.3 used by hoist-non-react-statics"]);
+  assert.deepEqual(await messages({ ...names, ...hoist("3.3.2"), ...chart("pie"), ...reactIs("react-is", "16.13.1") }), ["react-is 16.13.1 used by pie"]);
+  // Another copy, and one that nothing but the tested package uses.
+  assert.deepEqual(await messages({ ...names, ...hoist("3.3.2"), ...chart("pie"), ...reactIs("react-is", "16.13.1"), ...reactIs("pie/node_modules/react-is", "17.0.2") }), ["react-is 17.0.2 used by pie"]);
   // Installed, but used by nothing, or only by code for development.
   assert.deepEqual(await found(reactIs("react-is", "16.13.1")), []);
   const development = 'if (process.env.NODE_ENV !== "production") require("react-is").isElement({});\nexports.cells = (all) => all;\n';

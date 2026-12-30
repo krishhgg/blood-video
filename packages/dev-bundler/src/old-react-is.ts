@@ -12,6 +12,13 @@ interface Installed {
   version: unknown;
 }
 
+/**
+ * hoist-non-react-statics 3.3.2 copies the same with every react-is from 16.7.0 to 18.3.1 as with 19.3.1. Compared on React
+ * 19.3.1, for all pairs of a class, a function, memo, forwardRef and memo(forwardRef()). Its older versions do not all pass.
+ */
+const isUnharmed = (user: Installed | null, reactIs: string) =>
+  user?.name === "hoist-non-react-statics" && user.version === "3.3.2" && /^(16\.([7-9]|1[0-3])|17\.0|18\.[0-3])\.\d+$/.test(reactIs);
+
 /** One warning for the whole project, if an older react-is is in the output. */
 export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: ReadonlyMap<string, number>): Diagnostic[] {
   const known = new Map<string, Installed>();
@@ -45,7 +52,7 @@ export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: Read
       const version = (sizes.get(path) ?? 0) > 0 && (sizes.get(input) ?? 0) > 0 ? oldVersion(path) : null;
       const user = version === null ? null : packageOf(input);
       // Its files also load each other.
-      if (version === null || user?.name === "react-is") continue;
+      if (version === null || user?.name === "react-is" || isUnharmed(user, version)) continue;
       versions.add(version);
       users.add(user === null ? "this project" : typeof user.name === "string" ? user.name : user.folder.slice(user.folder.lastIndexOf("/node_modules/") + "/node_modules/".length));
     }
