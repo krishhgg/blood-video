@@ -17,9 +17,12 @@ function inPage(cases) {
   const answers = cases.map(({ sheet = "", content }) => {
     own.textContent = sheet;
     document.body.innerHTML = content === undefined ? "" : `<div style="width: ${content[0]}px; height: ${content[1]}px"></div>`;
-    const computed = getComputedStyle(page);
-    if (computed.getPropertyValue("writing-mode") !== computed.writingMode || computed.getPropertyValue("flex-direction") !== computed.flexDirection) return "getPropertyValue() differs";
-    return [computed.writingMode, computed.flexDirection, page.clientWidth, page.clientHeight, innerWidth, innerHeight, document.compatMode];
+    const styles = [];
+    for (const computed of [getComputedStyle(page), getComputedStyle(document.body)]) {
+      if (computed.getPropertyValue("writing-mode") !== computed.writingMode || computed.getPropertyValue("flex-direction") !== computed.flexDirection) return "getPropertyValue() differs";
+      styles.push(computed.writingMode, computed.flexDirection);
+    }
+    return [...styles, page.clientWidth, page.clientHeight, innerWidth, innerHeight, document.compatMode];
   });
   own.textContent = "";
   document.body.textContent = btoa(JSON.stringify(answers));
@@ -31,8 +34,8 @@ try {
   const { stdout } = await promisify(execFile)(chrome, ["--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--window-size=800,600", `--user-data-dir=${join(folder, "profile")}`, "--dump-dom", `file://${page}`], { maxBuffer: 1 << 26 });
   const answers = JSON.parse(Buffer.from(/<body>([\w+/=]+)<\/body>/.exec(stdout)[1], "base64").toString());
   const wrong = [];
-  for (const [at, [name, { writingMode = "horizontal-tb", flexDirection = "row" }]] of Object.entries(PAGE_CASES).entries()) {
-    const [expected, got] = [[writingMode, flexDirection, 800, 600, 800, 600, "CSS1Compat"], answers[at]].map((one) => JSON.stringify(one));
+  for (const [at, [name, { writingMode = "horizontal-tb", flexDirection = "row", body = {} }]] of Object.entries(PAGE_CASES).entries()) {
+    const [expected, got] = [[writingMode, flexDirection, body.writingMode ?? "horizontal-tb", body.flexDirection ?? "row", 800, 600, 800, 600, "CSS1Compat"], answers[at]].map((one) => JSON.stringify(one));
     if (expected !== got) wrong.push(`${name}: expected ${expected}, got ${got}`);
   }
   const count = Object.keys(PAGE_CASES).length;
