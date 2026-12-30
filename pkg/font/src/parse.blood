@@ -38,6 +38,9 @@ pub struct Font {
     priv ascent: i64
     priv descent: i64
     priv line_gap: i64
+    /// `xAvgCharWidth` of OS/2, and from the left to the right edge of all letters by `head`.
+    priv usual_width: i64
+    priv full_width: i64
     priv chars: CharMap
     priv hmtx: Table
     priv loca: Table
@@ -64,6 +67,9 @@ pub fn Font.glyph_count(f: Font) -> u32 { f.glyphs.to_u32() }
 
 /// Font units in one em. Divide outline coordinates by this and by `UNIT` to get ems.
 pub fn Font.units_per_em(f: Font) -> i64 { f.units }
+
+/// The width in font units that OS/2 gives for a usual letter, and that of the box in `head` around all letters.
+pub fn Font.letter_widths(f: Font) -> (i64, i64) { (f.usual_width, f.full_width) }
 
 /// Pixels as a fixed-point number, rounded to nearest. NaN gives 0 and huge values saturate.
 pub fn px(v: f64) -> i64 {
@@ -168,6 +174,7 @@ priv fn read_font(move data: Vec<u8>) -> Font fails { Malformed, Unsupported } {
         family: names.family, style: names.style, weight, italic
         units: units.to_i64(), glyphs, long_metrics, long_loca: loca_format == 1
         ascent: line.ascent, descent: -line.descent, line_gap: line.gap
+        usual_width: i16_at(d, os2, 2)?, full_width: i16_at(d, head, 40)? - i16_at(d, head, 36)?
         chars, hmtx, loca, glyf, kern, gpos, gsub, gdef, hvar, gvar, axis
         data: move data
     }

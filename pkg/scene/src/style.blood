@@ -225,6 +225,10 @@ pub struct Style {
     /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
     /// `own_styles`.
     is_button: bool = false
+    /// An `<input>` for text, see `set_field`. It has one box with the text in it, in the middle of its height.
+    is_field: bool = false
+    /// Its `size`: how many letters the width is for if no style sets it.
+    columns: u32 = 20
     /// What `border` is made from. Children can inherit it.
     priv sides: Four<Side> = NO_SIDES
     pub corners: Four<Corner> = SQUARE
@@ -246,6 +250,10 @@ pub struct Style {
     is_lifted: bool = false
     holds_children: bool = false
 }
+
+/// Whether the box can be smaller than its contents ask for (CSS Flexbox 1, section 4.5). An `<input>` cuts off, but does not scroll: its
+/// `overflow` is always `clip`.
+fn Style.scrolls(s: Style) -> bool { s.clips && !s.is_field }
 
 priv const ZERO: Length = Length.Px(0.0)
 priv const HALF: Length = Length.Percent(50.0)

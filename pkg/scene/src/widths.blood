@@ -7,7 +7,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Opti
     if boxes[at].style.contained != .No { return (0, 0) }
     if l.widths[at] is .Some((known, widths)) && known == height { return widths }
     spend(mut l, 1)?
-    let (least, most) = match boxes[at].content {
+    let (least, most) = if boxes[at].style.is_field { field_widths(boxes, faces, at, mut l) } else { match boxes[at].content {
         .Lines => line_widths(boxes, faces, at, mut l)?,
         .Blocks | .Image { .. } => {
             let least = 0i64
@@ -21,10 +21,42 @@ priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Opti
             (least, most)
         },
         .Flex => flex_widths(boxes, faces, at, height, mut l)?,
-    }
+    } }
     let result = (limited(std.num.max(least, 0)), limited(std.num.max(std.num.max(most, least), 0)))
     l.widths[at] = .Some((height, result))
     result
+}
+
+/// An `<input>` is as wide as its `size` says, whatever is in it. The HTML standard (section 15.5.6) gives a sum of the
+/// width of a usual letter and of the widest one, and leaves the rounding open. That is measured: `testdata/field-widths.tsv`.
+priv fn field_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> (i64, i64) {
+    let look = Look { place: boxes[at].place, parent: 0, source: boxes[at].source.clone(), style: boxes[at].style.clone(), is_decorated: false }
+    let ignored = Findings { list: [] }
+    // The text in it has the same font, and reports what is wrong with it.
+    if !find_font(faces, mut look, mut ignored) { return (0, 0) }
+    let size = look.style.text.letter_size()
+    let f = faces[look.face].font
+    let (columns, upem) = (boxes[at].style.columns, f.units_per_em())
+    let steps = (size.to_f32() * 100.0f32).floor().to_i64()
+    let width = field_width(f.letter_widths(), upem, steps, columns)
+    // A size has the 32 bits of the browser, so it is not exact here. Sizes that are not whole hundredths sometimes get the width of the next one, by what else is in the page.
+    let is_even = (size * 100.0 - (size * 100.0).round()).abs() < 0.001
+    // Every <input> starts with 40/3 px, and every recorded width of it follows the rule.
+    let is_sure = is_even || (size - 40.0 / 3.0).abs() < 0.0001 || (field_width(f.letter_widths(), upem, steps - 1, columns) == width && field_width(f.letter_widths(), upem, steps + 1, columns) == width)
+    // Under 9 px some fonts have another width there.
+    if !is_sure || size < 9.0 {
+        l.found.error("BV5001", "the width of an <input>", "it follows from `size` and the font, and we do not know the rounding for ${size}px", boxes[at].source, "Give it a `width`.")
+    }
+    (width, width)
+}
+
+/// The size is in hundredths of a pixel.
+priv fn field_width(letters: (i64, i64), upem: i64, steps: i64, columns: u32) -> i64 {
+    let ems = steps.to_f64() / 100.0 / upem.to_f64()
+    let usual = letters.0.to_f64() * ems
+    let widest = (letters.1.to_f64() * ems + 0.5).floor()
+    // A sum that is a whole number but for the last bits is that number.
+    limited((std.num.max(usual, (usual + 0.5).floor()) * (columns - 1).to_f64() + widest - 0.000001).ceil().to_i64() * PX)
 }
 
 /// The same for the border box of a child, whatever its own `width` and the limits for it are.
@@ -61,8 +93,9 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
     let (least, most) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height, 0), base_height, .None, mut l)?
     let low = least_outer(s.min_width, .None, s.border_box, frame)
     let high = outer(s.max_width, .None, s.border_box, frame)
-    // An image that takes a share of the width can become as narrow as needed.
-    let gives = boxes[at].content is .Image { .. } && (s.width.is_share() || s.max_width.is_share())
+    // An image that takes a share of the width can become as narrow as needed. For an `<input>`, only its `width` counts
+    // (recorded: `fields.txt`).
+    let gives = s.width.is_share() && (s.is_field || boxes[at].content is .Image { .. }) || (s.max_width.is_share() && boxes[at].content is .Image { .. })
     let margin = margins(s, 0).across()
     if boxes[parent].content == .Flex && !boxes[parent].style.direction.column {
         let (a, b) = as_item(s, boxes[parent].style.wrap, least, most, set, high, gives, frame)

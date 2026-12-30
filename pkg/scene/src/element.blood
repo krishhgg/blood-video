@@ -53,14 +53,16 @@ priv fn is_known(tag: str, a: Named) -> bool {
     match a.name {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
         "src" | "width" | "height" => tag == "img",
-        "type" => tag == "button",
+        "type" => tag == "button" || tag == "input",
+        // What they show is in `field_text`. The others say what a person may write, and nobody does.
+        "value" | "placeholder" | "size" | "readonly" | "required" | "pattern" | "maxlength" | "minlength" | "inputmode" | "enterkeyhint" | "autocapitalize" | "autocorrect" => tag == "input",
         // An empty one leads to the page itself. That one counts as visited, and has another colour (`testdata/links.tsv`).
         "href" => tag == "a" && !is_empty_address(a.value),
         "target" | "rel" => tag == "a" || tag == "form",
         "download" | "hreflang" | "referrerpolicy" => tag == "a",
         "for" => tag == "label",
         // What happens when it is sent, and nobody sends it.
-        "action" | "method" | "enctype" | "name" | "novalidate" | "autocomplete" => tag == "form",
+        "action" | "method" | "enctype" | "name" | "novalidate" | "autocomplete" => tag == "form" || (tag == "input" && (a.name == "name" || a.name == "autocomplete")),
         "dir" => a.value == "ltr",
         name => name.starts_with("data-") || name.starts_with("aria-"),
     }
@@ -79,11 +81,54 @@ priv fn instead_of(tag: str) -> str {
 /// Whether the size of a text is another one because of its font.
 priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && s.families[0].lower() == "monospace" }
 
+/// Whatever a project says: an `<input>` cuts off what does not fit (HTML standard, section 15.3.10), and has only one
+/// box in it, also with `display: flex` (recorded).
+priv fn set_field(n: Node, mut s: Style) {
+    s.is_field = true
+    s.columns = columns_of(attribute_of(n, "size") ?? "")
+    s.clips = true
+    s.display = match s.display { .Flex => .Block, .InlineFlex => .InlineBlock, d => d }
+}
+
+/// The `size` of an `<input>`, by the rules for numbers without a sign in section 2.3.4.2. Without one, and with 0, it is 20.
+priv fn columns_of(written: str) -> u32 {
+    let n = 0u32
+    let (is_before, has_sign) = (true, false)
+    for c in written.chars() {
+        if is_before && !has_sign && (c == ' ' || (c >= 9 && c <= 13 && c != 11)) { continue }
+        if is_before && !has_sign && c == '+' {
+            has_sign = true
+            continue
+        }
+        if c < '0' || c > '9' { break }
+        is_before = false
+        n = std.num.min(n * 10 + (c - '0'), MAX_COLUMNS)
+    }
+    if n == 0 { 20 } else { n }
+}
+
+/// More than fits into any frame.
+priv const MAX_COLUMNS: u32 = 100_000
+
+/// The line of text in an `<input>`: it never wraps, and is cut off at the sides. All recorded in Chromium: with a `height`
+/// that is not lower than the line, or in `%`, the line is as high as with `normal`. A line that is not at least one pixel
+/// higher than the letters are large counts as `normal` too.
+priv fn set_field_line(mut s: Style, field: Style) {
+    s.clips = true
+    s.text.wraps = false
+    let size = field.text.letter_size()
+    let height = match field.text.line_height { .Normal => return, .Times(n) => times_size(n, size), .Px(px) => units(rounded(px)) }.div_floor(PX)
+    let is_set = match field.height { .Set(.Px(px)) => height.to_f64() < px, .Set(_) => true, _ => false }
+    if is_set || height.to_f64() <= (size + 0.5).floor() { s.text.line_height = .Normal }
+}
+
 /// The style of an element at `place`, given that of its parent.
 priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes: bool, mut found: Findings) -> Style {
     let start = Style { text: parent.text.clone(), border_box: false }
     let own = own_styles(n, m.inner_lists.contains(place))
-    if own is .None { found.error("BV3020", shown_name(n), "this element is not supported", n.source, instead_of(n.text)) }
+    if own is .None && n.text == "input" {
+        found.error("BV3020", "<input type=\"${input_kind(n)}\">", "a browser draws this control itself, and that is not supported", n.source, "Use a <div> with the look in `style`, or an <input> of the type text, email, password, tel or url.")
+    } else if own is .None { found.error("BV3020", shown_name(n), "this element is not supported", n.source, instead_of(n.text)) }
     for a in n.attributes {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
         if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
@@ -101,6 +146,7 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
     }
     report_doubts(m.elements[place], m, n.source, mut found)
     s.is_button = n.text == "button"
+    if n.text == "input" { set_field(n, mut s) } else if parent.is_field { set_field_line(mut s, parent) }
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
     if is_plain_mono(s.text) && !is_plain_mono(parent.text) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.

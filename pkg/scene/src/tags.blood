@@ -46,6 +46,13 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         "li" => [("display", "list-item")],
         // 15.3.10 Form controls and 15.5.4 The button element, with the font of Chromium.
         "button" => [("display", "inline-block"), ("box-sizing", "border-box"), ("padding", "1px 6px"), ("border-width", "2px"), ("border-style", "outset"), ("border-color", "black"), ("background-color", "#efefef"), ("color", "black"), ("text-align", "center"), ("font", "400 13.3333333px Arial"), ("letter-spacing", "normal"), ("word-spacing", "normal"), ("text-transform", "none"), ("text-shadow", "none")],
+        // The same, and 15.5.6 The input element as a text entry widget. A border of its own is needed, see `read_style`.
+        "input" if is_field(n) => {
+            [("display", "inline-block"), ("padding", "1px 2px"), ("border-width", "2px"), ("border-style", "inset"), ("border-color", "#767676"), ("background-color", "white"), ("color", "black"), ("text-align", "start"), ("font", "400 13.3333333px Arial"), ("letter-spacing", "normal"), ("word-spacing", "normal"), ("text-transform", "none"), ("text-shadow", "none")]
+        },
+        // What is in it, see `add_field`.
+        name if name.starts_with("#value") => [("display", "block")],
+        name if name.starts_with("#placeholder") => hint_styles(),
         // 15.3.6 Sections and headings. An `h1` is as large inside of a `section` as anywhere else.
         "h1" => heading("2em", "0.67em"),
         "h2" => heading("1.5em", "0.83em"),
@@ -56,6 +63,15 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         _ => return .None,
     })
 }
+
+/// Recorded: the colour of a placeholder.
+priv fn hint_styles() -> Vec<(str, str)> { [("display", "block"), ("color", "#757575")] }
+
+/// The kind of an `<input>`.
+priv fn input_kind(n: Node) -> str { bvideo.css.kind_of_input(attribute_of(n, "type")) }
+
+/// Whether this is an `<input>` with one line of text.
+priv fn is_field(n: Node) -> bool { n.text == "input" && holds(bvideo.css.TEXT_FIELDS, input_kind(n)) }
 
 priv fn has_attribute(n: Node, name: str) -> bool { n.attributes.any({ a => a.name == name }) }
 

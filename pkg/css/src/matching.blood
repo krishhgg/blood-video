@@ -242,13 +242,41 @@ priv fn link(e: Element, answer: Answer) -> Answer {
     maybe_if(e.attributes.any({ a => a.name == "href" || a.name == "xlink:href" }))
 }
 
-priv fn button_state(page: Page, at: u64, state: OfButton) -> Answer {
-    let is_disabled = page.elements[at].attributes.any({ a => a.name == "disabled" })
+/// The kinds of `<input>` that are a field for one line of text. Without a `type`, or with one that a browser does not
+/// know, it is `text`: HTML standard, section 4.10.5. `search` is not among them, because Chromium keeps room at its end for a
+/// button to clear it (recorded).
+pub const TEXT_FIELDS: [str; 5] = ["email", "password", "tel", "text", "url"]
+/// The other kinds that a browser knows.
+priv const OTHER_INPUTS: [str; 17] = ["button", "checkbox", "color", "date", "datetime-local", "file", "hidden", "image", "month", "number", "radio", "range", "reset", "search", "submit", "time", "week"]
+
+/// The kind of an `<input>` with this `type`.
+pub fn kind_of_input(written: Option<str>) -> str {
+    let kind = ascii_lower(written ?? "text")
+    if knows(TEXT_FIELDS, kind) || knows(OTHER_INPUTS, kind) { kind } else { "text" }
+}
+
+priv fn attribute_of(e: Element, name: str) -> Option<str> {
+    for a in e.attributes { if a.name == name { return .Some(a.value.clone()) } }
+    .None
+}
+
+/// HTML standard, section 4.16.3, for a `<button>` and for an `<input>` that is a field for text. Chromium 161 says yes to
+/// `:optional` for a button too, though the standard names only `input`, `select` and `textarea`. It was recorded for
+/// buttons of each type and for 22 fields, alone, disabled, in a form and in a disabled `<fieldset>`.
+priv fn state_of(page: Page, at: u64, state: ControlState) -> Answer {
+    let e = page.elements[at]
+    let is_field = e.tag == "input"
+    if is_field && !knows(TEXT_FIELDS, kind_of_input(attribute_of(e, "type"))) { return .NotKnown }
+    let is_disabled = attribute_of(e, "disabled").is_some()
     match state {
-        .Yes => .Yes,
-        .No => .No,
-        .NotKnown => .NotKnown,
-        .IfDisabled | .IfEnabled => {
+        .Never => .No,
+        .Other => .NotKnown,
+        .Default => if is_field { .No } else { .NotKnown },
+        .Required => yes_if(is_field && attribute_of(e, "required").is_some()),
+        .Optional => yes_if(!is_field || attribute_of(e, "required").is_none()),
+        // Also with an empty one.
+        .HintShown => yes_if(is_field && attribute_of(e, "placeholder").is_some() && (attribute_of(e, "value") ?? "").is_empty()),
+        .Disabled | .Enabled => {
             if !is_disabled {
                 // One around it can disable it as well.
                 let up = page.elements[at].parent
@@ -257,7 +285,7 @@ priv fn button_state(page: Page, at: u64, state: OfButton) -> Answer {
                     up = page.elements[up].parent
                 }
             }
-            yes_if(is_disabled == (state == .IfDisabled))
+            yes_if(is_disabled == (state == .Disabled))
         },
     }
 }
@@ -282,7 +310,7 @@ priv fn Matcher.simple(mut m: Matcher, s: Selectors, one: Simple, page: Page, at
         .Not(list) => match m.any(s, list, page, at)? { .No => .Yes, .NotKnown => .NotKnown, .Yes => .No },
         .Never => .No,
         // A name with a `-` can be an element of the project's own.
-        .Control(state) if e.is_html && e.tag == "button" => button_state(page, at, state),
+        .Control(state) if e.is_html && (e.tag == "button" || e.tag == "input") => state_of(page, at, state),
         .Control(_) => maybe_if(e.is_html && (knows(CONTROLS, e.tag) || e.tag.contains("-"))),
         .Media => maybe_if(e.is_html && (e.tag == "video" || e.tag == "audio")),
         .AnyLink => link(e, .Yes),

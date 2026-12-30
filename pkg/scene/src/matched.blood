@@ -86,13 +86,20 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
             for (content, part) in [(winners.before, bvideo.css.Pseudo.Before), (winners.after, bvideo.css.Pseudo.After)] {
                 // Recorded: these two have no parts.
                 if content.is_none() || n.text == "img" || n.text == "br" { continue }
-                let w = c.look_part(styles, page, at, part)?
+                let w = c.look_part(styles, page, at, part, [])?
                 keep_texts(styles, w, mut m.texts)
                 if read_content(w, m, n.source, mut found) is .Some(text) {
                     // Only this function reads it.
                     w.wins.retain({ win => !(win.from is .Sheet(i) && m.texts.lookup(i) is .Some(d) && d.name == "content") })
                     parts.push(NewPart { owner: place, part, text, winners: move w })
                 }
+            }
+            if is_field(n) {
+                let (part, text) = field_text(n, mut found)
+                let w = c.look_part(styles, page, at, part, owns(if part == .Placeholder { hint_styles() } else { [("display", "block")] }))?
+                keep_texts(styles, w, mut m.texts)
+                refuse_hint_rules(w, m, n.source, mut found)
+                parts.push(NewPart { owner: place, part, text, winners: move w })
             }
             m.elements[place] = winners
         }
@@ -105,7 +112,61 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
     m
 }
 
-/// A `::before` or `::after` that a frame has. `text` is what its `content` says.
+/// What an `<input>` shows: its value, or its placeholder if that is empty. HTML standard, sections 4.10.5.1 and 4.10.5.3.10.
+/// Spaces stay as they are, so those that a paragraph would drop become spaces that it keeps.
+priv fn field_text(n: Node, mut found: Findings) -> (bvideo.css.Pseudo, str) {
+    let kind = input_kind(n)
+    let value = without_breaks(attribute_of(n, "value") ?? "")
+    if kind == "email" || kind == "url" { value = value.trim() }
+    if value.contains("\t") || (value.is_empty() && (attribute_of(n, "placeholder") ?? "").contains("\t")) {
+        found.error("BV5001", "a tab in an <input>", "the width of a tab is not supported", n.source, "Use spaces instead.")
+    }
+    if value.is_empty() {
+        let hint = with_fixed_spaces(without_breaks(attribute_of(n, "placeholder") ?? ""))
+        // Without any text the line is as high as with some.
+        return (.Placeholder, if hint.is_empty() { "\u{a0}" } else { hint })
+    }
+    if kind != "password" { return (.Value, with_fixed_spaces(value)) }
+    // One dot for each letter. A letter and the accents on it that are characters of their own have one together, and
+    // where that begins and ends has not been recorded.
+    let dots = ""
+    let is_known = true
+    for c in value.chars() {
+        dots.push("\u{2022}")
+        if c >= 0x300 { is_known = false }
+    }
+    if !is_known {
+        found.error("BV5001", "the value of an <input type=\"password\">", "how many dots this text has is known only for Latin letters without separate accents, digits and signs", n.source, "Use other letters. They are not shown anyway.")
+    }
+    (.Value, dots)
+}
+
+priv fn without_breaks(text: str) -> str { text.replace("\r", "").replace("\n", "") }
+
+priv fn with_fixed_spaces(text: str) -> str {
+    let out = ""
+    let after_space = true
+    for c in text.chars() {
+        if c == ' ' && after_space { out.push("\u{a0}") } else { out.push_char(c) }
+        after_space = c == ' '
+    }
+    if !out.ends_with(" ") { return out }
+    "${out[0..out.len() - 1]}\u{a0}"
+}
+
+/// What a rule for `::placeholder` can set here. These were compared with Chromium in pictures.
+priv const OF_HINT: [str; 10] = ["color", "opacity", "font-weight", "font-style", "letter-spacing", "word-spacing", "text-transform", "text-align", "text-shadow", "-webkit-text-fill-color"]
+
+priv fn refuse_hint_rules(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    for win in w.wins {
+        let .Sheet(i) = win.from else { continue }
+        let .Some(d) = m.texts.lookup(i) else { continue }
+        if holds(OF_HINT, d.name) || is_unseen(d.name) { continue }
+        found.error("BV2002", rule_text(d), "this property is not supported for `::placeholder`", source, "Set only the colour, the opacity, the weight or the style there, and the font on the <input>.")
+    }
+}
+
+/// A `::before` or `::after` that a frame has, or what is in an `<input>`. `text` is what it shows.
 priv struct NewPart { owner: u64, part: bvideo.css.Pseudo, text: str, winners: bvideo.css.Winners }
 
 /// The text of a `::before` or `::after`, or none if there is no such box: CSS Generated Content 3, section 2.
@@ -136,7 +197,7 @@ priv fn add_parts(t: Tree, parts: Vec<NewPart>, mut m: Matches) {
     for p in parts {
         let owner = new.nodes[p.owner]
         let (tag, source) = (owner.text.clone(), owner.source.clone())
-        let place = new.add_child(p.owner, new_node(0, .Element, "#${match p.part { .Before => "before", .After => "after" }} of <$tag>", source), p.part == .Before)
+        let place = new.add_child(p.owner, new_node(0, .Element, "#${match p.part { .Before => "before", .After => "after", .Value => "value", .Placeholder => "placeholder" }} of <$tag>", source), p.part == .Before)
         m.elements.push(bvideo.css.Winners { wins: p.winners.wins.clone(), doubts: p.winners.doubts.clone() })
         m.part_owners.push((p.owner, p.part == .After))
         if p.text.is_empty() { continue }
@@ -148,7 +209,7 @@ priv fn add_parts(t: Tree, parts: Vec<NewPart>, mut m: Matches) {
 }
 
 /// What to call an element in a report: `<div>`, or `::before of <div>`.
-priv fn shown_name(n: Node) -> str { if n.text.starts_with("#") { "::${n.text[1..]}" } else { "<${n.text}>" } }
+priv fn shown_name(n: Node) -> str { if n.text.starts_with("#value") { "<input>" } else if n.text.starts_with("#") { "::${n.text[1..]}" } else { "<${n.text}>" } }
 
 priv fn look_at(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
     c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img")?

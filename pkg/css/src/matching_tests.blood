@@ -127,7 +127,7 @@ test "what is not known says so" {
     let page = Page.new()
     let top = page.add(.None, "svg", false, [])
     let _ = page.add(.Some(top), "a", false, [named("xlink:href", "#b"), named("class", "a")])
-    let _ = page.add(.Some(top), "input", true, [named("class", "a")])
+    let _ = page.add(.Some(top), "input", true, [named("class", "a"), named("type", "checkbox")])
     assert letters(page, [".a:has(b)"])? == "n??"
     assert letters(page, [".a, :zed"])? == "???"
     assert letters(page, [":not(.a:has(b))"])? == "y??"
@@ -162,6 +162,20 @@ test "states of a button" {
     let _ = page.add(.Some(svg), "button", false, [named("disabled", "")])
     for (name, wanted) in [
         ("disabled", "nny??ynn"), ("enabled", "nyn??nnn"), ("optional", "nyy?yynn"), ("checked", "nnn?nnnn"), ("required", "nnn?nnnn"), ("valid", "n?????nn"),
+    ] { assert "$name ${letters(page, [":$name"])?}" == "$name $wanted" }
+}
+
+test "states of a field for text" {
+    let page = Page.new()
+    let top = page.add(.None, "div", true, [])
+    let fields: [Vec<(str, str)>; 12] = [
+        [], [("placeholder", "a")], [("placeholder", "a"), ("value", "b")], [("placeholder", ""), ("value", "")], [("required", "")], [("disabled", ""), ("required", "")], [("type", "EMAIL")],
+        [("type", "zed")], [("type", "search")], [("type", "checkbox")], [("type", "number"), ("placeholder", "a")], [("value", "a")],
+    ]
+    for one in fields { let _ = page.add(.Some(top), "input", true, [named(pair.0, pair.1) for pair in one]) }
+    for (name, wanted) in [
+        ("disabled", "nnnnnnynn???n"), ("enabled", "nyyyyynyy???y"), ("required", "nnnnnyynn???n"), ("optional", "nyyyynnyy???y"), ("placeholder-shown", "nnynynnnn???n"),
+        ("checked", "nnnnnnnnn???n"), ("default", "nnnnnnnnn???n"), ("valid", "n????????????"),
     ] { assert "$name ${letters(page, [":$name"])?}" == "$name $wanted" }
 }
 

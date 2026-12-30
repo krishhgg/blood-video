@@ -28,8 +28,8 @@ priv fn read_container(mut v: Values) -> Contained fails { BadValue } {
 
 /// Reports where there is no recording of a container, or no rule was found.
 priv fn refuse_container(s: Style, content: Content, n: Node, mut found: Findings) {
-    if content is .Image { .. } || (s.is_button && s.contained == .Size) {
-        found.error("BV5001", "container-type", "it is not supported on an image, and `size` not on a button", n.source, "Put it on an element around this one.")
+    if content is .Image { .. } || s.is_field || (s.is_button && s.contained == .Size) {
+        found.error("BV5001", "container-type", "it is not supported on an image or <input>, and `size` not on a button", n.source, "Put it on an element around this one.")
     } else if s.contained == .Size && s.ratio.is_some() {
         found.error("BV5001", "container-type", "`size` together with `aspect-ratio` is not supported", n.source, "Use `inline-size`, or give the box a height instead of the ratio.")
     }

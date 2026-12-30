@@ -155,7 +155,7 @@ BV5001 names `aspect-ratio` where we do not know the rule: contents that are hig
 
 With `container-type: inline-size` the contents of a box count as nothing for its own least and greatest width. So in a row, or in a box that is as wide as its contents, it can get narrow, and what is in it reaches out. With `size` the height does not come from the contents either. The margins of its children stay inside. `container-effects.tsv` has what does *not* change, as recorded: what lies on top of what, where absolute and `position: fixed` children refer to, and baselines.
 
-`container-name` alone changes nothing. `@container` is BV2012. `scroll-state` is BV2002, a container on an image or around the video BV5001 or BV2013, and so is `size` on a button or together with `aspect-ratio`.
+`container-name` alone changes nothing. `@container` is BV2012. `scroll-state` is BV2002, a container on an image, on an `<input>` or around the video BV5001 or BV2013, and so is `size` on a button or together with `aspect-ratio`.
 
 `cqw` and `cqi` count from the width of the nearest container around the element, `cqh` and `cqb` from the height of the nearest one with `size`, and from the view if there is none. `cqmin` and `cqmax` are the smaller and the larger of the two. The size is that of the content box, on whole 1/64 px. They are BV5001 where Chromium gives the container its width late and does not always lay out its contents again: in an item of a column with `flex-wrap`, or in one that has an `aspect-ratio`, no `width`, and is not stretched. So they are in a container with `size` that has a `min-height` but no `height`, if it is an item of a column or a row stretches it. An element is not a container for itself, but for its `::before` and `::after`. More than eight containers inside each other, each with a size that counts from the next one, are BV5001.
 
@@ -287,6 +287,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 | `code`, `kbd`, `samp`, `tt`, `pre` | `font-family: monospace`, see below |
 | `mark` | black on yellow |
 | `button` | see below |
+| `input` for text | see below |
 | `span`, `time`, `data`, `label`, `a` without `href`, `abbr` | nothing |
 | `img`, `br` | see [Layout](#layout) and [Text](#text) |
 
@@ -302,6 +303,13 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
   - The border that a browser gives it is reported with BV2002, so a button needs a `border` of its own, such as `none`. The reset sheets of Tailwind and others have one.
   - It starts as an `inline-block`, and that is reported in a line of text with BV5001. Give it `display: block` or `flex`, or put it in a flex box.
   - `type` is allowed. `disabled` is reported, because it changes the look.
+- **An `input`** of the `type` `text`, `email`, `password`, `tel` or `url`, or without a `type`, shows its `value`, or its `placeholder` if that is empty. Nobody types and nothing has the focus. It starts with black Arial of 40/3 px on white, padding of 1 and 2 px, and `content-box`. All of this is as recorded.
+  - Like a button it needs a `border` of its own, does not fill its parent, and is reported in a line of text.
+  - Without a width it is as wide as its `size` and its font say, 20 letters if it has no `size`. The rounding is not known for sizes under 9 px, and for a few that are not whole hundredths of a pixel. These are reported with BV5001: give it a `width`.
+  - The text is one line in the middle of its height, and what does not fit is cut off, also with `overflow: visible`. The `line-height` counts only if the field has no `height` or a lower one, and only from one pixel more than the font size on. Otherwise it is `normal`.
+  - A password shows one dot for each letter. Characters from U+0300 on in one are reported.
+  - `::placeholder` can have a colour, an opacity, a weight, a style, letter and word spacing, `text-align` and `text-shadow`. Everything else there is reported with BV2002.
+  - All other types, such as `checkbox`, `number`, `date` and `search`, are BV3020, because a browser draws them itself. `search` keeps room for a button at its end. `disabled` and `autofocus` are reported too.
 - **`width` and `height` of an `img`** are sizes in px, or in `%` with that sign, by the [HTML standard](https://html.spec.whatwg.org/multipage/rendering.html#dimRendering), section 15.4.3. Every rule of the project and the `style` attribute win over them, also `height: auto` in a reset sheet. What does not start with a number does nothing. If only one is set, the picture keeps its own shape.
 - **All other tags** are reported with BV3020 and their name. Tables and form controls have a layout of their own, and `sub` and `sup` move text up and down.
 
@@ -341,7 +349,7 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 70 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px. Only the text of an `<input>` is compared as a picture alone, because a script in a browser cannot ask for its place.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
@@ -350,6 +358,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows.
 
 `buttons.txt` has 292 layouts like those of `words.txt`, but about half of the elements are buttons. `labels.txt` has 300 like those of `text.txt` with text in buttons.
+
+`fields.txt` has layouts of the same kind with an `<input>` in them: 294 chosen ones, and 600 random ones. `record_fields.mjs` records the widths of 2,560 fields without one of their own, in 79 font sizes of four fonts.
 
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
