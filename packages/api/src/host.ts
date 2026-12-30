@@ -1,5 +1,6 @@
 // What a host such as pkg/js offers in its global bloodVideo. It is taken before any module of the project runs, and then the
 // global goes away. Otherwise a project could connect something else or change the writer, and frames would change without a word.
+import { objectText } from "./text.ts";
 import type { ScriptWriter } from "./wire.ts";
 
 interface Offered {
@@ -25,12 +26,5 @@ export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "functi
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
 /** Null for a host that gives the props only with a request. */
-export const inputProps = offered?.inputProps === undefined ? null : objectText(offered.inputProps);
+export const inputProps = offered?.inputProps === undefined ? null : objectText(offered.inputProps, "bloodVideo.inputProps");
 delete globals.bloodVideo;
-
-/** The text in the form that JSON.stringify gives, so that two can be compared. */
-function objectText(text: unknown): string {
-  const value: unknown = typeof text === "string" ? JSON.parse(text) : null;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError("bloodVideo.inputProps must be the JSON text of an object");
-  return JSON.stringify(value);
-}

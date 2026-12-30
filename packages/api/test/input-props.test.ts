@@ -89,6 +89,15 @@ test("the text may be written in any way, and must be an object", async () => {
   }
 });
 
+test("props of a request that are no object are refused, and the next request goes on", async () => {
+  const host = await load(bareRealm(), script);
+  for (const props of ["null", "[1]", "1", '"a"', "{", ""]) {
+    await assert.rejects(ask(host, { kind: "list", props }), /The props of a request must be the JSON text of an object/, props);
+    await assert.rejects(ask(host, { kind: "frame", composition: "Values", frame: 0, props }), /must be the JSON text of an object/, props);
+  }
+  assert.equal((await ask(host, { kind: "list", props: "{}" })).status, "compositions");
+});
+
 test("1, 4 and 8 workers give the same frames in any order when a module has read the props", async () => {
   const props = { list: [1, 2], title: "given" };
   const jobs = Array.from({ length: 24 }, (_, index) => index);
