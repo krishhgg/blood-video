@@ -2,9 +2,11 @@
 //
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_sizes.mjs 1 150 > pkg/scene/testdata/sizes.txt
+//   node pkg/scene/testdata/record_sizes.mjs 1 150 visible > pkg/scene/testdata/visible.txt
 //   node pkg/scene/testdata/record_sizes.mjs again pkg/scene/testdata/sizes.txt > new.txt
 //
 // The arguments are the seed and the number of layouts. The last one records the layouts of a file again.
+// With "visible", more boxes clip, and there is one group more, see below.
 //
 // Each layout takes two lines: the HTML, and for every element, in order, five groups with a | between them:
 //   x,y,width,height of getBoundingClientRect()
@@ -12,6 +14,8 @@
 //   clientLeft,clientTop,clientWidth,clientHeight
 //   x,y,width,height of the contentRect of a ResizeObserver
 //   width,height of its borderBoxSize
+//   x,y,width,height of the intersectionRect of an IntersectionObserver, or - if it does not intersect. The page is so
+//     much larger for it that only the boxes around an element cut it.
 // Numbers are written as JavaScript does, so that no digit is lost.
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
@@ -25,6 +29,7 @@ const next = () => {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+const withVisible = process.argv.includes("visible");
 const pick = (list) => list[Math.floor(next() * list.length)];
 const some = (chance) => next() < chance;
 
@@ -53,7 +58,8 @@ function style(depth) {
   add(0.3, "margin", () => `${small()} ${small()}`);
   add(0.3, "border", () => `${pick(["1px", "2.6px", "5px"])} solid #000`);
   add(0.2, "border-left", () => `${pick(["1px", "7px"])} solid #000`);
-  add(0.1, "overflow", () => "hidden");
+  add(withVisible ? 0.45 : 0.1, "overflow", () => "hidden");
+  if (withVisible) add(0.15, "border-radius", () => pick(["10px", "50%"]));
   add(0.2, "box-sizing", () => "content-box");
   if (some(0.35)) {
     const position = pick(["relative", "absolute"]);
@@ -110,11 +116,23 @@ function block(depth) {
   return `<div style="${style(depth)}">${inner}</div>`;
 }
 
+// Clips inside each other that often have nothing in common, or only an edge, with elements that reach far out of them.
+const near = () => pick(["0", "10px", "-10px", "60px", "-60px", "100px", "0.49px", "-30.3px"]);
+const turn = () => pick(["", "", "", "transform: translate(10px, -7.3px); ", "transform: scale(2); ", "transform: rotate(30deg); ", "transform: rotate(90deg); ", "transform: scale(0); "]);
+function apart(depth) {
+  const own = `${turn()}position: ${pick(["relative", "absolute"])}; left: ${near()}; top: ${near()}; width: ${pick(["40px", "100px", "0", "300px"])}; height: ${pick(["40px", "100px", "0", "200px"])}; ${some(0.75) ? "overflow: hidden; " : ""}${some(0.2) ? "border: 5px solid #000; " : ""}`;
+  const far = `<div style="${turn()}position: absolute; left: -${pick(["10px", "300px"])}; top: -${pick(["10px", "300px"])}; width: 700px; height: ${pick(["5px", "700px"])}"></div>`;
+  return `<div style="${own}">${depth < 3 ? apart(depth + 1) : ""}${some(0.6) || depth === 3 ? far : ""}</div>`;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
-else
+else {
+  // An absolute box in an inline element does not leave the clip around that element.
+  if (withVisible) layouts.push(`<div style="position: relative; width: 640px; height: 360px; font-family: 'PT Serif'; font-size: 13.3px; line-height: 20.5px"><div style="overflow: hidden"><span style="border: 1px solid #000; position: relative">word<div style="position: absolute; left: 20.5px; top: 10px; width: 20px; height: 10px"></div></span></div></div>`);
   for (let n = Number(process.argv[3] ?? 400); n > 0; n--)
-    layouts.push(`<div style="position: relative; width: 640px; height: 360px; font-family: 'PT Serif'; font-size: ${pick(["16px", "20px", "13.3px"])}; line-height: ${pick(["1.3", "24px", "20.5px"])}">${block(0)}</div>`);
+    layouts.push(`<div style="position: relative; width: 640px; height: 360px; font-family: 'PT Serif'; font-size: ${pick(["16px", "20px", "13.3px"])}; line-height: ${pick(["1.3", "24px", "20.5px"])}">${withVisible && some(0.3) ? apart(0) : block(0)}</div>`);
+}
 
 const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
@@ -122,7 +140,7 @@ const page = await context.newPage();
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/block-flow.html`).href);
 await page.evaluate(() => document.fonts.ready);
 for (const html of layouts) {
-  const sizes = await page.evaluate(async (html) => {
+  const sizes = await page.evaluate(async ([html, withVisible]) => {
     document.body.innerHTML = html;
     const tags = (text) => text.match(/<\/?[a-z]\w*/g)?.join() ?? "";
     if (tags(document.body.innerHTML) !== tags(html)) throw new Error(`The HTML parser changes ${html}`);
@@ -138,6 +156,18 @@ for (const html of layouts) {
       for (const e of all) observer.observe(e);
       setTimeout(done, 500);
     });
+    const visible = new Map();
+    if (withVisible)
+      await new Promise((done) => {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) visible.set(e.target, e);
+            if (visible.size === all.length) done(observer.disconnect());
+          },
+          { rootMargin: "100000px" },
+        );
+        for (const e of all) observer.observe(e);
+      });
     const numbers = (r) => [r.x, r.y, r.width, r.height].join(",");
     return all
       .map((e) => {
@@ -149,10 +179,11 @@ for (const html of layouts) {
           [e.clientLeft, e.clientTop, e.clientWidth, e.clientHeight].join(","),
           entry ? numbers(entry.contentRect) : "-",
           entry ? [entry.borderBoxSize[0].inlineSize, entry.borderBoxSize[0].blockSize].join(",") : "-",
+          ...(withVisible ? [visible.get(e).isIntersecting ? numbers(visible.get(e).intersectionRect) : "-"] : []),
         ].join("|");
       })
       .join(" ");
-  }, html);
+  }, [html, withVisible]);
   console.log(`${html}\n${sizes}`);
 }
 await browser.close();
