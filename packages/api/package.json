@@ -20,7 +20,8 @@
     },
     "googleFont": "./src/google-fonts.ts",
     "provides": {
-      "remotion": "./src/index.ts"
+      "remotion": "./src/index.ts",
+      "@remotion/media": "./src/remotion-media.ts"
     }
   },
   "dependencies": {

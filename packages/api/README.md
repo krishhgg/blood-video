@@ -97,7 +97,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
-| `Audio` | Always refused, at the place where it is written |
+| `Audio`, `Html5Audio`, and `Audio` from `@remotion/media` | Draw nothing. Each one that is heard is a [record](../../docs/contracts/audio-timeline.md) in the message of the frame. The [render command](../../docs/render.md) puts WAV files into a WebM video. It leaves the sound out of a folder of pictures, with one warning, and stops if a file is missing. See [sound](#sound). |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
 
@@ -118,6 +118,28 @@ Anything else in this table's right column is reported when it is used. Other na
   Hooks and functions such as `useMotionValue`, `useSpring`, `useTime` and `animate()` ask for the time, so they stop with BV3008. The packages turn `initial={{ opacity: 0 }}` into 0.001 by themselves.
 
   The tests use version 15.0.3 of both packages. Version 11.18.2, 12.43.0, 13.5.1 and 14.14.0 of `framer-motion` gave the same in a short check. We know the components by an internal mark of the packages, and a test fails if a new version no longer has it.
+
+### Sound
+
+`trimBefore`, `trimAfter`, `durationInFrames`, `volume`, `playbackRate`, `loop` and `muted` are followed in both components, `startFrom` and `endAt` only in `Html5Audio`, and `from` and `hidden` only in `Audio` from `@remotion/media`. A sound that is `muted` or past its end is not in the message. A sound in a frozen `Sequence` is not either: Remotion plays none. Of two sounds that are equal, one is: the first of `Html5Audio`, the last of `@remotion/media`.
+
+A sound that begins between two frames is heard from the next frame, without the part of the file before it. If its `Sequence` ends between two frames, `Html5Audio` plays to the end of the last frame and `Audio` from `@remotion/media` stops at the exact place, as in Remotion. With `loop`, both play to the end of the frame.
+
+A sound inside a hidden `<Activity>` of React is not in the message, from the first hidden frame on. Remotion plays none there either.
+
+A function for `volume` counts from the first frame in which the sound is heard, as in Remotion. With `<Sequence from={10} trimBefore={5}>` it gets 0 in frame 10 of the film, where `useCurrentFrame()` is 5. In a `Sequence` that began before the film, it gets 0 in the first frame of the film.
+
+These are errors (BV7003), with the setting in the name:
+
+| Setting | Why |
+| --- | --- |
+| `playbackRate` with `preservePitch` | The pitch changes with the speed. `Html5Audio` keeps the pitch by default, so it needs `preservePitch={false}` |
+| `playbackRate` that changes | One speed for the whole sound. A number that changes is found by the render command, which [compares the frames](../../docs/contracts/audio-timeline.md#from-one-frame-to-the-next) |
+| `trimAfter` that changes, in `Audio` from `@remotion/media` | Not recorded what Remotion does. `trimBefore` may change, and each frame is then heard from its own place. `Html5Audio` may change both |
+| `toneFrequency` other than 1 | No other pitch |
+| `audioStreamIndex` other than 0 | Only the first sound of a file |
+| `volume` as a function with `loop` | It gets the frame of the round, and nothing tells us yet how long the file is. `loopVolumeCurveBehavior="extend"` works |
+| `loop` in a `Sequence` that begins between two frames | The first round would be shorter than the others |
 
 ### Repeatable frames
 

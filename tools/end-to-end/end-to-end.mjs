@@ -1,9 +1,10 @@
 // Runs the finished program on whole projects, as a user does.
 //
-//   node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update]
+//   node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update] [--only TEXT]
 //
-//  - The projects in fixtures/refusals stop with the problems in their expected.json, each with a code
-//    and a fix. No folder appears, and frames that had the name stay as they were.
+//  - The projects in fixtures/refusals say what is in their expected.json, each with a code and a fix. If an error is
+//    among it, they stop: no folder appears, and frames that had the name stay as they were. If there are only warnings,
+//    all frames are there.
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
@@ -13,8 +14,14 @@
 //  - The title card becomes a video too. On a Mac it passes every line of check-video. On Linux it has the same bytes from 1 and from 4 workers. They are also the bytes that ENCODE_FRAMES, the
 //    program of pkg/encode_frames, makes from the PNG frames in their order. It passes check-video but for the order, see docs/vp9.md:
 //    hardly anything moves in some of its frames, and the encoder saves bits there. How many pictures that are is printed.
-//  - A film with sound does not become a silent video: it stops with BV7001, and an older file stays.
+//  - A film with a sound that begins late becomes a video that is silent until then, and then has the samples of the file.
+//  - A film with a flash and a click in the first, the middle and the last frame: the flashes are in exactly these pictures, each click begins at
+//    most 1 sample beside its picture, both tracks are 3 s long, and 1, 4 and 8 workers give the same bytes, or on a Mac three files that are all right. ffmpeg decodes both.
+//  - A film with trims, a loop, a volume that changes and another speed has the samples that follow from its files, see tools/check-video.
+//  - A loop whose trimAfter is behind the end of its file is an error (BV7003), and no video appears.
 //  - Ctrl-C and --overwrite=false leave an older video as it was, the second one also if it appears during the render. All of this needs ffmpeg.
+//
+// --only runs just the parts with this text in their name.
 //
 // Exit code: 0 passed, 1 failed.
 import { execFile, spawn } from "node:child_process";
@@ -22,11 +29,12 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readd
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
+import { soundOf, soundProblems } from "../check-video/sound.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
-const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { encoder: { type: "string" }, update: { type: "boolean", default: false } } });
+const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { encoder: { type: "string" }, update: { type: "boolean", default: false }, only: { type: "string" } } });
 if (positionals.length !== 1) {
-  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update]");
+  console.error("usage: node tools/end-to-end/end-to-end.mjs PROGRAM [--encoder ENCODE_FRAMES] [--update] [--only TEXT]");
   process.exit(1);
 }
 const program = resolve(positionals[0]);
@@ -37,8 +45,9 @@ const [VIDEO, OTHER] = process.platform === "darwin" ? ["mp4", "webm"] : ["webm"
 const UNSUPPORTED = join(root, "fixtures/title-card/unsupported.json");
 let failed = false;
 
-/** Runs one part. Its problems are printed, and fail the script at the end. */
+/** Runs one part, unless --only names others. Its problems are printed, and fail the script at the end. */
 async function part(name, work) {
+  if (options.only !== undefined && !name.includes(options.only)) return;
   const start = performance.now();
   let problems;
   try {
@@ -99,18 +108,22 @@ async function refusal(project) {
   mkdirSync(join(used, "out"));
   writeFileSync(join(used, "out/000000.png"), "a frame from before");
   const [asText, asJson] = await Promise.all([render(entry, composition, `${join(empty, "out")}/`), render(entry, composition, `${join(used, "out")}/`, "--json")]);
-  if (asText.status !== 1) problems.push(`the exit code is ${asText.status}, not 1`);
-  if (readdirSync(empty).length > 0) problems.push(`these files appeared: ${readdirSync(empty).join(", ")}`);
+  const stops = unsupported.some(({ severity }) => severity !== "warning");
+  if (asText.status !== (stops ? 1 : 0)) problems.push(`the exit code is ${asText.status}`);
+  if (!stops) {
+    const [drawn, replaced] = [empty, used].map((path) => readdirSync(join(path, "out")).map((name) => readFileSync(join(path, "out", name))));
+    if (drawn.length !== 60 || !isDeepStrictEqual(drawn, replaced)) problems.push(`there are ${drawn.length} and ${replaced.length} frames, not twice the same 60`);
+  } else if (readdirSync(empty).length > 0) problems.push(`these files appeared: ${readdirSync(empty).join(", ")}`);
 
-  if (asJson.status !== 1) problems.push(`with --json the exit code is ${asJson.status}, not 1`);
-  if (!isDeepStrictEqual([readdirSync(used), readdirSync(join(used, "out"))], [["out"], ["000000.png"]])) problems.push(`beside the frames from before there is now: ${readdirSync(used, { recursive: true }).join(", ")}`);
-  else if (readFileSync(join(used, "out/000000.png"), "utf8") !== "a frame from before") problems.push("the frame from before was changed");
+  if (asJson.status !== asText.status) problems.push(`with --json the exit code is ${asJson.status}`);
+  if (stops && !isDeepStrictEqual([readdirSync(used), readdirSync(join(used, "out"))], [["out"], ["000000.png"]])) problems.push(`beside the frames from before there is now: ${readdirSync(used, { recursive: true }).join(", ")}`);
+  else if (stops && readFileSync(join(used, "out/000000.png"), "utf8") !== "a frame from before") problems.push("the frame from before was changed");
 
   const { diagnostics } = JSON.parse(asJson.stdout);
   const found = problemsOf(asText, asJson).map(({ code, ...rest }) => rest);
-  const wanted = unsupported.map(({ text, ...rest }) => rest);
+  const wanted = unsupported.map(({ text, severity, ...rest }) => rest);
   if (!isDeepStrictEqual(found, wanted)) problems.push(`found ${JSON.stringify(found)}`, `wanted ${JSON.stringify(wanted)}`);
-  for (const d of diagnostics) if (!/^BV\d{4}$/.test(d.code) || d.severity !== "error" || d.fix === "") problems.push(`${d.feature} has no code, no fix, or is not an error`);
+  for (const [i, d] of diagnostics.entries()) if (!/^BV\d{4}$/.test(d.code) || d.severity !== (unsupported[i]?.severity ?? "error") || d.fix === "") problems.push(`${d.feature} has no code or no fix, or is ${d.severity}`);
   return problems;
 }
 
@@ -228,24 +241,133 @@ async function video() {
   return problems;
 }
 
-/** As long as a video has no sound, a film with one stops. It begins late, so the first frames alone do not show it. */
+/**
+ * The sound of a video. The film plays a file from frame 30 on: before that it has to be silent, and from there on it has to be
+ * that file. An `Audio` of `remotion` plays a file with one channel 0.7071 as loud on each side, see docs/contracts/audio-timeline.md.
+ */
 async function withSound() {
-  const at = join(folder, "sound");
-  mkdirSync(at);
-  writeFileSync(join(at, `used.${VIDEO}`), "from before");
+  const video = await film(join(folder, "sound"), "refusals/late-audio/src/index.ts", "LateAudio");
+  const decoder = spawn("ffmpeg", ["-v", "error", "-i", video, "-map", "0:a", "-f", "f32le", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+  const parts = [];
+  for await (const part of decoder.stdout) parts.push(part);
+  const bytes = Buffer.concat(parts);
+  const heard = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  // The header of this file has 44 bytes. It has one channel with 48,000 samples a second, as many as the video.
+  const file = readFileSync(join(root, "fixtures/refusals/late-audio/public/chime.wav")).subarray(44);
   const problems = [];
-  for (const name of [`new.${VIDEO}`, `used.${VIDEO}`]) {
-    const { status, stdout, stderr } = await render("refusals/late-audio/src/index.ts", "LateAudio", join(at, name), "--json");
-    if (status !== 1) problems.push(`${name}: the exit code is ${status}, with this text: ${stdout}${stderr}`);
-    const found = JSON.parse(stdout).diagnostics.map(({ code, severity, feature }) => [code, severity, feature]);
-    if (!isDeepStrictEqual(found, [["BV7001", "error", "Audio"]])) problems.push(`${name}: found ${JSON.stringify(found)}`);
-    if (!isDeepStrictEqual(readdirSync(at), [`used.${VIDEO}`]) || readFileSync(join(at, `used.${VIDEO}`), "utf8") !== "from before") problems.push(`${name}: the folder did not stay as it was: ${readdirSync(at).join(", ")}`);
+  if (heard.length !== 2 * 96000) problems.push(`it has ${heard.length / 2} samples on each side, not 96000`);
+  for (const side of [0, 1]) {
+    let [loudest, wanted, error] = [0, 0, 0];
+    // The encoder works in blocks, so what begins at 1 s can be heard a little before.
+    for (let i = 0; i < 48000 - (VIDEO === "mp4" ? SPREAD : 1000); i++) loudest = Math.max(loudest, Math.abs(heard[2 * i + side]));
+    for (let i = 0; i < 48000; i++) {
+      const want = (file.readInt16LE(2 * i) / 32768) * 0.7071;
+      wanted += want ** 2;
+      error += (heard[2 * (48000 + i) + side] - want) ** 2;
+    }
+    const below = 10 * Math.log10(wanted / error);
+    console.log(`     side ${side}: the error of the sound is ${below.toFixed(1)} dB below it, and ${loudest.toFixed(6)} is the loudest before it begins`);
+    if (loudest > 0.001) problems.push(`side ${side} is not silent before the sound begins: ${loudest}`);
+    if (!(below > 20)) problems.push(`side ${side} is another sound than the file: its error is only ${below} dB below it`);
   }
   return problems;
 }
 
 /** By its first bytes. */
 const isVideo = (path) => (VIDEO === "mp4" ? readFileSync(path).toString("latin1", 4, 8) === "ftyp" : readFileSync(path).subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])));
+
+/** Left and right in turn, from -1 to 1. The files of this film have a header of 44 bytes. */
+function samplesOf(name) {
+  const file = readFileSync(join(root, "tools/end-to-end/sound/public", name)).subarray(44);
+  return Float64Array.from({ length: file.length / 2 }, (_, i) => file.readInt16LE(i * 2) / 32768);
+}
+
+/** How far an encoder spreads a click, in samples: Opus works in blocks of 20 ms, and a block of AAC reaches over 2048. */
+const SPREAD = VIDEO === "mp4" ? 2048 : 960;
+const SOUND = join(root, "tools/end-to-end/sound/index.ts");
+/** Samples in one frame, at 30 frames a second. */
+const STEP = 1600;
+
+/** Pictures and sound belong together at the start, in the middle and at the end. */
+async function clicks() {
+  const at = join(folder, "clicks");
+  const videos = [];
+  for (const workers of [1, 4, 8]) videos.push(await film(join(at, `${workers}`), SOUND, "Clicks", `--workers=${workers}`));
+  const problems = [];
+  const [one, four, eight] = videos.map((name) => readFileSync(name));
+  // The encoder of a Mac gives other bytes each time, so there each file is checked.
+  if (VIDEO === "mp4") for (const video of videos) problems.push(...(await clicksOf(video)).map((problem) => `${video.slice(at.length + 1)}: ${problem}`));
+  else {
+    if (!one.equals(four) || !one.equals(eight)) problems.push("1, 4 and 8 workers give files with different bytes");
+    problems.push(...(await clicksOf(videos[0])));
+  }
+  return problems;
+}
+
+async function clicksOf(video) {
+  const problems = [];
+  const probe = await run("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time:format=duration", "-of", "json", video]);
+  const { packets, format } = JSON.parse(probe.stdout);
+  const times = packets.map((p) => Number(p.pts_time)).sort((a, b) => a - b);
+  // WebM has whole milliseconds.
+  if (times.length !== 90 || times.some((t, i) => Math.abs(t - i / 30) > 0.001)) problems.push(`the pictures are not at their 90 times: ${times.join(", ")}`);
+  if (Math.abs(Number(format.duration) - 3) > 0.001) problems.push(`the file is ${format.duration} s long, not 3`);
+  const decoder = spawn("ffmpeg", ["-v", "error", "-i", video, "-map", "0:v", "-vf", "scale=1:1:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-fps_mode", "passthrough", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+  const light = [];
+  for await (const part of decoder.stdout) light.push(...part);
+  const flashes = light.flatMap((y, n) => (y > 128 ? [n] : []));
+  if (light.length !== 90 || !isDeepStrictEqual(flashes, [0, 45, 89])) problems.push(`of ${light.length} pictures these are bright: ${flashes.join(", ")}`);
+
+  const heard = soundOf(video);
+  const click = samplesOf("click.wav");
+  if (heard.length !== 90 * STEP * 2) problems.push(`the sound has ${heard.length / 2} samples, not ${90 * STEP}`);
+  const shifts = [0, 45, 89].map((frame) => {
+    let [best, shift] = [0, undefined];
+    for (let s = -960; s <= 960; s++) {
+      let sum = 0;
+      for (let i = 0; i < click.length; i++) sum += click[i] * (heard[(frame * STEP + s) * 2 + i] ?? 0);
+      if (sum > best) [best, shift] = [sum, s];
+    }
+    return shift;
+  });
+  console.log(`     the clicks are ${shifts.join(", ")} samples beside their pictures`);
+  if (!shifts.every((s) => Math.abs(s) <= 1)) problems.push("a click is more than 1 sample beside its picture");
+  // An encoder works in blocks, so a click can be heard a little before and after.
+  const quiet = (i) => [0, 45, 89].every((frame) => i < frame * STEP - SPREAD || i >= frame * STEP + 480 + SPREAD);
+  let loudest = 0;
+  for (let i = 0; i < heard.length / 2; i++) if (quiet(i)) loudest = Math.max(loudest, Math.abs(heard[i * 2]), Math.abs(heard[i * 2 + 1]));
+  console.log(`     ${loudest.toFixed(6)} is the loudest sample away from the clicks`);
+  if (loudest > 0.01) problems.push(`away from the clicks it is not silent: ${loudest}`);
+  return problems;
+}
+
+/** The sounds of the second film, from their files alone. */
+async function settings() {
+  const video = await film(join(folder, "settings"), SOUND, "Settings", "--workers=4");
+  const [music, wanted] = [samplesOf("music.wav"), new Float64Array(90 * STEP * 2)];
+  /** `from`, `count` in frames of the film. `place` and `volume` get the samples since the start of the sound. */
+  const play = (from, count, place, volume) => {
+    for (let i = 0; i < count * STEP; i++) for (const side of [0, 1]) wanted[(from * STEP + i) * 2 + side] += music[place(i) * 2 + side] * volume(i);
+  };
+  play(0, 9, (i) => 4 * STEP + i, () => 0.5);
+  play(20, 25, (i) => 3 * STEP + (i % (8 * STEP)), () => 0.4);
+  play(40, 15, (i) => i, (i) => Math.floor(i / STEP) / 15);
+  // At 1.5 times the speed the tone of 440 Hz is one of 660, and half a second takes a third.
+  for (let i = 0; i < 16000; i++) for (const side of [0, 1]) wanted[(70 * STEP + i) * 2 + side] += 0.5 * Math.sin((2 * Math.PI * 660 * i) / 48000);
+  return soundProblems(soundOf(video), wanted);
+}
+
+/** The mixer finds this error, and only when it has read the file. */
+async function tooLong() {
+  const at = join(folder, "too-long");
+  mkdirSync(at);
+  const { status, stdout } = await render(SOUND, "TooLong", join(at, `film.${VIDEO}`), "--json");
+  const found = JSON.parse(stdout).diagnostics.map((d) => `${d.severity} ${d.code} ${d.feature}`);
+  const problems = [];
+  if (status !== 1 || !isDeepStrictEqual(found, ["error BV7003 <Audio trimAfter>"])) problems.push(`the exit code is ${status}, with ${found.join(", ")}`);
+  if (readdirSync(at).length > 0) problems.push(`these files appeared: ${readdirSync(at).join(", ")}`);
+  return problems;
+}
 
 /** An older file stays if the render may not replace it, and after Ctrl-C. A whole render replaces it. */
 async function olderVideo() {
@@ -359,6 +481,9 @@ try {
       await part("a video of the title card", video);
       await part("a video over an older file", olderVideo);
       await part("a video of a film with sound", withSound);
+      await part("clicks and flashes together", clicks);
+      await part("trims, a loop, a volume that changes and a speed", settings);
+      await part("a loop that is longer than its file", tooLong);
     }
   }
 } finally {

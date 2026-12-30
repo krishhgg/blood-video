@@ -119,22 +119,31 @@ priv fn cannot_encode(output: str, e: bvideo.contract.MediaError) -> bvideo.rend
     })
 }
 
-/// Checks the frames from `first` to `last`, then writes them as a silent video: VP9 in WebM on Linux, H.264 in MP4 on a
-/// Mac. Behind frames that one can see through it is black. After an error or a stop the name has what it had before.
+/// Checks the frames from `first` to `last`, then writes them as a video with their sound: VP9 and Opus in WebM on Linux, H.264 and
+/// AAC in MP4 on a Mac. Behind frames that one can see through it is black. After an error or a stop the name has what it had before.
 priv fn save_video(p: bvideo.render.Project, video: bvideo.render.Composition, props: str, first: u32, last: u32, workers: u64, stop: bvideo.render.Stop, calls: bvideo.encode_mac.CallTime, output: str, overwrite: bool) -> Vec<bvideo.render.Found> needs { bvideo.video_file.Encoders, std.Unsafe, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
-    let config = bvideo.video_file.VideoConfig { width: video.width, height: video.height, rate: video.rate }
-    config.check_timed(calls) catch { e => fail cannot_encode(output, e) }
-    let found = p.check(video, props, first, last, workers, stop)?
+    let silent = bvideo.video_file.VideoConfig { width: video.width, height: video.height, rate: video.rate }
+    silent.check_timed(calls) catch { e => fail cannot_encode(output, e) }
+    let bvideo.render.Film { found, sounds } = p.check_film(video, props, first, last, workers, stop)?
     if bvideo.render.errors_in(found) > 0 { fail bvideo.render.Stopped { list: move found } }
     bvideo.render.prepare_folder_of(output)?
+    let config = bvideo.video_file.VideoConfig { channels: if sounds.is_some() { 2 } else { 0 }, ..silent }
     let file = bvideo.video_file.VideoFile.create_timed(output, config, calls) catch { e => fail cannot_encode(output, e) }
     defer file.close()
     let frames = p.start_frames(video, props, first, last, workers, stop)?
     defer frames.close()
+    let samples: Vec<f32> = []
+    let n = first
     while true {
         let .Some(frame) = frames.next()? else { break }
         bvideo.render.on_black(mut frame)
         file.add(.Cpu { frame }) catch { e => fail cannot_encode(output, e) }
+        if sounds is .Some(s) {
+            samples.clear()
+            s.mix(n, mut samples)?
+            file.add_sound(samples) catch { e => fail cannot_encode(output, e) }
+        }
+        n += 1
     }
     if stop.is_asked() { fail bvideo.render.interrupted() }
     // Something can have got the name meanwhile.

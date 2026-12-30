@@ -37,6 +37,7 @@ export const CODES = {
   fontForgotten: "BV4003",
   fontMissing: "BV4010",
   audio: "BV7001",
+  soundSetting: "BV7003",
   tooLarge: "BV9001",
 } as const;
 
