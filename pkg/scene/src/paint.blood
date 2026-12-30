@@ -520,6 +520,8 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
             return
         }
     }
+    // Before anything is drawn, because the sides below end this function.
+    p.note_thin_border(at)
     // Without all four sides, Chromium fills the others one by one, each over the full length of its side. Where the
     // edges of two of them lie between two pixels they cover a pixel twice. Sides that are not opaque are drawn at once,
     // because a corner that two of them cover would show their colour twice. As recorded in border-widths.html and
@@ -537,6 +539,26 @@ fn Painter.border(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect, i
     // If all is cut at the edge of the box, the border reaches over that edge.
     let outer = if is_cut { bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: shape.rect.x - 1.0, y: shape.rect.y - 1.0, width: shape.rect.width + 2.0, height: shape.rect.height + 2.0 }, radii: SQUARE_RADII } } else { shape }
     p.commands.push(.FillRing { outer, inner: p.inside(at), color })
+}
+
+/// Chromium draws a side that a scale makes thinner than a pixel in another way, which we do not know. Measured on the
+/// 100 boxes that docs/css.md names under BV5013. Those of `fixtures/layout/one-way-borders.html` have no such side.
+fn Painter.note_thin_border(mut p: Painter, at: u64) {
+    let b = p.boxes[at].style.border
+    let m = p.map()
+    // How much larger an area becomes. Nothing is drawn without one.
+    let area = (m[0] * m[3] - m[1] * m[2]).abs()
+    if area == 0.0 || !p.is_box_on_page(at) { return }
+    // A side has the area of its length by its thickness, so its thickness grows by the area over what its length does.
+    // The length of the top and the bottom goes along x, and that of the others along y.
+    let (level, upright) = (area / (m[0] * m[0] + m[1] * m[1]).sqrt(), area / (m[2] * m[2] + m[3] * m[3]).sqrt())
+    for (side, scale) in [(b.a, level), (b.b, upright), (b.c, level), (b.d, upright)] {
+        // A turn changes no width, but the numbers of each matrix in a display list have 32 bits, and are up to 6e-8 off.
+        // So a side of one pixel can come out a little thinner. This is enough for a few turns inside each other.
+        if side.width == 0 || side.color.a == 0.0 || side.width.to_f64() * scale > 1.0 - 1e-6 { continue }
+        p.found.warning("BV5013", "border", "a scale makes it thinner than one pixel, so the picture may differ. Look at the thin sides: they can be lighter or darker", p.boxes[at].source.clone(), "Use a wider border, so that it is at least one pixel wide after the scale.")
+        return
+    }
 }
 
 /// A border whose sides have different colours. They meet on the diagonal of each corner.
