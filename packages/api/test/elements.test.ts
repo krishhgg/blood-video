@@ -11,7 +11,7 @@ const { ask, frame, Replayer } = await import("./engine-host.ts");
 const api = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
 const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
-const { Audio: MediaAudio } = await import("../src/media.ts");
+const { Audio: MediaAudio } = await import("../src/remotion-media.ts");
 const { AbsoluteFill, Audio, cancelRender, Composition, continueRender, delayRender, Img, Sequence, staticFile, useCurrentFrame } = api;
 
 const fontUrls: string[] = [];
@@ -122,7 +122,7 @@ const Wrong = () => {
 
 const cases: Record<string, { show: ComponentType; status?: "frame"; text?: string; expected: [code: string, severity: string, feature: string, line?: number][] }> = {
   Audio: { show: () => at(Audio, { src: staticFile("a.wav"), volume: () => 0.5, startFrom: 30, loop: true }, 5), status: "frame", text: "", expected: [["BV7001", "error", '<Audio src="/public/a.wav">', 5]] },
-  AudioByOtherNames: { show: () => h(Fragment, null, at(api.Html5Audio, { src: "/public/b.mp3", playbackRate: 2 }, 5), at(MediaAudio, { src: "data:audio/wav;base64,AAAA" }, 6)), status: "frame", text: "", expected: [["BV7001", "error", '<Audio src="/public/b.mp3">', 5], ["BV7001", "error", '<Audio src="data:">', 6]] },
+  AudioByOtherNames: { show: () => h(Fragment, null, at(api.Html5Audio, { src: "/public/b.mp3", playbackRate: 2 }, 5), at(MediaAudio, { src: "DATA:audio/wav;base64,AAAA" }, 6)), status: "frame", text: "", expected: [["BV7001", "error", '<Audio src="/public/b.mp3">', 5], ["BV7001", "error", '<Audio src="data:">', 6]] },
   AudioMuted: { show: () => h(Fragment, null, at(Audio, { src: "/public/a.wav", muted: true }, 5), at(Audio, { src: "/public/a.wav", muted: false }, 6)), status: "frame", expected: [["BV7001", "error", '<Audio src="/public/a.wav">', 6]] },
   AudioNoSource: { show: () => at(Audio, { src: "" }, 5), status: "frame", expected: [["BV7001", "error", "Audio", 5]] },
   AudioLate: { show: () => h(Sequence, { from: 1 }, at(Audio, {}, 5)), status: "frame", expected: [] },
