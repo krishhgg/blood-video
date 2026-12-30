@@ -30,6 +30,8 @@ priv struct List {
     weight: Specificity
     /// False if Chromium might drop the rule, because a name in it is not in our lists.
     is_sure: bool
+    /// Whether each one is about one element, without asking what is around it or beside it, and has no `:has()`.
+    is_single: bool
 }
 
 pub struct Selector {
@@ -59,6 +61,9 @@ priv enum Simple {
     /// The place of a list. One of its selectors matches.
     Is(u64)
     Not(u64)
+    /// One of the selectors of the list matches a child, or something inside. `has_more` if others are left out of the
+    /// list, because we do not decide them.
+    Has { list: u64, has_more: bool }
     /// What `:dir()` asks for, in lower case. Only `ltr` and `rtl` match anything.
     Direction(str)
     /// Cannot be true in a video.
@@ -222,12 +227,20 @@ priv fn Parser.selectors(mut p: Parser, mut s: Selectors, from: u64, end: u64, s
         if stop == end { break }
         i = stop + 1
     }
-    s.lists.push(List { selectors, weight, is_sure: true })
+    let is_single = selectors.all({ one => s.is_single(one) })
+    s.lists.push(List { selectors, weight, is_sure: true, is_single })
     .Some(s.lists.len() - 1)
 }
 
 /// What the rule around this one matches, or the root if there is none.
-priv fn Parser.parent_test(p: Parser) -> Simple { if p.parent is .Some(l) { .Is(l) } else { .Root } }
+priv fn Parser.parent_test(p: Parser) -> Simple { if p.parent is .Some(l) { .Is(l) } else { p.scope() } }
+
+/// `:scope`. In `:has()` it is the element that is asked, which we do not decide.
+priv fn Parser.scope(p: Parser) -> Simple { if p.in_has { .Unknown } else { .Root } }
+
+priv fn Selectors.is_single(s: Selectors, one: Selector) -> bool {
+    one.parts.len() == 1 && one.parts[0].simple.all({ simple => match simple { .Is(l) | .Not(l) => s.lists[l].is_single, .Has { .. } => false, _ => true } })
+}
 
 priv fn Parser.joint(p: Parser, i: u64, end: u64) -> Option<Joint> {
     if p.is_char(i, end, '>') { .Some(.Child) } else if p.is_char(i, end, '+') { .Some(.Next) } else if p.is_char(i, end, '~') { .Some(.Later) } else { .None }
@@ -408,7 +421,8 @@ priv fn Parser.pseudo(mut p: Parser, mut s: Selectors, start: u64, end: u64, mut
         p.at = to + 1
     } else {
         part.simple.push(match name {
-            "root" | "scope" => .Root,
+            "root" => .Root,
+            "scope" => p.scope(),
             "empty" => .Empty,
             "first-child" | "only-child" => .Nth { step: 0, offset: 1, from_end: false },
             "last-child" => .Nth { step: 0, offset: 1, from_end: true },
@@ -437,10 +451,15 @@ priv fn Parser.function(mut p: Parser, mut s: Selectors, name: str, from: u64, e
         "has" => {
             if p.in_has { return .None }
             p.in_has = true
-            let list = p.selectors(mut s, from, end, .Anchor, false)?
+            let read = p.selectors(mut s, from, end, .Anchor, false)?
             p.in_has = false
-            part.simple.push(.Unknown)
-            return .Some(s.lists[list ?? return .None].weight)
+            let list = read ?? return .None
+            let all = std.mem.take(mut s.lists[list].selectors)
+            let count = all.len()
+            for one in move all { if s.is_single(one) && one.parts[0].joint is .Child | .Inside { s.lists[list].selectors.push(one) } }
+            let left = s.lists[list].selectors.len()
+            part.simple.push(if left == 0 { .Unknown } else { .Has { list, has_more: left < count } })
+            return .Some(s.lists[list].weight)
         },
         "nth-child" | "nth-last-child" | "nth-of-type" | "nth-last-of-type" => {
             let (step, offset, next) = p.steps(from, end) ?? return .None

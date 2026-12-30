@@ -73,7 +73,8 @@ test "a shorthand stands for its parts" {
 test "what is not known is a doubt only if it could win" {
     assert winners([":nth-child(2 of .c) { color: one }"], [])? == "color: browser; Why.Selector? color: one"
     // One selector matches, and a stronger one might.
-    assert winners([".a, #x:has(b) { color: one } .a.b { color: two }"], [])? == "color: two; Why.Selector? color: one"
+    assert winners([".a, #x:has(+ b) { color: one } .a.b { color: two }"], [])? == "color: two; Why.Selector? color: one"
+    assert winners([".a, #x:has(b) { color: one } .a.b { color: two }"], [])? == "color: two"
     assert winners(["@media (hover) { .a { color: one } }"], [])? == "color: browser; Why.Condition? color: one"
     assert winners(["@media (hover) { .a { color: one } } #x { color: two }"], [])? == "color: two"
     assert winners(["@media (hover) { .a { color: one } }"], [("color", "inline")])? == "color: inline"

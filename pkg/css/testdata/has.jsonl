@@ -1,0 +1,75 @@
+{"page":[{"name":"html","parent":null,"tag":"html","attributes":[]},{"name":"body","parent":"html","tag":"body","attributes":[]},{"name":"b1","parent":"body","tag":"button","attributes":[{"name":"class","value":"btn"}]},{"name":"s1","parent":"b1","tag":"svg","attributes":[{"name":"class","value":"icon"}]},{"name":"b2","parent":"body","tag":"button","attributes":[{"name":"class","value":"btn"}]},{"name":"w2","parent":"b2","tag":"span","attributes":[]},{"name":"s2","parent":"w2","tag":"svg","attributes":[]},{"name":"b3","parent":"body","tag":"button","attributes":[{"name":"class","value":"btn"}]},{"name":"d","parent":"body","tag":"div","attributes":[{"name":"class","value":"wrap"}]},{"name":"b4","parent":"d","tag":"button","attributes":[{"name":"disabled","value":""}]},{"name":"c1","parent":"body","tag":"div","attributes":[{"name":"class","value":"card"}]},{"name":"h1","parent":"c1","tag":"div","attributes":[{"name":"data-slot","value":"head"}]},{"name":"a1","parent":"c1","tag":"div","attributes":[{"name":"data-slot","value":"card-action"}]},{"name":"p1","parent":"c1","tag":"p","attributes":[{"name":"id","value":"x"}]},{"name":"c2","parent":"body","tag":"div","attributes":[{"name":"class","value":"card"}]},{"name":"h2","parent":"c2","tag":"div","attributes":[{"name":"data-slot","value":"head"}]}],"watched":[":has(> svg)",".btn:has(.icon) *",".card:has([data-slot=card-action])",".card:not(:has(p)) div",":has(:disabled)"]}
+{"text":":has(> svg)","on":"b1 w2","weight":"0,0,1"}
+{"text":":has(>svg)","on":"b1 w2","weight":"0,0,1"}
+{"text":".btn:has(> svg)","on":"b1","weight":"0,1,1"}
+{"text":":has(svg)","on":"html body b1 b2 w2","weight":"0,0,1"}
+{"text":".btn:has(svg)","on":"b1 b2","weight":"0,1,1"}
+{"text":":has(.icon)","on":"html body b1","weight":"0,1,0"}
+{"text":":has([data-slot])","on":"html body c1 c2","weight":"0,1,0"}
+{"text":":has([data-slot=card-action])","on":"html body c1","weight":"0,1,0"}
+{"text":".card:has([data-slot=\"card-action\"])","on":"c1","weight":"0,2,0"}
+{"text":".card:has(> [data-slot=head])","on":"c1 c2","weight":"0,2,0"}
+{"text":".btn:not(:has(svg))","on":"b3","weight":"0,1,1"}
+{"text":".btn:not(:has(> svg))","on":"b2 b3","weight":"0,1,1"}
+{"text":":has(> :not(svg))","on":"html body b2 d c1 c2","weight":"0,0,1"}
+{"text":":has(:not(svg))","on":"html body b2 d c1 c2","weight":"0,0,1"}
+{"text":":has(:not(.icon))","on":"html body b2 w2 d c1 c2","weight":"0,1,0"}
+{"text":":has(> svg, > p)","on":"b1 w2 c1","weight":"0,0,1"}
+{"text":":has(> svg, p)","on":"html body b1 w2 c1","weight":"0,0,1"}
+{"text":":has(> svg, #none)","on":"b1 w2","weight":"1,0,0"}
+{"text":":has(#x)","on":"html body c1","weight":"1,0,0"}
+{"text":":has(p, .none, button)","on":"html body d c1","weight":"0,1,0"}
+{"text":":is(:has(> svg), #none)","on":"b1 w2","weight":"1,0,0"}
+{"text":":where(:has(> svg))","on":"b1 w2","weight":"0,0,0"}
+{"text":".btn:has(svg) span","on":"w2","weight":"0,1,2"}
+{"text":".btn:has(svg) > *","on":"s1 w2","weight":"0,1,1"}
+{"text":":is(.card:has(p) *)","on":"h1 a1 p1","weight":"0,1,1"}
+{"text":".card:has(p) + .card","on":"c2","weight":"0,2,1"}
+{"text":".btn:has(svg):has(> span)","on":"b2","weight":"0,1,2"}
+{"text":":has(:focus)","on":"","weight":""}
+{"text":":has(:focus-visible)","on":"","weight":""}
+{"text":":has(:hover)","on":"","weight":""}
+{"text":":has(:active)","on":"","weight":""}
+{"text":":has(> button:not(:hover))","on":"body d","weight":"0,1,1"}
+{"text":":has(:disabled)","on":"html body d","weight":"0,1,0"}
+{"text":":has(> button:enabled)","on":"body","weight":"0,1,1"}
+{"text":":has(*)","on":"html body b1 b2 w2 d c1 c2","weight":"0,0,0"}
+{"text":":has(> *)","on":"html body b1 b2 w2 d c1 c2","weight":"0,0,0"}
+{"text":":has(> .icon:first-child)","on":"b1","weight":"0,2,0"}
+{"text":":has(> div:only-child)","on":"c2","weight":"0,1,1"}
+{"text":":has(> :nth-child(3))","on":"body c1","weight":"0,1,0"}
+{"text":":has(button:empty)","on":"html body d","weight":"0,1,1"}
+{"text":":has(:is(svg, p))","on":"html body b1 b2 w2 c1","weight":"0,0,1"}
+{"text":":has(:where(svg, #x))","on":"html body b1 b2 w2 c1","weight":"0,0,0"}
+{"text":":has(:root)","on":"","weight":""}
+{"text":":HAS(> SVG)","on":"b1 w2","weight":"0,0,1"}
+{"text":":has( /* a */ > /**/ svg )","on":"b1 w2","weight":"0,0,1"}
+{"text":":h\\61s(> svg)","on":"b1 w2","weight":"0,0,1"}
+{"text":".btn:has(+ .wrap)","on":"b3","weight":"0,2,0"}
+{"text":".btn:has(~ .wrap)","on":"b1 b2 b3","weight":"0,2,0"}
+{"text":":has(> span > svg)","on":"b2","weight":"0,0,2"}
+{"text":":has(span svg)","on":"html body b2","weight":"0,0,2"}
+{"text":":has(> svg, + .wrap)","on":"b1 w2 b3","weight":"0,1,0"}
+{"text":":has()","on":null,"weight":null}
+{"text":":has(> )","on":null,"weight":null}
+{"text":":has(svg,)","on":null,"weight":null}
+{"text":":has(svg, > )","on":null,"weight":null}
+{"text":":has(> > svg)","on":null,"weight":null}
+{"text":":has(svg >)","on":null,"weight":null}
+{"text":":has(:has(svg))","on":null,"weight":null}
+{"text":":has(::before)","on":null,"weight":null}
+{"text":":has(svg::before)","on":null,"weight":null}
+{"text":":has","on":null,"weight":null}
+{"text":":has (svg)","on":null,"weight":null}
+{"text":":is(:has(), .wrap)","on":"d","weight":"0,1,0"}
+{"what":"nothing","steps":[],"on":["b1 w2","s1","c1","h2","html body d"]}
+{"what":"a child goes","steps":[["remove","s1"]],"on":["w2","","c1","h2","html body d"]}
+{"what":"it comes to another element","steps":[["append","b3","s1"]],"on":["w2 b3","s1","c1","h2","html body d"]}
+{"what":"a class goes","steps":[["set","s1","class",null]],"on":["w2 b3","","c1","h2","html body d"]}
+{"what":"a class comes further down","steps":[["set","s2","class","a icon"]],"on":["w2 b3","w2 s2","c1","h2","html body d"]}
+{"what":"an attribute changes its value","steps":[["set","a1","data-slot","head"]],"on":["w2 b3","w2 s2","","h2","html body d"]}
+{"what":"an attribute gets the value in another card","steps":[["set","h2","data-slot","card-action"]],"on":["w2 b3","w2 s2","c2","h2","html body d"]}
+{"what":"an attribute goes","steps":[["set","b4","disabled",null]],"on":["w2 b3","w2 s2","c2","h2",""]}
+{"what":"an element moves with what is in it","steps":[["append","c2","b2"]],"on":["w2 b3","w2 s2","c2","h2",""]}
+{"what":"the one that a `:not()` looks for goes","steps":[["remove","p1"]],"on":["w2 b3","w2 s2","c2","h1 a1 h2",""]}
+{"what":"all of it back","steps":[["append","c1","p1"],["set","a1","data-slot","card-action"],["set","b4","disabled",""]],"on":["w2 b3","w2 s2","c1 c2","h2","html body d"]}

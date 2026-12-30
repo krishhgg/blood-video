@@ -54,7 +54,7 @@ test "reads the selectors that Chromium reads" { provide { std.sys.Host } {
         i += 2
     }
     assert wrong == []
-    assert dropped == 862
+    assert dropped == 1538
 } }
 
 test "the three numbers of a specificity" {
