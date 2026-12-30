@@ -202,11 +202,14 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets }: Contex
       build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, resolveDir, pluginData }) => {
         if (kind !== "url-token" || pluginData === RESOLVING || /^(#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(path)) return undefined;
         if (path.startsWith("/")) {
+          // Only a path that leads to a file is worth copying.
+          const file = [publicFolder, root].map((folder) => join(folder, path.replace(/[?#].*$/, ""))).find((one) => existsSync(one));
+          const example = file === undefined ? "" : `, such as "${toPosix(relative(dirname(importer), file)).replace(/^(?!\.)/, "./")}"`;
           return failure({
             code: "cssRootUrl",
             feature: `url(${path})`,
             message: "this points at the root of a web server, and there is none",
-            fix: `Use a path relative to this stylesheet, such as "../public${path}".`,
+            fix: `Use a path relative to this stylesheet${example}.`,
           });
         }
         const found = await build.resolve(path, { kind, importer, resolveDir, pluginData: RESOLVING });
