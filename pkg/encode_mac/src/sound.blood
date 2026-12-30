@@ -68,6 +68,7 @@ pub linear struct SoundEncoder {
     /// Samples of each channel so far.
     priv samples: u64
     priv packets: u64
+    priv calls: CallTime
     /// After the end, or after an error.
     priv stopped: bool
 }
@@ -92,6 +93,13 @@ priv fn property(converter: Ref, memory: std.ffi.MutPtr<u64>, name: u32, count: 
 }
 
 pub fn SoundEncoder.open(config: SoundConfig) -> SoundEncoder needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
+    let calls = CallTime.new()
+    defer calls.close()
+    SoundEncoder.open_timed(config, calls)?
+}
+
+/// Like `open`, and another thread can see in `calls` whether this function or a later one is stuck inside Apple's encoder.
+pub fn SoundEncoder.open_timed(config: SoundConfig, calls: CallTime) -> SoundEncoder needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     let SoundConfig { channels, bit_rate } = config
     if channels != 1 && channels != 2 { fail unsupported("the AAC encoder takes one or two channels") }
     if bit_rate == 0 { fail invalid("bit rate must be above zero") }
@@ -107,6 +115,8 @@ pub fn SoundEncoder.open(config: SoundConfig) -> SoundEncoder needs { Apple, std
     memory.write_at(SND_TO, rate)
     put(memory, SND_TO + 1, [MPEG4_AAC, 0, 0, SOUND_PACKET.to_u32(), 0, channels.to_u32(), 0, 0])
 
+    calls.begin_sound(awake_ms())
+    defer calls.end()
     let created: Option<Ref> = .None
     let status = Audio.open(std.ffi.Ptr.from_raw<u8>(word(memory, SND_FROM).raw()), std.ffi.Ptr.from_raw<u8>(word(memory, SND_TO).raw()), mut created)
     let .Some(converter) = created else { fail failed("open the sound encoder: status $status") }
@@ -119,14 +129,17 @@ pub fn SoundEncoder.open(config: SoundConfig) -> SoundEncoder needs { Apple, std
     let (skip, _) = property(converter, memory, PRIME_INFO, 2)?
     // Every AAC encoder is late. Without the number the sound would start at the wrong time.
     if skip == 0 { fail failed("the sound encoder does not say how late it is") }
-    SoundEncoder { config, converter, memory, skip: skip.to_u64(), held: [], samples: 0, packets: 0, stopped: false }
+    SoundEncoder { config, converter, memory, skip: skip.to_u64(), held: [], samples: 0, packets: 0, calls: CallTime.of(calls.flag()), stopped: false }
 }
 
 pub fn SoundEncoder.close(move e: SoundEncoder) needs { Apple, std.Unsafe } {
-    let SoundEncoder { converter, memory, .. } = move e
+    let SoundEncoder { converter, memory, calls, .. } = move e
+    defer calls.close()
     // Linux has no library to call, and this must still compile there for `pkg/video_file`.
     if std.os.target_os() == 1 {
+        calls.begin_sound(awake_ms())
         let _ = Audio.close(converter)
+        calls.end()
         System.free(std.ffi.MutPtr.from_raw<u8>(memory.raw()))
     }
 }
@@ -162,6 +175,8 @@ pub fn SoundEncoder.finish(mut e: SoundEncoder, mut out: Vec<bvideo.contract.Pac
     if !e.held.is_empty() { e.send(mut out)? }
     e.memory.write_at(SND_ENDED, 1)
     e.drain(mut out)?
+    e.calls.begin_sound(awake_ms())
+    defer e.calls.end()
     let (skip, _) = property(e.converter, e.memory, PRIME_INFO, 2)?
     if skip.to_u64() != e.skip { fail failed("the sound encoder changed how late it is, from ${e.skip} to $skip samples") }
     if e.packets * SOUND_PACKET < e.samples + e.skip { fail failed("the sound encoder left out the end: ${e.packets} packets for ${e.samples} samples") }
@@ -184,7 +199,9 @@ priv fn SoundEncoder.drain(mut e: SoundEncoder, mut out: Vec<bvideo.contract.Pac
         put(e.memory, SND_LIST, [1, 0, e.config.channels.to_u32(), SOUND_ROOM.to_u32()])
         e.memory.write_at(SND_LIST + 2, e.memory.add(SND_OUT).raw())
         put(e.memory, SND_SIZE, [1])
+        e.calls.begin_sound(awake_ms())
         let status = Audio.fill(e.converter, Audio.input(), word(e.memory, 0), word(e.memory, SND_SIZE), word(e.memory, SND_LIST), word(e.memory, SND_PACKET))
+        e.calls.end()
         if status != 0 && (ended || status != NO_MORE_NOW) { fail failed("encode sound: status $status") }
         let count = half(e.memory, SND_SIZE, 0)
         if count == 1 {
@@ -304,6 +321,45 @@ test "the packets hold exactly the samples that went in, from time zero on" {
             assert whole.len() == parts.len()
             for i in 0..whole.len() { assert whole[i].data == parts[i].data }
         }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "another thread sees the calls about sound, and that none runs after them" {
+    provide { Apple, std.Unsafe, std.tasks.PoolTasks } {
+        let calls = CallTime.new()
+        defer calls.close()
+        // For this time, each call of the next 20 seconds is one that takes too long.
+        let later = awake_ms() + STUCK_MS + 20000
+        let flag = calls.flag()
+        defer std.sync.Shared.release_atomic(move flag)
+        let over: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
+        let seen = scope {
+            let watching = fork {
+                let other = CallTime.of(flag.share())
+                defer other.close()
+                let seen = false
+                while !seen && !over.load(.SeqCst) { if other.stuck(later) is .Some(call) { seen = call.sound } }
+                seen
+            }
+            let done = try {
+                let e = SoundEncoder.open_timed(SoundConfig.of(2), calls)?
+                defer e.close()
+                assert calls.stuck(later).is_none()
+                let out: Vec<bvideo.contract.Packet> = []
+                for _ in 0..30 {
+                    e.write([0.1f32 for _ in 0..96000], mut out)?
+                    assert calls.stuck(later).is_none()
+                }
+                e.finish(mut out)?
+            }
+            over.store(true, .SeqCst)
+            let seen = std.tasks.Task.join_ok(move watching)
+            done?
+            seen
+        }
+        assert seen && calls.stuck(later).is_none()
     }
 }
 

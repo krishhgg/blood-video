@@ -71,7 +71,7 @@ linear struct Sounds {
     aac: Vec<bvideo.encode_mac.SoundEncoder>
 }
 
-fn Sounds.open(channels: u16) -> Sounds needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
+fn Sounds.open(channels: u16, calls: bvideo.encode_mac.CallTime) -> Sounds needs { Encoders, std.Unsafe } fails { bvideo.contract.MediaError } {
     if channels > 2 { fail bvideo.contract.MediaError.Unsupported { why: "a video can have one or two channels of sound" } }
     let opus = Vec.new_linear<bvideo.codecs.OpusEncoder>()
     let aac = Vec.new_linear<bvideo.encode_mac.SoundEncoder>()
@@ -79,7 +79,7 @@ fn Sounds.open(channels: u16) -> Sounds needs { Encoders, std.Unsafe } fails { b
     errdefer s.close()
     if channels > 0 {
         if std.os.target_os() == 1 {
-            s.aac.push_linear(bvideo.encode_mac.SoundEncoder.open(bvideo.encode_mac.SoundConfig.of(channels))?)
+            s.aac.push_linear(bvideo.encode_mac.SoundEncoder.open_timed(bvideo.encode_mac.SoundConfig.of(channels), calls)?)
         } else {
             s.opus.push_linear(bvideo.codecs.OpusEncoder.open(bvideo.codecs.OpusConfig.of(channels))?)
         }
