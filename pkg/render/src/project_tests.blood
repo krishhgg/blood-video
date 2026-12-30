@@ -39,8 +39,10 @@ priv fn opened(folder: str) -> str needs { bvideo.js.Engine, std.sys.Fs } {
 
 priv fn reports(s: Stopped) -> str { std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message}" for f in s.list], "\n") }
 
+priv fn read_entry(list: str, id: str) -> Chosen fails { Stopped } { choose(list, .Some(id.clone()))?.to_chosen()? }
+
 priv fn chosen(list: str, id: str) -> str {
-    match try choose(list, .Some(id.clone()))?.read() {
+    match try read_entry(list, id) {
         .Ok(Chosen { video: c, .. }) => "${c.id} ${c.width}x${c.height}, ${c.duration} at ${c.rate.num()}/${c.rate.den()}"
         .Err(s) => reports(s)
     }

@@ -170,11 +170,15 @@ priv fn Content.read_composition(p: Content, props: str, id: Option<str>, time: 
     defer bvideo.js.Runtime.close(move rt)
     let all = try rt.compositions(props)
     if rt.uses_time() { asks_time = true }
-    let first = choose(all catch { e => fail Stopped { list: [explain(e)] } }, id)?
+    let first = choose(list_or_stop(move all)?, id)?
     let again = try rt.compositions(props, .Some(first.id.clone()))
     if rt.uses_time() { asks_time = true }
     // It has the warnings of the first list too.
-    choose(again catch { e => fail Stopped { list: [explain(e)] } }, .Some(first.id.clone()))?.read()?
+    choose(list_or_stop(move again)?, .Some(first.id.clone()))?.to_chosen()?
+}
+
+priv fn list_or_stop(move list: Result<str, bvideo.js.Error>) -> str fails { Stopped } {
+    match move list { .Ok(text) => text, .Err(e) => fail Stopped { list: [explain(e)] } }
 }
 
 priv fn read_bundle(folder: str) -> (str, Vec<bvideo.contract.Asset>) needs { std.sys.Fs } fails { Stopped } {
@@ -307,7 +311,7 @@ priv fn find(list: str, id: str, mut names: Vec<str>) -> Option<Entry> fails { S
 }
 
 /// Reads the numbers of an entry when they are final.
-priv fn Entry.read(move e: Entry) -> Chosen fails { Stopped } {
+priv fn Entry.to_chosen(move e: Entry) -> Chosen fails { Stopped } {
     let Entry { id, text, warnings } = move e
     let c = std.json.Cursor.new(text)
     let listed = c.decode<Listed>() catch { _ => fail unknown_list() }

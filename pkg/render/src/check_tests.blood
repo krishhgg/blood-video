@@ -69,7 +69,7 @@ test "each worker gives the project its props and metadata before it loads" {
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
-        write_bundle(dir.path(), std.bytes.of_str(given + scripted("", body)), [])?
+        write_bundle(dir.path(), std.bytes.of_str("$given${scripted("", body)}"), [])?
         let p = open_project(dir.path())?
         defer Project.close(move p)
         for workers in [1u64, 3] {
