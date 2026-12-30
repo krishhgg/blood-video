@@ -47,8 +47,8 @@ priv fn cascade_from(move start: Style, units: Units) -> Cascade {
 /// The style of an element from the declarations that win. `start` is what it has without any, and `own` are
 /// those that the browser has for its tag. Reports each declaration that a browser might apply and this package
 /// does not, those of `IN_LINES` in `lines`. `parent` is what `inherit` takes values from.
-priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, move start: Style, parent: Style, mut found: Findings, mut lines: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
-    let c = cascade_from(move start, m.units)
+priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, units: Units, move start: Style, parent: Style, mut found: Findings, mut lines: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
+    let c = cascade_from(move start, units)
     // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
     for first in [true, false] {
         if !first && m.is_root { c.units.rem = c.style.text.size }
@@ -104,6 +104,7 @@ fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet
             } else {
                 let v = Values.read(value)?
                 v.units = c.units
+                if v.asks_container() { found.asks_container = true }
                 if name == "font" { read_font(mut c, mut v, first)? } else { declare(mut c, name, mut v)? }
                 v.finish()?
             }

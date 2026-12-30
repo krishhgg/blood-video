@@ -67,6 +67,8 @@ priv struct Layout {
     /// What is in the boxes that hold text.
     lines: Vec<Lines>
     found: Findings
+    /// The content boxes of the containers by their places in the tree. The height is only there if it does not come from the contents.
+    containers: Map<u64, (i64, Option<i64>)> = Map.new()
 }
 
 priv fn spend(mut l: Layout, steps: u64) -> () fails { TooComplex } {
@@ -160,7 +162,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     } else if space.width is .Some(w) {
         width = w
     } else if s.width == .Auto && s.ratio.is_some() && known_height is .Some(h) {
-        width = width_by_ratio(boxes, faces, at, h, .Some(space.base), space.base_height, mut l)?
+        width = width_by_ratio(boxes, faces, at, h, .Some(h - frame.down()), .Some(space.base), space.base_height, mut l)?
     } else {
         width = if outer(s.width, .Some(space.base), s.border_box, frame.across()) is .Some(set) { fit_width(s, set, .Some(space.base), frame.across()) } else {
             fit_free_width(s, limited(space.base - margin.left - margin.right), .Some(space.base), space.base_height, frame.across(), frame.down())
@@ -181,7 +183,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         least: if space.is_natural { 0 } else { least }
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
-        is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height.is_share())
+        is_late: (space.height.is_some() && (set_height.is_none() || space.base_height.is_none()) && s.position != .Absolute) || (space.is_late && s.height.is_share())
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
     if s.ratio.is_some() && known_height.is_none() && !space.is_natural && !(boxes[at].content is .Image { .. }) {
@@ -192,6 +194,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         l.placed[at].padding = padding
         l.placed[at].width = width
         l.heights[at] = base_height(inside)
+        if s.contained != .No { l.containers.insert(boxes[at].place, (inside.width, if s.contained == .Size { .Some(base_height(inside) ?? 0) } else { .None })) }
     }
 
     if s.is_button && boxes[at].content != .Flex {
@@ -216,7 +219,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let top = Strut.of(margin.top)
     let bottom = Strut.of(margin.bottom)
     let content = if s.contained == .Size { 0 } else { filled.height }
-    if write && space.is_late && s.height.is_share() && !holds && frame.bottom == 0 && !(open_top && filled.is_through) && filled.bottom.sum() != 0 && known_height == .Some(content + frame.down()) {
+    if write && space.is_late && s.height.is_share() && !holds && frame.bottom == 0 && !(open_top && filled.is_through) && filled.bottom.sum() != 0 && known_height == .Some(std.num.max(content, 0) + frame.down()) {
         // Chromium keeps the measured box if the height is the same, and then the margin moves out.
         l.found.error("BV5001", "height in %", "the margin of the last child may move out of this box, because its height is a share of one that follows from the contents", boxes[at].source, "Remove the height, or the bottom margin of the last child.")
     }
@@ -416,7 +419,10 @@ pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, h
 
 /// What [[Laid.styled]] gives, for a frame that is not drawn. It places nothing, and reports nothing.
 pub fn style_only(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, time: f64, before: Option<Styled> = .None) -> Styled {
-    let (built, outside, _) = build_in(t, images, faces, width, height, sheets, false, .Some(time), before)
+    let (built, outside, _) = build_in(t, images, faces, width, height, sheets, false, .Some(time), before, [])
+    if built.found.asks_container && built.boxes.any({ b => b.style.contained != .No }) {
+        return lay_out_in(t, images, faces, width, height, sheets, false, .Some(time), before).styled(t)
+    }
     styled_of(built.boxes, outside, built.matches.part_owners, t)
 }
 
@@ -426,8 +432,8 @@ priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, 
 }
 
 /// The boxes of a frame before they have places, and the styles around the video. With `in_block` the element around the
-/// tree is a plain block, as in many recorded pages.
-priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64>, before: Option<Styled>) -> (Builder, Vec<Style>, Option<bvideo.css.Styles>) {
+/// tree is a plain block, as in many recorded pages. `containers` is what an earlier layout gave for `Matches.containers`.
+priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64>, before: Option<Styled>, containers: Vec<(Option<i64>, Option<i64>)>) -> (Builder, Vec<Style>, Option<bvideo.css.Styles>) {
     let first = Findings { list: [] }
     let own = with_embedded(t, sheets, faces, width, height, mut first)
     let matches = if own is .Some(styles) { match_with(t, styles, width, height, mut first) } else {
@@ -438,16 +444,90 @@ priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32,
     }
     let outside = std.mem.take(mut matches.outside)
     matches.now.time = time
+    matches.containers = containers.clone()
     if before is .Some(last) { matches.now.before = last.running_in(t) }
     if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
     let with_parts = std.mem.take(mut matches.with_parts)
     let allows_classes = !(sheets is .MayHaveRules) && !t.has_sheet()
     let builder = if with_parts is .Some(tree) { build(tree, images, faces, allows_classes, move matches, move first) } else { build(t, images, faces, allows_classes, move matches, move first) }
+    builder.matches.with_parts = move with_parts
     (builder, outside, own)
 }
 
 priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64> = .None, before: Option<Styled> = .None) -> Laid {
-    let (built, outside, own_sheets) = build_in(t, images, faces, width, height, sheets, in_block, time, before)
+    let containers: Vec<(Option<i64>, Option<i64>)> = []
+    for _ in 0..MAX_ROUNDS {
+        let (built, outside, own_sheets) = build_in(t, images, faces, width, height, sheets, in_block, time, before, containers)
+        let with_parts = std.mem.take(mut built.matches.with_parts)
+        let (laid, sizes) = place_boxes(move built, move outside, move own_sheets, faces, width, height)
+        if !laid.found.asks_container || sizes.is_empty() { return laid }
+        let whole = if with_parts is .Some(tree) { tree } else { t }
+        let next = around_each(whole, sizes)
+        if next == containers {
+            if asks_late(whole, laid) { laid.found.error("BV5001", "container units", "this container gets its size too late, because it is in an item of a column with `flex-wrap`, in one with an `aspect-ratio` that is not stretched, or stretched in a row and has only a `min-height`", .None, "Give the item a `width` or a `height` and remove `flex-wrap` from a column, or write the lengths without `cqw` and the like.") }
+            return laid
+        }
+        containers = move next
+    }
+    let (built, outside, own_sheets) = build_in(t, images, faces, width, height, sheets, in_block, time, before, containers)
+    let (laid, _) = place_boxes(move built, move outside, move own_sheets, faces, width, height)
+    laid.found.error("BV5001", "container units", "too many containers inside each other have a size that counts from the next one", .None, "Use fewer containers, or give the inner ones a size without `cqw` and the like.")
+    laid
+}
+
+/// The size of a container never comes from its contents. So with each round the sizes of one more level are right, and
+/// if a layout gives the sizes that its styles counted from, all are.
+priv const MAX_ROUNDS: u64 = 8
+
+/// For each place in the tree, the width of the nearest container around it and the height of the nearest one that has one.
+priv fn around_each(t: Tree, sizes: Map<u64, (i64, Option<i64>)>) -> Vec<(Option<i64>, Option<i64>)> {
+    let out: Vec<(Option<i64>, Option<i64>)> = Vec.filled(t.nodes.len(), (.None, .None))
+    let open: Vec<u64> = [ROOT]
+    while (try open.pop()).ok() is .Some(place) {
+        let inside = out[place]
+        if sizes.lookup(place) is .Some((width, height)) { inside = (.Some(width), if height.is_some() { height } else { inside.1 }) }
+        for child in t.children(place) {
+            out[child] = inside
+            open.push(child)
+        }
+    }
+    out
+}
+
+/// Whether an element asks for the size of a container that gets it late. Chromium measures some items of a column
+/// with one width and then gives them another one, and does not always lay out what is in containers again. These are the
+/// items of a column with several lines, and those with an `aspect-ratio` that no width is set for and that are not stretched.
+/// Found by writing the lengths in px instead, which should change nothing: it did only for these, in thousands of layouts.
+priv fn asks_late(t: Tree, laid: Laid) -> bool {
+    let late: Vec<u64> = []
+    for b in laid.boxes {
+        if b.content != .Flex { continue }
+        for child in b.children {
+            let s = laid.boxes[child].style
+            if s.position == .Absolute { continue }
+            // Its height is only that of `min-height`. What is in it can count from 0 or from that.
+            let is_low = s.contained == .Size && s.height == .Auto && s.min_height != .Auto
+            let (before, after) = if b.style.direction.column { (s.margin.b, s.margin.d) } else { (s.margin.a, s.margin.c) }
+            let is_stretched = (s.align_self ?? b.style.align_items) == .Stretch && before != .Auto && after != .Auto
+            let is_late = if b.style.direction.column { is_low || b.style.wrap != .NoWrap || (s.ratio.is_some() && s.width == .Auto && !is_stretched) } else { is_low && is_stretched }
+            if is_late { late.push(laid.boxes[child].place) }
+        }
+    }
+    if late.is_empty() { return false }
+    let holders = [b.place for b in laid.boxes if b.style.contained != .No]
+    // A place, whether it is in such an item, and whether it is in a container that is one or is in one.
+    let open: Vec<(u64, bool, bool)> = [(ROOT, false, false)]
+    while (try open.pop()).ok() is .Some((place, is_late, is_inside)) {
+        if is_inside && laid.found.askers.contains(place) { return true }
+        let below = is_late || late.contains(place)
+        let inside = is_inside || (below && holders.contains(place))
+        for child in t.children(place) { open.push((child, below, inside)) }
+    }
+    false
+}
+
+/// Gives the boxes their places. Also gives the containers among them, see `Layout.containers`.
+priv fn place_boxes(move built: Builder, move outside: Vec<Style>, move own_sheets: Option<bvideo.css.Styles>, faces: Vec<Face>, width: u32, height: u32) -> (Laid, Map<u64, (i64, Option<i64>)>) {
     let Builder { boxes, found, matches: Matches { if_above, part_owners, .. }, .. } = move built
     let n = boxes.len()
     let letters = 0u64
@@ -473,8 +553,8 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     if !done {
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
-    let Layout { placed, lines, found, .. } = move l
-    Laid { boxes, placed, lines, found, outside, part_owners, own_sheets }
+    let Layout { placed, lines, found, containers, .. } = move l
+    (Laid { boxes, placed, lines, found, outside, part_owners, own_sheets }, containers)
 }
 
 /// Where a line starts that leaves `free` empty.
