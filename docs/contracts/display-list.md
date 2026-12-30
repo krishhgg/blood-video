@@ -66,6 +66,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 8 | PushGroup | |
 | 9 | PushClipPath | `shape: RoundedRect` |
 | 10 | PopClipPath | |
+| 13 | PushClipOutline | `path: Path`, `rule: u8` |
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
@@ -91,7 +92,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **Stacks.** Transforms, clips, clip paths, layers, filters, masks and backdrops share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
-- **PushClipPath** and **PopClipPath** cut an element like the CSS property `clip-path`. [Clip paths](#clip-paths) has the rule.
+- **PushClipPath** and **PushClipOutline**, each up to its **PopClipPath**, cut an element like the CSS property `clip-path`. [Clip paths](#clip-paths) has the rule.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillPaint, FillRing, FillPath, StrokePath, FillTiles, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **PushGroup** draws its contents to a clear surface too, and composites that once, always and without an opacity. PopLayer ends it. The clips that are open around it cover the result once, instead of each drawing in it. If only one drawing can be seen in it, it needs no surface, as with a [pure scale](#pure-scales). A writer sends it for [layers in a round box](#layers-with-repeated-gradients).
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape. Else it is the short form of a FillPaint with a Linear paint, `spread` pad and `mix` 2, and has the same bytes.
@@ -154,6 +155,15 @@ For the writer:
 - **An outline without an area,** such as `inset(50%)` or an `inset()` whose sides cross, is sent with a width or height of 0. Then nothing is drawn. That is no error.
 - **It must not be left out** if a PushBackdrop is in it, also if it cuts nothing.
 - `path()`, `url()` and a box name such as `content-box` are errors, each with its name.
+
+**PushClipOutline** is a PushClipPath with a path, for `polygon()`. All of the above holds for it too, except what is said about `shape`.
+
+- **What it leaves.** Each pixel keeps the part that a FillPath with the same `path` and `rule` would cover, under the same transforms. The smallest box around the path, in its own space, cuts like a PushClipPath too. So where a side of this box covers only a part of a pixel, that part counts twice. A subpath that is not closed is closed for this. The path follows the rules of [Paths](#paths), and may have curves.
+- **A path that is nothing but one upright box** in its own space is the PushClipPath with this box, and nothing more.
+- **`rule`** is 1 for nonzero and 2 for even-odd, as in a FillPath, and as the first word of `polygon()` in CSS. In a polygon that crosses itself, such as a star drawn in one line, nonzero keeps the middle and even-odd leaves it out.
+- **Edges on the border between two pixels** cut neither of them, and two parts of a path that meet there leave no seam.
+- **A path without an area,** such as a polygon whose points are all on one line, leaves nothing. That is no error. Points are rounded one by one, so three or more on a slanted line can leave a faint trace, as in Chromium. Two or more points are needed for a path. The writer sends a polygon with one point as a PushClipPath with a width and height of 0.
+- The path never becomes one clip with another one, as [clips inside each other](#clips-inside-each-other) can. The box around it can, like that of a PushClipPath.
 
 ## Backdrops
 

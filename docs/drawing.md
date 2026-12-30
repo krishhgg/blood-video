@@ -175,6 +175,27 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 **Where these rules come from.** Filter, clip, mask and opacity in this order: [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement). That a clip path ends what a backdrop sees: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2. Read from recordings, each against other forms: that the numbers are not rounded, that `circle()` has the edges of a round box, and that with a backdrop inside all pixels that a square outline touches stay whole. The last one was wrong in the first version. We changed it after we had seen this list, so the fresh drawings had to confirm it.
 
+### Polygons as a clip
+
+[The contract](contracts/display-list.md#clip-paths) has the command for `clip-path: polygon()`. A pixel keeps what a `FillPath` with the same path and rule covers there, times what a `PushClipPath` with the box around the path covers. Both are taken in the space of the element. So a side of the path that lies on this box and between two pixels counts twice, as in Chromium. A polygon that is only an upright box is a `PushClipPath` with that box. A path without an area leaves nothing. Three points on one slanted line are rounded one by one, so under a scale they can leave a faint trace, in Chromium too.
+
+`node pkg/draw/testdata/capture_filters.mjs polygons` records 230 drawings on Linux x86-64, and the rules were made with them. 400 random drawings (`POLYGONS=1`, seed 4812) came after that, once, and nothing was changed after them. The bounds were written down before the first recording: an SSIM of at least 0.99, 2 steps for upright boxes, 10 for other polygons that do not cross themselves, and 40 for one that crosses itself, has a text, or has a backdrop. We expected at most 12 of the 400 outside of them. **It does not hold: 34 are outside.**
+
+| Random drawings | Number | Outside | Largest step | Lowest SSIM |
+| --- | --- | --- | --- | --- |
+| Upright boxes | 38 | 4 | 13 | 0.9997 |
+| Polygons that do not cross themselves | 60 | 8 | 37 | 0.9996 |
+| Polygons that cross themselves | 117 | 2 | 47 | 0.9994 |
+| With a text | 81 | 1 | 43 | 0.9991 |
+| With a backdrop, and a scaled image alone before it or in it | 24 | 14 | 134 | 0.954 |
+| With another backdrop | 80 | 5 | 161 | 0.985 |
+
+- **Without a backdrop** the SSIM is never below 0.999. The 15 misses are steps at the edges and at sharp corners. In one, a turned triangle, they go along two edges.
+- **A scaled image that is alone** gets a [warning](css.md#painting) also without a clip path. We made these two rows after we had seen the numbers. 9 of the 24 are below 0.99.
+- **One other drawing is below 0.99:** an upright box between two pixels, with an opaque image over most of the backdrop. The two columns at its sides differ. The same is seen without `polygon()`: in no. 96 of the `inset()` drawings of seed 4725 (above), where an opaque box covers the backdrop, both columns at the sides are up to 58 steps off. We did not look for the rule.
+
+**Where these rules come from.** The two fill rules and the box that the lengths refer to: [CSS Shapes 1](https://www.w3.org/TR/css-shapes-1/#funcdef-basic-shape-polygon). Read from the 230 drawings: the box around the path as one more factor, and that an upright box is not drawn like a path. We had written down before that this last point was open.
+
 ### Clips
 
 [The contract](contracts/display-list.md#clips-inside-each-other) says which clips become one shape and which multiply their coverage. `capture_clips.mjs` records 485 drawings on Linux x86-64: two to four clips inside each other, with and without round corners, under eight transforms, with a transform, a group or a drawing between them, and with fills, images and groups inside. 100 of them are random. No case has a text. How far shadows and texts reach was tried one by one, and is only in our own tests.

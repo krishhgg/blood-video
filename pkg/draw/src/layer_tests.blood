@@ -109,6 +109,10 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .PushClipPath { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClipPath)
         },
+        "outline" => {
+            add(mut s, .PushClipOutline { path: segments_of(word[2..word.len()]), rule: if word[1] == "evenodd" { .EvenOdd } else { .NonZero } })
+            open.push(.PopClipPath)
+        },
         "clip" => {
             add(mut s, .PushClip { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClip)

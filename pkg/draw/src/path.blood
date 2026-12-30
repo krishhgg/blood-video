@@ -378,6 +378,13 @@ priv fn include(mut b: Bounds, p: Spot) {
 /// The box on the surface, if the path is nothing but one upright box and that is small. Chromium does not
 /// round the heights of such a box.
 priv fn small_box(path: Vec<bvideo.contract.Segment>, m: Matrix) -> Option<Bounds> {
+    let .Some(b) = only_box(path, m) else { return .None }
+    let (columns, rows) = (b.to.x.ceil() - b.from.x.floor(), b.to.y.ceil() - b.from.y.floor())
+    if columns >= 3.0 && columns <= 32.0 && (columns / 4.0).ceil() * 4.0 * rows <= 1024.0 { .Some(b) } else { .None }
+}
+
+/// The box after a transform, if the path is nothing but one upright box there.
+priv fn only_box(path: Vec<bvideo.contract.Segment>, m: Matrix) -> Option<Bounds> {
     // The corners, with those left out where the outline goes straight on.
     let spots: Vec<Spot> = []
     for i in 0..path.len() {
@@ -401,8 +408,7 @@ priv fn small_box(path: Vec<bvideo.contract.Segment>, m: Matrix) -> Option<Bound
     if !whole { return .None }
     let b = Bounds { from: spots[1], to: spots[1] }
     for p in spots { include(mut b, p) }
-    let (columns, rows) = (b.to.x.ceil() - b.from.x.floor(), b.to.y.ceil() - b.from.y.floor())
-    if columns >= 3.0 && columns <= 32.0 && (columns / 4.0).ceil() * 4.0 * rows <= 1024.0 { .Some(b) } else { .None }
+    .Some(b)
 }
 
 /// Whether `b` is on the level or upright way from `a` to `c`.
