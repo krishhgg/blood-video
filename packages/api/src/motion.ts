@@ -179,7 +179,6 @@ function gapsOf(fiber: Fiber): Diagnostic[] {
   // Many components have an `exit` that no frame of the video reaches. So only one that is leaving is told, by every tree that has it.
   if (isSet(now["exit"]) && isLeaving(fiber)) gap("exit", "an element that leaves <AnimatePresence> cannot move out here yet", "Keep the element, and calculate how it leaves from useCurrentFrame().");
   if (isStatic(fiber)) return found;
-  if (isSet(now["whileInView"])) gap("whileInView", "it is not known here which elements can be seen", "Use animate, with a delay in transition if it starts later.");
   // Also while nothing moves: to find that out, the package measures the element whenever it renders again.
   for (const name of ["layout", "layoutId"]) if (isSet(now[name])) gap(name, "an element cannot move to a new place by itself here yet", "Remove it, and move the element with animate, or calculate the way from useCurrentFrame().");
   return found;

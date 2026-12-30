@@ -345,7 +345,8 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - **These packages count in whole milliseconds.** Frame 1 at 30 fps is at 33 ms for them and not at 33.33 ms, in Chrome too. Where they calculate each step in Chrome as well, we are at most 0.0005 px away.
 - The other animations, such as springs and tweens of an element, they hand to the browser, and so to [ours](#time-that-follows-the-video), which takes the exact time. There the 12 scenes are at most 0.004 px and 0.0001 of opacity away from Chrome.
 - With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, a component is made anew in each frame, and does not move by itself.
-- `whileInView`, `layout` and `layoutId` are errors (BV3016) in every component that has them. **`exit` is one only in a frame in which something really leaves `<AnimatePresence>`.** If nothing leaves in the video, it changes nothing. `animate` to `height: "auto"` is an error too, because nothing is measured here.
+- **`whileInView` and `useInView()` work where an `IntersectionObserver` does.** Without one they are an error with its name (BV3007).
+- `layout` and `layoutId` are errors (BV3016) in every component that has them. **`exit` is one only in a frame in which something really leaves `<AnimatePresence>`.** If nothing leaves in the video, it changes nothing. `animate` to `height: "auto"` is an error too, because nothing is measured here.
 
 ### Google Fonts
 

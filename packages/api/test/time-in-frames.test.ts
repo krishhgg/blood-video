@@ -267,7 +267,7 @@ test("the parts of motion that cannot work yet are told by name, once and at the
   const lines = readFileSync(folder, "utf8").split("\n");
   const told = (diagnostics: readonly Diagnostic[]) => diagnostics.filter(({ code }) => code === "BV3016");
   // Something that leaves is told in the frame in which it leaves. Most components with an `exit` never do.
-  for (const [scene, name, from] of [["Exit", "exit", 2], ["ExitWait", "exit", 2], ["ExitPop", "exit", 2], ["ExitOfParent", "exit", 2], ["InView", "whileInView", 0], ["Layout", "layout", 0], ["LayoutId", "layoutId", 0]] as const) {
+  for (const [scene, name, from] of [["Exit", "exit", 2], ["ExitWait", "exit", 2], ["ExitPop", "exit", 2], ["ExitOfParent", "exit", 2], ["Layout", "layout", 0], ["LayoutId", "layoutId", 0]] as const) {
     if (from > 0) assert.deepEqual((await viewer(await open(script))(scene, from - 1)).diagnostics.filter(({ severity }) => severity === "error"), [], scene);
     const found = told((await viewer(await open(script))(scene, from)).diagnostics);
     assert.deepEqual(found.map(({ severity, feature }) => [severity, feature]), [["error", `${name} on a motion component`]], scene);
@@ -278,6 +278,9 @@ test("the parts of motion that cannot work yet are told by name, once and at the
   assert.deepEqual((await viewer(await open(script))("ExitNever", 8)).diagnostics.filter(({ severity }) => severity === "error"), []);
   // No error of its own: it stops where the package asks for something of the page. If that is there one day, this has to be looked at again.
   assert.ok(errors((await viewer(await open(script))("Auto", 3)).diagnostics).length > 0, "a height that nobody measured");
+  // The package itself asks for the observer, and that is the only thing that stops it.
+  const inView = (await viewer(await open(script))("InView", 0)).diagnostics.filter(({ severity }) => severity === "error");
+  assert.deepEqual([inView.length, inView.every(({ feature }) => feature.includes("IntersectionObserver"))], [1, true], JSON.stringify(inView));
   for (const scene of ["ExitAlone", "Static"]) assert.deepEqual(told((await viewer(await open(script))(scene, 0)).diagnostics), [], scene);
 });
 

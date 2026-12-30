@@ -55,7 +55,9 @@ test("each way to write a motion component is as in Chrome, or an error", async 
       const answer = await ask(host, { kind: "frame", composition: id, props: JSON.stringify({ name }), frame });
       const found = answer.diagnostics.find(({ severity }) => severity === "error");
       if (found !== undefined || answer.status !== "frame") {
-        refused.push(`${name}, frame ${frame}: ${found?.code} ${found?.feature}`);
+        // Without an observer, or with one and no layout that it could ask.
+        const isObserver = name === "whileInView" && ["BV3007 new IntersectionObserver()", "BV3036 b ref: IntersectionObserver", "BV3036 p ref: IntersectionObserver"].includes(`${found?.code} ${found?.feature}`);
+        refused.push(`${name}, frame ${frame}: ${isObserver ? "IntersectionObserver" : `${found?.code} ${found?.feature}`}`);
         break;
       }
       const [ours, theirs] = [replayer.apply(answer.bytes).tree().flatMap(looks), forms[id]![at]!];
@@ -65,7 +67,7 @@ test("each way to write a motion component is as in Chrome, or an error", async 
   assert.deepEqual(wrong, []);
   // What needs sizes, or what is in the window.
   assert.deepEqual(refused, [
-    "whileInView, frame 0: BV3016 whileInView on a motion component",
+    "whileInView, frame 0: IntersectionObserver",
     "exit when the key changes, frame 10: BV3016 exit on a motion component",
     "late opacity with layout, frame 0: BV3016 layout on a motion component",
     "late borderRadius with layoutId, frame 0: BV3016 layoutId on a motion component",
