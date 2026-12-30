@@ -115,6 +115,14 @@ test "a seam that only rounding moves into the box is none" {
     }
 }
 
+test "a seam that only rounding moves past an end of the box is none" {
+    // From 5 to 10 px, with the end or the start of a copy one digit inside of the box.
+    assert first_tile(0.0, 10.0, 5.0, 5.0000005, 1.0, 0.0, true) == (0.0, false)
+    assert first_tile(0.0, 10.0, 9.999999, 5.0, 1.0, 0.0, true) == (10.0, false)
+    // Under a large scale the same can be seen.
+    assert first_tile(0.0, 10.0, 5.0, 5.0000005, 100000.0, 0.0, true).1 && first_tile(0.0, 10.0, 9.999999, 5.0, 100000.0, 0.0, true).1
+}
+
 test "a side of exactly half a pixel rounds up" {
     provide { std.tasks.PoolTasks } {
         // 5 times the f32 0.7 is below 3.5, and a picture of 3 px would come from a smaller copy.
@@ -197,7 +205,7 @@ test "the copy to count from always covers the box, or there is a seam in it" (s
         let from = ((r.below(4097).to_f64() - 2048.0) / 8.0).to_f32()
         // Often exactly on a side of the box, or a little beside it.
         let beside = (r.below(9).to_f64() - 4.0) * some(r.below(28), 0) / 1024.0
-        let tile = (from.to_f64() + (if r.below(2) == 0 { length.to_f64() } else { 0.0 }) + beside + (r.below(7).to_f64() - 3.0) * size.to_f64()).to_f32()
+        let tile = (from.to_f64() + (if r.below(2) == 0 { length.to_f64() } else { 0.0 }) + beside + (r.below(7).to_f64() - 3.0) * (1u64 << (r.below(2) * r.below(18))).to_f64() * size.to_f64()).to_f32()
         let (a, b) = (from.to_f64(), from.to_f64() + length.to_f64())
         let (at, seam) = first_tile(tile, size, from, length, scale, a, true)
         assert at < b && at + size.to_f64() > a
@@ -208,4 +216,47 @@ test "the copy to count from always covers the box, or there is a seam in it" (s
         // And a seam is really in it.
         if seam { assert at + size.to_f64() > a && at + size.to_f64() < b }
     }
+}
+
+test "it does not matter which copy names the tile, also one that is far away" {
+    provide { std.tasks.PoolTasks } {
+        // The seam at 0 is in the middle of a surface of 8 px, and the picture is 2^38 px wide there. So all of it is half way
+        // between the last pixel of a copy and the first one of the next. The farthest copy begins at 2^29 px.
+        let thin = 1.0f32 / 67108864.0
+        for down in [false, true] {
+            let first: Vec<u8> = []
+            for copies in [0.0f32, 1.0, -1.0, 524288.0, -524288.0] {
+                let (matrix, w, h) = if down { (bvideo.contract.Transform { a: 0.0, b: 268435456.0, c: 1.0, d: 0.0, e: 0.0, f: 4.0 }, 1u32, 8u32) } else { (bvideo.contract.Transform { a: 268435456.0, b: 0.0, c: 0.0, d: 1.0, e: 4.0, f: 0.0 }, 8u32, 1u32) }
+                let drawer = Drawer.new(0, 0)
+                drawer.add_picture(hash(0), red_and_blue()?)
+                let list = small(w, h, [transform(matrix), .TileImage { image: 0, tile: box(copies * 1024.0, 0.0, 1024.0, 1.0), to: box(-thin, 0.0, thin * 2.0, 1.0), repeat_x: true, repeat_y: false }, .PopTransform])
+                list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+                let bytes = drawer.draw(list, [])?.bytes
+                if copies == 0.0 { first = bytes.clone() }
+                assert bytes == first
+                for i in 0..8u64 { assert bytes[i * 4] == 128 && bytes[i * 4 + 1] == 0 && bytes[i * 4 + 2] >= 127 && bytes[i * 4 + 2] <= 128 }
+            }
+        }
+    }
+}
+
+test "every copy that names a tile gives the same first copy" (seed: u64) {
+    let r = std.rand.seeded(seed)
+    let seams = 0u64
+    for _ in 0..2000 {
+        // Numbers of so few digits that every start is exact as `f32`.
+        let size = (1 + r.below(15)).to_f32() * (1u64 << r.below(12)).to_f32() / 16.0
+        let near = (r.below(15).to_f32() - 7.0) * size / 16.0
+        let power = r.below(20)
+        let (from, length) = (near + (r.below(9).to_f32() - 4.0) / (1u64 << power).to_f32() * size, size * (1 + r.below(7)).to_f32() / (1u64 << power).to_f32())
+        let scale = (1u64 << r.below(28)).to_f64()
+        let want = first_tile(near, size, from, length, scale, from.to_f64(), true)
+        if want.1 { seams += 1 }
+        for copies in [1.0f32, -1.0, 3.0, 1024.0, -1024.0, 65536.0, -65536.0] {
+            let start = near + copies * size
+            assert (start.to_f64() - near.to_f64()) == copies.to_f64() * size.to_f64()
+            assert first_tile(start, size, from, length, scale, from.to_f64(), true) == want
+        }
+    }
+    assert seams > 100 && seams < 1900
 }

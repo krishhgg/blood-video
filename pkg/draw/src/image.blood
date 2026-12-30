@@ -102,14 +102,22 @@ priv fn corner_in_view(m: Matrix, w: f64, h: f64) -> (f64, f64) {
 /// it is then the copy at `seen`: offsets are `f32`, and stay exact only near the surface. 1 px has `scale` px there.
 priv fn first_tile(tile: f32, whole_size: f32, to: f32, length: f32, scale: f64, seen: f64, repeats: bool) -> (f64, bool) {
     if !repeats { return (tile.to_f64(), false) }
-    let (start, size, from, end) = (tile.to_f64(), whole_size.to_f64(), to.to_f64(), to.to_f64() + length.to_f64())
-    let slack = SEAM * std.f64.min(end - from, std.f64.min(1.0, 1.0 / scale))
-    let at: fn(f64, f64, f64) -> f64 = { place, start, size => start + ((place - start) / size).floor() * size }
-    let first = at(from + slack, start, size)
-    // Very far from `tile` the last digit can give the copy behind a tiny box.
-    let first = if first >= end { first - size } else { first }
-    if first + size >= end - slack { return (first, false) }
-    (if seen > from && seen < end { at(seen, start, size) } else { first }, true)
+    let (size, from, long) = (whole_size.to_f64(), to.to_f64(), length.to_f64())
+    let slack = SEAM * std.f64.min(long, std.f64.min(1.0, 1.0 / scale))
+    // From the start of `to` back to the last seam, and on to the next one. The parts of a tile come before the difference,
+    // so that every copy gives the same numbers, also one that is millions of px away.
+    let apart = part_of_tile(from, size) - part_of_tile(tile.to_f64(), size)
+    let (before, after) = if apart < 0.0 { (apart + size, -apart) } else { (apart, size - apart) }
+    let (first, reach) = if after <= slack { (from + after, after + size) } else { (from - before, after) }
+    if reach >= long - slack { return (first, false) }
+    (if seen > from && seen < from + long { first + ((seen - first) / size).floor() * size } else { first }, true)
+}
+
+/// How far `v` is from the nearest multiple of `size`, at most half of it. Exact: a remainder is, and so is the difference
+/// of two numbers of which one is at most twice the other.
+priv fn part_of_tile(v: f64, size: f64) -> f64 {
+    let rest = v % size
+    if rest > size / 2.0 { rest - size } else if rest <= size / -2.0 { rest + size } else { rest }
 }
 
 /// `x`, `y`, `e` and `f` lead from the picture to the space of `m`. `size` is its size there, if it is known better than
