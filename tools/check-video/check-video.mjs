@@ -22,7 +22,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { closeness, detailGaps, detailSsim, flatError, lowestSsim, luma, resultProblems, streamProblems } from "./lib.mjs";
+import { CONVERT, closeness, detailGaps, detailSsim, flatError, lowestSsim, luma, resultProblems, streamProblems } from "./lib.mjs";
 
 const LIMITS = { ssim: 0.97, detail: 0.98, flat: 4 };
 
@@ -83,7 +83,7 @@ function ssim(input, video, folder) {
   const list = join(folder, "ssim.txt");
   const filter =
     "[0:v]settb=1/30,setpts=N[a];" +
-    "[1:v]settb=1/30,setpts=N,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p[b];" +
+    `[1:v]settb=1/30,setpts=N,${CONVERT}[b];` +
     "[a][b]ssim=stats_file=ssim.txt";
   // In this folder, because a filter cannot name every path.
   const done = spawnSync("ffmpeg", ["-v", "error", "-i", video, ...input, "-filter_complex", filter, "-fps_mode", "passthrough", "-f", "null", "-"], { cwd: folder, encoding: "utf8" });

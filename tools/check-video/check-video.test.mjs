@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeness, detailGaps, detailSsim, flatError, flatPixels, lowestSsim, resultProblems, streamProblems, toRgb } from "./lib.mjs";
+import { CONVERT, closeness, detailGaps, detailSsim, flatError, flatPixels, lowestSsim, resultProblems, streamProblems, toRgb } from "./lib.mjs";
 
 const paint = (width, height, colour) => {
   const data = new Uint8Array(width * height * 4);
@@ -156,7 +156,7 @@ function ffmpeg(...args) {
 const TAGS = "setparams=range=tv:colorspace=bt709:color_trc=bt709:color_primaries=bt709";
 function encode(name, { change = "null", tags = TAGS, frames = "frames", rate = "30", crf = "8" } = {}) {
   const video = join(folder, name);
-  const convert = `${change},scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,${tags}`;
+  const convert = `${change},${CONVERT},${tags}`;
   ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, "-c:v", "libx264", "-crf", crf, "-bf", "0", video);
   return video;
 }
@@ -223,6 +223,51 @@ test("in a flat scene, small shifts and frames in the wrong order are found alth
     assert.match(text, reason, name);
     assert.doesNotMatch(text, /the SSIM is below/, `${name} is here because the SSIM of the whole picture does not find it`);
   }
+});
+
+test("colour in its right place scores better than half a pixel beside it", { skip }, () => {
+  // Coloured stripes above a flat area. Their edges are on even and odd columns.
+  const [width, height, count] = [320, 240, 2];
+  const colours = [[200, 60, 40], [60, 80, 190], [40, 150, 70], [210, 170, 50], [90, 90, 90]];
+  const rgb = Buffer.alloc(width * height * 3);
+  const colourAt = (x, y) => colours[y < 120 ? Math.floor(x / 23) % 5 : 1];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) rgb.set(colourAt(x, y), (y * width + x) * 3);
+  // Converted here, because this test must not trust what ffmpeg does with the place of the colour.
+  const convert = (weights) => {
+    const luma = [];
+    const [blue, red] = [[], []];
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const [r, g, b] = colourAt(x, y);
+      luma.push(16 + (219 * (0.2126 * r + 0.7152 * g + 0.0722 * b)) / 255);
+    }
+    for (let y = 0; y < height; y += 2) for (let x = 0; x < width; x += 2) {
+      let [r, g, b, all] = [0, 0, 0, 0];
+      for (const [step, weight] of weights) for (const row of [y, y + 1]) {
+        const c = colourAt(Math.min(width - 1, Math.max(0, x + step)), row);
+        [r, g, b, all] = [r + weight * c[0], g + weight * c[1], b + weight * c[2], all + weight];
+      }
+      const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / all;
+      blue.push(128 + (224 * (b / all - light)) / 1.8556 / 255);
+      red.push(128 + (224 * (r / all - light)) / 1.5748 / 255);
+    }
+    return Buffer.from([...luma, ...blue, ...red].map(Math.round));
+  };
+  mkdirSync(join(folder, "colour stripes"));
+  const raw = join(folder, "stripes.raw");
+  writeFileSync(raw, Buffer.concat(Array(count).fill(rgb)));
+  ffmpeg("-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${width}x${height}`, "-r", "30", "-i", raw, "-start_number", "0", join(folder, "colour stripes", "%06d.png"));
+  const score = (name, weights) => {
+    const [data, video, json] = ["yuv", "mp4", "json"].map((end) => join(folder, `${name}.${end}`));
+    writeFileSync(data, Buffer.concat(Array(count).fill(convert(weights))));
+    ffmpeg("-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", `${width}x${height}`, "-r", "30", "-i", data, "-vf", TAGS, "-c:v", "libx264", "-crf", "8", "-bf", "0", video);
+    const { status, text } = check(video, { frames: "colour stripes" }, "--json", json);
+    return { status, text, ssim: Math.min(...JSON.parse(readFileSync(json, "utf8")).results.map((r) => r.ssim)) };
+  };
+  // The middle of the weights is the left column, and then half a pixel to the right of it.
+  const right = score("colour-left", [[-1, 1], [0, 2], [1, 1]]);
+  const moved = score("colour-middle", [[0, 1], [1, 1]]);
+  assert.equal(right.status, 0, right.text);
+  assert.ok(right.ssim > moved.ssim + 0.002, `right ${right.ssim}, moved ${moved.ssim}`);
 });
 
 test("an inverted picture fails, and the result is written", { skip }, () => {
