@@ -26,7 +26,7 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found, .. } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), lined: lines_around(boxes), boxes, placed, lines, commands: [], resources: [], shown: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, found, .. } = move p
@@ -50,6 +50,8 @@ priv struct Painter {
     placed: Vec<Placed>
     lines: Vec<Lines>
     sites: Vec<Site>
+    /// See [[lines_around]].
+    lined: Vec<bool>
     page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
@@ -840,6 +842,7 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         }
         // Glyphs can reach out of their line, so for text the place does not count.
         if item.color.a > 0.0 { p.seen += 1 }
+        p.underline(faces, at, item.i)
         let piece = p.lines[at].pieces[item.i].clone()
         let font = p.resource(.Font, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
@@ -847,6 +850,79 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
         p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
     }
+}
+
+/// Paints what is under one piece of text: a line for each element around it that asks for one, the outermost first.
+fn Painter.underline(mut p: Painter, faces: Vec<Face>, at: u64, i: u64) {
+    let asking: Vec<u64> = []
+    let look = p.look_of(at, p.lines[at].pieces[i].node)
+    loop {
+        if p.boxes[at].paragraph.looks[look].style.decoration.underline { asking.push(look) }
+        if look == 0 { break }
+        look = p.boxes[at].paragraph.looks[look].parent
+    }
+    if asking.is_empty() && !p.lined[at] { return }
+    let piece = p.lines[at].pieces[i].clone()
+    let left = (p.sites[at].x + piece.x).to_f64() / 64.0
+    let right = left + piece.width.to_f64() / 64.0
+    let baseline = (p.sites[at].y + piece.baseline).to_f64() / 64.0
+    for n in 0..asking.len() {
+        let k = p.boxes[at].paragraph.looks[asking[asking.len() - 1 - n]].clone()
+        let color = k.style.decoration.color ?? k.style.text.text_fill ?? k.style.text.color
+        if color.a == 0.0 { continue }
+        // Chromium 161, from 2,000 recorded lines: see docs/css.md. It is a tenth of the font size thick, in whole pixels.
+        let size = k.size.to_f64() / 65536.0
+        let thickness = std.f64.max((size / 10.0).floor(), 1.0)
+        let down = (size / 20.0).ceil()
+        let row = (baseline + 0.5).floor() + down
+        if !p.is_on_page(Extent { left, top: row, right, bottom: row + thickness }) { continue }
+        if p.has_plain_line(at, piece, k) is .Some((feature, fix)) {
+            p.found.error("BV5010", feature, "this line under text is not supported", k.source, fix)
+            continue
+        }
+        let gaps = gaps_of(faces[piece.face], piece, left, size, down + baseline + 0.5 - (baseline + 0.5).floor())
+        p.seen += 1
+        let m = p.map()
+        let end = row + thickness
+        let (above, below) = whole_rows(row, thickness, (baseline + down, baseline + down + std.f64.max(size / 10.0, 1.0)), m[0], m[5])
+        let (top, bottom) = (std.f64.min(above ?? row, end), std.f64.max(below ?? end, row))
+        p.fill(left, row, right - left, top - row, color)
+        for (from, to) in line_parts(left, right, gaps, m[0], m[4], (p.page.left, p.page.right)) { p.fill(from, top, to - from, bottom - top, color) }
+        if bottom >= top { p.fill(left, bottom, right - left, end - bottom, color) }
+    }
+    if p.lined[at] {
+        let row = baseline.floor()
+        if p.is_on_page(Extent { left, top: row, right, bottom: row + 1.0 + piece.size.to_f64() / 65536.0 }) {
+            p.refuse(at, "text-decoration-line", "the line of an element is supported only under text that is directly in it, or in inline elements", "Put `text-decoration` on the element that has the text.")
+        }
+    }
+}
+
+/// The look of the inline element, or of the box, that a text node is in.
+fn Painter.look_of(p: Painter, at: u64, node: u64) -> u64 {
+    for part in p.boxes[at].paragraph.parts { if part is .Text { node: one, look, .. } { if one == node { return look } } }
+    0
+}
+
+/// Why a line is not drawn, and what helps. None of these were recorded, or they need more than whole rectangles.
+fn Painter.has_plain_line(p: Painter, at: u64, piece: Piece, k: Look) -> Option<(str, str)> {
+    let s = k.style.clone()
+    let d = s.decoration
+    let inner = p.boxes[at].paragraph.looks[p.look_of(at, piece.node)].clone()
+    let plain = "Remove it, or draw the line with a border or an element of its own."
+    if !d.is_solid { return .Some(("text-decoration-style", plain.clone())) }
+    if d.has_thickness { return .Some(("text-decoration-thickness", plain.clone())) }
+    for t in [s.text, inner.style.text] {
+        if !t.offset_is_auto { return .Some(("text-underline-offset", plain.clone())) }
+        if !t.position_is_auto { return .Some(("text-underline-position", plain.clone())) }
+        if !t.skips_ink { return .Some(("text-decoration-skip-ink", plain.clone())) }
+    }
+    if inner.size != k.size { return .Some(("text-decoration-line under text of another size", "Give the text the `font-size` of the element with the line, or give it a line of its own.")) }
+    if p.lines[at].pieces.any({ q => q.node == piece.node && q.baseline == piece.baseline && q.face != piece.face }) { return .Some(("text-decoration-line under text in two fonts", "Put the characters of the other font into an element of their own.")) }
+    if piece.glyphs.any({ g => g.y != 0 }) || has_east_asian(piece.text) { return .Some(("text-decoration-line under this text", "Remove the line, or draw it with a border.")) }
+    let m = p.map()
+    if m[1] != 0.0 || m[2] != 0.0 || m[0] <= 0.0 || m[0] != m[3] { return .Some(("text-decoration-line in a turned, skewed, mirrored or stretched element", "Remove the line, or draw it with a border.")) }
+    .None
 }
 
 /// Where a part of an inline element is, before any rounding.

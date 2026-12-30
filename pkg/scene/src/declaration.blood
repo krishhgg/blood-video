@@ -24,7 +24,7 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 53] = [
+priv const WITHOUT_EFFECT: [(str, str); 51] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
@@ -33,7 +33,7 @@ priv const WITHOUT_EFFECT: [(str, str); 53] = [
     ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
-    ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
+    ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
     ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
     ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
@@ -132,10 +132,10 @@ priv fn Cascade.refuse(c: Cascade, why: Refusal, name: str, value: str, m: Match
 }
 
 /// Properties that change nothing in a video, whatever they say. They are about the mouse, the keyboard, scrolling,
-/// printing or macOS, or about lists, tables, grids, floats, animations, transitions and lines, which are reported
-/// by their `display`, `float`, `animation-name`, `transition-duration`, `outline-style` or `text-decoration-line`.
+/// printing or macOS, or about lists, tables, grids, floats, animations, transitions and outlines, which are reported
+/// by their `display`, `float`, `animation-name`, `transition-duration` or `outline-style`.
 /// `testdata/check_unseen.mjs` compares pictures.
-priv const UNSEEN: [str; 58] = [
+priv const UNSEEN: [str; 52] = [
     "-webkit-font-smoothing", "-webkit-tap-highlight-color", "-webkit-user-drag", "accent-color",
     "border-collapse", "border-spacing", "break-after", "break-before", "break-inside", "caption-side", "caret-color",
     "clear", "cursor", "empty-cells", "grid-area", "grid-auto-columns", "grid-auto-flow", "grid-auto-rows", "grid-column", "grid-column-end",
@@ -143,8 +143,7 @@ priv const UNSEEN: [str; 58] = [
     "grid-template-rows", "list-style-position", "orphans", "outline-color", "outline-offset",
     "outline-width", "overscroll-behavior", "pointer-events", "print-color-adjust", "quotes", "scroll-behavior", "scroll-margin", "scroll-padding",
     "scroll-snap-align", "scroll-snap-stop", "scroll-snap-type", "scrollbar-color", "scrollbar-width", "tab-size", "table-layout",
-    "text-decoration-color", "text-decoration-skip-ink", "text-decoration-style", "text-decoration-thickness", "text-size-adjust",
-    "text-underline-offset", "text-underline-position", "touch-action", "transition-timing-function",
+    "text-size-adjust", "touch-action", "transition-timing-function",
     "user-select", "widows",
 ]
 
@@ -175,6 +174,14 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "line-height" => c.style.text.line_height = read_line_height(mut v, em, c.style.text.letter_size())?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
+        "text-decoration" => c.style.decoration = read_decoration(mut v, em, current)?,
+        "text-decoration-line" => c.style.decoration.underline = pick(mut v, LINES)?,
+        "text-decoration-color" => c.style.decoration.color = read_own_color(mut v, current)?,
+        "text-decoration-style" => c.style.decoration.is_solid = pick(mut v, LINE_STYLES)?,
+        "text-decoration-thickness" => c.style.decoration.has_thickness = read_thickness(mut v, em)?,
+        "text-decoration-skip-ink" => c.style.text.skips_ink = pick(mut v, [("auto", true), ("none", false), ("all", false)])?,
+        "text-underline-offset" => c.style.text.offset_is_auto = !read_line_offset(mut v, em)?,
+        "text-underline-position" => c.style.text.position_is_auto = read_line_place(mut v)?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
 
@@ -296,6 +303,62 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
 /// Whether `justify-items` or `justify-self` is anything but `normal` and `stretch`. These two change nothing in
 /// the layouts that we have.
 priv fn is_moving(mut v: Values) -> bool fails { BadValue } { !(v.take_word("normal") || read_align(mut v)? == .Stretch) }
+
+/// The lines that `text-decoration` can say. `line-through` and `overline` are not drawn.
+priv const LINES: [(str, bool); 2] = [("none", false), ("underline", true)]
+priv const LINE_STYLES: [(str, bool); 5] = [("solid", true), ("double", false), ("dotted", false), ("dashed", false), ("wavy", false)]
+
+/// CSS Text Decoration 4, section 2.5: a line, a thickness, a style and a colour in any order, each at most once.
+priv fn read_decoration(mut v: Values, em: f64, current: bvideo.contract.Color) -> Decoration fails { BadValue } {
+    let out = Decoration {}
+    let (has_line, has_style, has_color, has_thickness) = (false, false, false, false)
+    if v.is_empty() { fail BadValue {} }
+    while !v.is_empty() {
+        if !has_line && at_word(v, LINES) {
+            out.underline = pick(mut v, LINES)?
+            has_line = true
+        } else if !has_style && at_word(v, LINE_STYLES) {
+            out.is_solid = pick(mut v, LINE_STYLES)?
+            has_style = true
+        } else if !has_thickness && (at_number(v) || at_word(v, [("auto", ()), ("from-font", ())])) {
+            out.has_thickness = read_thickness(mut v, em)?
+            has_thickness = true
+        } else if !has_color {
+            out.color = read_own_color(mut v, current)?
+            has_color = true
+        } else { fail BadValue {} }
+    }
+    out
+}
+
+/// Whether it is not `auto`.
+priv fn read_thickness(mut v: Values, em: f64) -> bool fails { BadValue } {
+    if v.take_word("from-font") { return true }
+    read_line_offset(mut v, em)?
+}
+
+priv fn read_line_offset(mut v: Values, em: f64) -> bool fails { BadValue } {
+    if v.take_word("auto") { return false }
+    let _ = read_length(mut v, em)?
+    true
+}
+
+/// Whether it is `auto`. Section 2.8 of the same text: `from-font` or `under`, and `left` or `right`, in any order.
+priv fn read_line_place(mut v: Values) -> bool fails { BadValue } {
+    if v.take_word("auto") { return true }
+    let (has_height, has_side) = (false, false)
+    while !v.is_empty() {
+        if pick(mut v, [("from-font", true), ("under", true), ("left", false), ("right", false)])? {
+            if has_height { fail BadValue {} }
+            has_height = true
+        } else {
+            if has_side { fail BadValue {} }
+            has_side = true
+        }
+    }
+    if !has_height && !has_side { fail BadValue {} }
+    false
+}
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
 /// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second

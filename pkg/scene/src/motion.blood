@@ -280,6 +280,7 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     let out: Vec<str> = []
     if a.text.color != b.text.color { out.push("color") }
     if a.text.text_fill != b.text.text_fill { out.push("-webkit-text-fill-color") }
+    if a.decoration.color != b.decoration.color { out.push("text-decoration-color") }
     if a.text.size != b.text.size { out.push("font-size") }
     if a.text.weight != b.text.weight { out.push("font-weight") }
     if a.text.letter_spacing != b.text.letter_spacing { out.push("letter-spacing") }

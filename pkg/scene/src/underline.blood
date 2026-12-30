@@ -1,0 +1,80 @@
+/// Lines under text. docs/css.md says which of them are drawn, and where the rules come from.
+namespace bvideo.scene
+
+/// For each box, whether an element around it asks for a line under its text. An absolute box and one in a line of text are not
+/// asked: CSS Text Decoration 3, section 2.
+priv fn lines_around(boxes: Vec<LayoutBox>) -> Vec<bool> {
+    let out = [false for _ in boxes]
+    let next: Vec<u64> = [0]
+    while (try next.pop()).ok() is .Some(at) {
+        let asks = out[at] || boxes[at].style.decoration.underline
+        for child in boxes[at].children {
+            out[child] = asks && boxes[child].style.position != .Absolute && !boxes[child].style.display.is_in_line()
+            next.push(child)
+        }
+    }
+    out
+}
+
+/// Chinese, Japanese and Korean letters. That they make no gap is general knowledge, source unknown. We have not recorded it, so no line
+/// is drawn under them.
+priv fn is_east_asian(c: u32) -> bool { (c >= 0x1100 && c < 0x1200) || (c >= 0x2E80 && c < 0xA4D0) || (c >= 0xA960 && c < 0xA980) || (c >= 0xAC00 && c < 0xD800) || (c >= 0xF900 && c < 0xFB00) || (c >= 0xFE30 && c < 0xFE50) || (c >= 0xFF00 && c < 0xFFF0) || c >= 0x20000 }
+
+priv fn has_east_asian(text: str) -> bool {
+    for c in text.chars() { if is_east_asian(code(c)) { return true } }
+    false
+}
+
+/// A part of a line that is left out, in the pixels of the box around the text.
+@derive(Copy)
+priv struct Hole { from: f64, to: f64 }
+
+/// Where the letters of a piece get into a line of this font size. The band where a letter counts begins `down` below its
+/// baseline, and is a tenth of the size high, less one pixel. The gap is a tenth wider at both sides.
+priv fn gaps_of(face: Face, piece: Piece, left: f64, size: f64, down: f64) -> Vec<Hole> {
+    let out: Vec<Hole> = []
+    let more = std.f64.max(size / 10.0, 1.0)
+    let unit = piece.size.to_f64() / 65536.0 / face.font.units_per_em().to_f64()
+    if unit <= 0.0 { return out }
+    for g in piece.glyphs {
+        // These never make a gap, as recorded for all of ASCII.
+        if piece.text.byte(g.at) is '/' | '\\' | '_' { continue }
+        // A damaged outline is reported by the drawer.
+        let .Ok(reach) = (try face.font.reach(g.id, font.Weight.fixed(), -(down + more - 1.0) / unit, -down / unit)) else { continue }
+        if reach is .Some((from, to)) {
+            let x = left + g.x.to_f64() / 65536.0
+            out.push(Hole { from: x + from * unit - more, to: x + to * unit + more })
+        }
+    }
+    out
+}
+
+/// The parts of a line from `left` to `right` that are drawn. A pixel of the page has no line if its middle is in a gap, so but for
+/// the two ends of the line they end on whole pixels of the page. A place is `scale` times as far on the page, moved by `move_x`.
+priv fn line_parts(left: f64, right: f64, gaps: Vec<Hole>, scale: f64, move_x: f64, page: (f64, f64)) -> Vec<(f64, f64)> {
+    let out: Vec<(f64, f64)> = []
+    let last = std.f64.min((right * scale + move_x).ceil(), page.1 + 1.0)
+    let start: Option<f64> = .None
+    let x = std.f64.max((left * scale + move_x).floor(), page.0 - 1.0)
+    while x <= last {
+        let middle = (x + 0.5 - move_x) / scale
+        let has_line = x < last && !gaps.any({ g => middle >= g.from && middle <= g.to })
+        let edge = (x - move_x) / scale
+        if start is .Some(from) { if !has_line {
+            out.push((from, std.f64.min(edge, right)))
+            start = .None
+        } } else if has_line { start = .Some(std.f64.max(edge, left)) }
+        x += 1.0
+    }
+    out
+}
+
+/// Where a line has its gaps, from top to bottom: from half a pixel above the band to half a pixel below it, both before the line is
+/// put on whole pixels. As from side to side, the middle of a pixel of the page decides. So a row of the page that the line only
+/// touches can go through without a gap. Gives the end of such a first row and the start of such a last one, if they are there.
+priv fn whole_rows(row: f64, thickness: f64, band: (f64, f64), scale: f64, move_y: f64) -> (Option<f64>, Option<f64>) {
+    let (first, last) = ((row * scale + move_y).floor(), ((row + thickness) * scale + move_y).ceil() - 1.0)
+    let above = (first + 0.5 - move_y) / scale < band.0 - 0.5
+    let below = (last + 0.5 - move_y) / scale > band.1 + 0.5
+    (if above { .Some((first + 1.0 - move_y) / scale) } else { .None }, if below { .Some((last - move_y) / scale) } else { .None })
+}

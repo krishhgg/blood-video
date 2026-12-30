@@ -34,7 +34,7 @@ priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
         "s" | "del" | "strike" => [("text-decoration-line", "line-through")],
         "code" | "kbd" | "samp" | "tt" => [("font-family", "monospace")],
         "a" if has_attribute(n, "href") => [("color", "#0000ee"), ("text-decoration-line", "underline")],
-        "abbr" if has_attribute(n, "title") => [("text-decoration-line", "underline")],
+        "abbr" if has_attribute(n, "title") => [("text-decoration-line", "underline"), ("text-decoration-style", "dotted")],
         "a" | "abbr" => [],
         "mark" => [("background-color", "yellow"), ("color", "black")],
         // 15.3.7 Lists. In another list, at any depth, they have no margins.

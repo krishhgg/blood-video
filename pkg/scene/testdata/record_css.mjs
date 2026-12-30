@@ -184,6 +184,24 @@ for (let i = 0; i < 150; i++) {
   cases.set(`clip\t${value}`, ["clip", value]);
 }
 for (const value of ["auto", "none", "rect(0, 0, 0, 0)", "RECT(0 0 0 0)", "rect(1px, 1px, 1px, 1px)", "rect(1px 2px, 3px 4px)", "rect(1px, 2px 3px, 4px)", "rect(1px, 2px, 3px, 4px,)", "rect()", "rect(0, 0, 0, 0) auto", "auto auto", "inset(0)", "rect(calc(1px + 2px), 0, 0, 0)", "rect(calc(1px + 1%), 0, 0, 0)"]) cases.set(`clip\t${value}`, ["clip", value]);
+// Lines under text.
+const thickness = () => pick(["auto", "from-font", `${number()}px`, percent(), length()]);
+const styles = word("solid", "wavy", "dotted", "dashed", "double");
+const decoration = () => shuffled([word("underline", "none", "line-through", "overline"), styles, color, thickness].filter(() => below(2) === 0)).map((make) => make()).join(" ");
+for (const [name, make] of [["text-decoration", decoration], ["text-decoration", decoration], ["text-decoration-color", color], ["text-decoration-thickness", thickness], ["text-underline-offset", thickness]]) {
+  for (let i = 0; i < 40; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
+const lineWords = {
+  "text-decoration-line": ["none", "underline", "UNDERLINE", "overline", "line-through", "blink", "underline overline", "none underline", "underline underline", "auto", "spelling-error"],
+  "text-decoration-style": ["solid", "double", "dotted", "dashed", "wavy", "none", "Solid", "solid solid"],
+  "text-decoration-skip-ink": ["auto", "none", "all", "always", "auto none"],
+  "text-underline-position": ["auto", "under", "from-font", "left", "right", "under left", "left under", "left right", "from-font under", "from-font right", "under right left", "auto under", "below", "under under"],
+  "text-decoration": ["underline underline", "none none", "underline none", "red red", "solid solid", "underline line-through", "underline 2px 3px", "underline red solid 2px", "auto auto", "underline / red"],
+};
+for (const [name, values] of Object.entries(lineWords)) for (const value of values) cases.set(`${name}\t${value}`, [name, value]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");
