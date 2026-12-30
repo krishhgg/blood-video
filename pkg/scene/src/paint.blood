@@ -319,6 +319,103 @@ fn Painter.leave(mut p: Painter, at: u64, move outer: Outer) {
     p.leave_space(at, move outer)
 }
 
+fn Painter.note_plane(mut p: Painter, at: u64, area: Extent) {
+    let .Some(depth) = p.depth else { return }
+    if area == EVERYWHERE || p.planes.len() > MOST_PLANES { return }
+    let m = p.map()
+    p.planes.push(Plane { at, corners: [placed_by(m, area.left, area.top), placed_by(m, area.right, area.top), placed_by(m, area.right, area.bottom), placed_by(m, area.left, area.bottom)], depth })
+}
+
+/// We paint in the order that `z-index` gives, and do not sort by depth. This reports where that would be another picture.
+fn Painter.check_order(mut p: Painter, at: u64) {
+    if p.planes.len() > MOST_PLANES { return p.refuse(at, "transform-style: preserve-3d", "there are too many elements in one 3D space", "Use fewer elements in it, or no `preserve-3d`.") }
+    for i in 0..p.planes.len() {
+        for j in 0..i {
+            if is_behind(p.planes[i], p.planes[j], p.page) {
+                let behind = p.planes[i].at
+                return p.refuse(behind, "transform-style: preserve-3d", "this element is behind one that is painted before it, or cuts through it, and elements are not sorted by their depth", "Put the elements into the order of their depth, with the nearest one last.")
+            }
+        }
+    }
+}
+
+/// The transform of a box with its depth. The part for the screen has the same rounding as without.
+fn Painter.solid(p: Painter, at: u64) -> [f64; 16] {
+    let s = p.boxes[at].style
+    let (w, h) = p.exact_size(at)
+    let own = solid_of(s.transform, w, h)
+    let (left, top, _, _) = p.edges(at)
+    let (x, y) = (left + part_of(s.origin_x, w), top + part_of(s.origin_y, h))
+    let m = p.matrix(at)
+    [m.a.to_f64(), m.b.to_f64(), own[2], 0.0, m.c.to_f64(), m.d.to_f64(), own[6], 0.0, own[8], own[9], own[10], 0.0, m.e.to_f64(), m.f.to_f64(), own[14] - own[2] * x - own[6] * y, 1.0]
+}
+
+/// The space around a box, if its parent leaves it in one.
+fn Painter.space_around(p: Painter, at: u64) -> Option<Solid> { if at != 0 && is_deep(p.boxes[p.parents[at]].style) { p.space } else { .None } }
+
+/// Whether a box without a transform shows its back, together with all that is in it.
+fn Painter.is_turned_away(p: Painter, at: u64) -> bool {
+    let s = p.boxes[at].style
+    s.hides_back && s.transform.is_empty() && p.space_around(at) is .Some(o) && shows_back(o.m)
+}
+
+/// Opens a box that is in a space, or has a transform with a depth.
+fn Painter.enter_space(mut p: Painter, at: u64, mut outer: Outer) {
+    let s = p.boxes[at].style
+    let around = p.space_around(at)
+    let is_moved = !s.transform.is_empty()
+    let m = if around is .Some(o) { o.m } else { STILL }
+    let pushed: Option<bvideo.contract.Transform> = if around is .Some(o) { o.pushed } else { .None }
+    if is_moved {
+        m = times_solid(m, p.solid(at))
+        if pushed is .Some(_) {
+            p.commands.push(.PopTransform)
+            p.maps.truncate(p.maps.len() - 1)
+            outer.closed = pushed
+        }
+        let n = flattened(m)
+        p.open_transform(at, bvideo.contract.Transform { a: f(n[0]), b: f(n[1]), c: f(n[2]), d: f(n[3]), e: f(n[4]), f: f(n[5]) }, around.is_none() && p.is_pure_scale(at))
+        pushed = .Some(bvideo.contract.Transform { a: f(n[0]), b: f(n[1]), c: f(n[2]), d: f(n[3]), e: f(n[4]), f: f(n[5]) })
+    }
+    let is_own = is_moved || is_deep(s)
+    if is_own { p.is_away = is_edge_on(m) || (s.hides_back && shows_back(m)) } else if s.hides_back && shows_back(m) { p.is_away = true }
+    if around.is_none() && is_deep(s) { outer.planes = .Some(std.mem.replace(mut p.planes, [])) }
+    if around.is_some() || is_deep(s) { p.depth = if is_edge_on(m) { .None } else { .Some(depth_on_page(m, p.map())) } }
+    p.space = if is_deep(s) { .Some(Solid { m, pushed }) } else { .None }
+}
+
+/// Goes back to how it was before the box.
+fn Painter.leave_space(mut p: Painter, at: u64, move outer: Outer) {
+    let Outer { base, is_away, space, depth, closed, planes } = move outer
+    if closed is .Some(t) {
+        p.commands.push(.PushTransform { matrix: t, pure_scale: false })
+        p.maps.push(times(p.map(), [t.a.to_f64(), t.b.to_f64(), t.c.to_f64(), t.d.to_f64(), t.e.to_f64(), t.f.to_f64()]))
+    }
+    if planes is .Some(old) {
+        p.check_order(at)
+        let own = std.mem.replace(mut p.planes, old)
+        // All of the space is flat in the one around it.
+        if depth is .Some(d) { for one in own { p.planes.push(Plane { depth: d, ..one }) } }
+    }
+    p.base = base
+    p.is_away = is_away
+    p.space = space
+    p.depth = depth
+}
+
+/// Chromium draws an element with a depth on a layer of its own, as with `will-change: transform`. That looks like other
+/// elements as long as all of it is on whole pixels: `testdata/will-change-pictures.tsv`. This is the rule of
+/// `will-change` from pull request #389 and has to become one with it.
+fn Painter.look_at_layer(mut p: Painter, at: u64) {
+    let s = p.boxes[at].style
+    let is_solid = has_depth(s.transform)
+    if p.is_away || !(is_solid || s.hides_back) { return }
+    let m = p.map()
+    let is_moved_whole = m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5]
+    if is_moved_whole && !p.parts[at] { return }
+    p.found.warning("BV5013", if is_solid { "transform" } else { "backface-visibility" }, "this element is turned, scaled or between two pixels, and Chromium draws it in another way because it can have a depth, so the picture may differ. Look at its edges and its text: they can be up to a pixel elsewhere, and lighter or darker", p.boxes[at].source.clone(), if is_solid { "Use the functions without a depth, such as `scaleY()` instead of `rotateX()`." } else { "Remove `backface-visibility` if the back is never seen." })
+}
+
 fn Painter.close_clip(mut p: Painter) {
     let _ = p.open.pop() ?? 0
     p.cuts.truncate(p.open.len())

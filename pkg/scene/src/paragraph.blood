@@ -313,7 +313,7 @@ priv fn times_whole_units(n: f64, size: f64) -> i64 {
 
 /// What `lh` is, in pixels: CSS Values and Units 4, section 5.1.1. Recorded in `testdata/lh.tsv`: a line height that
 /// is a number is cut to whole 1/64 px first, and a length is not. The size of the letters is cut too, where the line
-/// itself takes the nearest 1/64 px. So a line can be 1/64 px higher than `1lh`.
+/// itself takes the nearest 1/64 px. So a line can be a little higher than `1lh`.
 fn TextStyle.line(t: TextStyle) -> Option<f64> {
     match t.line_height {
         .Normal => .None,
