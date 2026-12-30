@@ -147,11 +147,16 @@ An earlier set (seed 4720, on Linux arm64) found mistakes in our rules, so the s
 | --- | --- | --- | --- | --- | --- |
 | Something reaches out of the card (`CARDS=1`, seed 4723) | 340 | 18 | 90 | 206 | 0.966 |
 | The same, with a scaled image that is alone | 60 | 20 | 39 | 155 | 0.848 |
-| Nothing reaches out (`CARDS=inside`, seed 4724): an opaque box covers the backdrop | 56 | 7 | 19 | 147 | 0.943 |
-| A scaled image that is alone | 46 | 22 | 31 | 255 | 0.781 |
-| All others | 298 | 1 | 3 | 163 | 0.971 |
+| Nothing reaches out (`CARDS=inside`, seed 4724) | 354 | 8 | 22 | 163 | 0.943 |
+| The same, with a scaled image that is alone | 46 | 22 | 31 | 255 | 0.781 |
 
-The first four rows get a [warning](css.md#painting) now. We chose what it asks for after we had seen the numbers, and changed no rule of the drawing. The last row has none. Its three misses are one row of pixels at the lower edge of a card at 0.9 of its size, a round box alone in a round backdrop at the same scale (58 steps), and one letter (42 steps).
+The drawing stays as it is, and the elements that miss get a [warning](css.md#painting). Our first choice for the third row was wrong: we took opaque boxes over the backdrop for the cause. A new set (seed 4726) showed that it is the scale. So the warning now asks for a scale and an edge between two pixels. Before the last set we wrote down that of the cards without a warning at most 1 in 100 may be below 0.99 and none below 0.95. **It holds that.** Cards with an image that is alone are left out here:
+
+| Nothing reaches out, on Linux x86-64 | Not scaled: cards | SSIM below 0.99 | Over 40 steps | Lowest SSIM | Scaled: cards | SSIM below 0.99 | Over 40 steps | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Seed 4724, seen before the choice | 195 | 0 | 3 | 0.995 | 159 | 8 | 15 | 0.943 |
+| Seed 4726, seen before the choice | 185 | 0 | 0 | 0.996 | 187 | 16 | 21 | 0.917 |
+| Seed 4727, new | 168 | 0 | 0 | 0.995 | 194 | 5 | 13 | 0.971 |
 
 **Where these rules come from.** What ends a backdrop: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2, and each entry was tried in Chromium. All other rules were read from recordings, each against other forms: the whole pixels of the box, the mirror at its edges and its place under a scale, the opacity that counts twice, and the picture of the contents that is moved. That moving has 16 places between two pixels: we recorded the values at .2, .4, .6 and .8 first. That scaled images often have 16 such places is general knowledge, source unknown, and gave the idea. 29 more places then confirmed it, on Linux arm64 and x86-64.
 

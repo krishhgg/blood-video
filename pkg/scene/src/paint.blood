@@ -309,6 +309,8 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
             p.refuse(at, "backdrop-filter", "it is not supported together with `filter` or a mask on the same element", "Put one of them on an element around it or in it.")
         } else if !p.around.is_empty() {
             p.refuse(at, "backdrop-filter", "it is not supported inside of an element with `blur()` or `drop-shadow()`", "Put the element beside the one with the filter.")
+        } else if (m[0] - 1.0).abs() > 0.00001 && ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) {
+            p.warn_of_scaled_backdrop(at)
         }
     }
     if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "before it in the same group") }
@@ -336,8 +338,8 @@ fn Painter.warn_of_cut_backdrop(mut p: Painter, at: u64) {
     p.found.warning("BV5013", "backdrop-filter", "a box with `overflow: hidden` cuts off a part of this element or of what is in it, and that box lies between two pixels here, so the picture may differ. Look at the edge of that box, and at images in this element", p.boxes[at].source.clone(), "Make the element and all that is in it end inside of the box with `overflow: hidden`, or move that box by whole pixels only.")
 }
 
-fn Painter.warn_of_covered_backdrop(mut p: Painter, at: u64) {
-    p.found.warning("BV5013", "backdrop-filter", "an opaque box covers all of this element, which lies between two pixels here, so its edges may differ. Look at the edges of this element", p.boxes[at].source.clone(), "Remove `backdrop-filter`, because nothing of it can be seen, or make the colour over it a little transparent.")
+fn Painter.warn_of_scaled_backdrop(mut p: Painter, at: u64) {
+    p.found.warning("BV5013", "backdrop-filter", "this element is scaled, and one of its edges lies between two pixels here, so the picture may differ. Look at its edges and at what is in it", p.boxes[at].source.clone(), "Put the scale on an element inside of the one with `backdrop-filter`, or give it its final size without a scale.")
 }
 
 /// Whether a side is not on a whole pixel.
@@ -376,24 +378,6 @@ priv fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64) -> boo
     images == 1 && scaled
 }
 
-/// Whether something opaque in one colour covers the `box` of the backdrop that the last command ends.
-priv fn is_covered(commands: Vec<bvideo.contract.Command>, box: bvideo.contract.Rect) -> bool {
-    let (at, inner) = (commands.len() - 1, 0u64)
-    while at > 0 {
-        at -= 1
-        match commands[at] {
-            .PopTransform | .PopLayer | .PopFilter | .PopMask | .PopBackdrop => inner += 1,
-            .PushBackdrop { .. } | .PushTransform { .. } | .PushLayer { .. } | .PushFilter { .. } | .PushMask => { if inner == 0 { return false }; inner -= 1 },
-            .FillRect { rect, color } => { if inner == 0 && color.a == 1.0 && covers(rect, box) { return true } },
-            .FillRoundedRect { shape, color } => { if inner == 0 && color.a == 1.0 && covers(shape.rect, box) { return true } },
-            _ => {},
-        }
-    }
-    false
-}
-
-priv fn covers(a: bvideo.contract.Rect, b: bvideo.contract.Rect) -> bool { a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height }
-
 fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     let s = p.boxes[at].style
     if !is_group(s) {
@@ -416,8 +400,6 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.commands.push(.PopBackdrop)
         p.layers -= 1
         if (try p.glasses.pop()) is .Ok((_, true)) { p.warn_of_cut_backdrop(at) }
-        let m = p.map()
-        if s.opacity > 0.0 && m[1] == 0.0 && m[2] == 0.0 && ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) && is_covered(p.commands, p.shape(at).rect) { p.warn_of_covered_backdrop(at) }
     } else if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
         p.layers -= 1

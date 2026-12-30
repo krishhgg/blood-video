@@ -167,8 +167,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let at = "fixtures/layout/reference/linux-x64/$name"
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
-        // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
+        // under `scale(0.9)` and other scales below 1. One has a scaled card with `backdrop-filter`. Equal warnings count once.
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else if name == "backdrops" { "BV5013 backdrop-filter" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -337,16 +337,17 @@ test "a backdrop that a clip between two pixels cuts off gets a warning" {
     }
 }
 
-test "a backdrop between two pixels that an opaque box covers gets a warning" {
-    let child = "<div style=\"width: 40px; height: 30px; background-color: #123\"></div>"
-    let size = "left: 0; width: 40px; height: 30px"
-    let own = "$size; background-color:"
-    for (by, style, inside, wanted) in [
-        ("0.3px", "$own #123", "", 1u64), ("0.3px", "$own #123; border-radius: 9px", "", 1), ("0.3px", size, child.clone(), 1), ("1px", "$own #123", "", 0)
-        ("0.3px", "$own rgba(9, 9, 9, 0.9)", "", 0), ("0.3px", "$own #123; opacity: 0", "", 0), ("0.3px", "left: 0; width: 41px; height: 30px", child, 0)
+test "a scaled backdrop with an edge between two pixels gets a warning" {
+    let box = "left: 0; width: 40px; height: 30px; background-color:"
+    for (around, style, wanted) in [
+        ("scale(1.11)", "#123", 1u64), ("scale(0.93)", "rgba(9, 9, 9, 0.5)", 1), ("none", "#123; transform: scale(1.03)", 1), ("translate(0.3px, 0) scale(1.5)", "#123", 1)
+        // All edges on whole pixels, no scale, or nothing to see.
+        ("scale(1.5)", "#123", 0), ("scale(1.1)", "#123", 0), ("translate(0.3px, 0.7px)", "#123", 0), ("translate(0.3px, 0) scale(1.1) scale(0.90909090909090909)", "#123", 0), ("scale(1.11)", "#123; opacity: 0", 0)
+        // It is refused, and that is enough.
+        ("scale(1.1, 1.2)", "#123", 2), ("rotate(4deg)", "#123", 2)
     ] {
-        let found = painted_reports([], card(by, glass(style, inside)))?
-        assert "$by $style: ${std.text.join(found, ", ")}" == "$by $style: ${if wanted == 1 { "BV5013 backdrop-filter" } else { "" }}"
+        let found = painted_reports([], "<div style=\"transform-origin: 0 0; transform: $around\">${glass("$box $style", "")}</div>")?
+        assert "$around $style: ${std.text.join(found, ", ")}" == "$around $style: ${if wanted == 1 { "BV5013 backdrop-filter" } else if wanted == 2 { "BV5010 backdrop-filter" } else { "" }}"
     }
 }
 
