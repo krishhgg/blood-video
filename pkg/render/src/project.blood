@@ -59,7 +59,7 @@ pub struct Composition {
 pub struct Chosen { pub video: Composition, pub warnings: Vec<Found> }
 
 /// An entry of the project's list, as JSON.
-priv struct Entry { id: str, text: Vec<u8>, warnings: Vec<Found> }
+struct Entry { id: str, text: Vec<u8>, warnings: Vec<Found> }
 
 priv fn unreadable(path: str, why: str) -> Stopped { stopped(problem("BV1030", path, why, .Some("Bundle the project again."))) }
 
@@ -311,7 +311,7 @@ priv fn find(list: str, id: str, mut names: Vec<str>) -> Option<Entry> fails { S
 }
 
 /// Reads the numbers of an entry when they are final.
-priv fn Entry.to_chosen(move e: Entry) -> Chosen fails { Stopped } {
+fn Entry.to_chosen(move e: Entry) -> Chosen fails { Stopped } {
     let Entry { id, text, warnings } = move e
     let c = std.json.Cursor.new(text)
     let listed = c.decode<Listed>() catch { _ => fail unknown_list() }
