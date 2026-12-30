@@ -24,12 +24,24 @@ A sample that is not a finite number, sound that ends between two channels, and 
 
 | Setting | Value | Can be changed |
 |---|---|---|
-| Bit rate | 128 kbit/s for stereo and 64 kbit/s for mono, on average | yes, from 6 to 510 |
+| Bit rate | aims at 128 kbit/s for stereo and 64 kbit/s for mono | yes, from 6 to 510 |
+| Size of a packet | free, see below | no |
 | Packet | 20 ms | no |
 | Effort | 10, the highest | no |
 | Kind of sound | `OPUS_APPLICATION_AUDIO`, which is for music and mixed sound | no |
 
 [RFC 6716](https://www.rfc-editor.org/rfc/rfc6716#section-2.1.1), section 2.1.1, names 64 to 128 kbit/s for stereo music and 48 to 64 for mono. We use the upper end. We have not done a listening test.
+
+By default, libopus limits the size of each packet, which is for live calls. We lift this limit (`OPUS_SET_VBR_CONSTRAINT(0)`), so that a sound that starts or ends at once gets the bits it needs. So the real bit rate depends on the sound. Measured with stereo sound at 128 kbit/s:
+
+| Sound | With the limit | Without it |
+|---|---|---|
+| Two seconds, tones that stop at once after 1.04 s | 98 kbit/s | 166 kbit/s |
+| The 20 ms with that stop, error compared with the sound | 10.2 % | 4.3 % |
+| 20 seconds of pink noise, whole file | 132 kbit/s | 91 kbit/s |
+| The same noise, sound compared with the error | 9.1 dB | 7.3 dB |
+
+The last line is the price: steady noise gets fewer bits and is further from the original. The noise was measured with the libopus of ffmpeg, the tones with ours.
 
 ## The start and the end
 
