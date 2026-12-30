@@ -1708,3 +1708,255 @@
 {"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
 {"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
 {"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(red.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(red.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: none, url(blue.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), none","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), url(blue.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":["background-image"]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), url(red.bmp)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(red.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: url(blue.bmp), linear-gradient(red, blue)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(red, blue), linear-gradient(blue, red)","after":"background-image: linear-gradient(blue, red), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: linear-gradient(blue, red); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: none, url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: none, url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(red.bmp), none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(red.bmp), url(blue.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(blue.bmp), url(red.bmp); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(red.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: url(blue.bmp), linear-gradient(red, blue); transition: all 1s","starts":[]}
+{"around":"color: lime","before":"background-image: linear-gradient(blue, red), linear-gradient(red, blue)","after":"background-image: linear-gradient(red, blue), linear-gradient(blue, red); transition: all 1s","starts":[]}

@@ -48,10 +48,14 @@ Each page has one `#root` element with a fixed size. `fonts.css` only makes the 
 ```sh
 npm --prefix tools/reference ci
 (cd tools/reference && npx playwright install --with-deps --only-shell chromium)
-node tools/reference/verify-layout.mjs --out out/layout --against fixtures/layout/reference/linux-x64
+node tools/reference/verify-layout.mjs --against fixtures/layout/reference/linux-x64
 ```
 
 `verify-layout.mjs` captures every page twice and fails unless the two runs have the same bytes. `--against` also checks the committed files against their `SHA256SUMS`, and compares the capture with them. `--with-deps` installs Linux system packages. Leave it out on macOS.
+
+All capture and verify scripts put their files into a new folder in `out/`, and print its name at the end. `--out DIR` sets another one, which must be new or empty. No script deletes what is in it. While a script runs, a file `.in-use` marks its folder, so that two at the same time cannot share one. If you stop a script with Ctrl+C, that file can stay.
+
+The tests in `capture-layout.test.mjs`, `fonts.test.mjs`, `settle.test.mjs` and `text-pages.test.mjs` start Chrome, and each says so in its first line.
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
@@ -184,7 +188,7 @@ node tools/reference/judge.mjs LIST.json [--jobs N] [--json FILE] [--diff DIR]
 The head of the file shows what `LIST.json` holds: both browser versions, and for each project its size, the folder of its reference, and our renders with 1, 4 and 8 workers. The reference comes from:
 
 ```sh
-node tools/reference/capture-project.mjs --project harbour-notes --composition Small --out out/small
+node tools/reference/capture-project.mjs --project harbour-notes --composition Small
 ```
 
 It renders the composition three times with the pinned Remotion:
@@ -193,7 +197,7 @@ It renders the composition three times with the pinned Remotion:
 2. With a reporter that logs the browser's rectangle of every character. These are the frames that it writes.
 3. With all text transparent. Every pixel that differs from the second render is text, and has to be in the box of a line. The reporter checks here that every text really is transparent.
 
-`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), how many of them are in no box (`loose`), how many elements still show text in the third render (`uncleared`), and the places where text could show and does not (`plain`). `--out` must be a new or an empty folder, and the command never deletes what is in it. The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
+`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), how many of them are in no box (`loose`), how many elements still show text in the third render (`uncleared`), and the places where text could show and does not (`plain`). The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
 
 **References for a verdict come from Linux x64 only**, because browsers draw text differently on other systems. The judge reads the system from the `environment.json` of the reference. For another one, or without that file, the project is "not compared".
 
@@ -206,7 +210,7 @@ It renders the composition three times with the pinned Remotion:
 
 - The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it in the reference. What ours looks like there does not matter for that. SSIM hardly notices the outermost pixels of a picture. So a text box less than 5 px from the edge must hold its line a second time, with the outermost pixels repeated outwards.
 - The places of the text are only read from the folder of the reference. In every frame the boxes must hold all visible characters and all pixels that the text changes, no box may be empty or much larger than its characters, and the hashes must be those of the frames. Otherwise the project is "not compared". The same goes if the two renders of the reference differ in a frame.
-- **A character counts unless it is certainly invisible**, such as with an opacity of 0. A letter of which only a part is in the picture counts too. A line that the edge cuts, or that is almost clear, has no text box if its place has one single colour, with and without the text. That place is then in `plain`: there every pixel of ours must be within 2 of 255 of the reference, up to the edge of the picture. The same goes for the edge beside text that stands outside of the picture, at most its own height away, in every part of that edge that has one single colour for at least 5 px. The 2 px next to anything else there are not checked.
+- **A character counts unless it is certainly invisible**, such as with an opacity of 0. A letter of which only a part is in the picture counts too. A line that the edge cuts, or that is almost clear, has no text box if its place has one single colour, with and without the text. That place is then in `plain`: there every pixel of ours must be within 2 of 255 of the reference, up to the edge of the picture. The same goes for the place at the edge beside text that stands outside of the picture, at most its own height away. Such a place is at least 2 px wide and high. If it has one single colour, all of it counts, also if it is shorter than 5 px. If it has several, only the parts count that have one colour for at least 5 px in a row, without the 2 px next to anything else. So a part can be less than 2 px long.
 - **If any text stays visible in the third render, the project is "not compared"**, for example because its own style has `!important`. A line that changes no pixel there keeps its text box, such as text that only cuts out a gradient (`background-clip: text`). If such text also has a filter, a reflection or a line under it, the project is "not compared".
 - Text turned so far that its box is much higher than a line, `::before` and `::after` with text, lists with numbers or dots, form fields, embedded pages (`<iframe>`), custom elements, an accent without a letter, any shadow root, text in the `defs`, clip or mask of an SVG, and text shadows that reach far out of their line make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
 - The three renders need folders and reports of their own, outside of the reference, also after links are followed. **A copy of the reference in place of our frames, or a forged `text.json`, cannot be noticed.** The judge finds mistakes, not forgery. So whoever starts it must make all of these folders new, and never take one from outside.
@@ -223,10 +227,10 @@ It renders the composition three times with the pinned Remotion:
 npm --prefix fixtures ci
 npm --prefix tools/reference ci
 (cd tools/reference && npx playwright install-deps chromium)   # Linux system packages
-node tools/reference/verify-remotion.mjs --out out/remotion --against fixtures/title-card/reference/linux-x64
+node tools/reference/verify-remotion.mjs --against fixtures/title-card/reference/linux-x64
 ```
 
-This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `out/remotion/run-1/frames/`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
+This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `run-1/frames/` of the folder that the script prints. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
 
 To judge a render of ours, use [the judge](#judging-whole-projects). `compare.mjs` pairs frames by the names of their files, and ours have other names (`000000.png`) than these (`frame-000.png`).
 
@@ -251,7 +255,7 @@ In `sequence.json` each case has 60 entries, one per composition frame. `null` m
 Nothing else differs, apart from sizes that follow from `box-sizing`. Our layout needs the same defaults. To record it again:
 
 ```sh
-node tools/reference/verify-remotion.mjs --part values --out out/remotion --against fixtures/title-card/reference/linux-x64
+node tools/reference/verify-remotion.mjs --part values --against fixtures/title-card/reference/linux-x64
 ```
 
 The other values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
@@ -261,10 +265,10 @@ The other values are the same on macOS x64 and Linux x64. The browser computes t
 `fixtures/motion/` has four boxes from `motion` 15.0.3, each with another way to move by the frame: `x` and the like in `style` (two boxes), `animate` with `initial={false}`, and `initial` alone. Capture them with:
 
 ```sh
-node tools/reference/verify-motion.mjs --out out/motion --against fixtures/motion/reference/linux-x64
+node tools/reference/verify-motion.mjs --against fixtures/motion/reference/linux-x64
 ```
 
-It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `out/motion/run-1/frames/`.
+It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `run-1/frames/` of the folder that the script prints.
 
 **The capture fails if the picture depends on the order of the frames.** It renders all 60 frames in order, then again in one page that goes through them in a shuffled order, and each of the four alone. All must have the same bytes. On macOS x64 the four pictures and the values were the same as on Linux x64.
 

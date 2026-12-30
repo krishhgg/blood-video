@@ -1,0 +1,43 @@
+/// What is drawn, but where nobody can tell from the display list what a browser shows.
+namespace bvideo.scene
+
+/// What a flat area may differ by without a word, in steps of 255. See "Known differences" in docs/drawing.md.
+priv const ALLOWED_STEPS: u32 = 2
+
+/// Which element a clip belongs to, and what of it.
+priv struct CutBy { feature: str, source: Option<bvideo.contract.SourcePos> }
+
+/// Warns if rounding may move an edge of a clip. See "The last digit of a clip" in docs/drawing.md. The answer is a bound, so
+/// the texts name no cause, and no number of steps: drawings over each other and two edges in one pixel add up. A straight
+/// edge moves by a quarter of a pixel at most, or the bound is not known. The curve of a round corner is not looked at. Only
+/// the first element is named, for each feature and each of the two texts. `cut_by` has the clips in the order of the list, which stays as it is.
+priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut found: Findings) {
+    // The outermost first.
+    let open: Vec<bvideo.contract.Transform> = []
+    let fades: Vec<bool> = []
+    let named: Set<(str, bool)> = Set.new()
+    let next = 0u64
+    for command in list.commands {
+        match command {
+            .PushTransform { matrix, .. } => open.push(matrix),
+            .PopTransform => open.truncate(open.len() - 1),
+            .PushLayer { opacity } => fades.push(opacity > 0.0),
+            .PushGroup => fades.push(true),
+            .PopLayer => fades.truncate(fades.len() - 1),
+            .PushClip { shape } => {
+                let by = cut_by[next]
+                next += 1
+                if fades.any({ shows => !shows }) { continue }
+                let steps = bvideo.draw.unsure_clip_steps(shape, open, list.width, list.height)
+                if steps <= ALLOWED_STEPS || !named.insert((by.feature.clone(), steps == 255)) { continue }
+                let why = if steps == 255 {
+                    "rounding can add up over the transforms around this element, and we cannot tell how far, so the picture may differ. Look at each edge where it is cut off: a browser can cut somewhere else, so the pixels there can be lighter or darker"
+                } else {
+                    "rounding can add up over the transforms around this element, so the picture may differ. Look at each edge where it is cut off: in a browser a straight edge can be up to a quarter of a pixel elsewhere, so the pixels there can be lighter or darker"
+                }
+                found.warning("BV5013", by.feature, "$why. Other elements can have this too", by.source, "Compare this frame with a browser. If you see a difference, put fewer transforms inside each other, or move or scale the element by another amount.")
+            },
+            _ => {},
+        }
+    }
+}

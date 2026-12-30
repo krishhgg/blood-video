@@ -67,6 +67,9 @@ const dot = (rgb) => Buffer.from([0x42, 0x4d, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0,
 const files = { "red.bmp": dot([0, 0, 255]), "blue.bmp": dot([255, 0, 0]) };
 const layers = ["none", ...Object.keys(files).map((name) => `url(${name})`), "linear-gradient(red, blue)", "linear-gradient(blue, red)"];
 for (const before of layers) for (const after of layers) if (before !== after) cases.push({ around: "color: lime", before: `background-image: ${before}`, after: `background-image: ${after}; transition: all 1s` });
+// Several images, also against a single one.
+const lists = ["url(red.bmp), url(red.bmp)", "url(red.bmp), url(blue.bmp), url(blue.bmp)", "url(red.bmp), url(blue.bmp), url(red.bmp)", "none, url(red.bmp)", "none, url(blue.bmp)", "url(red.bmp), none", "url(red.bmp), url(blue.bmp)", "url(blue.bmp), url(red.bmp)", "url(red.bmp), linear-gradient(red, blue)", "url(blue.bmp), linear-gradient(red, blue)", "linear-gradient(red, blue), linear-gradient(blue, red)", "linear-gradient(blue, red), linear-gradient(red, blue)"];
+for (const before of [...layers, ...lists]) for (const after of [...layers, ...lists]) if (before !== after && (lists.includes(before) || lists.includes(after))) cases.push({ around: "color: lime", before: `background-image: ${before}`, after: `background-image: ${after}; transition: all 1s` });
 
 const browser = await launch();
 const page = await browser.newPage();

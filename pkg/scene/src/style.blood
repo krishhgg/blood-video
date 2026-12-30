@@ -199,11 +199,8 @@ pub struct Style {
     priv background_is_current: bool = false
     /// `background-clip: text`: the background is seen only where the letters are.
     pub clips_to_text: bool = false
-    pub gradient: Option<Gradient> = .None
-    /// The address in `url(…)`, if the background is a picture. There is never a gradient too.
-    pub picture: Option<str> = .None
-    /// How the gradient or the picture lies behind the box.
-    pub lie: Lie = Lie {}
+    /// The gradients and pictures behind the box.
+    pub back: Back = Back {}
     pub border: Four<Border> = NO_BORDERS
     /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
     /// `own_styles`.

@@ -1,5 +1,5 @@
 // Records whether Chromium draws the colour behind a picture that covers its box: each box once without a colour and once with red.
-// The colour is that of the box itself, or of a box around it with the same size.
+// The colour is that of the box itself, or of a box around it with the same size. "in a list" has a `none` over the picture.
 //
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_covered_colour.mjs
@@ -20,20 +20,20 @@ const BOXES = ["", "left: 20.4px; top: 20.7px", ...[0.77, 0.9, 1.1, 1.13, 1.25].
 
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 240, height: 180 } });
-const shot = async (picture, box, colour, around) => {
+const shot = async (picture, box, colour, around, over) => {
   const own = `${picture} center / cover`;
-  const inside = around ? `<div style="height: 100%; background: ${own}"></div>` : "";
-  await page.setContent(`<body style="margin: 0; background: #fff"><div style="position: absolute; left: 20px; top: 20px; width: 121px; height: 83px; transform-origin: 0 0; ${box}; background: ${around ? colour || "none" : `${colour}${own}`}">${inside}</div>`);
+  const inside = around ? `<div style="height: 100%; background: ${over}${own}"></div>` : "";
+  await page.setContent(`<body style="margin: 0; background: #fff"><div style="position: absolute; left: 20px; top: 20px; width: 121px; height: 83px; transform-origin: 0 0; ${box}; background: ${around ? colour || "none" : `${over}${colour}${own}`}">${inside}</div>`);
   await page.waitForTimeout(50);
   return PNG.sync.read(await page.screenshot()).data;
 };
 console.log(browser.version(), process.arch);
-for (const [name, picture] of Object.entries(PICTURES)) {
+for (const [name, picture] of Object.entries(PICTURES)) for (const over of ["", "none, "]) {
   for (const box of [...BOXES, ...BOXES.slice(0, -1).map((one) => [one])]) {
     const around = Array.isArray(box);
-    const [a, b] = [await shot(picture, box, "", around), await shot(picture, box, "#ff0000 ", around)];
+    const [a, b] = [await shot(picture, box, "", around, over), await shot(picture, box, "#ff0000 ", around, over)];
     const gaps = [...a].map((v, i) => Math.abs(v - b[i])).filter((v) => v > 0);
-    console.log([name, around ? "around" : "itself", `${box}` || "nothing else", gaps.length, gaps.reduce((x, y) => Math.max(x, y), 0)].join("\t"));
+    console.log([over ? `${name}, in a list` : name, around ? "around" : "itself", `${box}` || "nothing else", gaps.length, gaps.reduce((x, y) => Math.max(x, y), 0)].join("\t"));
   }
 }
 await browser.close();

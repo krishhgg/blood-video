@@ -62,7 +62,7 @@ priv fn follows_color(name: str, parent: Style) -> bool {
     }
 }
 
-priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { if s.gradient is .Some(g) { g.stops.any({ stop => stop.color == color }) } else { false } }
+priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { s.back.images.any({ i => if i is .Gradient(g) { g.stops.any({ stop => stop.color == color }) } else { false } }) }
 
 /// Copies what one property says, also if it stands for several.
 priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownProperty } {
@@ -163,22 +163,15 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.background = from.background
             to.background_is_current = from.background_is_current
         },
-        "background-image" => {
-            to.gradient = from.gradient.clone()
-            to.picture = from.picture.clone()
-        },
+        "background-image" => to.back.images = from.back.images.clone(),
         "background-clip" => to.clips_to_text = from.clips_to_text,
-        "background-size" => to.lie.size = from.lie.size,
-        "background-position-x" => to.lie.x = from.lie.x,
-        "background-position-y" => to.lie.y = from.lie.y,
-        "background-repeat" => {
-            to.lie.repeat_x = from.lie.repeat_x
-            to.lie.repeat_y = from.lie.repeat_y
-        },
+        "background-size" => to.back.sizes = from.back.sizes.clone(),
+        "background-position-x" => to.back.places_x = from.back.places_x.clone(),
+        "background-position-y" => to.back.places_y = from.back.places_y.clone(),
+        "background-repeat" => to.back.repeats = from.back.repeats.clone(),
         "background" => {
             copy_value("background-color", from, mut to)?
-            copy_value("background-image", from, mut to)?
-            to.lie = from.lie.clone()
+            to.back = from.back.clone()
             to.clips_to_text = from.clips_to_text
         },
         "box-shadow" => to.shadows = from.shadows.clone(),

@@ -272,9 +272,9 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         },
         // CSS Backgrounds 4, section 2.4. The other boxes change where the picture ends.
         "background-clip" => c.style.clips_to_text = pick(mut v, [("border-box", false), ("text", true)])?,
-        "background-image" => read_background_image(mut v, em, current, mut c.style)?,
+        "background-image" => read_background_image(mut v, em, current, mut c.style.back)?,
         "background" => read_background(mut v, em, current, mut c.style)?,
-        "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
+        "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.back)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
         "transform" => c.style.transform = read_transforms(mut v, em)?,
         "transform-origin" => {
