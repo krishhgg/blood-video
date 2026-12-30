@@ -116,7 +116,7 @@ export const READS = [
   ...together([...cut.map((one) => [one]), ...cut.flatMap((one) => cut.map((other) => [one, other])), cut], SHORT),
   ...together([...keeps.map((one) => [one]), ...cut.flatMap((one) => keeps.flatMap((other) => [[one, other], [other, one]])), [...cut, keeps[3]]], KEPT),
   ...NEAR.flatMap(([text, back]) => [["left", `${text}px`, `${back}px`], ["transform", `translateX(${text}px)`, `translateX(${back}px)`], ["transform", `translate3d(${text}px, 1px, ${text}px)`, `translate3d(${back}px, 1px, ${back}px)`]]),
-  ...NEAR.flatMap(([text, back, kept]) => [["left", `${text}%`, `${back}%`], ["gap", `${text}px`, `${kept}px`]]),
+  ...NEAR.flatMap(([text, back, kept]) => [["left", `${text}%`, `${back}%`], ["gap", `${text.replace(/^-/, "")}px`, `${kept.replace(/^-/, "")}px`]]),
   ...NEAR.flatMap(([text, , back]) => [["top", `${text}em`, `${back}em`], ["top", `${text}rem`, `${back}rem`], ["top", `${text}vw`, `${back}vw`], ["top", `${text}vh`, `${back}vh`]]),
   ...NEAR.map(([text, back]) => ["transform", `rotate(${text}deg)`, `rotate(${back}deg)`]),
   ...NEAR.flatMap(([text, , back]) => [["opacity", text, back], ["transform", `translateY(${text}%)`, `translateY(${back}%)`], ["transform", `scale(${text})`, `scale(${back})`]]),
