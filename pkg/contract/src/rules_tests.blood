@@ -864,8 +864,8 @@ priv fn a_line() -> Vec<Segment> { [.Move { to: origin() }, .Line { to: Point { 
 
 priv fn path_verdict(path: Vec<Segment>) -> str fails { Error } {
     let black = Paint.Solid { color: black() }
-    let filled = list_verdict([], [.FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: black }])?
-    let drawn = list_verdict([], [.StrokePath { path: path.clone(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black }])?
+    let filled = list_verdict([], [.FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: black.clone() }])?
+    let drawn = list_verdict([], [.StrokePath { path: path.clone(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black.clone() }])?
     if filled == drawn { filled } else { "differs" }
 }
 
@@ -970,18 +970,83 @@ test "a path or dashes that are too long are refused before they are read" {
 
 test "a path command with an unknown number in it is refused" {
     let black = Paint.Solid { color: black() }
-    let filled = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: black }])?)?
+    let filled = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: black.clone() }])?)?
     // The commands begin after 32 bytes. Then come the number, the count and two segments of 9 bytes.
     let first = 32u64 + 2 + 4
     let after = first + 18
     assert display_error(filled) == .None
     for kind in [0u8, 7, 255] { assert reason(display_error(patched(filled, first, kind))) == "unknown kind of segment" }
     for rule in [0u8, 3] { assert reason(display_error(patched(filled, after, rule))) == "unknown fill rule" }
-    for kind in [0u8, 2] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
-    let drawn = finish_message(raw_display([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black }])?)?
+    for kind in [0u8, 4] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
+    let drawn = finish_message(raw_display([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black.clone() }])?)?
     assert display_error(drawn) == .None
     for code in [0u8, 4] {
         assert reason(display_error(patched(drawn, after + 4, code))) == "unknown cap"
         assert reason(display_error(patched(drawn, after + 5, code))) == "unknown join"
     }
+}
+
+priv fn paint_verdict(paint: Paint) -> str fails { Error } {
+    let filled = list_verdict([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint: paint.clone() }])?
+    let drawn = list_verdict([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: paint.clone() }])?
+    if filled == drawn { filled } else { "differs" }
+}
+
+priv fn grey_stop(offset: f32) -> PlainStop { PlainStop { offset, r: 0.5, g: 0.5, b: 0.5, a: 0.5 } }
+
+priv fn linear_verdict(stops: Vec<PlainStop>) -> str fails { Error } {
+    paint_verdict(.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Pad, mix: .Plain, stops: stops.clone() })?
+}
+
+test "the gradient of a path has 2 to 1024 stops between 0 and 1, in order" {
+    let count = "gradient does not have 2 to 1024 stops"
+    let s = grey_stop(0.5)
+    assert linear_verdict([])? == count
+    assert linear_verdict([s])? == count
+    assert linear_verdict([s, s])? == "ok"
+    let many = Vec.filled<PlainStop>(MAX_STOPS, s)
+    assert linear_verdict(many)? == "ok"
+    many.push(s)
+    assert linear_verdict(many)? == count
+    assert linear_verdict([grey_stop(0.0), grey_stop(0.7), grey_stop(0.6)])? == "gradient stops are out of order"
+    // A channel may be above alpha here.
+    assert linear_verdict([s, PlainStop { r: 1.0, a: 0.0, ..s }])? == "ok"
+    for x in [-0.1f32, 1.1] {
+        for bad in [PlainStop { offset: x, ..s }, PlainStop { r: x, ..s }, PlainStop { g: x, ..s }, PlainStop { b: x, ..s }, PlainStop { a: x, ..s }] {
+            assert linear_verdict([bad, bad])? == "stop of a gradient is outside 0 to 1"
+        }
+    }
+}
+
+test "the gradient of a path has a length and a way back" {
+    let stops: Vec<PlainStop> = [grey_stop(0.0), grey_stop(1.0)]
+    assert paint_verdict(.Linear { start: origin(), end: origin(), spread: .Pad, mix: .Plain, stops: stops.clone() })? == "gradient has no length"
+    let aside = Point { x: 3.0, y: 0.0 }
+    let same = Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+    let cases: Vec<(Point, f32, f32, Transform, str)> = [
+        (origin(), 0.0, 1.0, same, "ok"),
+        (aside, 1.0, 1.0, same, "ok"),
+        (aside, 1.0, 0.0, same, "ok"),
+        (aside, 0.0, 0.0, same, "both circles of a gradient are points"),
+        (origin(), 1.0, 1.0, same, "gradient has no length"),
+        (origin(), -1.0, 1.0, same, "radius of a gradient is negative"),
+        (origin(), 1.0, -1.0, same, "radius of a gradient is negative"),
+        (origin(), 0.0, 1.0, Transform { d: 0.0, ..same }, "matrix of a gradient has no way back"),
+        (origin(), 0.0, 1.0, Transform { a: 2.0, b: 4.0, c: 3.0, d: 6.0, ..same }, "matrix of a gradient has no way back"),
+        // In `f32` both products would be 0.
+        (origin(), 0.0, 1.0, Transform { a: 1e-30, d: 1e-30, ..same }, "ok"),
+    ]
+    for (focus, focus_radius, radius, matrix, want) in cases {
+        assert paint_verdict(.Radial { focus, focus_radius, centre: origin(), radius, matrix, spread: .Repeat, mix: .Plain, stops: stops.clone() })? == want
+    }
+}
+
+test "a gradient with an unknown spread or mix is refused" {
+    let paint = Paint.Linear { start: origin(), end: Point { x: 1.0, y: 0.0 }, spread: .Repeat, mix: .Premultiplied, stops: [grey_stop(0.0), grey_stop(1.0)] }
+    let bytes = finish_message(raw_display([], [.FillPath { path: a_line(), rule: .NonZero, smooth: true, paint }])?)?
+    // The list and the path as above, the rule, `smooth`, the kind and two points.
+    let spread = 32u64 + 2 + 4 + 18 + 2 + 1 + 16
+    assert display_error(bytes) == .None
+    for code in [0u8, 4] { assert reason(display_error(patched(bytes, spread, code))) == "unknown spread of a gradient" }
+    for code in [0u8, 3] { assert reason(display_error(patched(bytes, spread + 1, code))) == "unknown mix of a gradient" }
 }

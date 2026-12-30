@@ -6,6 +6,24 @@ priv fn rgba_of(field: str) -> bvideo.contract.Color {
     bvideo.contract.Color.from_srgb8(v[0].to_u8(), v[1].to_u8(), v[2].to_u8(), v[3].to_f32())
 }
 
+/// One colour, or `linear:x1,y1,x2,y2:spread:stops`, or `radial:fx,fy,fr,cx,cy,r:matrix:spread:stops`. Each stop has
+/// its offset, three channels up to 255 and alpha, with a `/` between two stops.
+priv fn colours_of(field: str) -> bvideo.contract.Paint {
+    let word = field.split(":")
+    if word.len() == 1 { return .Solid { color: rgba_of(field) } }
+    let v = [n.to_f32() for n in numbers(word[1])]
+    let spread = match word[word.len() - 2] { "reflect" => bvideo.contract.Spread.Reflect, "repeat" => bvideo.contract.Spread.Repeat, _ => bvideo.contract.Spread.Pad }
+    let stops: Vec<bvideo.contract.PlainStop> = []
+    for stop in word[word.len() - 1].split("/") {
+        let s = numbers(stop)
+        stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), r: (s[1] / 255.0).to_f32(), g: (s[2] / 255.0).to_f32(), b: (s[3] / 255.0).to_f32(), a: s[4].to_f32() })
+    }
+    if word[0] == "linear" { return .Linear { start: at(v[0], v[1]), end: at(v[2], v[3]), spread, mix: .Plain, stops } }
+    let m = [n.to_f32() for n in numbers(word[2])]
+    let matrix = bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
+    .Radial { focus: at(v[0], v[1]), focus_radius: v[2], centre: at(v[3], v[4]), radius: v[5], matrix, spread, mix: .Plain, stops }
+}
+
 /// A box with one radius, or with four, or with `x/y` for corners that are ellipses.
 priv fn corners(rect: bvideo.contract.Rect, field: str) -> bvideo.contract.RoundedRect {
     if field.contains("/") {
@@ -59,14 +77,14 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]
             add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0], v[1] + v[3]), stops: ends })
         },
-        "path" => add(mut s, .FillPath { path: segments_of(word[3..word.len()]), rule: if word[1] == "evenodd" { .EvenOdd } else { .NonZero }, smooth: true, paint: .Solid { color: rgba_of(word[2]) } }),
+        "path" => add(mut s, .FillPath { path: segments_of(word[3..word.len()]), rule: if word[1] == "evenodd" { .EvenOdd } else { .NonZero }, smooth: true, paint: colours_of(word[2]) }),
         "dashed" => add(mut s, .StrokePath {
-            path: segments_of(word[7..word.len()]), width: v[1], miter_limit: 4.0, smooth: true, paint: .Solid { color: rgba_of(word[1]) }
+            path: segments_of(word[7..word.len()]), width: v[1], miter_limit: 4.0, smooth: true, paint: colours_of(word[1])
             dashes: [(std.num.parse_f64(n) ?? 0.0).to_f32() for n in word[5].split(",")], dash_offset: v[5]
             cap: match word[3] { "round" => .Round, "square" => .Square, _ => .Butt }, join: match word[4] { "round" => .Round, "bevel" => .Bevel, _ => .Miter }
         }),
         "stroke" => add(mut s, .StrokePath {
-            path: segments_of(word[6..word.len()]), width: v[1], miter_limit: v[4], dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: rgba_of(word[1]) }
+            path: segments_of(word[6..word.len()]), width: v[1], miter_limit: v[4], dashes: [], dash_offset: 0.0, smooth: true, paint: colours_of(word[1])
             cap: match word[3] { "round" => .Round, "square" => .Square, _ => .Butt }, join: match word[4] { "round" => .Round, "bevel" => .Bevel, _ => .Miter }
         }),
         "frame" => add(mut s, .FillRing { outer: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), inner: rounded(box(v[4], v[5], v[6], v[7]), 0.0, 0.0, 0.0, 0.0), color: rgba_of(word[9]) }),

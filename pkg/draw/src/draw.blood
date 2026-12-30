@@ -83,9 +83,9 @@ pub const BAND: u64 = 32
 
 priv enum Step {
     Fill { shape: Shape, paint: Paint },
-    Path { path: Filled, color: Rgba },
-    /// A thin line, in a colour without alpha.
-    Thin { line: Thin, color: Rgba, alpha: u8 },
+    Path { path: Filled, paint: Paint },
+    /// A thin line. One colour is without alpha here, and `alpha` has it. With a gradient `alpha` is 255.
+    Thin { line: Thin, paint: Paint, alpha: u8 },
     Glyphs { text: Text },
     Ring { outer: Shape, inner: Shape, color: Rgba },
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
@@ -238,7 +238,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .FillPath { path, rule, smooth, paint } => {
                 if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
                 let filled = trace_path(path, rule, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
-                steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+                steps.push(Step.Path { path: filled, paint: paint_or_why(paint, matrix, i)? })
             },
             .StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint } => {
                 if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
@@ -252,13 +252,15 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 if thin && is_seen {
                     if is_unsure_width(width, matrix) { fail Error.Unsupported { command: i, why: "thin lines under a transform that stretches are not drawn yet" } }
                     let line = trace_thin(along, width, cap, matrix, w, h, mut edges, i)?
-                    let .Solid { color } = paint
-                    steps.push(Step.Thin { line, color: without_alpha(color), alpha: rgba(color, 1.0).a })
+                    steps.push(match paint {
+                        .Solid { color } => Step.Thin { line, paint: Paint.Solid { color: without_alpha(color) }, alpha: rgba(color, 1.0).a },
+                        _ => Step.Thin { line, paint: paint_or_why(paint, matrix, i)?, alpha: 255 },
+                    })
                 } else {
                     let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
                     let line = if !is_seen { [] } else { outline_of_stroke(along, stroke, matrix, edges.pieces, i)? }
                     let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
-                    steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+                    steps.push(Step.Path { path: filled, paint: paint_or_why(paint, matrix, i)? })
                 }
             },
             .DrawImage { image, from, to } => {
@@ -380,13 +382,30 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
-        .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else { color } },
-        .Thin { line, color, alpha } => Step.Thin { line, color, alpha: if list.commands[command] is .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity).a } } else { alpha } },
+        .Path { path, paint } => {
+            let own = if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { paint_of(paint, m, g.opacity) } else { return 0 }
+            Step.Path { path: path.clone(), paint: if own is .Ok(own) { own.clone() } else { paint.clone() } }
+        },
+        .Thin { line, paint: before, alpha } => {
+            let .StrokePath { paint, .. } = list.commands[command] else { return 0 }
+            match paint {
+                .Solid { color } => Step.Thin { line, paint: before.clone(), alpha: rgba(color, g.opacity).a },
+                _ => Step.Thin { line, paint: if paint_of(paint, m, g.opacity) is .Ok(own) { own.clone() } else { before.clone() }, alpha },
+            }
+        },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, list.height.to_u64(), true) },
         _ => return 0
     }
     steps[at] = changed
     0
+}
+
+/// The paint of a path, or the error for the command `i`.
+priv fn paint_or_why(paint: bvideo.contract.Paint, m: Matrix, i: u64) -> Paint fails { Error } {
+    match paint_of(paint, m, 1.0) {
+        .Ok(own) => own.clone(),
+        .Err(why) => fail Error.Unsupported { command: i, why: why.clone() },
+    }
 }
 
 priv fn Drawer.find_font(d: Drawer, resources: Vec<bvideo.contract.Resource>, i: u64) -> u64 fails { Error } {
@@ -501,32 +520,31 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
             for y in std.num.max(shape.top, top)..std.num.min(shape.bottom, top + count) {
                 let i = y - top
                 let span = clipped(cover(shape, y, mut s.cells, mut s.coverage), clips, base, i, width, mut s.coverage)
-                let start = i * width * 4
-                match paint {
-                    .Solid { color } => blend_solid(mut rows, start, color, s.coverage, span),
-                    .Linear { gradient } => {
-                        shade(gradient, y, span.from, span.to, mut s.colors)
-                        blend_row(mut rows, start, s.colors, s.coverage, span)
-                    },
-                }
+                blend_paint(mut rows, i * width * 4, y, paint, s.coverage, span, mut s.colors)
             }
         },
-        .Path { path, color } => {
+        .Path { path, paint } => {
             let area = path.area
             if area.bottom <= top || area.top >= top + count { return }
             start_walk(mut s.walk, path)
             for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
                 let span = clipped(cover_path(path, plan.edges, y, mut s.walk, mut s.cells, mut s.coverage), clips, base, y - top, width, mut s.coverage)
-                blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
+                blend_paint(mut rows, (y - top) * width * 4, y, paint, s.coverage, span, mut s.colors)
             }
         },
-        .Thin { line, color, alpha } => {
+        .Thin { line, paint, alpha } => {
             let area = line.area
             if area.bottom <= top || area.top >= top + count { return }
             start_thin_walk(mut s.walk, line)
             for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
-                let span = clipped(cover_thin(line, plan.thin, y, alpha, mut s.walk, mut s.cells, mut s.coverage), clips, base, y - top, width, mut s.coverage)
-                blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
+                if paint is .Mixed { blend } { shade_path(blend, y, area.left, area.right, false, mut s.colors) }
+                let whole = cover_thin(line, plan.thin, y, alpha, s.colors[0..if paint is .Mixed { .. } { width * 4 } else { 0 }], mut s.walk, mut s.cells, mut s.coverage)
+                let span = clipped(whole, clips, base, y - top, width, mut s.coverage)
+                if paint is .Solid { color } { blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span) } else {
+                    // The coverage has the alpha already.
+                    for x in span.from..span.to { s.colors[x * 4 + 3] = 255 }
+                    blend_row(mut rows, (y - top) * width * 4, s.colors, s.coverage, span)
+                }
             }
         },
         .Image { shape, view, weight, plain } => {

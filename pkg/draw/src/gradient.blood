@@ -1,0 +1,143 @@
+namespace bvideo.draw
+
+// The gradients of paths. docs/contracts/display-list.md says what they mean, and docs/drawing.md has the captures
+// that they were checked against.
+
+/// Leads from a pixel to its place `t` on the gradient.
+@derive(Copy)
+priv enum Way {
+    /// `t` is `x * p.x + y * p.y + c` at a point `p` of the surface.
+    Straight { x: f64, y: f64, c: f64 },
+    /// `back` leads from the surface to a space whose origin is the middle of the circle with `t` 0. Its radius is
+    /// `first`. With each step of 1 in `t` the middle moves by `step`, and the radius grows by `more`. `square` is
+    /// `|step|² - more²`, or 0 if all circles touch in one point.
+    Rings { back: Matrix, first: f64, step: Spot, more: f64, square: f64 },
+}
+
+/// The gradient of a path. The channels in `parts` are from 0 to 1 and not multiplied by alpha. Alpha is in 1/255.
+priv struct Blend { way: Way, spread: bvideo.contract.Spread, parts: Vec<Part> }
+
+/// Largest number in the way from the surface to a gradient. Its square and that of an `f32` fit an `f64` together.
+priv const MAX_BACK: f64 = 1.0e60
+
+/// The circles touch in one point if `|step|` is `|more|` up to this part of the largest number of the two circles. Each
+/// `f32` can be wrong by 1/2^24 of itself, and both lengths together by less than 5 of these.
+priv const TOUCH: f64 = 1.0 / 2097152.0
+
+/// Closer to that than this part of `|more|` is refused. This is our own choice.
+priv const NEARLY_TOUCH: f64 = 1.0 / 20.0
+
+priv fn is_near(m: Matrix) -> bool {
+    for v in [m.a, m.b, m.c, m.d, m.e, m.f] {
+        if !(v.abs() <= MAX_BACK) { return false }
+    }
+    true
+}
+
+/// The paint of a path under the transform `m`, or why it cannot be drawn.
+priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Result<Paint, str> {
+    let steep = "a gradient that is too steep"
+    if paint is .Linear { mix, .. } | .Radial { mix, .. } && mix is .Premultiplied { return .Err("gradients of paths with colours multiplied by alpha are not drawn yet") }
+    // Such a path has no area, and there is no way back to its gradient.
+    if flattens(m) { return .Ok(Paint.Solid { color: CLEAR }) }
+    match paint {
+        .Solid { color } => .Ok(Paint.Solid { color: rgba(color, opacity) }),
+        .Linear { start, end, spread, stops, .. } => {
+            let back = inverse(m)
+            if !is_near(back) { return .Err(steep) }
+            let (dx, dy) = (end.x.to_f64() - start.x.to_f64(), end.y.to_f64() - start.y.to_f64())
+            let square = dx * dx + dy * dy
+            let (gx, gy) = (dx / square, dy / square)
+            let c = gx * (back.e - start.x.to_f64()) + gy * (back.f - start.y.to_f64())
+            let way = Way.Straight { x: gx * back.a + gy * back.b, y: gx * back.c + gy * back.d, c }
+            .Ok(Paint.Mixed { blend: Blend { way, spread, parts: parts_of(stops, opacity) } })
+        },
+        .Radial { focus, focus_radius, centre, radius, matrix, spread, stops, .. } => {
+            let .Some(whole) = combine(m, matrix) else { return .Err(steep) }
+            let back = inverse(whole)
+            let (fx, fy, first) = (focus.x.to_f64(), focus.y.to_f64(), focus_radius.to_f64())
+            back.e -= fx
+            back.f -= fy
+            if !is_near(back) { return .Err(steep) }
+            let step = Spot { x: centre.x.to_f64() - fx, y: centre.y.to_f64() - fy }
+            let more = radius.to_f64() - first
+            let largest = first
+            for v in [fx, fy, centre.x.to_f64(), centre.y.to_f64(), radius.to_f64()] { largest = std.f64.max(largest, v.abs()) }
+            let gap = (size_of(step) - more.abs()).abs()
+            let square = if gap <= TOUCH * largest { 0.0 } else { step.x * step.x + step.y * step.y - more * more }
+            if square != 0.0 && gap < NEARLY_TOUCH * more.abs() { return .Err("a radial gradient whose focus is almost on the circle") }
+            .Ok(Paint.Mixed { blend: Blend { way: .Rings { back, first, step, more, square }, spread, parts: parts_of(stops, opacity) } })
+        },
+    }
+}
+
+priv fn parts_of(stops: Vec<bvideo.contract.PlainStop>, opacity: f32) -> Vec<Part> {
+    let color: fn(bvideo.contract.PlainStop, f64) -> [f64; 4] = { s, alpha => [s.r.to_f64(), s.g.to_f64(), s.b.to_f64(), s.a.to_f64() * alpha] }
+    let alpha = opacity.to_f64() * 255.0
+    let parts: Vec<Part> = [Part { from: stops[0].offset.to_f64(), start: color(stops[0], alpha), slope: FLAT }]
+    for i in 1..stops.len() {
+        let (a, b) = (color(stops[i - 1], alpha), color(stops[i], alpha))
+        let from = stops[i - 1].offset.to_f64()
+        // Without a length no pixel falls between the two, and the slope is not used.
+        let length = stops[i].offset.to_f64() - from
+        let slope = FLAT
+        for k in 0..4u64 { slope[k] = (b[k] - a[k]) / length }
+        parts.push(Part { from, start: a, slope })
+    }
+    let last = stops[stops.len() - 1]
+    parts.push(Part { from: last.offset.to_f64(), start: color(last, alpha), slope: FLAT })
+    parts
+}
+
+/// The place of the point `(x, y)` of the surface. None if no circle goes through it.
+@inline
+priv fn place_on(way: Way, x: f64, y: f64) -> Option<f64> {
+    match way {
+        .Straight { x: gx, y: gy, c } => .Some(gx * x + (gy * y + c)),
+        .Rings { back: m, first, step, more, square: a } => {
+            let (px, py) = (m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f)
+            // `|p - t step| = first + t more`, squared: `a t² - 2 b t + c = 0`.
+            let b = px * step.x + py * step.y + first * more
+            let c = px * px + py * py - first * first
+            let (large, small) = if a == 0.0 {
+                if b == 0.0 { return .None }
+                (c / (2.0 * b), c / (2.0 * b))
+            } else {
+                let inside = b * b - a * c
+                if inside < 0.0 { return .None }
+                // `a` is never close to 0, because a focus almost on the circle is refused.
+                let root = std.f64.sqrt(inside)
+                if a > 0.0 { ((b + root) / a, (b - root) / a) } else { ((b - root) / a, (b + root) / a) }
+            }
+            if first + large * more >= 0.0 { .Some(large) } else if first + small * more >= 0.0 { .Some(small) } else { .None }
+        },
+    }
+}
+
+/// Writes the colours of the pixels `from..to` of row `y`, and multiplies them by their alpha or not.
+priv fn shade_path(g: Blend, y: u64, from: u64, to: u64, multiplied: bool, mut out: Vec<u8>) {
+    let k = 0u64
+    let n = g.parts.len()
+    for x in from..to {
+        let at = x * 4
+        let .Some(place) = place_on(g.way, x.to_f64() + 0.5, y.to_f64() + 0.5) else {
+            for c in 0..4u64 { out[at + c] = 0 }
+            continue
+        }
+        let t = match g.spread {
+            .Pad => place,
+            .Repeat => place - place.floor(),
+            .Reflect => {
+                let back = place - 2.0 * (place / 2.0).floor()
+                if back > 1.0 { 2.0 - back } else { back }
+            },
+        }
+        if (k + 1 < n && t >= g.parts[k + 1].from) || (k > 0 && t < g.parts[k].from) { k = part_at(g.parts, t) }
+        let p = g.parts[k]
+        let d = t - p.from
+        let alpha = p.start[3] + p.slope[3] * d
+        out[at + 3] = to_byte(alpha)
+        let (scale, most) = if multiplied { (alpha, out[at + 3]) } else { (255.0f64, 255u8) }
+        for c in 0..3u64 { out[at + c] = std.num.min(to_byte((p.start[c] + p.slope[c] * d) * scale), most) }
+    }
+}

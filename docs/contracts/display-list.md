@@ -39,7 +39,15 @@ Paths have three more types. A `Segment` begins where the one before it ends:
 | 5 Conic | `control: Point`, `to: Point`, `weight: f32` |
 | 6 Close | |
 
-A `Path` is a `Segment[]`, and a `Paint` is a `u8` kind and its fields. The only kind so far is 1 Solid, with a `color: Color`. [Paths](#paths) has the rules.
+A `Path` is a `Segment[]`. A `Paint` is a `u8` kind and its fields:
+
+| Paint | Fields |
+| --- | --- |
+| 1 Solid | `color: Color` |
+| 2 Linear | `start: Point`, `end: Point`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
+| 3 Radial | `focus: Point`, `focus_radius: f32`, `centre: Point`, `radius: f32`, `matrix: Transform`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
+
+A `PlainStop` is `offset: f32`, `r: f32`, `g: f32`, `b: f32`, `a: f32`. Its colour is sRGB-encoded and **not** multiplied by alpha, unlike a `Color`. [Paths](#paths) has the rules.
 
 Colour channels are sRGB-encoded and already multiplied by alpha, so each is between 0 and `a`. All blending is source-over on these encoded values, as browsers do it. The surface starts fully transparent.
 
@@ -117,6 +125,26 @@ Chromium differs from that text in four points, and this contract follows Chromi
 - **One dash over all of a path that is only one box**, with its sides along the axes of its space, stays closed. In the specification it has two ends at the start, and every other closed path has them in Chromium too. Cells "closed, all in one dash" for the box, and "whole, …" for the others.
 
 **`smooth`** is true for edges as all other shapes have them. It is false for `shape-rendering: crispEdges`. How such edges are drawn is not decided yet, so a writer reports them, and a backend refuses `smooth: false`. The field is there already because the fields of a command cannot change later.
+
+**Gradients.** Linear and Radial give each pixel a colour by a number `t` at its centre, in the space of the path, before the open transforms.
+
+- **Linear.** `t` is 0 at `start` and 1 at `end`, and the same along each line at a right angle to the way between them: `t = ((P - start) · (end - start)) / |end - start|²`.
+- **Radial.** `matrix` leads from the space of the two circles to that of the path. For each `t` there is a circle with the centre `focus + t (centre - focus)` and the radius `focus_radius + t (radius - focus_radius)`. A point has the largest `t` whose circle goes through it with a radius of at least 0. A point without such a circle is not painted.
+  - The focus lies **on** the circle if `|centre - focus|` and `|radius - focus_radius|` differ by at most `m / 2^21`, taken in `f64`, where `m` is the largest absolute value of the six numbers of the two circles. Then they count as equal, whatever the last digits are: all circles touch in one point, and the points on their common tangent and beyond it are not painted. A writer can calculate the numbers in any way that is exact to an `f32`.
+  - `pkg/draw` refuses a focus that is not on the circle, but where the two differ by less than 1/20 of `|radius - focus_radius|`. That is our own choice.
+- **`spread`** is 1 pad, 2 reflect or 3 repeat. With pad the colour of the first stop goes on before it, and that of the last stop after it. Repeat takes `t - floor(t)`. Reflect goes back and forth: with `k = t - 2 floor(t / 2)` it takes `k`, or `2 - k` if `k` is above 1.
+- **`stops`.** There are 2 to 1,024. Offsets are from 0 to 1 and never decrease. At an offset that several stops share, the last one of them counts.
+- **`mix`** is 1 or 2. With 1 the four numbers of the two stops around `t` are mixed as they are, and the result is multiplied by its alpha after that, as in SVG. With 2 they are multiplied first, as in CSS. `pkg/draw` refuses 2 until something sends it.
+
+The reader refuses a colour or alpha outside 0 to 1, a negative radius, `start` equal to `end`, two equal circles, two circles with a radius of 0, and a `matrix` whose determinant is 0 in `f64`. The writer resolves these cases:
+
+- **`gradientUnits` and `gradientTransform`** go into `start` and `end` of a linear gradient, with `end` moved so that the lines of equal colour stay at a right angle. Those of a radial gradient go into `matrix`, because a stretched circle is no circle.
+- **Opacity** of a stop, a fill or a stroke is multiplied into `a`.
+- **Offsets** are cut to 0 to 1, and raised to the one before if they are below it.
+- **No stop** paints nothing, and one stop is Solid.
+- **A gradient without a length** is Solid: a linear one whose ends are equal, and a radial one whose two radii are 0 and whose focus is the centre. With pad it has the last colour, as [SVG 2](https://www.w3.org/TR/SVG2/pservers.html) says. With reflect and repeat SVG 2 says the last colour too, but Chromium shows the mean colour over `t` from 0 to 1, and so do we.
+- **Nothing is sent** for a transform with a determinant of 0, and for two radii of 0 with a focus that is not the centre. Chromium shows nothing for them.
+- **Reported, not sent:** a focus almost on the circle, as above, with the advice to move `fx` and `fy` inward, two equal circles, and `color-interpolation: linearRGB`.
 
 A backend can have a limit for how far points reach on the surface, and must report a path beyond it. That of `pkg/draw` is in [drawing.md](../drawing.md#limits).
 
