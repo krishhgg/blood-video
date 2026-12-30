@@ -5,6 +5,36 @@ blood build bvideo.render.main --release -o out/blood-video
 out/blood-video render <entry> <composition> <output> [options]
 ```
 
+## Before the first render
+
+You need:
+
+- **Linux.** CI runs the whole program on x86-64 and arm64.
+- **Blood 0.0.23 and Clang 16 or newer**, for the build.
+- **Node 22.18 or newer**, because the bundler runs from the source in this repository. So the command has to be started in here.
+
+```sh
+blood pkg fetch
+npm ci --ignore-scripts
+blood build bvideo.render.main --release -o out/blood-video
+out/blood-video render path/to/project/src/index.ts MyVideo frames/
+```
+
+The packages of the project have to be installed too, in its own folder.
+
+| Works today | Stops with an error today |
+|---|---|
+| One PNG file for each frame | A video file (BV6005) |
+| Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
+| Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
+| Text in a font file that the project loads | Text in a font of the computer (BV4004) |
+| Images | Sound, and elements such as `<video>` and `<svg>` (BV3020 for elements) |
+| The writing API in [packages/api](../packages/api/README.md) | Code that needs a browser, such as `window` (BV3007) |
+
+This is not all of it. Before it writes a frame, the command checks the project and names what it does not support, with the place in the source. After 20 different errors it stops looking for more.
+
+## The command
+
 `<entry>` is the entry file of a project, or a folder with a `bundle.json`. For an entry file the command starts `node packages/dev-bundler/src/cli.ts`, so it has to run in this repository, and needs Node. For a bundle it needs neither.
 
 `<output>` ends with `/`, for example `frames/`. It becomes a folder with one PNG file for each frame, `000000.png` and up. The number is the number of the frame in the composition.
