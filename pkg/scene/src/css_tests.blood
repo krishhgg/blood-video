@@ -465,3 +465,16 @@ test "sums that get too large on the way are reported, and terms can take each o
     }
     assert refusals("width: calc(5px$up)") == ["BV2002"]
 }
+
+test "a property that is read is not among those that change nothing" {
+    // Two merged branches can bring both, and then the property is ignored without a word.
+    provide { std.sys.Host } {
+        // The recording also has the short names, which are not in EVERY.
+        let names = [name.clone() for name in EVERY]
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/css.tsv")?.lines() { names.push(line.split("\t")[0].clone()) }
+        names.append_cloned(["font", "font-variant", "border-right", "border-bottom", "flex-flow", "list-style", "overflow-wrap", "word-wrap", "margin-inline", "padding-block", "place-content", "place-items", "place-self", "-webkit-text-stroke", "transition", "animation"])
+        assert [name.clone() for name in names if is_unseen(name)] == []
+        // An initial value of one of these is dropped, though it can take back another value.
+        assert [name.clone() for (name, _) in WITHOUT_EFFECT if holds(EVERY, name)] == []
+    }
+}
