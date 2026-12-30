@@ -37,4 +37,16 @@ Measured on GitHub's Mac (Apple M1, virtual, macOS 15.8.3), with ffmpeg:
 
 All three wrong films were refused: 40.1 ms late, a wave that is off by 13.1 %, and 240,122 samples.
 
-Not checked yet: a file with sound in Apple's own player, and a real Mac.
+## In Apple's AVFoundation
+
+The same films, read by AVFoundation on the same Mac, once from the track and once through an audio mix. The last two rows are the counter-test: only the names of the two boxes of the sample group were blanked.
+
+| File | Samples (240,123 went in) | The tone starts at sample |
+|---|---|---|
+| ours, stereo and mono | 240,123 | 96,004 |
+| made by Apple's `afconvert` from the same sound | 240,123 | 96,004 |
+| ours without the sample group, stereo and mono | 238,011 | 93,892 |
+
+So without the sample group AVFoundation cuts off 2112 samples too many, 44 ms. ffmpeg gives 240,123 and 96,004 for all of these files.
+
+Not checked yet: a file with sound in QuickTime Player, and a real Mac.
