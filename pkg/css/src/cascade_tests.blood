@@ -214,6 +214,19 @@ test "the text of strings" {
     for value in ["", " ", "a", "\"a\" b", "\"a\" / \"b\"", "attr(a)", "url(\"a\")", "\"a\nb\""] { assert strings_of(value) == .None }
 }
 
+priv fn pieces_of(value: str) -> str {
+    let .Some(list) = pieces_of_content(value) else { return "none" }
+    std.text.join([match p { .Text(text) => "'$text'", .Attribute(name) => name.clone() } for p in list], " ")
+}
+
+test "the pieces of a content" {
+    for (value, text) in [
+        ("attr(data-text)", "data-text"), ("ATTR( Data-Text/**/ )", "data-text"), ("\"<\" attr(a) '>'attr(b)", "'<' a '>' b"), ("attr(d\\61 ta)", "data"), ("\"a\"", "'a'"),
+        // A type, a text for a missing attribute and a namespace are not supported.
+        ("attr(a px)", "none"), ("attr(a, \"b\")", "none"), ("attr(*|a)", "none"), ("attr()", "none"), ("attr(\"a\")", "none"), ("attr(a) b", "none"), ("counter(a)", "none"), ("", "none"),
+    ] { assert pieces_of(value) == text }
+}
+
 test "comments beside white space are left out" {
     assert without_comments_in("a /* b */ c") == "a  c"
     assert without_comments_in("/* a */b/* c */") == "b"

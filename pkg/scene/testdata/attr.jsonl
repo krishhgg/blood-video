@@ -1,0 +1,18 @@
+{"css":".a::before { content: attr(data-text) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}
+{"css":".a::before { content: ATTR( Data-Text ) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}
+{"css":".a::before { content: attr(data-text) }","attributes":[{"name":"DATA-Text","value":"big"}],"content":"\"big\""}
+{"css":".a::before { content: attr(data-text) }","attributes":[],"content":"\"\""}
+{"css":".a::before { content: attr(data-text) }","attributes":[{"name":"data-text","value":""}],"content":"\"\""}
+{"css":".a::before { content: '<' attr(data-text) '>' attr(id) }","attributes":[{"name":"data-text","value":"Hello World"},{"name":"id","value":"i1"}],"content":"\"<Hello World>i1\""}
+{"css":".a::before { content: '<' attr(data-none) '>' }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"<>\""}
+{"css":".a::before { content: attr(data-text) }","attributes":[{"name":"data-text","value":"  two  spaces\nand a line "}],"content":"\"  two  spaces\\a and a line \""}
+{"css":".a::before { content: attr(data-text) }","attributes":[{"name":"data-text","value":"\\41 \"quoted\" 'text' &amp; 👋"}],"content":"\"\\\\41 \\\"quoted\\\" 'text' &amp; 👋\""}
+{"css":".a::before { content: attr(class) }","attributes":[],"content":"\"a\""}
+{"css":".a::before { content: attr(title) attr(lang) attr(tabindex) }","attributes":[{"name":"title","value":"T"},{"name":"lang","value":"en"},{"name":"tabindex","value":"3"}],"content":"\"Ten3\""}
+{"css":".a::before { content: attr(d\\61 ta-text) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}
+{"css":".a::before { --c: attr(data-text); content: var(--c) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}
+{"css":".a { --c: attr(data-text) } .a::before { content: var(--c) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}
+{"css":".up { --c: attr(data-text) } .a::before { content: var(--c) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"outer text\""}
+{"css":".a::before { content: var(--c, attr(data-text)) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}
+{"css":"@property --c { syntax: '*'; inherits: false; initial-value: '' } .a::before { --c: attr(data-text); content: var(--c) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}
+{"css":".a::before { --d: attr(data-text); --c: var(--d); content: var(--c) }","attributes":[{"name":"data-text","value":"Hello World"}],"content":"\"Hello World\""}

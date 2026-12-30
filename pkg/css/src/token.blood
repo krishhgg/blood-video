@@ -203,19 +203,57 @@ priv fn text_of(b: [u8]) -> str {
     name_of(std.bytes.of_str(without_ends(b)))
 }
 
+/// One piece of a `content`.
+pub enum Content {
+    Text(str)
+    /// The name in `attr(name)`, in small letters, as the names of attributes on HTML elements are compared.
+    Attribute(str)
+}
+
 /// The text of a value that is only strings, one after the other. None if there is anything else.
 pub fn strings_of(value: str) -> Option<str> {
+    let .Some(pieces) = pieces_of_content(value) else { return .None }
+    let out = ""
+    for piece in pieces {
+        match piece {
+            .Text(text) => out.push(text),
+            .Attribute(_) => return .None,
+        }
+    }
+    .Some(out)
+}
+
+/// The pieces of a value that is only strings and `attr()` with nothing but a name in it: CSS 2, section 12.2. None if
+/// there is anything else, or nothing at all.
+pub fn pieces_of_content(value: str) -> Option<Vec<Content>> {
     let Tokens { text, list } = tokens_of(value) catch { SheetError.TooLarge | SheetError.TooDeep { .. } | SheetError.TooManyRules { .. } => return .None }
     let b: [u8] = text
-    let out: Option<str> = .None
-    for t in list {
+    let out: Vec<Content> = []
+    let i = 0u64
+    while i < list.len() {
+        let t = list[i]
+        i += 1
         match t.kind {
             .Space | .Comment => {},
-            .Text => out = .Some("${out ?? ""}${text_of(b[t.start + 1..t.end - 1])}"),
+            .Text => out.push(.Text(text_of(b[t.start + 1..t.end - 1]))),
+            .Function => {
+                if name_of(b[t.start..t.end - 1]).lower() != "attr" { return .None }
+                let name: Option<str> = .None
+                for inner in list[i..t.pair] {
+                    match inner.kind {
+                        .Space | .Comment => {},
+                        .Word if name.is_none() => name = .Some(name_of(b[inner.start..inner.end]).lower()),
+                        _ => return .None,
+                    }
+                }
+                let .Some(found) = name else { return .None }
+                out.push(.Attribute(found))
+                i = t.pair + 1
+            },
             _ => return .None,
         }
     }
-    out
+    if out.is_empty() { .None } else { .Some(out) }
 }
 
 priv fn without_ends(b: [u8]) -> str {

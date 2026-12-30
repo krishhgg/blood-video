@@ -510,7 +510,7 @@ pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [
         if inline[i] is .Some(own) { all.push(Candidate { key: key_of(inline_level, NO_WEIGHT, i), from: .Inline(i), own, layer: inline_level, is_sure: true }) }
     }
     c.add_texts(s, texts, mut all)
-    let wins = c.decide(s, at, page.elements[at].parent, mut all, mut doubts)?
+    let wins = c.decide(s, at, Scope { parent: page.elements[at].parent, list: [] }, mut all, mut doubts)?
     c.candidates = move all
     Winners { wins, doubts, before, after }
 }
@@ -526,17 +526,17 @@ pub fn Cascader.look_part(mut c: Cascader, s: Styles, page: Page, at: u64, part:
     while i < found.len() { i = add_list(s, found, i, name, mut all) }
     // A place that no element has.
     let scope = std.num.max(c.variables.scopes.len(), page.elements.len())
-    let wins = c.decide(s, scope, at, mut all, mut doubts)?
+    let wins = c.decide(s, scope, Scope { parent: at, list: [], is_part: true }, mut all, mut doubts)?
     Winners { wins, doubts }
 }
 
-/// The winners among the candidates of what has its custom properties at `scope`, and gets others from `parent`.
-priv fn Cascader.decide(mut c: Cascader, s: Styles, scope: u64, parent: u64, mut all: Vec<Candidate>, mut doubts: Vec<Doubt>) -> Vec<Win> fails { TooMuchWork } {
+/// The winners among the candidates of what has its custom properties at `scope`, and gets others from the parent of `around`.
+priv fn Cascader.decide(mut c: Cascader, s: Styles, scope: u64, move around: Scope, mut all: Vec<Candidate>, mut doubts: Vec<Doubt>) -> Vec<Win> fails { TooMuchWork } {
     all.sort()
     let custom = [one for one in all if one.own.is_custom]
     if !custom.is_empty() { all.retain({ one => !one.own.is_custom }) }
     for _ in c.variables.scopes.len()..scope + 1 { c.variables.scopes.push(Scope { parent: NONE, list: [] }) }
-    c.variables.scopes[scope] = Scope { parent, list: move custom }
+    c.variables.scopes[scope] = Scope { list: move custom, ..around }
     let values: Vec<Option<str>> = []
     c.turn += 1
     c.skips.clear()

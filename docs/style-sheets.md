@@ -82,7 +82,7 @@ These are reported once for a style sheet:
 
 `::before` and `::after` are boxes at the start and at the end of an element, by [CSS Pseudo-Elements Level 4](https://www.w3.org/TR/css-pseudo-4/), section 4.1. `Cascader.look_part` finds their winners, and `pkg/scene` adds an element like a `<span>` for each one to a copy of the tree. The tree of the messages stays as it is.
 
-- **`content`** can be text in quotes, also several texts and escapes such as `"\201C"`, or come from a `var()`. With `none`, `normal` or without any there is no box. All else is reported with BV2002: `attr()`, counters, pictures, quotes such as `open-quote`, and a text for screen readers after a `/`.
+- **`content`** can be text in quotes, also several texts and escapes such as `"\201C"`, or come from a `var()`. `attr(data-text)` is the value of that attribute of the element, as it is, or nothing if the element has none. It can stand between texts. With `none`, `normal` or without any there is no box. All else is reported with BV2002: `attr()` with a type or a second value, `attr(style)`, an `attr()` in a variable that comes from an element around, counters, pictures, quotes such as `open-quote`, and a text for screen readers after a `/`.
 - **All other properties** work as on an element, and what is reported there is reported here.
 - `<img>` and `<br>` have none, as recorded.
 - A report calls such a box `::before of <div>`, and has the place of its element in the code.
@@ -174,6 +174,8 @@ For every tree the tests also compare the answers of the index with those withou
 `conditions.jsonl` there has 100 pages with several style sheets full of `@layer`, `@media` and `@supports`. Four longer runs with 3,000 pages each had no difference in 57,826 elements. 2,405 more had a report instead, mostly because of an `@media (hover: hover)` in them. 1,475 pages were left out, because such a report was about the elements around the video. Since `font` is among the properties, two runs with 3,000 pages each had no difference in 30,000 elements.
 
 `embedded.jsonl` has 100 pages of the same kind, where some of the sheets are `<style>` elements among the others. Two longer runs with 3,000 pages each, one of them recorded on Linux x86-64, had no difference in 23,179 elements. 1,640 more had a report, and 1,462 pages were left out as above.
+
+`attr.jsonl` has the `content` of 18 parts with `attr()`, recorded with `record_attr.mjs`: names in capitals and with escapes, values with spaces, quotes and emoji, missing attributes, and variables. One of them has a report instead: a variable with `attr()` from an element around. There the browser takes the attribute of that element.
 
 `conditions.mjs` in `pkg/css/testdata` makes random conditions, also wrong ones, in windows of five sizes. `conditions.jsonl` has 1,200. Two longer runs with 80,000 had no wrong answer, and 15% were *not known*.
 

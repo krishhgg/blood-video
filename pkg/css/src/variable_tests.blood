@@ -112,3 +112,8 @@ test "properties with an @property" {
     assert typed("<number>", "1.5") == .Known("1.5") && typed("<number>", "1px") == .Unsupported
     assert typed("<length>", "0") == .Known("0") && typed("<length>", "10") == .Unsupported
 }
+
+test "an attr() in a value is found however it is written" {
+    for value in ["attr(a)", "ATTR(a)", "1px aTTr( a )", "\\61 ttr(a)", "a\\74tr(a)", "calc(1px + attr(a px))"] { assert may_ask_attribute(value) }
+    for value in ["", "attr", "oklch(1 0 0)", "attribute(a)", "\"attr(a)\"", "url(attr)", "a\\74tr"] { assert !may_ask_attribute(value) }
+}

@@ -77,7 +77,7 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
                 if content.is_none() || n.text == "img" || n.text == "br" { continue }
                 let w = c.look_part(styles, page, at, part)?
                 keep_texts(styles, w, mut m.texts)
-                if read_content(w, m, n.source, mut found) is .Some(text) {
+                if read_content(w, m, n, mut found) is .Some(text) {
                     // Only this function reads it.
                     w.wins.retain({ win => !(win.from is .Sheet(i) && m.texts.lookup(i) is .Some(d) && d.name == "content") })
                     parts.push(NewPart { owner: place, part, text, winners: move w })
@@ -97,16 +97,21 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
 /// A `::before` or `::after` that a frame has. `text` is what its `content` says.
 priv struct NewPart { owner: u64, part: bvideo.css.Pseudo, text: str, winners: bvideo.css.Winners }
 
-/// The text of a `::before` or `::after`, or none if there is no such box: CSS Generated Content 3, section 2.
-priv fn read_content(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Option<str> {
+/// Longest text of a `::before` or `::after` in bytes. Many `attr()` of one long attribute could fill the memory.
+priv const MOST_CONTENT: u64 = 1048576
+
+/// The text of a `::before` or `::after`, or none if there is no such box: CSS Generated Content 3, section 2. `owner` is
+/// the element that it belongs to. `attr()` reads from that one: CSS Values and Units 5, section 7.7.
+priv fn read_content(w: bvideo.css.Winners, m: Matches, owner: Node, mut found: Findings) -> Option<str> {
+    let source = owner.source.clone()
     let content: Option<(str, u64)> = .None
     for win in w.wins {
         if win.from is .Sheet(i) && m.texts.lookup(i) is .Some(d) && d.name == "content" { content = .Some(((win.value ?? d.value).clone(), i)) }
     }
     if content is .Some((value, i)) && !(value.trim().lower() is "none" | "normal" | "initial" | "unset") {
-        if bvideo.css.strings_of(value) is .Some(text) { return .Some(text) }
+        if bvideo.css.pieces_of_content(value) is .Some(pieces) && content_text(pieces, owner) is .Some(text) { return .Some(text) }
         if m.texts.lookup(i) is .Some(d) {
-            found.error("BV2002", rule_text(bvideo.css.SheetText { value, ..d.clone() }), "only text in quotes is supported for `content`", source, "Use text in quotes, or an element of its own.")
+            found.error("BV2002", rule_text(bvideo.css.SheetText { value, ..d.clone() }), "only text in quotes and the value of an attribute, as in `attr(data-text)`, are supported for `content`", source, "Use text in quotes, or an element of its own.")
         }
         return .None
     }
@@ -114,6 +119,30 @@ priv fn read_content(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.co
     let doubts = [d for d in w.doubts if m.texts.lookup(d.declaration) is .Some(text) && text.name == "content"]
     report_doubts(bvideo.css.Winners { wins: [], doubts }, m, source, mut found)
     .None
+}
+
+/// The pieces put together, or none if we cannot say what they are. The value of an attribute is taken as it is, and one that is
+/// missing is empty. Recorded: `testdata/record_attr.mjs`.
+priv fn content_text(pieces: Vec<bvideo.css.Content>, owner: Node) -> Option<str> {
+    let out = ""
+    for piece in pieces {
+        match piece {
+            .Text(text) => out.push(text),
+            // The tree has the declarations of `style`, and not how a browser writes them.
+            .Attribute(name) if name == "style" => return .None,
+            .Attribute(name) if name == "class" => out.push(owner.class),
+            .Attribute(name) => {
+                for a in owner.attributes {
+                    if a.name.lower() == name {
+                        out.push(a.value)
+                        break
+                    }
+                }
+            },
+        }
+        if out.len() > MOST_CONTENT { return .None }
+    }
+    .Some(out)
 }
 
 /// Makes the tree with these parts. A `::before` is the first child of its element and an `::after` the last one, and
