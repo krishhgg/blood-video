@@ -89,7 +89,6 @@ pub extern service Metal {
     @objc("commandBuffer") fn command_buffer(queue: Ref) -> Option<Ref>
     @objc("computeCommandEncoder") fn compute_encoder(commands: Ref) -> Option<Ref>
     @objc("setComputePipelineState:") fn set_compute_pipeline(encoder: Ref, pipeline: Ref)
-    @objc("setBytes:length:atIndex:") fn set_flag(encoder: Ref, @ptr flag: [i32], length: u64, index: u64)
     @objc("setTexture:atIndex:") fn set_texture(encoder: Ref, texture: Ref, index: u64)
     @objc("dispatchThreads:threadsPerThreadgroup:") fn dispatch(encoder: Ref, move grid: GpuSize, move group: GpuSize)
     @objc("endEncoding") fn end_encoding(encoder: Ref)

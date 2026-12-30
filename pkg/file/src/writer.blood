@@ -91,6 +91,17 @@ priv fn give_new_name(part: str, path: str) needs { std.sys.Fs } fails { std.sys
     }
 }
 
+/// Removes every temporary file that this process has beside `path`. Only for a thread that ends the process while another
+/// one is stuck and can never `close` its writer. A writer that is still in use loses its video.
+pub fn remove_temporary_files(path: str) needs { std.sys.Fs } {
+    let (process, _) = std.sys.Fs.temp_seed(path)
+    let folder = folder_of(path)
+    let names = std.sys.Fs.list(folder) catch { std.sys.IoError { .. } => return }
+    for entry in names {
+        if entry.name.starts_with("bvideo-$process-") && (entry.name.ends_with(".media") || entry.name.ends_with(".part")) { remove_quiet(std.path.join(folder, entry.name)) }
+    }
+}
+
 /// Puts the whole video in the second temporary file, and returns its path.
 priv fn Writer.complete<M: bvideo.contract.Muxer>(mut w: Writer<M>) -> str needs { std.sys.Fs } fails { bvideo.contract.MediaError } {
     w.check_lost()?

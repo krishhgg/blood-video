@@ -6,9 +6,8 @@ priv const SHADERS: str = r#"
 #include <metal_stdlib>
 using namespace metal;
 
-static int3 load(texture2d<float, access::read> source, bool swap, int x, int y) {
-    float3 c = source.read(uint2(max(x, 0), y)).rgb;
-    return int3(round((swap ? c.bgr : c) * 255.0));
+static int3 load(texture2d<float, access::read> source, int x, int y) {
+    return int3(round(source.read(uint2(max(x, 0), y)).rgb * 255.0));
 }
 
 static int light(int3 c) { return 2126 * c.r + 7152 * c.g + 722 * c.b; }
@@ -16,12 +15,11 @@ static int light(int3 c) { return 2126 * c.r + 7152 * c.g + 722 * c.b; }
 kernel void to_nv12(texture2d<float, access::read> source [[texture(0)]],
                     texture2d<float, access::write> luma [[texture(1)]],
                     texture2d<float, access::write> chroma [[texture(2)]],
-                    constant int &swap [[buffer(0)]],
                     uint2 at [[thread_position_in_grid]]) {
     int3 sum = 0;
     for (int row = 0; row < 2; row++) {
         int y = int(at.y) * 2 + row, x = int(at.x) * 2;
-        int3 before = load(source, swap, x - 1, y), here = load(source, swap, x, y), after = load(source, swap, x + 1, y);
+        int3 before = load(source, x - 1, y), here = load(source, x, y), after = load(source, x + 1, y);
         sum += before + 2 * here + after;
         luma.write(float4((16 + (219 * light(here) + 1275000) / 2550000) / 255.0), uint2(x, y));
         luma.write(float4((16 + (219 * light(after) + 1275000) / 2550000) / 255.0), uint2(x + 1, y));
