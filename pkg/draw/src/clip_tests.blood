@@ -428,6 +428,28 @@ test "a warning for a clip covers any number of transforms, and moves that cance
     assert unsure_clip_steps(clip, outside, 100, 100) == 0
 }
 
+test "a clip that stays on whole pixels needs no warning under many transforms" {
+    let still = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+    let steps: fn(bvideo.contract.Rect, f32, bvideo.contract.Transform, u64) -> u32 = { r, radius, still, n => unsure_clip_steps(rounded(r, radius, radius, radius, radius), Vec.filled(n, still), 1920, 1080) }
+    let full = box(0.0, 0.0, 1920.0, 1080.0)
+    for n in [1u64, 3, 4, 5, 6, 10, 100] { assert steps(full, 0.0, still, n) == 0 }
+    assert steps(box(0.0, 0.0, 640.0, 360.0), 0.0, still, 340) == 0
+    // On quarters that are whole, the exact place does not matter.
+    assert steps(box(0.0, 0.0, 1920.1, 1079.9), 0.0, still, 10) == 0
+    // So many transforms could move a side to another quarter.
+    assert steps(full, 0.0, still, 340) == 255
+    // If a side is not on a whole pixel, or could be on another quarter, the left and the right one go to 1/256 px.
+    for r in [box(0.0, 0.0, 1919.5, 1080.0), box(0.0, 0.5, 1920.0, 1079.5), box(0.0, 0.0, 1920.0, 1079.8751)] { assert steps(r, 0.0, still, 10) >= 3 }
+    // And with round corners they are never on quarters.
+    assert steps(full, 8.0, still, 10) >= 3
+    // One transform puts the sides at exactly 0.875 and 18.875, and they go to 1 and 19. But 1.125 times the place is no
+    // `f32` here. Rounded to one before the move, it gives 0 and 18.
+    let moved: fn(f32, f32) -> u32 = { x, by => unsure_clip_steps(rounded(box(x, 0.0, 16.0, 10.0), 0.0, 0.0, 0.0, 0.0), [bvideo.contract.Transform { a: 1.125, b: 0.0, c: 0.0, d: 1.0, e: by, f: 0.0 }], 100, 100) }
+    assert moved(16777199.0, -18874348.0) == 255
+    // The same nearer to the picture, where the places are unsure by 1/32 px.
+    assert moved(100007.0, -112507.0) == 9
+}
+
 test "a warning for a clip does not trust sizes that an f32 cannot hold" {
     // 50 pairs of transforms, each exactly the identity, inside of a scale by 1 - 1/2^24. The top is exactly at a little
     // less than 10.125, but the sizes on the way overflow even an `f64`.
