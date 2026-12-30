@@ -215,6 +215,16 @@ function kindOf(prop: string): Kind {
   return kind;
 }
 
+/**
+ * Whether React moves this element to the head of the page, where it stays after its component has gone. As documented:
+ * https://react.dev/reference/react-dom/components/style and https://react.dev/reference/react-dom/components/link
+ */
+function staysInHead(tag: string, props: Record<string, unknown>, attributes: ReadonlyMap<string, string>): boolean {
+  if (!attributes.has("href") || !attributes.has("precedence")) return false;
+  if (tag === "style") return true;
+  return tag === "link" && attributes.get("rel") === "stylesheet" && ["onLoad", "onError", "disabled", "itemProp"].every((name) => props[name] == null);
+}
+
 /** `last` is what the same element had before, if anything. It only saves work: the result is the same without it. */
 export function contentOf(tag: string, props: Record<string, unknown>, source: SourcePosition | null, last: Content | null = null): Content {
   const content: Content = { className: "", style: NO_TEXTS, attributes: NO_ATTRIBUTES, problems: NO_PROBLEMS, mayHaveId: false, written: null };
@@ -243,7 +253,15 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     attributes.set(RENAMED.get(name) ?? name, text);
     if (hasId(text)) content.mayHaveId = true;
   }
-  if (attributes !== null) content.attributes = attributes;
+  if (attributes !== null) {
+    content.attributes = attributes;
+    // The renderer says the same about a <style> in the frame that it draws, in the same words, so that the two become one. Noted, it is also
+    // in all later frames, where the element may be gone here and not in a browser.
+    if (timeFollowsVideo && staysInHead(tag, props, attributes)) {
+      const fix = tag === "style" ? "Use a plain <style>, without `href` and `precedence`." : "Import the style sheet in a file of the project instead.";
+      note(problem("attribute", `<${tag} href precedence>`, "React moves such an element out of the video, where it stays for later frames, and that is not supported", fix, source));
+    }
+  }
   if (props["dangerouslySetInnerHTML"] != null) {
     const found = problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source);
     // Some packages for styles give each rule only once in a run. The frames after that have the class and not the rule, so they need the error
