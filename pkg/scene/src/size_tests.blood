@@ -199,3 +199,33 @@ test "the contents are as large as in Chromium with styles that move or widen th
         assert "$count $refused $skipped" == "379 0 13"
     }
 }
+
+/// Recorded only after the code was finished, so that the rules could not follow it.
+test "the contents are as large as in Chromium in layouts that were not known before" {
+    provide { std.sys.Host } {
+        let (count, refused, skipped, wrong) = compare_scroll("pkg/scene/testdata/scroll-new.txt")?
+        assert std.text.join(wrong, "\n") == ""
+        assert "$count $refused $skipped" == "1616 20 50"
+    }
+}
+
+test "a size of the contents that we do not know does not hide the other one" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        let item = "<div style=\"width: 90px; height: 45px; flex-shrink: 0\"></div>"
+        let own = "width: 60px; height: 30px; overflow: hidden"
+        let flex = "$own; display: flex"
+        let spaces = "<div style=\"width: 60px; height: 30px; white-space: pre-wrap; font-family: 'PT Serif'; font-size: 20px; line-height: 24px\">some      words      </div>"
+        t.apply(operations("<div style=\"$flex; flex-direction: row-reverse\">$item</div><div style=\"$flex; flex-direction: column-reverse\">$item</div><div style=\"$flex; flex-direction: column; flex-wrap: wrap-reverse\">$item</div><div>$spaces</div><div><div style=\"$own\">$spaces</div></div>"))?
+        let sizes = sizes_of(t, [], faces()?, 640, 360)?
+        let said: Vec<str> = []
+        let told: fn(Option<i64>) -> str = { n => if n is .Some(v) { "$v" } else { "-" } }
+        for e in t.nodes[ROOT].first..t.nodes.len() {
+            if t.nodes[e].kind != .Element || t.nodes[e].parent != ROOT { continue }
+            if sizes.of(t.nodes[e].id)? is .Some(s) { said.push("${told(s.scroll.0)},${told(s.scroll.1)}") }
+        }
+        // The spaces reach out of the box around them, but nothing that is in a box that clips counts further out.
+        assert std.text.join(said, " ") == "-,45 90,- -,45 -,49 640,30"
+        assert "${told(sizes.page.0)} ${told(sizes.page.1)}" == "- 360"
+    }
+}

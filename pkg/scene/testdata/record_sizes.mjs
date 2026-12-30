@@ -4,8 +4,11 @@
 //   node pkg/scene/testdata/record_sizes.mjs 1 150 > pkg/scene/testdata/sizes.txt
 //   node pkg/scene/testdata/record_sizes.mjs 1 150 visible > pkg/scene/testdata/visible.txt
 //   node pkg/scene/testdata/record_sizes.mjs 1 150 scroll > pkg/scene/testdata/scroll.txt
+//   node pkg/scene/testdata/record_sizes.mjs again pkg/scene/testdata/scroll-more.txt scroll > new.txt
 //   node pkg/scene/testdata/record_sizes.mjs again pkg/scene/testdata/sizes.txt > new.txt
 //
+// scroll-new.txt is seed 3 with "scroll", without the chosen layouts at the start, which scroll.txt has. scroll-more.txt has layouts written by
+// hand for what the others leave out, and two of seed 2.
 // The arguments are the seed and the number of layouts. The last one records the layouts of a file again.
 // With "visible" or "scroll", more boxes clip, and there is one group more, see below.
 //
