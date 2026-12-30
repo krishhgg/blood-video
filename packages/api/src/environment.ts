@@ -408,9 +408,6 @@ const randomSource = {
 const NO_LOCALE = "text for a language is not supported yet, because it differs between computers";
 function refuseLocales(): void {
   const refused: [prototype: object, type: string, names: string[], fix: string][] = [
-    // Engines without languages do not hand the language on to what is in the list.
-    [Array.prototype, "Array", ["toLocaleString"], "Call it for each value, and join the texts."],
-    [Object.getPrototypeOf(Uint8Array.prototype) as object, "TypedArray", ["toLocaleString"], "Call it for each value, and join the texts."],
     [String.prototype, "String", ["toLocaleLowerCase", "toLocaleUpperCase"], "Use toLowerCase() or toUpperCase()."],
   ];
   for (const [prototype, type, names, fix] of refused) {
@@ -431,6 +428,45 @@ function refuseLocales(): void {
     };
     Object.defineProperty(prototype, "toLocaleString", { value: toLocaleString, writable: true, configurable: true });
   }
+}
+/**
+ * https://tc39.es/ecma402/#sup-array.prototype.tolocalestring: the text of each value, with a comma between them. The specification leaves the
+ * comma to the engine, and V8 always takes this one. An engine without languages would not hand the language on to the values.
+ */
+function installListTexts(): void {
+  const anyTyped = Object.getPrototypeOf(Uint8Array.prototype) as object;
+  const { get: typedLength } = Object.getOwnPropertyDescriptor(anyTyped, "length")!;
+  /** Those that are being written. As in V8, a list inside itself is an empty text there. */
+  const open: object[] = [];
+  const join = (list: ArrayLike<unknown>, length: number, locales: unknown, options: unknown): string => {
+    if (open.includes(list)) return "";
+    open.push(list);
+    try {
+      let text = "";
+      for (let at = 0; at < length; at++) {
+        const value = list[at];
+        if (at > 0) text += ",";
+        if (value !== undefined && value !== null) text += `${(value as { toLocaleString(locales: unknown, options: unknown): string }).toLocaleString(locales, options)}`; // Not String(), which takes a symbol.
+      }
+      return text;
+    } finally {
+      open.pop();
+    }
+  };
+  const lists = {
+    toLocaleString(this: unknown, locales?: unknown, options?: unknown): string {
+      if (this === null || this === undefined) throw new TypeError("Array.prototype.toLocaleString called on null or undefined");
+      const list = Object(this) as ArrayLike<unknown>;
+      const length = Math.trunc(Number(list.length)) || 0;
+      return join(list, Math.min(Math.max(length, 0), Number.MAX_SAFE_INTEGER), locales, options);
+    },
+  };
+  const typed = {
+    toLocaleString(this: ArrayLike<unknown>, locales?: unknown, options?: unknown): string {
+      return join(this, Reflect.apply(typedLength!, this, []) as number, locales, options);
+    },
+  };
+  for (const [prototype, { toLocaleString }] of [[Array.prototype, lists], [anyTyped, typed]] as const) Object.defineProperty(prototype, "toLocaleString", { value: toLocaleString, writable: true, configurable: true });
 }
 function installDateTexts(): void {
   for (const [name, kind] of [["toLocaleString", "any"], ["toLocaleDateString", "date"], ["toLocaleTimeString", "time"]] as const) {
@@ -825,6 +861,7 @@ export function installEnvironment(): void {
   Math.random = () => random("Math.random()");
   globals["Date"] = utcDates(clock);
   refuseLocales();
+  installListTexts();
   installDateTexts();
   installNameOrder();
   installProcess();
