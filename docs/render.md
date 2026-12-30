@@ -131,12 +131,12 @@ CI runs this on Linux x86-64 and Linux arm64.
 - Both projects in `fixtures/refusals` must stop with the features, first frames, files and lines in their `expected.json`, and with a code and a fix. No file may appear, and a video that had the name must stay as it was.
 - The title card must stop with exactly the problems in `fixtures/title-card/unsupported.json`. If that list is empty, it must render without a warning, twice with the same bytes. Whether its frames look like the reference is not part of this check.
 - Ctrl-C while frames are written must end with 130 and leave the older frames as they were. A whole render must replace them.
-- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of an `.mp4` file must stop before any work.
+- A folder with something else than frames, and any folder with `--overwrite=false`, must be refused and stay as it was. The name of a video that this system does not write, `.mp4` on Linux and `.webm` on a Mac, must stop before any work.
 
-On Linux it also makes videos, and compares each with its PNG files by `tools/check-video`:
+On Linux and on a Mac it also makes videos, and compares each with its PNG files by `tools/check-video`:
 
-- A small film in which every frame clearly moves must pass every line, also the one for the order of the pictures. The same frames with two of them swapped, and with one of them doubled, must miss that line in exactly those pictures.
-- The title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order.
+- A small film in which every frame clearly moves must pass every line, also the one for the order of the pictures. The same frames with two of them swapped, and with one of them doubled, must miss that line in exactly those pictures. On a Mac 0.00007 % of its flat pixels miss the line for flat colours. The check allows only that, names it at the end, and [h264.md](h264.md#a-missed-line-flat-colours) says more.
+- On Linux the title card must have the same bytes with 1 and with 4 workers, and the same bytes as the file that `encode_frames`, a program without workers, makes from the PNG files in their order. It must pass every line but the order. The encoder of a Mac gives other bytes each time, so there the bytes are not compared, and both files must pass every line.
 - A film with sound must stop with BV7001, and leave no file.
 - An older video must stay as it was after Ctrl-C and with `--overwrite=false`, also if it gets its name only during the render. A whole render must replace it.
 
