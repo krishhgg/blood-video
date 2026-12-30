@@ -34,6 +34,7 @@ export const CODES = {
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",
+  fontMissing: "BV4010",
   audio: "BV7001",
   tooLarge: "BV9001",
 } as const;
@@ -76,8 +77,10 @@ export class Refusal extends Error {
   override name = "Refusal";
 }
 
+export const refusal = (found: Diagnostic): Refusal => new Refusal(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+
 export function refuse(...details: Parameters<typeof problem>): never {
   const found = problem(...details);
   note(found);
-  throw new Refusal(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+  throw refusal(found);
 }

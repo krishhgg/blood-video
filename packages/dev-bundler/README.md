@@ -58,6 +58,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
     "reactDom": "./src/react-dom.ts",
+    "googleFont": "./src/google-fonts.ts",
     "provides": { "remotion": "./src/index.ts" }
   }
 }
@@ -66,6 +67,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `setup` runs before React and before project code. It must define `setTimeout` if the engine has none, because React's scheduler looks for it once, while it loads. It must also put the user's variables in `process.env`, without replacing what the host has set there.
 - `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
 - `reactDom` exports `flushSync` and `unstable_batchedUpdates`, as `react-dom` does.
+- `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
@@ -94,7 +96,7 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1021, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1021, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 ## Limits
 

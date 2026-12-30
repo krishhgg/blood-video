@@ -39,11 +39,21 @@
 
 Unlike the other JSON formats here, this one is a file that people read, review and merge. So spaces, line breaks and the order of the keys are free. If a key is there twice, only the last one counts, as in JavaScript's `JSON.parse`. All keys must be present, and the reader refuses unknown ones, other versions, and text that is not UTF-8.
 
+## Use
+
+`import { loadFont } from "@remotion/google-fonts/TitanOne"` takes the files of the family "Titan One": the import name is the family without its spaces. The fonts then go into the bundle like any imported file. **Only the subset `latin` is used yet.** Other subsets may be listed, but loading one is an error. So is loading a family with two files for the same style, weight and subset, or with different ranges for one subset, because what `loadFont()` returns can name only one of them.
+
+There is no command yet that writes the lock file. This prints the size and the SHA-256 of a file:
+
+```sh
+node -e 'const b = require("fs").readFileSync(process.argv[1]); console.log(b.length, require("crypto").createHash("sha256").update(b).digest("hex"))' fonts/titanone/400-latin.woff2
+```
+
 ## Checks
 
 The reader is `readFontLock` in `packages/dev-bundler`. It reports everything it finds, not only the first problem:
 
 - **BV4009:** the lock file breaks one of the rules above, cannot be read, or is a link that leads nowhere. The files are then not checked.
-- **BV4010:** a listed file is missing, cannot be read, lies outside the project, or has other contents than the lock file says.
+- **BV4010:** a listed file is missing, cannot be read, lies outside the project, or has other contents than the lock file says. `loadFont()` uses the same code for a font that is not listed.
 
 It does not look into the fonts. A file that is no font, or has another weight than the lock file says, is found later or not at all.

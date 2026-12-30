@@ -13,6 +13,7 @@
     "setup": "./src/setup.ts",
     "jsxRuntime": "./src/jsx-dev-runtime.ts",
     "reactDom": "./src/react-dom.ts",
+    "googleFont": "./src/google-fonts.ts",
     "provides": {
       "remotion": "./src/index.ts"
     }
