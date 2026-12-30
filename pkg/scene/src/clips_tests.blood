@@ -206,7 +206,7 @@ test "the visible part of a picture" {
     assert part(150.0, 150.0, .Contain) == .Some([0.0, 0.0, 320.0, 180.0, 10.0, 53.0, 150.0, 84.0])
     assert part(150.0, 150.0, .Style) == part(150.0, 150.0, .Contain)
     assert part(150.0, 150.0, .ScaleDown) == part(150.0, 150.0, .Contain)
-    assert part(150.0, 150.0, .Cover) == .Some([70.0, 0.0, 180.0, 180.0, 10.0, 20.0, 150.0, 150.0])
+    assert part(150.0, 150.0, .Cover) == .Some([(58.0f64 * 320.0 / 266.0).to_f32(), 0.0, (150.0f64 * 320.0 / 266.0).to_f32(), 180.0, 10.0, 20.0, 150.0, 150.0])
     assert part(150.0, 150.0, .Fill) == .Some([0.0, 0.0, 320.0, 180.0, 10.0, 20.0, 150.0, 150.0])
     assert part(150.0, 150.0, .None) == .Some([85.0, 15.0, 150.0, 150.0, 10.0, 20.0, 150.0, 150.0])
     assert part(500.0, 200.0, .ScaleDown) == .Some([0.0, 0.0, 320.0, 180.0, 100.0, 30.0, 320.0, 180.0])
@@ -216,6 +216,48 @@ test "the visible part of a picture" {
         assert p[0] == 0.0 && p[1] == 0.0 && p[2] == 320.0 && p[3] == 180.0
     }
     assert part(0.4, 90.0, .Fill) == .None
+}
+
+// `noise.png` is the clip of the 80 boxes at its own size, and `cropped.png` has four of the boxes that cut it, one below the other.
+test "a clip that its box cuts off has the recorded pixels" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let file = std.sys.Fs.read("pkg/scene/testdata/clips/noise.png")?
+        let want = image.decode(std.sys.Fs.read("pkg/scene/testdata/clips/cropped.png")?, image.Caps.default())?
+        let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+        d.add_picture(std.crypto.sha256(file), bvideo.picture.decode(file)?)
+        let (above, boxes) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/clips/edges.tsv")?.lines() {
+            let p = line.split("\t")
+            if !["b15", "b36", "b37", "b44"].any({ id => id == p[0] }) { continue }
+            let n = [std.num.parse_f64(p[i])? for i in 1..5]
+            let area = Extent { left: n[0], top: n[1], right: n[0] + n[2], bottom: n[1] + n[3] }
+            let .Some((from, to)) = picture_place(area, 320, 180, ClipPicture { kind: .OffthreadPicture, number: 0, fit: fit_named(p[5]) ?? .Style }) else { assert false; return }
+            // OffthreadVideo is an <img> in the page, so an image has the same filter.
+            let list = bvideo.contract.DisplayList { width: 1200, height: 300, resources: [bvideo.contract.Resource { kind: .Image, face: 0, sha256: std.crypto.sha256(file) }], commands: [.DrawImage { image: 0, from, to }] }
+            let frame = d.draw(list, [])?
+            let (left, top, wide, high) = (to.x.to_u64(), to.y.to_u64(), to.width.to_u64(), to.height.to_u64())
+            let wrong = 0u64
+            for y in 0..high {
+                for i in 0..wide * 4 { if frame.bytes[((top + y) * 1200 + left) * 4 + i] != want.pixels[(above + y) * 320 * 4 + i] { wrong += 1 } }
+            }
+            assert "${p[0]}: $wrong" == "${p[0]}: 0"
+            above += high
+            boxes += 1
+        }
+        assert boxes == 4 && above == want.h.to_u64()
+    }
+}
+
+test "a picture is placed on whole pixels before the box cuts it" {
+    // Three of the recorded boxes. With these places each pixel of `Video` and `OffthreadVideo` is the recorded one, and
+    // with the exact cut of 36.85, 78.625 and 106.06 pixels in the file up to 193 of 255 were wrong.
+    let boxes: [(f64, f64, f64, f64, bvideo.contract.VideoFit, f64, f64, f64, f64); 3] = [(16.5, 17.75, 294.25, 97.75, .Cover, 0.0, 320.0, 34.0 * 180.0 / 165.0, 98.0 * 180.0 / 165.0), (12.0, 18.0, 162.75, 81.75, .None, 79.0, 163.0, 49.0, 82.0), (11.25, 13.5, 83.0, 138.5, .Cover, 81.0 * 320.0 / 246.0, 83.0 * 320.0 / 246.0, 0.0, 180.0)]
+    for (left, top, w, h, fit, x, across, y, down) in boxes {
+        let .Some((from, to)) = picture_place(Extent { left, top, right: left + w, bottom: top + h }, 320, 180, ClipPicture { kind: .OffthreadPicture, number: 0, fit }) else { assert false; return }
+        assert [from.x, from.width, from.y, from.height] == [x.to_f32(), across.to_f32(), y.to_f32(), down.to_f32()]
+        // `none` changes no size.
+        if fit == .None { assert from.width == to.width && from.height == to.height }
+    }
 }
 
 /// A clip that the layout can show, with 30 pictures a second.
@@ -251,7 +293,7 @@ test "an element with a clip becomes one picture in the display list" {
         let covered = absolute.to_vec()
         covered.push(("object-fit", "cover"))
         let .DrawImage { from, .. } = page_with(shown_clip(), moment(rule, 0.5), covered, "a.mp4")?.list.commands[0] else { assert false; return }
-        assert from.width == (if rule == .Media { 320.0 } else { 180.0 })
+        assert from.width == (if rule == .Media { 320.0 } else { (150.0f64 * 320.0 / (if rule == .Html5 { 267.0f64 } else { 266.0 })).to_f32() })
     }
 }
 
