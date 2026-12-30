@@ -39,14 +39,14 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     let y = 0i64
     let baseline: Option<i64> = .None
     let out = Lines {}
-    let line = Cursor {}
+    let line = Cursor { filled: Vec.filled(p.looks.len(), 0) }
     while line.start < p.text.len() {
         let end = line_end(p, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)?
         let (piece, fragment) = (out.pieces.len(), out.fragments.len())
         if write && box_in_way(p, line.part, end) is .Some(source) {
             l.found.error("BV5001", "position: absolute", "a box between a word and the space after it is not supported if the space does not fit on the line", p.box_sources[source], "Put the box before the word, or after the space.")
         }
-        let row = fill_line(p, faces, end, mut line, mut out, mut l)
+        let row = fill_line(p, faces, end, mut line, mut out, mut l)?
         if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
         let free = std.num.max(inside.width - row.width, 0)
         let x = inside.x + align_by(s.align, free)
@@ -73,7 +73,8 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         for look in left {
             out.fragments.push(Fragment { node: p.looks[look].place, look, x: inside.x + align_by(s.align, inside.width), y: inside.y + y, width: 0, height: 0 })
         }
-        drop_empty(p, first, [], mut out)
+        line.nth += 1
+        spend(mut l, drop_empty(p, first, mut line, mut out))?
         l.lines[at] = move out
     }
     Filled { height: y, baseline, is_through: p.text.is_empty() }
@@ -128,6 +129,10 @@ priv struct Cursor {
     open: Vec<u64> = []
     /// Whether it is never set alone, see `is_alone`.
     is_kept: bool = false
+    /// The line, counted from 1, and for each look the last line that had something of it. So nothing has to be
+    /// cleared between lines, and to look one up takes the same time in any line.
+    nth: u64 = 0
+    filled: Vec<u64> = []
 }
 
 /// The last break where the line still fits, or the first one if none does. Without `room` only
@@ -413,7 +418,7 @@ fn Row.reach(mut r: Row, k: Look) {
 }
 
 /// Puts the parts of a line next to each other, and moves on to the next line.
-priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mut out: Lines, mut l: Layout) -> Row {
+priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mut out: Lines, mut l: Layout) -> Row fails { TooComplex } {
     let row = Row { up: p.looks[0].up, down: p.looks[0].down }
     let is_forced = p.text.byte(end.next - 1) == 0x0A
     // If Chromium finds no earlier break, it goes back to a place in front of the space. The next line
@@ -432,13 +437,13 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
     let stop = if back.is_some() { back } else { box_stop(p, line.part, end) }
     // The first fragment of the line, and the elements that have something on it.
     let first = out.fragments.len()
-    let filled: Vec<u64> = []
+    line.nth += 1
     let is_ended = false
     for look in std.mem.take(mut line.open) { open.push((look, start_fragment(p.looks[look], look, mut row, mut out))) }
     while line.part < p.parts.len() && line.part != (stop ?? p.parts.len()) {
         if is_forced && !is_ended && end_of(p.parts[line.part]) >= end.next {
             is_ended = true
-            for (look, _) in open { filled.push(look) }
+            for (look, _) in open { line.filled[look] = line.nth }
         }
         match p.parts[line.part] {
             .Text { node, look, from, to, .. } => {
@@ -449,7 +454,7 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
                     write_pieces(p, faces, s, k, node, mut row, mut out)
                     row.width += s.width
                     done += 1
-                    filled.push(look)
+                    line.filled[look] = line.nth
                 }
                 if to > end.next { break }
             },
@@ -484,9 +489,9 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
         line.open.push(look)
     }
     if is_forced && !is_ended {
-        for (look, _) in open { filled.push(look) }
+        for (look, _) in open { line.filled[look] = line.nth }
     }
-    drop_empty(p, first, filled, mut out)
+    spend(mut l, drop_empty(p, first, mut line, mut out))?
     for look in later { line.open.push(look) }
     line.start = end.next
     row
@@ -604,18 +609,19 @@ priv fn box_stop(p: Paragraph, first: u64, end: End) -> Option<u64> {
 }
 
 /// Chromium has no box for an inline element on a line that has nothing of it, unless the element
-/// `has_box`. `filled` are the looks of those with text or a <br> on the line.
-priv fn drop_empty(p: Paragraph, first: u64, filled: Vec<u64>, mut out: Lines) {
-    let full = filled.clone()
+/// `has_box`. `line.filled` says which have text or a <br> on the line. Returns how many it looked at.
+priv fn drop_empty(p: Paragraph, first: u64, mut line: Cursor, mut out: Lines) -> u64 {
+    let count = out.fragments.len() - first
     let kept: Vec<Fragment> = []
     // Inner elements come after the ones around them.
     while out.fragments.len() > first {
         let f = out.fragments.pop() ?? break
-        if f.width == 0 && !p.looks[f.look].has_box && !full.contains(f.look) { continue }
-        full.push(p.looks[f.look].parent)
+        if f.width == 0 && !p.looks[f.look].has_box && line.filled[f.look] != line.nth { continue }
+        line.filled[p.looks[f.look].parent] = line.nth
         kept.push(f)
     }
     while !kept.is_empty() { out.fragments.push(kept.pop() ?? break) }
+    count
 }
 
 priv fn start_fragment(k: Look, look: u64, mut row: Row, mut out: Lines) -> u64 {

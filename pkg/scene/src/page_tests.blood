@@ -346,6 +346,25 @@ test "the deepest tree fits on the stack of a thread" {
     }
 }
 
+/// Checks that twice as many of something take about twice as many steps, and not four times as many.
+priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } {
+    let steps: Vec<u64> = []
+    for count in [512u64, 1024] {
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">${repeated(one, count)}</div>", 640, 360)?
+        assert laid.found.list.is_empty()
+        // Each of them counts, or this would say nothing.
+        assert laid.work >= count
+        steps.push(laid.work)
+    }
+    assert steps[1] * 10 <= steps[0] * 23
+}
+
+test "the work of a line grows evenly with its elements" {
+    provide { std.sys.Host } {
+        assert_grows_evenly(faces()?, "font-size: 0; white-space: nowrap", "<span>A</span>")?
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
