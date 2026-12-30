@@ -97,7 +97,7 @@ test "the sounds of a film are there for each of its frames" {
             defer dir.close_quiet()
             let Film { found, sounds } = film_of(dir.path(), "late", half_loud(), first, workers)?
             assert found == []
-            let .Some(s) = sounds else { panic("the film has a sound") }
+            let .Some(s) = sounds else { fail std.NotFound {} }
             for (frame, level) in [(4u32, 0.0f32), (5, 0.0), (6, 0.5), (11, 0.5)] {
                 let samples: Vec<f32> = []
                 s.mix(frame, mut samples)?
