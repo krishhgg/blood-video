@@ -69,6 +69,8 @@ priv struct Painter {
     base: u64
     /// Opacities, filters, backdrops and masks that are open.
     layers: u64 = 0
+    /// How many open groups have a mask or an opacity below 1.
+    faded: u64 = 0
     /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
     /// cut only the result, so something outside of them can still show.
     around: Vec<(u64, Extent)> = []
@@ -275,6 +277,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.open_filter(at, s.filters)
         p.layers += 1
     }
+    if s.mask.is_some() || s.opacity < 1.0 { p.faded += 1 }
     p.check_depth(at, if !s.filters.is_empty() { "filter" } else if s.mask.is_some() { "mask-image" } else if !s.backdrop.is_empty() { "backdrop-filter" } else if s.opacity < 1.0 { "opacity" } else { "transform" })
     before
 }
@@ -305,19 +308,34 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
             p.refuse(at, "backdrop-filter", "it is not supported in an element that is turned, skewed or mirrored", "Put the turn on an element inside of the one with the filter.")
         } else if (m[0] - m[3]).abs() > 0.00001 * std.f64.max(m[0], m[3]) {
             p.refuse(at, "backdrop-filter", "it is not supported in an element that is scaled more in one direction than in the other", "Use the same scale in both directions, or put it on an element inside of the one with the filter.")
-        } else if !s.filters.is_empty() || s.mask.is_some() {
-            p.refuse(at, "backdrop-filter", "it is not supported together with `filter` or a mask on the same element", "Put one of them on an element around it or in it.")
+        } else if !s.filters.is_empty() {
+            p.refuse(at, "backdrop-filter", "it is not supported together with `filter` on the same element", "Put one of them on an element around it or in it.")
         } else if !p.around.is_empty() {
             p.refuse(at, "backdrop-filter", "it is not supported inside of an element with `blur()` or `drop-shadow()`", "Put the element beside the one with the filter.")
-        } else if (m[0] - 1.0).abs() > 0.00001 && ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) {
-            p.warn_of_scaled_backdrop(at)
+        } else if s.mask.is_some() && p.shape(at).radii != square(p.shape(at)).radii {
+            p.refuse(at, "backdrop-filter", "it is not supported together with a mask on the same element if that has round corners", "Use square corners, or put the mask on an element inside of the one with `backdrop-filter`.")
+        } else if s.mask.is_some() && (ends_between_pixels(p.placed(at)) || ends_between_pixels(p.cut().area)) {
+            p.refuse(at, "backdrop-filter", "it is not supported together with a mask on the same element between two pixels, or in a box with `overflow: hidden` that ends there", "Move it by whole pixels.")
+        } else {
+            if (m[0] - 1.0).abs() > 0.00001 && ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) { p.warn_of_scaled_backdrop(at) }
+            if s.mask.is_some() && p.faded > 0 && s.backdrop.any({ x => x is .Blur { deviation } && deviation > 0.0 }) {
+                p.found.warning("BV5013", "backdrop-filter", "a `blur()` in an element with a mask, inside of an element with a mask or an opacity, can be a little different from Chromium. Look at the edges of the outer element", p.boxes[at].source.clone(), "Put this element beside the one with the opacity or the outer mask.")
+            }
         }
     }
     if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "before it in the same group") }
-    p.commands.push(.PushBackdrop { shape: p.shape(at), functions: s.backdrop.clone(), opacity: f(s.opacity) })
+    // This mask is one gradient over the whole box. Recordings show that it counts for the result too. Any other kind has to be refused.
+    p.commands.push(.PushBackdrop { shape: p.shape(at), functions: s.backdrop.clone(), opacity: f(s.opacity), masks_result: s.mask.is_some() })
     let c = p.cut().area
     p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c) { .Some(c) } else { .None }, false))
     p.note_cut(at, p.raw(at, Edges {}, Edges {}))
+}
+
+/// Where the box of an element is drawn on the page.
+fn Painter.placed(p: Painter, at: u64) -> Extent {
+    let r = p.shape(at).rect
+    let (left, top) = (r.x.to_f64(), r.y.to_f64())
+    mapped(p.map(), Extent { left, top, right: left + r.width.to_f64(), bottom: top + r.height.to_f64() })
 }
 
 fn Painter.warn_of_strength(mut p: Painter, at: u64, property: str) {
@@ -385,6 +403,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         return
     }
     while p.open.len() > p.base { p.close_clip() }
+    if s.mask.is_some() || s.opacity < 1.0 { p.faded -= 1 }
     if !s.filters.is_empty() {
         p.commands.push(.PopFilter)
         p.layers -= 1

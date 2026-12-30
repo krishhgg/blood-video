@@ -70,7 +70,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 130 | PushMask | |
 | 131 | UseMask | |
 | 132 | PopMask | |
-| 133 | PushBackdrop | `shape: RoundedRect`, `functions: Filter[]`, `opacity: f32` |
+| 133 | PushBackdrop | `shape: RoundedRect`, `functions: Filter[]`, `opacity: f32`, `masks_result: bool` |
 | 134 | PopBackdrop | |
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
@@ -142,9 +142,13 @@ They are elements with the CSS property `backdrop-filter`. What lies behind such
   - They leave all pixels whole that they touch, for the result and for the contents. If they cut off a whole column or row of the contents, and nothing is scaled, the middle of the pixel decides for the contents.
   - In a PushLayer with an opacity below 1 and a PushBackdrop in it, all else is cut too: clips around it and in it leave the share of a pixel that lies inside of them, and not quarters. On a side where what is in the clip ends inside of it or at it, the clip does not cut at all, so an edge that both have counts once.
 - **Under a scale** a blur mirrors in another place. Say the part of the box that is not cut goes from `a` to `b`, in pixels from the left edge of the box. Then it is mirrored at `ceil(a * scale)` and `floor(b * scale)`, and in the same way down. Between the box and such a place outside of it everything is clear.
+- **With a mask on the same element,** `masks_result` is true. Then the first command after the PushBackdrop is a PushMask, and its PopMask is the last one before the PopBackdrop. Nothing else stands beside this mask, also no second one. A list in which this does not hold is invalid, and `encode` and `decode` say so. [Masks](#masks) and backdrops inside of the mask or of its contents are not meant by this.
+  - **The mask counts for the result and for the contents, for each by itself.** Both are first multiplied by the byte of `opacity`, `round(byte * opacity / 255)`. Then the alpha `m` of the mask counts like the share of each pixel that a shape covers, and the two round in different ways. The result: `ceil(byte * m / 256)`, then blended to the nearest step, `color + round(there * (255 - alpha) / 255)`. The contents: `floor(byte * (m + 1) / 256)`, then `color + floor(there * (256 - alpha) / 256)`. So with the alpha `m` of the mask, what lies behind `B`, the changed `R` and an opacity `o`, a pixel without contents is `B * (1 - m * o) + R * m * o`, and contents with the alpha `c` cover `c * m * o` of that. It is not one picture of both with one mask.
+  - Where nothing of the mask is drawn, the element changes nothing.
+  - **Without the flag** a PushMask in a backdrop is one of its contents. It says nothing about the result.
 - **The order in CSS** is `opacity`, then `backdrop-filter`. The writer sends one PushBackdrop with the opacity in place of a PushLayer, because a PushLayer around it would be the surface that it reads.
 
-`pkg/draw` refuses the command by name with `drop-shadow()` in it, under a turn, a skew, a mirror or a scale that is not the same in both directions, inside of a `blur()` or a `drop-shadow()`, and inside of another one whose contents are moved as a picture.
+`pkg/draw` refuses the command by name with `drop-shadow()` in it, under a turn, a skew, a mirror or a scale that is not the same in both directions, inside of a `blur()` or a `drop-shadow()`, and inside of another one whose contents are moved as a picture. With `masks_result` it also refuses round corners in `shape`, and a box, contents or a clip that begin or end between two pixels.
 
 ## Paths
 

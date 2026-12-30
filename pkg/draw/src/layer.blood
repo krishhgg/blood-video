@@ -45,6 +45,17 @@ priv fn area_of_text(t: Text) -> Area {
     all
 }
 
+/// What the mask before a layer does to it.
+@derive(Copy, Eq)
+priv enum Masking {
+    No,
+    /// It multiplies the finished layer.
+    Group,
+    /// For the changed part of a backdrop, and for its contents, it is the coverage of each pixel. The two round in different ways.
+    Behind,
+    Contents,
+}
+
 /// A group while the list is read.
 priv struct Group {
     opacity: f32
@@ -52,10 +63,16 @@ priv struct Group {
     filters: Vec<bvideo.contract.Filter>
     /// Whether a `backdrop-filter` in it sees only what is in it. A group for a scale is not in CSS, and does not count.
     root: bool
-    /// Whether it is the content of a mask.
-    masked: bool
+    /// Whether it is the content of a mask, and of which kind.
+    masked: Masking
     /// Whether a backdrop is in it. Then Chromium does not draw all of its contents together.
     split: bool
+    /// Whether it needs no layer of its own, whatever is in it.
+    bare: bool
+    /// For a backdrop that masks its result: the opacity of its contents, until its mask is there.
+    glass: Option<f32>
+    /// The step with what lies behind, for the contents of a backdrop that masks its result, until the mask is there.
+    result: Option<u64>
     /// Its `PushLayer`, `PushFilter`, `PushMask` or `UseMask` in the list.
     command: u64
     /// Where its steps begin.
@@ -82,7 +99,7 @@ priv fn weight_of(opacity: f32) -> Option<u32> {
 }
 
 /// A layer of one band. It draws like a surface of its own, and only clips from `clips` on hold in it.
-priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, clips: u64 }
+priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: Masking, mask: Vec<u8>, clips: u64 }
 
 /// Multiplies the colours of a layer by the alpha of another one, to the nearest of 255. Both have the rows from `top` on.
 priv fn apply_mask(mut bytes: Vec<u8>, mask: Vec<u8>, area: Area, width: u64, top: u64) {

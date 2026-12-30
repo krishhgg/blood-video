@@ -49,6 +49,57 @@ priv fn reason_against_backdrop(functions: Vec<bvideo.contract.Filter>, m: Matri
     .None
 }
 
+/// Why a mask for the changed part of a backdrop cannot be drawn like Chromium here. `rests` are where the box and
+/// its contents begin in their first pixel, and `is_cut_between` says that a clip around it ends between two pixels.
+priv fn reason_against_masked_result(shape: bvideo.contract.RoundedRect, rests: [Spot; 2], is_cut_between: bool) -> Option<str> {
+    if shape.radii != SQUARE { return .Some("`backdrop-filter` and a mask on the same element are not supported with round corners") }
+    if is_cut_between || rests.any({ r => r.x > 0.0 || r.y > 0.0 }) { return .Some("`backdrop-filter` and a mask on the same element are not supported between two pixels") }
+    .None
+}
+
+/// Puts the changed part of the innermost open group, a backdrop, into a mask. That part is the step `at`, the group begins right after it, and
+/// all steps from `from` on are the mask. The contents need it once more, so it is drawn for each of them. Returns where it begins then.
+priv fn mask_result(mut steps: Vec<Step>, mut groups: Vec<Group>, mut plan: Plan, at: u64, from: u64, mask: Area, depth: u64, width: u32) -> u64 fails { Error } {
+    let n = groups.len() - 1
+    groups[n].result = .None
+    let command = groups[n].command
+    let .Part { part, area, weight, shape, .. } = steps[at].clone() else { return from }
+    let seen = common(mask, area)
+    if is_empty(seen) {
+        steps[at] = Step.Nothing
+        return from
+    }
+    for step in steps[from..] { plan.repeated += work_of(step) }
+    if plan.repeated > MAX_REPEATED { fail Error.TooManyFilters { command } }
+    let deep = std.num.max(depth + 1, 2)
+    if deep * width.to_u64() * BAND * 4 > MAX_LAYER_BYTES { fail Error.TooManyLayers { command } }
+    if n > 0 { groups[n - 1].depth = std.num.max(groups[n - 1].depth, deep) }
+    let whole = steps[from..].to_vec()
+    steps.truncate(at)
+    push_moved(mut steps, whole, from)
+    // Both are there on the same rows.
+    if steps[at] is .PushLayer { end, .. } { steps[at] = Step.PushLayer { area: seen, weight: 256, plain: true, filters: [], masked: .No, end } }
+    steps.push(Step.PushLayer { area: seen, weight, plain: true, filters: [], masked: .Behind, end: steps.len() + 2 })
+    steps.push(Step.Part { part, area, weight: 256, plain: true, shape })
+    steps.push(Step.PopLayer)
+    groups[n].step = steps.len()
+    steps.push(Step.Nothing)
+    let next = steps.len()
+    push_moved(mut steps, whole, from)
+    next
+}
+
+/// Adds steps that began at `from` before.
+priv fn push_moved(mut steps: Vec<Step>, more: Vec<Step>, from: u64) {
+    let to = steps.len()
+    for step in more {
+        steps.push(match step {
+            .PushLayer { area, weight, plain, filters, masked, end } => Step.PushLayer { area, weight, plain, filters: filters.clone(), masked, end: end + to - from },
+            other => other.clone(),
+        })
+    }
+}
+
 /// Prepares the picture of what lies behind `pane`, if any of it can be seen in `room`. Returns which part it is and where it lies.
 priv fn prepare_behind(mut plan: Plan, steps: Vec<Step>, groups: Vec<Group>, clips: u64, functions: Vec<bvideo.contract.Filter>, pane: Pane, scale: Spot, room: Area, command: u64, w: u32, h: u32) -> Option<(u64, Area)> fails { Error } {
     let inside: fn(i64, u32) -> u64 = { v, side => std.num.clamp(v, 0, side.to_i64()).to_u64() }
@@ -306,7 +357,7 @@ priv fn steps_behind(steps: Vec<Step>, groups: Vec<Group>, clips: u64, area: Are
         let g = groups[groups.len() - 1 - back]
         for _ in g.fences..open { out.push(Step.PopClip) }
         open = g.fences
-        out[g.step + around - from] = Step.PushLayer { area: Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() }, weight: 256, plain: true, filters: [], masked: false, end: out.len() }
+        out[g.step + around - from] = Step.PushLayer { area: Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() }, weight: 256, plain: true, filters: [], masked: .No, end: out.len() }
         out.push(Step.PopLayer)
     }
     out

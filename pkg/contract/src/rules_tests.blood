@@ -579,12 +579,33 @@ test "a mask has two parts, and each is closed before the next" {
 }
 
 test "a backdrop has a box, functions and an opacity" {
-    let behind: fn(f32, f32) -> Command = { deviation, opacity => .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: Radii { top_left: Point { x: 4.0, y: 4.0 }, top_right: Point { x: 0.0, y: 0.0 }, bottom_right: Point { x: 0.0, y: 0.0 }, bottom_left: Point { x: 0.0, y: 0.0 } } }, functions: if deviation == 9.0 { [] } else { [.Blur { deviation }] }, opacity } }
+    let behind: fn(f32, f32) -> Command = { deviation, opacity => .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: Radii { top_left: Point { x: 4.0, y: 4.0 }, top_right: Point { x: 0.0, y: 0.0 }, bottom_right: Point { x: 0.0, y: 0.0 }, bottom_left: Point { x: 0.0, y: 0.0 } } }, functions: if deviation == 9.0 { [] } else { [.Blur { deviation }] }, opacity, masks_result: false } }
     // 9 stands for no function at all.
     let cases: Vec<(Vec<Command>, str)> = [
         ([behind(2.0, 1.0), behind(2.0, 0.0), .PopBackdrop, .PopBackdrop], "ok"), ([behind(9.0, 1.0), .PopBackdrop], "a filter has no function")
         ([behind(-1.0, 1.0), .PopBackdrop], "the amount of a filter is out of range"), ([behind(2.0, 1.5), .PopBackdrop], "opacity is outside 0 to 1")
         ([behind(2.0, 1.0)], "a push has no pop"), ([behind(2.0, 1.0), .PopFilter], "pop does not match the last push"), ([.PushMask, behind(2.0, 1.0), .UseMask, .PopBackdrop, .PopMask], "pop does not match the last push")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+}
+
+test "a backdrop that masks its result begins and ends with its mask" {
+    let with: fn(bool) -> Command = { masks_result => .PushBackdrop { shape: shape(0.0, 0.0, 8.0, 8.0, 0.0), functions: [.Blur { deviation: 2.0 }], opacity: 1.0, masks_result } }
+    let (glass, other, shade) = (with(true), with(false), Command.PushLayer { opacity: 0.5 })
+    let (late, long) = ("a backdrop that masks its result does not begin with a mask", "a backdrop that masks its result goes on after its mask")
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([glass.clone(), .PushMask, .UseMask, .PopMask, .PopBackdrop], "ok")
+        // Masks and backdrops in its mask and in its contents are their own.
+        ([glass.clone(), .PushMask, .PushMask, .UseMask, .PopMask, shade.clone(), .PopLayer, .UseMask, .PushMask, .UseMask, .PopMask, shade.clone(), .PopLayer, .PopMask, .PopBackdrop], "ok")
+        ([glass.clone(), .PushMask, .UseMask, glass.clone(), .PushMask, .UseMask, .PopMask, .PopBackdrop, other.clone(), .PopBackdrop, .PopMask, .PopBackdrop], "ok")
+        // Without the flag a mask in it is one of its contents.
+        ([other.clone(), .PushMask, .UseMask, .PopMask, .PushMask, .UseMask, .PopMask, shade.clone(), .PopLayer, .PopBackdrop], "ok")
+        // No mask, or not at the beginning.
+        ([glass.clone(), .PopBackdrop], late.clone()), ([glass.clone(), shade.clone(), .PopLayer, .PushMask, .UseMask, .PopMask, .PopBackdrop], late.clone()), ([glass.clone(), shade.clone(), .PushMask, .UseMask, .PopMask, .PopLayer, .PopBackdrop], late.clone()), ([glass.clone(), glass.clone()], late.clone())
+        // Something after it, also a second mask.
+        ([glass.clone(), .PushMask, .UseMask, .PopMask, shade.clone(), .PopLayer, .PopBackdrop], long.clone()), ([glass.clone(), .PushMask, .UseMask, .PopMask, .PushMask, .UseMask, .PopMask, .PopBackdrop], long.clone())
+        ([glass.clone(), .PushMask, .UseMask, .PopBackdrop, .PopMask], "pop does not match the last push"), ([glass.clone(), .PushMask, .PopMask, .PopBackdrop], "pop does not match the last push")
+        ([glass.clone()], "a push has no pop"), ([glass.clone(), .PushMask, .UseMask, .PopMask], "a push has no pop"), ([shade, glass, .PushMask, .UseMask, .PopMask, .PopLayer], long.clone())
     ]
     for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
 }
