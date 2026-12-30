@@ -13,8 +13,12 @@ export interface ApiManifest {
   jsxRuntime: string;
   /** Exact import name to file, such as {"remotion": "./src/index.ts"}. */
   provides: Record<string, string>;
-  /** Exports `flushSync` and `unstable_batchedUpdates`, for code that imports them from react-dom. */
+  /** What code gets that imports `react-dom`, also as the default export. */
   reactDom: string;
+  /** The same for `react-dom/client`. */
+  reactDomClient: string;
+  /** For `react-dom` and `react-dom/client`: the exports that need a page, and whose absence could change a picture. */
+  needsPage: Record<string, string[]>;
   /** Exports `googleFont(name, family, files)`, which gives what a module of @remotion/google-fonts exports. Without it, those imports are errors. */
   googleFont?: string;
 }
@@ -29,8 +33,8 @@ export function readApiPackage(path: string): ApiPackage {
   if (!existsSync(manifestPath)) throw new Error(`No API package at ${path}: package.json is missing.`);
   const folder = realPath(path);
   const manifest = (JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest> }).bloodVideo;
-  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.provides?.["remotion"]) {
-    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom" and "provides" with an entry for "remotion".`);
+  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.reactDomClient || !manifest.needsPage || !manifest.provides?.["remotion"]) {
+    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom", "reactDomClient", "needsPage" and "provides" with an entry for "remotion".`);
   }
   const absolute = (file: string) => {
     const target = join(folder, file);
@@ -42,6 +46,8 @@ export function readApiPackage(path: string): ApiPackage {
     setup: absolute(manifest.setup),
     jsxRuntime: absolute(manifest.jsxRuntime),
     reactDom: absolute(manifest.reactDom),
+    reactDomClient: absolute(manifest.reactDomClient),
+    needsPage: manifest.needsPage,
     ...(manifest.googleFont !== undefined && { googleFont: absolute(manifest.googleFont) }),
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };

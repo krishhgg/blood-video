@@ -22,7 +22,7 @@ import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-
 import { type BundleFile, isReplaceable } from "./output.ts";
 import { oldReactIs } from "./old-react-is.ts";
 import { packageLines } from "./package-lines.ts";
-import { ONLY_THESE, REACT_DOM, reactDomFile, wholeImport } from "./react-dom.ts";
+import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
 import { realPath } from "./real-path.ts";
 import { joinMaps, sourcePath } from "./source-map.ts";
 import { FRAME, isLoose, LOOSE_ENTRY, type Place, Sides } from "./strict-mode.ts";
@@ -155,6 +155,7 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, l
   };
   // One React for everything: the reconciler only works with the version it was released with.
   const requireFromApi = createRequire(join(api.folder, "package.json"));
+  const reactDom = new Set([api.reactDom, api.reactDomClient]);
 
   return {
     name: "blood-video-redirects",
@@ -185,14 +186,13 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, l
         }
       });
 
-      build.onResolve({ filter: /^react-dom(\/|$)/ }, ({ path, namespace, kind }) => {
-        if (namespace === OWN) return undefined;
-        // Of require() and import(), esbuild cannot tell which names are used. Code in a data: URL is in no file that could be checked.
-        if (path === REACT_DOM && kind === "import-statement" && namespace === "file") return { path: REACT_DOM, namespace: OWN };
+      build.onResolve({ filter: /^react-dom(\/|$)/ }, ({ path, namespace }) => {
+        if (namespace === OWN) return isPartOfReactDom(path) ? { path, namespace } : undefined;
+        if (path === "react-dom" || path === "react-dom/client") return { path, namespace: OWN };
         return failure({
           code: "needsBrowser",
           feature: path,
-          message: "this package needs a browser, and Blood Video renders without one",
+          message: "this part of the package needs a browser or a server, and Blood Video renders without one",
           fix: BROWSER_FIX,
         });
       });
@@ -200,13 +200,14 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, l
       // Everything our own files import stays in our namespace.
       build.onResolve({ filter: /.*/, namespace: OWN }, async ({ path, kind, resolveDir, pluginData }) => {
         if (pluginData === RESOLVING) return undefined;
-        if (path === api.reactDom || path === api.googleFont) return useOwn(path);
+        if (reactDom.has(path) || path === api.googleFont) return useOwn(path);
         const found = await build.resolve(path, { kind, resolveDir, pluginData: RESOLVING });
         if (found.errors.length > 0 || found.external) return found;
         return { ...useOwn(found.path), sideEffects: found.sideEffects };
       });
       build.onLoad({ filter: /^keyed-jsx$/, namespace: OWN }, () => ({ contents: KEYED_JSX, resolveDir: api.folder }));
-      build.onLoad({ filter: /^react-dom$/, namespace: OWN }, () => ({ contents: reactDomFile(api.reactDom), resolveDir: api.folder }));
+      // Under the name of the package, so that a message about a missing name can say which package it is.
+      build.onLoad({ filter: /^react-dom(\/|$)/, namespace: OWN }, ({ path }) => ({ contents: reactDomText(path, api), resolveDir: api.folder }));
       build.onLoad({ filter: /^google-font\//, namespace: OWN }, ({ path }) => ({ contents: googleFontModule(path, fonts, api.googleFont!, (file) => useAsset(join(root, file))), resolveDir: api.folder }));
       build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
         const file = own.file(path);
@@ -275,7 +276,7 @@ function locate(file: string, text: string, pattern: RegExp): { found: string; a
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Files that esbuild or this bundler made up, such as one that a package's "browser" field turns off, are not on disk. */
-const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entry|keyed-jsx|react-dom)$|google-font\/))/.test(input);
+const isOnDisk = (input: string) => !/^(\(disabled\):|data:|<|blood-video:((entry|keyed-jsx)$|react-dom(\/|$)|google-font\/))/.test(input);
 
 const outsideRoot = (feature: string, at: SourcePosition | null) =>
   problem("outsideRoot", feature, "this file is outside the project root", "Move it into the project, or pass a folder that contains both with --root.", at);
@@ -306,7 +307,7 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
       return [problem("remotionNpmPackage", feature, `this leads to the package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
     }
     if (!fromOwn && origins.isReactDom(file)) {
-      return [problem("needsBrowser", feature, `this leads to the package "${REACT_DOM}", which needs a browser. Imported by that name, ${ONLY_THESE}`, BROWSER_FIX, at)];
+      return [problem("needsBrowser", feature, `this leads to the package "react-dom", which needs a browser`, "Import it by its name, not through an alias, a link or a file path. Then what needs no browser works.", at)];
     }
     return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(feature, at)] : [];
   };
@@ -375,17 +376,6 @@ async function windowProblems(root: string, inputs: readonly string[], { sizes }
     ...problem("windowCheck", "typeof window", "there is no window here, so this gives \"undefined\" and the code for a browser does not run", "Remove the check and keep the code that the video needs. FontFace and document.fonts.add() work without a window.", at),
     severity: "warning" as const,
   }));
-}
-
-/** Files that use react-dom as a whole, so that nobody can tell what they take from it. */
-async function reactDomProblems(root: string, inputs: esbuild.Metafile["inputs"]): Promise<Diagnostic[]> {
-  const importers = Object.keys(inputs).filter((input) => inputs[input]?.imports.some(({ path }) => path === `${OWN}:${REACT_DOM}`)).sort(byText);
-  const found = await Promise.all(importers.map((input) => wholeImport(input, readable(readFileSync(resolve(root, input), "utf8")))));
-  return importers.flatMap((input, index) => {
-    const at = found[index];
-    if (!at) return [];
-    return [problem("needsBrowser", REACT_DOM, `${ONLY_THESE}, and this file uses or exports the whole module, so the bundler cannot tell what is needed`, `Name the function in the import or export. ${BROWSER_FIX}`, { file: input, ...at })];
-  });
 }
 
 /** Settings for other bundlers. They are not applied, so the output could be wrong. */
@@ -834,7 +824,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(...failures(context, error, (message) => withoutMark(root, message)).map((found) => explainMissing(root, found)), ...settings);
   }
 
-  const inputNames = Object.keys(built.metafile.inputs).sort(byText);
+  // The parts of react-dom are made up here.
+  const inputNames = Object.keys(built.metafile.inputs).filter((path) => !path.startsWith(`${OWN}:`) || !isPartOfReactDom(path.slice(OWN.length + 1))).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const messages = built.warnings.flatMap((message) => {
     if (message.id === "empty-import-meta") {
@@ -855,10 +846,13 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   ];
   const diagnostics = [
     ...messages,
-    ...(await reactDomProblems(root, built.metafile.inputs)),
     ...publicProblems,
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...(await silentProblems(root, built.metafile.inputs)),
+    ...(await pageProblems(root, OWN, { inputs: built.metafile.inputs, sizes: first.sizes }, async (plugin) => {
+      const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin]);
+      return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
+    })),
     ...(await windowProblems(root, inputNames, first)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,

@@ -1,4 +1,4 @@
-// Which build of a package is used, and the little of react-dom that there is.
+// Which build of a package is used, and what an import of react-dom gives.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -15,11 +15,11 @@ function build(t: TestContext, files: Files) {
   const root = project(t, { "package.json": "{}", ...files });
   return bundle({ entry: join(root, "src/index.js"), root, apiPackage });
 }
-/** What the project puts into `out`. */
-async function outOf(t: TestContext, files: Files): Promise<unknown[]> {
+/** What the project puts into `out`. `expected` are the features of the warnings. */
+async function outOf(t: TestContext, files: Files, expected: string[] = []): Promise<unknown[]> {
   const result = await build(t, files);
   assert.ok(result.ok, JSON.stringify(result.diagnostics));
-  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.diagnostics.map(({ severity, feature }) => `${severity} ${feature}`), expected.map((feature) => `warning ${feature}`));
   assert.ok(!result.inputs.some(({ path }) => path.includes("npm/react-dom")), "the npm package is never bundled");
   const script = Buffer.from(result.files["bundle.js"]).toString();
   const [v8, quickjs] = await Promise.all([engines.V8, engines.QuickJS].map((run) => run("globalThis.out = [];", script, "JSON.stringify(out)")));
@@ -67,87 +67,105 @@ test("flushSync and unstable_batchedUpdates can be imported, in each of these wa
       // import and exports in one file.
       ...pkg("both", { "index.js": 'import { flushSync } from "react-dom";\nexports.a = flushSync(() => "both");\nout.push(exports.a);\n' }),
       ...pkg("development", { "index.js": 'import * as ReactDOM from "react-dom";\nif (process.env.NODE_ENV !== "production") console.log(ReactDOM);\nout.push(ReactDOM.flushSync(() => "production"));\n' }),
-    }),
+      // What require() loads and what has exports of its own, esbuild keeps as a whole: "inner" and "both".
+    }, ["react-dom", "react-dom"]),
     ["named", "object", "text", "again", ["flushSync"], "inner", "both", "production", 1, 2],
   );
 });
 
-test("everything else of react-dom is an error, also in a dependency", async (t) => {
-  const rest = "\nexport const rest = 1;\n";
-  const cases: [string, string, string][] = [
-    ['import { createPortal } from "react-dom"; createPortal();', "react-dom: createPortal", "1:10"],
-    ['import * as ReactDOM from "react-dom";\nReactDOM.createPortal();', "react-dom: createPortal", "2:10"],
-    ['import * as ReactDOM from "react-dom";\nexport const has = !!ReactDOM.createPortal;', "react-dom: createPortal", "2:31"],
-    ['import * as ReactDOM from "react-dom";\nexport const unused = () => ReactDOM.createPortal();', "react-dom: createPortal", "2:38"],
-    ['import ReactDOM from "react-dom"; ReactDOM.createPortal();', "react-dom: default", "1:8"],
-    ['export { createPortal } from "react-dom";', "react-dom: createPortal", "1:10"],
-    ['import * as ReactDOM from "react-dom";\nconst { createPortal } = ReactDOM; createPortal();', "react-dom", "1:27"],
-    ['import * as ReactDOM from "react-dom";\nout.push(ReactDOM["create" + "Portal".slice(out.length)]);', "react-dom", "1:27"],
-    ['export * from "react-dom";', "react-dom", "1:15"],
-    ['import { flushSync } from "react-dom"; flushSync(() => 1);\nimport * as ReactDOM from "react-dom"; ReactDOM.flushSync(() => 1);\n  export * from "react-dom";', "react-dom", "3:17"],
-    ['import { flushSync } from "react-dom"; flushSync(() => 1);\nimport * as ReactDOM from "react-dom"; out.push(ReactDOM);', "react-dom", "2:27"],
-    // Only the first import that is used as a whole is named.
-    ['import * as A from "react-dom"; A.flushSync(() => 1);\nimport * as B from "react-dom"; out.push(B);', "react-dom", "2:20"],
-    ['import * as A from "react-dom"; A.flushSync(() => 1);\nout.push(`\nimport * as B from "react-dom";\n`);\nimport * as C from "react-dom"; out.push(C);', "react-dom", "5:20"],
-    ['import * as A from "react-dom"; out.push(A);\nexport * from "react-dom";', "react-dom", "1:20"],
-    // Two "export *" of one name give no name at all, and a file can have any name itself.
-    ['export * from "react-dom";\nexport * from "react-dom";', "react-dom", "1:15"],
-    ['export * from "react-dom";\nexport * from "react-dom";\nexport * from "react-dom";', "react-dom", "1:15"],
-    ['export const bloodVideoEverything = 2, bloodVideoEverything0 = 3;\nexport * from "react-dom";', "react-dom", "2:15"],
-    ['import {\n  flushSync,\n  unstable_batchedUpdates,\n} from "react-dom"; flushSync(unstable_batchedUpdates);\n/*! c */ import * as B from "react-dom"; out.push(B);', "react-dom", "5:29"],
-    ['export * as ReactDOM from "react-dom";', "react-dom", "1:27"],
-    ['import * as ReactDOM from "react-dom";\nexports.a = ReactDOM;', "react-dom", "1:27"],
-    ['\uFEFFimport * as ReactDOM from "react-dom"; out.push(ReactDOM);', "react-dom", "1:27"],
-    ['/* "react-dom" */ import * as ReactDOM from "react-dom";\nout.push({ ...ReactDOM });', "react-dom", "1:45"],
-    ['require("react-dom").flushSync();', "react-dom", "1:9"],
-    ['import("react-dom").then(({ flushSync }) => flushSync());', "react-dom", "1:8"],
-    ['import { createRoot } from "react-dom/client"; createRoot();', "react-dom/client", "1:28"],
+test("what needs a page can be imported in every way, and is an error only when it is called", async (t) => {
+  const has = "out.push(typeof createPortal);\n";
+  const [whole, portal] = ["react-dom", "react-dom: createPortal"];
+  // The last ones are the features of the warning.
+  const cases: [string, unknown[], ...string[]][] = [
+    [`import { createPortal } from "react-dom"; ${has}`, ["function"], portal],
+    ['import * as ReactDOM from "react-dom";\nout.push(typeof ReactDOM.createPortal);', ["function"], portal],
+    ['import ReactDOM from "react-dom"; out.push(ReactDOM.flushSync(() => 1), typeof ReactDOM.createPortal);', [1, "function"], whole],
+    [`import * as ReactDOM from "react-dom";\nconst { createPortal } = ReactDOM; ${has}`, ["function"], whole],
+    ['import * as ReactDOM from "react-dom";\nout.push(typeof ReactDOM["create" + "Portal".slice(out.length)], "render" in { ...ReactDOM });', ["function", false], whole],
+    ['export * from "react-dom"; out.push(1);', [1]],
+    [`const { createPortal, flushSync } = require("react-dom"); out.push(flushSync(() => 1)); ${has}`, [1, "function"], whole],
+    // How compilers write a default import and an import of everything in CommonJS.
+    ['const dom = require("react-dom"); const { default: a } = dom && dom.__esModule ? dom : { default: dom }; out.push(a.flushSync(() => 1));', [1], whole],
+    ['import { createRoot } from "react-dom/client"; import * as client from "react-dom/client"; import whole from "react-dom/client"; out.push(typeof createRoot, client.createRoot === createRoot, whole.createRoot === createRoot);', ["function", true, true], "react-dom/client"],
+    ['import("react-dom").then(({ default: all, createPortal }) => out.push(all.flushSync(() => 1), typeof createPortal));', [1, "function"], whole],
+    ['import { createRoot } from "react-dom/client"; try { createRoot(); } catch (error) { out.push(error.message); }', ["createRoot was called"], "react-dom/client: createRoot"],
+    ['import { createPortal, flushSync } from "react-dom"; export const unused = () => createPortal(); out.push(flushSync(() => 1));', [1]],
+    ['import ReactDOM from "react-dom"; export const unused = () => ReactDOM.createPortal(); out.push(1);', [1]],
   ];
   await Promise.all(
-    cases.flatMap(([code, feature, at]) => [
-      errorsOf(t, { "src/index.js": 'import "dep";\n', ...pkg("dep", { "index.js": code + rest }) }).then((found) => assert.deepEqual(found, [`error BV1006 ${feature} node_modules/dep/index.js:${at}`], code)),
-      errorsOf(t, { "src/index.js": code + rest }).then((found) => assert.deepEqual(found, [`error BV1006 ${feature} src/index.js:${at}`], code)),
+    cases.flatMap(([code, out, ...features]) => [
+      outOf(t, { "src/index.js": 'import "dep";\n', ...pkg("dep", { "index.js": code }) }, features).then((found) => assert.deepEqual(found, out, code)),
+      outOf(t, { "src/index.js": code }).then((found) => assert.deepEqual(found, out, code)),
+      outOf(t, { "src/index.js": `import ${JSON.stringify(`data:text/javascript,${encodeURIComponent(code)}`)};\n` }, features).then((found) => assert.deepEqual(found, out, code)),
     ]),
   );
 });
 
-test("the error for the whole object names the file that uses it so, although others import react-dom too", async (t) => {
-  const found = await errorsOf(t, {
-    "src/index.js": 'import { flushSync } from "react-dom"; import "./object"; import * as names from "./names"; flushSync(() => names);\n',
-    "src/object.tsx": '// Not "react".\nimport * as ReactDOM from "react-dom";\nclass A { constructor(@dec readonly a: 1) {} }\nout.push(ReactDOM, A, <p />);\n',
-    "tsconfig.json": '{ "compilerOptions": { "experimentalDecorators": true } }',
-    "src/names.js": 'export { flushSync as f } from "react-dom";\n',
-  });
-  assert.deepEqual(found, ["error BV1006 react-dom src/object.tsx:2:27"]);
+test("a package whose portal is in the bundle has a warning, because it may leave it out in silence", async (t) => {
+  const files: Files = {
+    ...pkg("parts", {
+      "index.js": 'export { Button } from "./button.js";\nexport { Dialog, Menu } from "./dialog.js";\n',
+      "button.js": 'import * as ReactDOM from "react-dom";\nexport const Button = () => ReactDOM.flushSync(() => 1);\n',
+      "dialog.js": '\n  import { createPortal } from "react-dom";\nexport const Dialog = () => typeof window === "undefined" ? null : createPortal();\nexport const Menu = () => createPortal();\n',
+    }, { sideEffects: false }),
+    ...pkg("@some/tip", { "index.js": 'const dom = require("react-dom");\nexports.Tip = () => dom.createPortal();\n' }, { main: "index.js", module: undefined }),
+  };
+  const warnings = async (code: string) => {
+    const { ok, diagnostics } = await build(t, { ...files, "src/index.js": code });
+    assert.ok(ok);
+    return diagnostics.map(({ severity, code, feature, source, message }) => `${severity} ${code} ${feature} ${source?.file}:${source?.line}:${source?.column} ${/"(.*?)"/.exec(message)?.[1]}`);
+  };
+  const parts = "warning BV1006 react-dom: createPortal node_modules/parts/dialog.js:2:12 parts";
+  assert.deepEqual(await warnings('import { Button } from "parts"; out.push(Button());\n'), []);
+  assert.deepEqual(await warnings('import { Dialog } from "parts"; out.push(Dialog());\n'), [parts]);
+  assert.deepEqual(await warnings('import * as all from "parts"; import { Tip } from "@some/tip"; out.push(all, Tip);\n'), ["warning BV1006 react-dom node_modules/@some/tip/index.js:1:21 @some/tip", parts]);
+  // Each copy of a package that is still needed.
+  const [outer, inner] = ["node_modules/parts", "node_modules/outer/node_modules/parts"];
+  for (const [path, text] of Object.entries(files)) if (path.startsWith(`${outer}/`)) files[path.replace(outer, inner)] = text;
+  Object.assign(files, pkg("outer", { "index.js": 'export { Dialog } from "parts";\n' }));
+  assert.deepEqual(await warnings('import { Dialog } from "parts"; import * as outer from "outer"; out.push(Dialog, outer);\n'), [parts.replace(outer, inner), parts]);
+  // A call of the project's own is an error where it happens.
+  assert.deepEqual(await warnings('import { createPortal } from "react-dom"; out.push(() => createPortal());\n'), []);
+});
+
+test("two files that pass on everything of react-dom pass on the same", async (t) => {
+  const all = 'export * from "react-dom";\nexport { default as whole } from "react-dom";\n';
+  const use = (from: string) => `import { createPortal, whole } from "${from}";\nout.push(typeof createPortal, whole.createPortal === createPortal);\n`;
+  const both = 'export * from "./a.js";\nexport * from "./b.js";\n';
+  assert.deepEqual(await outOf(t, { "src/a.js": all, "src/b.js": all, "src/both.js": both, "src/index.js": use("./both.js") }), ["function", true]);
+  const inOne = { ...pkg("dep", { "a.js": all, "b.js": all, "index.js": both }), "src/index.js": use("dep") };
+  assert.deepEqual(await outOf(t, inOne, ["react-dom"]), ["function", true]);
+  // Of two packages, nobody can tell which one it is.
+  const inTwo = { ...pkg("a", { "index.js": all }), ...pkg("@b/b", { "index.js": all }), ...pkg("both", { "index.js": 'export * from "a";\nexport * from "@b/b";\n' }), "src/index.js": use("both") };
+  assert.deepEqual(await outOf(t, inTwo, ["react-dom"]), ["function", true]);
+  const messages = async (files: Files) => (await build(t, files)).diagnostics.map(({ message }) => message.split(" takes ")[0]);
+  assert.deepEqual([await messages(inOne), await messages(inTwo)], [['the package "dep"'], ['one of these: the package "@b/b" and the package "a". It']]);
+});
+
+test("a name that this version of React does not have is an error, also in a dependency, and so is another entry point", async (t) => {
+  const cases: [string, string, string][] = [
+    ['import { findDOMNode } from "react-dom"; findDOMNode();', "react-dom: findDOMNode", "1:10"],
+    ['import * as ReactDOM from "react-dom";\nexport const unused = () => ReactDOM.render();', "react-dom: render", "2:38"],
+    ['export { hydrate } from "react-dom";', "react-dom: hydrate", "1:10"],
+    ['import { render } from "react-dom/client"; render();', "react-dom/client: render", "1:10"],
+    ['import { renderToString } from "react-dom/server"; renderToString();', "react-dom/server", "1:32"],
+  ];
+  await Promise.all(
+    cases.flatMap(([code, feature, at]) => [
+      errorsOf(t, { "src/index.js": 'import "dep";\n', ...pkg("dep", { "index.js": code }) }).then((found) => assert.deepEqual(found, [`error BV1006 ${feature} node_modules/dep/index.js:${at}`], code)),
+      errorsOf(t, { "src/index.js": code }).then((found) => assert.deepEqual(found, [`error BV1006 ${feature} src/index.js:${at}`], code)),
+    ]),
+  );
 });
 
 test("an own file with a name like react-dom is no react-dom", async (t) => {
   const files = {
-    "tsconfig.json": '{ "compilerOptions": { "paths": { "react-dom:0": ["./src/own.js"], "bloodVideoEverything0": ["./src/own.js"] } } }',
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "react-dom:0": ["./src/own.js"] } } }',
     "src/own.js": "export const a = 1;\n",
-    "src/index.js": 'import { flushSync } from "react-dom"; import * as own from "react-dom:0"; import * as other from "bloodVideoEverything0"; out.push(flushSync(() => Object.keys(own)), Object.keys(other));\n',
+    "src/index.js": 'import { flushSync } from "react-dom"; import * as own from "react-dom:0"; out.push(flushSync(() => Object.keys(own)));\n',
   };
-  assert.deepEqual(await outOf(t, files), [["a"], ["a"]]);
-});
-
-test("a file between cannot hide a name of react-dom", async (t) => {
-  const uses = [
-    'import * as all from "./all.js";\nout.push(all.createPortal);',
-    'import * as all from "./all.js";\nconst { createPortal } = all; out.push(createPortal);',
-    'out.push(require("./all.js").createPortal);',
-    'import("./all.js").then((all) => out.push(all.createPortal));',
-  ];
-  const through = 'export * from "./more.js";\n';
-  const more = 'export * from "react-dom";\n';
-  await Promise.all(
-    uses.flatMap((use) =>
-      ["src", "node_modules/dep"].map(async (folder) => {
-        const files = { [`${folder}/index.js`]: use, [`${folder}/all.js`]: through, [`${folder}/more.js`]: more };
-        const found = await errorsOf(t, folder === "src" ? files : { ...pkg("dep", {}), ...files, "src/index.js": 'import "dep";\n' });
-        assert.ok(found.includes(`error BV1006 react-dom ${folder}/more.js:1:15`), `${use}\n${found.join("\n")}`);
-      }),
-    ),
-  );
+  assert.deepEqual(await outOf(t, files), [["a"]]);
 });
 
 test("the npm package is refused, however it is reached", async (t) => {
@@ -170,16 +188,11 @@ test("a project may be called react-dom itself", async (t) => {
 
 test("a byte order mark does not shift the position of a message", async (t) => {
   assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFFimport "missing-1";\nimport "missing-2";\n' }), ["error BV1004 missing-1 src/index.js:1:8", "error BV1004 missing-2 src/index.js:2:8"]);
-  assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFFimport { createPortal } from "react-dom";\ncreatePortal();\n' }), ["error BV1006 react-dom: createPortal src/index.js:1:10"]);
+  assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFFimport { render } from "react-dom";\nrender();\n' }), ["error BV1006 react-dom: render src/index.js:1:10"]);
   assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFFlet a = 1, \u{1F600} = 2;\n' }), ["error BV1017 \u{1F600} src/index.js:1:12"]);
   assert.deepEqual(await errorsOf(t, { "src/index.js": '\uFEFF/** @jsxRuntime classic */ import React from "react"; out.push(<b />);\n' }), ["error BV1012 @jsxRuntime classic src/index.js:1:5"]);
   const { diagnostics } = await build(t, { "src/index.js": "\uFEFFout.push(typeof out === 'nothing');\n" });
   assert.deepEqual(diagnostics.map(({ code, source }) => [code, source?.line, source?.column]), [["BV1019", 1, 25]]);
-});
-
-test("code in a data: URL cannot import react-dom, because no file could be checked", async (t) => {
-  const url = "data:text/javascript,import { flushSync } from 'react-dom'; flushSync(() => 1);";
-  assert.deepEqual(await errorsOf(t, { "src/index.js": `import ${JSON.stringify(url)};\n` }), ["error BV1006 react-dom -"]);
 });
 
 test("a name that some other package lacks is no warning in a dependency", async (t) => {

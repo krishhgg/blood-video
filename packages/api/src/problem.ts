@@ -16,6 +16,7 @@ export interface Diagnostic {
 }
 
 export const CODES = {
+  reactDom: "BV1006",
   componentFailed: "BV3001",
   cancelled: "BV3002",
   apiPart: "BV3003",
