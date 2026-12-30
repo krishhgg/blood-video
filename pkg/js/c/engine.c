@@ -164,6 +164,12 @@ static int bv_set_prototype(JSContext *ctx, JSValueConst v, JSValueConst proto, 
 #define BV_PROTOTYPE_JSContext JS_SetPrototypeInternal(JSContext
 #define BV_PROTOTYPE_ctx bv_set_prototype(ctx
 
+/* Notes the name before "x is not defined" is thrown, because the project may catch that error. */
+static JSValue bv_not_defined(JSContext *ctx, JSAtom name);
+#define JS_ThrowReferenceErrorNotDefined(first, name) BV_NOT_DEFINED_##first, name)
+#define BV_NOT_DEFINED_JSContext JS_ThrowReferenceErrorNotDefined(JSContext
+#define BV_NOT_DEFINED_ctx bv_not_defined(ctx
+
 /* Renames the engine's function where it is defined. Its method table then uses ours, at the end of this file. */
 static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv);
 #define js_function_toString(...) bv_own_text_to_string(__VA_ARGS__)
@@ -172,10 +178,16 @@ static JSValue js_function_toString(JSContext *ctx, JSValueConst this_val, int a
 #undef js_function_toString
 #undef js_bytecode_eval
 #undef JS_SetPrototypeInternal
+#undef JS_ThrowReferenceErrorNotDefined
 #undef JS_AddIntrinsicWeakRef
 #undef js_malloc_rt
 #undef js_calloc_rt
 #undef js_realloc_rt
+
+static JSValue bv_not_defined(JSContext *ctx, JSAtom name) {
+    bv_note_undefined(ctx, name);
+    return JS_ThrowReferenceErrorNotDefined(ctx, name);
+}
 
 /* Does the step that needs memory first, so that nothing after it can fail. */
 static int bv_set_prototype(JSContext *ctx, JSValueConst v, JSValueConst proto, bool throws) {
