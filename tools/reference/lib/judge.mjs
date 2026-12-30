@@ -345,6 +345,32 @@ export async function judgeProject(project, { jobs = availableParallelism(), dif
   }
 }
 
+/**
+ * Judges one project after the other and shows each result. An unexpected error in one ends neither the others nor the report:
+ * that project is "not compared". Only a failure that was found already stays one.
+ */
+export async function judgeAll(projects, judge, show) {
+  const results = [];
+  const unexpected = (error) => `unexpected error: ${error?.message ?? error}`;
+  for (const project of projects) {
+    let result;
+    try {
+      result = await judge(project);
+    } catch (error) {
+      result = { name: project.name, verdict: "not compared", failures: [unexpected(error)] };
+    }
+    try {
+      show(result);
+    } catch (error) {
+      const verdict = result.verdict === "failed" ? "failed" : "not compared";
+      result = { ...result, verdict, failures: [...result.failures, unexpected(error)] };
+      console.log(`${verdict.toUpperCase()}  ${project.name}\n  ${unexpected(error)}`);
+    }
+    results.push(result);
+  }
+  return results;
+}
+
 const numbers = (list) => (list.length > 8 ? `${list.slice(0, 8).join(", ")} and ${list.length - 8} more` : list.join(", "));
 
 /** Judges the frames in several threads. The result does not depend on their number. */

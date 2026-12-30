@@ -6,7 +6,7 @@ import { test } from "node:test";
 import pngjs from "pngjs";
 import { encode, highest, lowest, score } from "../lib/compare.mjs";
 import { save, sha256 } from "../lib/files.mjs";
-import { compareFlat, judgeFrame, judgeProject, LINES } from "../lib/judge.mjs";
+import { compareFlat, judgeAll, judgeFrame, judgeProject, LINES } from "../lib/judge.mjs";
 import { temporaryFolder } from "./folder.mjs";
 
 const W = 240;
@@ -253,6 +253,27 @@ test("the lowest and highest value are found in a list of any length", () => {
   assert.deepEqual([lowest(values), highest(values)], [0.5, 3]);
 });
 
+test("an unexpected error in one project ends neither the others nor turns into a pass", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const shown = [];
+  const judge = async ({ name, verdict }) => {
+    if (!verdict) throw new Error("cannot judge");
+    return { name, verdict, failures: verdict === "failed" ? ["a reason"] : [] };
+  };
+  const show = ({ name }) => {
+    if (name.endsWith("-odd")) throw new RangeError("cannot print");
+    shown.push(name);
+  };
+  const results = await judgeAll([{ name: "a" }, { name: "b-odd", verdict: "passed" }, { name: "c-odd", verdict: "failed" }, { name: "d", verdict: "passed" }], judge, show);
+  assert.deepEqual(results.map(({ name, verdict, failures }) => [name, verdict, failures.join("; ")]), [
+    ["a", "not compared", "unexpected error: cannot judge"],
+    ["b-odd", "not compared", "unexpected error: cannot print"],
+    ["c-odd", "failed", "a reason; unexpected error: cannot print"],
+    ["d", "passed", ""],
+  ]);
+  assert.deepEqual(shown, ["a", "d"]);
+});
+
 test("a line narrower than the window of SSIM is judged with its surroundings", () => {
   const narrow = { x: 0, y: 24, width: 2, height: 3 };
   const mark = (dx) => paint((x, y) => (x === dx && y >= 24 && y < 27 ? [0, 0, 0] : PAGE));
@@ -308,6 +329,12 @@ Not checked: the video file and its sound. Only the drawn frames were compared.
   // A failed project wins over all others, and one that was not compared over one that stopped.
   assert.equal(run({ browsers, projects: [made["reference-short"], made.stopped, made["flat-off-by-3"], made.warning] })[0], 1);
   assert.equal(run({ browsers, projects: [made.stopped, made["reference-short"], made.warning] })[0], 2);
+
+  // A project with an entry that nobody expected does not keep the next one from its verdict, nor the report from its file.
+  const odd = run({ browsers, projects: [{ ...made.stopped, runs: [null] }, made["flat-off-by-3"], made.warning] }, "--json", "odd.json");
+  assert.equal(odd[0], 1);
+  assert.match(odd[1], /NOT COMPARED {2}stopped\n {2}unexpected error: .*\nFAILED {2}flat-off-by-3\n[^]*\nPASSED {2}warning\n/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "odd.json"), "utf8")).results.map((r) => r.verdict), ["not compared", "failed", "passed"]);
 
   const one = [made.warning];
   for (const list of [{ browsers, projects: [] }, { projects: one }, { browsers: { "these projects": "158" }, projects: one }, { browsers, projects: [{ ...made.warning, name: ".." }] }, { browsers, projects: [...one, ...one] }]) assert.equal(run(list)[0], 2);
