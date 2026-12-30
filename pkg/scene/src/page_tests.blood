@@ -209,7 +209,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 2928
+        assert letters == 2974
     }
 }
 
@@ -355,9 +355,9 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 73] = [
+priv const PAGES: [str; 75] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
-    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "filters", "backdrops", "blurs", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "clip-polygons", "clip-shapes", "covered", "decorations", "filters", "backdrops", "blurs", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fixed", "image-opacity", "image-scaled", "image-translucent", "masks", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",

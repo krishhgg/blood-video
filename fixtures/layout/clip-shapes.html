@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>clip-shapes</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; overflow: hidden; background-color: #f2f0e6; font-family: 'Poppins'; color: #14343c">
+      <!-- A wipe over a picture and over text. -->
+      <img src="../title-card/public/river.png" style="position: absolute; left: 20px; top: 20px; width: 180px; height: 100px; clip-path: inset(0 35% 0 0)" />
+      <div style="position: absolute; left: 220px; top: 20px; width: 190px; font-size: 32px; font-weight: 700; line-height: 44px; clip-path: inset(0 23.5% 0 0)">River light</div>
+      <div style="position: absolute; left: 220px; top: 70px; width: 190px; height: 50px; background-image: linear-gradient(90deg, #1f6f78, #e8a14b); clip-path: inset(6px 10px round 14px)"></div>
+      <!-- It cuts the border and the shadow of the element itself, and a box that its overflow does not cut. -->
+      <div style="position: absolute; left: 440px; top: 24px; width: 80px; height: 80px; border: 6px solid #1f6f78; background-color: #e8a14b; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); clip-path: circle(48px at 40px 52px)"></div>
+      <div style="position: absolute; left: 550px; top: 20px; width: 70px; height: 100px; clip-path: inset(-10px 0 20px)">
+        <div style="overflow: hidden; width: 70px; height: 40px; background-color: #c0382b">
+          <div style="position: absolute; left: 20px; top: 30px; width: 30px; height: 70px; background-color: #14343c"></div>
+        </div>
+      </div>
+      <!-- Circles and ellipses, also between two pixels, and one without a size. -->
+      <img src="../title-card/public/river.png" style="position: absolute; left: 20px; top: 140px; width: 160px; height: 90px; clip-path: circle(40%)" />
+      <div style="position: absolute; left: 200px; top: 140px; width: 120px; height: 90px; background-color: #1f6f78; clip-path: ellipse(47.3px 30.6px at 55.4% 40.2%)"></div>
+      <div style="position: absolute; left: 340px; top: 140px; width: 90px; height: 90px; background-color: #c0382b; clip-path: circle(farthest-side at 30px 30px)"></div>
+      <div style="position: absolute; left: 340px; top: 140px; width: 90px; height: 90px; background-color: #000; clip-path: circle(0)">hidden</div>
+      <!-- Scaled, turned, and in a group with an opacity. -->
+      <div style="position: absolute; left: 450px; top: 140px; width: 80px; height: 80px; transform: scale(1.15); clip-path: inset(12% 8% round 10px 30px); background-color: #1f6f78; color: #fff; font-size: 20px; line-height: 80px">Scaled</div>
+      <div style="position: absolute; left: 550px; top: 150px; width: 60px; height: 60px; transform: rotate(18deg); clip-path: inset(8px 4px); background-color: #e8a14b"></div>
+      <div style="position: absolute; left: 20px; top: 250px; width: 150px; height: 90px; opacity: 0.6; clip-path: inset(10px round 45px); background-color: #14343c">
+        <div style="margin: 25px 0 0 40px; width: 140px; height: 40px; background-color: #e8a14b"></div>
+      </div>
+      <!-- One shape in another, a filter that is cut after it is drawn, and a mask. -->
+      <div style="position: absolute; left: 190px; top: 250px; width: 120px; height: 90px; background-color: #1f6f78; clip-path: circle(44px)">
+        <div style="margin: 20px 0 0 20px; width: 100px; height: 50px; background-color: #f2f0e6; clip-path: inset(5px 0 5px 10px)"></div>
+      </div>
+      <div style="position: absolute; left: 330px; top: 250px; width: 90px; height: 90px; background-color: #c0382b; filter: blur(6px); clip-path: inset(-20px 45px -20px -20px)"></div>
+      <div style="position: absolute; left: 440px; top: 250px; width: 90px; height: 90px; background-color: #14343c; mask-image: linear-gradient(#000, transparent); clip-path: ellipse(45px 30px)"></div>
+      <!-- A backdrop in a shape sees only what is in it. -->
+      <div style="position: absolute; left: 550px; top: 250px; width: 70px; height: 90px; background-image: linear-gradient(#e8a14b, #1f6f78); clip-path: inset(0 0 10px round 12px)">
+        <div style="position: absolute; left: 15px; top: 20px; width: 30px; height: 30px; background-color: #14343c"></div>
+        <div style="position: absolute; left: 25px; top: 10px; width: 70px; height: 60px; backdrop-filter: blur(4px); background-color: rgba(255, 255, 255, 0.2)"></div>
+      </div>
+    </div>
+  </body>
+</html>

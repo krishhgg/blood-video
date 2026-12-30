@@ -87,3 +87,17 @@ test "the first element with an unsure clip is named, once for each feature" {
     assert ["${d.feature} ${if d.source is .Some(s) { s.line } else { 0 }}" for d in found] == ["overflow 4", "background 6"]
     assert found.all { d => d.severity == .Warning && d.message.contains("the picture may differ") && d.message.contains("up to a quarter of a pixel elsewhere") }
 }
+
+test "a clip after a shape is named with its own element" {
+    // The box of the shape ends on whole pixels, and the edge of the other clip does not.
+    for shape in ["inset(0)", "circle(20px at 40px 40px)", "polygon(0 0, 80px 0, 0 80px)", "polygon(evenodd, 0 0, 80px 0, 80px 80px, 0 80px)"] {
+        let shown = "<div style=\"position: absolute; left: 0; top: 0; width: 80px; height: 80px; background-color: #000; clip-path: $shape\"></div>"
+        let html = nested(["transform: scale(1.25)", "transform: scale(1.3)"], "$shown${cut("")}")
+        assert "$shape ${doubts(html)?.0}" == "$shape BV5013 overflow"
+    }
+    // The box around a polygon cuts too: this one ends at 1.625 px.
+    for (top, wanted) in [("1px", "BV5013 clip-path"), ("2px", "")] {
+        let html = nested(["transform: scale(1.25)", "transform: scale(1.3)"], "<div style=\"position: absolute; left: 0; top: 0; width: 80px; height: 80px; background-color: #000; clip-path: polygon(8px $top, 48px $top, 48px 40px)\"></div>")
+        assert "$top ${doubts(html)?.0}" == "$top $wanted"
+    }
+}

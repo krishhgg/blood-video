@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>clip-polygons</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; overflow: hidden; background-color: #f2f0e6; font-family: 'Poppins'; color: #14343c">
+      <!-- A slanted wipe over a picture and over text. -->
+      <img src="../title-card/public/river.png" style="position: absolute; left: 20px; top: 20px; width: 180px; height: 100px; clip-path: polygon(0 0, 85% 0, 60% 100%, 0 100%)" />
+      <div style="position: absolute; left: 220px; top: 20px; width: 190px; font-size: 32px; font-weight: 700; line-height: 44px; clip-path: polygon(0 0, 80% 0, 70% 100%, 0 100%)">River light</div>
+      <!-- Four corners that are the whole element, and a part of it. -->
+      <div style="position: absolute; left: 220px; top: 70px; width: 90px; height: 50px; background-image: linear-gradient(90deg, #1f6f78, #e8a14b); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%)"></div>
+      <div style="position: absolute; left: 320px; top: 70px; width: 90px; height: 50px; background-image: linear-gradient(90deg, #1f6f78, #e8a14b); clip-path: polygon(10% 20%, 90% 20%, 90% 80%, 10% 80%)"></div>
+      <!-- An arrow that cuts the border and the shadow, and a hexagon that reaches out of its element over a box that its overflow does not cut. -->
+      <div style="position: absolute; left: 440px; top: 24px; width: 80px; height: 80px; border: 6px solid #1f6f78; background-color: #e8a14b; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); clip-path: polygon(0 30%, 55% 30%, 55% 0, 110% 50%, 55% 115%, 55% 70%, 0 70%)"></div>
+      <div style="position: absolute; left: 550px; top: 20px; width: 70px; height: 100px; clip-path: polygon(50% -10px, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%)">
+        <div style="overflow: hidden; width: 70px; height: 40px; background-color: #c0382b">
+          <div style="position: absolute; left: 20px; top: 30px; width: 30px; height: 70px; background-color: #14343c"></div>
+        </div>
+      </div>
+      <!-- A star in one line, with and without its middle, and sizes with calc(). -->
+      <div style="position: absolute; left: 20px; top: 140px; width: 90px; height: 90px; background-color: #1f6f78; clip-path: polygon(50% 0, 79% 90%, 2% 35%, 98% 35%, 21% 90%)"></div>
+      <div style="position: absolute; left: 130px; top: 140px; width: 90px; height: 90px; background-color: #c0382b; clip-path: polygon(evenodd, 50% 0, 79% 90%, 2% 35%, 98% 35%, 21% 90%)"></div>
+      <div style="position: absolute; left: 240px; top: 140px; width: 130px; height: 90px; background-color: #e8a14b; clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% calc(100% - 20px), calc(100% - 20px) 100%, 20px 100%, 0 calc(100% - 20px), 0 20px)"></div>
+      <!-- Nothing is left of this one. -->
+      <div style="position: absolute; left: 240px; top: 140px; width: 130px; height: 90px; background-color: #000; clip-path: polygon(0 0, 0 0, 0 100%, 0 100%)">hidden</div>
+      <!-- Scaled, turned, and in a group with an opacity. -->
+      <div style="position: absolute; left: 410px; top: 140px; width: 100px; height: 80px; transform: scale(1.15); clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%); background-color: #1f6f78; color: #fff; font-size: 20px; line-height: 80px; text-align: center">Scaled</div>
+      <div style="position: absolute; left: 550px; top: 150px; width: 60px; height: 60px; transform: rotate(18deg); clip-path: polygon(50% 0, 100% 100%, 0 100%); background-color: #e8a14b"></div>
+      <div style="position: absolute; left: 20px; top: 250px; width: 150px; height: 90px; opacity: 0.6; clip-path: polygon(0 0, 100% 15%, 90% 100%, 10% 85%); background-color: #14343c">
+        <div style="margin: 25px 0 0 40px; width: 140px; height: 40px; background-color: #e8a14b"></div>
+      </div>
+      <!-- One shape in another, a filter that is cut after it is drawn, and a mask. -->
+      <div style="position: absolute; left: 190px; top: 250px; width: 120px; height: 90px; background-color: #1f6f78; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)">
+        <div style="margin: 20px 0 0 20px; width: 100px; height: 50px; background-color: #f2f0e6; clip-path: circle(30px)"></div>
+      </div>
+      <div style="position: absolute; left: 330px; top: 250px; width: 90px; height: 90px; background-color: #c0382b; filter: blur(6px); clip-path: polygon(-20px -20px, 60px -20px, 30px 110px, -20px 110px)"></div>
+      <div style="position: absolute; left: 440px; top: 250px; width: 90px; height: 90px; background-color: #14343c; mask-image: linear-gradient(#000, transparent); clip-path: polygon(50% 0, 100% 100%, 0 100%)"></div>
+      <!-- A backdrop in a shape sees only what is in it. -->
+      <div style="position: absolute; left: 550px; top: 250px; width: 70px; height: 90px; background-image: linear-gradient(#e8a14b, #1f6f78); clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%)">
+        <div style="position: absolute; left: 15px; top: 20px; width: 30px; height: 30px; background-color: #14343c"></div>
+        <div style="position: absolute; left: 25px; top: 10px; width: 70px; height: 60px; backdrop-filter: blur(4px); background-color: rgba(255, 255, 255, 0.2)"></div>
+      </div>
+    </div>
+  </body>
+</html>
