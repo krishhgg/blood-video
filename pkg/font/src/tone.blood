@@ -7,11 +7,18 @@ namespace font
 /// like other shapes: no contrast step, and no rounding of x to quarter pixels.
 pub const MAX_MASK_SIZE: i64 = 16777216
 
-/// Which of the eight contrast curves a text colour gets.
+/// Which of the eight contrast curves a text colour gets, or none.
 @derive(Copy, Eq, Hash, Show)
 pub struct Tone {
     priv curve: u8
 }
+
+/// The number after the last curve.
+priv const NO_CURVE: u8 = 8
+
+/// No contrast step: the mask has the coverage as it was filled. For what changes a mask before it
+/// gets its colour, such as a blur.
+pub fn Tone.none() -> Tone { Tone { curve: NO_CURVE } }
 
 /// The curve for an sRGB colour, one byte per channel. Opacity plays no part.
 pub fn Tone.of(r: u8, g: u8, b: u8) -> Tone {
@@ -46,6 +53,7 @@ priv fn coarse(v: u8) -> u32 {
 }
 
 priv fn apply_tone(mut coverage: Vec<u8>, tone: Tone) {
+    if tone.curve == NO_CURVE { return }
     let curve = tone.curve.to_u64() * 256
     for c in mut coverage { c = CURVES[curve + c.to_u64()] }
 }
