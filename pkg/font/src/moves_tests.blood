@@ -216,10 +216,10 @@ priv fn deep_font(points: u64) -> Vec<u8> {
 }
 
 test "points inside of many parts are paid for at each level" {
-    // The first one has too few points to reach the limit if each counts only once.
-    for (points, length) in [(2900u64, 5000u64), (60000, 30)] {
+    // The limit for 100 letters is 2,300,000. If each point counted only once, the first text would need 297,200.
+    for (points, length) in [(2900u64, 100u64), (60000, 30)] {
         let data = deep_font(points)
-        assert data.len() < 1200
+        assert data.len() < 1300
         let f = read_font(move data)?
         let bold = f.weight_at(900, 1, 1000)?
         assert f.outline_at(1, bold)?.points.len() == points
@@ -231,4 +231,51 @@ test "points inside of many parts are paid for at each level" {
         // At the font's own weight the widths are in a table.
         assert results == ["fits", "glyf Problem.TooComplex"]
     }
+}
+
+test "a glyph with too many parts fails before they are all read" {
+    // Glyph 1 has 200,000 times the empty glyph 0 in it.
+    let glyf = std.bytes.Bytes.new()
+    glyf.push_bytes(words([-1, 0, 0, 0, 0]))
+    for _ in 0..199_999 { glyf.push_bytes(b"\x00\x22\x00\x00\x00\x00") }
+    glyf.push_bytes(words([2, 0, 0]))
+    let whole = std.bytes.Bytes.into_vec(move glyf)
+    let len = whole.len()
+    let f = read_font(assemble(replace(replace(outline_parts(5, 4, [0, 0, len, len, len, len], move whole), "fvar", fvar(["wght"])), "gvar", still_moves(5))))?
+    let bold = f.weight_at(900, 1, 1000)?
+    // Of 512 parts the glyph itself is one, so the one at 10 + 6 * 511 is too many.
+    let ends: Vec<str> = []
+    for drawn in [true, false] {
+        let work = LINE_WORK
+        ends.push(try { if drawn { f.outline_at(1, bold)? } else { units_at(f, 1, bold, mut work)? }; "fits" } catch {
+            Malformed { table, at, problem } => "$table $at $problem",
+        })
+    }
+    assert ends == ["glyf 3076 Problem.TooComplex", "glyf 3076 Problem.TooComplex"]
+}
+
+/// A `gvar` in which no glyph moves.
+priv fn still_moves(glyphs: i64) -> Vec<u8> {
+    let out: Vec<i64> = [1, 0, 1, 0, 0, 0, glyphs, 1, 0, 24 + 4 * glyphs]
+    for _ in 0..2 * (glyphs + 1) { out.push(0) }
+    words(out)
+}
+
+test "points are paid for before they are read" {
+    // Both lists end too early. Without enough work for them, that is not found out.
+    let numbers = b"\xFF\xFF\x7F\x01"
+    let t = Table { tag: GVAR, at: 0, len: 4 }
+    let ends: Vec<str> = []
+    for allowed in [32766u64, 32767] {
+        let (at, work) = (0u64, allowed)
+        ends.push(try { "${read_points(numbers, t, mut at, mut work)?.len()}" } catch { Malformed { at, problem, .. } => "$at $problem" })
+    }
+    // A contour with 60,000 points, and flags for 256 of them.
+    let glyph = join([words([1, 0, 0, 0, 0, 59999, 0]), b"\x39\xFF"])
+    for allowed in [59999u64, 60000] {
+        let work = allowed
+        let out = Outline { points: [], ends: [] }
+        ends.push(try { add_simple(glyph, Table { tag: GLYF, at: 0, len: 16 }, 1, mut work, mut out)?; "fits" } catch { Malformed { at, problem, .. } => "$at $problem" })
+    }
+    assert ends == ["2 Problem.TooComplex", "4 Problem.Truncated", "10 Problem.TooComplex", "16 Problem.Truncated"]
 }

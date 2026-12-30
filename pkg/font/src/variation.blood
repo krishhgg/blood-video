@@ -179,8 +179,6 @@ priv fn units_at(f: Font, glyph: u64, weight: Weight, mut work: u64) -> i64 fail
     let left = Left { parts: MAX_PARTS, moves: work }
     let frame = add_glyph(f, glyph, weight, 0, mut left, mut out)?
     work = left.moves
-    // A part without points takes time too.
-    spend(mut work, out.points.len() + 8 * (MAX_PARTS - left.parts), f.glyf, 0)?
     own + frame.wider
 }
 
