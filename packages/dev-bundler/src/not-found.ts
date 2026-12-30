@@ -1,5 +1,5 @@
-// Why a package was not found, and what to do about it. An install is only advised for a name that some package.json already
-// has: any other name may be a mistake or an alias, and npm may have a package of a stranger under it.
+// Why a package was not found, and what to do about it. An install is only advised for what the project's own package.json
+// lists. Any other name may be a mistake, an alias or a folder of someone else, and npm may have a package of a stranger under it.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { isInside, toPosix } from "./assets.ts";
@@ -31,9 +31,14 @@ function installed(name: string, from: string): string | null {
 function workspacePatterns(folder: string): string[] {
   const workspaces = manifestIn(folder)?.["workspaces"];
   const listed: unknown = isObject(workspaces) ? workspaces["packages"] : workspaces;
-  const pnpm = join(folder, "pnpm-workspace.yaml");
+  let pnpm = "";
+  try {
+    pnpm = readFileSync(join(folder, "pnpm-workspace.yaml"), "utf8");
+  } catch {
+    // Not there, or not readable. Then nobody knows of a workspace here.
+  }
   // Only the plain list that pnpm documents: `packages:` and lines that start with a dash.
-  const lines = existsSync(pnpm) ? (/^packages:[^\S\n]*\n((?:[^\S\n]*(?:-.*|#.*)?\n?)*)/m.exec(readFileSync(pnpm, "utf8"))?.[1] ?? "") : "";
+  const lines = /^packages:[^\S\n]*\n((?:[^\S\n]*(?:-.*|#.*)?\n?)*)/m.exec(pnpm)?.[1] ?? "";
   const fromPnpm = [...lines.matchAll(/^\s*-\s*(?:"([^"]*)"|'([^']*)'|([^#\s]+))/gm)].map((found) => found[1] ?? found[2] ?? found[3] ?? "");
   return [...(Array.isArray(listed) ? listed.filter((one) => typeof one === "string") : []), ...fromPnpm];
 }
@@ -67,13 +72,16 @@ function inWorkspace(name: string, from: string): string | null {
   return null;
 }
 
-/** The nearest package.json that lists the package, for an import in `from`. Above the root, only that of a workspace counts. */
-function listedIn(name: string, from: string, root: string): string | null {
-  const lists = (folder: string) => ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].some((key) => {
-    const list = manifestIn(folder)?.[key];
-    return isObject(list) && Object.hasOwn(list, name);
-  });
-  return above(from).find((folder) => (isInside(root, folder) || workspacePatterns(folder).length > 0) && lists(folder)) ?? null;
+/** Where the nearest package.json lists the package, for an import in `from`. Above the root, only that of a workspace counts. */
+function listedIn(name: string, from: string, root: string): { folder: string; key: string; value: unknown } | null {
+  for (const folder of above(from)) {
+    if (!isInside(root, folder) && workspacePatterns(folder).length === 0) continue;
+    for (const key of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+      const list = manifestIn(folder)?.[key];
+      if (isObject(list) && Object.hasOwn(list, name)) return { folder, key, value: list[name] };
+    }
+  }
+  return null;
 }
 
 /** Every file that a value in package.json names, except types. Patterns with a `*` name no single file. */
@@ -128,10 +136,10 @@ export function explainMissing(root: string, diagnostic: Diagnostic): Diagnostic
   }
   const listed = listedIn(name, from, root);
   if (listed === null) return diagnostic;
-  const inPackage = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(toPosix(listed))?.[1];
+  const inPackage = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(toPosix(listed.folder))?.[1];
   return {
     ...diagnostic,
-    message: `this package is in ${shown(listed)}, but it is not installed`,
-    fix: inPackage === undefined ? "Install the dependencies of this project." : `${inPackage} needs it. Add ${name} to the dependencies of this project and install it.`,
+    message: `this package is in ${shown(listed.folder)}, but it is not installed`,
+    fix: inPackage === undefined ? "Install the dependencies of this project." : `${inPackage} asks for it. Look at how it does: "${listed.key}" in ${shown(listed.folder)} has ${JSON.stringify({ [name]: listed.value }).slice(1, -1)}.`,
   };
 }

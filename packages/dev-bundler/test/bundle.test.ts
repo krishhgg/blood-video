@@ -679,9 +679,18 @@ test("a package that was not found: the advice fits the reason", async (t) => {
       assert.deepEqual(diagnostics.map((d) => [d.code, d.feature, d.message, d.fix]), [["BV1004", specifier, message, fix]]);
     });
   }
-  await t.test("a package that another one needs", async (t) => {
-    const root = installSample(tempFolder(t), { ...title("lib"), ...npmPackage("lib", { "index.js": 'export { default } from "peer";\n' }, { peerDependencies: { peer: "1" } }) });
-    assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [["this package is in node_modules/lib/package.json, but it is not installed", "lib needs it. Add peer to the dependencies of this project and install it."]]);
+  await t.test("a package that another one asks for", async (t) => {
+    for (const [name, key, value] of [["peer", "peerDependencies", "1"], ["internal-ui", "devDependencies", "file:../ui"], ["odd", "dependencies", { a: 1 }]] as const) {
+      const root = installSample(tempFolder(t), { ...title("lib"), ...npmPackage("lib", { "index.js": `export { default } from "${name}";\n` }, { [key]: { [name]: value } }) });
+      // The name alone may be that of a stranger's package, so there is no advice to install it.
+      const fix = `lib asks for it. Look at how it does: "${key}" in node_modules/lib/package.json has "${name}":${JSON.stringify(value)}.`;
+      assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [["this package is in node_modules/lib/package.json, but it is not installed", fix]]);
+    }
+  });
+  await t.test("a pnpm-workspace.yaml that cannot be read", async (t) => {
+    const root = installSample(tempFolder(t), title("gone"));
+    mkdirSync(join(root, "pnpm-workspace.yaml"));
+    assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [[NOT_FOUND, UNKNOWN]]);
   });
 });
 
