@@ -406,7 +406,8 @@ test "style sheets that come too late are an error, and the runtime goes on" {
 
 test "a large style sheet arrives whole, and one that does not fit in the memory is an error" {
     provide { Engine } {
-        let sheet = ".a { color: red }\n".repeat(250000) + ".é::after { content: \"»\" }"
+        let many = ".a { color: red }\n".repeat(250000)
+        let sheet = "${many}.é::after { content: \"»\" }"
         let rt = Runtime.open(Config {})?
         defer Runtime.close(move rt)
         rt.set_styles(sheet)?
