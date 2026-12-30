@@ -13,13 +13,26 @@ priv fn seen_text(all: str, first: u64, last: u64) -> str {
     out
 }
 
+/// The browser tells only where the text of a node is on each line, and not which file sets it.
+priv fn joined(spots: Vec<Spot>) -> Vec<Spot> {
+    let out: Vec<Spot> = []
+    for s in spots {
+        let n = out.len()
+        if n > 0 && out[n - 1].x == s.x && out[n - 1].baseline == s.baseline {
+            out[n - 1].piece.text.push(s.piece.text)
+            out[n - 1].piece.width = s.piece.width
+        } else { out.push(s.clone()) }
+    }
+    out
+}
+
 /// How many units a layout is off at its worst place: the border boxes, and the place, width and
 /// height of every piece of text. None if a box or a piece is missing, or a line has other text.
 priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fails { std.Malformed, std.Overflow } {
     let got = [if b is .Some((x, y, w, h)) { "$x,$y,$w,$h" } else { "-" } for b in boxes_of(t, laid)]
     let wanted = [w.clone() for w in boxes.split(" ")]
     let recorded = [w.clone() for w in nodes.split(" ")]
-    let spots = spots_of(t, laid)
+    let spots = [joined(s) for s in spots_of(t, laid)]
     let n = 0u64
     for place in in_order(t) {
         if t.node(place).kind != .Text { continue }
@@ -50,8 +63,10 @@ priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fa
 /// exact.
 priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow, BadScene, font.Malformed, font.Unsupported } {
     let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
-    let fonts = faces()?
-    fonts.push(Face { family: "Cuts", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/cuts_usual.ttf")?)? })
+    let fonts = if file.starts_with("ranges") { range_faces()? } else { faces()? }
+    if !file.starts_with("ranges") {
+        fonts.push(Face { family: "Cuts", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/cuts_usual.ttf")?)? })
+    }
     if file == "lists.txt" {
         for (weight, name) in [(400u32, "Regular"), (700, "Bold")] { fonts.push(Face { family: "Poppins", weight, italic: true, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-$name.ttf")?)? }) }
     }
@@ -73,6 +88,39 @@ priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails {
 
 test "random texts are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("text.txt")? == (400, 0, 0) }
+}
+
+priv fn quoted(text: str, before: str, after: str) -> str {
+    let from = (text.find(before) ?? return "") + before.len()
+    let rest = text[from..].clone()
+    rest[0..rest.find(after) ?? 0].clone()
+}
+
+/// The faces of `testdata/ranges/fonts.html`, in the order of that file.
+priv fn range_faces() -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow, font.Malformed, font.Unsupported } {
+    let out: Vec<Face> = []
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/ranges/fonts.html")?.lines() {
+        if !line.contains("@font-face") { continue }
+        let file = std.sys.Fs.read("pkg/scene/testdata/ranges/${quoted(line, "url(\"", "\")")}")?
+        let ranges = ranges_of(quoted(line, "unicode-range: ", ";")) ?? []
+        assert !ranges.is_empty()
+        out.push(Face { family: quoted(line, "family: \"", "\""), weight: std.num.parse_u64(quoted(line, "weight: ", ";"))?.to_u32(), italic: line.contains("font-style: italic"), sha256: [0u8; 32], font: font.parse(move file)?, ranges: move ranges })
+    }
+    out
+}
+
+test "texts in several files of one family are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("ranges.txt")? == (400, 0, 0) }
+}
+
+/// Poppins and PT Serif under one name: the height, the baseline and the kerning of lines with both.
+test "lines with two files of one family are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("ranges-own.txt")? == (200, 0, 0) }
+}
+
+/// The same with italic text, and with sizes that differ in the last of their 32 bits.
+test "italic text and sizes in several files are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("ranges-styles.txt")? == (400, 0, 0) }
 }
 
 test "texts for each rule are as in Chromium" {
@@ -111,14 +159,26 @@ test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
 }
 
-test "the place of a character that the font does not have counts from the start of the text" {
+test "the place of a character that cannot be set counts from the start of the text" {
     provide { std.sys.Host } {
         let fonts = faces()?
-        for (inner, place) in [("abcα", "at byte 3, U+03B1"), ("αabc", "at byte 0, U+03B1"), ("ab бв α", "at byte 8, U+03B1")] {
+        for (inner, place) in [
+            ("abcfi", "at byte 3, U+0066"), ("fiabc", "at byte 0, U+0066"), ("ab бв fi", "at byte 8, U+0066"),
+            // No file has it.
+            ("abcα", "at byte 3, U+03B1"), ("αabc", "at byte 0, U+03B1"), ("ab бв α", "at byte 8, U+03B1"), ("α", "\"PT Serif\" has no file with it")
+        ] {
             let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\">$inner</div>", 640, 360)?
             let shown = std.text.join([d.message.clone() for d in laid.found.list], ", ")
             assert shown.contains(place)
         }
+    }
+}
+
+test "the place of a character counts from the start of the text also if another file sets it" {
+    provide { std.sys.Host } {
+        let (_, laid) = lay_out_page(range_faces()?, "<div style=\"font-family: 'Own Serif'; font-size: 20px; width: 300px\">AB fi</div>", 640, 360)?
+        let shown = std.text.join([d.message.clone() for d in laid.found.list], ", ")
+        assert shown.contains("at byte 3, U+0066")
     }
 }
 
@@ -173,7 +233,7 @@ test "text that we cannot set as Chromium does is refused" {
         assert codes_of(bare) == ["BV4004"]
         let twice = faces()?
         for f in move fonts { twice.push(move f) }
-        assert reports(twice, "", "Text")? == "BV4005 font-family: PT Serif"
+        assert reports(twice, "", "Text")? == ""
     }
 }
 
@@ -213,6 +273,247 @@ test "the face for a weight is chosen as CSS says" {
         // CSS Fonts 4, 5.2: from 400 to 500 first up to 500, else the nearer side first.
         for (wanted, order) in [(300u32, [300u32, 200, 100, 400, 700]), (400, [400, 450, 500, 300, 600]), (450, [450, 500, 400, 100, 600]), (500, [500, 400, 300, 600, 700]), (700, [700, 800, 900, 600, 500])] {
             for i in 1..order.len() { assert distance(order[i - 1], wanted) < distance(order[i], wanted) }
+        }
+    }
+}
+
+test "a unicode-range is read as CSS says" {
+    // CSS Syntax 3, 4.3.11 and 4.3.14.
+    for (text, ranges) in [("U+26", "0026-0026"), ("u+0-7F", "0000-007F"), ("U+4??", "0400-04FF"), ("U+0025-00FF, u+4a0", "0025-00FF 04A0-04A0"), ("U+0-10FFFF", "0000-10FFFF"), ("U+??", "0000-00FF")] {
+        assert std.text.join(["${hex(a)}-${hex(b)}" for (a, b) in ranges_of(text) ?? []], " ") == ranges
+    }
+    for text in ["", "26", "U+", "U+??????", "U+G", "U+1234567", "U+110000", "U+0-110000", "U+7F-0", "U+4?-5?", "U+4?-500", "U+?4", "U+1-2-3", "U+1,", "U+400-4??", "U+ 26"] {
+        assert ranges_of(text).is_none()
+    }
+}
+
+/// 650 Latin letters, each after an "n" in one family. singles.txt has other scripts and places.
+test "a Latin letter after an n is refused if Chromium makes it from a letter and a mark" {
+    provide { std.sys.Host } {
+        let fonts = range_faces()?
+        let count = (0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/marks.txt")?.lines() {
+            let word = [w.clone() for w in line.split(" ")]
+            let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'Marks'\">n${word[0]}</div>", 640, 360)?
+            let kind = if laid.found.list.is_empty() { "whole" } else if laid.found.list[0].message.contains("may make it") { "made" } else { "missing" }
+            assert "${word[0]} $kind" == line
+            if kind == "whole" { count.0 += 1 } else if kind == "made" { count.1 += 1 } else { count.2 += 1 }
+        }
+        assert count == (154, 124, 372)
+    }
+}
+
+/// A family with all characters in one file, and before it a file with some of them.
+priv fn single_faces(name: str, ranges: str) -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
+    [same_face("pkg/scene/testdata/singles/all.ttf", "")?, same_face("pkg/scene/testdata/singles/$name.ttf", ranges)?]
+}
+
+/// Each line of singles.txt has a character, a file, the parts that are in its range, and what sets the character,
+/// alone and after a letter.
+test "a character that stands for others never comes from another file than in Chromium" {
+    provide { std.sys.Host } {
+        // Its glyph is that of the right file, or the text is refused. The last count is refused without need.
+        let (same, refused, spare) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        let files: Vec<(str, Vec<Face>)> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/singles.txt")?.lines() {
+            let w = [v.clone() for v in line.split(" ")]
+            let c = std.num.parse_u64_radix(w[0], 16)?.to_u32()
+            let bits = std.num.parse_u64(w[2])?
+            // The parts that the range leaves out.
+            let out: Vec<u32> = []
+            let last = c
+            while other_of(last) is .Some(to) { last = to }
+            if bits & 1 == 0 { out.push(c) }
+            if bits & 2 == 0 && last != c { out.push(last) }
+            while parts_of(last) is .Some((letter, mark)) {
+                if bits & 4 == 0 { out.push(mark) }
+                last = letter
+            }
+            if bits & 4 == 0 { out.push(last) }
+            out.sort()
+            let ranges = ""
+            let from = 0u32
+            for o in out {
+                if o > from { ranges.push("U+${hex(from)}-${hex(o - 1)}, ") }
+                if o >= from { from = o + 1 }
+            }
+            ranges.push("U+${hex(from)}-10FFFF")
+            let key = "${w[1]} $ranges"
+            let at = files.find_index({ f => f.0 == key }) ?? files.len()
+            if at == files.len() { files.push((key, single_faces(w[1], ranges)?)) }
+            for column in 3..5 {
+                let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false }
+                add_files(files[at].1, mut look)
+                let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
+                match file_for(files[at].1, look, c, mut choices) {
+                    .Ok(file) => {
+                        // The file with the range has to set it with the glyph of the character itself.
+                        if w[column] == (if file == 0 { "all" } else { w[0] }) { same += 1 } else { wrong.push("$line: $file") }
+                    },
+                    .Err(_) => { if w[column] == "all" { spare += 1 } else { refused += 1 } },
+                }
+            }
+        }
+        assert wrong == []
+        assert (same, refused, spare) == (2020, 2742, 332)
+    }
+}
+
+/// The case from a review: "ά" is U+1F71, which stands for U+03AC.
+test "a letter is refused if an earlier file has the one that it stands for" {
+    provide { std.sys.Host } {
+        for (name, ranges, inner, report) in [
+            ("6", "U+20, U+3B1, U+3AC, U+301", "α\u{1F71}", "BV4006 text \"α\u{1F71}\""), ("6", "U+20, U+3AC", "\u{1F71}", "BV4006 text \"\u{1F71}\""),
+            // In two steps.
+            ("4", "U+20, U+3B1, U+301", "α\u{1F71}", "BV4006 text \"α\u{1F71}\""), ("4", "U+20, U+3B1", "α\u{1F71}", ""),
+            ("7", "U+20, U+3B1, U+1F71", "α\u{1F71}", ""), ("0", "U+20, U+1F71", "\u{1F71}", ""),
+        ] {
+            assert reports(single_faces(name, ranges)?, "font-family: Same", inner)? == report
+        }
+        // What `font` cannot set stays refused.
+        for c in ["\u{340}", "\u{344}", "\u{2329}", "\u{F900}", "\u{2F800}"] { assert reports(single_faces("7", "U+0-10FFFF")?, "font-family: Same", c)? != "" }
+    }
+}
+
+test "italic text takes the italic files, and other text the upright ones" {
+    provide { std.sys.Host } {
+        let all = range_faces()?
+        let upright = [f.clone() for f in all if !f.italic]
+        let italic = [f.clone() for f in all if f.italic]
+        // No Cyrillic letters in the italic files of "Own Sans": the upright ones have them, and must not count.
+        for (style, inner, report) in [
+            ("font-style: italic", "Va", ""), ("font-style: italic", "да", "BV4006 text \"да\""), ("", "да", ""),
+            ("font-style: italic; font-family: 'Own Sans', 'Own Serif'", "да", ""),
+        ] {
+            assert reports(all, "font-family: 'Own Sans'; $style", inner)? == report
+        }
+        assert reports(upright, "font-family: 'Own Sans'; font-style: italic", "Va")? == "BV4005 font-style: italic"
+        // CSS Fonts 4, 5.2: without an upright file, the italic one is right.
+        assert reports(italic, "font-family: 'Own Sans'", "Va")? == ""
+        for is_italic in [false, true] {
+            let style = if is_italic { "italic" } else { "normal" }
+            let (_, laid) = lay_out_page(all, "<div style=\"font-family: 'Own Sans', 'Own Serif'; font-style: $style\">Va xT A</div>", 640, 360)?
+            assert laid.found.list.is_empty()
+            for l in laid.lines { for piece in l.pieces { assert all[piece.face].italic == is_italic } }
+        }
+    }
+}
+
+test "a page searches the file of a character only once for each list of fonts" {
+    provide { std.sys.Host } {
+        let fonts = range_faces()?
+        let text = repeated("да нет ", 500)
+        // The second element has the same files, and the third one has others.
+        let html = "<div style=\"font-family: 'PT Serif'\">$text<div>$text</div><div style=\"font-family: Poppins, 'PT Serif'\">$text</div></div>"
+        let t = Tree.new()
+        t.apply(operations(html))?
+        let b = build(t, [], fonts, page_style(), Findings { list: [] })
+        assert b.found.list.is_empty()
+        // Five letters and the space, for two lists.
+        assert b.choices.searches == 12
+    }
+}
+
+test "glyphs follow each other across a change of the file" {
+    provide { std.sys.Host } {
+        let fonts = range_faces()?
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: Poppins, 'PT Serif'; font-size: 60px\">AVŁa да, Tłж</div>", 640, 360)?
+        assert laid.found.list.is_empty()
+        let (glyphs, files) = (0u64, 0u64)
+        for l in laid.lines {
+            // All pieces are of one node, and count from its start.
+            let pen = 0i64
+            for piece in l.pieces {
+                for g in piece.glyphs {
+                    assert g.x == pen
+                    pen += g.advance
+                    glyphs += 1
+                }
+                assert round_up(pen) == piece.width
+                files += 1
+            }
+        }
+        // AV, Ł, "a ", да, ", T", ł, ж
+        assert (glyphs, files) == (12, 7)
+    }
+}
+
+priv const POPPINS: str = "fixtures/fonts/poppins/Poppins-Regular.ttf"
+priv const PT_SERIF: str = "fixtures/fonts/ptserif/PT_Serif-Web-Regular.ttf"
+/// The Cyrillic letters and the space of PT Serif.
+priv const CYRILLIC: str = "pkg/scene/testdata/ranges/cyrillic_cut.ttf"
+
+priv fn same_face(path: str, ranges: str) -> Face needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
+    let file = std.sys.Fs.read(path)?
+    Face { family: "Same", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(move file)?, ranges: ranges_of(ranges) ?? [] }
+}
+
+test "a character without a file that is certain is refused" {
+    provide { std.sys.Host } {
+        let fonts = range_faces()?
+        for (style, inner, report) in [
+            // Every kind of gap: no other font, one that is not loaded, one of the computer.
+            ("font-family: Poppins", "Ł", ""), ("font-family: Poppins", "aж", "BV4006 text \"aж\""),
+            ("font-family: Poppins, Arial, 'PT Serif'", "ж", "BV4006 text \"ж\""), ("font-family: Poppins, serif, 'PT Serif'", "ж", "BV4006 text \"ж\""),
+            ("font-family: Poppins, 'PT Serif', Arial", "ж", ""), ("font-family: Arial, Poppins", "a", "BV4004 font-family: Arial, Poppins"),
+            // A gap in the bold files goes to the next family, and not to the regular file.
+            ("font-family: Poppins; font-weight: 700", "Ł", "BV4006 text \"Ł\""), ("font-family: Poppins, 'PT Serif'; font-weight: 700", "Ł", ""),
+            // The space gives lines their height, also if there is none in the text.
+            ("font-family: 'Cyrillic Only'", "ж", "BV4004 font-family: Cyrillic Only"), ("font-family: 'Cyrillic Only', Arial, Poppins", "ж", "BV4004 font-family: Cyrillic Only, Arial, Poppins"),
+            ("font-family: Poppins", "e\u{301}", "BV4006 text \"e\u{301}\""),
+        ] {
+            assert reports(fonts, style, inner)? == report
+        }
+        // A browser makes these from other glyphs of the file, if it has them, and does not go on. For
+        // letters it needs the mark: PT Serif has only the acute accent, and Poppins has none.
+        let whole = faces()?
+        for (c, in_poppins, in_serif) in [(0xA0u32, true, true), (0x2009, true, true), (0x2011, true, true), (0x2126, false, true), (0xE9, false, true), (0x144, false, true), (0x105, false, false), (0x142, false, false), (0x2020, false, false), (0x436, false, false), (0x45C, false, true), (0x451, false, false)] {
+            assert (may_replace(fonts[1], c), may_replace(whole[2], c)) == (in_poppins, in_serif)
+        }
+        // The same if the file is not for the whole letter. Chromium 161 sets "n" and the letter with
+        // one file here, except for "ą" and without the range of the accent.
+        for (range, text, is_made) in [("U+20-7F, U+301", "né", true), ("U+20-7F", "né", false), ("U+20-7F, U+301", "nń", true), ("U+20-7F, U+301", "ną", false), ("U+20-7F, U+301", "nł", false), ("U+61-7F, U+E9, U+301", "né", false)] {
+            let three: Vec<Face> = [same_face(POPPINS, "U+20-FF")?, same_face(POPPINS, "U+100-17F")?, same_face(PT_SERIF, range)?]
+            assert reports(three, "font-family: Same", text)? == (if is_made { "BV4006 text \"$text\"" } else { "" })
+        }
+        // "Ǖ" can also be made in two steps, if the file is not for "Ü".
+        for (range, is_made) in [("U+20-7F, U+304, U+308", true), ("U+20-7F, U+304", false), ("U+20-FF, U+304", true), ("U+20-FF, U+308", false)] {
+            assert may_replace(same_face("pkg/scene/testdata/ranges/marks_cut.ttf", range)?, 0x1D5) == is_made
+        }
+        assert (parts_of(0x1D6), parts_of(0x142)) == (.Some((0xFCu32, 0x304u32)), .None)
+    }
+}
+
+/// Poppins (S for sans), PT Serif (P) and its Cyrillic letters (C), as one font. They are declared in this
+/// order and without a range.
+priv fn same_font(files: str) -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
+    [same_face(if c == 'S' { POPPINS } else if c == 'P' { PT_SERIF } else { CYRILLIC }, "")? for c in files.chars()]
+}
+
+test "of two files for the same font the later one wins, as in Chromium" {
+    provide { std.sys.Host } {
+        // Width and height in 1/64 px of three texts at 100 px, measured in Chromium 161. The earlier
+        // file still sets the characters that the later one does not have.
+        for (files, wanted) in [
+            ("SP", "15207,8512 16762,8512"), ("PS", "16384,9600 18093,9600"),
+            ("SS", "16384,9600 18093,9600"), ("SPS", "16384,9600 18093,9600"),
+            ("SC", "16384,9600 17940,9600 14708,8512"), ("CS", "16384,9600 18093,9600 14708,9600"),
+        ] {
+            let got: Vec<str> = []
+            for text in ["nnnn", "nn nn", "дддд"] {
+                if text == "дддд" && !files.contains("C") { continue }
+                let (t, laid) = lay_out_page(same_font(files)?, "<div style=\"display: flex; font-family: Same; font-size: 100px\"><div>$text</div></div>", 640, 360)?
+                assert laid.found.list.is_empty()
+                for b in boxes_of(t, laid) { if b is .Some((_, _, w, h)) { if w < 640 * 64 { got.push("$w,$h") } } }
+            }
+            assert std.text.join(got, " ") == wanted
+        }
+        // What is not certain is still reported: a character that a browser may make from others of
+        // the later file, one that no file has, and bold text without a bold file.
+        let two = same_font("SC")?
+        for (style, inner, report) in [("", "aд", ""), ("", "a\u{2011}b", "BV4006 text \"a\u{2011}b\""), ("", "漢", "BV4006 text \"漢\""), ("font-weight: 700", "a", "BV4005 font-weight: 700")] {
+            assert reports(two, "font-family: Same; $style", inner)? == report
         }
     }
 }

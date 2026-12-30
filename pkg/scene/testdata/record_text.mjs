@@ -15,7 +15,8 @@
 // pkg/font/testdata. Most have no kerning, which would depend on the whole paragraph too. "tags" has headings,
 // paragraphs and other tags with styles of the browser's own, first some chosen layouts and then random ones.
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
-// choice shows.
+// choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
+// recorded with those fonts, too.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -23,6 +24,7 @@
 // of the node. Pieces of one node are joined by +, and a node without any is -.
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
 
@@ -36,13 +38,16 @@ const next = () => {
 const pick = (list) => list[Math.floor(next() * list.length)];
 const some = (chance) => next() < chance;
 
-const words = ["the", "Ada", "WAVE", "long-awaited", "To", "11:45", "3/4", "(yes)", "a", "well-known", "Tyre", "AV", "and/or", "\u2014", "\u2013", "end.", "What?", "No!", "\u201cHi\u201d", "it\u2019s", "$20", "50%", "\u20ac9", "caf\u00e9", "unbreakablewords", "x", "I", "P.", "Va\u00a0Te", "\u2026", "a\u2014b", "2020\u20132021", "LT", "Yo"];
+const isRanges = process.argv[2] === "ranges" || (process.argv[2] === "again" && basename(process.argv[3]).startsWith("ranges"));
+const rangeFamilies = ["'Poppins', 'PT Serif'", "'PT Serif'", "'PT Serif', 'Poppins'", "'Cyrillic Only', 'Poppins', 'PT Serif'", "'Whole Files', 'PT Serif'"];
+const rangeWords = ["\u0141\u00f3d\u017a", "\u017c\u00f3\u0142\u0107", "Ta\u0142", "a\u0142a", "Wa\u0119", "\u0142", "W", "Ta", "AV", "\u0105\u0119", "\u0160koda", "T\u0159i", "d\u2020", "\u2020", "\u041c\u0438\u0440", "\u0413\u0430,", "\u0443.", "\u0422\u0430\u0422\u0443", "\u0410V\u0442", "\u0439\u0451\u0436", "11:45", "(\u0434\u0430)", "\u201c\u0142\u201d", "\u0142-\u0142", "a-\u0142", "\u0434\u0430-\u043d\u0435\u0442", "\u2014", "\u20ac9", "\u2116\u00a05", "\u0130z", "\u010cV", "P.", "\u0141\u0141\u0141\u0141AVA\u0141\u0141", "."];
+const words = isRanges ? rangeWords : ["the", "Ada", "WAVE", "long-awaited", "To", "11:45", "3/4", "(yes)", "a", "well-known", "Tyre", "AV", "and/or", "\u2014", "\u2013", "end.", "What?", "No!", "\u201cHi\u201d", "it\u2019s", "$20", "50%", "\u20ac9", "caf\u00e9", "unbreakablewords", "x", "I", "P.", "Va\u00a0Te", "\u2026", "a\u2014b", "2020\u20132021", "LT", "Yo"];
 const gap = () => pick([" ", " ", " ", " ", "  ", "\n ", ""]);
 
 function look(isBlock) {
   const out = [];
   const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
-  add(isBlock ? 1 : 0.3, "font-family", ["'Poppins'", "'PT Serif'"]);
+  add(isBlock ? 1 : 0.3, "font-family", isRanges ? rangeFamilies : ["'Poppins'", "'PT Serif'"]);
   add(isBlock ? 1 : 0.3, "font-size", ["20px", "13.3px", "27px", "16px", "33.7px", "120%", "1.13em", "87.5%", "8.4px", "19.97px"]);
   add(0.2, "font-weight", ["700", "400"]);
   add(isBlock ? 0.6 : 0.2, "line-height", ["30px", "1.3", "normal", "20.5px", "0.9", "150%"]);
@@ -287,7 +292,7 @@ const browser = await launch();
 
 async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
-  await page.goto(pathToFileURL(`${REPO}/fixtures/layout/text-breaks.html`).href);
+  await page.goto(pathToFileURL(`${REPO}/${isRanges ? "pkg/scene/testdata/ranges/fonts.html" : "fixtures/layout/text-breaks.html"}`).href);
   await page.addStyleTag({ content: `@font-face { font-family: Cuts; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/cuts_usual.ttf`).href}) }` });
   if (["lists", "again"].includes(process.argv[2])) await page.addStyleTag({ content: ["Regular", "Bold"].map((name) => `@font-face { font-family: Poppins; font-style: italic; font-weight: ${name === "Bold" ? 700 : 400}; src: url(${pathToFileURL(`${REPO}/fixtures/fonts/ptserif/PT_Serif-Web-${name}.ttf`).href}) }`).join(" ") });
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));

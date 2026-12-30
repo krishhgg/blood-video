@@ -34,10 +34,11 @@ test "characters of a few scripts cut a text as in Chromium" {
                     // Each stretch by itself gives the same.
                     let scripts = scripts_of(text)?
                     let parts = starts_of(text)?
+                    let work = Work.new()
                     let glyphs: Vec<Glyph> = []
                     for i in 0..parts.len() {
                         let end = if i + 1 < parts.len() { parts[i + 1].0 } else { text.len() }
-                        for g in f.shape_part(text[parts[i].0..end], scripts[parts[i].0..end], px(100.0), ShapeOptions {})?.glyphs { glyphs.push(g) }
+                        for g in f.shape_part(text[parts[i].0..end], scripts[parts[i].0..end], px(100.0), ShapeOptions {}, mut work)?.glyphs { glyphs.push(g) }
                     }
                     if [g.advance for g in glyphs] != [g.advance for g in run.glyphs] { off.push("${names[k]} $row: other in stretches\n") }
                     std.text.join(["${std.f64.round((100.0 - to_px(g.advance)) * 10.0).to_i64()}" for g in run.glyphs], ",")

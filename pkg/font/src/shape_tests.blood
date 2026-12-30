@@ -7,8 +7,9 @@ priv const FONT_UNIT: i64 = ONE / 4
 priv fn width_of(data: Vec<u8>, text: str, options: ShapeOptions) -> str { width_of_part(data, text, [], options) }
 
 priv fn width_of_part(data: Vec<u8>, text: str, scripts: [Script], options: ShapeOptions) -> str {
+    let work = Work.new()
     try {
-        let r = parse(data.clone())?.shape_part(text, scripts, EM, options)?
+        let r = parse(data.clone())?.shape_part(text, scripts, EM, options, mut work)?
         "${r.width / FONT_UNIT}"
     } catch {
         Malformed { table, problem, .. } => "$table $problem",

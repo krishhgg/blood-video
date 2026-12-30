@@ -11,6 +11,9 @@ pub struct Face {
     /// Of the bytes of the file. The display list names fonts by it.
     pub sha256: [u8; 32]
     pub font: font.Font
+    /// The characters it is for, both ends included, from `ranges_of`. Empty means all of them. If
+    /// two files have a character, the later one in the list of faces is used.
+    pub ranges: Vec<(u32, u32)> = []
 }
 
 /// How an element sets its text.
@@ -24,8 +27,13 @@ priv struct Look {
     /// Chromium drops the effect of a space at the end of a line on the text right inside of such an
     /// element, wherever the line starts.
     is_decorated: bool
-    /// Place in the list of faces.
+    /// Place in the list of faces of the first file that is for the space. It gives the element its
+    /// height.
     face: u64 = 0
+    /// The files to look for a character in, in this order.
+    files: Vec<u64> = []
+    /// Why no other file can follow.
+    stop: str = ""
     /// In 1/65536 px, as `font` has it, and so is the spacing.
     size: i64 = 0
     spacing: i64 = 0
@@ -61,6 +69,8 @@ priv struct Paragraph {
     node_breaks: Vec<bool> = []
     /// The look of each byte.
     owners: Vec<u32> = []
+    /// The place in the list of faces of the file for each byte.
+    files: Vec<u32> = []
     /// The script of each byte, which the rules of a font depend on. Empty if we do not know them all.
     scripts: Vec<font.Script> = []
     /// Where each byte is if everything is on one line, in 1/65536 px.
@@ -101,7 +111,7 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, m
     p.looks.push(Look { place: b.boxes[at].place, parent: 0, source: b.boxes[at].source.clone(), style: b.boxes[at].style.clone(), is_decorated: b.boxes[at].is_decorated })
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
     // Without text there is no line, and the fonts do not matter.
-    if !p.text.is_empty() && !prepare(faces, mut p, mut b.found) { p = Paragraph {} }
+    if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
     b.boxes[at].paragraph = move p
 }
 
@@ -164,12 +174,12 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
 }
 
 /// Finds the fonts and the possible breaks. False if something is reported.
-priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut found: Findings) -> bool {
+priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut found: Findings) -> bool {
     let is_good = true
     for look in mut p.looks {
         if !find_font(faces, mut look, mut found) { is_good = false }
     }
-    if !is_good { return false }
+    if !is_good || !find_files(faces, mut p, mut choices, mut found) { return false }
     let (breaks, unknown) = breaks_of(p.text, [])
     p.breaks = move breaks
     let starts: Vec<u64> = []
@@ -229,39 +239,28 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
         return false
     }
     let family = s.families[0]
-    let best: Option<(u64, u32)> = .None
-    let is_double = false
     let is_kind = holds(FONT_KINDS, family.lower())
-    if !is_kind {
-        for i in 0..faces.len() {
-            if !same_name(faces[i].family, family) { continue }
-            let rank = distance(faces[i].weight, s.weight) + if faces[i].italic != s.italic { 10000 } else { 0u32 }
-            if best is .Some((_, r)) {
-                if r < rank { continue }
-                is_double = r == rank
-            }
-            best = .Some((i, rank))
-        }
-    }
-    let .Some((at, _)) = best else {
+    let (files, gap) = files_of(faces, family, s)
+    if files.is_empty() {
         if is_kind { report_kind(feature, family, look.source, mut found) } else {
             found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, "Load a font file with this name, or put a loaded font first.")
         }
         return false
     }
+    if gap is .Some(g) {
+        found.error("BV4005", g.feature, "\"$family\" ${g.message}", look.source, g.fix)
+        return false
+    }
+    add_files(faces, mut look)
+    let first: Option<u64> = .None
+    for i in look.files {
+        if first.is_none() && is_for(faces[i], 0x20) { first = .Some(i) }
+    }
+    let .Some(at) = first else {
+        found.error("BV4004", feature, "no loaded file is for the space, which gives lines their height, and ${look.stop}", look.source, "Load the file of \"$family\" whose `unicode-range` has U+0020.")
+        return false
+    }
     let face = faces[at]
-    if is_double {
-        found.error("BV4005", feature, "two loaded files have this family, weight and style", look.source, "Load only one of them.")
-        return false
-    }
-    if s.italic && !face.italic {
-        found.error("BV4005", "font-style: italic", "\"${face.family}\" is loaded without an italic file, and artificially slanted text is not supported", look.source, "Load the italic file, or use `fontStyle: \"normal\"`.")
-        return false
-    }
-    if s.weight >= 600 && face.weight < 600 {
-        found.error("BV4005", "font-weight: ${s.weight}", "\"${face.family}\" is loaded only up to weight ${face.weight}, and artificial bold is not supported", look.source, "Load the bold file, or use a lower weight.")
-        return false
-    }
     look.face = at
     look.size = font.page_size(s.size)
     // Chromium cuts it to 1/65536 px.
@@ -279,10 +278,17 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
         .Times(n) => units(n * rounded(s.size) + 0.00001),
         .Px(px) => units(rounded(px)),
     }
-    // Half of what is left goes above, cut to a unit and then rounded down to a whole pixel.
-    look.up = look.ascent + ((height - look.ascent - look.descent) / 2).div_floor(PX) * PX
-    look.down = height - look.up
+    let (up, down) = split_height(height, look.ascent, look.descent)
+    look.up = up
+    look.down = down
     true
+}
+
+/// How far a line of this height reaches above and below the baseline. Half of what the font leaves
+/// goes above, cut to a unit and then rounded down to a whole pixel.
+priv fn split_height(height: i64, ascent: i64, descent: i64) -> (i64, i64) {
+    let up = ascent + ((height - ascent - descent) / 2).div_floor(PX) * PX
+    (up, height - up)
 }
 
 /// Units of `font` in one of layout.
@@ -313,7 +319,7 @@ priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, wid
 priv fn is_same_font(a: Look, b: Look) -> bool {
     let s = a.style.text
     let t = b.style.text
-    a.face == b.face && a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.size == t.size && s.weight == t.weight && s.italic == t.italic && s.kerning == t.kerning && s.language == t.language
+    a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.size == t.size && s.weight == t.weight && s.italic == t.italic && s.kerning == t.kerning && s.language == t.language
 }
 
 /// Where a line ends, without the space at its end, and where the next one starts.
@@ -481,10 +487,28 @@ priv fn has_scripts(p: Paragraph, source: Option<bvideo.contract.SourcePos>, mut
     false
 }
 
-/// The glyphs of the text between two bytes.
+/// The glyphs of text between two bytes of the paragraph. No rule of a font reaches from one file into
+/// another, but the widths add up without rounding. The files of this one text share a work limit.
+/// Each other call has its own: for each style, each line and each part that is measured.
 priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) -> font.Run fails { font.Malformed, font.Unsupported, font.OutOfRange } {
-    let scripts: [font.Script] = if p.scripts.is_empty() { [] } else { p.scripts[from..to] }
-    faces[k.face].font.shape_part(p.text[from..to], scripts, k.size, options_of(k))?
+    let run = font.Run { glyphs: [], width: 0 }
+    let work = font.Work.new()
+    let at = from
+    while at < to {
+        let end = file_end(p, at, to)
+        let scripts: [font.Script] = if p.scripts.is_empty() { [] } else { p.scripts[at..end] }
+        let part = try {
+            faces[p.files[at].to_u64()].font.shape_part(p.text[at..end], scripts, k.size, options_of(k), mut work)?
+        } catch {
+            font.Unsupported { feature, at: place, codepoint, tag } => { fail font.Unsupported { feature, at: at - from + place, codepoint, tag: tag.clone() } },
+            _ => ?
+        }
+        if at == from && end == to { return part }
+        for g in part.glyphs { run.glyphs.push(font.Glyph { at: at - from + g.at, x: run.width + g.x, ..g }) }
+        run.width += part.width
+        at = end
+    }
+    run
 }
 
 priv fn options_of(k: Look) -> font.ShapeOptions {
@@ -524,6 +548,6 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
         font.OutOfRange.Size | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => "the text is too long or too large",
     }
     let text = p.text[from..to]
-    found.error("BV4006", "text \"${text.trim_view()}\"", "\"${faces[k.face].family}\" cannot set it: $message", k.source, "Change the text or the font.")
+    found.error("BV4006", "text \"${text.trim_view()}\"", "\"${k.style.text.families[0]}\" cannot set it: $message", k.source, "Change the text or the font.")
     false
 }
