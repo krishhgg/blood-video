@@ -1,4 +1,4 @@
-// Asks AVFoundation, which QuickTime Player and Safari's native controls are built on, what it does with the files.
+// Asks AVFoundation, the media system of macOS, what it does with the files. This is not QuickTime Player itself.
 //
 //   swift pkg/encode_frames/players/quicktime.swift FILE...
 //

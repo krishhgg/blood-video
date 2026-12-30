@@ -31,7 +31,9 @@ These lines were written down before the first run.
 
 ## Results
 
-One run for each line of the table, on 30 December 2026, on GitHub's machines. Ubuntu is 24.04 on x86-64, macOS is 15.8.3 on Apple silicon in a virtual machine.
+**On a Mac:** a `.webm` file does not open in programs that use macOS's own media system. That was measured with AVFoundation. QuickTime Player itself was not tested. The file plays in Firefox and Chrome. The same system opened an MP4 file with H.264 and AAC, which came from ffmpeg. Our render command is to write MP4 on a Mac, but it writes no video file there yet.
+
+One run for each line of the table, and two for Safari, on 30 December 2026, on GitHub's machines. Ubuntu is 24.04 on x86-64, macOS is 15.8.3 on Apple silicon in a virtual machine.
 
 | Player | Version | System | `sound.webm` | `silent.webm` |
 |---|---|---|---|---|
@@ -43,24 +45,26 @@ One run for each line of the table, on 30 December 2026, on GitHub's machines. U
 | VLC | 3.0.20 | Ubuntu | **colours in the PNG files up to 36 off**, sound right | **colours in the PNG files up to 36 off** |
 | VLC | 3.0.24-rc1 | macOS | **the same colours, and only 132 of 150 pictures**, sound right | **the same colours, and only 132 of 150 pictures** |
 | AVFoundation | macOS 15.8.3 | macOS | **refused: "Cannot Open"** | **refused: "Cannot Open"** |
-| Safari | 27.2 | macOS | **not tested**: it started, but then the test got no answer | **not tested** |
+| Safari | 27.2 | macOS | **not tested**: no answer | **not tested** |
 
 Chrome, Edge, Firefox and VLC refused `wrong.webm` for the right reason. In VLC only the late sound shows it.
 
-**macOS does not open WebM by itself.** AVFoundation refuses ffmpeg's WebM file in the same words, and plays the MP4 file. Programs that rely on it cannot play our WebM files. Chrome, Firefox and VLC can.
+**WebM in AVFoundation.** It refuses ffmpeg's WebM file in the same words as ours, "Cannot Open".
+
+**Safari.** It opened the page of the test. While it measured the first file, `sound.webm`, it gave no answer within 150 seconds, and the test stopped there. An earlier run got no answer either. This says neither that Safari plays the file nor that it does not.
 
 **24 samples at the start.** Chromium, and with it Chrome and Edge, gives 239,976 samples instead of 240,000 when a page decodes the whole sound. That is half a millisecond. They are missing before the tone: it starts at 1.9996 seconds there and at 2.0001 in Firefox, which is a difference of 24 samples. Chrome and Edge do the same with ffmpeg's file, and Firefox gives all 240,000 for both. Whether they are missing in the running video too was not measured.
 
 **Colours in VLC.** Our files say BT.709. VLC writes its PNG files with the numbers of BT.601, an older rule: by that rule they are within 4. ffmpeg's file is off by the same 36, and converting our file with BT.601 on purpose gives 36 as well. This says nothing about the colours in VLC's window, which we have not checked.
 
-**Pictures in VLC on macOS.** VLC leaves out pictures when it is slow, and the machine was: Chrome needed 10 seconds there to play the files with sound, also the MP4 file. From ffmpeg's file VLC wrote 115 different pictures, fewer than from ours. On Ubuntu it wrote 146.
+**Pictures in VLC on macOS.** VLC wrote 132 different pictures of 150 from our files, and the line was 140, so this is a miss. From ffmpeg's file it wrote 115. The machine was slow: Chrome needed 10 seconds there to play the 5-second files with sound, also the MP4 file. On Ubuntu VLC wrote 146.
 
 **Not measured:**
 
 - what is on the screen or comes out of the loudspeaker. The browsers' pictures were read back from the page and their sound was decoded by it. VLC's came from the files that it wrote
 - Safari, QuickTime Player, Windows, phones and televisions
 - long files, other sizes and frame rates, and whether a player drops pictures while it plays
-- a second run, so how much the results vary
+- a second run of the others, so how much the results vary
 
 ## Running it
 
