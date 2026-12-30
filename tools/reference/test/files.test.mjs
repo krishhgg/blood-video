@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { differences, finishFolder, hashList, hashListProblems, listFiles, outputFolder, save, toJson } from "../lib/files.mjs";
@@ -106,6 +106,79 @@ test("of two scripts at the same time only one gets a folder", async (t) => {
       assert.match(results[1 - winner].problem, /another script is using it/);
       assert.deepEqual(listFiles(given), [String(winner + 1)]);
     }
+  }
+});
+
+test("a script that comes in between cannot spoil the hash list, nor lose its own mark", async (t) => {
+  // Two real processes that stop at named steps until the test lets them go on. So each round has one fixed order.
+  const code = `import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    const [files, out, marks, id] = process.argv.slice(1);
+    const { existsSync, writeFileSync, readdirSync } = fs;
+    const pause = new Int32Array(new SharedArrayBuffer(4));
+    const hold = (step) => {
+      writeFileSync(marks + "/" + step, "");
+      for (let n = 0; !existsSync(marks + "/" + step + ".go"); n++) if (n > 4000) process.exit(9); else Atomics.wait(pause, 0, 0, 5);
+    };
+    if (id === "B") {
+      let looks = 0;
+      fs.readdirSync = (...args) => { if (args[0] === out && ++looks === 2) hold("B-second-look"); return readdirSync(...args); };
+      fs.writeFileSync = (path, ...rest) => { if (String(path).endsWith(".in-use")) hold("B-claim"); return writeFileSync(path, ...rest); };
+    } else {
+      fs.writeFileSync = (path, ...rest) => { if (String(path).endsWith("SHA256SUMS")) hold("A-list"); return writeFileSync(path, ...rest); };
+    }
+    syncBuiltinESMExports();
+    const { outputFolder, saveHashList, save } = await import(files);
+    outputFolder(out, "x");
+    save(out + "/" + id, id);
+    save(out + "/sub/.in-use", "a file of its own");
+    saveHashList(out);
+    hold(id + "-exit");`;
+  for (const isLate of [false, true]) {
+    const [out, marks] = [temporaryFolder(t), temporaryFolder(t)];
+    const start = (id) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", code, new URL("../lib/files.mjs", import.meta.url).href, out, marks, id]);
+      t.after(() => child.kill());
+      let problem = "";
+      child.stderr.on("data", (bytes) => (problem += bytes));
+      return new Promise((done) => child.on("close", (status) => done({ status, problem })));
+    };
+    const reached = async (step) => {
+      for (let n = 0; !existsSync(join(marks, step)); n++) {
+        assert.ok(n < 2000, `nobody came to ${step}`);
+        await new Promise((done) => setTimeout(done, 5));
+      }
+    };
+    const go = (step) => writeFileSync(join(marks, `${step}.go`), "");
+
+    const b = start("B");
+    await reached("B-claim"); // It has seen an empty folder.
+    const a = start("A");
+    await reached("A-list"); // It has claimed the folder and filled it, and is about to write the list.
+    assert.ok(existsSync(join(out, ".in-use")), "released before the list is there");
+    if (isLate) {
+      go("A-list");
+      await reached("A-exit"); // Released, but still there.
+      go("B-claim");
+      await reached("B-second-look");
+      go("A-exit");
+      assert.equal((await a).status, 0);
+      assert.ok(existsSync(join(out, ".in-use")), "the first script took the mark of the second away");
+      go("B-second-look");
+    } else {
+      go("B-claim");
+    }
+    const second = await b;
+    assert.equal(second.status, 1, second.problem);
+    assert.match(second.problem, /another script is using it/);
+    if (!isLate) {
+      assert.ok(existsSync(join(out, ".in-use")), "the second script took the mark of the first away");
+      go("A-list");
+      go("A-exit");
+      assert.equal((await a).status, 0);
+    }
+    assert.deepEqual(hashListProblems(out), []);
+    assert.deepEqual(listFiles(out), ["A", "SHA256SUMS", "sub/.in-use"]);
   }
 });
 

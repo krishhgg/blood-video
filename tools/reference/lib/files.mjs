@@ -11,6 +11,7 @@ export function save(path, content) {
 }
 
 const CLAIM = ".in-use";
+const releases = new Map(); // For each folder that this process has claimed, what to do when it ends.
 /** Runs `make`, which creates something. Returns false if that is already there. */
 function creates(make) {
   try {
@@ -25,7 +26,7 @@ function creates(make) {
 /**
  * Takes the folder that a script may fill, before anything starts. Of several scripts at the same time only one gets it. A given
  * folder must be new or empty, because nothing that is there is ever deleted. Without one it is a new one: `usual`, or `usual-2`,
- * `usual-3` and so on if that is taken. Call `finishFolder` when all files are there.
+ * `usual-3` and so on if that is taken. Call `finishFolder` or `saveHashList` when all files are there.
  */
 export function outputFolder(given, usual) {
   let dir = resolve(given ?? usual);
@@ -43,7 +44,9 @@ export function outputFolder(given, usual) {
     if (given === undefined) return outputFolder(given, usual);
     throw new Error(inUse(dir));
   }
-  process.once("exit", () => finishFolder(dir));
+  const release = () => finishFolder(dir);
+  releases.set(dir, release);
+  process.once("exit", release);
   // Another script may have filled it and gone since we looked.
   if (readdirSync(dir).length > 1) {
     finishFolder(dir);
@@ -53,8 +56,22 @@ export function outputFolder(given, usual) {
 }
 const inUse = (dir) => `${dir} already exists and is not an empty folder, or another script is using it. Choose a new one, or leave out --out`;
 
-/** Removes the mark that the folder is in use. Do it before a list of the files is made. */
-export const finishFolder = (dir) => rmSync(join(dir, CLAIM), { force: true });
+/** Releases a folder that this process has claimed, once. After that, a mark there belongs to another script. */
+export function finishFolder(dir) {
+  const release = releases.get(dir);
+  if (!release) return;
+  releases.delete(dir);
+  process.off("exit", release);
+  rmSync(join(dir, CLAIM), { force: true });
+}
+
+/** Writes SHA256SUMS for a claimed folder and only then releases it. Returns how many files the list has. */
+export function saveHashList(dir) {
+  const files = listFiles(dir).filter((file) => file !== CLAIM);
+  save(join(dir, "SHA256SUMS"), hashList(dir, files));
+  finishFolder(dir);
+  return files.length;
+}
 
 /** Pretty JSON, with lists of numbers and small flat objects kept on one line so that diffs stay readable. */
 export function toJson(value) {

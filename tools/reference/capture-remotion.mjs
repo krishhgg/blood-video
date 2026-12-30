@@ -11,7 +11,7 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkGreyText } from "./lib/edges.mjs";
-import { finishFolder, hashList, listFiles, outputFolder, save } from "./lib/files.mjs";
+import { outputFolder, save, saveHashList } from "./lib/files.mjs";
 
 const { values: args } = parseArgs({
   options: {
@@ -95,6 +95,5 @@ try {
 } finally {
   await session.close();
 }
-finishFolder(out);
-save(join(out, "SHA256SUMS"), hashList(out, listFiles(out)));
-console.log(`${listFiles(out).length - 1} files written to ${out}`);
+const count = saveHashList(out);
+console.log(`${count} files written to ${out}`);
