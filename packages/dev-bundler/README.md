@@ -109,7 +109,7 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1023, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1024, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 Settings of `remotion.config.ts` for the video are not applied. Each one that changes the video is BV1016, once, with its name and never with its value:
 
@@ -135,7 +135,7 @@ The public folder is `public/`, or the one that the config sets with `setPublicD
 - An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
 - Every `@import` of a path in `tailwindcss` except `preflight` counts as Tailwind source, also one of a stylesheet that is already compiled.
 - A remote `@import` in CSS stays in `styles.css`. The renderer has to load or refuse it.
-- `.env` files are not read. `process.env` holds what the API's setup puts there.
+- Remotion's command gives a video the variables of `.env` or `.env.local`, or of the file that `setDotEnvLocation` names, and every `REMOTION_…` of the shell. They do not reach the video here, and `process.env` holds what the API's setup puts there. The bundler reads only their names. If the code in the bundle reads one of them, that is BV1024, once for each name. If a file of the project takes all of `process.env`, for example to pass it on, that is one BV1024 without a name. Other ways to it are not detected, such as `const p = process; p.env.NAME`. No value is shown or written anywhere.
 - Sass and Less are not supported.
 - A CommonJS file in loose mode cannot load an `.mjs` file, or a file of a package with `"type": "module"`, through a computed path such as `require("./parts/" + name)`. That is BV1009. Other files work.
 - Two `import()` calls of the same ES module in a loose file give two objects with the same contents.

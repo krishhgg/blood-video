@@ -11,6 +11,7 @@ import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readConfig } from "./bundler-settings.ts";
+import { type EnvLocation, envProblems } from "./env-names.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, readDataText, withoutInlineMaps } from "./inline-maps.ts";
@@ -442,6 +443,11 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
 /** The project's own files that are in the output and look for a `window`. */
+async function variableProblems(root: string, inputs: readonly string[], { sizes }: Output, location: EnvLocation | null): Promise<Diagnostic[]> {
+  const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !isOwn(input) && /\.[cm]?[jt]sx?$/.test(input));
+  return envProblems(root, files.map((file) => ({ file, isOwn: !inDependency(file) })), location);
+}
+
 async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
   const checks = await Promise.all(files.map((input) => windowChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));
@@ -1029,6 +1035,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       return { inputs: apart.metafile.inputs, sizes: outputOf(apart).sizes };
     })),
     ...(await windowProblems(root, inputNames, first)),
+    ...(await variableProblems(root, inputNames, first, config.envLocation)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
     ...settings,
   ];
