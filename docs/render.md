@@ -45,7 +45,7 @@ The arguments are those of [Remotion's `render`](https://www.remotion.dev/docs/c
 
 A name that ends with `.webm` gives a video, only on Linux: VP9 in BT.709 with the frame rate of the composition. [vp9.md](vp9.md) says how close its colours are.
 
-- **Its sound is Opus**, 48,000 samples a second with two channels, or the video has none if no frame plays one. [Sound](contracts/audio-timeline.md) says what is heard when. All sound files are read, and each setting is tried, before the first frame is drawn. So a file that is missing (BV7002), damaged (BV7004), of another kind than WAV (BV7001) or a WAV file in a format that is not known (BV7005) stops the render. It never becomes a silent video.
+- **Its sound is Opus**, 48,000 samples a second with two channels, or the video has none if no frame plays one. [Sound](contracts/audio-timeline.md) says what is heard when. All sound files are read, and the sounds of every frame are checked, before the first one is drawn. So a file that is missing (BV7002), damaged (BV7004), of another kind than WAV (BV7001) or a WAV file in a format that is not known (BV7005) stops the render. It never becomes a silent video.
 - **It is not transparent.** Behind a frame that one can see through it is black, as in Remotion's video without transparency. PNG files keep the transparency.
 - The encoder takes only even sizes. Another size is an error before any frame is made (BV6024).
 
