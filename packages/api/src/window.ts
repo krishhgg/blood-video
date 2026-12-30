@@ -70,7 +70,9 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
-  knowKinds((value) => elementOf(value) !== null, (value) => value === page);
+  // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
+  const isElement = (value: unknown) => elementOf(value) !== null;
+  knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value), (value) => value === page);
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */

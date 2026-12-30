@@ -12,6 +12,7 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   ["fetch === window.fetch && typeof window.requestIdleCallback.bind(window) === 'function'", true],
   // Nothing in this list is one of those.
   ["[[], {}, null, () => {}].some((value) => value instanceof NodeList || value instanceof Worker || value instanceof Event)", false],
+  ["[window, new AbortController().signal, document.createElement('div'), {}].map((value) => value instanceof EventTarget)", [true, true, true, false]],
   ["[typeof window.CSS, typeof window.localStorage]", ["object", "object"]],
   // The page is exactly as large as its window, and nothing in it is larger, as in a render. So it cannot be scrolled.
   // https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement, #dom-element-scrollheight and #dom-element-clientheight, for the root.

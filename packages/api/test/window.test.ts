@@ -31,6 +31,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   inherits: ["['addEventListener', 'removeEventListener'].map((name) => [name in window, Object.hasOwn(window, name)])", [[true, false], [true, false]]],
   noPaths: ["[document, {}, null, undefined, 'M0 0'].map((value) => { try { return typeof new Path2D().addPath(value); } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError", "TypeError"]],
   pathIsOne: ["[typeof new Path2D().addPath(new Path2D()), new Path2D() instanceof Path2D, document instanceof Path2D]", ["undefined", true, false]],
+  targets: ["[window instanceof EventTarget, new AbortController().signal instanceof EventTarget, {} instanceof EventTarget]", [true, true, false]],
   body: ["[!!document.body, document.body === document.documentElement]", [true, false]],
   scroll: ["[document.scrollingElement === document.documentElement, document.scrollingElement.scrollTop, document.scrollingElement.scrollLeft, scrollX, scrollY, window.pageXOffset, window.pageYOffset]", [true, 0, 0, 0, 0, 0, 0]],
   ...Object.fromEntries(ABORTING.map((one, at) => [`aborting${at}`, one])),
@@ -98,6 +99,7 @@ const script = await (async () => {
         inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
         /** An element knows that it is one, and not which tag's class it is of. */
         isDiv: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => { setAnswer(JSON.stringify([ref.current instanceof HTMLElement, ref.current instanceof NodeList, ref.current instanceof HTMLDivElement])); }, []); return h("div", { ref }, answer); },
+        isTarget: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => setAnswer(JSON.stringify([ref.current instanceof EventTarget, ref.current instanceof NodeList])), []); return h("div", { ref }, answer); },
         tells: () => { useEffect(() => reportError(new Error("mine")), []); return h("p", null, "x"); },
         /** The listener goes away with the signal, in frame 2. */
         stopsHearing: () => {
@@ -160,6 +162,7 @@ test("a listener that was added through a variable is called", () => inBoth(asyn
 test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 fetch()"])));
 
 test("whether an element is a <div> is an error and not false", () => inBoth(async (show) => assert.deepEqual((await show("isDiv")).said, ["BV3007 instanceof HTMLDivElement"])));
+test("an element is an EventTarget", () => inBoth(async (show) => assert.deepEqual(await show("isTarget"), { text: "[true,false]", said: [] })));
 test("reportError() is an error of the frame", () => inBoth(async (show) => assert.deepEqual((await show("tells")).said, ["BV3001 reportError()"])));
 
 test("a listener that was added with a signal goes away with it", () =>
