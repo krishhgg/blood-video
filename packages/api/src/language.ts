@@ -1,5 +1,5 @@
 // Functions that every browser has, but a plain JavaScript engine does not. They do the simple cases exactly, and refuse the others.
-import { exception } from "./exception.ts";
+import { copyOfException, exception } from "./exception.ts";
 import { refuse } from "./problem.ts";
 
 /**
@@ -68,6 +68,11 @@ export function copyOf(value: unknown, name: string): unknown {
       const made = Object(Reflect.apply(boxed, one, [])) as object;
       copies.set(one, made);
       return made;
+    }
+    const exceptional = copyOfException(one);
+    if (exceptional !== null) {
+      copies.set(one, exceptional);
+      return exceptional;
     }
     if (Object.prototype.toString.call(one) === "[object Error]" && !(Symbol.toStringTag in one)) {
       if (Object.hasOwn(one, "cause")) return refuseClone("an error with a cause");
