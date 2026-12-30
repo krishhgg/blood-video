@@ -19,8 +19,11 @@ struct Content {
     folder: str
     script: bvideo.js.CacheKey
     assets: Vec<bvideo.contract.Asset>
+    /// The pictures and the clips.
     images: Vec<bvideo.scene.ImageFacts>
     unreadable: Vec<Unreadable>
+    /// The files that are no clip for us.
+    not_clips: Vec<Unreadable>
 }
 
 /// A file that is no picture for us, and what to say if a frame shows it.
@@ -67,8 +70,19 @@ priv fn unreadable_picture(url: str, e: bvideo.picture.Error) -> Unreadable {
 
 priv fn as_problem(u: Unreadable) -> bvideo.contract.Diagnostic { problem("BV5012", feature_of(u.url), u.why, .Some(u.fix.clone())) }
 
+priv fn not_a_clip(url: str, e: bvideo.clip.Error) -> Unreadable {
+    let (why, fix) = match e {
+        .Unsupported { feature, fix } => ("not supported: $feature", fix.clone()),
+        .Damaged { what } => ("the file is damaged or cut off: $what", "Replace the file."),
+    }
+    Unreadable { url: url.clone(), why, fix }
+}
+
 /// How reports name an image.
 fn feature_of(url: str) -> str { "<img src=\"$url\">" }
+
+/// How reports name a clip, whatever component shows it. The layout does the same.
+fn clip_feature_of(url: str) -> str { "<video src=\"$url\">" }
 
 /// Layout knows only that a picture is missing. This says why, if its file is there.
 priv fn say_why(p: Content, d: bvideo.contract.Diagnostic) -> bvideo.contract.Diagnostic {
@@ -76,6 +90,9 @@ priv fn say_why(p: Content, d: bvideo.contract.Diagnostic) -> bvideo.contract.Di
         for u in p.unreadable {
             let better = as_problem(u)
             if better.feature == d.feature { return bvideo.contract.Diagnostic { source: d.source.clone(), ..better } }
+        }
+        for u in p.not_clips {
+            if clip_feature_of(u.url) == d.feature { return bvideo.contract.Diagnostic { feature: d.feature.clone(), source: d.source.clone(), ..as_problem(u) } }
         }
     }
     d.clone()
@@ -108,9 +125,9 @@ priv fn explain(e: bvideo.js.Error) -> Found {
 /// Every file that the bundle lists is checked here, so that nothing can be missing later.
 pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { Stopped } {
     let (script, assets) = read_bundle(folder)?
-    let (images, unreadable) = read_facts(folder, assets)?
+    let (images, unreadable, not_clips) = read_facts(folder, assets)?
     let compiled = compile(script) catch { e => fail Stopped { list: [explain(e)] } }
-    let content = Content { folder: folder.clone(), script: compiled.key(), assets, images, unreadable }
+    let content = Content { folder: folder.clone(), script: compiled.key(), assets, images, unreadable, not_clips }
     Project { compiled, content }
 }
 
@@ -166,19 +183,40 @@ priv fn refuse_sheets(folder: str, sheets: Vec<bvideo.contract.Stylesheet>) -> (
     if !list.is_empty() { fail Stopped { list: move list } }
 }
 
-/// What layout has to know about the pictures. Any file can be one, whatever its name. Files that are
+/// What layout has to know about the pictures and the clips. Any file can be one, whatever its name. Files that are
 /// none, such as fonts, matter only if a frame shows them.
-priv fn read_facts(folder: str, assets: Vec<bvideo.contract.Asset>) -> (Vec<bvideo.scene.ImageFacts>, Vec<Unreadable>) needs { std.sys.Fs } fails { Stopped } {
+priv fn read_facts(folder: str, assets: Vec<bvideo.contract.Asset>) -> (Vec<bvideo.scene.ImageFacts>, Vec<Unreadable>, Vec<Unreadable>) needs { std.sys.Fs } fails { Stopped } {
     let images: Vec<bvideo.scene.ImageFacts> = []
     let unreadable: Vec<Unreadable> = []
+    let not_clips: Vec<Unreadable> = []
     for a in assets {
         let bytes = read_listed(folder, a.file)?
         match try bvideo.picture.image_info(bytes) {
             .Ok(i) => images.push(bvideo.scene.ImageFacts { url: a.url.clone(), width: i.width, height: i.height, opaque: i.opaque, sha256: std.crypto.sha256(bytes) }),
             .Err(e) => unreadable.push(unreadable_picture(a.url, e)),
         }
+        match try read_clip(a.url, bytes) {
+            .Ok(info) => {
+                let is_turned = info.turn == .Right || info.turn == .Left
+                let (width, height) = if is_turned { (info.height, info.width) } else { (info.width, info.height) }
+                images.push(bvideo.scene.ImageFacts { url: a.url.clone(), width, height, sha256: std.crypto.sha256(bytes), clip: .Some(info) })
+            },
+            .Err(e) => not_clips.push(not_a_clip(a.url, e)),
+        }
     }
-    (images, unreadable)
+    (images, unreadable, not_clips)
+}
+
+priv fn read_clip(url: str, bytes: [u8]) -> bvideo.clip.Info fails { bvideo.clip.Error } {
+    // The content first: a WebM file gets the reason that fits it, and not one about its name.
+    let info = bvideo.clip.read_mp4(bytes)?
+    bvideo.clip.check_name(url[0..url.find("?") ?? url.len()])?
+    info
+}
+
+/// Whether the file is a clip that has no sound, so that nobody misses it.
+fn Content.is_silent(p: Content, url: str) -> bool {
+    p.images.any({ i => i.url == url && (if i.clip is .Some(info) { info.sound.is_none() } else { false }) })
 }
 
 /// The exact fraction for a rate. A rate with three or fewer digits after the point can stand for n * 1000 / 1001,

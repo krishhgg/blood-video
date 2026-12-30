@@ -231,8 +231,7 @@ test "elements, attributes and classes" {
     let video = bvideo.contract.VideoTime { time: 0.0, rule: .Offthread, looped: .None, round_from: 0.0, round_length: 0.0, fit: .Style, fps: 0.0 }
     for tag in ["img", "canvas", "video"] {
         let shown = Node { video: .Some(video), ..element(tag, [named("src", "a.mp4")], "") }
-        let refusals = element_refusals(shown)
-        assert refusals.len() == 1 && refusals[0].starts_with("a.tsx:4:5: error[BV3020]: <$tag> with a video: videos inside a video are not drawn yet")
+        assert element_refusals(shown) == []
     }
     assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": style sheets are not applied, so the class of this <div> has no effect")
     let fine: Vec<Named> = [named("id", "a"), named("data-x", "1"), named("aria-label", "b"), named("src", "a.png"), named("dir", "ltr"), named("lang", "ro")]

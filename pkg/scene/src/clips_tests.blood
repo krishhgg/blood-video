@@ -1,0 +1,359 @@
+namespace bvideo.scene
+
+/// A clip that only has times. Its last picture is as long as the one before.
+priv fn timed(starts: [i64], timescale: u32) -> bvideo.clip.Info {
+    let n = starts.len()
+    let last = if n > 1 { starts[n - 1] - starts[n - 2] } else { timescale.to_i64() }
+    bvideo.clip.Info {
+        width: 320, height: 180, pixel: (1, 1), turn: .None, timescale, colours: .Contradiction, samples: []
+        pictures: [bvideo.clip.Shown { start: starts[i], sample: i.to_u32() } for i in 0..n]
+        edit_end: .None
+        length: bvideo.clip.Length { ticks: (starts[n - 1] + last).to_u64(), timescale }
+        sound: .None, config: []
+    }
+}
+
+priv fn steady(count: u64, step: i64, timescale: u32) -> bvideo.clip.Info { timed([i.to_i64() * step for i in 0..count], timescale) }
+
+priv fn moment(rule: bvideo.contract.VideoRule, time: f64) -> bvideo.contract.VideoTime {
+    bvideo.contract.VideoTime { time, rule, looped: .None, round_from: 0.0, round_length: 0.0, fit: if rule == .Media { .Contain } else { .Style }, fps: if rule == .Html5 { 30.0 } else { 0.0 } }
+}
+
+/// The recorded frames that do not show what the rule says. Ties are a picture that starts exactly at the limit.
+/// Nobody can explain them, so each has its place here, and a changed rule cannot hide behind them.
+priv const HTML5_MISSES: [str; 18] = [
+    "n6 0: 0 for 1", "n6 12: 28 for 30", "n6 27: 64 for 66",
+    "n10 2: 2 for 3", "n10 12: 14 for 15", "n10 22: 26 for 27", "n10 28: 32 for 34", "n10 29: 34 for 35", "n10 30: 35 for 36", "n10 31: 36 for 37",
+    "n10 32: 38 for 39", "n10 37: 44 for 45", "n10 42: 50 for 51", "n10 47: 56 for 57", "n10 52: 62 for 63", "n10 57: 68 for 69",
+    "n12 54: 60 for 61", "n14 0: 0 for 1",
+]
+
+test "Html5Video shows the recorded pictures, apart from 18 of 900" {
+    provide { std.sys.Host } {
+        let misses: Vec<str> = []
+        let frames = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/clips/html5.tsv")?.lines() {
+            let p = line.split("\t")
+            let n = [std.num.parse_f64(p[i])? for i in 1..6]
+            let info = steady(90, n[1].to_i64(), n[0].to_u32())
+            let seen = [std.num.parse_f64(v)?.to_u64() for v in p[6].split(" ")]
+            for f in 0..seen.len() {
+                let time = (n[3] + f.to_f64() * n[4]) / n[2]
+                let ours = picture_at(info, bvideo.contract.VideoTime { fps: n[2], ..moment(.Html5, time) })?
+                if ours != seen[f] { misses.push("${p[0]} $f: ${seen[f]} for $ours") }
+                frames += 1
+            }
+        }
+        assert frames == 900
+        assert misses.len() == HTML5_MISSES.len()
+        for i in 0..misses.len() { assert misses[i] == HTML5_MISSES[i] }
+    }
+}
+
+test "Video of @remotion/media looks 1 ms ahead" {
+    let info = timed([0, 1000, 2000], 10000)
+    let cases: Vec<(f64, u64)> = [(0.0, 0), (0.0989, 0), (0.099, 1), (0.0989999995, 1), (0.098999998, 0), (0.1, 1), (0.199, 2), (99.0, 2)]
+    for (time, picture) in cases { assert picture_at(info, moment(.Media, time))? == picture }
+}
+
+test "OffthreadVideo takes the nearest tick" {
+    // Recorded with ticks of 1 ms: the limit is at half a tick, and exactly there it goes up.
+    let info = timed([0, 63, 188, 313], 1000)
+    let cases: Vec<(f64, u64)> = [(0.0624, 0), (0.0625, 1), (0.0624999995, 1), (0.1875, 2), (0.3125, 3), (0.3124, 2), (5.0, 3)]
+    for (time, picture) in cases { assert picture_at(info, moment(.Offthread, time))? == picture }
+    // The example of the contract: tick 3000.499955 of 90 kHz is 3001 only because 1 ns below the middle goes up.
+    let near = 1.0001666516666667 / 30.0
+    assert picture_at(timed([0, 3001], 90000), moment(.Offthread, near))? == 1
+    assert picture_at(timed([0, 3002], 90000), moment(.Offthread, near))? == 0
+}
+
+test "the two differ for a clip of 29.97 in a film of 30" {
+    // Recorded for all 1,011 frames.
+    let info = steady(1020, 1001, 30000)
+    for n in 0u64..1011 {
+        let time = n.to_f64() / 30.0
+        assert picture_at(info, moment(.Media, time))? == (if n <= 30 { n } else { n - 1 })
+        assert picture_at(info, moment(.Offthread, time))? == (if n == 0 { 0 } else if n <= 1001 { n - 1 } else { n - 2 })
+    }
+}
+
+test "before its first picture a clip shows the first, and after its end the last" {
+    let info = timed([500, 600, 700], 1000)
+    for rule in [bvideo.contract.VideoRule.Media, bvideo.contract.VideoRule.Offthread, bvideo.contract.VideoRule.Html5] {
+        assert picture_at(info, moment(rule, 0.0))? == 0
+        assert picture_at(info, moment(rule, 0.4))? == 0
+        assert picture_at(info, moment(rule, 400000.0))? == 2
+    }
+}
+
+test "a picture behind the end of a round of whole frames" {
+    // The example of the contract: 30 fps, trimBefore 3, durationInFrames 6, speed 5.99, frame 1.
+    let round = bvideo.contract.VideoTime { looped: .Frames, round_from: 0.1, round_length: 0.2, ..moment(.Media, 8.99 / 30.0) }
+    assert picture_at(timed([0, 26999], 90000), round)? == 1
+    assert (try picture_at(timed([0, 27000], 90000), round)).is_err()
+    assert picture_at(timed([0, 27090], 90000), round)? == 0
+    // Html5Video never reaches over the end.
+    assert picture_at(timed([0, 26999], 90000), bvideo.contract.VideoTime { rule: .Html5, fit: .Style, fps: 30.0, ..round })? == 1
+    assert picture_at(timed([0, 27000], 90000), bvideo.contract.VideoTime { rule: .Html5, fit: .Style, fps: 30.0, ..round })? == 0
+}
+
+/// The picture in frame `frame` of a film of 30 fps, for a clip that repeats its whole file after `trim` frames.
+priv fn in_rounds(info: bvideo.clip.Info, trim: f64, frame: u64) -> u64 fails { NoPicture } {
+    picture_at(info, bvideo.contract.VideoTime { looped: .File, round_from: trim / 30.0, ..moment(.Media, (trim + frame.to_f64()) / 30.0) })?
+}
+
+test "a clip that starts again after its whole length" {
+    // Recorded in a film of 30 fps. The clip has 30 pictures a second, and a round is not a whole number of frames.
+    let thirty = steady(32, 100, 3000)
+    let info = bvideo.clip.Info { length: bvideo.clip.Length { ticks: 3125, timescale: 3000 }, ..thirty.clone() }
+    assert [in_rounds(info, 0.0, n)? for n in [31u64, 32, 62, 63]] == [31, 0, 30, 0]
+    // With trimBefore={5}, picture 5 again after 26.25 frames, and again after 52.5.
+    assert [in_rounds(info, 5.0, n)? for n in [0u64, 26, 27, 52, 53]] == [5, 31, 5, 30, 5]
+    // The sound is longer: the last picture stays until it is over.
+    let heard = bvideo.clip.Info { sound: .Some(bvideo.clip.Length { ticks: 72000, timescale: 48000 }), ..info.clone() }
+    assert [in_rounds(heard, 0.0, n)? for n in [31u64, 44, 45]] == [31, 31, 0]
+    // The end of a round is its start, also if rounding puts the time just before it.
+    let exact = steady(3, 100, 3000)
+    for n in 0u64..3000 { assert in_rounds(exact, 0.0, n)? == n % 3 }
+    // Recorded with rounds of 1.0002 to 1.0015 s: the 1 ms does not reach into the next round.
+    for ticks in [10002u64, 10005, 10009, 10015] {
+        let long = bvideo.clip.Info { length: bvideo.clip.Length { ticks, timescale: 10000 }, ..steady(30, 333, 10000) }
+        assert in_rounds(long, 0.0, 30)? == 29
+    }
+    // Nothing left to repeat.
+    assert (try in_rounds(exact, 3.0, 0)).is_err() && (try in_rounds(exact, 4.0, 0)).is_err()
+}
+
+test "Html5Video starts again after the longer of picture and sound" {
+    // Recorded on arm64 in a film of 30 fps with 200 frames: 60 pictures at 30 a second, with a sound of 1.5 s and of 2.5 s.
+    for (samples, frames) in [(72000u64, 60u64), (120000, 75)] {
+        let info = bvideo.clip.Info { sound: .Some(bvideo.clip.Length { ticks: samples, timescale: 48000 }), ..steady(60, 512, 15360) }
+        for n in 0u64..200 {
+            let place = n % frames
+            assert picture_at(info, bvideo.contract.VideoTime { looped: .File, ..moment(.Html5, n.to_f64() / 30.0) })? == (if place < 60 { place } else { 59 })
+        }
+    }
+}
+
+test "all rounds together are limited, in whole numbers" {
+    // Seven rounds of 500,000 ticks at 7 Hz are exactly 500,000 s.
+    let info = timed([0, 499999], 7)
+    let length = bvideo.clip.Length { ticks: 500000, timescale: 7 }
+    let whole = bvideo.clip.Info { length, ..info.clone() }
+    for (time, picture) in [(499999.9f64, 1u64), (500000.0, 0)] { assert picture_at(whole, bvideo.contract.VideoTime { looped: .File, ..moment(.Media, time) })? == picture }
+    // A trim makes the rounds shorter, but each still counts as the whole file.
+    let trimmed = bvideo.contract.VideoTime { looped: .File, round_from: 40000.0, ..moment(.Media, 450000.0) }
+    assert (try picture_at(whole, trimmed)).is_err()
+}
+
+test "clips that no frame can show" {
+    let why: fn(bvideo.clip.Info, bvideo.contract.VideoRule) -> bool = { info, rule => (try check_clip(info, rule)).is_err() }
+    let fine = steady(5, 512, 15360)
+    let changing = timed([0, 512, 1024, 2048], 15360)
+    for rule in [bvideo.contract.VideoRule.Media, bvideo.contract.VideoRule.Offthread, bvideo.contract.VideoRule.Html5] {
+        assert !why(fine, rule)
+        assert !why(bvideo.clip.Info { edit_end: .Some(2560), ..fine.clone() }, rule)
+        assert !why(bvideo.clip.Info { edit_end: .Some(2049), ..fine.clone() }, rule)
+        assert why(bvideo.clip.Info { edit_end: .Some(2048), ..fine.clone() }, rule)
+        assert why(timed([-1, 511, 1023], 15360), rule)
+        assert why(bvideo.clip.Info { pixel: (4, 3), ..fine.clone() }, rule)
+        assert !why(timed([700, 1212, 1724], 15360), rule)
+        let is_html5 = rule == .Html5
+        assert why(changing, rule) == is_html5
+        assert why(timed([0], 15360), rule) == is_html5
+    }
+}
+
+/// The boxes in which `Html5Video` has its right or lower edge one pixel further out than our rule. All of them start
+/// between whole pixels.
+priv const EDGE_MISSES: [str; 15] = ["b1", "b10", "b12", "b16", "b22", "b35", "b36", "b38", "b43", "b45", "b56", "b57", "b62", "b67", "b71"]
+
+priv fn edges(area: Extent, fit: bvideo.contract.VideoFit, kind: bvideo.contract.ResourceKind) -> str {
+    let .Some((_, to)) = picture_place(area, 320, 180, ClipPicture { kind, number: 0, fit }) else { return "nothing" }
+    "${to.x.to_i64()} ${to.y.to_i64()} ${(to.x + to.width).to_i64()} ${(to.y + to.height).to_i64()}"
+}
+
+test "the picture has the recorded edges in 80 boxes, apart from 15 of Html5Video" {
+    provide { std.sys.Host } {
+        let misses: Vec<str> = []
+        let boxes = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/clips/edges.tsv")?.lines() {
+            let p = line.split("\t")
+            let n = [std.num.parse_f64(p[i])? for i in 1..5]
+            let area = Extent { left: n[0], top: n[1], right: n[0] + n[2], bottom: n[1] + n[3] }
+            let fit = fit_named(p[5]) ?? bvideo.contract.VideoFit.Style
+            // Both were the same in every box.
+            assert edges(area, fit, .MediaPicture) == p[6]
+            assert edges(area, fit, .OffthreadPicture) == p[6]
+            if edges(area, fit, .Html5Picture) != p[7] {
+                misses.push(p[0].clone())
+                assert n[0] != n[0].floor() || n[1] != n[1].floor()
+            }
+            boxes += 1
+        }
+        assert boxes == 80
+        assert misses == EDGE_MISSES.to_vec()
+    }
+}
+
+test "the visible part of a picture" {
+    let part: fn(f64, f64, bvideo.contract.VideoFit) -> Option<[f32; 8]> = { w, h, fit =>
+        let area = Extent { left: 10.0, top: 20.0, right: 10.0 + w, bottom: 20.0 + h }
+        let .Some((a, b)) = picture_place(area, 320, 180, ClipPicture { kind: .OffthreadPicture, number: 0, fit }) else { return .None }
+        .Some([a.x, a.y, a.width, a.height, b.x, b.y, b.width, b.height])
+    }
+    // The table of the contract, in a box of 150 x 150.
+    assert part(150.0, 150.0, .Contain) == .Some([0.0, 0.0, 320.0, 180.0, 10.0, 53.0, 150.0, 84.0])
+    assert part(150.0, 150.0, .Style) == part(150.0, 150.0, .Contain)
+    assert part(150.0, 150.0, .ScaleDown) == part(150.0, 150.0, .Contain)
+    assert part(150.0, 150.0, .Cover) == .Some([70.0, 0.0, 180.0, 180.0, 10.0, 20.0, 150.0, 150.0])
+    assert part(150.0, 150.0, .Fill) == .Some([0.0, 0.0, 320.0, 180.0, 10.0, 20.0, 150.0, 150.0])
+    assert part(150.0, 150.0, .None) == .Some([85.0, 15.0, 150.0, 150.0, 10.0, 20.0, 150.0, 150.0])
+    assert part(500.0, 200.0, .ScaleDown) == .Some([0.0, 0.0, 320.0, 180.0, 100.0, 30.0, 320.0, 180.0])
+    // A box that has the shape of the picture shows all of it, whatever the division rounds to.
+    for w in 1u64..2000 {
+        let .Some(p) = part(w.to_f64(), w.to_f64() * 9.0 / 16.0, .Cover) else { continue }
+        assert p[0] == 0.0 && p[1] == 0.0 && p[2] == 320.0 && p[3] == 180.0
+    }
+    assert part(0.4, 90.0, .Fill) == .None
+}
+
+/// A clip that the layout can show, with 30 pictures a second.
+priv fn shown_clip() -> bvideo.clip.Info {
+    let said = bvideo.clip.Colours { primaries: .Some(1), transfer: .Some(1), matrix: .Some(1), full_range: .Some(false) }
+    bvideo.clip.Info { colours: .Says(said), ..steady(90, 512, 15360) }
+}
+
+priv const CLIP_AT: bvideo.contract.SourcePos = bvideo.contract.SourcePos { file: "a.tsx", line: 1, column: 2 }
+
+/// A page of 640 x 360 with one clip in a flex column, painted.
+priv fn page_with(info: bvideo.clip.Info, video: bvideo.contract.VideoTime, style: [(str, str)], src: str) -> Painted fails { BadScene } {
+    let tag = match video.rule { .Media => "canvas", .Offthread => "img", .Html5 => "video" }
+    let ops: Vec<bvideo.contract.Op> = [.Create { id: 1, tag, source: .Some(CLIP_AT) }, .SetAttribute { id: 1, name: "src", value: src.clone() }, .SetVideo { id: 1, video }, .Insert { parent: 0, id: 1, before: 0 }]
+    for (name, value) in style { ops.push(.SetStyle { id: 1, name: name.clone(), value: value.clone() }) }
+    let t = Tree.new()
+    t.apply(ops)?
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.mp4", width: 320, height: 180, sha256: [7; 32], clip: .Some(info.clone()) }, ImageFacts { url: "a.png", width: 5, height: 5 }]
+    paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+}
+
+test "an element with a clip becomes one picture in the display list" {
+    let absolute: [(str, str); 5] = [("position", "absolute"), ("left", "10px"), ("top", "20px"), ("width", "150px"), ("height", "150px")]
+    for (rule, kind) in [(bvideo.contract.VideoRule.Media, bvideo.contract.ResourceKind.MediaPicture), (bvideo.contract.VideoRule.Offthread, bvideo.contract.ResourceKind.OffthreadPicture), (bvideo.contract.VideoRule.Html5, bvideo.contract.ResourceKind.Html5Picture)] {
+        let p = page_with(shown_clip(), moment(rule, 0.5), absolute, "a.mp4")?
+        assert p.list.resources == [bvideo.contract.Resource { kind, face: 15, sha256: [7; 32] }]
+        assert p.list.commands == [.DrawImage { image: 0, from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 320.0, height: 180.0 }, to: bvideo.contract.Rect { x: 10.0, y: 53.0, width: 150.0, height: 84.0 } }]
+        assert p.shown.len() == 1
+        // Only Html5Video has the warning.
+        assert [d.code.clone() for d in p.found.list] == (if rule == .Html5 { ["BV5013"].to_vec() } else { [] })
+        assert (try p.list.encode()).is_ok()
+        // The property of CSS counts for two of them.
+        let covered = absolute.to_vec()
+        covered.push(("object-fit", "cover"))
+        let .DrawImage { from, .. } = page_with(shown_clip(), moment(rule, 0.5), covered, "a.mp4")?.list.commands[0] else { assert false; return }
+        assert from.width == (if rule == .Media { 320.0 } else { 180.0 })
+    }
+}
+
+priv fn place_with(style: [(str, str)]) -> str fails { BadScene } {
+    let .DrawImage { to, .. } = page_with(shown_clip(), moment(.Offthread, 0.0), style, "a.mp4")?.list.commands[0] else { return "nothing" }
+    "${to.x} ${to.y} ${to.width} ${to.height}"
+}
+
+test "a clip has the box of an image of its size" {
+    // The table of the contract: without a style in the column around a composition, and with one side.
+    assert place_with([])? == "0.0 0.0 640.0 360.0"
+    assert place_with([("align-self", "flex-start")])? == "0.0 0.0 320.0 180.0"
+    assert place_with([("align-self", "flex-start"), ("width", "160px")])? == "0.0 0.0 160.0 90.0"
+}
+
+/// The only report about a page with this clip.
+priv fn said_first(info: bvideo.clip.Info, video: bvideo.contract.VideoTime, style: [(str, str)], src: str) -> str fails { BadScene } {
+    let found = page_with(info, video, style, src)?.found
+    assert found.list.len() == 1
+    found.list[0].to_text().clone()
+}
+
+test "what a clip cannot show is an error with its place" {
+    let now = moment(.Offthread, 0.0)
+    assert said_first(shown_clip(), now, [], "b.mp4")?.starts_with("a.tsx:1:2: error[BV5003]: <video src=\"b.mp4\">: the video is not among the loaded files")
+    // An image is no clip.
+    assert said_first(shown_clip(), now, [], "a.png")?.starts_with("a.tsx:1:2: error[BV5003]: <video src=\"a.png\">: ")
+    assert said_first(bvideo.clip.Info { pixel: (4, 3), ..shown_clip() }, now, [], "a.mp4")?.starts_with("a.tsx:1:2: error[BV3004]: <video src=\"a.mp4\">: its pixels are not square")
+    assert said_first(steady(90, 512, 15360), now, [], "a.mp4")?.starts_with("a.tsx:1:2: error[BV3004]: <video src=\"a.mp4\">: the colours of this clip")
+    assert said_first(shown_clip(), now, [("object-position", "0 0")], "a.mp4")?.starts_with("a.tsx:1:2: error[BV2001]: object-position: 0 0")
+    assert said_first(shown_clip(), now, [("object-fit", "initial")], "a.mp4")?.starts_with("a.tsx:1:2: error[BV2002]: object-fit: initial")
+}
+
+/// The errors about a clip of 160 x 90 in a box of that size. The styles are written as in CSS.
+priv fn said_behind(box: str, clip: str, rule: bvideo.contract.VideoRule) -> str fails { BadScene } {
+    let tag = match rule { .Media => "canvas", .Offthread => "img", .Html5 => "video" }
+    let ops: Vec<bvideo.contract.Op> = [
+        .Create { id: 1, tag: "div", source: .None }, .Create { id: 2, tag, source: .Some(CLIP_AT) }, .SetAttribute { id: 2, name: "src", value: "a.mp4" }, .SetVideo { id: 2, video: moment(rule, 0.0) },
+        .Insert { parent: 0, id: 1, before: 0 }, .Insert { parent: 1, id: 2, before: 0 },
+    ]
+    style_all(1, "position: absolute; left: 20px; top: 20px; width: 160px; height: 90px; $box", mut ops)
+    style_all(2, "position: absolute; left: 0; top: 0; width: 160px; height: 90px; $clip", mut ops)
+    let t = Tree.new()
+    t.apply(ops)?
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.mp4", width: 320, height: 180, sha256: [7; 32], clip: .Some(shown_clip()) }]
+    std.text.join(["${d.code} ${d.feature}" for d in paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list if d.severity == .Error], ", ")
+}
+
+priv fn style_all(id: u32, css: str, mut ops: Vec<bvideo.contract.Op>) {
+    for one in css.split("; ") {
+        let part = one.split(": ")
+        if part.len() == 2 { ops.push(.SetStyle { id, name: part[0].clone(), value: part[1].clone() }) }
+    }
+}
+
+test "a background at a soft edge of a clip is refused where it is not settled" {
+    // 0: nothing is reported, 1: the background on the clip, 2: the one behind it.
+    let said = ["", "BV5010 a background on a video", "BV5010 a background behind a video"]
+    let cases: Vec<(str, str, u64)> = [
+        // On the clip itself.
+        ("", "background-color: red", 0),
+        ("", "background-color: red; border-radius: 9px", 1), ("", "border-radius: 9px", 0),
+        ("", "background-color: red; transform: rotate(10deg)", 1), ("", "transform: rotate(10deg)", 0),
+        ("", "background-color: red; transform: scale(0.7)", 1), ("", "transform: scale(0.7)", 0),
+        ("", "background-color: red; transform: translate(3px, 4px)", 0),
+        // On a box that cuts it off.
+        ("background-color: red; overflow: hidden", "", 0),
+        ("background-color: red; overflow: hidden; transform: rotate(10deg)", "", 2),
+        ("background-color: red; overflow: hidden", "transform: rotate(10deg)", 0),
+        ("overflow: hidden; transform: rotate(10deg)", "", 0),
+        ("background-color: red; overflow: hidden; border-radius: 14px", "", 2),
+        ("background-image: linear-gradient(red, blue); overflow: hidden; border-radius: 14px", "", 2),
+        ("background-color: red; border-radius: 14px", "", 0),
+        ("overflow: hidden; border-radius: 14px", "", 0),
+        // A clip that stays away from the corners.
+        ("background-color: red; overflow: hidden; border-radius: 14px; height: 140px", "top: 20px", 0),
+        ("background-color: red; overflow: hidden; border-radius: 14px 0 0 0", "left: 15px", 0),
+        ("background-color: red; overflow: hidden; border-radius: 14px 0 0 0", "left: 14px", 2),
+        // Outside of the frame it does not matter.
+        ("background-color: red; overflow: hidden; transform: rotate(10deg); left: 2000px", "", 0),
+    ]
+    for rule in [bvideo.contract.VideoRule.Media, bvideo.contract.VideoRule.Offthread, bvideo.contract.VideoRule.Html5] {
+        for (box, clip, want) in cases { assert "$box | $clip | ${said_behind(box, clip, rule)?}" == "$box | $clip | ${said[want]}" }
+    }
+}
+
+test "nothing is painted in the box of a missing file" {
+    let sized: [(str, str); 4] = [("position", "absolute"), ("width", "16px"), ("height", "9px"), ("background-color", "red")]
+    // A clip that is not there, an image in its place, and a clip that is refused.
+    for (src, info) in [("b.mp4", shown_clip()), ("a.png", shown_clip()), ("a.mp4", bvideo.clip.Info { pixel: (4, 3), ..shown_clip() })] {
+        let p = page_with(info, moment(.Offthread, 0.0), sized, src)?
+        assert p.shown.is_empty() && p.list.resources.is_empty() && p.found.list.len() == 1
+        assert !p.list.commands.any({ c => c is .DrawImage { .. } })
+    }
+    // An image, with other files and without any.
+    let ops: Vec<bvideo.contract.Op> = [.Create { id: 1, tag: "img", source: .Some(CLIP_AT) }, .SetAttribute { id: 1, name: "src", value: "none.png" }, .Insert { parent: 0, id: 1, before: 0 }]
+    for (name, value) in sized { ops.push(.SetStyle { id: 1, name: name.clone(), value: value.clone() }) }
+    let t = Tree.new()
+    t.apply(ops)?
+    for images in [Vec.new<ImageFacts>(), [ImageFacts { url: "a.png", width: 5, height: 5, opaque: true }].to_vec()] {
+        let p = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+        assert p.shown.is_empty() && p.list.resources.is_empty()
+        assert [d.code.clone() for d in p.found.list] == ["BV5003"]
+    }
+}

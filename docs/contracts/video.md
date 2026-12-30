@@ -152,7 +152,7 @@ time in the file = round_from + (time - round_from) modulo (length - round_from)
 
 **The limit** is for all rounds before this one, each as long as the whole file: `rounds * ticks <= 500000 * timescale`. It is compared in whole numbers, and after step 6. In `f64` seconds two readers could disagree: seven rounds of a file of 500,000 ticks at 7 Hz are exactly 500,000 s, but `7 * (500000 / 7)` is 500000.00000000006. More is an error.
 
-**`Html5Video`** was recorded on arm64 with two clips of 60 pictures without sound, at 25 and 30 pictures a second, once with `trimBefore={25}` and once without, in films of 140 frames each. 538 of the 560 frames showed the picture of these steps. 21 showed an older one, and one a newer, from the end of the round before, which is late too. **With a sound of another length nothing was recorded,** so such a clip with this `loop` is an error (BV3004).
+**`Html5Video`** was recorded on arm64 with two clips of 60 pictures without sound, at 25 and 30 pictures a second, once with `trimBefore={25}` and once without, in films of 140 frames each. 538 of the 560 frames showed the picture of these steps. 21 showed an older one, and one a newer, from the end of the round before, which is late too. Later, also on Linux arm64 only, two files with 60 pictures at 30 a second and a sound of 1.5 s and of 2.5 s, in films of 200 frames, muted and not: every frame showed the picture of these steps. With the longer sound the last picture stays until the sound is over. The warning about [the rule of `Html5Video`](#html5video-the-rule-is-not-confirmed) counts here too.
 
 ## Size and place
 
@@ -250,11 +250,12 @@ The element is a `video` for [`Html5Video`](https://www.remotion.dev/docs/html5-
 | The scene tree | SetVideo for an id that does not exist, for a text node, for an element that is not an `img` with rule 2, a `canvas` with rule 1 or a `video` with rule 3, or for a node that had the other rule before | An error, as for the other operations |
 | The layout | No `src` after the message, or a file that is not among the loaded ones | BV5003, as for images |
 | The layout | With `loop` 1: a frame for which a picture behind the end of the round would be chosen, [as said above](#sceneops) | BV3004 |
-| The layout | With `loop` 2: no round, or more than 500,000 s of rounds, or rule 3 and a sound of another length than the picture, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
+| The layout | With `loop` 2: no round, or more than 500,000 s of rounds, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
 | The layout | Anything about the colours that is not in [the table](#colours) or that is an error below it, and a file for which `info` answers ["not known" or "stream and container say different things"](#what-info-says-about-the-colours) | BV3004 |
 | The layout | With rule 3: a clip with an uneven rate, or one whose file cannot tell, [as said above](#html5video-the-rule-is-not-confirmed) | BV3004 |
 | The layout | With rule 3: every other clip | BV5013, a warning, [always with the same text](#html5video-the-rule-is-not-confirmed) |
 | The layout | [Edits that are an error](#edits-rotation-and-the-shape-of-a-pixel), and pixels that are not square | BV3004 |
+| The layout | [A background that may show at the soft edge of a clip](#open) | BV5010 |
 
 **How long it holds.** A node that has had a SetVideo shows a video until it is removed. There is no operation that turns it back into an image, so the writing API makes a new node for that. If only `src` changes, the last SetVideo holds for the new file.
 
@@ -317,10 +318,10 @@ These must be recorded before code depends on them:
 
 - **The length of a round** if the header of the file gives another length than its tracks. In one MKV file the sound looped by the 1.042 s of the header and not by its own 1.041667 s. Until then a loop over the whole of such a file is an error.
 - **A picture behind the end of a round of whole frames** that rule 1 would choose with its 1 ms, [as said above](#sceneops). In a loop over the whole file it is not chosen. Until it is recorded, such a frame is an error, and only such a frame: that the 1 ms goes over the end is no error by itself.
+- **A background behind the soft edge of a clip**: on the clip itself if it has round corners or is turned or scaled, and on an element with `overflow: hidden` around it that is turned, scaled, or round where the clip reaches a corner. On Linux arm64 the three components did not agree. `OffthreadVideo` with `cover` hid the background of a round box in 15 of 15 cases, as an opaque `<img>` does, and with `contain` it did not. `Video` and `Html5Video` never hid that one, and up to 8 % of the pixels at the edge had another colour than the simple rule gives. Turned, `Video` hid its own background and `Html5Video` did not. Until there is a rule, these cases are an error.
 - **`object-position`.** Until it is recorded, it is an error.
 - **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip without a matrix differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. Part of that can be [the matrix](#colours). How much is left was not measured. Until it is, a `canvas` needs rules of its own. Later, on arm64, a clip was drawn at 0.6 and 1.5 of its size and compared with its own picture at the natural size, scaled by the rules for images. So the matrix plays no part there. Equal values: `OffthreadVideo` 99.8 % and 100 %, `Video` 95.0 % and 100 %. `Html5Video` does not round its weights as those rules do. With exact weights 100 % and 97.8 % were equal.
-- **`Html5Video` that loops over a whole file** whose sound has another length than its picture.
-- **The sound of a clip that loops over its whole length.** Its round is that of the clip, so the longer of the two tracks. The record of a sound says only that it loops and has no end. A mixer that takes the end of the sound track would drift away from the picture if the sound is shorter. This has to be settled before clips have sound.
+- **The sound of a clip that loops over its whole length.** Its round is that of the clip, so the longer of the two tracks. The record of a sound says only that it loops and has no end. A mixer that takes the end of the sound track would drift away from the picture if the sound is shorter. Until the record carries the length of the round, the sound of such a clip is an error (BV3004) if its two tracks differ in length. This has to be settled before clips have sound.
 - **A file on the network that forbids reading (CORS).** The original documents that `Video` then becomes an `OffthreadVideo`, and so rule 2 would hold. It matters only once such files are loaded.
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Pixels that are not square:** the size is recorded, the scaling is not compared.

@@ -249,6 +249,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             },
             .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
             .DrawImage { image, from, to } => {
+                if list.resources[image.to_u64()].kind != .Image { fail Error.Unsupported { command: i, why: "pictures of videos are not drawn yet" } }
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
                 let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
