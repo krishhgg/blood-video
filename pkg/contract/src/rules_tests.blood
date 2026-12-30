@@ -567,6 +567,19 @@ test "gradients have ordered stops" {
     assert list_verdict([], [gradient(square, [stop(0.5), stop(0.4)])])? == "gradient stops are out of order"
 }
 
+test "filters have functions with amounts in range" {
+    assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }] }, .PopFilter])? == "ok"
+    assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
+    let bad = [Filter.Brightness { amount: -0.1 }, .Saturate { amount: -0.1 }, .Grayscale { amount: -0.1 }, .Grayscale { amount: 1.1 }]
+    for f in bad { assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 1.0 }, f] }, .PopFilter])? == "the amount of a filter is out of range" }
+    let grey = Command.PushFilter { functions: [.Grayscale { amount: 1.0 }] }
+    assert list_verdict([], [grey.clone(), .PopLayer])? == "pop does not match the last push"
+    // Command 128 at 32, the count of functions at 34, and the kind of the first at 38.
+    let bytes = finish_message(raw_display([], [grey, .PopFilter])?)?
+    assert display_error(bytes) == .None && bytes[32..43] == [128, 0, 1, 0, 0, 0, 2, 0, 0, 128, 63]
+    assert reason(display_error(patched(bytes, 38, 4))) == "unknown filter function"
+}
+
 test "opacity and colours are in range everywhere" {
     let why = "colour is not premultiplied, or is outside 0 to 1"
     assert list_verdict([], [.PushLayer { opacity: 0.0 }, .PopLayer])? == "ok"

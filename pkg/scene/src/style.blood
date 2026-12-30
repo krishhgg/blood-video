@@ -150,6 +150,8 @@ pub struct Style {
     pub shadows: Vec<Shadow> = []
     pub opacity: f64 = 1.0
     /// Empty for `none`.
+    pub filters: Vec<bvideo.contract.Filter> = []
+    /// Empty for `none`.
     pub transform: Vec<Transform> = []
     pub origin_x: Length = HALF
     pub origin_y: Length = HALF

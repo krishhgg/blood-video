@@ -1863,6 +1863,44 @@ font-family	"revert-rule"	1
 font-family	"revert-rule" Foo	0	
 line-height	-1	0	
 box-shadow	0 0 -1px red	0	
+filter	saturate(2 87.5%)	0	
+filter	GrayScale()	1	
+filter	grayscale(+3)saturate()GrayScale(87.5%)	1	
+filter	grayscale(1.25 0) GrayScale(250 .5)	0	
+filter	saturate(-1) GrayScale(0.0, 2) saturate(0em)	0	
+filter	grayscale(100%)	1	
+filter	brightness()brightness()	1	
+filter	brightness()	1	
+filter	saturate(0, -0.75)GrayScale(100 -5%)saturate(100)	0	
+filter	grayscale(), saturate(0.0, 100)	0	
+filter	grayscale(7e1)GrayScale()GrayScale()	1	
+filter	grayscale(0.0)	1	
+filter	grayscale(2 2), brightness()	0	
+filter	saturate() brightness()	1	
+filter	GrayScale(-1 1.25)	0	
+filter	saturate(33.3% 7e1), grayscale(), saturate(250)	0	
+filter	GrayScale(-0.75) brightness(+3)	0	
+filter	saturate(7e1)	1	
+filter	saturate(.5), saturate(0.0), grayscale(33.3%, 0)	0	
+filter	grayscale(-1 1.25)	0	
+filter	saturate(), saturate(0deg, 1.25rem), grayscale(100)	0	
+filter	grayscale() GrayScale(-0.75)	0	
+filter	saturate(-0.75), grayscale(100px)	0	
+filter	saturate(auto), brightness(), brightness(7e1 1.25em)	0	
+filter	brightness(33.3% .5) brightness()	0	
+filter	GrayScale(-0.75)grayscale(1 +3)	0	
+filter	GrayScale(none, 87.5%)saturate()grayscale(-0.75)	0	
+filter	grayscale(33.3%), grayscale()	0	
+filter	saturate(100% 0) brightness(1.25em 100) brightness()	0	
+filter	brightness(none), grayscale()	0	
+filter	saturate(2)saturate(+3, +3)	0	
+filter	brightness(normal, .5rem)	0	
+filter	GrayScale(), brightness(250), grayscale()	0	
+filter	GrayScale(1.25 normal)	0	
+filter	GrayScale(-0.75)	0	
+filter	brightness(normal)	0	
+filter	grayscale(), grayscale()	0	
+filter	saturate(-5%, -1)	0	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)

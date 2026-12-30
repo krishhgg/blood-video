@@ -1,0 +1,50 @@
+namespace bvideo.draw
+
+// The colour functions of the CSS property `filter`. The formulas are those of Filter Effects 1. How they are rounded was found
+// with recordings of Chromium: docs/drawing.md, "Filters".
+
+/// Changes the colours of a row. Red, green and blue are divided by alpha, go through all functions without being rounded, and
+/// are multiplied by alpha again.
+priv fn change_colors(mut colors: Vec<u8>, functions: Vec<bvideo.contract.Filter>, span: Span) {
+    // Neighbours often have the same colour.
+    let (before, after): ([u8; 3], [u8; 3]) = ([0; 3], [0; 3])
+    let alpha = 0u8
+    for x in span.from..span.to {
+        let k = x * 4
+        let a = colors[k + 3]
+        // Clear pixels are black, and stay so.
+        if a == 0 { continue }
+        let own = [colors[k], colors[k + 1], colors[k + 2]]
+        if own != before || a != alpha {
+            before = own
+            alpha = a
+            let scale = a.to_f32()
+            let c = [own[0].to_f32() / scale, own[1].to_f32() / scale, own[2].to_f32() / scale]
+            for f in functions { c = changed(f, c) }
+            for i in 0..3u64 { after[i] = (c[i] * scale + 0.5).to_u8() }
+        }
+        for i in 0..3u64 { colors[k + i] = after[i] }
+    }
+}
+
+/// One function, with the numbers of the specification. The result lies in 0 to 1.
+priv fn changed(f: bvideo.contract.Filter, c: [f32; 3]) -> [f32; 3] {
+    let (r, g, b) = (c[0], c[1], c[2])
+    let v = match f {
+        .Brightness { amount } => [r * amount, g * amount, b * amount],
+        .Grayscale { amount } => {
+            let k = 1.0 - amount
+            [
+                (0.2126 + 0.7874 * k) * r + (0.7152 - 0.7152 * k) * g + (0.0722 - 0.0722 * k) * b
+                (0.2126 - 0.2126 * k) * r + (0.7152 + 0.2848 * k) * g + (0.0722 - 0.0722 * k) * b
+                (0.2126 - 0.2126 * k) * r + (0.7152 - 0.7152 * k) * g + (0.0722 + 0.9278 * k) * b
+            ]
+        },
+        .Saturate { amount: s } => [
+            (0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b
+            (0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b
+            (0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b
+        ],
+    }
+    [std.f32.clamp(v[0], 0.0, 1.0), std.f32.clamp(v[1], 0.0, 1.0), std.f32.clamp(v[2], 0.0, 1.0)]
+}

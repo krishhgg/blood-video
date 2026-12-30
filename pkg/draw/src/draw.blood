@@ -88,7 +88,7 @@ priv enum Step {
     PushClip { shape: Shape, outside: u64 },
     PopClip,
     /// The steps from here to `end` draw on a layer.
-    PushLayer { area: Area, weight: u32, plain: bool, end: u64 },
+    PushLayer { area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, end: u64 },
     PopLayer,
 }
 
@@ -153,7 +153,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 if groups.len() > 0 { groups[groups.len() - 1].real = true }
                 // Chromium puts everything in such an element together before it applies the clips around it.
                 outer.push((matrix, pure_scale))
-                if pure_scale { begin_group(mut groups, mut steps, 1.0, i, fences, w, h) }
+                if pure_scale { begin_group(mut groups, mut steps, 1.0, [], i, fences, w, h) }
                 let .Some(next) = combine(matrix, inner) else { fail Error.TooLarge { command: i } }
                 matrix = next
                 culls.push(cull)
@@ -203,12 +203,14 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .PushLayer { opacity } => {
                 counted.push(opacity < 1.0)
                 if opacity < 1.0 {
-                    begin_group(mut groups, mut steps, opacity, i, fences, w, h)
+                    begin_group(mut groups, mut steps, opacity, [], i, fences, w, h)
                 }
             },
             .PopLayer => {
                 if counted.pop() ?? false { end_group(mut groups, mut steps, list, matrix, fences)? }
             },
+            .PushFilter { functions } => begin_group(mut groups, mut steps, 1.0, functions, i, fences, w, h),
+            .PopFilter => end_group(mut groups, mut steps, list, matrix, fences)?,
             .BoxShadow { shape, offset, blur, spread, color, opaque_box } => {
                 // It would be under the box.
                 if blur == 0.0 && spread == 0.0 && offset.x == 0.0 && offset.y == 0.0 { continue }
@@ -266,11 +268,11 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
     Plan { steps, ink, shadows }
 }
 
-priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
+priv fn begin_group(mut groups: Vec<Group>, mut steps: Vec<Step>, opacity: f32, filters: Vec<bvideo.contract.Filter>, command: u64, fences: Vec<Fence>, width: u32, height: u32) {
     let faint = opacity < 0.0004 || (groups.len() > 0 && groups[groups.len() - 1].faint)
-    groups.push(Group { opacity, command, step: steps.len(), room: room_of(fences, fences.len(), width, height), fences: fences.len(), faint, area: NO_AREA, seen: 0, last: (0, 0), real: false, depth: 0 })
+    groups.push(Group { opacity, real: !filters.is_empty(), filters: filters.clone(), command, step: steps.len(), room: room_of(fences, fences.len(), width, height), fences: fences.len(), faint, area: NO_AREA, seen: 0, last: (0, 0), depth: 0 })
     // Does nothing until `close` fills it in.
-    steps.push(Step.PushLayer { area: NO_AREA, weight: 0, plain: true, end: steps.len() })
+    steps.push(Step.PushLayer { area: NO_AREA, weight: 0, plain: true, filters: [], end: steps.len() })
 }
 
 /// Ends the innermost group, and counts it for the one around it.
@@ -329,7 +331,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
         return 0
     }
     if g.real || g.seen > 1 {
-        steps[g.step] = Step.PushLayer { area: g.area, weight, plain: is_plain(around, g.area, list.height.to_u64(), false), end: steps.len() }
+        steps[g.step] = Step.PushLayer { area: g.area, weight, plain: is_plain(around, g.area, list.height.to_u64(), false), filters: g.filters.clone(), end: steps.len() }
         steps.push(Step.PopLayer)
         return g.depth + 1
     }
@@ -381,10 +383,10 @@ priv fn draw_band(plan: Plan, album: Album, shadows: Vec<Shadow>, width: u64, to
     let at = 0u64
     while at < plan.steps.len() {
         match plan.steps[at] {
-            .PushLayer { area, weight, plain, end } => {
+            .PushLayer { area, weight, plain, filters, end } => {
                 // Nothing of it is on these rows.
                 if area.bottom <= top || area.top >= top + count { at = end } else {
-                    layers.push(Open { bytes: Vec.filled<u8>(rows.len(), 0), area, weight, plain, clips: clips.len() })
+                    layers.push(Open { bytes: Vec.filled<u8>(rows.len(), 0), area, weight, plain, filters: filters.clone(), clips: clips.len() })
                 }
             },
             .PopLayer => if (try layers.pop()) is .Ok(layer) {
@@ -409,7 +411,12 @@ priv fn end_layer(mut rows: [u8], layer: Open, clips: Vec<Mask>, base: u64, widt
         let span = clipped(Span { from: a.left, to: a.right, full_from: a.left, full_to: a.right }, clips, base, y - top, width, mut s.coverage)
         let start = (y - top) * width * 4
         for k in span.from * 4..span.to * 4 { s.colors[k] = layer.bytes[start + k] }
-        blend_layer(mut rows, start, mut s.colors, layer.weight, s.coverage, span, layer.plain)
+        if layer.filters.is_empty() { blend_layer(mut rows, start, mut s.colors, layer.weight, s.coverage, span, layer.plain) } else {
+            change_colors(mut s.colors, layer.filters, span)
+            // What a filter made is drawn like a picture that is not upright.
+            fade(mut s.colors, layer.weight, span, false)
+            blend_picture(mut rows, start, s.colors, s.coverage, span, false)
+        }
     }
 }
 

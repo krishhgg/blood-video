@@ -183,6 +183,18 @@ test "shadows, transforms and origins" {
     assert origin("3px") == (.Px(3.0), HALF)
 }
 
+test "filters are read in their order" {
+    assert styled("filter: saturate(0.6) brightness(110%)").filters == [.Saturate { amount: 0.6 }, .Brightness { amount: 1.1 }]
+    // Without a number it is 1, and more than all of the grey is all of it.
+    assert styled("filter: grayscale() GRAYSCALE(250%) brightness( )").filters == [.Grayscale { amount: 1.0 }, .Grayscale { amount: 1.0 }, .Brightness { amount: 1.0 }]
+    assert styled("filter: grayscale(1); filter: none").filters.is_empty()
+    // Those that are not drawn yet or wrong are named, and nothing of the others is taken.
+    for value in ["blur(4px)", "grayscale(1) blur(4px)", "drop-shadow(0 1px #000)", "contrast(2)", "url(#a)", "brightness(-1)", "brightness(1px)", "brightness(1, 2)", "brightness 1", "none none", ""] {
+        let named = refusals("filter: $value")
+        assert named == ["BV2002"] && styled("filter: $value").filters.is_empty()
+    }
+}
+
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
@@ -197,7 +209,7 @@ test "elements start as in the page of a Remotion project" {
 }
 
 test "what is not supported is reported" {
-    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
+    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2002"]
     assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without var().

@@ -1,0 +1,28 @@
+/// The CSS property `filter`, by Filter Effects 1, chapter 6.1.
+namespace bvideo.scene
+
+/// Colour functions, or `none`. Each one stays, also if it changes nothing, because it still makes a group.
+priv fn read_filters(mut v: Values) -> Vec<bvideo.contract.Filter> fails { BadValue } {
+    let out: Vec<bvideo.contract.Filter> = []
+    if v.take_word("none") { return out }
+    while out.is_empty() || !v.is_empty() {
+        let .Open(name) = v.next()? else { fail BadValue {} }
+        out.push(match name {
+            "brightness" => bvideo.contract.Filter.Brightness { amount: read_amount(mut v)? },
+            // More than all of it is all of it.
+            "grayscale" => .Grayscale { amount: std.f32.min(read_amount(mut v)?, 1.0) },
+            "saturate" => .Saturate { amount: read_amount(mut v)? },
+            _ => fail BadValue {},
+        })
+    }
+    out
+}
+
+/// A number or a percentage that is not negative, and the end of the function. Without one it is 1.
+priv fn read_amount(mut v: Values) -> f32 fails { BadValue } {
+    if v.take(.Close) { return 1.0 }
+    let amount = read_scale(mut v)?
+    if amount < 0.0 { fail BadValue {} }
+    v.expect(.Close)?
+    f(amount)
+}

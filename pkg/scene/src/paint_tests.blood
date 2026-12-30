@@ -267,7 +267,8 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PushTransform { .. } => "move",
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
-            .PopLayer => "end",
+            .PopLayer | .PopFilter => "end",
+            .PushFilter { .. } => "filter",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
             .BoxShadow { .. } => "shadow",
@@ -301,6 +302,7 @@ test "a box cuts off its own text, but not its background, border and shadow" {
             ("", "a<span style=\"background-color: #f00\">b</span>", "fill [ text fill text ]")
             ("border-radius: 9px", "text", "fill ( text ]"), ("position: absolute", "text", "fill [ text ]")
             ("transform: translate(3px)", "text", "move fill [ text ] back"), ("opacity: 0.5", "text", "layer fill [ text ] end")
+            ("filter: grayscale(0)", "text", "filter fill [ text ] end"), ("filter: grayscale(1); opacity: 0.5; transform: translate(3px)", "text", "move layer filter fill [ text ] end end back")
             ("display: flex", "text", "fill [ text ]")
             // One clip for all that is in it.
             ("", "a<div style=\"background-color: #f00; height: 9px\"></div>b", "fill [ fill text text ]")
