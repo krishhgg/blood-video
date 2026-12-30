@@ -18,7 +18,7 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | `bundle.js` | One script with React, react-reconciler, our writing API and the project |
 | `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included. A source map in an input file is ignored, so positions point to the installed or generated file. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
-| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256 |
+| `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256. If a font from the [font lock file](../../docs/contracts/font-lock.md) is among them, so is its licence text. |
 
 The output folder must be missing, empty, or hold exactly the files that its `bundle.json` lists, without links. The bundler writes the new bundle to a temporary folder beside it and then swaps the two by renaming. If it is stopped between the two renames, the output folder is missing, and both bundles are beside it with `.old-` and `.new-` in their names.
 

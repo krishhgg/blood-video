@@ -27,7 +27,7 @@
 ```
 
 - **family** is the name for `font-family`: words of ASCII letters and digits, with one space between them. Two families must differ in more than spaces and upper or lower case.
-- **license** is the text that came with the font. Font licences ask for it wherever the files are, so it is checked like a font.
+- **license** is the text that came with the font. Font licences ask for it wherever the files are, so it is checked like a font. It goes into every bundle that has a file of the family.
 - **files** has at least one entry. The order counts: if two files fit a character equally well, the later one wins, as with `@font-face` rules. Keep the order of the style sheet that the files came from.
 - **style** is `normal` or `italic`.
 - **weight** is a whole number from 1 to 1000. A file holds one weight. Variable fonts need a later version of this format.

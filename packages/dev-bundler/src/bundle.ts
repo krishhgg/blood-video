@@ -10,7 +10,7 @@ import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
-import { type LockedFamily, readFontLock } from "./font-lock.ts";
+import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { loaderOf, readable } from "./loader.ts";
@@ -776,6 +776,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (diagnostics.some((d) => d.severity === "error")) return fail(...diagnostics);
 
   for (const file of publicFiles.files) context.assets.set(file, describeAsset(root, publicFolder, file));
+  for (const path of missingLicenses(lock.families, context.assets.values())) {
+    const file = realPath(join(root, path));
+    context.assets.set(file, describeAsset(root, publicFolder, file));
+  }
   const assets = [...context.assets.values()].sort((a, b) => byText(a.path, b.path));
 
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
