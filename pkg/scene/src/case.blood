@@ -48,7 +48,7 @@ priv enum Role {
     Unknown,
 }
 
-priv fn is_in(c: u32, ranges: [(u32, u32)]) -> bool { ranges.any({ r => c >= r.0 && c <= r.1 }) }
+priv fn is_one_of(c: u32, ranges: [(u32, u32)]) -> bool { ranges.any({ r => c >= r.0 && c <= r.1 }) }
 
 priv fn has_char(text: str, wanted: u32) -> bool {
     for c in text.chars() { if c == wanted { return true } }
@@ -56,11 +56,11 @@ priv fn has_char(text: str, wanted: u32) -> bool {
 }
 
 priv fn role_of(c: u32) -> Role {
-    if is_in(c, KNOWN_LETTERS) { return .Letter }
+    if is_one_of(c, KNOWN_LETTERS) { return .Letter }
     if is_number(c) { return .Digit }
     if c == '_' || c == 0x202F { return .Joins }
     if has_char("'·‘’․", c) { return .Between }
-    if is_in(c, OTHER_LETTERS) && !has_char(NO_LETTERS, c) { return .Unknown }
+    if is_one_of(c, OTHER_LETTERS) && !has_char(NO_LETTERS, c) { return .Unknown }
     .Apart
 }
 

@@ -79,14 +79,7 @@ priv struct Paragraph {
     /// Without the white space that has no effect. "\n" is a <br>.
     text: str = ""
     parts: Vec<Part> = []
-    /// The parent of loose text is not its own box, but the element around that.
-priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
-    if look > 0 { return [Made { place, style: style_of(n, place, b.matches, p.looks[look].style, b.allows_classes, mut b.found) }] }
-    let owner = b.boxes[at].owner
-    [Made { place, style: style_of(n, place, b.matches, b.boxes[owner].style, b.allows_classes, mut b.found) }]
-}
-
-/// For each part that starts an inline element, the part after its end.
+    /// For each part that starts an inline element, the part after its end.
     after: Vec<u64> = []
     /// The first one is that of the box.
     looks: Vec<Look> = []
@@ -377,6 +370,13 @@ priv fn change_case(text: str, k: Look, before: u32, mut found: Findings) -> str
     }
 }
 
+/// The parent of loose text is not its own box, but the element around that.
+priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
+    if look > 0 { return [Made { place, style: style_of(n, place, b.matches, p.looks[look].style, b.allows_classes, mut b.found) }] }
+    let owner = b.boxes[at].owner
+    [Made { place, style: style_of(n, place, b.matches, b.boxes[owner].style, b.allows_classes, mut b.found) }]
+}
+
 /// This calls itself for each level of elements, and through `add` for each absolute box in text. So what it
 /// does not need for that is in functions of its own, where it does not stay on the stack.
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
@@ -433,9 +433,7 @@ priv fn is_set(margin: Size, padding: Length, border: Border) -> bool {
     border.width > 0 || !is_nothing(.Set(padding)) || !is_nothing(margin)
 }
 
-priv fn is_below_zero(s: Size) -> bool { match s { .Auto | .Content(_) => false, .Set(.Px(n)) | .Set(.Percent(n)) => n < 0.0 } }
-
-priv fn is_nothing(s: Size) -> bool { match s { .Auto | .Content(_) => true, .Set(.Px(n)) | .Set(.Percent(n)) => n == 0.0 } }
+priv fn is_nothing(s: Size) -> bool { match s { .Auto | .Content(_) => true, .Set(.Px(n)) | .Set(.Percent(n)) => n == 0.0, .Set(.Mixed { .. }) => false } }
 
 /// Whether this element can be in a line. Reports what is not supported.
 priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bool {

@@ -54,12 +54,13 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
 /// one shows: if it has text at any depth, and a background, a shadow or a border.
 priv fn split_elements(t: Tree, laid: Laid) -> Vec<u64> {
     let has_text = Vec.filled(laid.boxes.len(), false)
+    let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut Findings { list: [] })
     for i in 0..laid.boxes.len() {
         let at = laid.boxes.len() - 1 - i
         let b = laid.boxes[at]
         if !b.holds_blocks { continue }
         has_text[at] = b.children.any({ child => laid.boxes[child].is_anonymous || has_text[child] })
-        let s = style_of(t.node(b.place), TextStyle {}, mut Findings { list: [] })
+        let s = style_of(t.node(b.place), b.place, matches, Style {}, true, mut Findings { list: [] })
         assert !has_text[at] || !laid.found.list.is_empty() || !(is_decorated(s) || s.border != NO_BORDERS)
     }
     [b.place for b in laid.boxes if b.holds_blocks]
@@ -584,7 +585,9 @@ test "each element is looked at once for the blocks in inline elements" {
                 for count in [120u64, 240] {
                     let t = Tree.new()
                     t.apply(operations("<div style=\"font-family: 'PT Serif'\">${repeated(level, count)}$inside${repeated("</span>", count)}</div>"))?
-                    let b = build(t, [], fonts, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                    let found = Findings { list: [] }
+                    let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+                    let b = build(t, [], fonts, false, move matches, move found)
                     assert b.holders.steps >= count
                     steps.push(b.holders.steps)
                 }

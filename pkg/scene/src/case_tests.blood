@@ -62,7 +62,9 @@ test "letters change as in Chromium" {
             if part[0].starts_with("page ") {
                 let t = Tree.new()
                 t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0][5..]}\">${part[1]}</div>"))?
-                let b = build(t, images, fonts, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                let found = Findings { list: [] }
+                let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+                let b = build(t, images, fonts, false, move matches, move found)
                 let own = shown_lines(if part[0] == "page capitalize" { [box.paragraph.clone() for box in b.boxes] } else { texts_again(t, images, fonts, mut b) })
                 if own != part[2] { wrong.push("$line: $own") }
                 pages += 1
