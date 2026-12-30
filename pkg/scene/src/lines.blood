@@ -904,6 +904,10 @@ priv fn width_of(p: Paragraph, images: Images, faces: Vec<Face>, first: u64, fro
     width
 }
 
+/// An image at the top or the bottom of its line, and its place in `Lines.images`.
+@derive(Copy)
+priv struct EdgeImage { at: u64, height: i64, is_top: bool }
+
 /// What a line takes up, measured from its baseline.
 @derive(Copy)
 priv struct Row { width: i64 = 0, up: i64, down: i64 }
@@ -917,10 +921,10 @@ fn Row.reach(mut r: Row, k: Look) {
 /// text of an element, but not its padding: the height of its line is spread around both. An element with nothing
 /// in it on this line has no effect: `line.filled` says which have text, an image, a <br>, an absolute box or another
 /// element that is there. Found by recording, see `testdata/boxes-in-text.txt`.
-fn Row.reach_borders(mut r: Row, p: Paragraph, edges: Vec<(u64, ImageSize)>, on_line: [Fragment], line: Cursor) {
+fn Row.reach_borders(mut r: Row, p: Paragraph, edges: Vec<EdgeImage>, on_line: [Fragment], line: Cursor) {
     if edges.is_empty() { return }
-    let has_top = edges.any({ e => e.1.align == .Top })
-    let has_bottom = edges.any({ e => e.1.align == .Bottom })
+    let has_top = edges.any({ e => e.is_top })
+    let has_bottom = edges.any({ e => !e.is_top })
     for f in on_line {
         let look = f.look
         if line.filled[look] != line.nth { continue }
@@ -935,16 +939,16 @@ fn Row.reach_borders(mut r: Row, p: Paragraph, edges: Vec<(u64, ImageSize)>, on_
 
 /// Makes room for the images at the top and the bottom of the line, and places them. The highest one moves
 /// the other edge, and then the others have room too.
-fn Row.fit(mut r: Row, edges: Vec<(u64, ImageSize)>, mut out: Lines) {
-    let highest: Option<ImageSize> = .None
-    for (_, size) in edges {
-        if highest is .Some(h) && h.height >= size.height { continue }
-        highest = .Some(size)
+fn Row.fit(mut r: Row, edges: Vec<EdgeImage>, mut out: Lines) {
+    let highest: Option<EdgeImage> = .None
+    for e in edges {
+        if highest is .Some(h) && h.height >= e.height { continue }
+        highest = .Some(e)
     }
     if highest is .Some(h) && h.height > r.up + r.down {
-        if h.align == .Top { r.down = h.height - r.up } else { r.up = h.height - r.down }
+        if h.is_top { r.down = h.height - r.up } else { r.up = h.height - r.down }
     }
-    for (i, size) in edges { out.images[i].y += if size.align == .Top { -r.up } else { r.down - size.height } }
+    for e in edges { out.images[e.at].y += if e.is_top { -r.up } else { r.down - e.height } }
 }
 
 /// Puts the parts of a line next to each other, and moves on to the next line.
@@ -977,7 +981,7 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
     let beside: Vec<u64> = []
     let is_ended = false
     // Images that go to the top or the bottom of the line, and their place in `out`.
-    let edges: Vec<(u64, ImageSize)> = []
+    let edges: Vec<EdgeImage> = []
     for (look, is_first) in std.mem.take(mut line.open) { open.push((look, start_fragment(p.looks[look], look, images.frame(look), is_first, mut row, mut out))) }
     while line.part < p.parts.len() && line.part != (stop ?? p.parts.len()) {
         if is_forced && !is_ended && end_of(p.parts[line.part]) >= end.next {
@@ -1005,7 +1009,7 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
                     row.up = std.num.max(row.up, up)
                     row.down = std.num.max(row.down, size.height - up)
                 } else {
-                    edges.push((out.images.len(), size))
+                    edges.push(EdgeImage { at: out.images.len(), height: size.height, is_top: size.align == .Top })
                 }
                 out.images.push(InlineImage { box, x: row.width + size.left, y: size.top - (up ?? 0), baseline: 0 })
                 row.width += size.width
