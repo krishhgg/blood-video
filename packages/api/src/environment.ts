@@ -1,6 +1,7 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
+import { setFaceSource } from "./canvas-font.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
@@ -12,7 +13,7 @@ import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, re
 import { TextDecoder, TextEncoder } from "./text-coding.ts";
 import { listKey } from "./text.ts";
 import { START, VideoTime } from "./video-time.ts";
-import { DOCUMENT_METHODS } from "./window-names.ts";
+import { DOCUMENT_METHODS, DOCUMENT_VALUES } from "./window-names.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -364,11 +365,20 @@ export function leaveOut(): () => void {
   };
 }
 const told = new Set<string>();
-function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: string, message: string, fix: string): void {
+function tellOnce(what: string, code: "timeFollows" | "randomRepeats" | "caughtBrowserGlobal", feature: string, message: string, fix: string): void {
   if (told.has(what)) return;
   told.add(what);
   keep([problem(code, feature, message, fix, null, "warning")]);
 }
+
+/** What `HTMLCanvasElement.prototype` gives. canvas-confetti looks there while it loads, and draws without a worker if a canvas cannot be given to one. */
+let canvasPrototype: object | null = null;
+export const prototypeOfCanvas = (): object => (canvasPrototype ??= only("HTMLCanvasElement.prototype", {
+  get transferControlToOffscreen(): undefined {
+    tellOnce("offscreen", "caughtBrowserGlobal", "HTMLCanvasElement.prototype.transferControlToOffscreen", "the code asked whether a canvas can be drawn in a worker. It was told that this is not there, so it may take another path than in a browser, and the picture may differ", "Compare the picture. If it is wrong, tell the package not to use a worker.");
+    return undefined;
+  },
+}, "this part of the browser does not exist here", "Pass the value in as a prop, or look for an option of the package that works without a browser."));
 
 let askedNavigator: { readonly names: string; readonly found: Diagnostic } | null = null;
 /** One report with all names, because many packages only look. A later one takes the place of the one before. */
@@ -685,6 +695,8 @@ function changeFaces(change: () => void): void {
 /** Fonts that text may use, in the order in which the project added them. */
 export const addedFonts = (): FontRequest[] => [...faces].map(readFace).flatMap(({ request, isLoaded }) => (isLoaded ? [request!] : []));
 
+setFaceSource(() => [...faces].map((face) => ({ face, family: face.family, isLoaded: readFace(face).isLoaded })));
+
 export const fontSet = {
   // A browser loads an added font when text first uses it. We cannot know that here, so it is loaded at once.
   add(face: FontFace) {
@@ -709,11 +721,13 @@ const parts = new WeakSet<object>();
 /** Made by only(). To list what is in one is reported. */
 export const isPagePart = (value: object): boolean => parts.has(value);
 /** An object whose missing parts are reported instead of being undefined. */
-export function only(name: string, known: object, message: string, fix: string): object {
+/** `isThere` says whether a browser has a name, or undefined if we do not know. What it does not have is undefined there too. */
+export function only(name: string, known: object, message: string, fix: string, isThere?: (part: string) => boolean | undefined): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
   const made = new Proxy(known, {
     // A promise that resolves with the object asks for "then".
-    get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : report(part)),
+    get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : isThere?.(part) === false ? undefined : report(part)),
+    has: (target, part) => part in target || (typeof part === "string" && isThere?.(part) === true),
     set: (_, part) => report(part),
     defineProperty: (_, part) => report(part),
     deleteProperty: (_, part) => report(part),
@@ -805,9 +819,12 @@ function ownConsole(): object {
   return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
 }
 
+const documentNames = new Set(`${DOCUMENT_METHODS} ${DOCUMENT_VALUES}`.replaceAll(".", "").trim().split(/\s+/));
+/** paper asks for `document.get` while it loads, and a browser has no such name. A name of every object, such as `toString`, is there. */
+const isInDocument = (part: string): boolean => documentNames.has(part) || part in Object.prototype;
 const documentParts = { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling };
 /** For what needs the elements, whose file needs this one. */
-export const addToDocument = (more: object): void => void Object.assign(documentParts, more);
+export const addToDocument = (more: object): void => void Object.defineProperties(documentParts, Object.getOwnPropertyDescriptors(more));
 export const addToBody = (more: object): void => void Object.assign(bodyParts, more);
 
 /** Fills in what the engine does not have, and replaces what a frame could change or what differs between runs. */
@@ -828,7 +845,7 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", documentParts, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", documentParts, NO_BROWSER, USE_ELEMENTS, timeFollowsVideo ? isInDocument : undefined),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,

@@ -56,7 +56,10 @@ def scene():
         u16(39) + u32(5) + u32(300) + u32(150) + records([u32(0xff0000ff), u32(0x80030201)]) + records([
             u32(0) + u32(0) + f64(-1.5) + f64(0) + f64(4) + f64(4.25),
             u32(1) + u32(1) + f64(10) + f64(20.5) + f64(3) + f64(0),
-        ]),
+            # Italic, to the right end, and the middle of the em box: 1 + 2 * 2 + 6 * 2.
+            u32(0) + u32(6) + f64(7.5) + f64(-2) + f64(1.25) + f64(48),
+            u32(0) + u32(7) + f64(1) + f64(0) + f64(700) + f64(17),
+        ]) + records([text("Poppins, serif"), text("Né 👋")]),
         insert(5, 0, 0),
     ]
     audio = [

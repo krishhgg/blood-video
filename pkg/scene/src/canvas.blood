@@ -100,6 +100,7 @@ fn Painter.canvas(mut p: Painter, at: u64) {
                 path.push(.Close)
                 p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
             },
+            .Text { .. } => p.refuse(at, "text on a <canvas>", "it is not drawn yet", "Put the text into an element over the <canvas>."),
         }
     }
     p.layers -= 4

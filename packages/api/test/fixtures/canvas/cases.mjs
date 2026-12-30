@@ -51,6 +51,15 @@ export const CASES = {
   "corners stay after fill": (_, c) => { c.fillStyle = "#f00"; c.moveTo(0, 0); c.lineTo(2, 0); c.lineTo(2, 2); c.lineTo(0, 2); c.fill(); c.fillStyle = "#0f0"; c.fill(); },
   "a new size forgets the path": (canvas, c) => { c.moveTo(0, 0); c.lineTo(2, 0); c.lineTo(2, 2); c.lineTo(0, 2); canvas.width = 8; c.fill(); },
   "ellipses without a size": (_, c) => { for (const [x, y] of [[0, 2], [2, 0], [0, 0]]) { c.beginPath(); c.ellipse(4, 3, x, y, 1, 0, 2 * Math.PI); c.fill(); } c.beginPath(); c.ellipse(NaN, 3, 2, 2, 0, 0, 7); c.fill(); },
+  // What packages try before they draw.
+  "a pattern of an OffscreenCanvas": (_, c) => {
+    const off = new OffscreenCanvas(3, 2.9), its = off.getContext("2d"), out = [off.width, off.height, off.getContext("2d") === its, its.canvas === off];
+    its.fillRect(0, 0, 1, 1);
+    const picture = off.transferToImageBitmap();
+    return [...out, picture.width, picture.height, ...[off, picture, its.createPattern(picture, "no-repeat"), c.createPattern(picture, ""), c.createPattern(picture, null)].map(String)];
+  },
+  "an OffscreenCanvas that cannot be made": () => [() => OffscreenCanvas(1, 1), () => new OffscreenCanvas(), () => new OffscreenCanvas(1), () => new OffscreenCanvas(-1, 1), () => new OffscreenCanvas("a", 1), () => new OffscreenCanvas(1, 1).transferToImageBitmap(),
+    () => { const off = new OffscreenCanvas(1, 1), its = off.getContext("2d"); return its.createPattern(off.transferToImageBitmap(), "sideways"); }].map((one) => { try { return String(one()); } catch (error) { return error.name; } }),
   // A size that is written to it, and what it reads then.
   ...Object.fromEntries([5, 5.9, "7", "7.5", -1, 0, NaN, null, undefined, "abc", 2 ** 31, 2 ** 31 - 1.5 - 2 ** 31, 2 ** 32 + 9, true].map((value) => [`width = ${typeof value === "string" ? JSON.stringify(value) : value}`, (canvas) => { canvas.width = value; const out = [canvas.width, canvas.getAttribute("width")]; canvas.width = 8; return out; }])),
   ...Object.fromEntries(["9", " 9", "+9", "9px", "9.9", "-9", "", "x", "1e2", "2147483648"].map((text) => [`the attribute ${JSON.stringify(text)}`, (canvas) => { canvas.setAttribute("height", text); const out = [canvas.height, canvas.getAttribute("height")]; canvas.setAttribute("height", "6"); return out; }])),

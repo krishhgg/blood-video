@@ -6,7 +6,7 @@ priv const RED: u32 = 0xff0000ff
 priv fn canvas_drawn(attributes: str, shapes: Vec<bvideo.contract.CanvasShape>, around: str = "", width: u32 = 40, height: u32 = 30) -> (str, Vec<str>) fails { BadScene } {
     let t = Tree.new()
     t.apply(operations("<div style=\"display: flex; $around\"><canvas $attributes></canvas></div>"))?
-    t.apply([.SetDrawing { id: 2, drawing: bvideo.contract.Drawing { width, height, colors: [RED, 0x80fe0201], shapes: shapes.clone() } }])?
+    t.apply([.SetDrawing { id: 2, drawing: bvideo.contract.Drawing { width, height, colors: [RED, 0x80fe0201], shapes: shapes.clone(), texts: [] } }])?
     let laid = lay_out(t, [], [], 640, 360)
     let painted = paint(move laid, [], [], 640, 360)
     let bytes = painted.list.encode() catch { e => return ("not written: $e", []) }

@@ -52,7 +52,7 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
 
 /// What the pages `canvas-*.html` draw. Each shape is a letter, numbers and a colour, see the scripts in them.
 priv fn shapes_in(tag: str, text: str) -> bvideo.contract.Drawing {
-    let d = bvideo.contract.Drawing { width: if tag.contains(" width=") { 0 } else { 300 }, height: if tag.contains(" height=") { 0 } else { 150 }, colors: [], shapes: [] }
+    let d = bvideo.contract.Drawing { width: if tag.contains(" width=") { 0 } else { 300 }, height: if tag.contains(" height=") { 0 } else { 150 }, colors: [], shapes: [], texts: [] }
     for (name, side) in [(" width=\"", 0u64), (" height=\"", 1)] {
         let at = (tag.find(name) ?? continue) + name.len()
         let value = std.num.parse_u32(tag[at..tag.find_from("\"", at) ?? tag.len()]) ?? 0

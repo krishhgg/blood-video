@@ -32,11 +32,13 @@ An operation is a `u16` number, the `u32` id of the node it changes, then its fi
 | 36 | SetAttribute | `name: str`, `value: str` | Any other attribute, such as `src` |
 | 37 | RemoveAttribute | `name: str` | |
 | 38 | SetSource | `source: Source?` | Replace the source position, when another JSX element now renders this node |
-| 39 | SetDrawing | `width: u32`, `height: u32`, `colors: u32[]`, `shapes: Shape[]` | Everything that is on a `canvas` now, in its own pixels. It replaces what was there. |
+| 39 | SetDrawing | `width: u32`, `height: u32`, `colors: u32[]`, `shapes: Shape[]`, `texts: str[]` | Everything that is on a `canvas` now, in its own pixels. It replaces what was there. |
 
 `Source` is `file: str`, `line: u32`, `column: u32`. The file is relative to the project root. It is not empty, does not start with `/` and has no `\`. Lines and columns start at 1. Columns count UTF-16 code units, as JavaScript tools do.
 
-`Shape` is 40 bytes, so that a sender can copy it as it is: `color: u32`, `kind: u32`, and four `f64`. `color` is a place in `colors`. Kind 0 is a rectangle: `x`, `y`, `width`, `height`. Kind 1 is a circle: `x` and `y` of its middle, `radius`, and 0. Two shapes are two entries, right after each other and with the same `color`. An ellipse is kind 2 with `x` and `y` of its middle and its two radii, then kind 3 with its turn clockwise in radians, and three times 0. A shape with four corners is kind 4 with `x` and `y` of the first two, then kind 5 with those of the others. Later shapes are on top. A colour has red in its lowest byte, then green, blue and alpha, and is not multiplied by alpha.
+`Shape` is 40 bytes, so that a sender can copy it as it is: `color: u32`, `kind: u32`, and four `f64`. `color` is a place in `colors`. Kind 0 is a rectangle: `x`, `y`, `width`, `height`. Kind 1 is a circle: `x` and `y` of its middle, `radius`, and 0. Two shapes are two entries, right after each other and with the same `color`. An ellipse is kind 2 with `x` and `y` of its middle and its two radii, then kind 3 with its turn clockwise in radians, and three times 0. A shape with four corners is kind 4 with `x` and `y` of the first two, then kind 5 with those of the others. A text is kind 6 and then kind 7, see below. Later shapes are on top. A colour has red in its lowest byte, then green, blue and alpha, and is not multiplied by alpha.
+
+A text on a canvas is kind 6 with `x`, `y`, `scale` and `size`, then kind 7 with the place of the text in `texts`, the place of its font families there, `weight`, and `look`. The families are written as in `font-family`. `x` and `y` are in the pixels of the canvas, and `size` is in CSS pixels before `scale`. `look` is a whole number: 1 for italic, plus 2 × what `x` is (0 the left end, 1 the middle, 2 the right end), plus 6 × what `y` is (0 the alphabetic baseline, 1 the top of the em box, 2 the middle of the em box).
 
 Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are unassigned.
 
@@ -48,6 +50,8 @@ Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are u
 - The order of declarations matters in CSS, for example between `background` and `background-color`. After every message, an element's declarations are in the same order as in its current style object. If setting values alone does not give that order, the sender removes the declarations that are out of place and sets them again.
 - A style that is not rendered at this frame is removed with RemoveStyle, never set to an empty string. An empty value would keep its place in the order.
 - A SetDrawing goes to an element with the tag `canvas`. Its size is that of the attributes `width` and `height`, as a browser reads them. Sides and radii are larger than 0, and every `color` is in the list. The size has no limit here, so whoever makes a picture of this size has to refuse one that is too large, before it takes memory for it.
+- `size` and `scale` of a text are larger than 0, its weight is a whole number from 1 to 1000, and both of its places are in `texts`. No entry of `texts` is empty. The sender has already made every tab, line break and form feed of a text a space, and leaves out a text that has nothing else.
+- The em box is that of [CSS Inline 3, A.1](https://drafts.csswg.org/css-inline-3/#em-over-under): the ascent and descent of the font, both made larger or smaller by the same factor until they add up to `size`.
 - Attributes have no order. An attribute that is not rendered at this frame is removed, not set to an empty string.
 - After every message, all nodes are in the tree. A node that is no longer rendered has been removed.
 - At most 256 levels of nodes are inside each other, not counting the root. The scene tree reports an error if there are more. The thread that lays out a frame needs 8 MiB of stack.

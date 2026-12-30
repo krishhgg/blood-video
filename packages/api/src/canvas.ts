@@ -1,22 +1,27 @@
 // The 2D context of a <canvas>, if the time follows the video. It keeps what is drawn as a list of shapes and has no pixels: only the renderer
-// can draw them. So it knows whole rectangles, circles and ellipses and shapes with four corners, and everything else is an error with its name.
+// can draw them. So it knows whole rectangles, circles and ellipses, shapes with four corners and lines of text, and everything else is an error with its name.
 // Sections are those of https://html.spec.whatwg.org/multipage/canvas.html.
+import { type CanvasFont, FIRST_FONT, readFont, usableFaces } from "./canvas-font.ts";
+import { patternOf } from "./offscreen-canvas.ts";
 import { refuse } from "./problem.ts";
 import type { HostElement } from "./tree.ts";
 
 /** Our own choices. A canvas that is never cleared would grow with every frame. */
 export const MOST_SHAPES = 100_000;
-const LARGEST = 16_384;
+export const LARGEST = 16_384;
 
-/** An ellipse and a quadrilateral need more than four numbers, so each has a second entry with the kind after its own. */
-export const [RECTANGLE, CIRCLE, ELLIPSE, QUADRILATERAL] = [0, 1, 2, 4];
+/** An ellipse, a quadrilateral and a text need more than four numbers, so each has a second entry with the kind after its own. */
+export const [RECTANGLE, CIRCLE, ELLIPSE, QUADRILATERAL, TEXT] = [0, 1, 2, 4, 6];
 /** Numbers of 8 bytes for each entry. The first one holds two of 4 bytes: the place of its colour, and what it is. */
 export const WORDS = 5;
 const OPAQUE = 255;
 
+/** An element, or an OffscreenCanvas. */
+export interface Surface { readonly writable: { readonly attributes: ReadonlyMap<string, string> }; readonly source: HostElement["source"] }
+
 /** What is on a canvas, in the pixels of the canvas. */
 export class Drawing {
-  readonly #node: HostElement;
+  readonly #node: Surface;
   /** Another number whenever something was drawn or cleared. */
   version = 0;
   count = 0;
@@ -25,10 +30,20 @@ export class Drawing {
   /** Each is red, green, blue and alpha, with red in the lowest byte. */
   #colors: number[] = [];
   #places = new Map<number, number>();
+  /** What texts say, and their families. */
+  #texts: string[] = [];
+  #textPlaces = new Map<string, number>();
+  /** The loaded faces that each list of families had when a text with it was drawn. */
+  #faces = new Map<string, readonly object[]>();
   context: Context | null = null;
 
-  constructor(node: HostElement) {
+  constructor(node: Surface) {
     this.#node = node;
+  }
+  /** The context as the project sees it. `canvas` is what it gives for its own canvas. */
+  open(canvas: object): object {
+    this.context ??= new Context(this.#node, this);
+    return show(this.context, canvas);
   }
   get width(): number { return sizeIn(this.#node, "width"); }
   get height(): number { return sizeIn(this.#node, "height"); }
@@ -42,6 +57,30 @@ export class Drawing {
     this.count = 0;
     this.#colors = [];
     this.#places.clear();
+    this.#texts = [];
+    this.#textPlaces.clear();
+    this.#faces.clear();
+  }
+  /** The place of a text in `texts`. */
+  placeOf(text: string): number {
+    let place = this.#textPlaces.get(text);
+    if (place === undefined) {
+      place = this.#texts.push(text) - 1;
+      this.#textPlaces.set(text, place);
+    }
+    return place;
+  }
+  /** Remembers which faces a text gets in a browser. A font that is loaded later does not change it there. */
+  drawnWith(family: string): void {
+    if (!this.#faces.has(family)) this.#faces.set(family, usableFaces(family));
+  }
+  /** The families of a text that the renderer would draw with other faces than a browser, or null. */
+  get changedFamily(): string | null {
+    for (const [family, before] of this.#faces) {
+      const now = usableFaces(family);
+      if (now.length !== before.length || now.some((face, at) => face !== before[at])) return family;
+    }
+    return null;
   }
   add(kind: number, color: number, a: number, b: number, c: number, d: number): void {
     const at = this.count * WORDS;
@@ -66,6 +105,7 @@ export class Drawing {
     this.version++;
   }
   get colors(): Uint32Array { return Uint32Array.from(this.#colors); }
+  get texts(): readonly string[] { return this.#texts; }
   /** A view that holds until something else is drawn. */
   get shapes(): Float64Array { return this.#numbers.subarray(0, this.count * WORDS); }
   /** The colour of the whole canvas, if it is certain. Null if not. */
@@ -83,7 +123,7 @@ const MOST_WHOLE = 2_147_483_647;
 export type Side = keyof typeof FIRST;
 export const isSide = (name: string): name is Side => name === "width" || name === "height";
 export const isCanvas = (node: HostElement): boolean => node.tag === "canvas" && !node.isSvg;
-export function sizeIn(node: HostElement, side: Side): number {
+export function sizeIn(node: Surface, side: Side): number {
   const [, digits] = /^[\t\n\f\r ]*\+?(\d+)/.exec(node.writable.attributes.get(side) ?? "") ?? [];
   return digits === undefined || Number(digits) > MOST_WHOLE ? FIRST[side] : Number(digits);
 }
@@ -125,15 +165,18 @@ export function colorOf(given: string): number | null {
   return red === undefined || opacity === null ? null : pack(byte(Number(red)), byte(Number(green)), byte(Number(blue)), opacity);
 }
 
-const FIX = "Draw it with an <svg>, or with rectangles, whole circles and ellipses and shapes with four corners only.";
+const FIX = "Draw it with an <svg>, or with rectangles, whole circles and ellipses, shapes with four corners and fillText() only.";
 const ONE_BY_ONE = "Call beginPath() before each shape, and fill() after it.";
+/** #dom-context-2d-textalign and #dom-context-2d-textbaseline, as the contract counts them. Canvas text is written from left to right here. */
+const ALIGNS: Record<string, number> = { start: 0, left: 0, center: 1, right: 2, end: 2 };
+const BASELINES: Record<string, number> = { alphabetic: 0, top: 1, middle: 2 };
 /** Shapes are only moved and made larger. A circle needs the same number for both directions. */
 interface Scaled { x: number; y: number; left: number; top: number }
 /** Its numbers are those of its entries. A quadrilateral can have fewer or more corners until it is filled. */
 interface Part { kind: number; numbers: number[]; isClosed?: boolean }
 
 class Context {
-  readonly #node: HostElement;
+  readonly #node: Surface;
   readonly #drawing: Drawing;
   #color = NAMES["black"]!;
   #scaled: Scaled = { x: 1, y: 1, left: 0, top: 0 };
@@ -141,8 +184,11 @@ class Context {
   #path: Part[] = [];
   /** A project often sets the same colours again. */
   readonly #known = new Map<string, number>();
+  #font = FIRST_FONT;
+  #align = 0;
+  #baseline = 0;
 
-  constructor(node: HostElement, drawing: Drawing) {
+  constructor(node: Surface, drawing: Drawing) {
     this.#node = node;
     this.#drawing = drawing;
   }
@@ -150,6 +196,8 @@ class Context {
     this.#color = NAMES["black"]!;
     this.#scaled = { x: 1, y: 1, left: 0, top: 0 };
     this.#path = [];
+    this.#font = FIRST_FONT;
+    this.#align = this.#baseline = 0;
   }
   stop(part: string, why = "this part of a canvas is not supported", fix = FIX): never {
     return refuse("elementAccess", `canvas: ${part}`, why, fix, this.#node.source);
@@ -183,6 +231,39 @@ class Context {
     if (this.#known.size >= 4096) this.#known.clear();
     this.#known.set(value, color);
     this.#color = color;
+  }
+  /** #dom-context-2d-font. A browser leaves out what it cannot read, and that would be another font than the project says. */
+  setFont(value: unknown): void {
+    const font: CanvasFont | null = readFont(String(value));
+    if (font === null) this.stop(`font = ${JSON.stringify(String(value).slice(0, 80))}`, "only italic, a weight, a size in px and font families are known here", 'Write it like "italic 700 48px Inter, sans-serif".');
+    this.#font = font;
+  }
+  setTextAlign(value: unknown): void {
+    this.#align = this.#word("textAlign", value, ALIGNS);
+  }
+  setTextBaseline(value: unknown): void {
+    this.#baseline = this.#word("textBaseline", value, BASELINES);
+  }
+  #word(part: string, value: unknown, known: Record<string, number>): number {
+    if (typeof value !== "string" || !Object.hasOwn(known, value)) this.stop(`${part} = ${JSON.stringify(String(value).slice(0, 80))}`, `only ${Object.keys(known).join(", ")} are known here`, "Use one of these.");
+    return known[value]!;
+  }
+  /** #dom-context-2d-filltext */
+  fillText(...given: unknown[]): void {
+    if (given.length < 3) throw new TypeError("fillText() needs a text and 2 numbers");
+    // #text-preparation-algorithm: ASCII white space becomes spaces, and none is left out.
+    const text = String(given[0]).replace(/[\t\n\f\r]/g, " ");
+    const numbers = this.#numbers("fillText()", given.slice(1), 2);
+    if (given[3] !== undefined) this.stop("fillText()", "a largest width is not supported", "Leave out the fourth value.");
+    if (numbers === null || /^ *$/.test(text)) return;
+    const { family, size, weight, isItalic } = this.#font;
+    const { x: wide, y: high } = this.#scaled;
+    if (size === 0 || (wide === 0 && high === 0)) return;
+    if (wide !== high || wide < 0) this.stop("fillText()", "a transform that stretches or mirrors a text is not supported");
+    if (this.#color >>> 24 === 0) return;
+    this.#drawing.drawnWith(family);
+    const [x, y] = this.#place(numbers) as [number, number];
+    this.#add(TEXT, x, y, wide, size, this.#drawing.placeOf(text), this.#drawing.placeOf(family), weight, Number(isItalic) + 2 * this.#align + 6 * this.#baseline);
   }
   /** #dom-context-2d-fillrect */
   fillRect(...given: unknown[]): void {
@@ -292,6 +373,11 @@ class Context {
     if (b !== 0 || c !== 0) this.stop("setTransform()", "turned and slanted shapes are not supported");
     this.#scaled = { x, y, left, top };
   }
+  /** Only packages that try whether there is one get it. Nothing can be filled with it. */
+  createPattern(...given: unknown[]): object {
+    if (given.length < 2) throw new TypeError("createPattern() needs a picture and a text");
+    return patternOf(given[0], given[1]) ?? this.stop("createPattern()", "only the picture of an OffscreenCanvas can become a pattern, and nothing can be filled with it");
+  }
   /** #dom-context-2d-getimagedata. Projects draw one pixel and read it, to get the numbers of a colour. */
   getImageData(...given: unknown[]): object {
     const { width, height, onlyColor } = this.#drawing;
@@ -302,7 +388,10 @@ class Context {
   }
 }
 
-const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "ellipse", "moveTo", "lineTo", "closePath", "fill", "scale", "translate", "setTransform", "getImageData"] as const;
+const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "ellipse", "moveTo", "lineTo", "closePath", "fill", "scale", "translate", "setTransform", "getImageData", "createPattern", "fillText"] as const;
+/** They can be written, and reading them is an error. */
+const SETTERS = { fillStyle: "setFillStyle", font: "setFont", textAlign: "setTextAlign", textBaseline: "setTextBaseline" } as const;
+const isSetter = (part: string | symbol): part is keyof typeof SETTERS => Object.hasOwn(SETTERS, part);
 /** So that a component which keeps it can be compared, as an instance of a class. */
 class CanvasRenderingContext2D {}
 
@@ -311,8 +400,8 @@ function show(context: Context, element: object): object {
   for (const name of METHODS) methods[name] = (...given: unknown[]) => context[name](...given);
   return new Proxy(new CanvasRenderingContext2D(), {
     get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : part === "canvas" ? element : Object.hasOwn(methods, part) ? methods[part] : context.stop(part)),
-    set: (_, part, value) => (part === "fillStyle" ? context.setFillStyle(value) : context.stop(String(part)), true),
-    has: (_, part) => (part === "canvas" || part === "fillStyle" || Object.hasOwn(methods, part) ? true : context.stop(`${JSON.stringify(String(part))} in its context`)),
+    set: (_, part, value) => (isSetter(part) ? context[SETTERS[part]](value) : context.stop(String(part)), true),
+    has: (_, part) => (part === "canvas" || isSetter(part) || Object.hasOwn(methods, part) ? true : context.stop(`${JSON.stringify(String(part))} in its context`)),
     ownKeys: () => context.stop("the list of what is in its context"),
     defineProperty: (_, part) => context.stop(String(part)),
     deleteProperty: (_, part) => context.stop(`delete ${String(part)}`),
@@ -333,7 +422,6 @@ export function contextMaker(node: HostElement, element: () => object): (kind: u
     }
     if (sizeIn(node, "width") > LARGEST || sizeIn(node, "height") > LARGEST) return stop('"2d"', `the canvas is larger than ${LARGEST} pixels`, "Use a smaller one.");
     const drawing = (node.drawing ??= new Drawing(node));
-    drawing.context ??= new Context(node, drawing);
-    return (shown ??= show(drawing.context, element()));
+    return (shown ??= drawing.open(element()));
   };
 }

@@ -3,6 +3,14 @@
 // browser, and every use is reported with the name.
 import { isPagePart, only } from "./environment.ts";
 import { refuse } from "./problem.ts";
+import { WINDOW_STATICS } from "./window-names.ts";
+
+const statics = new Set(WINDOW_STATICS.replaceAll(".", "").trim().split(/\s+/));
+/**
+ * No function or class of a browser has this name itself, so there it is undefined. core-js marks its own classes with one, and looks for the
+ * mark while it loads. Asked by a promise that resolves with the function, and by JSON.stringify(): `then` and `toJSON`.
+ */
+const isNowhere = (key: string | symbol): boolean => typeof key === "string" && /^[a-z]\w*$/.test(key) && !statics.has(key) && !(key in Function.prototype);
 
 const known = new Map<string, object>();
 const standIns = new WeakSet<object>();
@@ -42,8 +50,7 @@ export function missingFunction(name: string, why: string, fix: string): object 
   const made: object = new Proxy(function () {}, {
     get(target, key) {
       if (key === "name") return name.slice(name.lastIndexOf(".") + 1);
-      // Asked by a promise that resolves with the function, and by JSON.stringify(). No function of a browser has them.
-      if (key === "then" || key === "toJSON") return undefined;
+      if (isNowhere(key)) return undefined;
       if (key === "bind") return () => made;
       if (key === "call" || key === "apply") return target[key];
       if (key === Symbol.hasInstance) return isOne;
@@ -52,11 +59,11 @@ export function missingFunction(name: string, why: string, fix: string): object 
     },
     apply: () => report(`${name}()`),
     construct: () => (Object.hasOwn(MAKES, name) ? MAKES[name]!() : report(`new ${name}()`)),
-    has: (_, key) => report(part(key)),
+    has: (_, key) => (isNowhere(key) ? false : report(part(key))),
     set: (_, key) => report(`${part(key)} =`),
     defineProperty: (_, key) => report(`${part(key)} =`),
     deleteProperty: (_, key) => report(`delete ${part(key)}`),
-    getOwnPropertyDescriptor: (_, key) => report(part(key)),
+    getOwnPropertyDescriptor: (_, key) => (isNowhere(key) ? undefined : report(part(key))),
     ownKeys: () => report(`the list of what is in ${name}`),
     getPrototypeOf: () => report(`Object.getPrototypeOf(${name})`),
     setPrototypeOf: () => report(`Object.setPrototypeOf() on ${name}`),

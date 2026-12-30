@@ -2,7 +2,7 @@
 // an empty <div> over the page or beside it, as code makes one that later draws something on a click. Before each picture they are looked
 // at again, because a style or a text can come at any time. "It cannot be seen" has to be certain, and "it could be" can be wrong.
 // What Chrome answers is in test/fixtures/window/questions.ts, and which styles stay unseen there in test/fixtures/body/styles.ts.
-import { exception } from "./abort.ts";
+import { exception } from "./exception.ts";
 import { elementOf } from "./element.ts";
 import { addToBody, isPagePart } from "./environment.ts";
 import { sheetText } from "./host.ts";

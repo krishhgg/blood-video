@@ -12,8 +12,11 @@ const HARDWARE_CONCURRENCY = 4;
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 
-/** What is known of an object: nobody touches the page, and this browser has no plugins. */
-const KNOWN: Record<string, object> = { userActivation: { isActive: false, hasBeenActive: false }, plugins: { length: 0 }, mimeTypes: { length: 0 } };
+/**
+ * What is known of an object: nobody touches the page, so no input waits, and this browser has no plugins.
+ * https://wicg.github.io/is-input-pending/#dom-scheduling-isinputpending
+ */
+const KNOWN: Record<string, object> = { userActivation: { isActive: false, hasBeenActive: false }, plugins: { length: 0 }, mimeTypes: { length: 0 }, scheduling: { isInputPending: () => false } };
 const names = (list: string) => list.trim().split(/\s+/);
 
 function parts(): Map<string, unknown> {
