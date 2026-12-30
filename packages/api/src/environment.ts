@@ -2,7 +2,7 @@
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
-import { addNew, type Diagnostic, errorText, note, problem, refuse, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, note, problem, Refusal, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -163,7 +163,8 @@ export function fireLoadTimer(): boolean {
   } catch (error) {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
-    keep(noted.length > 0 ? noted : [problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
+    // What has thrown a Refusal has recorded why.
+    keep(noted.length > 0 || error instanceof Refusal ? noted : [problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
     return true;
   }
 }

@@ -187,6 +187,7 @@ const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["
 
 - The style, `weights` and `subsets` must be given, and only the subset `latin` works. Without them Remotion 4 loads everything, which is an error here (BV3003). So are `document`, `getInfo()` and `loadVariableFont()`. `ignoreTooManyRequestsWarning` does nothing.
 - **A font that is not in the project is an error** (BV4010) that says which one it is and where it belongs. All missing fonts are reported at once, also if the project catches errors.
+- Every error of this module stays for all later frames of the same bundle, because a project can keep what `loadFont()` returned.
 - Each file is one weight, declared with its `unicode-range`. Remotion 4.0.550 declares single weights too, as recorded for three families.
 - `fontFamily`, `waitUntilDone()`, `fonts` and `unicodeRanges` are returned. `fonts` lists only the Latin fonts in the project, with their addresses in the bundle. Remotion lists every font of the family there. If the lock file has two files for one style and weight, or files with different ranges, these fields cannot say so, and `loadFont()` is an error (BV3003).
 - The import name does not say how the family is written: `TitanOne` is "Titan One". So `fontFamily` of a family that is not in the lock file is an error as soon as the bundle contains a use of it (BV4010). `require()` and passing on the whole module count as a use.

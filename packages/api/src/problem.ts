@@ -77,8 +77,10 @@ export class Refusal extends Error {
   override name = "Refusal";
 }
 
+export const refusal = (found: Diagnostic): Refusal => new Refusal(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+
 export function refuse(...details: Parameters<typeof problem>): never {
   const found = problem(...details);
   note(found);
-  throw new Refusal(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+  throw refusal(found);
 }

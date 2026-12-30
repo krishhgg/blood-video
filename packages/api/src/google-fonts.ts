@@ -2,7 +2,7 @@
 // (docs/contracts/font-lock.md). Nothing comes from the network.
 // Sources: https://www.remotion.dev/docs/google-fonts/load-font, and get-info and load-variable-font beside it.
 import { FontFace, fontSet, keep } from "./environment.ts";
-import { note, problem, refuse } from "./problem.ts";
+import { type Diagnostic, problem, refusal } from "./problem.ts";
 
 /** A file from the lock file, with the URL that the bundle gives it. */
 export interface ProjectFont {
@@ -25,17 +25,26 @@ const STYLES = ["normal", "italic"];
 const SUBSET = "latin";
 const EXAMPLE = `loadFont("normal", { weights: ["400"], subsets: ["${SUBSET}"] })`;
 
+/**
+ * Everything here is reported in this frame and in all later ones. A component can be what loads the module that calls loadFont().
+ * That runs once, and later frames use what it has kept, also after it has caught an error.
+ */
+const report = (found: Diagnostic): void => keep([found]);
+
 /** `name` is the last part of the import, and `family` is null if the lock file does not have it. */
 export function googleFont(name: string, family: string | null, files: readonly ProjectFont[]) {
   const module = `@remotion/google-fonts/${name}`;
   const made = new Map<ProjectFont, FontFace>();
 
-  const unsupported = (part: string, message: string, fix: string) => refuse("apiPart", `${part} of ${module}`, message, fix);
+  const unsupported = (part: string, message: string, fix: string): never => {
+    const found = problem("apiPart", `${part} of ${module}`, message, fix);
+    report(found);
+    throw refusal(found);
+  };
   const fontFamily = family ?? name;
   /** "TitanOne" is the family "Titan One", and only the lock file can say so. The bundler calls this if a project uses the name. */
   function unknownFamily(): string {
-    // This runs once, but a component may be what has asked for the module. Every later frame uses the name too.
-    keep([problem("fontMissing", `fontFamily of ${module}`, `the name of this family is not known, because it is not in the project's ${LOCK}`, "List the family there with its files. docs/contracts/font-lock.md describes the format.")]);
+    report(problem("fontMissing", `fontFamily of ${module}`, `the name of this family is not known, because it is not in the project's ${LOCK}`, "List the family there with its files. docs/contracts/font-lock.md describes the format."));
     return name;
   }
 
@@ -46,7 +55,7 @@ export function googleFont(name: string, family: string | null, files: readonly 
   }
   function missing(style: string, weight: string): void {
     const path = `fonts/${name.toLowerCase()}/${weight}${style === "normal" ? "" : `-${style}`}-${SUBSET}.woff2`;
-    note(
+    report(
       problem(
         "fontMissing",
         `${module}: ${style} ${weight}, ${SUBSET}`,
@@ -93,7 +102,7 @@ export function googleFont(name: string, family: string | null, files: readonly 
     }
     const wanted = listOf("weights", weights);
     for (const subset of listOf("subsets", subsets)) {
-      if (subset !== SUBSET) note(problem("apiPart", `loadFont({ subsets: ["${subset}"] }) of ${module}`, `only the subset "${SUBSET}" is supported yet`, `Use subsets: ["${SUBSET}"], if the text needs no other characters.`));
+      if (subset !== SUBSET) report(problem("apiPart", `loadFont({ subsets: ["${subset}"] }) of ${module}`, `only the subset "${SUBSET}" is supported yet`, `Use subsets: ["${SUBSET}"], if the text needs no other characters.`));
     }
     const faces: FontFace[] = [];
     for (const weight of wanted) {

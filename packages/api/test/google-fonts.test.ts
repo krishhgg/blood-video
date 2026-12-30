@@ -230,6 +230,39 @@ test("does not guess the name of a family that is not in the project", async (t)
   }
 });
 
+test("every error stays for later frames, if only the first one runs the module that calls", async (t) => {
+  const MODULE = "of @remotion/google-fonts/TitanOne";
+  const [regular, bold] = BOTH!;
+  const load = (style: string, options: string) => `loadFont(${style}, ${options})`;
+  const kinds: [value: string, reported: string, families?: Locked[]][] = [
+    [load('"normal"', '{ weights: ["400"], subsets: ["latin"] }'), "BV4010 @remotion/google-fonts/TitanOne: normal 400, latin", []],
+    [load('"normal"', '{ weights: ["500"], subsets: ["latin"] }'), "BV4010 @remotion/google-fonts/TitanOne: normal 500, latin"],
+    [load('"normal"', '{ weights: ["400"], subsets: ["latin", "greek"] }'), `BV3003 loadFont({ subsets: ["greek"] }) ${MODULE}`],
+    [load('"normal"', '{ weights: ["400"] }'), `BV3003 loadFont() ${MODULE}`],
+    [load('"normal"', '{ weights: [], subsets: ["latin"] }'), `BV3003 loadFont() ${MODULE}`],
+    [load("undefined", "{}"), `BV3003 loadFont() ${MODULE}`],
+    [load('"oblique"', "{}"), `BV3003 loadFont() ${MODULE}`],
+    [load('"normal"', '{ weights: ["400"], subsets: ["latin"], document: {} }'), `BV3003 loadFont({ document }) ${MODULE}`],
+    [load('"normal"', '{ weights: ["400"], subsets: ["latin"] }'), `BV3003 loadFont() ${MODULE}`, [{ weights: [regular!, [400, "normal", "Poppins-Regular.ttf", "U+100"]] }]],
+    [load('"normal"', '{ weights: ["400"], subsets: ["latin"] }'), `BV3003 loadFont() ${MODULE}`, [{ weights: [regular!, [700, "normal", "Poppins-Bold.ttf", "U+0-FF"]] }]],
+    ["getInfo()", `BV3003 getInfo() ${MODULE}`],
+    ["loadVariableFont()", `BV3003 loadVariableFont() ${MODULE}`],
+    ["{ fontFamily }", `BV4010 fontFamily ${MODULE}`, []],
+  ];
+  for (const [value, reported, families = [{ weights: [regular!, bold!] }]] of kinds) {
+    const root = project(t, `Shows = () => createElement("p", null, require("./font.ts").family === "Titan One" ? "yes" : "no");`, families);
+    const name = /^\w+/.exec(value)?.[0] ?? "fontFamily";
+    writeFileSync(join(root, "font.ts"), `// @ts-nocheck\nimport { ${name} } from "@remotion/google-fonts/TitanOne";\nexport let family = "serif";\ntry { family = (${value}).fontFamily; } catch {}\n`);
+    await inBoth((await bundled(root)).files["bundle.js"], async (host, engine) => {
+      for (const at of [0, 1, 2]) {
+        // BV4003 is about a font that only frame 0 added. loading-fonts.test.ts has that.
+        const errors = (await frame(host, "Shows", at)).diagnostics.filter(({ code }) => code !== "BV4003");
+        assert.deepEqual(said(errors), [reported], `${engine}: ${value}, frame ${at}`);
+      }
+    });
+  }
+});
+
 test("a project that replaces FontFace does not change loadFont()", async (t) => {
   const root = project(t, `globalThis.FontFace = class { load() { return Promise.resolve(this); } };\nloadFont("normal", { weights: ["400"], ...LATIN });\n${SHOW("1")}`);
   await inBoth((await bundled(root)).files["bundle.js"], async (host, engine) => {
