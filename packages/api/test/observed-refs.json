@@ -222,6 +222,121 @@
    ]
   },
   {
+   "name": "setProperty() with an empty text or null takes the style away",
+   "steps": [
+    {
+     "style": "opacity: 0.4; color: red; --a: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red; --a: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "--a: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "taking away what is not there",
+   "steps": [
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "undefined is no value, so the style stays",
+   "steps": [
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "clearing the parts of a margin that the project has set one by one",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-top: 5px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-top: 5px; margin-left: 6px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-left: 6px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
    "name": "removeProperty()",
    "steps": [
     {
@@ -996,6 +1111,41 @@
       "title": "x"
      },
      "text": ""
+    }
+   ]
+  },
+  {
+   "name": "undefined and an empty text take the text away",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": "a"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "b"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
     }
    ]
   },
