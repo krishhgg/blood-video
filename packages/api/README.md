@@ -20,7 +20,7 @@ We differ on purpose here:
 | `interpolateColors()` called with NaN | Returns a colour | Throws |
 | `hwb()` in `interpolateColors()` with numbers that have no `%` | Draws a grey | Throws |
 
-`interpolateColors()` takes hex colours, the 148 names of CSS, `rgb()`, `rgba()`, `hsl()` and `hsla()` with commas, and `hwb()`, `lab()`, `lch()`, `oklab()` and `oklch()` with spaces. It mixes in sRGB and returns `rgba()`. **`lab()` and `lch()` give the colours that Remotion gives, and a browser shows others for the same text**, because Remotion's numbers do not have the step from D50 to D65 that CSS has.
+`interpolateColors()` takes hex colours, the 148 names of CSS, `rgb()`, `rgba()`, `hsl()` and `hsla()` with commas, and `hwb()`, `lab()`, `lch()`, `oklab()` and `oklch()` with spaces. It mixes in sRGB and returns `rgba()`. **`lab()` and `lch()` give the colours that Remotion gives, and a browser shows others for the same text**, because Remotion's numbers do not have the step from D50 to D65 that CSS has. With `hsl()` or `hsla()`, red, green or blue is now and then one step of 255 away from Remotion: in 8 of 12,000 random calls with `hsla()`.
 
 ### Limits
 
