@@ -147,6 +147,8 @@ These are left out, unless a line of `@source` says otherwise: `node_modules` an
 
 **A file of the bundle is not searched because it is in the bundle.** A package in `node_modules` has no rules in Tailwind either unless `@source` names it, and with them the picture would be another one. A class that is put together while the video runs, such as `` `p-[${size}px]` ``, has no rule either, as in Tailwind. It stays on the element.
 
+An override in `remotion.config.ts` that is only `enableTailwind` from `@remotion/tailwind-v4` is no error, because the bundler does the same: `Config.overrideWebpackConfig(enableTailwind)`, or in a function that only returns `enableTailwind(config)`. The documentation of that package shows the second one. With anything else in it, the override is still BV1016. As in Remotion 4.0.550, the project's settings for PostCSS are not read with it.
+
 A remote `@import` moves to the start of the sheet, because it counts only there.
 
 ### Tailwind 3
