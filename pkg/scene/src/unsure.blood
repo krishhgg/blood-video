@@ -7,7 +7,8 @@ priv const ALLOWED_STEPS: u32 = 2
 /// Which element a clip belongs to, and what of it.
 priv struct CutBy { feature: str, source: Option<bvideo.contract.SourcePos> }
 
-/// Warns if the last digit of a number decides where a clip ends. See "The last digit of a clip" in docs/drawing.md. Only
+/// Warns if rounding may move an edge of a clip. See "The last digit of a clip" in docs/drawing.md. The answer is a bound, so
+/// the texts name no cause. A single edge moves by a quarter of a pixel at most, or the bound is not known. Only
 /// the first element is named, for each feature and each of the two texts. `cut_by` has the clips in the order of the list, which stays as it is.
 priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut found: Findings) {
     // The outermost first.
@@ -28,11 +29,11 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
                 let steps = bvideo.draw.unsure_clip_steps(shape, open, list.width, list.height)
                 if steps <= ALLOWED_STEPS || !named.insert((by.feature.clone(), steps == 255)) { continue }
                 let why = if steps == 255 {
-                    "the transforms around this element are so large or so small that the last digit of a number decides where it is cut off, so the picture may differ. Look at all of its edges: a browser can cut somewhere else"
+                    "rounding can add up over the transforms around this element, and we cannot tell how far, so the picture may differ. Look at each edge where it is cut off: a browser can cut somewhere else"
                 } else {
-                    "an edge where this element is cut off lies almost exactly half way between two quarters of a pixel, so the picture may differ. Look at its upper and lower edge: the row of pixels there can be lighter or darker, by up to about 64 of 255 for each edge that moves. The left and the right edge can change too, by less"
+                    "rounding can add up over the transforms around this element, so the picture may differ. Look at each edge where it is cut off: in a browser it can be up to a quarter of a pixel elsewhere, which makes the pixels there lighter or darker by up to 64 of 255. One possible reason is an edge half way between two quarters of a pixel"
                 }
-                found.warning("BV5013", by.feature, "$why. Other elements can have this too", by.source, "Compare this frame with a browser. If you see a difference, move or scale the element by another amount.")
+                found.warning("BV5013", by.feature, "$why. Other elements can have this too", by.source, "Compare this frame with a browser. If you see a difference, put fewer transforms inside each other, or move or scale the element by another amount.")
             },
             _ => {},
         }
