@@ -198,15 +198,12 @@ priv fn along(start: f64, end: f64, size: f64, scale: f64, is_html5: bool) -> Op
     let length = size * scale
     let first = start + (end - start - length) / 2.0
     // Recorded, but not confirmed for all boxes: Html5Video rounds the length by itself.
-    let last = if is_html5 { nearest(first) + nearest(length) } else { nearest(first + length) }
-    let to = std.f64.max(nearest(first), nearest(start))
+    let begin = nearest(first)
+    let last = if is_html5 { begin + nearest(length) } else { nearest(first + length) }
+    let to = std.f64.max(begin, nearest(start))
     let until = std.f64.min(last, nearest(end))
     if !(until > to) { return .None }
-    let cut = std.f64.max(start - first, 0.0) / scale
-    let left = whole_if_close(cut)
-    let rest = whole_if_close(size - 2.0 * cut)
-    .Some((left, rest, to, until - to))
+    // Recorded: the whole picture goes to whole pixels first, and then the box cuts it. So the cut is not `(start - first) / scale`.
+    let drawn = last - begin
+    .Some(((to - begin) * size / drawn, (until - to) * size / drawn, to, until - to))
 }
-
-/// A rounding error must not cut a sliver off a picture that is shown as a whole.
-priv fn whole_if_close(x: f64) -> f64 { if (x - x.round()).abs() < 1e-6 { x.round() } else { x } }

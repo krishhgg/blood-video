@@ -2,7 +2,9 @@ namespace bvideo.draw
 
 // The filter is that of docs/contracts/display-list.md: a smaller copy with halved sides if one is
 // large enough, then the four pixels around each place. The weights go in steps of 1/16 if the picture
-// is upright, and are exact if it is turned or skewed.
+// is upright, and are exact if it is turned or skewed. The pictures of two video elements have rules of
+// their own: `Video` has no smaller copies, and `Html5Video` has none and always exact weights
+// (docs/contracts/video.md, own recording).
 
 /// A part of a picture, in whole pixels.
 @derive(Copy, Eq, Hash, Show)
@@ -14,6 +16,12 @@ priv struct Raster { width: u64, height: u64, pixels: Vec<u8> }
 /// `used` is the last frame that named it. Its pixels can be dropped, but its size and its number stay.
 priv struct Loaded { sha256: [u8; 32], raster: Raster, used: u64 = 0 }
 
+/// A picture of a video, for one frame only. Its number in the album is `LENT` and its place in the list.
+priv struct Lent { resource: bvideo.contract.Resource, raster: Raster }
+
+/// Above every number of a picture that stays.
+priv const LENT: u64 = 4294967296
+
 /// `cut` of a picture, with sides `level` times halved.
 @derive(Copy, Eq, Hash)
 priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
@@ -22,8 +30,8 @@ priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
 priv struct Smaller { key: CopyKey, raster: Raster, used: u64 }
 
 /// The pictures of a drawer, and smaller copies of them. `numbers` finds a picture by its digest. `limit` is for what is kept between frames,
-/// and `most` for the copies of one frame, which have `in_use` bytes so far.
-priv struct Album { pictures: Vec<Loaded>, numbers: Map<bvideo.contract.DigestKey, u64>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
+/// and `most` for the copies of one frame, which have `in_use` bytes so far. `lent` is empty between the frames.
+priv struct Album { pictures: Vec<Loaded>, lent: Vec<Lent>, numbers: Map<bvideo.contract.DigestKey, u64>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
 
 /// The copies for one frame take more than `most`.
 @derive(Copy)
@@ -48,7 +56,7 @@ priv const SEAM: f64 = 0.001
 /// A place in a repeated picture this near below a sixteenth is on it, in sixteenths. Our own choice.
 priv const STEP_SLACK: f64 = 0.0001
 
-priv fn new_album(limit: u64) -> Album { Album { pictures: [], numbers: Map.new(), copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
+priv fn new_album(limit: u64) -> Album { Album { pictures: [], lent: [], numbers: Map.new(), copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
 
 priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
     let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
@@ -67,6 +75,32 @@ priv fn is_dropped(p: Loaded) -> bool { p.raster.pixels.is_empty() }
 
 priv fn find_picture(a: Album, sha256: [u8; 32]) -> Option<u64> { a.numbers.lookup(bvideo.contract.DigestKey.of(sha256)) }
 
+/// The number of the picture that a resource names, whether it stays or is lent.
+priv fn find_resource(a: Album, r: bvideo.contract.Resource) -> Option<u64> {
+    if r.kind == .Image { return find_picture(a, r.sha256) }
+    let .Some(i) = a.lent.find_index({ l => l.resource == r }) else { return .None }
+    .Some(LENT + i)
+}
+
+priv fn raster_of(a: Album, number: u64) -> view Raster { if number >= LENT { a.lent[number - LENT].raster } else { a.pictures[number].raster } }
+
+/// Forgets the lent pictures, and the copies that were made of them.
+priv fn give_back(mut a: Album) {
+    a.lent = []
+    let at = 0u64
+    let had = a.copies.len()
+    while at < a.copies.len() {
+        if a.copies[at].key.picture >= LENT { let _ = a.copies.swap_remove(at) catch { std.NotFound { .. } => break } } else { at += 1 }
+    }
+    if a.copies.len() != had { a.count_places() }
+}
+
+priv fn Album.count_places(mut a: Album) {
+    a.places = Map.new()
+    for i in 0..a.copies.len() { a.places.insert(a.copies[i].key, i) }
+}
+
+/// Without the lent pictures: nothing that `trim` drops would make them smaller.
 priv fn bytes_of(a: Album) -> u64 {
     let bytes = 0u64
     for p in a.pictures { bytes += p.raster.pixels.len() }
@@ -80,8 +114,11 @@ priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
     a.in_use = 0
     let bytes = 0u64
     for r in resources {
-        if r.kind != .Image { continue }
-        let .Some(i) = find_picture(a, r.sha256) else { continue }
+        let .Some(i) = find_resource(a, r) else { continue }
+        if i >= LENT {
+            bytes += a.lent[i - LENT].raster.width * a.lent[i - LENT].raster.height * 4
+            continue
+        }
         // The same picture can be there twice.
         if a.pictures[i].used == a.frame { continue }
         a.pictures[i].used = a.frame
@@ -118,13 +155,12 @@ priv fn trim(mut a: Album) {
         if a.copies[at].raster.pixels.is_empty() { let _ = a.copies.swap_remove(at) catch { std.NotFound { .. } => break } } else { at += 1 }
     }
     if a.copies.len() == had { return }
-    a.places = Map.new()
-    for i in 0..a.copies.len() { a.places.insert(a.copies[i].key, i) }
+    a.count_places()
 }
 
 /// Whether `from` lies in the picture. Less than 1/64 px outside is only rounding.
 priv fn holds(a: Album, number: u64, from: bvideo.contract.Rect) -> bool {
-    let r = a.pictures[number].raster
+    let r = raster_of(a, number)
     let inside: fn(f32, f32, u64) -> bool = { at, length, side => at.to_f64() >= -0.015625 && at.to_f64() + length.to_f64() <= side.to_f64() + 0.015625 }
     inside(from.x, from.width, r.width) && inside(from.y, from.height, r.height)
 }
@@ -137,7 +173,7 @@ priv fn view_of(mut a: Album, number: u64, from: bvideo.contract.Rect, to: bvide
 
 /// The same for copies of the whole picture that fill `to`. `tile` is one of them.
 priv fn view_of_tiles(mut a: Album, number: u64, tile: bvideo.contract.Rect, to: bvideo.contract.Rect, across: bool, down: bool, m: Matrix, w: u32, h: u32) -> Option<View> fails { AlbumFull } {
-    let (width, height) = (a.pictures[number].raster.width.to_f32(), a.pictures[number].raster.height.to_f32())
+    let (width, height) = (raster_of(a, number).width.to_f32(), raster_of(a, number).height.to_f32())
     let (x, y) = (round32(tile.width.to_f64() / width.to_f64()), round32(tile.height.to_f64() / height.to_f64()))
     let (column, row) = corner_in_view(m, w.to_f64(), h.to_f64())
     let (e, crosses) = first_tile(tile.x, tile.width, to.x, to.width, (m.a * m.a + m.b * m.b).sqrt(), column, across)
@@ -178,7 +214,7 @@ priv fn part_of_tile(v: f64, size: f64) -> f64 {
 /// `x`, `y`, `e` and `f` lead from the picture to the space of `m`. `size` is its size there, if it is known better than
 /// from the factors: 5 px times the `f32` 0.7 are less than 3.5 px.
 priv fn view_at(mut a: Album, number: u64, from: bvideo.contract.Rect, x: f64, y: f64, e: f64, f: f64, size: Option<(f64, f64)>, m: Matrix) -> Option<View> fails { AlbumFull } {
-    let (width, height) = (a.pictures[number].raster.width, a.pictures[number].raster.height)
+    let (width, height) = (raster_of(a, number).width, raster_of(a, number).height)
     let forward = Matrix { a: m.a * x, b: m.b * x, c: m.c * y, d: m.d * y, e: m.a * e + m.c * f + m.e, f: m.b * e + m.d * f + m.f }
     let back = short_inverse(forward)
     for v in [back.a, back.b, back.c, back.d, back.e, back.f] {
@@ -196,7 +232,8 @@ priv fn view_at(mut a: Album, number: u64, from: bvideo.contract.Rect, x: f64, y
     let (wide, high) = (pixels_of(wide), pixels_of(high))
     // Chromium shows nothing of a picture that is less than half a pixel wide or high.
     if wide < 1.0 || high < 1.0 { return .None }
-    let level = level_for(cut, wide, high)
+    let kind = kind_of(a, number)
+    let level = if kind is .MediaPicture | .Html5Picture { 0 } else { level_for(cut, wide, high) }
     // Without a copy, places count from the corner of the picture.
     let (copy, part, dx, dy): (Option<u64>, Cut, f64, f64) = if level == 0 { (.None, cut, 0.0, 0.0) } else {
         let copy = copy_of(mut a, CopyKey { picture: number, cut, level })?
@@ -204,8 +241,11 @@ priv fn view_at(mut a: Album, number: u64, from: bvideo.contract.Rect, x: f64, y
     }
     let (sx, sy) = (part.width.to_f64() / cut.width.to_f64(), part.height.to_f64() / cut.height.to_f64())
     let map = short(Matrix { a: back.a * sx, b: back.b * sy, c: back.c * sx, d: back.d * sy, e: (back.e - dx) * sx, f: (back.f - dy) * sy })
-    .Some(View { picture: number, copy, map, part, across: false, down: false, exact: !is_upright(map) })
+    .Some(View { picture: number, copy, map, part, across: false, down: false, exact: !is_upright(map) || kind == .Html5Picture })
 }
+
+/// Which element shows the picture. All that stay are images.
+priv fn kind_of(a: Album, number: u64) -> bvideo.contract.ResourceKind { if number < LENT { .Image } else { a.lent[number - LENT].resource.kind } }
 
 /// The inverse in f32. Its offsets come from the factors as they are after that.
 priv fn short_inverse(m: Matrix) -> Matrix {
@@ -263,7 +303,7 @@ priv fn make_copies(mut a: Album) {
     for i in 0..a.copies.len() {
         let c = a.copies[i]
         if c.used != a.frame || !c.raster.pixels.is_empty() { continue }
-        a.copies[i].raster = shrink(a.pictures[c.key.picture].raster, c.key.cut, c.raster.width, c.raster.height)
+        a.copies[i].raster = shrink(raster_of(a, c.key.picture), c.key.cut, c.raster.width, c.raster.height)
     }
 }
 
@@ -343,7 +383,7 @@ priv fn between_pixels(i: u64, old: u64, new: u64) -> (u64, u64, u64) {
 /// Writes the colours of the pixels `from..to` of row `y`. `first` is where the picture begins in this row,
 /// without clips.
 priv fn read(a: Album, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
-    if view.copy is .Some(i) { read_row(a.copies[i].raster, view, y, first, from, to, mut out) } else { read_row(a.pictures[view.picture].raster, view, y, first, from, to, mut out) }
+    if view.copy is .Some(i) { read_row(a.copies[i].raster, view, y, first, from, to, mut out) } else { read_row(raster_of(a, view.picture), view, y, first, from, to, mut out) }
 }
 
 /// Whether columns stay upright and rows level. A turn by 180 degrees and a mirrored picture count too.
@@ -357,7 +397,7 @@ priv fn is_as_is(v: View) -> bool {
 
 /// Whether `from` is all of a picture.
 priv fn is_whole(a: Album, number: u64, from: bvideo.contract.Rect) -> bool {
-    let r = a.pictures[number].raster
+    let r = raster_of(a, number)
     from.x == 0.0 && from.y == 0.0 && from.width.to_f64() == r.width.to_f64() && from.height.to_f64() == r.height.to_f64()
 }
 
