@@ -13,19 +13,19 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { score } from "./lib/compare.mjs";
+import { highest, lowest, score } from "./lib/compare.mjs";
 import { save } from "./lib/files.mjs";
 import { judgeProject, LINES } from "./lib/judge.mjs";
 
 const NOT_CHECKED = "Not checked: the video file and its sound. Only the drawn frames were compared.";
-const lowest = (values) => (values.length > 0 ? score(Math.min(...values), 5) : "none");
+const worst = (values) => (values.length > 0 ? score(lowest(values), 5) : "none");
 
 function print(result) {
   console.log(`${result.verdict.toUpperCase()}  ${result.name}${result.codes ? `  ${result.codes.join(", ")}` : ""}`);
   const compared = (result.frames ?? []).filter((f) => f.flat);
   if (compared.length > 0 && result.characters === 0) console.log("  the reference reports no text");
   if (compared.length > 0) {
-    console.log(`  ${compared.length} frames: lowest SSIM ${lowest(compared.map((f) => f.ssim))}, lowest text SSIM ${lowest(compared.flatMap((f) => f.text))}, flat areas differ by ${Math.max(...compared.map((f) => f.flat.largest))}`);
+    console.log(`  ${compared.length} frames: lowest SSIM ${worst(compared.map((f) => f.ssim))}, lowest text SSIM ${worst(compared.flatMap((f) => f.text))}, flat areas differ by ${highest(compared.map((f) => f.flat.largest))}`);
     console.log(`  measured on ${result.textBoxes} text boxes (${result.textFrom}) and ${result.flatPixels} flat pixels`);
   }
   for (const { code, feature, firstFrame, frames } of result.warnings ?? []) {

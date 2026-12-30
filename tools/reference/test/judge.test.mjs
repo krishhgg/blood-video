@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, linkSync, readFileSync, rmSync, symlinkSync, 
 import { join } from "node:path";
 import { test } from "node:test";
 import pngjs from "pngjs";
-import { encode, score } from "../lib/compare.mjs";
+import { encode, highest, lowest, score } from "../lib/compare.mjs";
 import { save, sha256 } from "../lib/files.mjs";
 import { compareFlat, judgeFrame, judgeProject, LINES } from "../lib/judge.mjs";
 import { temporaryFolder } from "./folder.mjs";
@@ -246,6 +246,11 @@ test("a score below the line never reads as if it held the line", () => {
   // Cutting off at 4 digits gives 0.9000 here, because 0.8999999999999999 * 10000 is 9000.
   assert.equal(score(0.8999999999999999, 4), "0.8999999999999999");
   assert.equal(score(1, 5), "1.00000");
+});
+
+test("the lowest and highest value are found in a list of any length", () => {
+  const values = Array.from({ length: 300_000 }, (_, i) => (i === 250_000 ? 0.5 : i === 7 ? 3 : 1));
+  assert.deepEqual([lowest(values), highest(values)], [0.5, 3]);
 });
 
 test("a line narrower than the window of SSIM is judged with its surroundings", () => {
