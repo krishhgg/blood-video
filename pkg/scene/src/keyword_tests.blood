@@ -24,7 +24,9 @@ priv fn seen(s: Style) -> str {
         .Px(n) => "$n",
     }
     let text = TextStyle { has_size: false, size: s.text.letter_size(), families: [], line_height: .Normal, ..s.text.clone() }
-    "$line_height ${Style { text, sides: NO_SIDES, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
+    // How a value was written does not show in the computed one. `transitions.jsonl` tests what these are for.
+    let shadows = [Shadow { is_current: false, ..one } for one in s.shadows]
+    "$line_height ${Style { text, shadows, has_row_gap: false, has_column_gap: false, background_is_current: false, motion: [], sides: NO_SIDES, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
 }
 
 /// Compares recorded declarations, and returns those that are refused though the browser takes them.

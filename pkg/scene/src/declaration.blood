@@ -24,8 +24,8 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 63] = [
-    ("animation", "none"), ("animation-name", "none"), ("backdrop-filter", "none"), ("backface-visibility", "visible"),
+priv const WITHOUT_EFFECT: [(str, str); 60] = [
+    ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
     ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
@@ -36,7 +36,7 @@ priv const WITHOUT_EFFECT: [(str, str); 63] = [
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
-    ("transform-style", "flat"), ("transition", "none"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
+    ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
     ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
 ]
 
@@ -120,12 +120,6 @@ priv struct Refusal { code: str, message: str, fix: str }
 
 /// Why a property is not supported.
 priv fn refusal_of(name: str) -> Refusal {
-    if name == "animation" || name == "animation-name" {
-        return Refusal { code: "BV2006", message: "an animation of a style sheet is not supported, because it runs by the clock of the browser", fix: "Compute the values from useCurrentFrame()." }
-    }
-    if name.starts_with("transition") {
-        return Refusal { code: "BV2007", message: "a transition is not supported, because it runs by the clock of the browser", fix: "Compute the values from useCurrentFrame(), or remove it." }
-    }
     Refusal { code: "BV2001", message: "this CSS property is not supported", fix: "Remove it, or use the properties that docs/css.md lists." }
 }
 
@@ -141,9 +135,9 @@ priv fn Cascade.refuse(c: Cascade, why: Refusal, name: str, value: str, m: Match
 /// printing or macOS, or about lists, tables, grids, floats, animations, transitions and lines, which are reported
 /// by their `display`, `float`, `animation-name`, `transition-duration`, `outline-style` or `text-decoration-line`.
 /// `testdata/check_unseen.mjs` compares pictures.
-priv const UNSEEN: [str; 68] = [
+priv const UNSEEN: [str; 64] = [
     "-webkit-font-smoothing", "-webkit-tap-highlight-color", "-webkit-user-drag", "accent-color", "animation-composition", "animation-delay",
-    "animation-direction", "animation-duration", "animation-fill-mode", "animation-iteration-count", "animation-play-state",
+    "animation-direction", "animation-iteration-count", "animation-play-state",
     "animation-timing-function", "border-collapse", "border-spacing", "break-after", "break-before", "break-inside", "caption-side", "caret-color",
     "clear", "cursor", "empty-cells", "grid-area", "grid-auto-columns", "grid-auto-flow", "grid-auto-rows", "grid-column", "grid-column-end",
     "grid-column-start", "grid-row", "grid-row-end", "grid-row-start", "grid-template", "grid-template-areas", "grid-template-columns",
@@ -151,16 +145,18 @@ priv const UNSEEN: [str; 68] = [
     "outline-width", "overscroll-behavior", "pointer-events", "print-color-adjust", "quotes", "scroll-behavior", "scroll-margin", "scroll-padding",
     "scroll-snap-align", "scroll-snap-stop", "scroll-snap-type", "scrollbar-color", "scrollbar-width", "tab-size", "table-layout",
     "text-decoration-color", "text-decoration-skip-ink", "text-decoration-style", "text-decoration-thickness", "text-size-adjust",
-    "text-underline-offset", "text-underline-position", "touch-action", "transition-behavior", "transition-property", "transition-timing-function",
+    "text-underline-offset", "text-underline-position", "touch-action", "transition-timing-function",
     "user-select", "widows",
 ]
 
 priv fn is_unseen(name: str) -> bool { holds(UNSEEN, name) }
 
 /// Widths go down to whole pixels, but not to none.
+priv fn whole_width(width: f64) -> u32 { if width == 0.0 { 0 } else { std.f64.max(width.floor(), 1.0).to_u32() } }
+
 priv fn border_of(side: Side, current: bvideo.contract.Color) -> Border {
     if !side.solid || side.width == 0.0 { return NO_BORDER }
-    Border { width: std.f64.max(side.width.floor(), 1.0).to_u32(), color: side.color ?? current }
+    Border { width: whole_width(side.width), color: side.color ?? current }
 }
 
 fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
@@ -231,11 +227,22 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "flex-basis" => c.style.basis = read_size(mut v, em, "auto")?,
         "flex" => read_flex(mut v, em, mut c.style)?,
         "gap" => {
-            c.style.row_gap = read_gap(mut v, em)?
-            c.style.column_gap = if v.is_empty() { c.style.row_gap } else { read_gap(mut v, em)? }
+            declare_one(mut c, "row-gap", mut v)?
+            if v.is_empty() {
+                c.style.column_gap = c.style.row_gap
+                c.style.has_column_gap = c.style.has_row_gap
+            } else {
+                declare_one(mut c, "column-gap", mut v)?
+            }
         },
-        "row-gap" => c.style.row_gap = read_gap(mut v, em)?,
-        "column-gap" => c.style.column_gap = read_gap(mut v, em)?,
+        "row-gap" => {
+            c.style.has_row_gap = !v.take_word("normal")
+            c.style.row_gap = if c.style.has_row_gap { read_extent(mut v, em)? } else { ZERO }
+        },
+        "column-gap" => {
+            c.style.has_column_gap = !v.take_word("normal")
+            c.style.column_gap = if c.style.has_column_gap { read_extent(mut v, em)? } else { ZERO }
+        },
         "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
         "align-content" => c.style.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) },
         "align-items" => c.style.align_items = read_align(mut v)?,
@@ -254,12 +261,16 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             .Percent(p) => p / 100.0,
             _ => fail BadValue {},
         }, 0.0, 1.0),
-        "background-color" => c.style.background = read_color(mut v, current)?,
+        "background-color" => {
+            c.style.background_is_current = v.take_word("currentcolor")
+            c.style.background = if c.style.background_is_current { current } else { read_color(mut v, current)? }
+        },
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "background" => {
             let picture = if v.is_empty() { false } else { v.tokens[v.at] == .Open("linear-gradient") }
             c.style.gradient = if picture { .Some(read_gradient(mut v, em, current)?) } else { .None }
-            c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
+            c.style.background_is_current = false
+            if picture || v.take_word("none") { c.style.background = CLEAR } else { declare_one(mut c, "background-color", mut v)? }
         },
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
         "transform" => c.style.transform = read_transforms(mut v, em)?,
@@ -269,6 +280,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.origin_y = y
         },
         _ => {
+            if name.starts_with("transition") || name.starts_with("animation") { return declare_motion(mut c.style, name, mut v)? }
             if border_part(name) is .Some((side, part)) { return read_border_part(mut v, em, current, side, part, mut c.style.sides)? }
             for (known, value) in WITHOUT_EFFECT {
                 if name == known && v.take_word(value) { return }
@@ -401,10 +413,6 @@ priv fn read_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
     if px >= 0.0 { px } else if is_cut { 0.0 } else { fail BadValue {} }
 }
 
-priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
-    if v.take_word("normal") { ZERO } else { read_extent(mut v, em)? }
-}
-
 /// `none` is the word for no size, `auto` or `none`.
 priv fn read_size(mut v: Values, em: f64, none: str) -> Size fails { BadValue } {
     if v.take_word(none) { .Auto } else { .Set(read_extent(mut v, em)?) }
@@ -448,7 +456,7 @@ priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Sid
         match part {
             0 => side.width = read_line_width(mut v, em)?,
             1 => side.solid = read_line_style(mut v)?,
-            _ => side.color = .Some(read_color(mut v, current)?),
+            _ => side.color = read_own_color(mut v, current)?,
         }
         if v.is_empty() { return side }
     }
@@ -468,6 +476,9 @@ priv fn part_at(v: Values) -> u64 fails { BadValue } {
         _ => 2,
     }
 }
+
+/// None for `currentcolor`.
+priv fn read_own_color(mut v: Values, current: bvideo.contract.Color) -> Option<bvideo.contract.Color> fails { BadValue } { if v.take_word("currentcolor") { .None } else { .Some(read_color(mut v, current)?) } }
 
 priv fn read_line_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
     if v.take_word("thin") { return 1.0 }
@@ -515,7 +526,7 @@ priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: 
     match part {
         0 => side.width = read_line_width(mut v, em)?,
         1 => side.solid = read_line_style(mut v)?,
-        _ => side.color = .Some(read_color(mut v, current)?),
+        _ => side.color = read_own_color(mut v, current)?,
     }
     side
 }
@@ -724,13 +735,14 @@ priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> 
     if v.take_word("none") { return out }
     while true {
         let color: Option<bvideo.contract.Color> = .None
-        if part_at(v)? == 2 { color = .Some(read_color(mut v, current)?) }
+        let has_color = part_at(v)? == 2
+        if has_color { color = read_own_color(mut v, current)? }
         let x = read_px(mut v, em)?
         let y = read_px(mut v, em)?
         let blur = if at_value(v) && part_at(v)? == 0 { read_width(mut v, em)? } else { 0.0 }
         let spread = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
-        if color.is_none() && at_value(v) { color = .Some(read_color(mut v, current)?) }
-        out.push(Shadow { x, y, blur, spread, color: color ?? current })
+        if !has_color && at_value(v) { color = read_own_color(mut v, current)? }
+        out.push(Shadow { x, y, blur, spread, color: color ?? current, is_current: color.is_none() })
         if v.is_empty() { return out }
         v.expect(.Comma)?
     }
