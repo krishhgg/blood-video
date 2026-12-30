@@ -184,6 +184,17 @@ pub fn Runtime.load_source(mut rt: Runtime, name: str, source: str) needs { Engi
     check(rt.host, Engine.load_source(rt.host, std.bytes.of_str(name), std.bytes.of_str(source)))?
 }
 
+/// What the bundle has to say about a load that failed, as JSON. Ask once, after [[Runtime.load]] or [[Runtime.load_source]] failed.
+/// From the writing API it is `{ "diagnostics": [], "explained": true }`. `explained` says whether the error of the load is one of
+/// the diagnostics, and it is then the last one. If not, report that error too.
+///
+/// Nothing if the bundle cannot be asked: the load ran out of memory or time, the script does not parse, it does not use
+/// the writing API, or the answer failed. Then there is only the error of the load. The runtime still refuses every other call.
+pub fn Runtime.load_problems(mut rt: Runtime) -> Option<str> needs { Engine } {
+    if Engine.load_problems(rt.host) != OK { return .None }
+    .Some(output_text(rt.host))
+}
+
 /// Calls the bundle's handler with `(frame, time_ms)` and returns the bytes it produced. If the
 /// handler returns a promise, runs timers in virtual time until it settles.
 pub fn Runtime.render(mut rt: Runtime, frame: u32, time_ms: f64) -> Vec<u8> needs { Engine } fails { Error } {

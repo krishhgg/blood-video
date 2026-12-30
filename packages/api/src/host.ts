@@ -5,6 +5,7 @@ import type { ScriptWriter } from "./wire.ts";
 interface Offered {
   connect?: (project: object) => void;
   loaded?: () => void;
+  onFailedLoad?: (explain: (error: unknown) => object) => void;
   SceneWriter?: typeof ScriptWriter;
 }
 const globals = globalThis as { bloodVideo?: Offered };
@@ -13,6 +14,8 @@ const offered = globals.bloodVideo;
 export const connect = typeof offered?.connect === "function" ? offered.connect.bind(offered) : null;
 /** To be called once, when nothing of the project's loading is left. From then on, the host reports changed built-in objects. */
 export const tellLoaded = typeof offered?.loaded === "function" ? offered.loaded.bind(offered) : null;
+/** Takes a function that the host calls if the bundle throws while it loads. */
+export const onFailedLoad = typeof offered?.onFailedLoad === "function" ? offered.onFailedLoad.bind(offered) : null;
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
 delete globals.bloodVideo;

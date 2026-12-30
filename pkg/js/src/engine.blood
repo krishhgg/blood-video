@@ -72,6 +72,7 @@ pub shareable extern service Engine {
     fn compile(host: u64, name: [u8], source: [u8], mut cache: u64) -> i32 = "bvjs_compile"
     fn load(host: u64, cache: u64) -> i32 = "bvjs_load"
     fn load_source(host: u64, name: [u8], source: [u8]) -> i32 = "bvjs_load_source"
+    fn load_problems(host: u64) -> i32 = "bvjs_load_problems"
     fn cache_close(cache: u64) = "bvjs_cache_close"
     fn render(host: u64, frame: u32, time_ms: f64) -> i32 = "bvjs_render"
     fn compositions(host: u64, props: [u8]) -> i32 = "bvjs_compositions"

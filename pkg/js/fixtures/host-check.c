@@ -140,6 +140,9 @@ static const char *const BUNDLES[] = {
     "bloodVideo.connect({ compositions: () => [{ id: 'a', list: [1, undefined, [], {}], none: undefined, date: new Date(0) }], evaluate: ({ frame }) => { Array.prototype.toJSON = () => []; return { ops: new Uint8Array([frame]), diagnostics: [{ code: 'x'.repeat(300), at: null }], fonts: [], stack: null } }, waitingFor: () => [] })",
     "globalThis.Map = class extends Map {}; globalThis.FontFace = class {}; Array.prototype.last = () => 1; bloodVideo.connect({ compositions: () => [], evaluate: () => { delete Array.prototype.last; Map.prototype['\\ud800'] = 1; delete globalThis.Set; Object.freeze(Object.getPrototypeOf([].values())); FontFace.prototype.x = {}; Error.stackTraceLimit = 1; return { ops: new Uint8Array(1), diagnostics: [], fonts: [], stack: null } }, waitingFor: () => [] })",
     "try { atLoad } catch {} bloodVideo.onFrame((f) => { try { localStorage } catch {} const all = bloodVideo.takeUndefinedNames(); try { kept } catch {} return Uint8Array.from(all, (n) => n.length) })",
+    "bloodVideo.onFailedLoad((e) => ({ diagnostics: [{ message: e.message + ' \\u4e2d' }], explained: e instanceof TypeError })); Promise.reject(1); setTimeout(() => {}, 5); throw new TypeError('at the top')",
+    "bloodVideo.onFailedLoad(async (e) => { throw e }); queueMicrotask(() => { throw 'in a job' })",
+    "bloodVideo.onFailedLoad(() => { throw 1 }); throw undefined",
     "syntax error",
     "",
     "class A { static s = () => 1; get g() { return 1 } }; bloodVideo.onFrame(function outer() { const all = [outer, A, A.s, () => outer].map(String).join(); return Uint8Array.from(all, (c) => c.charCodeAt(0)) })",
@@ -216,6 +219,10 @@ static bool run_bundle(const char *source, uint64_t memory_limit, long failing, 
     int32_t rc = cache ? bvjs_load(host, cache) : load(host, source);
     bvjs_cache_close(cache); /* The runtime goes on without it. */
     record(run, host, rc);
+    if (rc != BVJS_OK) {
+        record(run, host, bvjs_load_problems(host));
+    }
+    CHECK(bvjs_load_problems(host) == BVJS_FAILED); /* only once, and only after a failed load */
     const uint8_t *props = bytes(PROPS);
     size_t props_len = sizeof PROPS - 1;
     for (uint32_t frame = 0; frame < 2 && rc == BVJS_OK; frame++) {
@@ -254,6 +261,9 @@ static void compare(const char *what, size_t bundle, uint64_t amount, const Run 
         /* Too little memory must not look like a frame that waits for ever. */
         bool waits = (b->rc == BVJS_STALLED || b->rc == BVJS_WAIT_LIMIT) && b->rc != a->rc;
         if (b->rc != BVJS_OK && ran_the_bundle(b->rc) && !waits) {
+            if (a->rc == b->rc) {
+                continue; /* What a failed load is asked for comes after it. */
+            }
             return;
         }
         if (a->rc != b->rc || a->len != b->len || memcmp(a->bytes, b->bytes, a->len) != 0) {

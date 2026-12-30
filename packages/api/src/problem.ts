@@ -53,8 +53,10 @@ const append = (to: Diagnostic[], found: Diagnostic): void =>
 
 /** Without JSON, where a toJSON on Array.prototype or Object.prototype would make different problems look the same. */
 export function addNew(to: Diagnostic[], found: Diagnostic): void {
-  for (const one of to) {
-    const [a, b] = [one.source, found.source];
+  for (let i = 0; i < to.length; i++) {
+    const one = to[i]!;
+    const a = one.source;
+    const b = found.source;
     const samePlace = a === b || (a !== null && b !== null && a.file === b.file && a.line === b.line && a.column === b.column);
     if (samePlace && one.code === found.code && one.severity === found.severity && one.feature === found.feature && one.message === found.message && one.fix === found.fix) return;
   }
@@ -75,9 +77,18 @@ export const errorText = (error: unknown): string => (error instanceof Error ? `
 /** Thrown after its diagnostic has been noted. */
 export class Refusal extends Error {
   override name = "Refusal";
+  readonly #found: Diagnostic;
+  constructor(found: Diagnostic) {
+    super(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+    this.#found = found;
+  }
+  /** What was noted for this error, or null for any other value. A project cannot make one of these with another diagnostic. */
+  static found(error: unknown): Diagnostic | null {
+    return typeof error === "object" && error !== null && #found in error ? error.#found : null;
+  }
 }
 
-export const refusal = (found: Diagnostic): Refusal => new Refusal(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+export const refusal = (found: Diagnostic): Refusal => new Refusal(found);
 
 export function refuse(...details: Parameters<typeof problem>): never {
   const found = problem(...details);

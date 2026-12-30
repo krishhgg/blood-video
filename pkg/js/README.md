@@ -60,6 +60,16 @@ The interface is not frozen before the end of phase 1. One question is open: how
 
 After any error from a call that ran the bundle, its state is unknown. A React update may have stopped in the middle, for example. The runtime then refuses every later call with `Failed`. Close it and open another.
 
+**One question is allowed after a load that failed.** The project may have thrown at the top of a module, and then only the bundle knows the diagnostics. `rt.load_problems()` asks once and returns JSON:
+
+```js
+bloodVideo.onFailedLoad((error) => ({ diagnostics: [], explained: false })); // set before the project's modules run
+```
+
+`explained` says whether `error` is one of the diagnostics. The writing API then puts it last, so the stack of the failed load belongs to that one. If not, report the error of the load too. The host does not look inside the answer. It runs no promise jobs and no timers for it, and the runtime still refuses every other call.
+
+The answer is nothing if the load ran out of memory, passed `run_limit_ms` or ran timers without end, if the script does not parse or sets no such function, and if the function throws. Then the error of the load is all there is. After too deep recursion the question is allowed, because the stack is free again.
+
 `BadInput`, `BadCache`, `NoFrameHandler` and `NotConnected` come before anything runs, so the runtime stays usable.
 
 ## Memory

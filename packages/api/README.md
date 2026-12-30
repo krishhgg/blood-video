@@ -218,6 +218,8 @@ Such a host may also bring `bloodVideo.SceneWriter`, a class that writes the Sce
 
 It may also bring `bloodVideo.loaded()`. The bundle calls it once, in the first request: after the timers and fonts from loading, before the first component. From then on, a changed built-in object is a mistake of the project.
 
+It may also bring `bloodVideo.onFailedLoad(explain)`. The bundle calls it before any module of the project runs. If the project then throws while it loads, the host can call `explain(error)` and gets `{ diagnostics, explained }`: everything noted so far, each once, and whether the error is one of them. If it is, it is the last one. If `explained` is `false`, the project threw something else, and the host has to report that too. No frame can come from such a bundle.
+
 **Any other host** uses the global `bloodVideo`:
 
 1. Run the bundle in a context of its own, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again. Fonts that the project asked for while loading come with the first request.

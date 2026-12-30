@@ -152,6 +152,23 @@ export function dropTimers(): Diagnostic[] {
 
 /** What the project has noted while it loaded holds for every frame, even if it caught the error. */
 export const keepNoted = (): void => keep(takeNoted());
+/**
+ * For a host whose load has failed with this error. `explained`: refuse() threw it, so it is one of the diagnostics, and then it is the last.
+ * Project code has run and may have changed Array.prototype, so nothing here goes through an iterator or a setter.
+ */
+export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagnostic[]; explained: boolean } {
+  const noted = takeNoted();
+  const stopped = Refusal.found(error);
+  // First here, so that the same problem from before is left out.
+  const all: Diagnostic[] = [];
+  if (stopped !== null) addNew(all, stopped);
+  for (let i = 0; i < loadProblems.length; i++) addNew(all, loadProblems[i]!);
+  for (let i = 0; i < noted.length; i++) addNew(all, noted[i]!);
+  const diagnostics: Diagnostic[] = [];
+  for (let i = stopped === null ? 0 : 1; i < all.length; i++) addNew(diagnostics, all[i]!);
+  if (stopped !== null) addNew(diagnostics, stopped);
+  return { diagnostics, explained: stopped !== null };
+}
 /** For timers that the project set while it loaded. Returns false if there is none left, or if a font has to be settled first. */
 export function fireLoadTimer(): boolean {
   if (evaluating) return false;
