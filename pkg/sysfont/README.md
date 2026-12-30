@@ -1,6 +1,6 @@
 # Fonts of the computer
 
-A project can ask for a font that it does not bring along: `font-family: Menlo, monospace`. A browser then takes one that is installed. This package chooses one by the rules of Chromium on Linux. The renderer does not use it yet: such a text is still an error.
+A project can ask for a font that it does not bring along: `font-family: Menlo, monospace`. A browser then takes one that is installed. This package chooses one by the rules of Chromium on Linux. `blood-video render` uses it, and warns with BV4011. With `--strict-fonts` such a text is an error.
 
 ## Use
 

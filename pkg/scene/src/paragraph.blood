@@ -4,7 +4,7 @@ namespace bvideo.scene
 
 /// A `font-family` for which the fonts of the project are not enough. A kind of font without quotes is as in CSS, and one with
 /// quotes, which is a name, has them.
-@derive(Eq)
+@derive(Eq, Show)
 pub struct FontWish { pub families: Vec<str>, pub weight: u32, pub italic: bool }
 
 /// The font of the computer that a browser takes for an entry of a list, which stands at `nth`. The browser's own font after
