@@ -1,6 +1,7 @@
 // The interface between the JavaScript engine's host and a bundle. The README describes how a host uses it.
 import { createElement, type ReactElement } from "react";
 import { emptyBody, seenInBody } from "./body.ts";
+import { headToSend, headVersion, sendHeadAgain } from "./head.ts";
 import { missingBrowserPart } from "./browser.ts";
 import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
@@ -185,7 +186,7 @@ function compareAgain(picture: unknown[] | null): Result {
  * If the time follows the video, frame n is what frames 0 to n have led to. So each one is rendered in turn, and `frame` is where we are.
  * `soFar` is what was noted on the way. A frame answers with all of it, so the answer does not depend on which frames were asked for.
  */
-let order: { frame: number; isBetween: boolean; soFar: Diagnostic[] } | null = null;
+let order: { frame: number; isBetween: boolean; soFar: Diagnostic[]; head: number } | null = null;
 let forgetList: (() => void) | null = null;
 
 function unmount() {
@@ -208,6 +209,9 @@ function forget() {
   forgetObservers();
   forgetViews();
   emptyBody();
+  sendHeadAgain();
+  // A package gives each rule only once, so those of this video would be in the next one too, in an order that nobody asked for.
+  if (order !== null && order.head !== headVersion()) throw (broken = new Error("The video before has put styles into document.head. Load the bundle again for another one."));
   try {
     undoChanges();
   } catch (error) {
@@ -221,7 +225,7 @@ measureWith(() => {
   const [stage] = find(mounted.mount.container, STAGE);
   if (!stage) return null;
   const { frame } = order;
-  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage) };
+  return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, changes: () => scene.message(frame, stage, headToSend()) };
 });
 
 /** Loading is not over before it has ended its own holds and there is something to render. */
@@ -291,7 +295,7 @@ function begin(next: Request): void {
     if (videoTime !== null) {
       if (next.kind === "list") forgetList = leaveOut();
       else {
-        order = { frame: 0, isBetween: false, soFar: [] };
+        order = { frame: 0, isBetween: false, soFar: [], head: headVersion() };
         videoTime.goTo(0, 1);
       }
     }
@@ -489,7 +493,7 @@ function poll(): Result {
 
   const seen = seenInBody();
   if (seen.length > 0) return fail(...seen);
-  const { bytes, problems } = scene.message(frame, stage);
+  const { bytes, problems } = scene.message(frame, stage, headToSend());
   if (bytes === null) {
     broken = new Error("A message was too large to send, so later ones would build on a tree that the host does not have. Load the bundle again.");
     return fail(problem("tooLarge", named, `the changes in frame ${frame} do not fit in one message`, "Use fewer elements."));

@@ -3,6 +3,7 @@
 // the project. Around them a page has others, such as <body> and some <div>. So a search that could find one of those, or needs to know which
 // ones there are, is an error, and so is every other selector. An empty list always means that there is nothing.
 import { boxesInBody } from "./body.ts";
+import { stylesInHead } from "./head.ts";
 import { inPage } from "./sizes.ts";
 import { type HostElement, type HostNode, HostText, PROBLEM, STAGE } from "./tree.ts";
 
@@ -19,6 +20,8 @@ interface Compound {
   ids: string[];
   classes: string[];
   attributes: Attribute[];
+  /** Attributes that it must not have. */
+  without: string[];
   /** How it follows the one before: " ", ">", "+" or "~". "" for the first one. */
   joint: string;
 }
@@ -26,6 +29,8 @@ type Refuse = (why: string) => never;
 
 const NAME = String.raw`-?[A-Za-z_\u0080-\uffff][\w\u0080-\uffff-]*|--[\w\u0080-\uffff-]*`;
 const PART = new RegExp(String.raw`(\*)|(${NAME})|#(${NAME})|\.(${NAME})|\[\s*(${NAME})\s*(?:([~|^$*]?=)\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|(${NAME}))\s*([iI]?)\s*)?\]`, "y");
+/** The one use of :not() that is known: emotion asks for the styles that it has not made itself. */
+const NOT = new RegExp(String.raw`:not\(\s*\[\s*(${NAME})\s*\]\s*\)`, "y");
 const JOINT = /\s*([>+~,])\s*|\s+/y;
 /** What a page has that is not from the project. An attribute such as data-… or a class is taken as one of the project. */
 const AROUND = new Set(["html", "head", "body", "div", "script", "style", "meta", "link", "title", "base", "noscript"]);
@@ -42,12 +47,19 @@ function parse(text: string): Compound[][] | null {
   let [at, joint] = [0, ""];
   const source = text.trim();
   while (at < source.length) {
-    const one: Compound = { tag: null, ids: [], classes: [], attributes: [], joint };
+    const one: Compound = { tag: null, ids: [], classes: [], attributes: [], without: [], joint };
     const start = at;
     for (;;) {
       PART.lastIndex = at;
       const found = PART.exec(source);
-      if (found === null) break;
+      if (found === null) {
+        NOT.lastIndex = at;
+        const not = NOT.exec(source);
+        if (not === null) break;
+        one.without.push(not[1]!.toLowerCase());
+        at += not[0].length;
+        continue;
+      }
       const [all, any, tag, id, name, attribute, how, inDouble, inSingle, plain, flag] = found;
       if ((any ?? tag) !== undefined && at !== start) return null;
       if (tag !== undefined) one.tag = tag.toLowerCase();
@@ -99,6 +111,7 @@ function fits(node: HostElement, one: Compound, refuse: Refuse): boolean {
   if (!one.ids.every((id) => node.writable.attributes.get("id") === id)) return false;
   const classes = one.classes.length === 0 ? [] : node.writable.className.split(/[\t\n\f\r ]+/);
   if (!one.classes.every((name) => classes.includes(name))) return false;
+  if (!one.without.every((name) => valueOf(node, name, refuse) === null)) return false;
   return one.attributes.every(({ name, how, value, ignoresCase }) => {
     const own = valueOf(node, name, refuse);
     if (own === null) return false;
@@ -120,29 +133,33 @@ function matches(node: HostElement, chain: readonly Compound[], at: number, refu
       if (matches(up, chain, at - 1, refuse)) return true;
       if (one.joint === ">") return false;
     }
-    if (!node.isInPage || isOfTheProject(before)) return false;
+    if ((!node.isInPage && !node.isInHead) || isOfTheProject(before)) return false;
     // Everything is inside of these two, and what a script has put into <body> is right in there.
-    const isBare = before.ids.length + before.classes.length + before.attributes.length === 0;
-    if (at === 1 && isBare && (one.joint === " " ? before.tag === "html" || before.tag === "body" : before.tag === "body" && node.isInBody)) return true;
+    const isBare = before.ids.length + before.classes.length + before.attributes.length + before.without.length === 0;
+    if (at === 1 && isBare && node.isInHead && (before.tag === "head" || (one.joint === " " && before.tag === "html"))) return true;
+    if (at === 1 && isBare && !node.isInHead && (one.joint === " " ? before.tag === "html" || before.tag === "body" : before.tag === "body" && node.isInBody)) return true;
     return refuse("it asks for an element around those of the project, and which ones there are is not known here");
   }
   const parent = parentOf(node);
-  const siblings = elementsIn(parent !== null ? parent.shownChildren : node.isInPage ? (node.isInBody ? [] : inPage()) : [node]);
+  const siblings = elementsIn(parent !== null ? parent.shownChildren : node.isInHead ? stylesInHead() : node.isInPage ? (node.isInBody ? [] : inPage()) : [node]);
   const place = siblings.indexOf(node);
   for (let i = place - 1; i >= 0; i--) {
     if (matches(siblings[i]!, chain, at - 1, refuse)) return true;
     if (one.joint === "+") return false;
   }
-  if (parent !== null || !node.isInPage || isOfTheProject(before)) return false;
+  if (parent !== null || (!node.isInPage && !node.isInHead) || isOfTheProject(before)) return false;
   return refuse("it asks for an element beside those of the project, and which ones there are is not known here");
 }
 
-/** All elements that it finds, in their order in the page. `inside` is the element whose search it is, or null for that of the document. */
-export function search(text: string, inside: HostElement | null, refuse: Refuse): HostElement[] {
+/** styled-components looks for these two before it makes a <style>. Recorded: the page around the project has neither. */
+const NO_NONCE = /^meta\[(?:property="csp-nonce"|name="sc-nonce")\]$/;
+/** All elements that it finds, in their order in the page. `inside` is what is searched: an element, the head, or with null the document. */
+export function search(text: string, inside: HostElement | "head" | null, refuse: Refuse): HostElement[] {
+  if (inside === "head" && NO_NONCE.test(text)) return [];
   const lists = parse(text);
   if (lists === null) return refuse("only selectors with a tag, #id, .class and [attribute] are supported, joined with a space, >, + and ~, and lists of them");
   // In the page, what is inside of an element of the project is one of the project too.
-  if (inside === null && !lists.every((chain) => isOfTheProject(chain.at(-1)!) || chain.some((one, at) => isOfTheProject(one) && chain.slice(at + 1).every(({ joint }) => joint === " " || joint === ">")))) {
+  if ((inside === null || inside === "head") && !lists.every((chain) => isOfTheProject(chain.at(-1)!) || chain.some((one, at) => isOfTheProject(one) && chain.slice(at + 1).every(({ joint }) => joint === " " || joint === ">")))) {
     return refuse("it could also find elements of the page around the project, which are not known here");
   }
   const found: HostElement[] = [];
@@ -152,6 +169,8 @@ export function search(text: string, inside: HostElement | null, refuse: Refuse)
       visit(node.shownChildren);
     }
   };
+  if (inside === null || inside === "head") visit(stylesInHead());
+  if (inside === "head") return found;
   if (inside !== null) visit(inside.shownChildren);
   else {
     visit(inPage());

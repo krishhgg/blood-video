@@ -7,6 +7,7 @@ import { classListOf, listOfNodes } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
 import { refuse } from "./problem.ts";
 import { boxesInBody, takeFromBody } from "./body.ts";
+import { isMadeStyle, stylePartsOf } from "./head.ts";
 import { search } from "./search.ts";
 import { inPage, layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
@@ -107,7 +108,7 @@ const UNSURE = "a browser may write this value in another way, so it cannot be r
  * a promise or JSON.stringify() asks for, is simply not there. Neither is what is in `absent`, because a browser has no such part. `isThere`
  * answers `in` where all names are known.
  */
-function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype, isThere: ((part: string) => boolean) | null = null): object {
+export function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype, isThere: ((part: string) => boolean) | null = null): object {
   return new Proxy(
     Object.create(kind) as object,
     {
@@ -333,17 +334,21 @@ function build(node: HostElement): object {
     const found = layoutPart(node, part);
     return found === null ? report(part) : found.value;
   };
+  const ofStyle = isMadeStyle(node) ? stylePartsOf(node, report) : null;
   const write = (part: string, value: unknown) => {
     if (isCanvas(node) && isSide(part)) return methods.setAttribute(part, sizeText(part, value));
     // https://dom.spec.whatwg.org/#dom-element-classlist: what is written goes to its value.
     if (part === "classList") return writeClass(String(value));
     if (part !== "textContent") report(part);
-    node.writeText(value === null || value === undefined ? "" : String(value));
+    const text = value === null || value === undefined ? "" : String(value);
+    if (ofStyle !== null) ofStyle.writeText(text);
+    else node.writeText(text);
   };
   if (node.isMade) {
     const remove = () => takeFromBody(node);
     parts["remove"] = () => remove;
   }
+  if (ofStyle !== null) Object.assign(parts, ofStyle.parts);
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
   return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
@@ -386,8 +391,8 @@ export function elementById(given: unknown): object | null {
   return found === null ? null : elementOfNode(found);
 }
 
-/** The two searches, of an element or, with null, of the document. The names are put together as in MAKE. */
-export function searchesOf(inside: HostElement | null, report: (part: string, why: string, fix: string) => never): Record<string, (...given: unknown[]) => unknown> {
+/** The two searches, of an element, the head or, with null, the document. The names are put together as in MAKE. */
+export function searchesOf(inside: HostElement | "head" | null, report: (part: string, why: string, fix: string) => never): Record<string, (...given: unknown[]) => unknown> {
   const [one, all] = [["query", "Selector"].join(""), ["query", "SelectorAll"].join("")];
   const find = (name: string, given: unknown[]) => {
     if (given.length === 0) throw new TypeError(`${name}() needs a selector`);
@@ -402,6 +407,8 @@ export function searchesOf(inside: HostElement | null, report: (part: string, wh
     [all]: (...given) => listOfNodes(find(all, given).map(elementOfNode)),
   };
 }
+
+export const searchHead = (report: (part: string, why: string, fix: string) => never) => searchesOf("head", report);
 
 // ---- Elements that the project makes itself. They are in no page, and only an empty one can be put there, so nobody sees them. See body.ts.
 

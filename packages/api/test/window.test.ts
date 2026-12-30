@@ -57,7 +57,7 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   scrollHeight: ["document.scrollingElement.scrollHeight", "document.documentElement.scrollHeight"],
   bodySize: ["document.body.clientWidth", "document.body.clientWidth"],
   scrolls: ["(document.scrollingElement.scrollTop = 5, 1)", "document.documentElement.scrollTop"],
-  text: ["document.createTextNode('a')", "document.createTextNode()"],
+  text: ["document.createComment('a')", "document.createComment()"],
   badName: ["document.createElement('a b')", 'document.createElement("a b")'],
   otherSpace: ["document.createElementNS(null, 'a')", 'document.createElementNS(null, "a")'],
   computed: ["getComputedStyle(document.createElement('div')).opacity", "getComputedStyle().opacity"],

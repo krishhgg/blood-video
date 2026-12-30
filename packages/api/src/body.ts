@@ -5,6 +5,7 @@
 import { exception } from "./abort.ts";
 import { elementOf } from "./element.ts";
 import { addToBody, isPagePart } from "./environment.ts";
+import { isTextNode } from "./head.ts";
 import { sheetText } from "./host.ts";
 import { type Diagnostic, problem, refuse } from "./problem.ts";
 import { type Need, readSheet } from "./sheet-names.ts";
@@ -27,7 +28,7 @@ export function takeFromBody(node: HostElement): void {
 
 function given(value: unknown, method: string): HostElement {
   const node = elementOf(value);
-  if (node === null && !(Object(value) === value && isPagePart(value as object))) throw new TypeError(`document.body.${method}() needs an element`);
+  if (node === null && !isTextNode(value) && !(Object(value) === value && isPagePart(value as object))) throw new TypeError(`document.body.${method}() needs an element`);
   if (node === null || !node.isMade) return refuse("browserGlobal", `document.body.${method}`, "it is only supported for an element that the project has made itself", FIX, node?.source ?? null);
   return node;
 }

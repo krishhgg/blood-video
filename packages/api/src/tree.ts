@@ -48,6 +48,8 @@ export const hasStyleElement = (): boolean => styleElements;
 let writes = 0;
 /** Grows each time a project writes to an element through a ref. */
 export const writeCount = (): number => writes;
+/** For what a project writes to the page beside its elements. */
+export const wrote = (): void => void writes++;
 
 const NO_WATCHERS: readonly never[] = Object.freeze([]);
 
@@ -72,6 +74,8 @@ export class HostElement {
   isMade = false;
   /** Whether a script has put it into <body>. See body.ts. */
   isInBody = false;
+  /** Whether a script has put it into <head>. See head.ts. */
+  isInHead = false;
   /** Whether it may have had another transform or opacity before, from which a transition would come. */
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
@@ -376,13 +380,14 @@ export class Scene {
   #problems: Diagnostic[] = [];
   #idNames = new Map<string, string>();
 
-  message(frame: number, stage: Container): { bytes: Uint8Array | null; problems: Diagnostic[] } {
+  /** `head` comes before everything else. */
+  message(frame: number, stage: Container, head: HostElement | null = null): { bytes: Uint8Array | null; problems: Diagnostic[] } {
     this.#writer = new SceneWriter(frame);
     this.#problems = [];
     this.#idNames.clear();
     for (const id of this.#gone) this.#writer.remove(id);
     this.#gone = [];
-    this.#sentChildren = this.#children(0, stage.children, this.#sentChildren);
+    this.#sentChildren = this.#children(0, head === null ? stage.children : [head, ...stage.children], this.#sentChildren, stage.children);
     return { bytes: this.#writer.finish(), problems: this.#problems };
   }
 
@@ -392,7 +397,8 @@ export class Scene {
     this.#sentChildren = NO_NODES;
   }
 
-  #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[]): readonly HostNode[] {
+  /** `stage` is what is rendered without the head, for those who look at the nodes beside theirs. */
+  #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[], stage = rendered): readonly HostNode[] {
     if (sameNodes(rendered, sent)) {
       for (const child of sent) this.#node(child);
       return sent;
@@ -401,7 +407,7 @@ export class Scene {
     for (const child of rendered) {
       if (child instanceof HostElement && child.tag === PROBLEM) {
         const { problem, check } = child.props as { problem?: Diagnostic; check?: (nodes: readonly HostNode[]) => Diagnostic | null };
-        const found = check ? check(rendered) : problem!;
+        const found = check ? check(stage) : problem!;
         if (found !== null) this.#problems.push(found);
       } else wanted.push(child);
     }
