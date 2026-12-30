@@ -42,7 +42,7 @@ The reader refuses anything it does not know: another version, an unknown number
 
 Every value has exactly one JSON text, so files can be compared and hashed as bytes:
 
-- Keys are in the documented order, and all are present. A missing value is `null`.
+- Keys are in the documented order, and all are present. A missing value is `null`. Only [two keys of a diagnostic](diagnostics.md#json) can be left out.
 - There are no spaces or line breaks between tokens, and no newline at the end.
 - Text is UTF-8. Characters are written as themselves. Only `"`, `\` and U+0000 to U+001F are escaped: `\"`, `\\`, `\b`, `\t`, `\n`, `\f`, `\r`, and `\u001f` with lowercase digits for the rest.
 - Integers are plain digits.

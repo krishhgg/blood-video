@@ -105,7 +105,7 @@ priv fn explain(e: bvideo.js.Error) -> Found {
     Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, .Some(fix)), stack }
 }
 
-/// The script and every asset are checked here, so that nothing can be missing later.
+/// Every file that the bundle lists is checked here, so that nothing can be missing later.
 pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { Stopped } {
     let (script, assets) = read_bundle(folder)?
     let (images, unreadable) = read_facts(folder, assets)?
@@ -125,17 +125,18 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
     rt.compile(SCRIPT_NAME, script)?
 }
 
-/// A runtime in which the project has been loaded.
-fn Content.open_runtime(p: Content, engine: bvideo.js.Config) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+/// A runtime in which the project has been loaded. Code of the project can ask for `props` while it loads, so every
+/// request to this runtime must have the same ones.
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(engine)?
-    try { rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
+    try { rt.set_input_props(props)?; rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
     rt
 }
 
-/// The composition with this id. `props` is JSON.
-pub fn Project.composition(p: Project, props: str, id: str) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
+/// The composition with this id, or the only one that the project has. `props` is JSON.
+pub fn Project.composition(p: Project, props: str, id: Option<str>) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
     let list = try {
-        let rt = p.content.open_runtime(ENGINE)?
+        let rt = p.content.open_runtime(ENGINE, props)?
         defer bvideo.js.Runtime.close(move rt)
         rt.compositions(props)?
     } catch { e => fail Stopped { list: [explain(e)] } }
@@ -147,7 +148,23 @@ priv fn read_bundle(folder: str) -> (str, Vec<bvideo.contract.Asset>) needs { st
     let bundle = bvideo.contract.Bundle.from_json(text) catch { _ => fail unreadable("bundle.json", "the bundle's list of files is damaged") }
     let source = read_listed(folder, bundle.script)?
     let script = std.text.from_utf8(source) catch { std.Malformed { .. } => fail unreadable(bundle.script.path, "the script is not UTF-8") }
+    // Nothing reads the source maps yet, but a bundle with a wrong one is not the bundle that was made.
+    let _ = read_listed(folder, bundle.source_map)?
+    refuse_sheets(folder, bundle.stylesheets)?
     (script, bundle.assets.clone())
+}
+
+/// A rule for `*` changes a page in which no element has a class, so layout cannot see that a sheet is missing. Only one
+/// without any text is of no interest.
+priv fn refuse_sheets(folder: str, sheets: Vec<bvideo.contract.Stylesheet>) -> () needs { std.sys.Fs } fails { Stopped } {
+    let list: Vec<Found> = []
+    for sheet in sheets {
+        let bytes = read_listed(folder, sheet.file)?
+        let _ = read_listed(folder, sheet.source_map)?
+        if bytes.all({ b => b == ' ' || (b >= 9 && b <= 13) }) { continue }
+        list.push(Found { frame: .None, diagnostic: problem("BV2005", sheet.file.path, "style sheets are not applied yet", .Some("Remove the import of the CSS file. Write the styles on the elements, and add font files in the code.")) })
+    }
+    if !list.is_empty() { fail Stopped { list: move list } }
 }
 
 /// What layout has to know about the pictures. Any file can be one, whatever its name. Files that are
@@ -184,13 +201,25 @@ priv fn rate_of(fps: f64) -> Option<timeline.Timebase> {
 priv fn plain(x: f64) -> str { if x == x.floor() && x >= 0.0 && x < 1e15 { "${x.to_u64()}" } else { "$x" } }
 
 /// Finds a composition in the project's list. What is wrong with another one does not matter.
-priv fn choose(list: str, id: str) -> Composition fails { Stopped } {
+priv fn choose(list: str, given: Option<str>) -> Composition fails { Stopped } {
     let names: Vec<str> = []
-    let found = try { find(list, id, mut names)? } catch {
+    let found = try {
+        // An empty id fits to none, so the first look gives all the names.
+        let id = if given is .Some(text) { text.clone() } else { "" }
+        if given.is_none() {
+            let _ = find(list, id, mut names)?
+            if !names.is_empty() {
+                if names.any({ name => name != names[0] }) { fail stopped(problem("BV3010", "composition", "none is given, and the project has more than one", .Some("Give one of: ${std.text.join(names, ", ")}."))) }
+                id = names[0].clone()
+            }
+        }
+        names.clear()
+        find(list, id, mut names)?
+    } catch {
         std.json.Bad { .. } => fail stopped(problem("BV9004", "compositions", "the project's list of compositions has a form that is not known", .None)),
         Stopped { list: known } => fail Stopped { list: known },
     }
-    found ?? fail stopped(problem("BV3010", id, "the project has no composition with this id", .Some(if names.is_empty() { "Add a <Composition>." } else { "Use one of: ${std.text.join(names, ", ")}." })))
+    found ?? fail stopped(problem("BV3010", if given is .Some(text) { text.clone() } else { "composition" }, if given.is_some() { "the project has no composition with this id" } else { "the project has no composition" }, .Some(if names.is_empty() { "Add a <Composition>." } else { "Use one of: ${std.text.join(names, ", ")}." })))
 }
 
 /// The problems of an entry, as they are.

@@ -1,0 +1,107 @@
+/// The drawn frames of a video one after the other, for an encoder.
+namespace bvideo.render
+
+/// Frames of one worker that are drawn and wait for their turn. The worker draws one more meanwhile.
+priv const WAITING: u64 = 1
+
+/// The frames from the first to the last one, while several workers draw. Take them with [[Frames.next]], and end it
+/// with [[Frames.close]].
+pub linear struct Frames {
+    priv threads: Vec<std.sys.Thread<bool>>
+    /// One for each worker. Its frames are every `queues.len()`-th one.
+    priv queues: Vec<std.sync.Channel<Result<bvideo.contract.CpuFrame, Stopped>>>
+    priv stop: Stop
+    priv first: u32
+    priv last: u32
+    priv taken: u64
+}
+
+/// What the thread of a worker owns.
+linear struct Easel { seat: Seat, sink: std.sync.Sink<Result<bvideo.contract.CpuFrame, Stopped>> }
+
+fn Easel.close(move e: Easel) {
+    let Easel { seat, sink } = move e
+    // Whoever waits for a frame of this worker learns that none comes any more.
+    sink.close()
+    std.sync.Sink.release(move sink)
+    seat.close()
+}
+
+/// Draws the frames of worker `k`, until one fails or nobody wants them any more.
+priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.CpuFrame, Stopped>>) needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } {
+    let w = new_worker(job.pictures)
+    let at: Option<u32> = .Some((job.first.to_u64() + k).to_u32())
+    let result: Result<(), Stopped> = try {
+        let rt = job.project.open_runtime(job.engine, job.props) catch { e => fail Stopped { list: [explain(e)] } }
+        defer bvideo.js.Runtime.close(move rt)
+        while at is .Some(n) {
+            if job.stop.is_asked() { break }
+            let frame = w.draw(mut rt, job, n, [])?
+            if sink.send(.Ok(move frame)).is_err() { break }
+            at = next_of(job, n)
+        }
+    }
+    if result is .Err(s) { let _ = sink.send(.Err(s)) }
+}
+
+/// Starts to draw the frames from `first` to `last`. Check them first with [[Project.check]]. `props` is JSON.
+pub fn Project.start_frames(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Frames needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+    Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop }.start()?
+}
+
+fn Job.start(job: Job) -> Frames needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+    let frames = Frames { threads: [], queues: [], stop: job.stop.share(), first: job.first, last: job.last, taken: 0 }
+    errdefer frames.close()
+    let failed = std.sync.Shared.new_atomic(std.u64.MAX)
+    defer std.sync.Shared.release_atomic(move failed)
+    for k in 0..job.workers {
+        let queue: std.sync.Channel<Result<bvideo.contract.CpuFrame, Stopped>> = std.sync.Channel.new(WAITING)
+        let easel = Easel { seat: job.seat(k, "", failed), sink: queue.sink() }
+        frames.queues.push(move queue)
+        match std.sys.Thread.spawn(move easel, thread_of(k), { move e => {
+            draw_part(e.seat.job(), e.seat.k, e.sink)
+            Easel.close(move e)
+            true
+        } }) {
+            .Ok(t) => frames.threads.push(move t),
+            .Err(e) => {
+                let std.sys.Thread.SpawnError { arg, error } = move e
+                Easel.close(move arg)
+                fail no_thread(job, k, error)
+            }
+        }
+    }
+    frames
+}
+
+/// The next frame, or nothing after the last one. If several fail, the first one counts, whichever worker is faster.
+/// After an error there are no more frames.
+pub fn Frames.next(mut f: Frames) -> Option<bvideo.contract.CpuFrame> fails { Stopped } {
+    if f.first.to_u64() + f.taken > f.last.to_u64() { return .None }
+    if f.stop.is_asked() { fail interrupted() }
+    let k = f.taken % f.queues.len()
+    let sent = f.queues[k].recv() catch { std.sync.ChannelClosed { .. } => {
+        if f.stop.is_asked() { fail interrupted() }
+        fail stopped(problem("BV9004", "render", "a worker stopped before frame ${f.first.to_u64() + f.taken}", .None))
+    } }
+    f.taken += 1
+    .Some(sent?)
+}
+
+/// Ends the workers. Frames that nobody took are thrown away.
+pub fn Frames.close(move f: Frames) {
+    let Frames { threads, queues, stop, .. } = move f
+    // A worker that waits for its turn goes on, and finds that nobody wants its frame.
+    for q in queues { q.close() }
+    for t in move threads { let _ = std.sys.Thread.join(move t) }
+    for q in move queues { std.sync.Channel.release(move q) }
+    stop.close()
+}
+
+/// The frame on a black ground, as in a video without transparency. The colours are multiplied by alpha already, so
+/// that a black ground adds nothing to them.
+pub fn on_black(mut frame: bvideo.contract.CpuFrame) {
+    if frame.picture.alpha == .Opaque { return }
+    for i in 0..frame.bytes.len() / 4 { frame.bytes[i * 4 + 3] = 255 }
+    frame.picture.alpha = .Opaque
+}

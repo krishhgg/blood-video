@@ -26,11 +26,13 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], numbers: Map.new(), shown: [], is_shown: Set.new(), cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
-    let Painter { commands, resources, shown, found, .. } = move p
-    Painted { list: bvideo.contract.DisplayList { width, height, resources, commands }, found, shown }
+    let Painter { commands, resources, shown, cut_by, found, .. } = move p
+    let list = bvideo.contract.DisplayList { width, height, resources, commands }
+    warn_of_clips(list, cut_by, mut found)
+    Painted { list, found, shown }
 }
 
 /// Whether a display list can hold all this. Counts at least the bytes that it takes.
@@ -53,7 +55,13 @@ priv struct Painter {
     page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
+    /// The number of each resource. An image and a font could have the same digest.
+    numbers: Map<(bvideo.contract.DigestKey, bool), u32>
     shown: Vec<ShownImage>
+    /// The images in `shown`.
+    is_shown: Set<u64>
+    /// For each clip in `commands`.
+    cut_by: Vec<CutBy>
     found: Findings
     /// The boxes whose clips are open.
     open: Vec<u64>
@@ -270,6 +278,12 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     p.base = before
 }
 
+/// `feature` is what a report about its edges names.
+fn Painter.push_clip(mut p: Painter, at: u64, feature: str, shape: bvideo.contract.RoundedRect) {
+    p.cut_by.push(CutBy { feature: feature.clone(), source: p.boxes[at].source.clone() })
+    p.commands.push(.PushClip { shape })
+}
+
 fn Painter.close_clip(mut p: Painter) {
     let _ = p.open.pop() ?? 0
     p.cuts.truncate(p.open.len())
@@ -287,7 +301,7 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
     while p.open.len() > same { p.close_clip() }
     for clip in wanted[same..] {
         let shape = p.cut_shape(clip)
-        p.commands.push(.PushClip { shape })
+        p.push_clip(clip, "overflow", shape)
         let area = mapped(p.map(), p.raw(clip, p.placed[clip].border, Edges {}))
         p.cuts.push(Cut { area: both(p.cut().area, area), is_thin: p.cut().is_thin || p.is_cut_thin(clip) })
         p.open.push(clip)
@@ -445,7 +459,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     // between two pixels are lighter then, because they count twice.
     let is_image = p.boxes[at].content is .Image && (s.background.a > 0.0 || s.gradient.is_some())
     let is_cut = (is_image && !(is_round && has_border)) || (is_round && has_background && (has_gradient || has_border) && !(has_border && has_solid_border(s)))
-    if is_cut { p.commands.push(.PushClip { shape }) }
+    if is_cut { p.push_clip(at, "background", shape) }
     let filled = if is_cut { square(shape) } else { p.under_border(at, shape) }
     // Under an opaque gradient the colour shows at round corners only if it is not cut there as well.
     let is_under = is_cut && is_round && has_gradient && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
@@ -474,7 +488,7 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
     let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
     if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return }
     let is_cut = has_border && filled.radii != SQUARE_RADII
-    if is_cut { p.commands.push(.PushClip { shape: filled }) }
+    if is_cut { p.push_clip(at, "background-image", filled) }
     p.commands.push(gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, x + b.d.width.to_f64(), y + b.a.width.to_f64(), across, down))
     if is_cut { p.commands.push(.PopClip) }
 }
@@ -581,7 +595,7 @@ fn Painter.sides(mut p: Painter, at: u64) {
     for (cx, cy, cw, ch, slope, off, color, under) in corners {
         if cw == 0.0 || ch == 0.0 || color == under { continue }
         let k = slope * ch / cw
-        p.commands.push(.PushClip { shape: bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(cx), y: f(cy), width: f(cw), height: f(ch) }, radii: SQUARE_RADII } })
+        p.push_clip(at, "border", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(cx), y: f(cy), width: f(cw), height: f(ch) }, radii: SQUARE_RADII })
         p.commands.push(.PushTransform { matrix: bvideo.contract.Transform { a: 1.0, b: f(k), c: 0.0, d: 1.0, e: 0.0, f: f(-k * cx) }, pure_scale: false })
         p.fill(cx, cy + off, cw, ch, color)
         p.commands.push(.PopTransform)
@@ -754,11 +768,11 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
         let (l, t) = (x.to_f64() - left, y.to_f64() - top)
         // Only a thin box with padding has no room here for its one pixel. Chromium shows nothing then.
         if across - l < w.to_f64() || down - t < h.to_f64() { return }
-        p.commands.push(.PushClip { shape: less(shape, t, across - l - w.to_f64(), down - t - h.to_f64(), l) })
+        p.push_clip(at, "<img>", less(shape, t, across - l - w.to_f64(), down - t - h.to_f64(), l))
     }
     if p.is_on_page(raw) { p.seen += 1 }
     let number = p.resource(.Image, images[image].sha256)
-    if !p.shown.any({ s => s.image == image }) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
+    if p.is_shown.insert(image) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
     p.commands.push(.DrawImage {
         image: number
         from: bvideo.contract.Rect { x: 0.0, y: 0.0, width: width.to_f32(), height: height.to_f32() }
@@ -769,10 +783,12 @@ fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
 
 /// The number of a font or an image in the list of what this picture uses.
 fn Painter.resource(mut p: Painter, kind: bvideo.contract.ResourceKind, sha256: [u8; 32]) -> u32 {
-    let wanted = bvideo.contract.Resource { kind, face: 0, sha256 }
-    for i in 0..p.resources.len() { if p.resources[i] == wanted { return i.to_u32() } }
-    p.resources.push(wanted)
-    (p.resources.len() - 1).to_u32()
+    let key = (bvideo.contract.DigestKey.of(sha256), kind == .Image)
+    if p.numbers.lookup(key) is .Some(i) { return i }
+    let number = p.resources.len().to_u32()
+    p.numbers.insert(key, number)
+    p.resources.push(bvideo.contract.Resource { kind, face: 0, sha256 })
+    number
 }
 
 /// One thing in a line: text, or the background of an inline element.
