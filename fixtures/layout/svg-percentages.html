@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>svg-percentages</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <svg style="position: absolute; left: 0; top: 0; width: 100%; height: 100%"><circle cx="50%" cy="50%" r="150" fill="none" stroke="#d9a441"></circle></svg>
+      <div style="position: absolute; left: 20px; top: 40px; width: 600px; display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 60px">
+        <svg width="120" height="100" fill="#1b4d5c"><circle cx="50%" cy="50%" r="35%"></circle></svg>
+        <svg width="120" height="100" fill="#1b4d5c" viewBox="0 0 60 50"><circle cx="50%" cy="50%" r="35%"></circle><circle cx="50%" cy="50%" r="10%" fill="#d9a441"></circle></svg>
+        <svg width="120" height="100" fill="#1b4d5c"><ellipse cx="50%" cy="45%" rx="40%" ry="30%"></ellipse><line x1="5%" y1="90%" x2="95%" y2="80%" stroke="#a63d40" stroke-width="6"></line></svg>
+        <svg width="120" height="100" fill="#1b4d5c"><rect x="10%" y="10%" width="80%" height="80%" rx="20%"></rect></svg>
+        <svg width="120" height="100" fill="#1b4d5c" viewBox="0 0 30 25"><rect x="10%" y="10%" width="80%" height="80%" ry="30%" stroke="#a63d40" stroke-width="2"></rect></svg>
+        <svg width="120" height="100" fill="#1b4d5c"><circle r="4" style="cx: 30%; cy: 30%; r: 20%"></circle><ellipse style="cx: 70%; cy: 70%; rx: 25%; ry: 15%" fill="#a63d40"></ellipse></svg>
+      </div>
+    </div>
+  </body>
+</html>

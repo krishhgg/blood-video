@@ -35,10 +35,10 @@ priv enum Mark {
     Open(f64),
     Close,
     /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
-    /// `parts` are the percentages of its `x`, `y`, `width` and `height`, as parts of the `<svg>`. They come on top of `rect`.
+    /// `flexible` is the shape itself if it has percentages. Then `path` and `rect` are only known with the size of the `<svg>`.
     /// `matrix` has all transforms between the `<svg>` and the shape. `tile` is the place of the pattern in `Drawing.tiles`,
     /// and `fill` is clear then. `path_length` is the length that dashes count with, if the shape names one.
-    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], matrix: [f64; 6], fill: bvideo.contract.Color, tile: Option<u64>, stroke: bvideo.contract.Color, style: ShapeStyle, path_length: Option<f64>, tag: str, source: Option<bvideo.contract.SourcePos> },
+    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, flexible: Option<Node>, matrix: [f64; 6], fill: bvideo.contract.Color, tile: Option<u64>, stroke: bvideo.contract.Color, style: ShapeStyle, path_length: Option<f64>, tag: str, source: Option<bvideo.contract.SourcePos> },
 }
 
 @derive(std.Default)
@@ -59,7 +59,6 @@ priv struct Drawing {
 /// The ids of a page. They are only collected if a shape has a reference.
 priv struct Links { ids: Option<Map<str, u64>> = .None }
 
-priv const NO_PARTS: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
 
 priv const SAME_PLACE: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
 
@@ -109,7 +108,7 @@ priv fn with_sizes(n: Node, em: f64, mut found: Findings) -> Node {
             out.attributes = [Named { name: a.name.clone(), value: a.value.clone() } for a in out.attributes if a.name != s.name]
             if size != "auto" { out.attributes.push(Named { name: s.name.clone(), value: size }) }
         } catch {
-            BadValue { .. } => found.error("BV2002", "${s.name}: ${s.value}", "this CSS value is not supported on a <${n.text}>", n.source, "Use a number, a length, or on a <rect> a percentage of its place and size."),
+            BadValue { .. } => found.error("BV2002", "${s.name}: ${s.value}", "this CSS value is not supported on a <${n.text}>", n.source, "Use a number, a length or a percentage."),
         }
     }
     out
@@ -126,7 +125,6 @@ priv fn read_shape_size(mut v: Values, tag: str, name: str, em: f64) -> Option<s
     }
     if !v.is_empty() && v.tokens[v.at] is .Percent(part) {
         v.at += 1
-        if tag != "rect" || name == "rx" || name == "ry" { fail BadValue {} }
         return if part < 0.0 && !is_place { .None } else { .Some("$part%") }
     }
     // Without a unit it is in pixels, though CSS has that for 0 only. Recorded.
@@ -176,16 +174,25 @@ priv fn attribute_part(text: str) -> Option<f64> {
     .None
 }
 
-/// The percentages in the place of a `<rect>`. None if one cannot be followed: with round corners, or a negative size.
-priv fn parts_of_rect(n: Node) -> Option<[f64; 4]> {
-    let out = NO_PARTS
-    for a in n.attributes {
-        let i = match a.name { "x" => 0u64, "y" => 1u64, "width" => 2u64, "height" => 3u64, _ => continue }
-        let .Some(part) = attribute_part(a.value) else { continue }
-        if (i > 1 && part < 0.0) || box_of(n).is_none() { return .None }
-        out[i] = part
+/// Whether this is a percentage that says where a shape lies or how large it is. A path and a list of points have none, and a size cannot be
+/// negative.
+priv fn is_part_of_drawing(n: Node, a: Named) -> bool {
+    let .Some(places) = places_of(n.text) else { return false }
+    if n.text == "svg" || !holds(places, a.name) { return false }
+    let .Some(part) = attribute_part(a.value) else { return false }
+    part >= 0.0 || !holds(["width", "height", "r", "rx", "ry"], a.name)
+}
+
+/// The same shape with lengths for its percentages, in an `<svg>` of this size. SVG 2, 8.9: those of a radius `r` are parts of the diagonal,
+/// divided by the square root of 2.
+priv fn without_parts(n: Node, width: f64, height: f64) -> Node {
+    let out = n.clone()
+    for a in mut out.attributes {
+        if !is_part_of_drawing(n, a) { continue }
+        let whole = match a.name { "y" | "height" | "cy" | "ry" | "y1" | "y2" => height, "r" => ((width * width + height * height) / 2.0).sqrt(), _ => width }
+        a.value = "${std.f64.clamp((attribute_part(a.value) ?? 0.0) * whole, -MAX_LENGTH, MAX_LENGTH)}"
     }
-    .Some(out)
+    out
 }
 
 /// `pathLength`: how long the line of a shape is for its dashes. A negative number, one with a unit and anything else count as if they were not
@@ -317,10 +324,9 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     }
     let n = with_sizes(n, parent.size, mut found)
     let matrix = around
-    let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
     for a in n.attributes {
         let is_place = holds(places, a.name)
-        let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || (n.text == "rect" && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) || (a.name == "pathLength" && !places.is_empty() && n.text != "svg" && !is_too_short(n)) }
+        let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || is_part_of_drawing(n, a) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) || (a.name == "pathLength" && !places.is_empty() && n.text != "svg" && !is_too_short(n)) }
         if !is_known && !(a.name == "transform" && transform_in(a.value).is_some()) && !(a.name == "transform-origin" && n.text != "svg") { refuse_attribute(a, n, mut found) }
     }
     if own_move(t, place, parent, d.view, MEASURED_LEVELS, mut found) is .Some(own) { matrix = times(around, own) }
@@ -364,9 +370,9 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         // CSS Transforms 1, section 10: what a transform makes flat is not drawn.
         let has_no_area = matrix[0] * matrix[3] - matrix[1] * matrix[2] == 0.0
         if !has_no_area && (fill.a > 0.0 || tile.is_some() || stroke.a > 0.0) {
+            let flexible: Option<Node> = if n.attributes.any({ a => is_part_of_drawing(n, a) }) { .Some(n.clone()) } else { .None }
             let path = path_of(n, mut found)
-            let own = parts ?? NO_PARTS
-            if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, tile, stroke, style: shape, path_length: path_length_of(n), tag: n.text.clone(), source: n.source.clone() }) }
+            if !path.is_empty() || flexible.is_some() { d.marks.push(.Shape { path, rect: box_of(n), flexible, matrix, fill, tile, stroke, style: shape, path_length: path_length_of(n), tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
@@ -491,12 +497,12 @@ priv fn svg_size(n: Node, s: Style, d: Drawing, mut found: Findings) -> (i64, i6
 }
 
 /// The path and the box of a shape in an `<svg>` of this size, in units of the drawing. Nothing if it has no size.
-priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, parts: [f64; 4], width: f64, height: f64) -> (Vec<bvideo.contract.Segment>, Option<bvideo.contract.Rect>) {
-    let .Some(r) = rect else { return (path.clone(), rect) }
-    if parts == NO_PARTS { return (path.clone(), rect) }
-    let sum: fn(f32, f64) -> f32 = { fixed, more => f(fixed.to_f64() + more) }
-    let own = bvideo.contract.Rect { x: sum(r.x, parts[0] * width), y: sum(r.y, parts[1] * height), width: sum(r.width, parts[2] * width), height: sum(r.height, parts[3] * height) }
-    ([segment_of(s) for s in bvideo.svg.rect(own.x, own.y, own.width, own.height, .None, .None).segments], .Some(own))
+priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, flexible: Option<Node>, width: f64, height: f64) -> (Vec<bvideo.contract.Segment>, Option<bvideo.contract.Rect>) {
+    let .Some(n) = flexible else { return (path.clone(), rect) }
+    let whole = without_parts(n, width, height)
+    // What is wrong with the shape is reported already.
+    let ignored = Findings { list: [] }
+    (path_of(whole, mut ignored), box_of(whole))
 }
 
 /// Paints the contents of an `<svg>`. They start at the corner of its box in whole pixels, and then border and padding as they are.
@@ -554,8 +560,8 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 p.commands.push(.PopLayer)
                 p.layers -= 1
             },
-            .Shape { path: written, rect: fixed, parts, matrix, fill, tile, stroke, style: s, path_length, tag, source } => {
-                let (path, rect) = placed(written, fixed, parts, whole_width, whole_height)
+            .Shape { path: written, rect: fixed, flexible, matrix, fill, tile, stroke, style: s, path_length, tag, source } => {
+                let (path, rect) = placed(written, fixed, flexible, whole_width, whole_height)
                 if path.is_empty() { continue }
                 let own = times(m, matrix)
                 p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
