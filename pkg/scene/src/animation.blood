@@ -102,7 +102,7 @@ priv fn progress(local: f64, delay: f64, duration: f64, count: f64, fill: Fill, 
 priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s: Style, mut found: Findings) {
     let motion = s.motion[0].clone()
     if s.display == .None { return }
-    let list = running(motion, m.keyframes, m.now.before.lookup(place) ?? [], time)
+    let list = running(motion, m.keyframes, m.now.before.lookup(key_of(place, m.elements.len() - m.part_owners.len(), m.part_owners).0) ?? [], time)
     s.motion[0].running = list.clone()
     if list.is_empty() { return }
     // Declarations with `!important` count more: CSS Cascading and Inheritance Level 5, section 6.1.

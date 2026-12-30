@@ -104,6 +104,8 @@ pub enum Transform {
 @derive(Eq, Show)
 pub struct TextStyle {
     pub color: bvideo.contract.Color = BLACK
+    /// `-webkit-text-fill-color`, the colour of the letters. None for `currentcolor`.
+    pub text_fill: Option<bvideo.contract.Color> = .None
     /// In order of preference. Empty means the browser's own choice.
     pub families: Vec<str> = []
     pub size: f64 = 16.0
@@ -118,6 +120,8 @@ pub struct TextStyle {
     pub wraps: bool = true
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
+    /// `font-variant-numeric: tabular-nums`
+    pub tabular_numbers: bool = false
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false
@@ -156,6 +160,9 @@ pub struct Style {
     /// `auto` counts as 0.
     pub min_width: Size = .Auto
     pub min_height: Size = .Auto
+    /// `aspect-ratio`: width and height. None for `auto`.
+    pub ratio: Option<(f64, f64)> = .None
+    pub contained: Contained = .No
     /// `Auto` stands for `none`.
     pub max_width: Size = .Auto
     pub max_height: Size = .Auto
@@ -190,7 +197,11 @@ pub struct Style {
     pub background: bvideo.contract.Color = CLEAR
     /// Whether it is `currentcolor`.
     priv background_is_current: bool = false
+    /// `background-clip: text`: the background is seen only where the letters are.
+    pub clips_to_text: bool = false
     pub gradient: Option<Gradient> = .None
+    /// How the gradient lies behind the box.
+    pub lie: Lie = Lie {}
     pub border: Four<Border> = NO_BORDERS
     /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
     /// `own_styles`.
@@ -200,6 +211,10 @@ pub struct Style {
     pub corners: Four<Corner> = SQUARE
     /// The first one is on top.
     pub shadows: Vec<Shadow> = []
+    /// `clip-path`, with one shape or none.
+    pub clip: Vec<ClipShape> = []
+    /// `clip`, with one rectangle or none: top, right, bottom and left. It counts only for an absolute box.
+    pub rect: Vec<Four<Option<f64>>> = []
     pub opacity: f64 = 1.0
     /// Empty for `none`.
     pub transform: Vec<Transform> = []

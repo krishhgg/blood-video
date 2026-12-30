@@ -203,6 +203,21 @@ priv fn text_of(b: [u8]) -> str {
     name_of(std.bytes.of_str(without_ends(b)))
 }
 
+/// The text of a value that is only strings, one after the other. None if there is anything else.
+pub fn strings_of(value: str) -> Option<str> {
+    let Tokens { text, list } = tokens_of(value) catch { SheetError.TooLarge | SheetError.TooDeep { .. } | SheetError.TooManyRules { .. } => return .None }
+    let b: [u8] = text
+    let out: Option<str> = .None
+    for t in list {
+        match t.kind {
+            .Space | .Comment => {},
+            .Text => out = .Some("${out ?? ""}${text_of(b[t.start + 1..t.end - 1])}"),
+            _ => return .None,
+        }
+    }
+    out
+}
+
 priv fn without_ends(b: [u8]) -> str {
     let out = std.bytes.Bytes.with_capacity(b.len())
     let i = 0u64

@@ -1,5 +1,6 @@
 /// `<style>` elements in a video. Each counts for the frames in which it is mounted, after the style sheets that the
 /// project imports: recorded from the output of an installed copy, version 4.0.550, on Linux x64 with Chromium 158.
+/// Those that a script has put into `document.head` come between the two: recorded with version 4.0.552, on Linux arm64.
 namespace bvideo.scene
 
 /// The style sheets of a project with those of this frame, or none if it has no `<style>`. It does not matter whether
@@ -8,6 +9,7 @@ priv fn with_embedded(t: Tree, sheets: Sheets, faces: Vec<Face>, width: u32, hei
     if !t.has_style() { return .None }
     let styles = if sheets is .Rules(known) | .SomeRules(known) { known.clone() } else { bvideo.css.Styles.new(width, height) }
     let before = styles.notes.len()
+    if t.head() is .Some(head) { add_head(t, head, mut styles, mut found) }
     let count = 0u64
     let open = [ROOT].to_vec()
     while open.try_pop() is .Some(place) {
@@ -29,6 +31,26 @@ priv fn with_embedded(t: Tree, sheets: Sheets, faces: Vec<Face>, width: u32, hei
         found.error("BV4001", "@font-face ${shortened(n.text)} (${n.sheet}:${n.line})", "a font of a <style> is not loaded, and the project has another one with this name", .None, "Move the @font-face into a style sheet that the project imports, or load the font with `loadFont`.")
     }
     .Some(styles)
+}
+
+/// The `<style>` elements in `document.head`. A script puts them there after the sheets of the project, and before React
+/// makes the elements of the video, so they are between both.
+///
+/// Each text is a sheet of its own: it is one rule of `insertRule()`, which a browser reads by itself, or the whole text of
+/// a `<style>`. So a rule that is wrong or not closed takes nothing from the next one.
+priv fn add_head(t: Tree, head: u64, mut styles: bvideo.css.Styles, mut found: Findings) {
+    let count = 0u64
+    for place in t.children(head) {
+        let n = t.node(place)
+        if n.kind != .Element || n.text != "style" {
+            found.error("BV9002", "document.head", "only a <style> can be there", n.source, "")
+            continue
+        }
+        count += 1
+        if !counts_as_sheet(n, styles.window, mut found) { continue }
+        let name = "${if count == 1 { "<style>" } else { "<style> $count" }} in document.head"
+        for text in t.children(place) { styles.add(name, t.node(text).text) }
+    }
 }
 
 priv fn attribute_of(n: Node, name: str) -> Option<str> {

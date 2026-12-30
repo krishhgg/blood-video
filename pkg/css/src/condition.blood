@@ -55,6 +55,34 @@ pub fn supports(condition: str) -> Answer {
     c.either_or_both(0, c.list.len(), 0, true)
 }
 
+/// Whether Chromium can read the text after `@supports`, or with `has_name` that after `@container`, whatever it
+/// answers. A bracket can have anything in it. CSS Conditional Rules Level 5, sections 2 and 4.
+priv fn is_condition(text: str, has_name: bool) -> Answer {
+    let .Ok(Tokens { text: whole, list }) = try tokens_of(text) else { return .NotKnown }
+    let c = Condition { text: whole, list, topic: .Supports }
+    let end = c.list.len()
+    let i = c.next(0, end)
+    if has_name && i < end && c.list[i].kind == .Word && c.word(i) != "not" {
+        // Some words are no names. Which ones was not asked.
+        for word in ["and", "or", "none", "default", "initial", "inherit", "unset", "revert", "revert-layer", "revert-rule"] { if c.word(i) == word { return .NotKnown } }
+        i = c.next(i + 1, end)
+        if i == end { return .Yes }
+    }
+    let is_not = c.is_word(i, end, "not")
+    if is_not { i = c.next(i + 1, end) }
+    let join: Option<str> = .None
+    while c.is_part(i, end) {
+        i = c.next(c.after(i), end)
+        if i == end { return .Yes }
+        if is_not || c.list[i].kind != .Word { return .No }
+        let word = c.word(i)
+        if (word != "and" && word != "or") || (join is .Some(before) && before != word) { return .No }
+        join = .Some(word)
+        i = c.next(i + 1, end)
+    }
+    .No
+}
+
 /// The next token that is no white space and no comment.
 priv fn Condition.next(c: Condition, from: u64, end: u64) -> u64 {
     let i = from

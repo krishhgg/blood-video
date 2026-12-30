@@ -26,6 +26,9 @@ priv const DEFAULT_FEATURES: [u32; 23] = [
 /// Those that `ShapeOptions.ligatures` turns off: liga, clig and calt.
 priv const LIGATURES: [u32; 3] = [0x6C696761, 0x636C6967, 0x63616C74]
 
+/// The feature tnum, which `ShapeOptions.tabular_numbers` turns on, in both tables.
+priv const TABULAR: u32 = 0x746E756D
+
 /// Features that browsers turn on for digits around a fraction slash: frac, numr and dnom.
 priv const FRACTIONS: [u32; 3] = [0x66726163, 0x6E756D72, 0x646E6F6D]
 

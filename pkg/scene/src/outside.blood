@@ -68,20 +68,20 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let nodes = [outside_node(at, width, height) for at in 0..PAGE.len()]
     let winners: Vec<bvideo.css.Winners> = []
     for at in 0..PAGE.len() {
-        let w = look_at(nodes[at], false, o.around[at], styles, page, mut c)?
+        let w = look_outside(nodes[at], false, o.around[at], styles, page, mut c)?
         keep_texts(styles, w, mut m.texts)
         winners.push(w)
     }
     for place in [o.head, o.script] {
-        let w = look_at(nodes[0], false, place, styles, page, mut c)?
+        let w = look_outside(nodes[0], false, place, styles, page, mut c)?
         keep_texts(styles, w, mut m.texts)
         if is_hidden(w, m) { continue }
         report_rules(w, m, { name => name == "display" }, "this rule also applies to the scripts and styles of the page, and a browser would write them into the video as text", mut found)
     }
-    let beside = look_at(nodes[2], false, o.beside, styles, page, mut c)?
+    let beside = look_outside(nodes[2], false, o.beside, styles, page, mut c)?
     keep_texts(styles, beside, mut m.texts)
     let away_node = Node { style: [Named { name: "position", value: "absolute" }, Named { name: "top", value: "-999999px" }], ..new_node(0, .Element, "div", .None) }
-    let away = look_at(away_node, false, o.beside, styles, page, mut c)?
+    let away = look_outside(away_node, false, o.beside, styles, page, mut c)?
     keep_texts(styles, away, mut m.texts)
 
     let usual = Findings { list: [] }
@@ -89,7 +89,8 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let empty = style_beside(nodes[2], beside, around[1], mut m, mut usual)
     let returns = comes_back(style_beside(away_node, away, around[1], mut m, mut usual))
     let last = PAGE.len() - 1
-    let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], ..around[last].clone() } == page_style()
+    let has_container = around.any({ s => s.contained != .No }) || empty.contained != .No
+    let is_usual = !has_container && around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], ..around[last].clone() } == page_style()
     if is_usual {
         for d in usual.list { found.list.push(d.clone()) }
         m.page = around[last].clone()
@@ -109,6 +110,10 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     for at in 1..last + 1 {
         if around[at].display == .Inline { report_rules(winners[at], m, { name => name == "display" || name == "all" }, "this rule puts the page around the video into a line of text, and that is not supported", mut found) }
     }
+    if has_container {
+        for w in winners { report_rules(w, m, is_container, "a container around the video is not supported", mut found) }
+        report_rules(beside, m, is_container, "a container beside the video is not supported", mut found)
+    }
     look_beside(empty, beside, around, mut m, mut found)
     if returns && around[0..2].all({ s => s.display != .None }) { report_rules(away, m, is_of_box, "this rule brings an element into the picture that the page keeps far above it", mut found) }
     if around[0].display == .Flex && !around[0].clips && around[1].clips {
@@ -119,6 +124,13 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let cut = if around[0].clips { 0u64 } else { 1u64 }
     around[cut].clips = false
     m.around = move around
+}
+
+/// The same as [[look_at]]. The parts of these elements are not supported.
+priv fn look_outside(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
+    let w = look_at(n, in_list, at, styles, page, mut c)?
+    for content in [w.before, w.after] { if content is .Some(declaration) { w.doubts.push(bvideo.css.Doubt { declaration, why: .PseudoElement }) } }
+    w
 }
 
 /// Whether the last rule about `display` says `none`.
@@ -167,7 +179,7 @@ priv fn style_beside(n: Node, w: bvideo.css.Winners, body: Style, mut m: Matches
 }
 
 /// Whether one of the outer elements would show something, or hide or move what is in it.
-priv fn is_seen(s: Style) -> bool { is_decorated(s) || s.opacity < 1.0 || !s.transform.is_empty() || s.position != .Static || s.display == .None }
+priv fn is_seen(s: Style) -> bool { is_decorated(s) || s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || s.position != .Static || s.display == .None }
 
 /// Whether an empty element has a size, or keeps others away.
 priv fn takes_room(s: Style) -> bool {
@@ -269,3 +281,5 @@ priv fn report_rules(w: bvideo.css.Winners, m: Matches, counts: fn(str) -> bool,
     }
     count
 }
+
+priv fn is_container(name: str) -> bool { name is "container-type" | "container" | "all" }

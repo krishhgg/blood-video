@@ -159,10 +159,17 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         known_height = .Some(h)
     } else if space.width is .Some(w) {
         width = w
+    } else if s.width == .Auto && s.ratio.is_some() && known_height is .Some(h) {
+        width = width_by_ratio(boxes, faces, at, h, .Some(space.base), space.base_height, mut l)?
     } else {
-        let wanted = outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? limited(space.base - margin.left - margin.right)
-        width = fit_width(s, wanted, .Some(space.base), frame.across())
+        width = if outer(s.width, .Some(space.base), s.border_box, frame.across()) is .Some(set) { fit_width(s, set, .Some(space.base), frame.across()) } else {
+            fit_free_width(s, limited(space.base - margin.left - margin.right), .Some(space.base), space.base_height, frame.across(), frame.down())
+        }
     }
+    // Recorded: a contained row places its items in the height that it gets without them. Everything else in a contained box
+    // is placed as if it had the height of its contents.
+    let is_flat_row = s.contained == .Size && known_height.is_none() && boxes[at].content == .Flex && !s.direction.column
+    if is_flat_row { known_height = .Some(if space.is_natural { frame.down() } else { fit_height(s, frame.down(), space.base_height, frame.down()) }) }
     let least = std.num.max((least_outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
     let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
     let inside = Inside {
@@ -170,13 +177,16 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         y: frame.top
         width: std.num.max(width - frame.across(), 0)
         height: known_height.map({ move h => std.num.max(h - frame.down(), 0) })
-        is_definite: space.height.is_none() || space.is_definite
+        is_definite: !is_flat_row && (space.height.is_none() || space.is_definite)
         least: if space.is_natural { 0 } else { least }
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
         is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height.is_share())
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
+    if s.ratio.is_some() && known_height.is_none() && !space.is_natural && !(boxes[at].content is .Image { .. }) {
+        known_height = .Some(set_height_by_ratio(boxes, faces, at, width, space, frame, mut inside, mut l)?)
+    }
     if write {
         l.placed[at].border = border
         l.placed[at].padding = padding
@@ -205,14 +215,14 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let is_flat = open_top && frame.bottom == 0 && filled.is_through && (known_height ?? 0) == 0 && inside.least == 0
     let top = Strut.of(margin.top)
     let bottom = Strut.of(margin.bottom)
-    let content = filled.height
+    let content = if s.contained == .Size { 0 } else { filled.height }
     if write && space.is_late && s.height.is_share() && !holds && frame.bottom == 0 && !(open_top && filled.is_through) && filled.bottom.sum() != 0 && known_height == .Some(content + frame.down()) {
         // Chromium keeps the measured box if the height is the same, and then the margin moves out.
         l.found.error("BV5001", "height in %", "the margin of the last child may move out of this box, because its height is a share of one that follows from the contents", boxes[at].source, "Remove the height, or the bottom margin of the last child.")
     }
     if open_top { top = top.join(filled.top) }
     if !(open_top && filled.is_through) {
-        if open_bottom { bottom = bottom.join(filled.bottom) } else { content += filled.bottom.sum() }
+        if open_bottom { bottom = bottom.join(filled.bottom) } else if s.contained != .Size { content += filled.bottom.sum() }
     }
     let natural = limited(std.num.max(content, 0) + frame.down())
     let height = known_height ?? if space.is_natural { natural } else { fit_height(s, natural, space.base_height, frame.down()) }
@@ -248,6 +258,8 @@ priv struct Inside {
     /// None if the contents decide it.
     height: Option<i64>
     is_definite: bool
+    /// What percentages in the children refer to, if it is another height.
+    share_base: Option<i64> = .None
     /// Limits for a height that the contents decide.
     least: i64
     most: Option<i64>
@@ -258,13 +270,15 @@ priv struct Inside {
 }
 
 /// The height that percentages in the children refer to.
-priv fn base_height(i: Inside) -> Option<i64> { if i.is_definite { i.height } else { .None } }
+priv fn base_height(i: Inside) -> Option<i64> { if i.share_base.is_some() { i.share_base } else if i.is_definite { i.height } else { .None } }
 
 /// What the contents of a box take up. The margins that could move out are not part of the height.
 priv struct Filled {
     height: i64 = 0
     /// The lines of a flex box next to each other.
     across: i64 = 0
+    /// The height that the items of a flex box ask for, whatever its own is.
+    extent: i64 = 0
     lines: Vec<Line> = []
     top: Strut = Strut {}
     bottom: Strut = Strut {}
@@ -373,7 +387,16 @@ priv fn button_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
 }
 
 /// The boxes of a frame and where they are.
-pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub lines: Vec<Lines>, pub found: Findings, priv outside: Vec<Style> }
+pub struct Laid {
+    priv boxes: Vec<LayoutBox>
+    pub placed: Vec<Placed>
+    pub lines: Vec<Lines>
+    pub found: Findings
+    priv outside: Vec<Style>
+    priv part_owners: Vec<(u64, bool)>
+    /// The style sheets of the project with those of this frame, if it has a `<style>`. [[Classes.look]] needs them.
+    pub own_sheets: Option<bvideo.css.Styles>
+}
 
 /// Lays out a tree in a frame of this size, in pixels.
 ///
@@ -393,8 +416,8 @@ pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, h
 
 /// What [[Laid.styled]] gives, for a frame that is not drawn. It places nothing, and reports nothing.
 pub fn style_only(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, time: f64, before: Option<Styled> = .None) -> Styled {
-    let (built, outside) = build_in(t, images, faces, width, height, sheets, false, .Some(time), before)
-    styled_of(built.boxes, outside, t)
+    let (built, outside, _) = build_in(t, images, faces, width, height, sheets, false, .Some(time), before)
+    styled_of(built.boxes, outside, built.matches.part_owners, t)
 }
 
 priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
@@ -404,7 +427,7 @@ priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, 
 
 /// The boxes of a frame before they have places, and the styles around the video. With `in_block` the element around the
 /// tree is a plain block, as in many recorded pages.
-priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64>, before: Option<Styled>) -> (Builder, Vec<Style>) {
+priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64>, before: Option<Styled>) -> (Builder, Vec<Style>, Option<bvideo.css.Styles>) {
     let first = Findings { list: [] }
     let own = with_embedded(t, sheets, faces, width, height, mut first)
     let matches = if own is .Some(styles) { match_with(t, styles, width, height, mut first) } else {
@@ -417,12 +440,15 @@ priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32,
     matches.now.time = time
     if before is .Some(last) { matches.now.before = last.running_in(t) }
     if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
-    (build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first), outside)
+    let with_parts = std.mem.take(mut matches.with_parts)
+    let allows_classes = !(sheets is .MayHaveRules) && !t.has_sheet()
+    let builder = if with_parts is .Some(tree) { build(tree, images, faces, allows_classes, move matches, move first) } else { build(t, images, faces, allows_classes, move matches, move first) }
+    (builder, outside, own)
 }
 
 priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64> = .None, before: Option<Styled> = .None) -> Laid {
-    let (built, outside) = build_in(t, images, faces, width, height, sheets, in_block, time, before)
-    let Builder { boxes, found, matches: Matches { if_above, .. }, .. } = move built
+    let (built, outside, own_sheets) = build_in(t, images, faces, width, height, sheets, in_block, time, before)
+    let Builder { boxes, found, matches: Matches { if_above, part_owners, .. }, .. } = move built
     let n = boxes.len()
     let letters = 0u64
     for b in boxes { letters += b.paragraph.text.len() }
@@ -448,7 +474,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
     let Layout { placed, lines, found, .. } = move l
-    Laid { boxes, placed, lines, found, outside }
+    Laid { boxes, placed, lines, found, outside, part_owners, own_sheets }
 }
 
 /// Where a line starts that leaves `free` empty.

@@ -426,6 +426,8 @@ pub struct Classes {
     priv first: Vec<FirstClass>
     /// All of them, if they are counted.
     priv names: Set<str>
+    /// Whether a style sheet from `document.head` was in one of the frames.
+    priv has_head: bool = false
 }
 
 @derive(Eq)
@@ -434,10 +436,12 @@ priv struct FirstClass { frame: u32, at: u64, name: str, source: Option<bvideo.c
 pub fn Classes.new() -> Classes { Classes { first: [], names: Set.new() } }
 
 /// Notes the classes of a frame on which the style sheets have no say. With `SomeRules` these are the ones that no
-/// selector names, and they are counted.
-pub fn Classes.look(mut c: Classes, t: Tree, frame: u32, sheets: Sheets) {
-    // A `<style>` can name them.
-    if t.has_style() || !(sheets is .WithoutRules | .SomeRules(_)) { return }
+/// selector names, and they are counted. In a frame with a `<style>` its rules count too: `own` is what [[Laid]] has as
+/// `own_sheets`. Without that, such a frame is left out.
+pub fn Classes.look(mut c: Classes, t: Tree, frame: u32, sheets: Sheets, own: Option<bvideo.css.Styles> = .None) {
+    if t.head().is_some() { c.has_head = true }
+    if !(sheets is .WithoutRules | .SomeRules(_)) { return }
+    if t.has_style() && !(own.is_some() && sheets is .SomeRules(_)) { return }
     let counts = sheets is .SomeRules(_)
     if !counts && c.first.len() == MOST_NAMES && c.first[MOST_NAMES - 1].frame < frame { return }
     let at = 0u64
@@ -445,7 +449,7 @@ pub fn Classes.look(mut c: Classes, t: Tree, frame: u32, sheets: Sheets) {
     while open.try_pop() is .Some(place) {
         let n = t.node(place)
         for name in n.class.split_whitespace() {
-            if sheets is .SomeRules(styles) && styles.names_class(name) { continue }
+            if own is .Some(styles) { if styles.names_class(name) { continue } } else if sheets is .SomeRules(styles) && styles.names_class(name) { continue }
             if counts { let _ = c.names.insert(name.clone()) }
             c.add(FirstClass { frame, at, name: name.clone(), source: n.source.clone() })
             at += 1
@@ -457,6 +461,7 @@ pub fn Classes.look(mut c: Classes, t: Tree, frame: u32, sheets: Sheets) {
 
 /// Adds what another worker has found.
 pub fn Classes.join(mut c: Classes, other: Classes) {
+    if other.has_head { c.has_head = true }
     for found in other.first { c.add(found.clone()) }
     for name in other.names.items_view() { let _ = c.names.insert(name.clone()) }
 }
@@ -470,6 +475,12 @@ fn Classes.add(mut c: Classes, move new: FirstClass) {
     let place = c.first.find_index({ f => (f.frame, f.at) > (new.frame, new.at) }) ?? c.first.len()
     c.first.insert(place, move new) catch { std.NotFound { .. } => return }
     c.first.truncate(MOST_NAMES)
+}
+
+/// One warning for the whole video, or none. `can_grow` is what [[makes_sheets]] says about the script. If style sheets of
+/// the script arrive in `document.head`, their rules are seen, as are those of the project, so there is nothing to say.
+pub fn Classes.warning(c: Classes, can_grow: bool) -> Option<bvideo.contract.Diagnostic> {
+    if !can_grow { c.to_diagnostic() } else if c.has_head { .None } else { .Some(c.unseen_sheets()) }
 }
 
 /// The warning for a project that is [[Sheets]] `WithoutRules`, or none if it has no classes.
