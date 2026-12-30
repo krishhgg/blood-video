@@ -23,6 +23,8 @@ export interface ApiManifest {
   googleFont?: string;
   /** `file` exports `pageWindow`. In project code and in packages, `window.X` means `pageWindow.X` for each X in `names`. */
   window: { file: string; names: readonly string[] };
+  /** Runs after `setup` and before the project, only for a project with React 18. Without it, such a project is an error. */
+  react18?: string;
 }
 
 export interface ApiPackage extends ApiManifest {
@@ -52,6 +54,7 @@ export function readApiPackage(path: string): ApiPackage {
     needsPage: manifest.needsPage,
     ...(manifest.googleFont !== undefined && { googleFont: absolute(manifest.googleFont) }),
     window: { file: absolute(manifest.window.file), names: manifest.window.names },
+    ...(manifest.react18 !== undefined && { react18: absolute(manifest.react18) }),
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };
 }
