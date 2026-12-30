@@ -64,13 +64,12 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 
 ## Colours
 
-New forms work wherever a colour is allowed, except in a gradient. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026, and of [CSS Color 5](https://www.w3.org/TR/css-color-5/). Colours outside of sRGB are cut channel by channel, as Chromium does. A colour keeps its numbers until it is painted, so `currentcolor` inside of `color-mix()` is exact, also the fractions of `rgb(100.4 20.2 0)` and the hue of a grey in `hsl()`.
+New forms work wherever a colour is allowed. The formulas are those of [CSS Color 4](https://www.w3.org/TR/css-color-4/), in the text of 17 December 2026, and of [CSS Color 5](https://www.w3.org/TR/css-color-5/). Colours outside of sRGB are cut channel by channel, as Chromium does. A colour keeps its numbers until it is painted, so `currentcolor` inside of `color-mix()` is exact, also the fractions of `rgb(100.4 20.2 0)` and the hue of a grey in `hsl()`.
 
 These are reported:
 
 | What | Why |
 |---|---|
-| A gradient with a colour in a new form: `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, a relative colour, or one with `none` | A browser mixes the whole gradient in Oklab then, and we only mix in sRGB. This includes `currentcolor` if the text has such a colour. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours. |
 | A colour outside of sRGB with an alpha, if a channel is more than 1 of 255 too bright. Example: `violet-500` of Tailwind at 95% | Chromium paints it brighter than the alpha allows. The display list cannot say this yet. Without the alpha, the colour works. |
 | A grey from another space, mixed in or taken apart as `hsl` or `hwb` | The hue that Chromium finds there comes from rounding. The same holds for a saturation next to white or black. |
 | A colour made in `lch`, `oklch`, `hsl`, `hwb` or `a98-rgb` from another space, if a small error can be seen in the result. Examples: a colour that is nearly grey mixed with a strong one, two hues that are almost opposite, `calc()` with `h` near 0 or 360, `color-mix(in a98-rgb, red, white)` | The numbers of Chromium are not exact, and in these spaces a small error can make a large difference. See below. |
@@ -94,6 +93,37 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 **Errors that can be seen.** For the spaces above we take the error that Chromium's own numbers can have, make the colour with both ends of it, and report it if one of the results differs from ours by more than 1 of 255. The size of the error is the largest one seen, not a proven bound. `record_hues.mjs` recorded what Chromium itself finds in `oklch`, `lch`, `srgb` and `a98-rgb` for 13,000 colours. All of it fits if X, Y and Z are off by up to 0.0001 of the largest of them, or 0.00025 for a colour from `a98-rgb`, with small amounts more for the curves. Checked afterwards with 9,800 other colours: all were within these limits. `hues.tsv` has 1,226 colours.
 
 `record_colors.mjs` records the pixels that Chromium paints on white and on black, for random colours and for the cases in the table. `colors.tsv` has 1,500 random ones and 50 that were chosen. The rules were made with 13 other sets. After that, 80,000 new ones from Linux x86-64: 76,438 are within 1 of 255, none differs by more, and 3,562 are reported. Of these, 3,028 are too bright for their alpha, 364 are greys, and 170 are reported because of the errors. Ours would have been right for 158 of the 170 and wrong for 12.
+
+## Gradients
+
+`linear-gradient()`, `radial-gradient()`, `repeating-linear-gradient()` and `repeating-radial-gradient()`, with `in srgb` and `in oklab`. [CSS Images 4, section 3](https://www.w3.org/TR/css-images-4/#gradients) says what the directions, shapes, sizes and places mean, and [the display list](contracts/display-list.md#gradients) has how the colours are mixed and what was measured there.
+
+**The space of the mix.** Without a named space, one colour in a new form is enough for the whole gradient to be mixed in Oklab, also one that `currentcolor` stands for. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours.
+
+These are reported:
+
+| What | Why |
+|---|---|
+| `conic-gradient()` and `repeating-conic-gradient()` | Not built. |
+| Another space, such as `in oklch` or `in srgb-linear`, and the words for a hue, such as `longer hue` | Not built. |
+| A place alone between two colours, as in `red, 25%, blue` | Chromium's colours there are not those of the formula in the standard. |
+| More than 1,024 colours, a repeating circle or ellipse without a size, a way between the first and the last colour that is next to nothing beside its place, and a colour in Oklab that a screen cannot show and from which Chromium mixes in another way ("Refused stops" in [the display list](contracts/display-list.md#gradients)) | The display list cannot say them. |
+
+**How exact.** `make_gradient_pages.mjs` makes pages with 60 random gradients each, in boxes that lie between pixels. The limit was set before 480 of them were recorded (seeds 81 and 82, Linux x86-64): no pixel is more than 2 steps of 255 off, except where its centre lies within 0.01 px of a hard change from one colour to another. All 480 are within it, and the largest difference is 1 step. On a hard change 4 of the 480 have pixels that are further off, all of them repeating gradients: a row of 30 and a diagonal of 34 pixels with seed 81, and two single pixels with seed 82. The last digit decides there, see [Painting](#painting). Three of the four pages with seed 81 are in `fixtures/layout`. The fourth, `gradient-repeats-81`, is not, because it has the first two of these four.
+
+| Kind, 100 boxes each | Drawn | Most steps of 255 off | With the warning BV5013 | Lowest SSIM |
+|---|---|---|---|---|
+| a size and a place | 100 | 3 | | 0.996 |
+| two or three layers | 100 | 4, in one box | 5, in one of 41 | 0.994 |
+| a glow of one size | 100 | 3 | | 0.996 |
+| rows of dots | 87 | 2 | | 0.999 |
+| sums | 100 | 2 | | 0.997 |
+| between two pixels | 100 | 3 | | 0.996 |
+| in a border | 100 | 3 | 3, in 12 | 0.996 |
+| under a transform | 96 | 3 | 4, in 10 | 0.994 |
+| round corners | 100 | not limited, 75 boxes have single pixels that are 8 or more off | | 0.991 |
+
+13 rows of dots are refused by the drawing, because a hard change of colour in a copy lies on the centre of a pixel, and 4 boxes under a transform are refused by name. 108 of the 900 are in the repository as a test.
 
 ## Properties
 
@@ -122,7 +152,7 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
 | `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
 | `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
-| `background-color`, `background-image`, `background` | one colour, and a list of images: each a `linear-gradient()` without colour hints, a picture as `url(…)`, or `none`. For what is drawn, see [Painting](#painting) |
+| `background-color`, `background-image`, `background` | one colour, and a list of images: each a [gradient](#gradients), a picture as `url(…)`, or `none`. For what is drawn, see [Painting](#painting) |
 | `background-size` | a list of `cover`, `contain`, or one or two of length, `%` and `auto` |
 | `background-position`, `-x`, `-y` | a list of one or two values. Chromium also takes three or four, such as `right 10px bottom 20px`. |
 | `background-repeat` | a list of all words. For what is drawn, see [Painting](#painting) |

@@ -739,50 +739,6 @@ priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
     angle
 }
 
-priv fn read_gradient(mut v: Values, em: f64, current: Wide) -> Gradient fails { BadValue } {
-    v.expect(.Open("linear-gradient"))?
-    let towards = Towards.Angle(180.0)
-    if v.take_word("to") {
-        let x: Option<bool> = .None
-        let y: Option<bool> = .None
-        while !v.take(.Comma) {
-            if x.is_none() && v.take_word("left") { x = .Some(false) }
-            else if x.is_none() && v.take_word("right") { x = .Some(true) }
-            else if y.is_none() && v.take_word("top") { y = .Some(false) }
-            else if y.is_none() && v.take_word("bottom") { y = .Some(true) }
-            else { fail BadValue {} }
-        }
-        towards = match (x, y) {
-            (.Some(right), .Some(bottom)) => .Corner { right, bottom },
-            (.Some(right), .None) => .Angle(if right { 90.0 } else { 270.0 }),
-            (.None, .Some(bottom)) => .Angle(if bottom { 180.0 } else { 0.0 }),
-            (.None, .None) => fail BadValue {},
-        }
-    } else if !v.is_empty() && v.tokens[v.at] is .Dimension { .. } | .Number { .. } | .Open("calc") {
-        towards = .Angle(read_angle(mut v)?)
-        v.expect(.Comma)?
-    }
-    let stops: Vec<GradientStop> = []
-    while true {
-        let wide = read_wide(mut v, current)?
-        // One new form makes a browser mix in Oklab, and we mix in sRGB only: CSS Color 4,
-        // https://www.w3.org/TR/css-color-4/#interpolation-space. It says that `currentcolor` alone does not count as a new
-        // form, but Chromium 161 goes by the colour that it stands for: `testdata/gradient-colors.tsv`.
-        if !wide.is_old { fail BadValue {} }
-        let color = wide.painted()?
-        // A colour with two places is two stops.
-        let places = 0u64
-        while places < 2 && !v.is_empty() && v.tokens[v.at] != .Comma && v.tokens[v.at] != .Close {
-            stops.push(GradientStop { color, at: .Some(read_length(mut v, em)?) })
-            places += 1
-        }
-        if places == 0 { stops.push(GradientStop { color, at: .None }) }
-        if v.take(.Close) { break }
-        v.expect(.Comma)?
-    }
-    Gradient { towards, stops }
-}
-
 priv fn read_shadows(mut v: Values, em: f64, current: Wide) -> Vec<Shadow> fails { BadValue } {
     let out: Vec<Shadow> = []
     if v.take_word("none") { return out }

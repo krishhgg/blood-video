@@ -1,11 +1,230 @@
-/// Linear gradients: the line on which the colours lie, and the places of the stops.
+/// Gradients: what CSS says about them, and the paint in the display list.
 namespace bvideo.scene
 
-/// CSS Images 3, section 3.1: the line goes through the centre of the box, and is as long as it takes
-/// for the farthest corners to get the colours at 0% and 100%.
-priv fn gradient_command(g: Gradient, shape: bvideo.contract.RoundedRect, x: f64, y: f64, w: f64, h: f64) -> bvideo.contract.Command {
-    // From the start towards the end, with y down.
-    let (dx, dy) = match g.towards {
+/// Whether a function is a radial gradient, and whether it repeats.
+priv fn gradient_named(name: str) -> Option<(bool, bool)> {
+    match name {
+        "linear-gradient" => .Some((false, false)),
+        "radial-gradient" => .Some((true, false)),
+        "repeating-linear-gradient" => .Some((false, true)),
+        "repeating-radial-gradient" => .Some((true, true)),
+        _ => .None,
+    }
+}
+
+/// CSS Images 4, section 3. A place alone between two colours is refused: Chromium does not mix them as the text says.
+priv fn read_gradient(mut v: Values, em: f64, current: Wide) -> Gradient fails { BadValue } {
+    let .Open(name) = v.next()? else { fail BadValue {} }
+    let (is_radial, repeats) = gradient_named(name) ?? fail BadValue {}
+    let space = read_mix_space(mut v)?
+    let has_first = space.is_some()
+    let shape: Option<GradientKind> = if is_radial { read_ending(mut v, em)? } else { read_way(mut v)?.map({ move t => GradientKind.Linear(t) }) }
+    if space.is_none() { space = read_mix_space(mut v)? }
+    if has_first || space.is_some() || shape.is_some() { v.expect(.Comma)? }
+    let kind = shape ?? (if is_radial { GradientKind.Radial { reach: .FarthestCorner, is_circle: false, x: HALF, y: HALF } } else { GradientKind.Linear(.Angle(180.0)) })
+    let stops: Vec<GradientStop> = []
+    while true {
+        let color = read_wide(mut v, current)?
+        // A colour with two places is two stops.
+        let places = 0u64
+        while places < 2 && !v.is_empty() && v.tokens[v.at] != .Comma && v.tokens[v.at] != .Close {
+            stops.push(GradientStop { color: color.clone(), at: .Some(read_length(mut v, em)?) })
+            places += 1
+        }
+        if places == 0 { stops.push(GradientStop { color, at: .None }) }
+        if v.take(.Close) { break }
+        v.expect(.Comma)?
+    }
+    let g = Gradient { kind, repeats, in_oklab: space, stops }
+    // Now, where it can still be reported.
+    for s in g.stops { let _ = mixable(s.color, g.is_oklab())? }
+    g
+}
+
+/// One new form makes a browser mix in Oklab if no space is named: CSS Color 4, section 13.1.
+fn Gradient.is_oklab(g: Gradient) -> bool { g.in_oklab ?? g.stops.any({ s => !s.color.is_old }) }
+
+/// The space after `in`, if there is one: whether it is Oklab.
+priv fn read_mix_space(mut v: Values) -> Option<bool> fails { BadValue } {
+    if !v.take_word("in") { return .None }
+    if v.take_word("srgb") { return .Some(false) }
+    if v.take_word("oklab") { return .Some(true) }
+    fail BadValue {}
+}
+
+/// The direction of a linear gradient.
+priv fn read_way(mut v: Values) -> Option<Towards> fails { BadValue } {
+    if v.is_empty() { return .None }
+    if v.is_at_sum() || v.tokens[v.at] is .Dimension { .. } | .Number { .. } { return .Some(.Angle(read_angle(mut v)?)) }
+    if !v.take_word("to") { return .None }
+    let x: Option<bool> = .None
+    let y: Option<bool> = .None
+    while true {
+        if x.is_none() && v.take_word("left") { x = .Some(false) }
+        else if x.is_none() && v.take_word("right") { x = .Some(true) }
+        else if y.is_none() && v.take_word("top") { y = .Some(false) }
+        else if y.is_none() && v.take_word("bottom") { y = .Some(true) }
+        else { break }
+    }
+    .Some(match (x, y) {
+        (.Some(right), .Some(bottom)) => .Corner { right, bottom },
+        (.Some(right), .None) => .Angle(if right { 90.0 } else { 270.0 }),
+        (.None, .Some(bottom)) => .Angle(if bottom { 180.0 } else { 0.0 }),
+        (.None, .None) => fail BadValue {},
+    })
+}
+
+/// The shape, the size and the place of a radial gradient, or none if there is nothing of it.
+priv fn read_ending(mut v: Values, em: f64) -> Option<GradientKind> fails { BadValue } {
+    let from = v.at
+    let shape: Option<bool> = .None
+    let word: Option<GradientReach> = .None
+    let sizes: Vec<Length> = []
+    while !v.is_empty() {
+        if shape.is_none() && v.take_word("circle") { shape = .Some(true) }
+        else if shape.is_none() && v.take_word("ellipse") { shape = .Some(false) }
+        else if word.is_none() && sizes.is_empty() && v.take_word("closest-side") { word = .Some(.ClosestSide) }
+        else if word.is_none() && sizes.is_empty() && v.take_word("farthest-side") { word = .Some(.FarthestSide) }
+        else if word.is_none() && sizes.is_empty() && v.take_word("closest-corner") { word = .Some(.ClosestCorner) }
+        else if word.is_none() && sizes.is_empty() && v.take_word("farthest-corner") { word = .Some(.FarthestCorner) }
+        else if word.is_none() && sizes.is_empty() && is_length_next(v) {
+            while sizes.len() < 2 && is_length_next(v) { sizes.push(read_extent(mut v, em)?) }
+        } else { break }
+    }
+    // One size is a circle, and two are an ellipse. A circle has no share of the box.
+    if sizes.len() == 1 && (shape == .Some(false) || !(sizes[0] is .Px(_))) { fail BadValue {} }
+    if sizes.len() == 2 && shape == .Some(true) { fail BadValue {} }
+    let (x, y) = (HALF, HALF)
+    if v.take_word("at") {
+        let place: Vec<Token> = []
+        while !v.is_empty() && v.tokens[v.at] != .Comma && !(v.tokens[v.at] is .Word { name: "in", .. }) { place.push(v.next()?) }
+        if place.is_empty() { fail BadValue {} }
+        let inner = Values { tokens: place, at: 0, units: v.units, mixes_current: false, has_new_color: false, bend: Bend {} }
+        let origin = read_origin(mut inner, em)?
+        x = origin.0
+        y = origin.1
+        inner.finish()?
+    }
+    if v.at == from { return .None }
+    let reach = if sizes.len() == 1 { GradientReach.Radii { x: sizes[0], y: sizes[0] } } else if sizes.len() == 2 { GradientReach.Radii { x: sizes[0], y: sizes[1] } } else { word ?? .FarthestCorner }
+    .Some(.Radial { reach, is_circle: shape ?? (sizes.len() == 1), x, y })
+}
+
+priv fn is_length_next(v: Values) -> bool { !v.is_empty() && (v.tokens[v.at] is .Number { .. } | .Dimension { .. } | .Percent(_) || v.is_at_sum()) }
+
+/// A colour in the space in which it is mixed. The old forms have 8 bits, as everywhere else.
+priv fn mixable(w: Wide, oklab: bool) -> Wide fails { BadValue } {
+    let color = if w.is_old {
+        let c = converted(w.space, .Srgb, w.numbers())
+        Wide { space: .Srgb, x: [.Some(channel(c[0] * 255.0).to_f64() / 255.0), .Some(channel(c[1] * 255.0).to_f64() / 255.0), .Some(channel(c[2] * 255.0).to_f64() / 255.0)], ..w.clone() }
+    } else { w.clone() }
+    // Only other spaces than these two have errors that can be seen.
+    let bend = Bend {}
+    color.to(if oklab { .Oklab } else { .Srgb }, mut bend)?
+}
+
+/// Most stops in the display list.
+priv const MOST_STOPS: u64 = 1024
+
+/// The gradient for a box, which is where the background starts. None if the display list cannot say it.
+priv fn gradient_command(g: Gradient, shape: bvideo.contract.RoundedRect, x: f64, y: f64, w: f64, h: f64) -> Option<bvideo.contract.Command> {
+    match g.kind {
+        .Linear(towards) => {
+            let (dx, dy, length) = line_through(towards, w, h)
+            let line = StraightLine { x: x + w / 2.0, y: y + h / 2.0, dx: dx * length, dy: dy * length }
+            let at = offsets_of([s.at for s in g.stops], length)
+            if !g.repeats && !g.is_oklab() && g.stops.all({ s => s.color.is_old }) {
+                if at.len() > MOST_STOPS { return .None }
+                let stops = [bvideo.contract.Stop { offset: f(at[i]), color: g.stops[i].color.painted() catch { BadValue { .. } => return .None } } for i in 0..at.len()]
+                // One colour alone fills all of it, and a display list needs two.
+                if stops.len() == 1 { stops.push(stops[0]) }
+                return .Some(.FillLinearGradient { shape, start: line.at(0.0), end: line.at(1.0), stops })
+            }
+            let marks = marks_of(g, at)?
+            let (from, to) = (marks[0].at, marks[marks.len() - 1].at)
+            if from == to {
+                // A hard change. The repeated one shows only the last colour.
+                if g.repeats { return flat(g, shape, marks[marks.len() - 1]) }
+                return paint_command(shape, .Linear { start: line.at(from - 0.5), end: line.at(from + 0.5), spread: .Pad, mix: mix_of(g), stops: plain_stops(marks, from - 0.5, from + 0.5) })
+            }
+            paint_command(shape, .Linear { start: line.at(from), end: line.at(to), spread: if g.repeats { .Repeat } else { .Pad }, mix: mix_of(g), stops: plain_stops(marks, from, to) })
+        },
+        .Radial { reach, is_circle, x: left, y: top } => {
+            let (cx, cy) = (left.of(w), top.of(h))
+            let (rx, ry) = radii_of(reach, is_circle, cx, cy, w, h)
+            let at = offsets_of([s.at for s in g.stops], rx)
+            let has_size = rx > 0.0 && ry > 0.0
+            if g.repeats && !has_size { return .None }
+            if !g.repeats && (!has_size || at[at.len() - 1] <= 0.0) {
+                let marks = marks_of(g, at)?
+                return flat(g, shape, marks[marks.len() - 1])
+            }
+            let (seen, at) = if g.repeats { (g.clone(), at) } else { without_places_below_0(g, at)? }
+            let marks = marks_of(seen, at)?
+            let last = marks[marks.len() - 1]
+            let (from, to) = (marks[0].at, last.at)
+            let oval = Oval { x: x + cx, y: y + cy, rx, ry }
+            if seen.repeats {
+                if from == to { return flat(seen, shape, last) }
+                // A circle has no radius below 0, and it is the same after a whole length.
+                let more = if from < 0.0 { (-from / (to - from)).ceil() * (to - from) } else { 0.0 }
+                return paint_command(shape, oval.paint(from + more, to + more, .Repeat, mix_of(seen), [ColorMark { at: m.at + more, ..m } for m in marks]))
+            }
+            // A circle in the middle that keeps the first colour, if that is not at 0.
+            let all: Vec<ColorMark> = [ColorMark { at: 0.0, ..marks[0] }]
+            for m in marks { all.push(m) }
+            paint_command(shape, oval.paint(0.0, to, .Pad, mix_of(seen), all))
+        },
+    }
+}
+
+/// The line of a gradient: its middle, and the way from 0% to 100%.
+@derive(Copy)
+priv struct StraightLine { x: f64, y: f64, dx: f64, dy: f64 }
+
+priv fn StraightLine.at(l: StraightLine, share: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: f(l.x + l.dx * (share - 0.5)), y: f(l.y + l.dy * (share - 0.5)) } }
+
+/// The shape of a radial gradient at 100%.
+@derive(Copy)
+priv struct Oval { x: f64, y: f64, rx: f64, ry: f64 }
+
+/// A circle around 0, stretched and moved to its place.
+priv fn Oval.paint(o: Oval, from: f64, to: f64, spread: bvideo.contract.Spread, mix: bvideo.contract.Mix, marks: Vec<ColorMark>) -> bvideo.contract.Paint {
+    .Radial {
+        focus: bvideo.contract.Point { x: 0.0, y: 0.0 }
+        focus_radius: f(o.rx * from)
+        centre: bvideo.contract.Point { x: 0.0, y: 0.0 }
+        radius: f(o.rx * to)
+        matrix: bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: f(o.ry / o.rx), e: f(o.x), f: f(o.y) }
+        spread
+        mix
+        stops: plain_stops(marks, from, to)
+    }
+}
+
+priv fn paint_command(shape: bvideo.contract.RoundedRect, move paint: bvideo.contract.Paint) -> Option<bvideo.contract.Command> {
+    let (count, has_length) = match paint {
+        .Linear { start, end, stops, .. } => (stops.len(), start != end),
+        .Radial { focus_radius, radius, stops, .. } => (stops.len(), focus_radius != radius),
+        .Solid { .. } => (0u64, true),
+    }
+    // The numbers of the display list have 32 bits, and next to a large place a short way is none.
+    if count > MOST_STOPS || !has_length { .None } else { .Some(.FillPaint { shape, paint }) }
+}
+
+priv fn mix_of(g: Gradient) -> bvideo.contract.Mix { if g.is_oklab() { .Oklab } else { .Premultiplied } }
+
+/// One colour everywhere. It can lie outside of sRGB, so it is a gradient too.
+priv fn flat(g: Gradient, shape: bvideo.contract.RoundedRect, m: ColorMark) -> Option<bvideo.contract.Command> {
+    let stops = plain_stops([ColorMark { at: 0.0, ..m }, ColorMark { at: 1.0, ..m }], 0.0, 1.0)
+    let start = bvideo.contract.Point { x: shape.rect.x, y: shape.rect.y }
+    .Some(.FillPaint { shape, paint: .Linear { start, end: bvideo.contract.Point { x: start.x + 1.0, ..start }, spread: .Pad, mix: mix_of(g), stops } })
+}
+
+/// CSS Images 3, section 3.1: the line goes through the centre of the box, and is as long as it takes for the
+/// farthest corners to get the colours at 0% and 100%. Its direction has y down.
+priv fn line_through(towards: Towards, w: f64, h: f64) -> (f64, f64, f64) {
+    let (dx, dy) = match towards {
         .Angle(degrees) => {
             let (s, c) = sin_cos(degrees)
             (s, -c)
@@ -16,30 +235,40 @@ priv fn gradient_command(g: Gradient, shape: bvideo.contract.RoundedRect, x: f64
             (if right { h / long } else { -h / long }, if bottom { w / long } else { -w / long })
         },
     }
-    let length = w * dx.abs() + h * dy.abs()
-    let (mx, my) = (x + w / 2.0, y + h / 2.0)
-    .FillLinearGradient {
-        shape
-        start: bvideo.contract.Point { x: f(mx - dx * length / 2.0), y: f(my - dy * length / 2.0) }
-        end: bvideo.contract.Point { x: f(mx + dx * length / 2.0), y: f(my + dy * length / 2.0) }
-        stops: stops_of(g.stops, length)
+    (dx, dy, w * dx.abs() + h * dy.abs())
+}
+
+/// CSS Images 3, section 3.2: the radii of the shape at 100%. An ellipse through a corner has the same form as the one
+/// that touches the sides.
+priv fn radii_of(reach: GradientReach, is_circle: bool, cx: f64, cy: f64, w: f64, h: f64) -> (f64, f64) {
+    let (near_x, near_y) = (std.f64.min(cx.abs(), (w - cx).abs()), std.f64.min(cy.abs(), (h - cy).abs()))
+    let (far_x, far_y) = (std.f64.max(cx.abs(), (w - cx).abs()), std.f64.max(cy.abs(), (h - cy).abs()))
+    let one: fn(f64) -> (f64, f64) = { r => (r, r) }
+    match reach {
+        .Radii { x, y } => if is_circle { one(x.of(w)) } else { (x.of(w), y.of(h)) },
+        .ClosestSide => if is_circle { one(std.f64.min(near_x, near_y)) } else { (near_x, near_y) },
+        .FarthestSide => if is_circle { one(std.f64.max(far_x, far_y)) } else { (far_x, far_y) },
+        .ClosestCorner => if is_circle { one((near_x * near_x + near_y * near_y).sqrt()) } else { (near_x * ROOT_OF_TWO, near_y * ROOT_OF_TWO) },
+        .FarthestCorner => if is_circle { one((far_x * far_x + far_y * far_y).sqrt()) } else { (far_x * ROOT_OF_TWO, far_y * ROOT_OF_TWO) },
     }
 }
 
-/// CSS Images 3, section 3.4.3: a stop is never before an earlier one, and those without a place are
-/// spread evenly between their neighbours. One stop alone is a colour, and a display list needs two.
-priv fn stops_of(stops: Vec<GradientStop>, length: f64) -> Vec<bvideo.contract.Stop> {
-    let n = stops.len()
-    let at: Vec<Option<f64>> = [s.at.map({ move l => match l { .Percent(p) => p / 100.0, .Px(_) | .Mixed { .. } => if length > 0.0 { l.of(length) / length } else { 0.0 } } }) for s in stops]
+priv const ROOT_OF_TWO: f64 = 1.4142135623730951
+
+/// The places of the stops, as shares of the length. CSS Images 3, section 3.4.3: a stop is never before an earlier one,
+/// and those without a place are spread evenly between their neighbours.
+priv fn offsets_of(places: Vec<Option<Length>>, length: f64) -> Vec<f64> {
+    let n = places.len()
+    let at: Vec<Option<f64>> = [p.map({ move l => match l { .Percent(p) => p / 100.0, .Px(_) | .Mixed { .. } => if length > 0.0 { l.of(length) / length } else { 0.0 } } }) for p in places]
     if at[0].is_none() { at[0] = .Some(0.0) }
     if at[n - 1].is_none() { at[n - 1] = .Some(1.0) }
-    let out: Vec<bvideo.contract.Stop> = []
+    let out: Vec<f64> = []
     let highest = at[0] ?? 0.0
     let i = 0u64
     while i < n {
         if at[i] is .Some(v) {
             highest = std.f64.max(highest, v)
-            out.push(bvideo.contract.Stop { offset: f(highest), color: stops[i].color })
+            out.push(highest)
             i += 1
             continue
         }
@@ -47,9 +276,65 @@ priv fn stops_of(stops: Vec<GradientStop>, length: f64) -> Vec<bvideo.contract.S
         while at[next].is_none() { next += 1 }
         let to = std.f64.max(highest, at[next] ?? highest)
         let steps = (next - i + 1).to_f64()
-        for k in i..next { out.push(bvideo.contract.Stop { offset: f(highest + (to - highest) * (k - i + 1).to_f64() / steps), color: stops[k].color }) }
+        for k in i..next { out.push(highest + (to - highest) * (k - i + 1).to_f64() / steps) }
         i = next
     }
-    if n == 1 { out.push(out[0]) }
     out
+}
+
+/// A stop with nothing missing.
+@derive(Copy)
+priv struct ColorMark { at: f64, x: [f64; 3], alpha: f64 }
+
+/// The stops in the space in which they are mixed. What is missing in one is that of its neighbour, which can be another
+/// one on each side: CSS Color 4, section 13.2. Then there are two of them at one place.
+priv fn marks_of(g: Gradient, at: Vec<f64>) -> Option<Vec<ColorMark>> {
+    let oklab = g.is_oklab()
+    let colors: Vec<Wide> = []
+    for s in g.stops { colors.push(mixable(s.color, oklab) catch { BadValue { .. } => return .None }) }
+    let out: Vec<ColorMark> = []
+    for i in 0..colors.len() {
+        let before = filled_in(colors[i], if i > 0 { colors[i - 1] } else { colors[std.num.min(1, colors.len() - 1)] }, at[i])
+        let after = filled_in(colors[i], if i + 1 < colors.len() { colors[i + 1] } else if i > 0 { colors[i - 1] } else { colors[i] }, at[i])
+        out.push(before)
+        if before.x != after.x || before.alpha != after.alpha { out.push(after) }
+    }
+    if out.len() == 1 { out.push(out[0]) }
+    // Chromium mixes from another colour then: docs/contracts/display-list.md, "Refused stops".
+    if oklab && out.any({ m => bvideo.contract.is_unsure_stop(m.x[0], m.x[1], m.x[2]) }) { return .None }
+    .Some(out)
+}
+
+priv fn filled_in(w: Wide, other: Wide, at: f64) -> ColorMark {
+    ColorMark { at, x: [w.x[0] ?? (other.x[0] ?? 0.0), w.x[1] ?? (other.x[1] ?? 0.0), w.x[2] ?? (other.x[2] ?? 0.0)], alpha: w.alpha ?? (other.alpha ?? 0.0) }
+}
+
+/// The part from 0 on, which begins with the colour that is mixed there. Without a named space Chromium mixes that one in
+/// sRGB. The space of the others then depends on the forms of all colours but the last one below 0, even of those before it.
+priv fn without_places_below_0(g: Gradient, at: Vec<f64>) -> Option<(Gradient, Vec<f64>)> {
+    let first = at.find_index({ v => v >= 0.0 }) ?? 0
+    if first == 0 { return .Some((g.clone(), at.clone())) }
+    let is_oklab = g.in_oklab ?? (g.stops[0..first - 1].any({ s => !s.color.is_old }) || g.stops[first..].any({ s => !s.color.is_old }))
+    let stops = g.stops[first..].to_vec()
+    let left = at[first..].to_vec()
+    let rest = Gradient { stops, in_oklab: .Some(is_oklab), ..g.clone() }
+    if left[0] == 0.0 { return .Some((rest, left)) }
+    let in_oklab = g.in_oklab ?? false
+    let two = marks_of(Gradient { stops: g.stops[first - 1..first + 1].to_vec(), in_oklab: .Some(in_oklab), ..g.clone() }, [at[first - 1], at[first]])?
+    let (a, b) = (two[0], two[two.len() - 1])
+    let share = -a.at / (b.at - a.at)
+    let alpha = a.alpha * (1.0 - share) + b.alpha * share
+    let x: [Option<f64>; 3] = [.Some(0.0); 3]
+    if alpha > 0.0 { for k in 0..3 { x[k] = .Some((a.x[k] * a.alpha * (1.0 - share) + b.x[k] * b.alpha * share) / alpha) } }
+    let color = Wide { space: if in_oklab { .Oklab } else { .Srgb }, x, alpha: .Some(alpha), is_old: false }
+    let all: Vec<GradientStop> = [GradientStop { color, at: .None }]
+    for s in rest.stops { all.push(s.clone()) }
+    let places: Vec<f64> = [0.0]
+    for v in left { places.push(v) }
+    .Some((Gradient { stops: all, ..rest }, places))
+}
+
+/// Places from 0 to 1, where 0 is `from` and 1 is `to`.
+priv fn plain_stops(marks: Vec<ColorMark>, from: f64, to: f64) -> Vec<bvideo.contract.PlainStop> {
+    [bvideo.contract.PlainStop { offset: f(std.f64.clamp((m.at - from) / (to - from), 0.0, 1.0)), x: f(m.x[0]), y: f(m.x[1]), z: f(m.x[2]), a: f(m.alpha) } for m in marks]
 }

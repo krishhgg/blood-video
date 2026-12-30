@@ -59,13 +59,13 @@ priv fn follows_color(name: str, parent: Style) -> bool {
         "background" | "background-color" | "background-image" | "box-shadow" if parent.mixes_current => true,
         _ if parent.mixes_current && name.starts_with("border") && !name.ends_with("radius") => true,
         "background-color" => parent.background == color,
-        "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent, color),
+        "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent, parent.text.wide),
         "box-shadow" => parent.shadows.any({ s => s.color == color }),
         _ => name.starts_with("border") && [parent.sides.a, parent.sides.b, parent.sides.c, parent.sides.d].any({ s => s.color == .Some(color) }),
     }
 }
 
-priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { s.back.images.any({ i => if i is .Gradient(g) { g.stops.any({ stop => stop.color == color }) } else { false } }) }
+priv fn has_stop(s: Style, color: Wide) -> bool { s.back.images.any({ i => if i is .Gradient(g) { g.stops.any({ stop => stop.color == color }) } else { false } }) }
 
 /// Copies what one property says, also if it stands for several.
 priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownProperty } {

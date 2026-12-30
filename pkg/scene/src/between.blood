@@ -171,7 +171,7 @@ priv fn renew_colors(mut s: Style, old: bvideo.contract.Color, old_wide: Wide) f
     let color = s.text.color
     if color != old {
         // A gradient does not keep which of its colours that was, and no colour keeps that it was made from this one.
-        if has_stop(s, old) || s.mixes_current || s.text.fill_from.is_some() { fail BadValue {} }
+        if has_stop(s, old_wide) || s.mixes_current || s.text.fill_from.is_some() { fail BadValue {} }
         if s.background_is_current { s.background = color }
         for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     }
