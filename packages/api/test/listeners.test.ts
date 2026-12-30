@@ -32,7 +32,7 @@ test("listeners for what never comes are taken and never called, and there is st
     for (const at of [0, 3, 1]) assert.deepEqual(await show("Quiet", at), { text: `quiet${at}undefinedundefined`, said: [], messages: [] });
     assert.deepEqual((await show("PackageListens")).said, []);
     assert.deepEqual(await show("LoadOthers"), { text: "quiet", said: [], messages: [] });
-    assert.deepEqual((await show("ObservesOldValue")).said, []);
+    for (const scene of ["ObservesOldValue", "ObservesInherited", "ObservesUndefined", "ObservesUnrelated"]) assert.deepEqual((await show(scene)).said, [], scene);
     assert.equal((await show("DynamicName")).text, "undefinedfunction");
     assert.deepEqual(await show("OwnWindow"), { text: "resize", said: [], messages: [] }, "a window of the project's own");
   }));
@@ -51,6 +51,7 @@ test("an event that may come is an error that names it, also if the project catc
       ObservesNothing: ["BV3001 component", /TypeError: .*at least one of/],
       ObservesNoOptions: ["BV3001 component", /TypeError: .*at least one of/],
       ObservesFalse: ["BV3001 component", /TypeError: .*attributes is false/],
+      ObservesNull: ["BV3001 component", /TypeError: .*attributes is false/],
       ObservesText: ["BV3001 component", /TypeError: .*characterData is false/],
       HtmlLoad: ['BV3007 document.documentElement.addEventListener("load")', /./],
       HtmlClass: ["BV3007 document.documentElement.classList", /./],

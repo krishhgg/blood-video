@@ -82,6 +82,10 @@ const cases = {
   ObservesFalse: observes({ attributes: false, attributeFilter: ["class"], childList: true }),
   ObservesText: observes({ childList: true, characterData: false, characterDataOldValue: true }),
   ObservesOldValue: observes({ attributeOldValue: true }),
+  ObservesInherited: observes(Object.create({ attributes: true })),
+  ObservesUndefined: observes({ attributes: undefined, attributeOldValue: true }),
+  ObservesUnrelated: observes({ attributes: true, get unrelated() { throw new Error("read"); } }),
+  ObservesNull: observes({ attributes: null, attributeOldValue: true, childList: true }),
   // Only a name that is written in the code is sent to the writing API.
   DynamicName: () => {
     const name = ["add", "EventListener"].join("");

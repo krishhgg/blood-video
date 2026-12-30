@@ -62,9 +62,10 @@ export function observerFor(html: object): new (changed: unknown) => object {
     }
     observe(target: unknown, options: unknown): void {
       // https://dom.spec.whatwg.org/#dom-mutationobserver-observe, steps 1 to 6.
-      const { childList, attributeOldValue, attributeFilter, characterDataOldValue, subtree, ...given } = Object(options) as Record<string, unknown>;
-      const attributes = given["attributes"] ?? (attributeOldValue !== undefined || attributeFilter !== undefined);
-      const characterData = given["characterData"] ?? characterDataOldValue !== undefined;
+      // Only the options that the page names there are read, each one once. An option may be inherited, and `undefined` is the same as none.
+      const given = Object(options) as Record<string, unknown>;
+      const { attributeFilter, attributeOldValue, attributes = attributeOldValue !== undefined || attributeFilter !== undefined } = given;
+      const { characterDataOldValue, characterData = characterDataOldValue !== undefined, childList, subtree } = given;
       if (!childList && !attributes && !characterData) throw new TypeError("MutationObserver.observe() needs at least one of childList, attributes and characterData");
       if (!attributes && (attributeOldValue || attributeFilter !== undefined)) throw new TypeError("MutationObserver.observe() has options for attributes, but attributes is false");
       if (!characterData && characterDataOldValue) throw new TypeError("MutationObserver.observe() has characterDataOldValue, but characterData is false");
