@@ -11,6 +11,7 @@ import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
+import { dependOnType, keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { loaderOf, readable } from "./loader.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
@@ -488,16 +489,20 @@ function withoutMark(root: string, message: esbuild.Message): esbuild.Message {
   return marked ? { ...message, location: { ...location, column: Math.max(0, location.column - 3) } } : message;
 }
 
-/** Bundles the loose files and all others apart, and puts both into one script. See strict-mode.ts. */
-async function bundleApart({ root, own }: Context, first: Built, loose: ReadonlySet<string>, entry: { contents: string; sourcefile: string }, build: Build): Promise<Output | Diagnostic[]> {
-  const { inputs } = first.metafile;
-  // esbuild names an input by its path from the root, or by its namespace and path.
-  const nameOf = (namespace: string, path: string) => (namespace === "file" ? toPosix(relative(root, path)) : `${namespace}:${path}`);
-  const placeOf = (input: string): Place => {
+/** esbuild names an input by its path from the root, or by its namespace and path. */
+const inputNamesOf = ({ root, own }: Context) => ({
+  nameOf: (namespace: string, path: string) => (namespace === "file" ? toPosix(relative(root, path)) : `${namespace}:${path}`),
+  placeOf: (input: string): Place => {
     if (!input.startsWith(`${OWN}:`)) return { path: resolve(root, input), namespace: "file", folder: dirname(resolve(root, input)) };
     const path = input.slice(OWN.length + 1);
     return { path, namespace: OWN, folder: dirname(own.file(path)) };
-  };
+  },
+});
+
+/** Bundles the loose files and all others apart, and puts both into one script. See strict-mode.ts. */
+async function bundleApart(context: Context, first: Built, loose: ReadonlySet<string>, entry: { contents: string; sourcefile: string }, build: Build): Promise<Output | Diagnostic[]> {
+  const { inputs } = first.metafile;
+  const { nameOf, placeOf } = inputNamesOf(context);
   const sides = new Sides(inputs, loose, nameOf, placeOf);
   const buildLoose = (refused: Map<string, Explanation>) => build({ contents: sides.looseEntry(), sourcefile: LOOSE_ENTRY }, FRAME.loose(KEYED_JSX_NAME), [sides.loosePlugin(refused)]);
   try {
@@ -599,6 +604,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [] };
   const settings = options.ignoreBundlerSettings ? [] : ignoredSettings(root);
+  // Then no package can say that it has no side effects. Always right, but the bundle gets everything that is imported.
+  let ignoreAnnotations = false;
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
     try {
@@ -616,6 +623,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         write: false,
         bundle: true,
         metafile: true,
+        ignoreAnnotations,
         sourcemap: "external",
         format: "iife",
         platform: "browser",
@@ -664,8 +672,16 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     sourcefile: `${OWN}:entry`,
   };
   let built: Built;
+  const always: esbuild.Plugin[] = [];
   try {
     built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), []);
+    const kept = new Set([...leadToLazyFiles(built.metafile.inputs)].filter(isOnDisk));
+    if (kept.size > 0) {
+      const { nameOf, placeOf } = inputNamesOf(context);
+      if (dependOnType(kept, built.metafile.inputs, placeOf)) ignoreAnnotations = true;
+      else always.push(keepFiles(kept, built.metafile.inputs, nameOf, placeOf));
+      built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), always);
+    }
   } catch (error) {
     return fail(...failures(error, (message) => withoutMark(root, message)), ...settings);
   }
@@ -703,7 +719,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
 
   const loose = await looseFiles(context, built.metafile.inputs, first, await isAlwaysStrict(tsconfig));
   const cleaner = readableFiles(root, built.metafile.inputs);
-  const again: Build = (stdin, frame, plugins) => build(stdin, frame, cleaner === null ? plugins : [...plugins, cleaner]);
+  const again: Build = (stdin, frame, plugins) => build(stdin, frame, [...plugins, ...always, ...(cleaner === null ? [] : [cleaner])]);
   const once = async () => (cleaner === null ? first : again(start, FRAME.onlyStrict(KEYED_JSX_NAME), []).then(outputOf, (error: unknown) => failures(error)));
   const output = loose.size === 0 ? await once() : await bundleApart(context, built, loose, start, again);
   if (Array.isArray(output)) return fail(...diagnostics, ...output);

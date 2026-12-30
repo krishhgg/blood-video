@@ -1,0 +1,121 @@
+// Packages without side effects that load some of their files with import(). See ../src/lazy-files.ts.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
+import { type BundleResult, bundle } from "../src/bundle.ts";
+import { engines, project } from "./run-bundle.ts";
+
+type Files = Record<string, string>;
+const pkg = (name: string, files: Files, manifest: object = { sideEffects: false }): Files => ({
+  [`node_modules/${name}/package.json`]: JSON.stringify({ name, type: "module", main: "index.js", ...manifest }),
+  ...Object.fromEntries(Object.entries(files).map(([path, code]) => [`node_modules/${name}/${path}`, code])),
+});
+
+/** Bundles a project whose entry sets `out`, and compares that in both engines. */
+async function check(t: TestContext, files: Files, wanted: unknown): Promise<Extract<BundleResult, { ok: true }>> {
+  const root = project(t, { "package.json": '{ "type": "module" }', ...files });
+  const result = await bundle({ entry: join(root, "src/index.js"), root, apiPackage: join(import.meta.dirname, "api-double") });
+  assert.ok(result.ok, JSON.stringify(result.diagnostics, null, 2));
+  const script = Buffer.from(result.files["bundle.js"]).toString();
+  for (const [name, run] of Object.entries(engines)) assert.deepEqual(JSON.parse(await run("", script, "JSON.stringify(out)")), wanted, name);
+  return result;
+}
+
+const parts = (lib: string): Files => ({
+  ...pkg("values", { "index.js": 'export { make } from "./make.js";\nexport { size } from "./size.js";\n', "make.js": 'import { Value } from "./value.js";\nexport function make() { return new Value(); }\n', "value.js": "export class Value { is = 1 }\n", "size.js": "export let size = 7;\n" }),
+  ...pkg("lib", { "index.js": `${lib}\nexport { lazy } from "./lazy.js";\nexport { unused } from "./unused.js";\n`, "inner.js": 'export * from "values";\n', "lazy.js": 'export const lazy = () => import("./feature.js");\n', "feature.js": 'import { make, size } from "values";\nexport const feature = [make, size];\n', "unused.js": 'export const unused = "NOT_USED";\n' }),
+});
+
+for (const [name, lib] of [["export *", 'export * from "values";'], ["export * twice", 'export * from "./inner.js";'], ["names", 'export { make, size } from "values";']] as const) {
+  test(`a value is there if its file is also loaded later: ${name}`, async (t) => {
+    const outer = pkg("outer", { "index.js": 'export * from "lib";\n' });
+    const result = await check(t, { ...parts(lib), ...outer, "src/index.js": 'import { make, size } from "outer";\nglobalThis.out = [make().is, size];\n' }, [1, 7]);
+    assert.doesNotMatch(Buffer.from(result.files["bundle.js"]).toString(), /NOT_USED/);
+  });
+}
+
+test("the same in our own packages: the whole writing API and react-dom are also loaded later", async (t) => {
+  const code = `import { useCurrentFrame } from "remotion";
+import { flushSync } from "react-dom";
+export const later = [() => import("remotion"), () => import("./more.js")];
+globalThis.out = [typeof useCurrentFrame, typeof flushSync];
+`;
+  await check(t, { "src/index.js": code, "src/more.js": 'export { flushSync } from "react-dom";\nexport * from "remotion";\n' }, ["function", "function"]);
+});
+
+test("the same next to a file in loose mode, and with a CommonJS file that a kept file needs", async (t) => {
+  const files = {
+    ...parts('export * from "values";\nexport { loose, old } from "./more.js";'),
+    // In an ES module package, the default import is all of module.exports.
+    "node_modules/lib/more.js": 'import old from "old";\nimport { size } from "values";\nimport loose from "loose";\nexport { loose, old };\nexport const more = size;\n',
+    ...pkg("old", { "off.js": "require('fs');\n", "index.js": "require('./off.js');\nexports.__esModule = true;\nexports.default = 3;\nexports.isLoose = (function () { return this !== undefined; })();\n" }, { type: "commonjs", browser: { "./off.js": false } }),
+    ...pkg("loose", { "index.js": "module.exports = (function () { return this !== undefined; })();\n" }, { type: "commonjs" }),
+    "src/index.js": `import { make, size, loose, old } from "lib";
+import { createElement } from "react";
+import { registerRoot } from "remotion";
+const props = { id: "a" };
+registerRoot(() => <p><b {...props} key="k"><i /></b>{createElement("i", { key: "own" })}</p>);
+globalThis.out = [make().is, size, loose, old];
+`,
+  };
+  const result = await check(t, files, [1, 7, true, { __esModule: true, default: 3, isLoose: true }]);
+  // Here esbuild marks nothing as pure. JSX with a key after a spread has its position all the same.
+  const [drawn] = JSON.parse(await engines.QuickJS("", Buffer.from(result.files["bundle.js"]).toString(), "JSON.stringify(renderFrame(0))")) as { children: { source: unknown }[] }[];
+  assert.deepEqual(drawn?.children.map(({ source }) => source ?? null), [{ fileName: "src/index.js", lineNumber: 5, columnNumber: 23 }, null]);
+});
+
+/** Always the same numbers for the same start, from 0 to 1. */
+function numbers(state: number): () => number {
+  return () => {
+    state = (Math.imul(state ^ (state >>> 15), 0x85ebca6b) + 0x9e3779b9) | 0;
+    return ((state ^ (state >>> 13)) >>> 0) / 2 ** 32;
+  };
+}
+
+/** A package whose files import and pass on names of each other. File 0 imports nothing. */
+function randomPackage(name: string, next: () => number): { files: Files; uses: string[] } {
+  const count = 4 + Math.floor(next() * 7);
+  const names: string[][] = [];
+  const files: Files = {};
+  const anyOf = (list: readonly string[]) => list[Math.floor(next() * list.length)] ?? "";
+  for (let i = 0; i < count; i++) {
+    const [lines, own]: [string[], Set<string>] = [[], new Set()];
+    const some = (chance: number) => [...names.keys()].filter((file) => next() < chance && names[file]?.length);
+    if (i === 0 || next() < 0.5) {
+      const used = some(0.3).map((file, at) => {
+        lines.push(`import { ${anyOf(names[file] ?? [])} as used${at} } from "./${file}.js";`);
+        return `used${at}`;
+      });
+      lines.push(`export ${anyOf(["const", "let", "var"])} v${i} = [${[`"v${i}"`, ...used].join(", ")}].join("+");`);
+      own.add(`v${i}`);
+    }
+    for (const file of some(0.4)) {
+      const all = names[file] ?? [];
+      const one = anyOf(all);
+      if (next() < 0.5) {
+        lines.push(`export * from "./${file}.js";`);
+        for (const passed of all) own.add(passed);
+      } else if (!own.has(one)) {
+        lines.push(`export { ${one} } from "./${file}.js";`);
+        own.add(one);
+      }
+    }
+    if (next() < 0.3) lines.push(`export const load${i} = () => import("./${Math.floor(next() * count)}.js");`);
+    files[`${i}.js`] = `${lines.join("\n")}\n`;
+    names.push([...own]);
+  }
+  const uses = names.flatMap((all, i) => (all.length > 0 && (i === count - 1 || next() < 0.2) ? [`import { ${anyOf(all)} as NAME } from "${name}/${i}.js";`] : []));
+  return { files: pkg(name, files), uses };
+}
+
+test("150 packages with files in any order give what Node gives without a bundler", async (t) => {
+  const made = Array.from({ length: 150 }, (_, i) => randomPackage(`p${i}`, numbers(i + 1)));
+  const uses = made.flatMap((one) => one.uses).map((line, i) => line.replace("NAME", `n${i}`));
+  const files = Object.assign({}, ...made.map((one) => one.files)) as Files;
+  const all = `[${uses.map((_, i) => `n${i}`).join(", ")}]`;
+  const plain = project(t, { ...files, "index.mjs": `${uses.join("\n")}\nexport default ${all};\n` });
+  const { default: wanted } = (await import(pathToFileURL(join(plain, "index.mjs")).href)) as { default: unknown[] };
+  assert.ok(wanted.length > 150 && wanted.every((value) => typeof value === "string"));
+  await check(t, { ...files, "src/index.js": `${uses.join("\n")}\nglobalThis.out = ${all};\n` }, wanted);
+});
