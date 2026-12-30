@@ -134,7 +134,6 @@ test "a bundle that changed is refused, with the name of the file" {
     provide { std.sys.MemFs, bvideo.js.Engine } {
         let script = std.bytes.of_str(project_with("[]"))
         let one: Vec<(str, Vec<u8>)> = [("a.png", b"a".to_vec())]
-        // A blank one, because every other one is refused anyway.
         let sheets: Vec<Vec<u8>> = [b"\n".to_vec()]
         assert opened("/b") == "BV1030 bundle.json: the bundle's list of files cannot be read"
         write_bundle("/b", script, one, sheets)?
@@ -153,22 +152,17 @@ test "a bundle that changed is refused, with the name of the file" {
     }
 }
 
-test "a style sheet is refused, also if no element has a class" {
+test "style sheets are read in their order" {
     provide { std.sys.MemFs, bvideo.js.Engine } {
         let script = std.bytes.of_str(project_with("[]"))
-        let said: fn(str) -> str = { path => "BV2005 $path: style sheets are not applied yet" }
-        let (empty, rule) = (b" \n\t\r\n".to_vec(), b"* { color: red }".to_vec())
-        let font = b"@font-face { font-family: A; src: url(a.woff2) }".to_vec()
-        for (sheets, answer) in [
-            ([empty.clone(), Vec.new()].to_vec(), "ok"),
-            ([rule.clone()].to_vec(), said("styles/0.css")),
-            ([empty.clone(), font, b"\xff".to_vec()].to_vec(), "${said("styles/1.css")}\n${said("styles/2.css")}"),
-        ] {
-            write_bundle("/b", script, [], sheets)?
-            assert opened("/b") == answer
-        }
-        std.sys.Fs.write("/b/styles/1.css", rule)?
-        assert opened("/b") == "BV1030 styles/1.css: this file of the bundle has changed since it was made"
+        let (first, second) = (b"* { color: red }".to_vec(), b" ".to_vec())
+        write_bundle("/b", script, [], [first.clone(), second.clone()])?
+        let p = open_project("/b")?
+        assert p.content.sheets == [("styles/0.css", "* { color: red }"), ("styles/1.css", " ")]
+        assert !p.content.makes_sheets
+        Project.close(move p)
+        write_bundle("/b", script, [], [first, b"/* \xff */".to_vec()])?
+        assert opened("/b") == "BV1030 styles/1.css: the style sheet is not UTF-8"
     }
 }
 
