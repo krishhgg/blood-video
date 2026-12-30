@@ -90,6 +90,8 @@ test "the longer header, other parts and an unknown length are read" {
     assert read_wav(wav(1, 1, 48000, 16, []))?.len() == 0
     let length = read_sound(wav(1, 2, 8000, 16, [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]))?
     assert length.len() == 3 && length.rate == 8000
+    assert (try read_sound(b"ID3 and a sound")).err() == .Some(Error.Unsupported { why: "it is not a WAV file, and no other kind is supported yet" })
+    assert (try read_sound(b"RIFF")).err() == .Some(Error.Damaged { why: "it does not start like a WAV file" })
 }
 
 test "each fault of a file has its own message" {
