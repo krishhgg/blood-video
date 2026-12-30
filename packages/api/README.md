@@ -203,6 +203,14 @@ The clean-up function of an effect belongs to this too. If its component is only
 
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
+### Noise
+
+`noise2D()`, `noise3D()` and `noise4D()` from `@remotion/noise` follow their [documentation](https://www.remotion.dev/docs/noise): a value between -1 and 1 for a seed and a point, from the npm package `simplex-noise`.
+
+**The noise moves in the same way as in Remotion, but it is not the same picture**, because the numbers for a seed are our own, as with `random()`. A film that uses it gets one warning (BV3017). The same seed gives the same noise in every frame, every render and every engine.
+
+"In the same way" is measured, with 100,000 values: the smallest, the largest and the mean value and the spread are within 0.03 of what version 4.0.552 gives, and the average change over a distance of 0.01, 0.1, 0.5 and 1 along each axis is within 8%.
+
 ### Google Fonts
 
 `loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.

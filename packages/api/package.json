@@ -21,12 +21,14 @@
     },
     "googleFont": "./src/google-fonts.ts",
     "provides": {
-      "remotion": "./src/index.ts"
+      "remotion": "./src/index.ts",
+      "@remotion/noise": "./src/noise.ts"
     }
   },
   "dependencies": {
     "react": "19.3.1",
-    "react-reconciler": "0.34.0"
+    "react-reconciler": "0.34.0",
+    "simplex-noise": "4.0.3"
   },
   "devDependencies": {
     "@blood-video/dev-bundler": "0.0.0",
