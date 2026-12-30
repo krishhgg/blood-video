@@ -55,7 +55,7 @@ node tools/reference/verify-layout.mjs --against fixtures/layout/reference/linux
 
 All capture and verify scripts put their files into a new folder in `out/`, and print its name at the end. `--out DIR` sets another one, which must be new or empty. No script deletes what is in it. While a script runs, a file `.in-use` marks its folder, so that two at the same time cannot share one. If you stop a script with Ctrl+C, that file can stay.
 
-The tests in `capture-layout.test.mjs`, `fonts.test.mjs` and `settle.test.mjs` start Chrome, and each says so in its first line.
+The tests in `capture-layout.test.mjs`, `fonts.test.mjs`, `settle.test.mjs` and `text-pages.test.mjs` start Chrome, and each says so in its first line.
 
 To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
@@ -182,7 +182,7 @@ node tools/reference/judge.mjs LIST.json [--jobs N] [--json FILE] [--diff DIR]
 The head of the file shows what `LIST.json` holds: both browser versions, and for each project its size, the folder of its reference, and our renders with 1, 4 and 8 workers. The reference comes from:
 
 ```sh
-node tools/reference/capture-project.mjs --project harbour-notes --composition Small --out out/small
+node tools/reference/capture-project.mjs --project harbour-notes --composition Small
 ```
 
 It renders the composition three times with the pinned Remotion:
@@ -191,7 +191,7 @@ It renders the composition three times with the pinned Remotion:
 2. With a reporter that logs the browser's rectangle of every character. These are the frames that it writes.
 3. With all text transparent. Every pixel that differs from the second render is text, and has to be in the box of a line. The reporter checks here that every text really is transparent.
 
-`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), how many of them are in no box (`loose`), how many elements still show text in the third render (`uncleared`), and the places where text could show and does not (`plain`). `--out` must be a new or an empty folder, and the command never deletes what is in it. The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
+`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), how many of them are in no box (`loose`), how many elements still show text in the third render (`uncleared`), and the places where text could show and does not (`plain`). The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
 
 **References for a verdict come from Linux x64 only**, because browsers draw text differently on other systems. The judge reads the system from the `environment.json` of the reference. For another one, or without that file, the project is "not compared".
 
