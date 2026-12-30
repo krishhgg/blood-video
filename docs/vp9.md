@@ -68,7 +68,7 @@ A hard edge between two colours shows it. This is how far the edge lies from its
 | ffmpeg's default | 0.50 px | at most 0.03 px |
 | ffmpeg, told "left" | at most 0.05 px | at most 0.03 px |
 
-**Two lines are missed:**
+**Two lines are missed in these clips, and one of them in a small film, too:**
 
 - **Flat colours in the jumping squares.** 9 of 150 pictures have a flat pixel that is off by more than 4 of 255. In the worst one, picture 125, it is 17. x264 misses the line too, in 4 pictures. These are spots of 2 to 28 pixels inside a square, 17 to 72 pixels from the nearest other colour. A lower quality number does not remove them, so it stays at 12:
 
@@ -94,6 +94,8 @@ A hard edge between two colours shows it. This is how far the edge lies from its
   | sharpness 7 | 10 | 11 | 12,106 kB |
 
   Tuning for screens, no hidden pictures, no blending of pictures into hidden ones, and no temporal model gave a file of the same size and the same misses.
+
+- **A flat colour in a small film.** 640x360, 60 pictures: a dark and an orange box move across each other, and a strip with a gradient moves down over them. In picture 36, four pixels of the dark box (374 to 375 across, 124 to 125 down) are off by 6 of 255: rgb(19, 51, 53) instead of rgb(20, 50, 59). It is one sample of Cb, 132 instead of 135. Brightness and Cr are right there, and the nearest other colour is 20 pixels away. This is from Linux arm64. `check.py` makes this film each time and fails if more than these four pixels are over the line, or if one is off by more than 6. The squares of `check.py` themselves, made at 640x360 instead of the 1280x720 that CI uses, miss the line in 1 of 150 pictures, by 5 where 4 is allowed.
 
 - **Order in the title card.** 6 pictures are closer to the frame before or after than to their own. The pictures that follow each other there hardly differ, and the encoder does not spend bits on that. x264 misses the same line. We do not call this passed.
 

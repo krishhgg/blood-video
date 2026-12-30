@@ -36,6 +36,9 @@ SQUARES = 16
 MIN_SSIM = 0.97
 MAX_FLAT_ERROR = 4
 MAX_SOUND_ERROR = 0.010
+# The miss that docs/vp9.md names: so many pixels of `known_film` may be over the line, and by so much.
+KNOWN_PIXELS = 4
+KNOWN_ERROR = 6
 MAX_WAVE_ERROR = 0.10
 MAX_EDGE_ERROR = 0.25
 # ffmpeg 8.0.1 says this once about every WebM file with Opus, also about its own. ffmpeg 6.1.1 does not.
@@ -264,6 +267,60 @@ def edge_error(program, folder, edge, right):
     return worst
 
 
+def known_film():
+    """The 60 pictures, 640x360, of a small film in which our encoder misses the line for flat colours.
+
+    A dark and an orange box move across each other, and a strip with a gradient moves down over them."""
+    width, height = 640, 360
+    strip = [b"".join(bytes([74 + (59 * x + 59) // 119, 140, 127 - y, 255]) for x in range(120)) for y in range(40)]
+    for number in range(60):
+        picture = bytearray(b"\xf2\xef\xe6\xff" * (width * height))
+        for left, top, rows in (
+            (8 * number, 30, [b"\x14\x32\x3b\xff" * 120] * 120),
+            (520 - 8 * number, 210, [b"\xd9\x82\x2b\xff" * 120] * 120),
+            (260, 4 * number, strip),
+        ):
+            first, last = max(left, 0), min(left + 120, width)
+            for y, row in enumerate(rows[: height - top], top):
+                picture[(y * width + first) * 4 : (y * width + last) * 4] = row[(first - left) * 4 : (last - left) * 4]
+        yield bytes(picture)
+
+
+def known_miss(program, folder):
+    """docs/vp9.md names this film as a miss: four pixels of one picture are off by 6. It must not get worse.
+
+    A pixel is flat if all pixels up to 16 away have its colour, as in tools/check-video."""
+    width, height, path = 640, 360, folder / "known.webm"
+    film = list(known_film())
+    run(program, path, width, height, "30/1", input=b"".join(film))
+    data = run("ffmpeg", "-v", "error", "-i", path, "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-").stdout
+    size = width * height
+    if len(data) != len(film) * size * 3 // 2:
+        sys.exit(f"FAILED: the known film has {len(data)} bytes")
+
+    def error(right, y, cb, cr):
+        y, cb, cr = (y - 16) * 255 / 219, (cb - 128) * 255 / 224, (cr - 128) * 255 / 224
+        found = (y + 1.5748 * cr, y - 0.187324 * cb - 0.468124 * cr, y + 1.8556 * cb)
+        return max(abs(min(255, max(0, round(f))) - r) for f, r in zip(found, right))
+
+    over = []
+    for number, picture in enumerate(film):
+        planes = data[number * size * 3 // 2 :]
+        colour = [planes[at + y // 2 * (width // 2) + x // 2] for at in (size, size * 5 // 4) for y in range(height) for x in range(width)]
+        pixels = list(zip(zip(picture[0::4], picture[1::4], picture[2::4]), planes[:size], colour[:size], colour[size:]))
+        wrong = {pixel: error(*pixel) for pixel in set(pixels)}
+        for at, pixel in enumerate(pixels):
+            if wrong[pixel] > MAX_FLAT_ERROR:
+                x, y = at % width, at // width
+                rows = range(max(y - 16, 0), min(y + 17, height))
+                first, last = max(x - 16, 0), min(x + 17, width)
+                if all(picture[(r * width + first) * 4 : (r * width + last) * 4] == picture[at * 4 : at * 4 + 4] * (last - first) for r in rows):
+                    over.append((number, x, y, wrong[pixel]))
+    if len(over) > KNOWN_PIXELS or any(error > KNOWN_ERROR for *_, error in over):
+        sys.exit(f"FAILED: the known miss got worse: {len(over)} flat pixels are off by more than {MAX_FLAT_ERROR}, as picture, x, y, error: {over[:20]}")
+    print(f"ok: the film with the known miss: {over}" if over else "ok: the known miss is gone here. If it is on every processor, take it out of docs/vp9.md")
+
+
 def check(path, rate, pictures, folder, sound):
     # The sound is 123 samples longer than the pictures.
     check_stream(path, rate, pictures, extra=123 / 48000)
@@ -342,6 +399,8 @@ def main():
         if edge_error(program, folder, 321, 320) <= MAX_EDGE_ERROR:
             sys.exit("FAILED: the check accepts a colour edge that is off by a pixel")
         print(f"ok: colour edges within {max(errors):.2f} pixels, and one that is a pixel off is refused")
+
+        known_miss(program, folder)
 
         everything = list(range(COUNT))
         good, late = make_sound(folder, 2, 5), make_sound(folder, 2.04, 5)
