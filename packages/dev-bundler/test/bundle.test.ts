@@ -628,6 +628,14 @@ test("a package may look for import.meta.env, which is undefined, and for nothin
   const [error, ...others] = await errorsFor(t, using(`${looks}export const here = new URL("a.wasm", import.meta.url);\n`));
   assert.deepEqual([others.length, error && place(error)], [0, { code: "BV1010", file: "node_modules/meta/index.js", line: 3, column: 39 }]);
   assert.match(error?.fix ?? "", /version of this package/);
+  // The name may go on in the next line, and have comments in it.
+  const spread = '\uFEFF/* é */ export const mode = import.meta\n  .env;\r\nexport const all = [import/*x*/.meta/* .url\n */ ?. // y\r  env,\u2028"é", import.meta/*x*/.env];\n';
+  const found = succeeded(await run(installSample(tempFolder(t), using(spread))));
+  assert.deepEqual(found.diagnostics.map((d) => [d.severity, d.feature, d.source?.line, d.source?.column]), [["warning", "import.meta.env", 1, 29], ["warning", "import.meta.env", 3, 21], ["warning", "import.meta.env", 6, 6]]);
+  for (const other of ["import.meta\n  .url", "import.meta/* .env */.url", "import.meta/*\n*/.env2", "import.meta // .env\n"]) {
+    const errors = await errorsFor(t, using(`export const other = ${other};\n`));
+    assert.deepEqual(errors.map((d) => d.feature), ["import.meta"], other);
+  }
   // Another property is not import.meta.env.
   for (const other of ["env$foo", "envs", "env\\u0061", "enve\u0301", "environment"]) {
     const found = await errorsFor(t, using(`export const other = import.meta.${other};\n`));
