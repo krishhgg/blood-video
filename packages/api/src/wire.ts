@@ -82,6 +82,18 @@ export class ScriptWriter {
     this.#source(source);
   }
 
+  /** docs/contracts/video.md, "SceneOps", describes the numbers. */
+  setVideo(id: number, time: number, rule: number, loop: number, roundFrom: number, roundLength: number, fit: number, fps: number) {
+    this.#op(64, id);
+    this.#f64(time);
+    this.#u8(rule);
+    this.#u8(loop);
+    this.#f64(roundFrom);
+    this.#f64(roundLength);
+    this.#u8(fit);
+    this.#f64(fps);
+  }
+
   /** The message, or null when it is larger than the contract allows. Its list of sounds is empty: see withSounds(). */
   finish(): Uint8Array | null {
     this.#u32(0);
@@ -108,9 +120,12 @@ export class ScriptWriter {
     return this.#tooLarge ? null : this.#bytes.slice(HEADER, this.#at);
   }
 
-  #flag(value: boolean) {
+  #u8(value: number) {
     this.#room(1);
-    this.#bytes[this.#at++] = value ? 1 : 0;
+    this.#bytes[this.#at++] = value;
+  }
+  #flag(value: boolean) {
+    this.#u8(value ? 1 : 0);
   }
   #f64(value: number) {
     this.#room(8);

@@ -58,9 +58,9 @@ writer.insert(1, 0, 0); // id, parent, before
 const ops = writer.finish(); // a new Uint8Array
 ```
 
-The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute` and `setSource`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). There is no method for audio yet, so the audio list is empty.
+The other methods are `createText`, `remove`, `setText`, `setClass`, `removeStyle`, `setAttribute`, `removeAttribute`, `setSource` and `setVideo`. Each writes the operation of that name in [SceneOps](../../docs/contracts/scene-ops.md). `setVideo(id, time, rule, loop, roundFrom, roundLength, fit, fps)` takes the fields in the order of the contract, as numbers. There is no method for audio yet, so the audio list is empty.
 
-- A wrong argument throws a `TypeError` and writes nothing: numbers that are not whole or out of range, NaN included, values that are not strings, empty names, and file names that are not relative with `/`. The writer does not know the tree, so it cannot tell whether a node exists.
+- A wrong argument throws a `TypeError` and writes nothing: numbers that are not whole or out of range, NaN included, values of `setVideo` that do not fit together, values that are not strings, empty names, and file names that are not relative with `/`. The writer does not know the tree, so it cannot tell whether a node exists.
 - `finish()` returns `null` if the message is larger than the contract allows. The calls before it do not throw for that. After `finish()`, every call throws.
 - Half of a surrogate pair becomes U+FFFD.
 - The class and its methods cannot be changed, because a changed writer would give a wrong picture without an error. This holds for every bundle.

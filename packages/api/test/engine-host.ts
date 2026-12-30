@@ -9,6 +9,8 @@ export interface ReplayedNode {
   style?: [string, string][];
   attributes?: [string, string][];
   source?: string | null;
+  /** The fields of SetVideo, in the order of the contract. Left out of elements that never had one. */
+  video?: number[];
   children?: ReplayedNode[];
 }
 export interface ReplayedSound {
@@ -29,11 +31,12 @@ interface Node {
   style: Map<string, string>;
   attributes: Map<string, string>;
   source: string | null;
+  video: number[] | null;
   parent: Node | null;
   children: Node[];
 }
 
-const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource" };
+const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource", 64: "SetVideo" };
 
 /** Reads messages from the pages in docs/contracts, and refuses what they forbid. */
 export class Replayer {
@@ -49,7 +52,7 @@ export class Replayer {
     this.#nodes.set(0, this.#root);
   }
   #node(tag: string | null, source: string | null, text = ""): Node {
-    return { tag, text, className: "", style: new Map(), attributes: new Map(), source, parent: null, children: [] };
+    return { tag, text, className: "", style: new Map(), attributes: new Map(), source, video: null, parent: null, children: [] };
   }
 
   apply(bytes: Uint8Array): this {
@@ -82,6 +85,18 @@ export class Replayer {
       const [file, line, column] = [str(), u32(), u32()];
       assert.ok(file !== "" && !file.startsWith("/") && !file.includes("\\") && line > 0 && column > 0, "valid source position");
       return `${file}:${line}:${column}`;
+    };
+    const video = (tag: string) => {
+      const [time, rule, loop, from, length, fit, fps] = [f64(), u8(), u8(), f64(), f64(), u8(), f64()];
+      assert.equal(tag, { 1: "canvas", 2: "img", 3: "video" }[rule], "each rule has its element");
+      assert.ok(0 <= from && from <= time && time <= 500_000, "a time in the file");
+      if (loop === 0) assert.deepEqual([from, length], [0, 0]);
+      else if (loop === 1) assert.ok(length > 0 && time < from + length, "inside its round");
+      else assert.deepEqual([loop, length], [2, 0]);
+      assert.ok(rule !== 2 || loop === 0, "no loop for OffthreadVideo");
+      assert.ok(rule === 1 ? fit >= 1 && fit <= 5 : fit === 0, "a fit only for Video");
+      assert.ok(rule === 3 ? fps > 0 : fps === 0, "a rate only for Html5Video");
+      return [time, rule, loop, from, length, fit, fps];
     };
     assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), "BVSO");
     at = 4;
@@ -117,6 +132,7 @@ export class Replayer {
         else if (op === "RemoveStyle") assert.ok(node.style.delete(name()), "a removed style was set");
         else if (op === "SetAttribute") node.attributes.set(name(), str());
         else if (op === "RemoveAttribute") assert.ok(node.attributes.delete(name()), "a removed attribute was set");
+        else if (op === "SetVideo") node.video = video(node.tag!);
         else node.source = source();
       }
     }
@@ -149,7 +165,7 @@ export class Replayer {
     const plain = (node: Node): ReplayedNode =>
       node.tag === null
         ? { text: node.text }
-        : { tag: node.tag, className: node.className, style: [...node.style], attributes: [...node.attributes].sort(([a], [b]) => (a < b ? -1 : 1)), source: node.source, children: node.children.map(plain) };
+        : { tag: node.tag, className: node.className, style: [...node.style], attributes: [...node.attributes].sort(([a], [b]) => (a < b ? -1 : 1)), source: node.source, ...(node.video && { video: node.video }), children: node.children.map(plain) };
     return this.#root.children.map(plain);
   }
 }

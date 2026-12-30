@@ -32,6 +32,12 @@ test "the scene writer writes the golden operations" {
                 w.insert(2, 1, 4);
                 w.setSource(2, { file, line: 11, column: 7 });
                 w.remove(4);
+                w.create(5, "canvas", { file, line: 12, column: 7 });
+                w.setVideo(5, 1.25, 1, 1, 0.5, 1.5, 2, 0);
+                w.insert(5, 1, 0);
+                w.create(6, "video", { file, line: 13, column: 7 });
+                w.setVideo(6, 0.1, 3, 0, 0, -0, 0, 29.97);
+                w.insert(6, 1, 0);
                 return w.finish();
             })"#)?
         let golden = std.sys.Fs.read("pkg/contract/golden/scene.bin")?
@@ -82,9 +88,17 @@ test "the scene writer refuses what the contract forbids, and goes on" {
                 (w) => w.create(1, "", null), (w) => w.setStyle(1, "", "a"), (w) => w.removeStyle(1, ""), (w) => w.setAttribute(1, "", "a"), (w) => w.removeAttribute(1, ""),
                 (w) => w.insert(1, 1, 0), (w) => w.insert(1, 0, 1), (w) => w.insert(1, 2, 2),
                 (w) => w.setSource(1, { ...at, file: "" }), (w) => w.setSource(1, { ...at, file: "/a" }), (w) => w.setSource(1, { ...at, file: "a\\b" }), (w) => w.setSource(1, 5), (w) => w.create(1, "a", true),
+                ...[NaN, Infinity, -0.5, "1", null, undefined, 1n].flatMap((bad) => [1, 4, 5, 7].map((at) => (w) => w.setVideo(...[1, 1.5, 3, 1, 0.5, 2, 0, 30].with(at, bad)))),
+                ...[NaN, -1, 0.5, 6, 2 ** 32, "1", null, undefined].flatMap((bad) => [0, 2, 3, 6].filter((at) => at !== 0 || bad !== 6).map((at) => (w) => w.setVideo(...[1, 1.5, 3, 1, 0.5, 2, 0, 30].with(at, bad)))),
+                // No node, a rule, loop or fit that does not exist, and too long a time.
+                ...[[0, 1, 2, 0, 0, 0, 0, 0], [1, 1, 0, 0, 0, 0, 0, 0], [1, 1, 4, 0, 0, 0, 0, 30], [1, 1, 1, 3, 0, 0, 1, 0], [1, 500000.001, 2, 0, 0, 0, 0, 0]].map((all) => (w) => w.setVideo(...all)),
+                // A round without a loop, one that is missing, empty, over or not begun, and a length for a whole file.
+                ...[[0, 0.5, 0], [0, 0, 2], [1, 0, 0], [1, 0.5, 1], [1, 1.6, 2], [2, 1.6, 0], [2, 0, 2]].map((round) => (w) => w.setVideo(1, 1.5, 1, ...round, 1, 0)),
+                // What only another rule has.
+                ...[[1, 0, 0, 0, 0, 0], [1, 0, 0, 0, 1, 30], [2, 2, 0, 0, 0, 0], [2, 0, 0, 0, 1, 0], [2, 0, 0, 0, 0, 30], [3, 0, 0, 0, 0, 0], [3, 0, 0, 0, 1, 30]].map((rest) => (w) => w.setVideo(1, 1.5, ...rest)),
                 (w) => w.remove.call({}, 1), (w) => bloodVideo.SceneWriter(0),
             ];
-            const good = (w) => { w.setSource(max, { file: "a", line: max, column: max }); w.setText(max, ""); w.setClass(1, ""); w.setStyle(1, "a", ""); w.insert(1, 0, 0); w.remove(1) };
+            const good = (w) => { w.setSource(max, { file: "a", line: max, column: max }); w.setText(max, ""); w.setClass(1, ""); w.setStyle(1, "a", ""); w.insert(1, 0, 0); w.remove(1); w.setVideo(max, 500000, 2, 0, 0, 0, 0, 0); w.setVideo(1, 0, 1, 2, 0, 0, 5, 0) };
             bloodVideo.onFrame(() => {
                 const w = new bloodVideo.SceneWriter(max);
                 const clean = new bloodVideo.SceneWriter(max);

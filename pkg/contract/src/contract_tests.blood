@@ -25,6 +25,12 @@ priv fn golden_scene() -> SceneOps {
             .Insert { parent: 1, id: 2, before: 4 },
             .SetSource { id: 2, source: at(11, 7) },
             .Remove { id: 4 },
+            .Create { id: 5, tag: "canvas", source: at(12, 7) },
+            .SetVideo { id: 5, video: VideoTime { time: 1.25, rule: .Media, looped: .Frames, round_from: 0.5, round_length: 1.5, fit: .Cover, fps: 0.0 } },
+            .Insert { parent: 1, id: 5, before: 0 },
+            .Create { id: 6, tag: "video", source: at(13, 7) },
+            .SetVideo { id: 6, video: VideoTime { time: 0.1, rule: .Html5, looped: .None, round_from: 0.0, round_length: 0.0, fit: .Style, fps: 29.97 } },
+            .Insert { parent: 1, id: 6, before: 0 },
         ]
         audio: [
             AudioClip { source: at(12, 7), asset: "public/music.wav", local_frame: 40, volume: 0.8, mono_volume: 0.7071, playback_rate: 1.0, looped: true, trim_start: 15.5, trim_end: .Some(315.0) },
@@ -164,9 +170,22 @@ priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
     if t.bool() { .Some(SourcePos { file: draw_name(mut t).replace("\\", "/"), line: draw_id(mut t), column: draw_id(mut t) }) } else { .None }
 }
 
+priv fn draw_video(mut t: std.Tape) -> VideoTime {
+    let rule = [VideoRule.Media, VideoRule.Offthread, VideoRule.Html5][t.pick(3)]
+    let looped = if rule == .Offthread { VideoLoop.None } else { [VideoLoop.None, VideoLoop.Frames, VideoLoop.File][t.pick(3)] }
+    let round_from = if looped == .None { 0.0 } else { t.pick(1000).to_f64() / 7.0 }
+    let since = t.pick(1000000).to_f64() / 7.0
+    VideoTime {
+        time: round_from + since, rule, looped, round_from
+        round_length: if looped == .Frames { since + (1 + t.pick(1000)).to_f64() / 3.0 } else { 0.0 }
+        fit: if rule == .Media { [VideoFit.Contain, VideoFit.Cover, VideoFit.Fill, VideoFit.None, VideoFit.ScaleDown][t.pick(5)] } else { VideoFit.Style }
+        fps: if rule == .Html5 { t.uint_span(1, 240000).to_f64() / 1001.0 } else { 0.0 }
+    }
+}
+
 priv fn draw_op(mut t: std.Tape) -> Op {
     let id = draw_id(mut t)
-    match t.pick(11) {
+    match t.pick(12) {
         0 => Op.Create { id, tag: draw_name(mut t), source: draw_source(mut t) },
         1 => Op.CreateText { id, text: t.utf8(40) },
         2 => Op.Insert { parent: if id == 7 { 8 } else { 7 }, id, before: if id == 9 { 0 } else { 9 } },
@@ -176,6 +195,7 @@ priv fn draw_op(mut t: std.Tape) -> Op {
         6 => Op.SetStyle { id, name: draw_name(mut t), value: t.utf8(12) },
         7 => Op.RemoveStyle { id, name: draw_name(mut t) },
         9 => Op.SetSource { id, source: draw_source(mut t) },
+        10 => Op.SetVideo { id, video: draw_video(mut t) },
         8 => Op.SetAttribute { id, name: draw_name(mut t), value: t.utf8(12) },
         _ => Op.RemoveAttribute { id, name: draw_name(mut t) },
     }

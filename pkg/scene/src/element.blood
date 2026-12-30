@@ -80,10 +80,13 @@ priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() ==
 priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let start = Style { text: parent.clone() }
     let own = own_styles(n, parent.in_list)
-    if own is .None { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
+    // The picture of a video needs its own reader and decoder, which are not here yet.
+    if n.video.is_some() {
+        found.error("BV3020", "<${n.text}> with a video", "videos inside a video are not drawn yet", n.source, "Use an <img> with a still picture instead.")
+    } else if own is .None { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
     for a in n.attributes {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
-        if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
+        if !is_known(n.text, a) && !(a.name == "src" && n.video.is_some()) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
     }
     if !n.class.trim_view().is_empty() {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")

@@ -31,6 +31,12 @@ test("every operation has the golden bytes", () => {
   w.insert(2, 1, 4);
   w.setSource(2, { file, line: 11, column: 7 });
   w.remove(4);
+  w.create(5, "canvas", { file, line: 12, column: 7 });
+  w.setVideo(5, 1.25, 1, 1, 0.5, 1.5, 2, 0);
+  w.insert(5, 1, 0);
+  w.create(6, "video", { file, line: 13, column: 7 });
+  w.setVideo(6, 0.1, 3, 0, 0, -0, 0, 29.97);
+  w.insert(6, 1, 0);
   const ours = w.finish()!;
   // Bytes 8 to 12 are the length, and the golden file goes on with the sounds.
   assert.deepEqual(ours.subarray(0, 8), golden.subarray(0, 8));

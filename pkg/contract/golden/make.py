@@ -32,6 +32,9 @@ def scene():
     def insert(node, parent, before): return u16(3) + u32(node) + u32(parent) + u32(before)
     def style(node, name, value): return u16(34) + u32(node) + text(name) + text(value)
 
+    def video(node, time, rule, loop, round_from, round_length, fit, fps):
+        return u16(64) + u32(node) + f64(time) + u8(rule) + u8(loop) + f64(round_from) + f64(round_length) + u8(fit) + f64(fps)
+
     ops = [
         create(1, "div", 8, 5),
         u16(33) + u32(1) + text("card"),
@@ -52,6 +55,12 @@ def scene():
         insert(2, 1, 4),
         u16(38) + u32(2) + u8(1) + text("src/Title.tsx") + u32(11) + u32(7),
         u16(4) + u32(4),
+        create(5, "canvas", 12, 7),
+        video(5, 1.25, 1, 1, 0.5, 1.5, 2, 0.0),
+        insert(5, 1, 0),
+        create(6, "video", 13, 7),
+        video(6, 0.1, 3, 0, 0.0, 0.0, 0, 29.97),
+        insert(6, 1, 0),
     ]
     audio = [
         u8(1) + text("src/Title.tsx") + u32(12) + u32(7) + text("public/music.wav") + u32(40) + f64(0.8) + f64(0.7071) + f64(1.0) + u8(1) + f64(15.5) + u8(1) + f64(315.0),

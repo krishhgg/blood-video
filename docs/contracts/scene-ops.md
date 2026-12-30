@@ -30,6 +30,7 @@ An operation is a `u16` number, the `u32` id of the node it changes, then its fi
 | 36 | SetAttribute | `name: str`, `value: str` | Any other attribute, such as `src` |
 | 37 | RemoveAttribute | `name: str` | |
 | 38 | SetSource | `source: Source?` | Replace the source position, when another JSX element now renders this node |
+| 64 | SetVideo | `time: f64`, `rule: u8`, `loop: u8`, `round_from: f64`, `round_length: f64`, `fit: u8`, `fps: f64` | The element shows a picture of the video in its `src`, until it is removed. Each SetVideo replaces the one before. |
 
 `Source` is `file: str`, `line: u32`, `column: u32`. The file is relative to the project root. It is not empty, does not start with `/` and has no `\`. Lines and columns start at 1. Columns count UTF-16 code units, as JavaScript tools do.
 
@@ -45,8 +46,12 @@ Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are u
 - Attributes have no order. An attribute that is not rendered at this frame is removed, not set to an empty string.
 - After every message, all nodes are in the tree. A node that is no longer rendered has been removed.
 - At most 256 levels of nodes are inside each other, not counting the root. The scene tree reports an error if there are more. The thread that lays out a frame needs 8 MiB of stack.
+- [Pictures of a video](video.md) says what the fields of SetVideo mean. A reader refuses the message unless all of this holds:
+  - `0 <= round_from <= time <= 500000`, and all numbers are finite.
+  - `loop` 0 has a `round_from` and a `round_length` of 0. `loop` 1 has a `round_length` of more than 0, and `time < round_from + round_length`. `loop` 2 has a `round_length` of 0.
+  - `rule` 1 has a `fit` from 1 to 5 and an `fps` of 0. `rule` 2 has a `fit`, an `fps` and a `loop` of 0. `rule` 3 has a `fit` of 0 and an `fps` of more than 0.
 - `audio` lists every sound heard in this frame, not the changes since the last one. The order is that of the elements in the tree.
-- The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes, that `parent` is not a text node, that a `before` other than 0 is a child of `parent`, and that an insert makes no cycle. It reports an error if not.
+- The message reader checks each operation alone. The scene tree must check that ids exist, that text operations go to text nodes, that `parent` is not a text node, that SetVideo with `rule` 1, 2 or 3 goes to a `canvas`, an `img` or a `video`, that a `before` other than 0 is a child of `parent`, and that an insert makes no cycle. It reports an error if not.
 
 ## Audio record
 
