@@ -258,7 +258,7 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     // The renderer says the same about a <style> in the frame that it draws, in the same words, so that the two become one. Noted, it is also
     // in all later frames, where the element may be gone here and not in a browser.
     if (timeFollowsVideo && staysInHead(tag, props, attributes)) {
-      const fix = tag === "style" ? "Use a plain <style>, without `href` and `precedence`." : "Import the style sheet in a file of the project instead.";
+      const fix = tag === "style" ? "Leave out `href` and `precedence`." : "Import the style sheet in a file of the project instead.";
       note(problem("attribute", `<${tag} href precedence>`, "React moves such an element out of the video, where it stays for later frames, and that is not supported", fix, source));
     }
   }
