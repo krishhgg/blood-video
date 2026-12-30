@@ -41,6 +41,19 @@ try {
     const circle = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fill(); };
     const CODES = {
       circles: (_, c) => { c.fillStyle = "rgba(1, 2, 3, 0.5)"; circle(c, 1.5, 2.25, 3); c.translate(1, 2); c.scale(2, 2); c.fillStyle = "#fff"; circle(c, 1, 1, 0.5); circle(c, 1, 1, 0); c.beginPath(); c.arc(0, 0, 1, 1, 9, false); c.fill(); c.fill(); c.beginPath(); c.arc(0, 0, NaN, 0, 7); c.fill(); },
+      ellipses: (_, c) => { const one = (...all) => { c.beginPath(); c.ellipse(...all); c.closePath(); c.fill(); }; one(1.5, 2.25, 3, 1, 0.5, 0, 2 * Math.PI); c.translate(1, 2); c.scale(2, 2); c.fillStyle = "#fff"; one(1, 1, 0.5, 2, -7, 9, 1, true); },
+      corners: (_, c) => { c.scale(1, 3); c.moveTo(0.5, 1); c.lineTo(5, 0); c.lineTo(4, 1); c.lineTo(-2, 1.5); c.closePath(); c.fill(); },
+      three: (_, c) => { c.moveTo(0, 0); c.lineTo(5, 0); c.lineTo(4, 1); c.fill(); },
+      five: (_, c) => { for (const x of [0, 1, 2, 3, 4]) c.lineTo(x, x * x); c.fill(); },
+      twoOfFour: (_, c) => { for (const at of [0, 4]) { c.moveTo(at, 0); c.lineTo(at + 1, 0); c.lineTo(at, 1); c.lineTo(at + 1, 1); } c.fill(); },
+      fromCircle: (_, c) => { c.arc(1, 1, 1, 0, 7); c.lineTo(5, 5); },
+      afterClosing: (_, c) => { c.moveTo(0, 0); c.lineTo(1, 1); c.closePath(); c.lineTo(5, 5); },
+      toCircle: (_, c) => { c.moveTo(0, 0); c.arc(1, 1, 1, 0, 7); },
+      toEllipse: (_, c) => { c.lineTo(0, 0); c.ellipse(1, 1, 1, 2, 0, 0, 7); },
+      halfEllipse: (_, c) => c.ellipse(1, 1, 1, 2, 0, 0, 3),
+      belowEllipse: (_, c) => c.ellipse(1, 1, 1, -2, 0, 0, 7),
+      stretched: (_, c) => { c.scale(1, 2); c.ellipse(1, 1, 1, 2, 0, 0, 7); },
+      mirrored: (_, c) => { c.scale(-1, -1); c.ellipse(1, 1, 1, 2, 0, 0, 7); },
       grows: (_, c, frame) => c.fillRect(frame, 0, 1, 1),
       again: (_, c, frame) => { c.clearRect(0, 0, 8, 6); c.fillRect(frame, 0, 1, 1); },
       once: (_, c, frame) => { if (frame === 0) c.fillRect(0, 0, 1, 1); },
@@ -111,8 +124,16 @@ const open = async (realm: Realm = bareRealm(), before = "") => {
 /** With the later one on top. Only for rectangles that are opaque or alone in their place. */
 function pixelsOf({ width, height, shapes }: Drawn): string[] {
   const pixels = Array.from({ length: height }, () => Array.from({ length: width }, () => "00000000"));
-  for (const { kind, color, numbers: [x, y, w, h] } of shapes as (Drawn["shapes"][number] & { numbers: [number, number, number, number] })[]) {
-    assert.equal(kind, 0);
+  for (const [at, { kind, color, numbers }] of shapes.entries()) {
+    let [x, y, w, h] = numbers as [number, number, number, number];
+    if (kind === 5) continue; // The rest of the one before.
+    if (kind === 4) {
+      // The corners of a rectangle, in any order.
+      const [columns, rows] = [0, 1].map((side) => [...numbers, ...shapes[at + 1]!.numbers].filter((_, i) => i % 2 === side)) as [number[], number[]];
+      assert.deepEqual([new Set(columns).size, new Set(rows).size, shapes[at + 1]!.kind], [2, 2, 5]);
+      [x, y] = [Math.min(...columns), Math.min(...rows)];
+      [w, h] = [Math.max(...columns) - x, Math.max(...rows) - y];
+    } else assert.equal(kind, 0);
     for (let row = Math.max(0, y); row < Math.min(height, y + h); row++) for (let column = Math.max(0, x); column < Math.min(width, x + w); column++) pixels[row]![column] = color;
   }
   return pixels.map((row) => row.join(" "));
@@ -150,6 +171,17 @@ test("circles are a middle and a radius in the pixels of the canvas", async () =
     { ...ring, numbers: [1, 2, 2, 0] },
   ] });
 });
+test("an ellipse and a shape with four corners are two entries each", async () => {
+  const show = await open();
+  const black = { color: "000000ff" };
+  const { drawn, errors } = await show("Code", { code: "ellipses" });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(drawn!.shapes, [
+    { ...black, kind: 2, numbers: [1.5, 2.25, 3, 1] }, { ...black, kind: 3, numbers: [0.5, 0, 0, 0] },
+    { color: "ffffffff", kind: 2, numbers: [3, 4, 1, 4] }, { color: "ffffffff", kind: 3, numbers: [-7, 0, 0, 0] },
+  ]);
+  assert.deepEqual((await (await open())("Code", { code: "corners" })).drawn!.shapes, [{ ...black, kind: 4, numbers: [0.5, 3, 5, 0] }, { ...black, kind: 5, numbers: [4, 3, -2, 4.5] }]);
+});
 test("what is on it stays until it is cleared, and is sent only if it has changed", async () => {
   const counts = async (code: string, size = false) => {
     const show = await open();
@@ -179,7 +211,7 @@ test("everything else is an error with its name", async () => {
   const wanted = {
     webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "fillText", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle",
     list: "the list of what is in its context", image: "drawImage", color: 'fillStyle = "oklch(0.5 0.1 20)"', noColor: 'fillStyle = "nonsense"', gradient: "fillStyle", part: "clearRect()",
-    tooFar: "fill", half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
+    tooFar: "fill", half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", three: "fill()", five: "fill()", twoOfFour: "fill()", fromCircle: "lineTo()", afterClosing: "lineTo()", toCircle: "arc()", toEllipse: "ellipse()", halfEllipse: "ellipse()", belowEllipse: "ellipse()", stretched: "ellipse()", mirrored: "ellipse()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
     clearedTooFar: "clearRect()", clearedTooLarge: "clearRect()", filledTooFar: "fill", circleTooFar: "fill", grown: "BV3006 canvas", grownAttribute: "BV3006 canvas",
     pixel: "getImageData()", many: "fill", url: "BV3006 canvas ref: toDataURL",
   };

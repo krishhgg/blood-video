@@ -111,9 +111,11 @@ export class Replayer {
           const f64 = () => view.getFloat64((at += 8) - 8, true);
           const shapes = Array.from({ length: u32() }, () => {
             const [color, kind] = [colors[u32()], u32()];
-            assert.ok(color !== undefined && kind <= 1, "a known colour and kind");
+            assert.ok(color !== undefined && kind <= 5, "a known colour and kind");
             return { kind, color, numbers: [f64(), f64(), f64(), f64()] };
           });
+          // An ellipse and a shape with four corners have a second entry.
+          for (const [i, { kind, color }] of shapes.entries()) if (kind > 1) assert.ok(kind % 2 === 0 ? shapes[i + 1]?.kind === kind + 1 && shapes[i + 1]!.color === color : shapes[i - 1]?.kind === kind - 1, "both entries of a shape");
           node.drawn = { width, height, shapes };
         } else node.source = source();
       }

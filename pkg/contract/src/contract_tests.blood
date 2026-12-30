@@ -215,7 +215,12 @@ priv fn draw_drawing(mut t: std.Tape) -> Drawing {
     for _ in 0..t.pick(4) {
         let color = t.pick(colors.len()).to_u32()
         let (x, y, size) = (t.pick(1000).to_f64() / 8.0 - 60.0, t.pick(1000).to_f64(), (t.pick(1000) + 1).to_f64() / 8.0)
-        shapes.push(if t.bool() { CanvasShape.Circle { color, x, y, radius: size } } else { CanvasShape.Rectangle { color, x, y, width: size, height: y + 1.0 } })
+        shapes.push(match t.pick(4) {
+            0 => CanvasShape.Circle { color, x, y, radius: size },
+            1 => CanvasShape.Ellipse { color, x, y, radius_x: size, radius_y: y + 1.0, turn: x },
+            2 => CanvasShape.Quadrilateral { color, corners: [x, y, y, size, size, x, 0.0, -size] },
+            _ => CanvasShape.Rectangle { color, x, y, width: size, height: y + 1.0 },
+        })
     }
     Drawing { width: draw_id(mut t), height: t.pick(3).to_u32(), colors, shapes }
 }

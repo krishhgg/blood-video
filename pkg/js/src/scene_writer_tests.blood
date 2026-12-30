@@ -134,8 +134,11 @@ test "the scene writer takes only drawings that SceneOps allows" {
             const refused = [
                 [0, 1, 1, one, good], [1.5, 1, 1, one, good], [1, -1, 1, one, good], [1, 1, NaN, one, good], [1, 1, 1], [1, 1, 1, [1], good], [1, 1, 1, new Int32Array(1), good],
                 [1, 1, 1, one, [...good]], [1, 1, 1, one, new Float32Array(5)], [1, 1, 1, one, new Float64Array(4)], [1, 1, 1, one, new Float64Array(6)], [1, 1, 1, none, good],
-                ...[box(NaN, 0, 1, 1), box(0, Infinity, 1, 1), box(-0, 0, 1, 1), box(0, 0, 0, 1), box(0, 0, 1, 0), box(0, 0, -1, 1), box(0, 0, 1, -1), shape(1, 0, 0, 0, 1, 1), shape(0, 2, 0, 0, 1, 1),
-                    shape(0, 1, 0, 0, 0, 0), shape(0, 1, 0, 0, 1, 1), shape(0, 1, 0, 0, 1, -0)].map((bad) => [1, 1, 1, one, join(good, bad)]),
+                ...[box(NaN, 0, 1, 1), box(0, Infinity, 1, 1), box(-0, 0, 1, 1), box(0, 0, 0, 1), box(0, 0, 1, 0), box(0, 0, -1, 1), box(0, 0, 1, -1), shape(1, 0, 0, 0, 1, 1),
+                    shape(0, 1, 0, 0, 0, 0), shape(0, 1, 0, 0, 1, 1), shape(0, 1, 0, 0, 1, -0),
+                    shape(0, 2, 0, 0, 1, 1), shape(0, 3, 0, 0, 0, 0), shape(0, 4, 0, 0, 1, 1), shape(0, 5, 0, 0, 1, 1), shape(0, 6, 0, 0, 1, 1)].map((bad) => [1, 1, 1, one, join(good, bad)]),
+                ...[[2, [0, 0, 1, 1], 0, 5, [0, 0, 0, 0]], [2, [0, 0, 1, 1], 1, 3, [0, 0, 0, 0]], [2, [0, 0, 0, 1], 0, 3, [0, 0, 0, 0]], [2, [0, 0, 1, -1], 0, 3, [0, 0, 0, 0]], [2, [0, 0, 1, 1], 0, 3, [0, 0, 0, 1]],
+                    [2, [0, 0, 1, 1], 0, 3, [NaN, 0, 0, 0]], [4, [0, 0, 1, 1], 0, 3, [0, 0, 0, 0]], [4, [0, 0, 1, 1], 0, 5, [0, 0, 0, -0]], [4, [0, 0, 1, 1], 0, 0, [0, 0, 1, 1]]].map(([kind, first, color, other, rest]) => [1, 1, 1, Uint32Array.of(1, 2), join(shape(0, kind, ...first), shape(color, other, ...rest))]),
                 ...(gone.buffer.detached ? [[1, 1, 1, one, gone]] : []),
             ];
             function join(a, b) { const all = new Float64Array(10); all.set(a); new Uint8Array(all.buffer).set(new Uint8Array(b.buffer), 40); return all; }
@@ -146,10 +149,10 @@ test "the scene writer takes only drawings that SceneOps allows" {
                     throw new Error("accepted: " + args.map(String).join("; "));
                 }
                 // An empty one is what is left after clearRect().
-                for (const each of [w, clean]) { each.setDrawing(1, 0, 0, none, new Float64Array(0)); each.setDrawing(1, 2, 3, one, join(good, shape(0, 1, -5, 5, 0.5, 0))); }
+                for (const each of [w, clean]) { each.setDrawing(1, 0, 0, none, new Float64Array(0)); each.setDrawing(1, 2, 3, one, join(good, shape(0, 1, -5, 5, 0.5, 0))); each.setDrawing(1, 1, 1, one, join(shape(0, 2, -5, 5, 0.5, 2), shape(0, 3, -7, 0, 0, 0))); each.setDrawing(1, 1, 1, one, join(shape(0, 4, 1, 2, 3, 4), shape(0, 5, 1, 2, 3, -4))); }
                 const bytes = w.finish();
                 if (String(bytes) !== String(clean.finish())) throw new Error("a refused call left bytes");
-                if (bytes.length !== 20 + 22 + 22 + 4 + 80 + 4) throw new Error("length " + bytes.length);
+                if (bytes.length !== 20 + 22 + 3 * (22 + 4 + 80) + 4) throw new Error("length " + bytes.length);
                 // More than a message can have, in one call and in many.
                 const large = new bloodVideo.SceneWriter(0); large.setDrawing(1, 1, 1, new Uint32Array(1 << 24), new Float64Array(0));
                 const many = new bloodVideo.SceneWriter(0); for (let i = 0; i < 5; i++) many.setDrawing(1, 1, 1, new Uint32Array(1 << 22), new Float64Array(0));

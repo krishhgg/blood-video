@@ -34,7 +34,7 @@ An operation is a `u16` number, the `u32` id of the node it changes, then its fi
 
 `Source` is `file: str`, `line: u32`, `column: u32`. The file is relative to the project root. It is not empty, does not start with `/` and has no `\`. Lines and columns start at 1. Columns count UTF-16 code units, as JavaScript tools do.
 
-`Shape` is 40 bytes, so that a sender can copy it as it is: `color: u32`, `kind: u32`, and four `f64`. `color` is a place in `colors`. Kind 0 is a rectangle: `x`, `y`, `width`, `height`. Kind 1 is a circle: `x` and `y` of its middle, `radius`, and 0. Later shapes are on top. A colour has red in its lowest byte, then green, blue and alpha, and is not multiplied by alpha.
+`Shape` is 40 bytes, so that a sender can copy it as it is: `color: u32`, `kind: u32`, and four `f64`. `color` is a place in `colors`. Kind 0 is a rectangle: `x`, `y`, `width`, `height`. Kind 1 is a circle: `x` and `y` of its middle, `radius`, and 0. Two shapes are two entries, right after each other and with the same `color`. An ellipse is kind 2 with `x` and `y` of its middle and its two radii, then kind 3 with its turn clockwise in radians, and three times 0. A shape with four corners is kind 4 with `x` and `y` of the first two, then kind 5 with those of the others. Later shapes are on top. A colour has red in its lowest byte, then green, blue and alpha, and is not multiplied by alpha.
 
 Reserved numbers: 1–31 tree, 32–63 properties, 64–95 media. The rest are unassigned.
 
