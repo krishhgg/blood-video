@@ -350,13 +350,13 @@ fn Painter.warn_of_lone_image(mut p: Painter, at: u64, place: str) {
 }
 
 /// Where the innermost open group begins that a backdrop cannot look out of. None if it sees the page.
-priv fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
+fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
     let (at, inner) = (commands.len(), 0u64)
     while at > 0 {
         at -= 1
         match commands[at] {
-            .PopLayer | .PopFilter | .PopMask | .PopBackdrop => inner += 1,
-            .PushLayer { .. } | .PushFilter { .. } | .PushMask | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
+            .PopLayer | .PopFilter | .PopMask | .PopClipPath | .PopBackdrop => inner += 1,
+            .PushLayer { .. } | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
             _ => {},
         }
     }
@@ -364,7 +364,7 @@ priv fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
 }
 
 /// Whether one image is all that is drawn from `first` on, and in another size than it has. Chromium then scales it in another way.
-priv fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64) -> bool {
+fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64) -> bool {
     let (images, scaled) = (0u64, false)
     for i in first..commands.len() {
         match commands[i] {
