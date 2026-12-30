@@ -59,6 +59,8 @@ priv enum Simple {
     /// The place of a list. One of its selectors matches.
     Is(u64)
     Not(u64)
+    /// What `:dir()` asks for, in lower case. Only `ltr` and `rtl` match anything.
+    Direction(str)
     /// Cannot be true in a video.
     Never
     /// Can only be true for form controls, for media, and for elements with an address.
@@ -425,6 +427,12 @@ priv fn Parser.function(mut p: Parser, mut s: Selectors, name: str, from: u64, e
             let list = p.arguments(mut s, from, end, name != "not")? ?? return .None
             part.simple.push(if name == "not" { .Not(list) } else { .Is(list) })
             return .Some(if name == "where" { NO_WEIGHT } else { s.lists[list].weight })
+        },
+        "dir" => {
+            // One name of any kind, such as `:dir(auto)`. That one matches nothing.
+            let i = p.after_space(from, end)
+            if !p.is_kind(i, end, .Word) || p.after_space(i + 1, end) != end { return .None }
+            part.simple.push(.Direction(ascii_lower(p.name(i, 0, 0))))
         },
         "has" => {
             if p.in_has { return .None }
