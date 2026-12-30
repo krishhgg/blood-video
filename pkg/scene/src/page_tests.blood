@@ -5,20 +5,21 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
     let ops: Vec<bvideo.contract.Op> = []
     let open: Vec<u32> = [0]
     let id = 0u32
-    let rest = html[0..]
-    while !rest.is_empty() {
-        let end = rest.find("<") ?? rest.len()
-        if end > 0 {
+    // Goes on by the place in the page. To cut off what is read takes time for all that follows.
+    let at = 0u64
+    while at < html.len() {
+        let end = html.find_from("<", at) ?? html.len()
+        if end > at {
             id += 1
-            let raw: str = rest[0..end].clone()
+            let raw: str = html[at..end].clone()
             ops.push(.CreateText { id, text: raw.replace("&#10;", "\n") })
             ops.push(.Insert { parent: open[open.len() - 1], id, before: 0 })
-            rest = rest[end..]
+            at = end
             continue
         }
-        let close = rest.find(">") ?? break
-        let tag = rest[1..close].trim()
-        rest = rest[close + 1..]
+        let close = html.find_from(">", at) ?? break
+        let tag = html[at + 1..close].trim()
+        at = close + 1
         if tag.starts_with("!") { continue }
         if tag.starts_with("/") {
             let _ = open.pop() ?? 0
