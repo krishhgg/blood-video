@@ -27,6 +27,7 @@ export const CASES = {
   "scale": (_, c) => { c.scale(2, 3); c.fillRect(1, 1, 1, 1); c.scale(0.5, 1); c.fillRect(0, 0, 1, 1); },
   "translate, then scale": (_, c) => { c.translate(1, 2); c.scale(2, 2); c.translate(1, 0); c.fillRect(0, 0, 1, 1); },
   "setTransform forgets the others": (_, c) => { c.translate(3, 3); c.setTransform(2, 0, 0, 1, 1, 1); c.fillRect(0, 0, 1, 1); c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(0, 0, 1, 1); },
+  "shapes go over each other": (_, c) => { const first = c.globalCompositeOperation; c.globalCompositeOperation = "source-over"; c.fillStyle = "#f00"; c.fillRect(0, 0, 4, 4); c.fillStyle = "#00f"; c.fillRect(2, 2, 4, 4); return [first, c.globalCompositeOperation, "globalCompositeOperation" in c]; },
   "a negative zero": (_, c) => { c.scale(-1, 1); c.fillRect(0, 0, -2, 2); },
   "a negative scale": (_, c) => { c.translate(8, 0); c.scale(-1, 1); c.fillRect(0, 0, 2, 2); },
   "clear with a scale": (_, c) => { c.fillRect(0, 0, 8, 6); c.scale(2, 2); c.clearRect(0, 0, 4, 3); c.fillRect(0, 0, 1, 1); },

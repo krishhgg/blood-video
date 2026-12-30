@@ -87,6 +87,7 @@ try {
       invisible: (_, c) => { c.fillStyle = "transparent"; c.fillText("a", 1, 2); c.scale(0, 0); c.fillStyle = "#000"; c.fillText("a", 1, 2); },
       stroke: (_, c) => { c.strokeStyle = "red"; },
       alpha: (_, c) => { c.globalAlpha = 0.5; },
+      lighter: (_, c) => { c.globalCompositeOperation = "lighter"; },
       read: (_, c) => c.fillStyle,
       list: (_, c) => ({ ...c }),
       image: (_, c) => c.drawImage(c.canvas, 0, 0),
@@ -243,7 +244,7 @@ test("everything else is an error with its name", async () => {
     return errors[0]!.replace("BV3006 canvas: ", "");
   };
   const wanted = {
-    webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "strokeText", measure: "measureText", spacing: "letterSpacing", narrow: "fillText()", wide: "fillText()", upsideDown: "fillText()", font: 'font = "12px/2 a"', align: 'textAlign = "justify"', baseline: 'textBaseline = "bottom"', readFont: "font", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle",
+    webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "strokeText", measure: "measureText", spacing: "letterSpacing", narrow: "fillText()", wide: "fillText()", upsideDown: "fillText()", font: 'font = "12px/2 a"', align: 'textAlign = "justify"', baseline: 'textBaseline = "bottom"', readFont: "font", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle", lighter: 'globalCompositeOperation = "lighter"',
     list: "the list of what is in its context", image: "drawImage", color: 'fillStyle = "oklch(0.5 0.1 20)"', noColor: 'fillStyle = "nonsense"', gradient: "fillStyle", part: "clearRect()",
     tooFar: "fill", half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", three: "fill()", five: "fill()", twoOfFour: "fill()", fromCircle: "lineTo()", afterClosing: "lineTo()", toCircle: "arc()", toEllipse: "ellipse()", halfEllipse: "ellipse()", belowEllipse: "ellipse()", stretched: "ellipse()", mirrored: "ellipse()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
     pixel: "getImageData()", many: "fill", url: "BV3006 canvas ref: toDataURL",

@@ -170,6 +170,7 @@ const ONE_BY_ONE = "Call beginPath() before each shape, and fill() after it.";
 /** #dom-context-2d-textalign and #dom-context-2d-textbaseline, as the contract counts them. Canvas text is written from left to right here. */
 const ALIGNS: Record<string, number> = { start: 0, left: 0, center: 1, right: 2, end: 2 };
 const BASELINES: Record<string, number> = { alphabetic: 0, top: 1, middle: 2 };
+const COMPOSITE = "source-over";
 /** Shapes are only moved and made larger. A circle needs the same number for both directions. */
 interface Scaled { x: number; y: number; left: number; top: number }
 /** Its numbers are those of its entries. A quadrilateral can have fewer or more corners until it is filled. */
@@ -247,6 +248,10 @@ class Context {
   #word(part: string, value: unknown, known: Record<string, number>): number {
     if (typeof value !== "string" || !Object.hasOwn(known, value)) this.stop(`${part} = ${JSON.stringify(String(value).slice(0, 80))}`, `only ${Object.keys(known).join(", ")} are known here`, "Use one of these.");
     return known[value]!;
+  }
+  /** #dom-context-2d-globalcompositeoperation. Another one is an error when it is written, so what is read is always the first one. */
+  setComposite(value: unknown): void {
+    if (value !== COMPOSITE) this.stop(`globalCompositeOperation = ${JSON.stringify(String(value).slice(0, 80))}`, `only ${JSON.stringify(COMPOSITE)} is supported, which puts each shape over the ones before`, "Draw without it, or put elements with a mix-blend-mode over each other.");
   }
   /** #dom-context-2d-filltext */
   fillText(...given: unknown[]): void {
@@ -389,8 +394,8 @@ class Context {
 }
 
 const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "ellipse", "moveTo", "lineTo", "closePath", "fill", "scale", "translate", "setTransform", "getImageData", "createPattern", "fillText"] as const;
-/** They can be written, and reading them is an error. */
-const SETTERS = { fillStyle: "setFillStyle", font: "setFont", textAlign: "setTextAlign", textBaseline: "setTextBaseline" } as const;
+/** They can be written, and reading them is an error, except for the first one. */
+const SETTERS = { globalCompositeOperation: "setComposite", fillStyle: "setFillStyle", font: "setFont", textAlign: "setTextAlign", textBaseline: "setTextBaseline" } as const;
 const isSetter = (part: string | symbol): part is keyof typeof SETTERS => Object.hasOwn(SETTERS, part);
 /** So that a component which keeps it can be compared, as an instance of a class. */
 class CanvasRenderingContext2D {}
@@ -399,7 +404,7 @@ function show(context: Context, element: object): object {
   const methods: Record<string, unknown> = {};
   for (const name of METHODS) methods[name] = (...given: unknown[]) => context[name](...given);
   return new Proxy(new CanvasRenderingContext2D(), {
-    get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : part === "canvas" ? element : Object.hasOwn(methods, part) ? methods[part] : context.stop(part)),
+    get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : part === "canvas" ? element : part === "globalCompositeOperation" ? COMPOSITE : Object.hasOwn(methods, part) ? methods[part] : context.stop(part)),
     set: (_, part, value) => (isSetter(part) ? context[SETTERS[part]](value) : context.stop(String(part)), true),
     has: (_, part) => (part === "canvas" || isSetter(part) || Object.hasOwn(methods, part) ? true : context.stop(`${JSON.stringify(String(part))} in its context`)),
     ownKeys: () => context.stop("the list of what is in its context"),
