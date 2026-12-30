@@ -15,7 +15,7 @@ For the later ones nobody compared numbers of tabs.
 ## Who does what
 
 1. **The writing API** turns frame, trim, speed and loop into a time in the file. It never opens the file.
-2. **The layout** reads the size, the length and the times of all pictures from the start of the file, chooses one picture, and places it like an image. This needs a reader for the container but no decoder.
+2. **The layout** reads the size, the length and the times of all pictures and [what the file says about its colours](#what-info-says-about-the-colours), chooses one picture, and places it like an image. This needs a reader for the container but no decoder.
 3. **The drawing** gets "picture 41 of this file". It decodes that picture and draws it like an image.
 
 The picture depends only on the file and on what one message says. It never depends on the frame before, so workers may take frames in any order.
@@ -201,7 +201,7 @@ The element is an `img` for [`OffthreadVideo`](https://www.remotion.dev/docs/off
 | The layout | No `src` after the message, or a file that is not among the loaded ones | BV5003, as for images |
 | The layout | With `loop` 1: a frame for which a picture behind the end of the round would be chosen, [as said above](#sceneops) | BV3004 |
 | The layout | With `loop` 2: no round, or more than 500,000 s of rounds, [as said above](#a-clip-that-loops-over-its-whole-length) | BV3004 |
-| The layout | Anything about the colours that is not in [the table](#colours) or that is an error below it | BV3004 |
+| The layout | Anything about the colours that is not in [the table](#colours) or that is an error below it, and a file for which `info` answers ["not known" or "stream and container say different things"](#what-info-says-about-the-colours) | BV3004 |
 
 **How long it holds.** A node that has had a SetVideo shows a video until it is removed. There is no operation that turns it back into an image, so the writing API makes a new node for that. If only `src` changes, the last SetVideo holds for the new file.
 
@@ -226,10 +226,24 @@ The record keeps its size, and its second field gets a name that fits all of the
 
 It has two parts, which can be written and tested apart:
 
-- **`info(bytes)`** reads the container only: codec, width and height after rotation, time base, matrix and range of the colours, the start of each picture in the order of showing, the length of picture and sound, and whether there is sound. The layout uses it.
+- **`info(bytes)`** decodes no picture. It gives codec, width and height after rotation, time base, [what the file says about its colours](#what-info-says-about-the-colours), the start of each picture in the order of showing, the length of picture and sound, and whether there is sound. The layout uses it.
 - **`picture(bytes, number, kind)`** gives premultiplied sRGB pixels, as `pkg/picture` does. `kind` is 3 or 4, as in the DisplayList, and decides only about the colours. The result is always the same, whatever was asked before.
 
 A picture inside a group needs those before it, so a worker should get neighbouring frames, and the decoder may keep what it has decoded. That may change the speed, never a pixel.
+
+### What `info` says about the colours
+
+This is a proposal, and nothing here was recorded. The layout needs it to refuse what [the colours](#colours) call an error. `info` gives one of three answers:
+
+| Answer | When |
+|---|---|
+| matrix, transfer, primaries and range, each with its value or "not named" | The stream and the container do not contradict each other. The code 2, "unspecified", is "not named". |
+| "stream and container say different things" | Both name one of the four, with different values. |
+| "not known" | The parameter sets of the stream are only inside the pictures, or what they say about the colours changes on the way. Also for every codec and container other than H.264 in MP4, until this page describes them. |
+
+- **No decoder is needed for H.264 in MP4.** The parameter sets are in the container's description of the track (`avcC`), and what the container says itself is beside them (`colr`). To see whether they change on the way, `info` compares all descriptions of the track, and the parameter sets between the pictures if there are any. It finds those by the length and the type of each unit.
+- **If only one of the two names a value, that value counts.** This is our choice and was not recorded: the file says it once, and nothing contradicts it.
+- The layout refuses the second and the third answer, and of the first everything that [the table](#colours) does not have.
 
 ## Errors
 
