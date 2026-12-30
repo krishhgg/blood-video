@@ -160,6 +160,19 @@ test("a size that is not certain fails the frame, also if the project catches th
   const each = await one("Each", HOST, 2);
   assert.deepEqual([each.errors, each.questions.length], [[], 180], "each frame has a count of its own");
   assert.deepEqual((await one("Scroll")).errors, ["BV3006 p ref: scrollWidth"]);
+  for (const [last, errors] of [
+    ["18, 40, 50]", []],
+    ["18, 0, 0]", []],
+    ["18, -1, 50]", ["BV3006 p ref: scrollWidth"]],
+    ["18, 40, -1]", []],
+    ["18, 40]", ["BV3036 p ref: scrollWidth"]],
+    ["18, 40, 50, 60]", ["BV3036 p ref: scrollWidth"]],
+    ["18, 40.5, 50]", ["BV3036 p ref: scrollWidth"]],
+    ["18, -2, 50]", ["BV3036 p ref: scrollWidth"]],
+    ["18, NaN, 50]", ["BV3036 p ref: scrollWidth"]],
+  ] as const) assert.deepEqual([last, (await one("Scroll", HOST.replace("18]", last))).errors], [last, errors]);
+  // What the layout does not know stops nothing else.
+  assert.deepEqual((await one("Width", HOST.replace("18]", "18, -1, -1]"))).errors, []);
   assert.deepEqual((await one("Svg")).errors, ["BV3006 svg ref: clientWidth"]);
   assert.deepEqual((await one("Cleans", HOST, 1)).errors, ["BV3036 p ref: offsetWidth"]);
   assert.deepEqual((await one("Width", HOST.replace("return [at, 2,", "return ["))).errors, ["BV3036 p ref: offsetWidth"]);
@@ -195,4 +208,27 @@ test("a font that is ready asks the layout again, with all fonts that are ready"
   const { questions, errors } = await (await open(script))("Font", 0);
   assert.deepEqual(errors, []);
   assert.deepEqual(questions.map(({ changes, fonts }) => [changes !== null, (JSON.parse(fonts) as { family: string }[]).map(({ family }) => family)]), [[true, []], [false, ["Own"]]]);
+});
+
+test("the size of the content is there if the layout knows it, and 0 outside of the page", async () => {
+  const script = await scriptOf(`
+    const scenes = { One: () => {
+      const ref = useRef(null);
+      const [said, setSaid] = useState("nothing");
+      const [isGone, leave] = useState(false);
+      useLayoutEffect(() => {
+        if (!isGone) { ref.old = ref.current; setSaid([ref.old.scrollWidth, ref.old.scrollHeight, ref.old.offsetWidth].join()); leave(true); }
+        else setSaid((before) => before + " " + [ref.old.scrollWidth, ref.old.scrollHeight].join());
+      }, [isGone]);
+      return h("main", null, isGone ? null : h("div", { ref }), said);
+    } };`);
+  const quickjs = await quickJsRealm();
+  try {
+    for (const realm of [bareRealm(), quickjs]) {
+      const { text, errors } = await (await open(script, HOST.replace("18]", "18, 40, 50]"), realm))("One", 0);
+      assert.deepEqual([text, errors], ["40,50,7 0,0", []]);
+    }
+  } finally {
+    quickjs.dispose();
+  }
 });
