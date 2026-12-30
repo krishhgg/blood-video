@@ -182,10 +182,37 @@ time in the file = round_from + (time - round_from) modulo (length - round_from)
 - **Place with `contain`:** the picture is centered, and each of its four edges goes to the nearest whole pixel. Half a pixel goes right or down. That rule is ours and gives all nine places that were measured, in boxes of 150 x 150, 200 x 400, 400 x 400, 500 x 200, 640 x 640 and 900 x 200. In the box of 400 x 400 the top edge is at 87.5, and the picture begins at 88.
 - **Place with the other fittings:** in the boxes of 400 x 400 and 500 x 200, `none` and `scale-down` put the clip of 320 x 180 at 40, 110 and at 90, 10, which is the middle. For `Video` and `OffthreadVideo` the edges follow the same rule there: each edge goes to the nearest whole pixel. **Confirmed** on x64 with 80 new boxes, all five fittings, and the expected edges written down before: 80 of 80 for each element. 77 of the boxes had a size or a place between whole pixels.
 - **The edges of `Html5Video` are not confirmed.** We draw them by this rule: the left and the upper edge go to the nearest whole pixel, and the width and the height are each rounded by themselves. It was found in 40 boxes at whole pixels, so those prove nothing. In the same 80 new boxes the line was 80 of 80, and **65 were as expected**. The left and the upper edge were right in all 80. In the 15 misses the right edge, the lower edge or both are one pixel further out in the original. All 15 are in boxes that start between whole pixels.
-- **The part that a box cuts off.** The whole picture is placed on whole pixels first, by the rules above, and only then cut by the box. So for a clip of 320 x 180 with `cover` in a box of 150 x 150 at 10, 20 the whole picture is 266 px wide and starts at -48, and the box shows 58 to 208 of these 266 px. The exact cut of 70 px of the file would be wrong: compared with the pixels of 10 recorded boxes with `cover` and `none`, it was off by up to 193 of 255, and this rule gives every pixel in 7 of them for `Video` and `OffthreadVideo`. In the other three, up to 2.8 % of the pixels differ, by one step in the weights of the [scaling](#open). (Linux x86-64, a clip of noise.)
+- **The part that a box cuts off.** The whole picture is placed on whole pixels first, by the rules above, and only then cut by the box. So for a clip of 320 x 180 with `cover` in a box of 150 x 150 at 10, 20 the whole picture is 266 px wide and starts at -48, and the box shows 58 to 208 of these 266 px. The exact cut of 70 px of the file would be wrong: compared with the pixels of 10 recorded boxes with `cover` and `none`, it was off by up to 193 of 255, and this rule gives every pixel in 7 of them for `Video` and `OffthreadVideo`. In the other three, up to 2.8 % of the pixels differ, by one step in the [weights](#scaling). (Linux x86-64, a clip of noise.)
 - The drawing gets the visible part of the picture and its place, as in DrawImage for images.
 
 A clip that `Video` cannot read gives the same places and sizes.
+
+## Scaling
+
+Each element has a filter of its own. All three read the four pixels around a place, from the whole picture placed as above:
+
+| | Smaller copies from half the size down | Weights |
+|---|---|---|
+| `OffthreadVideo` | yes, [as for images](display-list.md#scaling-images) | in steps of 1/16, as for images |
+| `Video` | **no** | in steps of 1/16, as for images |
+| `Html5Video` | **no** | exact, and the result to the nearest whole number |
+
+Recorded on Linux x86-64 with a clip of noise of 320 x 180, which is the worst case for a filter. The numbers are for 69 boxes at uneven places that show the whole picture. They give the largest difference of 255, the pixels with 4 steps or more, and the lowest SSIM of one box:
+
+| Size | `Video` | `OffthreadVideo` |
+|---|---|---|
+| 0.24 to 0.30 | 15; 0.64 %; 0.99969 | 15; 0.82 %; 0.99975 |
+| 0.30 to 0.40 | 16; 0.64 %; 0.99977 | 14; 0.57 %; 0.99978 |
+| 0.40 to 0.49 | 16; 0.45 %; 0.99979 | 14; 0.41 %; 0.99980 |
+| 0.5 | 0 | 0 |
+| 0.51 to 0.70 | 17; 1.30 %; 0.99904 | 16; 0.73 %; 0.99948 |
+| 0.70 to 1 | 17; 0.94 %; 0.99952 | 16; 0.82 %; 0.99957 |
+| 1 to 1.05 | 16; 0.73 %; 0.99976 | 16; 0.41 %; 0.99983 |
+| the two sides by different factors | 19; 1.09 %; 0.99964 | 16; 0.83 %; 0.99967 |
+
+- **What is left** are whole rows and columns whose place falls exactly between two weights, [as with images](../drawing.md#known-differences). There one weight is off by 1/16, so the colour by at most about 1/16 of the difference of two pixels beside each other, and in a flat area by nothing. All other pixels are equal.
+- **With smaller copies, `Video` would be wrong:** in a box of 101 x 57, by up to 112 in 99 % of the pixels.
+- **`Html5Video`** differs by at most 1. The rule was found in 8 boxes. Then it was judged once in 64 others, 31 of them at half the size or less, with that line written down before: none was above 1, and 99.6 % of the values are equal. Of the 80 recorded boxes, 16 were left out before that: the 15 whose [edges](#size-and-place) are known to be off, because every pixel is shifted there, and the one that shows the clip at its own size, because it gave the picture that the others are compared with.
 
 ## Colours
 
@@ -321,7 +348,7 @@ These must be recorded before code depends on them:
 - **A picture behind the end of a round of whole frames** that rule 1 would choose with its 1 ms, [as said above](#sceneops). In a loop over the whole file it is not chosen. Until it is recorded, such a frame is an error, and only such a frame: that the 1 ms goes over the end is no error by itself.
 - **A background behind the soft edge of a clip**: on the clip itself if it has round corners or is turned or scaled, and on an element with `overflow: hidden` around it that is turned, scaled, or round where the clip reaches a corner. On Linux arm64 the three components did not agree. `OffthreadVideo` with `cover` hid the background of a round box in 15 of 15 cases, as an opaque `<img>` does, and with `contain` it did not. `Video` and `Html5Video` never hid that one, and up to 8 % of the pixels at the edge had another colour than the simple rule gives. Turned, `Video` hid its own background and `Html5Video` did not. Until there is a rule, these cases are an error.
 - **`object-position`.** Until it is recorded, it is an error.
-- **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip without a matrix differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. Part of that can be [the matrix](#colours). How much is left was not measured. Until it is, a `canvas` needs rules of its own. Later, on arm64, a clip was drawn at 0.6 and 1.5 of its size and compared with its own picture at the natural size, scaled by the rules for images. So the matrix plays no part there. Equal values: `OffthreadVideo` 99.8 % and 100 %, `Video` 95.0 % and 100 %. `Html5Video` does not round its weights as those rules do. With exact weights 100 % and 97.8 % were equal.
+- **A turned `Video` at half its size or less.** Which filter a transform other than a move gives there was not recorded, so it has a warning (BV5013). `Html5Video` always has one.
 - **The sound of a clip that loops over its whole length.** Its round is that of the clip, so the longer of the two tracks. The record of a sound says only that it loops and has no end. A mixer that takes the end of the sound track would drift away from the picture if the sound is shorter. Until the record carries the length of the round, the sound of such a clip is an error (BV3004) if its two tracks differ in length. This has to be settled before clips have sound.
 - **A file on the network that forbids reading (CORS).** The original documents that `Video` then becomes an `OffthreadVideo`, and so rule 2 would hold. It matters only once such files are loaded.
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
