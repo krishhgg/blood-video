@@ -362,6 +362,12 @@ priv fn single_faces(name: str, ranges: str) -> Vec<Face> needs { std.sys.Fs } f
     [same_face("pkg/scene/testdata/singles/all.ttf", "")?, same_face("pkg/scene/testdata/singles/$name.ttf", ranges)?]
 }
 
+priv fn hex_4(c: u32) -> str {
+    let digits = hex(c)
+    while digits.len() < 4 { digits = "0$digits" }
+    digits
+}
+
 /// Each line of singles.txt has a character, a file, the parts that are in its range, and what sets the character,
 /// alone and after a letter.
 test "a character that stands for others never comes from another file than in Chromium" {
@@ -402,15 +408,18 @@ test "a character that stands for others never comes from another file than in C
                 let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
                 match file_for(files[at].1, look, c, mut choices) {
                     .Ok(file) => {
-                        // The file with the range has to set it with the glyph of the character itself.
-                        if w[column] == (if file == 0 { "all" } else { w[0] }) { same += 1 } else { wrong.push("$line: $file") }
+                        // The file with the range sets it with its own glyph. If it has none, it takes the
+                        // letter without its last mark, and so on: "Ü" for "Ǖ", or else "U".
+                        let letter = c
+                        while !has_glyph(files[at].1[file], letter) { letter = (parts_of(letter) ?? (0x20, 0)).0 }
+                        if w[column] == (if file == 0 { "all" } else { hex_4(letter) }) { same += 1 } else { wrong.push("$line: $file") }
                     },
                     .Err(_) => { if w[column] == "all" { spare += 1 } else { refused += 1 } },
                 }
             }
         }
-        assert wrong == []
-        assert (same, refused, spare) == (2020, 2742, 332)
+        assert std.text.join(wrong, "; ") == ""
+        assert (same, refused, spare) == (4098, 664, 332)
     }
 }
 
@@ -516,6 +525,8 @@ test "a character without a file that is certain is refused" {
             // The space gives lines their height, also if there is none in the text.
             ("font-family: 'Cyrillic Only'", "ж", "BV4004 font-family: Cyrillic Only"), ("font-family: 'Cyrillic Only', Arial, Poppins", "ж", "BV4004 font-family: Cyrillic Only, Arial, Poppins"),
             ("font-family: Poppins", "e\u{301}", "BV4006 text \"e\u{301}\""),
+            // Two characters. We have not measured where Chromium breaks lines at a mark.
+            ("font-family: 'PT Serif'", "e\u{301}", "BV5001 text with U+0301"),
         ] {
             assert reports(fonts, style, inner)? == report
         }
@@ -582,7 +593,7 @@ test "letter spacing goes once after a letter with all of its marks" {
             let safe: Vec<Vec<bool>> = []
             for spacing in ["0", "3px", "-1px"] {
                 let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: T; font-size: 20px; letter-spacing: $spacing\">$text</div>", 640, 360)?
-                assert [d.feature.clone() for d in laid.found.list if d.feature != "text"] == []
+                assert std.text.join(["${d.code} ${d.feature}: ${d.message}" for d in laid.found.list if d.feature != "text"], " ") == ""
                 for b in laid.boxes {
                     if b.paragraph.text != text { continue }
                     widths.push(b.paragraph.pen[text.len()])

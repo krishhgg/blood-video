@@ -102,7 +102,9 @@ Declared means the order of `document.fonts.add()`. If a project adds each font 
 
 The file with the space gives the element its height (CSS Fonts 4, 5.2, "first available font"). The rest is recorded in Chromium 161 on Linux x86-64 (`pkg/scene/testdata/ranges-own.txt`): kerning does not reach from one file into another, and with `line-height: normal` a line gets higher if a file in it needs more room. With other values it does not.
 
-Chromium can also make a character from others of a file, such as a no-break space, "ā" from "a" and U+0304, or U+1F71 from U+03AC, for which it stands in Unicode. It does this in a file that comes before the right one, if the file has these others and its range does too. `pkg/scene/testdata/singles.txt` has all such characters that we can set. We cannot place marks yet, so such text is refused with BV4006. This concerns real projects: the latin files of Google Fonts are for U+0304 and U+0308. If the family has glyphs for them, a word with "ā", "ē", "ī", "ō" or "ū" is refused, as in Latvian or in Japanese names.
+Chromium can also make a character from others of a file, such as a no-break space, "ā" from "a" and U+0304, or U+1F71 from U+03AC, for which it stands in Unicode. It does this in a file that comes before the right one, if the file has these others and its range does too. `pkg/scene/testdata/singles.txt` has all such characters that we can set. If the range of that file does not have the character itself, it depends on the text before it, so such text is refused with BV4006. This concerns real projects: the latin files of Google Fonts are for U+0304 and U+0308. If the font has glyphs for them but its latin file is not for "ā", a word with "ā", "ē", "ī", "ō" or "ū" is refused, as in Latvian or in Japanese names.
+
+One case is certain, and set: the range of the file has the letter itself, such as "ā", and the font has the "a" and the mark, but no glyph for "ā". That is so for a font without a `unicode-range`. A letter and a mark that are two characters in the text are refused with BV5001, because we have not measured where Chromium breaks lines there.
 
 These are refused with BV5001:
 
