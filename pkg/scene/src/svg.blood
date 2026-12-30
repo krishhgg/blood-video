@@ -91,6 +91,49 @@ priv fn places_of(tag: str) -> Option<Vec<str>> {
     })
 }
 
+/// The attributes of a shape that are CSS properties too. SVG 2, chapter 7. Those of a `<line>` and a list of points are none.
+priv const SIZES: [str; 9] = ["x", "y", "width", "height", "cx", "cy", "r", "rx", "ry"]
+
+/// The same shape, with what its style says about its place and size as attributes. `em` is its font size.
+priv fn with_sizes(n: Node, em: f64, mut found: Findings) -> Node {
+    let out = n.clone()
+    let places = if n.text == "svg" { [] } else { places_of(n.text) ?? [] }
+    for s in n.style {
+        // One that this shape does not have does nothing. So do those of an `<svg>` inside of another one. Recorded.
+        if !holds(SIZES, s.name) || !holds(places, s.name) { continue }
+        try {
+            let v = Values.read(s.value)?
+            let size = read_shape_size(mut v, n.text, s.name, em)?
+            v.finish()?
+            let .Some(size) = size else { continue }
+            out.attributes = [Named { name: a.name.clone(), value: a.value.clone() } for a in out.attributes if a.name != s.name]
+            if size != "auto" { out.attributes.push(Named { name: s.name.clone(), value: size }) }
+        } catch {
+            BadValue { .. } => found.error("BV2002", "${s.name}: ${s.value}", "this CSS value is not supported on a <${n.text}>", n.source, "Use a number, a length, or on a <rect> a percentage of its place and size."),
+        }
+    }
+    out
+}
+
+/// The value of an attribute that stands for such a declaration, or `auto` for no attribute. None if CSS leaves it out, as every negative
+/// size, and then the attribute of the shape counts.
+priv fn read_shape_size(mut v: Values, tag: str, name: str, em: f64) -> Option<str> fails { BadValue } {
+    let is_place = holds(["x", "y", "cx", "cy"], name)
+    if v.take_word("auto") {
+        if is_place || name == "r" { fail BadValue {} }
+        // SVG 2, 7.4: the width and the height of a shape are 0 then.
+        return .Some(if name == "width" || name == "height" { "0" } else { "auto" })
+    }
+    if !v.is_empty() && v.tokens[v.at] is .Percent(part) {
+        v.at += 1
+        if tag != "rect" || name == "rx" || name == "ry" { fail BadValue {} }
+        return if part < 0.0 && !is_place { .None } else { .Some("$part%") }
+    }
+    // Without a unit it is in pixels, though CSS has that for 0 only. Recorded.
+    let px = read_line(mut v, em)?
+    if px < 0.0 && !is_place { .None } else { .Some("$px") }
+}
+
 /// Whether an attribute of an element in an `<svg>`, or of the `<svg>` itself, cannot change the picture.
 priv fn is_silent_in_svg(name: str) -> bool {
     match name {
@@ -249,12 +292,15 @@ priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let declarations: Vec<Named> = []
     for s in n.style {
         // The other properties can mean something in an `<svg>`, but not the same as on a box.
-        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
+        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" && !is_size_of_shape(n.text, s.name) {
             found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
     }
     read_style(presentation(n), declarations, Style { text: parent.clone() }, mut found, n.source)
 }
+
+/// Whether `with_sizes` looks at this declaration.
+priv fn is_size_of_shape(tag: str, name: str) -> bool { holds(SIZES, name) && places_of(tag).is_some() && !(tag == "svg" && (name == "width" || name == "height")) }
 
 /// `around` is the product of the transforms between the `<svg>` and this element.
 priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut d: Drawing, mut links: Links, mut found: Findings) {
@@ -269,6 +315,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
         refuse_element(n, mut found)
         return
     }
+    let n = with_sizes(n, parent.size, mut found)
     let matrix = around
     let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
     for a in n.attributes {

@@ -89,6 +89,20 @@ test "dashes count in parts of pathLength" {
     assert drawn("<line x2=\"40\" pathLength=\"1e-9\"></line>", dashed)?.1 == ["BV3021 pathLength=\"1e-9\""]
 }
 
+test "places and sizes in a style win over the attributes" {
+    let rect = "x=\"1\" y=\"2\" width=\"3\" height=\"4\""
+    for (style, wanted) in [
+        ("width: 9px; x: 5px", "rect(5 2 9 4 a1)"), ("height: 8; y: -2.5", "rect(1 -2.5 3 8 a1)"), ("width: 50%; height: 1em", "rect(1 2 20 16 a1)")
+        // What CSS leaves out: the attribute counts. `auto` is 0 for a side, and a circle has no `x`.
+        ("width: -3px; height: -10%", "rect(1 2 3 4 a1)"), ("r: 9px; cx: 4px", "rect(1 2 3 4 a1)"), ("width: auto", "")
+        ("rx: 1px", "fill(2,2:MLOLOLOLOZ NonZero a1)"), ("rx: auto", "rect(1 2 3 4 a1)")
+    ] { assert "$style ${shapes("<rect $rect style=\"$style\"></rect>")?}" == "$style $wanted" }
+    assert shapes("<circle cx=\"9\" cy=\"9\" r=\"2\" style=\"r: 5px; cy: 8px\"></circle>")? == "fill(14,8:MOOOOZ NonZero a1)"
+    assert shapes("<circle style=\"r: 5px\"></circle><g style=\"r: 2px; x: 3px\"><circle r=\"4\"></circle></g>")? == "fill(5,0:MOOOOZ NonZero a1) fill(4,0:MOOOOZ NonZero a1)"
+    assert shapes("<ellipse rx=\"9\" ry=\"2\" style=\"ry: auto\"></ellipse>")? == shapes("<ellipse rx=\"9\"></ellipse>")?
+    for wrong in ["r: 10%", "cx: auto", "r: a", "r: 1px 2px"] { assert drawn("<circle r=\"4\" style=\"$wrong\"></circle>")?.1 == ["BV2002 $wrong"] }
+}
+
 test "shapes take over their style, also from the elements of HTML" {
     let rect = "<rect width=\"3\" height=\"3\"></rect>"
     assert shapes(rect, "fill-opacity=\"0.5\"")? == "rect(0 0 3 3 a0.5)"
