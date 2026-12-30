@@ -1,0 +1,193 @@
+namespace bvideo.draw
+
+// Tiles of a gradient. Chromium makes one small picture of a tile, and repeats that with a soft filter.
+// docs/contracts/display-list.md has the rules, and docs/drawing.md what else was tried.
+
+/// A pixel of the picture closer than this to a hard edge lies on it, as a part of the longer side of the tile. Our own
+/// choice: a round number, about a hundred times the rounding of an `f32`.
+priv const ON_EDGE: f64 = 0.00001
+
+/// Why a tile cannot be drawn.
+priv struct Refused { why: str }
+
+/// The way from the surface to the pixels of the picture of a tile, along one direction. If every pixel of the surface
+/// lies on one of the picture, `flat` is true. `first` is the number of the first copy that reaches the box.
+@derive(Copy)
+priv struct Along { start: f64, step: f64, flat: bool, first: f64 }
+
+/// The picture of a tile, which is number `raster`, and the way to it.
+priv struct Tiled { raster: u64, across: Along, down: Along }
+
+/// `tile` and `size` are the place and size of a tile, and `box` is the start of the box that it fills. A transform moves
+/// them by `scale` and then `by`.
+priv fn along(tile: f32, size: f32, box: f32, scale: f64, by: f64, pixels: u64) -> Along {
+    let ratio = pixels.to_f64() / size.to_f64()
+    let (start, step) = ((-by / scale - tile.to_f64()) * ratio, ratio / scale)
+    // A box can begin where a copy does, up to the rounding of the numbers in the list.
+    let first = ((box.to_f64() - tile.to_f64()) / size.to_f64() + 0.00001).floor()
+    // Our own limits: far below what can be seen, and far above the rounding of an `f32`.
+    let near = std.f64.round(start)
+    if (start - near).abs() < 0.0001 && (step - 1.0).abs() < 0.000001 { Along { start: near, step: 1.0, flat: true, first } } else { Along { start, step, flat: false, first } }
+}
+
+/// Whether copy `k`, counted from the first one that reaches the box, shows the last pixel of the picture in place of its
+/// first one. In Chromium the last digit of an `f32` decides that if this direction lies on pixels and the other one does
+/// not: for a side of 55 pixels it happens to the copies 1, 2, 4 and 8.
+priv fn loses_first(k: f64, side: u64) -> bool {
+    let n = side.to_f32()
+    ((k.to_f32() * n) * (1.0 / n)).to_f64() < k
+}
+
+/// A place where the colour changes at once, and the colour from there on.
+@derive(Copy)
+priv struct HardEdge { offset: f64, after: bvideo.contract.PlainStop }
+
+/// The hard edges of a gradient from its start to its end.
+priv fn hard_edges(stops: Vec<bvideo.contract.PlainStop>, spread: bvideo.contract.Spread) -> Vec<HardEdge> {
+    let out: Vec<HardEdge> = []
+    let first = 0u64
+    for i in 1..stops.len() + 1 {
+        if i < stops.len() && stops[i].offset == stops[first].offset { continue }
+        // The stops from `first` to `i` are at one place. What comes before them has the colour of the first.
+        if !is_same_colour(stops[first], stops[i - 1]) { out.push(HardEdge { offset: stops[first].offset.to_f64(), after: stops[i - 1] }) }
+        first = i
+    }
+    // At its end a gradient that repeats goes back to its first colour.
+    if spread is .Repeat && !is_same_colour(stops[0], stops[stops.len() - 1]) {
+        for offset in [0.0f64, 1.0] { out.push(HardEdge { offset, after: stops[0] }) }
+    }
+    out
+}
+
+priv fn is_same_colour(a: bvideo.contract.PlainStop, b: bvideo.contract.PlainStop) -> bool {
+    a.a == b.a && (a.a == 0.0 || (a.x == b.x && a.y == b.y && a.z == b.z))
+}
+
+/// The length on the page of a step of 1 in the place on the gradient, or more.
+priv fn step_length(paint: bvideo.contract.Paint) -> f64 {
+    match paint {
+        .Solid { .. } => 0.0,
+        .Linear { start, end, .. } => {
+            let (x, y) = (end.x.to_f64() - start.x.to_f64(), end.y.to_f64() - start.y.to_f64())
+            std.f64.sqrt(x * x + y * y)
+        },
+        .Radial { focus, focus_radius, centre, radius, matrix, .. } => {
+            let (x, y) = (centre.x.to_f64() - focus.x.to_f64(), centre.y.to_f64() - focus.y.to_f64())
+            (std.f64.sqrt(x * x + y * y) + (radius.to_f64() - focus_radius.to_f64()).abs()) * largest_scale(matrix_of(matrix))
+        },
+    }
+}
+
+/// Lines whose hard edge may lie on a pixel of the picture. Chromium gave every one of them the colour after the edge.
+/// This is a list of what was recorded and not a rule: other edges get one or the other colour. So no limit here may grow
+/// without a recording.
+priv fn is_recorded_edge(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, offset: f64, columns: u64, rows: u64) -> bool {
+    let .Linear { start, end, spread: .Pad, mix, .. } = paint else { return false }
+    if !(mix is .Premultiplied || mix is .Oklab) { return false }
+    let (from, to, corner, side, pixels) = if start.y == end.y && end.x > start.x { (start.x, end.x, tile.x, tile.width, columns) } else if start.x == end.x && end.y > start.y { (start.y, end.y, tile.y, tile.height, rows) } else { return false }
+    let place = from.to_f64() + offset * (to.to_f64() - from.to_f64()) - corner.to_f64()
+    let size = side.to_f64()
+    if !([1.0f64, 2.0, 4.0].any { p => (place - p).abs() < size * ON_EDGE }) { return false }
+    size >= 8.0 && size <= 64.0 && size % 2.0 == 0.0 && pixels.to_f64() * 4.0 >= size && pixels.to_f64() <= size * 3.0
+}
+
+/// The picture of the copy at `tile`, or why it cannot be drawn.
+priv fn picture_of(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> Raster fails { Refused } {
+    let (x, y, wide, high) = (tile.x.to_f64(), tile.y.to_f64(), columns.to_f64() / tile.width.to_f64(), rows.to_f64() / tile.height.to_f64())
+    // From the page to the picture.
+    let own = paint_of(paint, Matrix { a: wide, b: 0.0, c: 0.0, d: high, e: -x * wide, f: -y * high }, 1.0)
+    let blend = match own {
+        .Err(why) => fail Refused { why: why.clone() },
+        .Ok(.Solid { color }) => return raster_of(color, columns, rows),
+        .Ok(.Mixed { blend }) => blend,
+    }
+    let raster = Raster { width: columns, height: rows, pixels: Vec.with_capacity<u8>(columns * rows * 4) }
+    let row = Vec.filled<u8>(columns * 4, 0)
+    let edges = if paint is .Linear { stops, spread, .. } | .Radial { stops, spread, .. } { hard_edges(stops, spread) } else { [] }
+    let near = std.f64.max(tile.width.to_f64(), tile.height.to_f64()) * ON_EDGE / step_length(paint)
+    for j in 0..rows {
+        shade(blend, j, 0, columns, true, mut row)
+        if !edges.is_empty() {
+            for i in 0..columns {
+                let .Some(t) = place_on(blend.way, i.to_f64() + 0.5, j.to_f64() + 0.5) else { continue }
+                let t = spread_out(t, blend.spread)
+                let .Some(k) = edges.find_index { e => (e.offset - t).abs() < near } else { continue }
+                if !is_recorded_edge(paint, tile, edges[k].offset, columns, rows) {
+                    fail Refused { why: "a repeated gradient with a hard edge exactly on a pixel of its tile. An edge at 1, 2 or 4 px, an even tile size, or two stops a little apart can help" }
+                }
+                let after = edges[k].after
+                let flat = Blend { way: .Straight { x: 0.0, y: 0.0, c: after.offset.to_f64() }, spread: .Pad, mix: blend.mix, parts: parts_of([after, after], blend.mix, 1.0), curve: blend.curve.clone() }
+                shade(flat, j, i, i + 1, true, mut row)
+            }
+        }
+        for v in row { raster.pixels.push(v) }
+    }
+    raster
+}
+
+priv fn raster_of(c: Rgba, width: u64, height: u64) -> Raster {
+    let pixels = Vec.with_capacity<u8>(width * height * 4)
+    for _ in 0..width * height { for v in [c.r, c.g, c.b, c.a] { pixels.push(v) } }
+    Raster { width, height, pixels }
+}
+
+/// The place between 0 and 1 that counts, or outside of that if the first and last colours go on.
+@inline
+priv fn spread_out(t: f64, spread: bvideo.contract.Spread) -> f64 {
+    match spread {
+        .Pad => t,
+        .Repeat => t - t.floor(),
+        .Reflect => {
+            let back = t - 2.0 * (t / 2.0).floor()
+            if back > 1.0 { 2.0 - back } else { back }
+        },
+    }
+}
+
+/// How many pixels a side of a tile has. The product is an `f32` as in Chromium: 25 px at a scale of 0.6 have 16.
+priv fn pixels_of_tile(side: f32, scale: f64) -> f64 { std.f64.max((side * scale.to_f32()).to_f64().ceil(), 1.0) }
+
+/// Where one column or row of the surface reads the picture: the pixels before and after its centre, and how far it is from
+/// the first to the second.
+@derive(Copy)
+priv struct Reading { before: u64, after: u64, part: f64 }
+
+priv fn reading(a: Along, other_flat: bool, at: u64, side: u64) -> Reading {
+    let (before, part) = pixel_before(a, other_flat, at, side)
+    // The pixel after the last one is the first one again.
+    Reading { before, after: if before + 1 == side { 0 } else { before + 1 }, part }
+}
+
+/// Writes the colours of the pixels `from..to` of row `y`, each mixed from the four pixels around its centre. `columns` has
+/// the reading of each column of the surface, which is the same in every row.
+priv fn read_tiles(r: Raster, t: Tiled, columns: Vec<Reading>, y: u64, from: u64, to: u64, mut out: Vec<u8>) {
+    let v = reading(t.down, t.across.flat, y, r.height)
+    let (upper, lower, down) = (v.before * r.width * 4, v.after * r.width * 4, v.part)
+    for x in from..to {
+        let u = columns[x]
+        let (a, b, c, d) = (upper + u.before * 4, upper + u.after * 4, lower + u.before * 4, lower + u.after * 4)
+        if u.part == 0.0 && down == 0.0 {
+            for k in 0..4u64 { out[x * 4 + k] = r.pixels[a + k] }
+            continue
+        }
+        for k in 0..4u64 {
+            let above = r.pixels[a + k].to_f64() * (1.0 - u.part) + r.pixels[b + k].to_f64() * u.part
+            let below = r.pixels[c + k].to_f64() * (1.0 - u.part) + r.pixels[d + k].to_f64() * u.part
+            out[x * 4 + k] = (above * (1.0 - down) + below * down + 0.5).to_u8()
+        }
+    }
+}
+
+/// The last pixel of the picture whose centre is not after that of pixel `at` of the surface, and how far that is from there
+/// to the next one. `other_flat` says whether the other direction lies on pixels.
+@inline
+priv fn pixel_before(a: Along, other_flat: bool, at: u64, side: u64) -> (u64, f64) {
+    let place = a.start + a.step * (at.to_f64() + 0.5) - 0.5
+    let whole = place.floor()
+    let sides = side.to_f64()
+    let copy = (whole / sides).floor()
+    // Without the limits, rounding could leave the picture where a transform moves it by billions of pixels.
+    let pixel = std.f64.clamp(whole - copy * sides, 0.0, sides - 1.0).to_u64()
+    if pixel == 0 && a.flat && !other_flat && loses_first(copy - a.first, side) { return (side - 1, 0.0) }
+    (pixel, place - whole)
+}

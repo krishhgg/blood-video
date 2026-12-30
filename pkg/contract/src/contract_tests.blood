@@ -120,6 +120,18 @@ priv fn golden_display() -> DisplayList {
                 mix: .PlainOklab
                 stops: [PlainStop { offset: 0.0, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }, PlainStop { offset: 0.5, x: 1.0, y: 0.25, z: -0.5, a: 0.0 }]
             } },
+            .PushGroup,
+            .FillTiles { rect: card.rect, tile: Rect { x: 312.0, y: 176.0, width: 24.0, height: 16.0 }, repeat_x: true, repeat_y: true, paint: .Radial {
+                focus: Point { x: 324.0, y: 184.0 }
+                focus_radius: 0.0
+                centre: Point { x: 324.0, y: 184.0 }
+                radius: 2.0
+                matrix: Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+                spread: .Pad
+                mix: .Premultiplied
+                stops: [PlainStop { offset: 0.0, x: 1.0, y: 1.0, z: 1.0, a: 1.0 }, PlainStop { offset: 1.0, x: 1.0, y: 1.0, z: 1.0, a: 1.0 }, PlainStop { offset: 1.0, x: 0.0, y: 0.0, z: 0.0, a: 0.0 }]
+            } },
+            .PopLayer,
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
                 font: 1
@@ -169,7 +181,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "1c18369449c902eb4f15d07b3990f5f30f8195ff961f0615beef3c399dc78d03"
+        assert std.enc.hex_str(display_hash(want)) == "cb0e86046ee2eadfb4694365c45beafc4a42230a3f0affe11910118fd9710b17"
     }
 }
 
@@ -305,7 +317,7 @@ priv fn draw_colours(mut t: std.Tape) -> Paint {
 }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(11) {
+    match t.pick(12) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -346,6 +358,12 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             let across = t.bool()
             Command.TileImage { image: 0, tile, to: tile, repeat_x: across, repeat_y: !across || t.bool() }
         },
+        10 => {
+            // As for a repeated image.
+            let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
+            let across = t.bool()
+            Command.FillTiles { rect: tile, tile, repeat_x: across, repeat_y: !across || t.bool(), paint: draw_colours(mut t) }
+        },
         _ => {
             let glyphs: Vec<Glyph> = []
             for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }
@@ -363,14 +381,15 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     ]
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {
-        let scope = t.pick(4)
+        let scope = t.pick(5)
         if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
+        if scope == 3 { list.commands.push(.PushGroup) }
         list.commands.push(draw_paint(mut t))
         if scope == 0 { list.commands.push(.PopTransform) }
         if scope == 1 { list.commands.push(.PopClip) }
-        if scope == 2 { list.commands.push(.PopLayer) }
+        if scope == 2 || scope == 3 { list.commands.push(.PopLayer) }
     }
     list
 }

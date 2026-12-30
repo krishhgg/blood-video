@@ -48,7 +48,7 @@ priv fn area_of_text(t: Text) -> Area {
 /// A group while the list is read.
 priv struct Group {
     opacity: f32
-    /// Its `PushLayer` in the list.
+    /// Its push in the list.
     command: u64
     /// Where its steps begin.
     step: u64
@@ -237,7 +237,7 @@ priv fn is_clear(command: bvideo.contract.Command) -> bool {
 priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matrix) -> Option<Bounds> {
     if flattens(m) { return .None }
     let bounds = match command {
-        .FillRect { rect, .. } => bounds_of(rect),
+        .FillRect { rect, .. } | .FillTiles { rect, .. } => bounds_of(rect),
         .DrawImage { to, .. } | .TileImage { to, .. } => bounds_of(to),
         .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } | .FillPaint { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),
