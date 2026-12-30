@@ -6,7 +6,7 @@ Chrome Headless Shell draws the pictures in `fixtures/layout/reference/`. See [t
 
 ## Fonts
 
-Unmodified files from [google/fonts](https://github.com/google/fonts) at commit `d50d12f162efc7bde4ce60f64b03949c56c9f317`, SIL Open Font License 1.1. They are in `fixtures/fonts/`, and the title card has the same files in `fixtures/title-card/public/fonts/`. `fixtures/fonts/SHA256SUMS` lists the hashes.
+Unmodified files from [google/fonts](https://github.com/google/fonts) at commit `d50d12f162efc7bde4ce60f64b03949c56c9f317`, SIL Open Font License 1.1. They are in `fixtures/fonts/`, and the title card has the same files in `fixtures/title-card/public/fonts/`. `fixtures/harbour-notes/public/fonts/` has the two of Poppins. `fixtures/fonts/SHA256SUMS` lists the hashes.
 
 - Poppins Regular and Bold, from `ofl/poppins`. Copyright 2020 The Poppins Project Authors. Licence: `fixtures/fonts/poppins/OFL.txt`.
 - PT Serif Regular and Bold, from `ofl/ptserif`. Copyright 2010 ParaType Ltd. Licence: `fixtures/fonts/ptserif/OFL.txt`.
