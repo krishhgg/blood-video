@@ -341,27 +341,47 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
   return problems;
 }
 
+/** Has esbuild say where each import of an address or a data: URL is. Its own way with them stays the same. */
+const ADDRESS_NOTES = "blood-video-address-notes";
+interface AddressNote extends Explanation {
+  path: string;
+  kind: esbuild.ImportKind;
+}
+const addressNotes: esbuild.Plugin = {
+  name: ADDRESS_NOTES,
+  setup(build) {
+    build.onResolve({ filter: /^((https?:)?\/\/|data:)/ }, ({ path, kind }) => {
+      if (kind !== "import-statement" && kind !== "require-call" && kind !== "dynamic-import") return undefined;
+      // A data: URL can be very long, so only its kind is shown.
+      const feature = /^data:[^,;]*/.exec(path)?.[0] ?? path;
+      const detail: AddressNote = { code: "notFound", feature, message: "an import from an address is not supported", fix: "Import a file of the project or an installed package instead.", path, kind };
+      return { warnings: [{ text: detail.message, detail }] };
+    });
+  },
+};
+
 /**
  * An `import` of an address that is still in the script, where nothing can load it. Only the finished bundle can tell: esbuild drops
- * what nobody uses. An import() or a require() may never run. That includes a data: URL of a kind that esbuild leaves alone. It can be
- * very long, so only its kind is shown.
+ * what nobody uses. An import() or a require() may never run. That includes a data: URL of a kind that esbuild leaves alone.
  */
-function addressProblems(root: string, { inputs, outputs }: esbuild.Metafile, sizes: Output["sizes"]): Diagnostic[] {
+function addressProblems(root: string, messages: readonly esbuild.Message[], { inputs, outputs }: esbuild.Metafile, sizes: Output["sizes"]): Diagnostic[] {
   // In the script, an `import` has become a require().
   const left = new Set(Object.values(outputs).flatMap(({ imports }) => imports.filter(({ external, kind }) => external && kind === "require-call").map(({ path }) => path)));
-  const isLeft = (one: esbuild.Metafile["inputs"][string]["imports"][number]) => one.external === true && one.kind === "import-statement" && left.has(one.path);
-  return Object.keys(inputs)
-    .filter((input) => isOnDisk(input) && (sizes.get(input) ?? 0) > 0)
-    .sort(byText)
-    .flatMap((input) =>
-      [...new Set(inputs[input]?.imports.filter(isLeft).map(({ path }) => path))].map((path) => {
-        const at = locate(input, readFileSync(resolve(root, input), "utf8"), new RegExp(`["']${literal(path)}["']`))?.at;
-        if (at !== undefined) return problem("notFound", /^data:[^,;]*/.exec(path)?.[0] ?? path, "an import from an address is not supported", "Import a file of the project or an installed package instead.", at);
-        // The import that JSX needs is not in the code.
-        const { code, feature, message, fix } = customJsx();
-        return problem(code, feature, message, fix, { file: input, line: 1, column: 1 });
-      }),
-    );
+  const notes = messages.map((message) => ({ file: message.location?.file ?? "", note: message.detail as AddressNote, found: fromEsbuild(withoutMark(root, message), "error", true) }));
+  // A data: URL has no file. The place is then the import in a file that leads to it.
+  const placesOf = (file: string): (SourcePosition | null)[] =>
+    Object.keys(inputs).flatMap((input) => {
+      const urls = new Set(inputs[input]?.imports.filter(({ path }) => path === file).map(({ original }) => original));
+      return notes.filter((one) => one.file === input && urls.has(one.note.path)).flatMap(({ found }) => (isOnDisk(input) ? [found.source] : placesOf(input)));
+    });
+  const problems = notes
+    .filter(({ file, note }) => note.kind === "import-statement" && left.has(note.path) && (sizes.get(file) ?? 0) > 0)
+    .map(({ file, note, found }) => ({ path: note.path, found: isOnDisk(file) ? [found] : placesOf(file).map((source) => ({ ...found, source })) }));
+  // One that is left is never passed over, even if nobody can say where it is. It may come from settings, so it is not shown.
+  const known = new Set([...problems.filter(({ found }) => found.length > 0).map(({ path }) => path), ...notes.filter(({ note }) => note.kind === "require-call").map(({ note }) => note.path)]);
+  const unknown = [...left].some((path) => !known.has(path)) ? [problem("notFound", "an address", "an import from an address is not supported", "Look for an import from an address in the project and its packages.", null)] : [];
+  const place = ({ source }: Diagnostic) => (source === null ? "" : `${source.file}\n${String(source.line).padStart(9)}${String(source.column).padStart(9)}`);
+  return [...problems.flatMap(({ found }) => found).sort((a, b) => byText(place(a), place(b))), ...unknown];
 }
 
 /** Compiled packages often keep the comment after their JSX is gone. Without JSX it does nothing. */
@@ -846,7 +866,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   let first: Output;
   let always: esbuild.Plugin[] = [];
   try {
-    built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), []);
+    built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [addressNotes]);
     first = outputOf(built);
     const { nameOf, placeOf } = inputNamesOf(context);
     const inputs = withNodeImports(built.metafile.inputs, placeOf);
@@ -867,6 +887,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const readers = new Map<string, { name: string; count: number; first: SourcePosition }>();
   const messages = built.warnings.flatMap((message) => {
+    if (message.pluginName === ADDRESS_NOTES) return [];
     if (message.id === "empty-import-meta") {
       const [name, found] = [readsEnv(linesOf, message), fromEsbuild(withoutMark(root, message), "error", true)];
       if (name === null || found.source === null) return found;
@@ -896,7 +917,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const diagnostics = [
     ...messages,
     ...publicProblems,
-    ...addressProblems(root, built.metafile, first.sizes),
+    ...addressProblems(root, built.warnings.filter(({ pluginName }) => pluginName === ADDRESS_NOTES), built.metafile, first.sizes),
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...envWarnings(root, readers),
     ...(await silentProblems(root, built.metafile.inputs)),

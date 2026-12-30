@@ -951,10 +951,33 @@ test("an import from an address is an error only if it is still in the script", 
   for (const form of [`import("${address}")`, `require("${address}")`]) assert.deepEqual(await found(title(`export const Title = () => null;\nexport const load = () => ${form};\nconsole.log(load);`)), [], form);
   // JSX with a key after a spread needs another import, which is not in the code.
   const jsx = 'export const Title = () => <b {...{}} key="a" />;';
-  const runtime = [["error", "BV1012", "the JSX runtime", "src/Title.tsx", 1, 1]];
-  assert.deepEqual(await found(title(`/** @jsxImportSource ${address} */\n${jsx}`)), runtime);
+  const comment = `/** @jsxImportSource ${address} */`;
+  assert.deepEqual(await found(title(`${comment}\n${jsx}`)), [["error", "BV1012", "the JSX runtime", "src/Title.tsx", 2, 28]]);
   const tsconfig = JSON.stringify({ compilerOptions: { jsxImportSource: address, paths: { "@/*": ["./src/*"] } } });
   assert.deepEqual([...new Set((await found({ ...title(jsx), "tsconfig.json": tsconfig })).map(([, code, feature]) => `${code} ${feature}`))], ["BV1012 the JSX runtime"]);
+  // The same address in the code has its place there, before and after the JSX.
+  const own = [["error", "BV1004", address, "src/Title.tsx", 2, 19]];
+  assert.deepEqual(await found(title(`${comment}\nimport { a } from "${address}"; console.log(a); ${jsx}`)), own);
+  assert.deepEqual(await found(title(`${comment} ${jsx} console.log(a);\nimport { a } from "${address}";`)), own);
+});
+
+test("an import from an address is found however it is written, and in data: URLs", async (t) => {
+  const address = "https://host.example/a.js";
+  const code = (text: string) => `data:text/javascript,${encodeURIComponent(text)}`;
+  const inner = code(`import "${address}";`);
+  const deep = code(`import "${inner}";`);
+  const found = async (text: string) => {
+    const root = tempFolder(t);
+    write(root, { "package.json": "{}", "src/index.ts": text });
+    return (await run(root)).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line, one.source?.column]);
+  };
+  const at = (line: number, column: number) => ["error", "BV1004", address, "src/index.ts", line, column];
+  assert.deepEqual(await found('import "https://host.example/\\x61.js";'), [at(1, 8)]);
+  assert.deepEqual(await found(`import "${inner}";`), [at(1, 8)]);
+  assert.deepEqual(await found(`\n/* é */ import "${deep}";`), [at(2, 16)]);
+  assert.deepEqual(await found(`import "${inner}";\nimport "${deep}";`), [at(1, 8), at(2, 8)]);
+  assert.deepEqual(await found(`import "//host.example/a.js";`), [["error", "BV1004", "//host.example/a.js", "src/index.ts", 1, 8]]);
+  assert.deepEqual(await found(`import "${code("console.log(1);")}";`), []);
 });
 
 test("a remote stylesheet stays in styles.css for the renderer to accept or refuse", async (t) => {
