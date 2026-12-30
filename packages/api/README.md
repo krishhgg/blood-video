@@ -196,6 +196,21 @@ The clean-up function of an effect belongs to this too. If its component is only
 
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
+### Animation utils
+
+`@remotion/animation-utils` is complete: `makeTransform()` with its transform functions, and `interpolateStyles()`. They follow the documentation ([transforms](https://www.remotion.dev/docs/animation-utils/make-transform), [styles](https://www.remotion.dev/docs/animation-utils/interpolate-styles)), and return what version 4.0.552 returned for the recorded calls.
+
+**`interpolateStyles()` needs the same form in both styles**, as in Remotion: the same units, functions and words in the same order. `none` to `scale(2)`, `10px` to `50%`, and texts with a gradient or `calc()` that differ are errors. So is `inset(0% 0%)` to `inset(10% 0%)`, because in a function only the values between commas are read.
+
+We differ on purpose here:
+
+| Input | Remotion | Ours |
+| --- | --- | --- |
+| A number without a unit, or a 0, in one style and a word, a colour or a function in the other, such as `0` to `auto` | Returns `0auto`, or goes to 0 | Error (BV3003) |
+| Arrays, objects and booleans as values | Returns 0 | Error (BV3003) |
+| NaN as the input of `interpolateStyles()` | Writes `NaN` into the style | Error (BV3003) |
+| A text such as `--5px` or `5.5.5px` in a transform function | Passes it on | Throws |
+
 ### Google Fonts
 
 `loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.
