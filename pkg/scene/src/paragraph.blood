@@ -326,7 +326,7 @@ priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, wid
 priv fn is_same_font(a: Look, b: Look) -> bool {
     let s = a.style.text
     let t = b.style.text
-    a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.size == t.size && s.weight == t.weight && s.italic == t.italic && s.kerning == t.kerning && s.language == t.language
+    a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.size == t.size && s.weight == t.weight && s.italic == t.italic && s.kerning == t.kerning && s.tabular_numbers == t.tabular_numbers && s.language == t.language
 }
 
 /// Where a line ends, without the space at its end, and where the next one starts.
@@ -519,7 +519,7 @@ priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) ->
 }
 
 priv fn options_of(k: Look) -> font.ShapeOptions {
-    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
+    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, tabular_numbers: k.style.text.tabular_numbers, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
 }
 
 /// Shapes text of one font, and gives the glyphs to the nodes from `first` on.
