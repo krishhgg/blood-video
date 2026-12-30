@@ -274,8 +274,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     look.descent = m.descent / UNIT
     let height = match s.line_height {
         .Normal => m.normal_height() / UNIT,
-        // The browser counts in 32 bits, so a product just below a whole unit reaches it.
-        .Times(n) => units(n * rounded(s.size) + 0.00001),
+        .Times(n) => times_size(n, s.size),
         .Px(px) => units(rounded(px)),
     }
     let (up, down) = split_height(height, look.ascent, look.descent)
@@ -289,6 +288,14 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
 priv fn split_height(height: i64, ascent: i64, descent: i64) -> (i64, i64) {
     let up = ascent + ((height - ascent - descent) / 2).div_floor(PX) * PX
     (up, height - up)
+}
+
+/// The height of a line whose `line-height` is a number. Chromium gives what these steps in 32 bits give, for each value
+/// in `testdata/line-heights.tsv`. The plain product, in 32 or in 64 bits, does not fit all of them.
+priv fn times_size(n: f64, size: f64) -> i64 {
+    let share = (n * 100.0).to_f32() * rounded(size).to_f32()
+    // Without a size, a number can still be too large for 32 bits.
+    if size == 0.0 { 0 } else { units(share.to_f64() / 100.0) }
 }
 
 /// Units of `font` in one of layout.

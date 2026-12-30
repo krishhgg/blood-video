@@ -86,6 +86,25 @@ priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails {
     (lines.len() / 3, refused, inexact)
 }
 
+/// The plain product cut to 1/64 px would be wrong for some, in 32 and in 64 bits. So the file tells the rules apart.
+test "a line-height without a unit is as in Chromium" {
+    provide { std.sys.Host } {
+        let (count, plain, long) = (0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/line-heights.tsv")?.lines() {
+            let part = line.split("\t")
+            let (n, size, height) = (std.num.parse_f64(part[0])?, std.num.parse_f64(part[1])?, std.num.parse_f64(part[2])?.to_i64())
+            assert times_size(n, size) == height
+            count += 1
+            if units((n.to_f32() * rounded(size).to_f32()).to_f64()) != height { plain += 1 }
+            if units(n * rounded(size)) != height { long += 1 }
+        }
+        assert (count, plain, long) == (1954, 103, 259)
+        assert times_size(1e300, 0.0) == 0 && times_size(1e300, 20.0) == times_size(1e200, 1000.0)
+        let (_, laid) = lay_out_page(faces()?, "<div style=\"font-family: 'PT Serif'; font-size: 20px; line-height: 0.9999998\">x</div>", 640, 360)?
+        assert laid.placed[1].height == 1279
+    }
+}
+
 test "random texts are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("text.txt")? == (400, 0, 0) }
 }
