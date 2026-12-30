@@ -423,6 +423,18 @@ test "a bad list of fonts is refused before the renderer sees the question" {
     }
 }
 
+test "a script that may only ask what is the same in every frame has no question about an element or another computer" {
+    provide { Engine } {
+        for (asks_only_fixed, names) in [(false, "body,computed,fetch,rule,sizes,soundLength,soundRange,soundSamples,visiblePart"), (true, "soundLength,soundRange,soundSamples")] {
+            let desk = Desk.open()?
+            defer Desk.close(move desk)
+            let rt = Runtime.open_at(Config { asks_only_fixed }, desk.key())?
+            defer Runtime.close(move rt)
+            rt.load_source("test.js", "const names = ['body', 'computed', 'fetch', 'rule', 'sizes', 'soundLength', 'soundRange', 'soundSamples', 'visiblePart'].filter((name) => name in bloodVideo).join(); if (names !== '$names') throw new Error(names);")?
+        }
+    }
+}
+
 test "nobody waits for a runtime that does not come" {
     provide { Engine } {
         let desk = Desk.open()?

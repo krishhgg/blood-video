@@ -26,7 +26,7 @@ const USED_RANDOM: u64 = 1
 const USED_DATE: u64 = 2
 const LEFT_TIMERS: u64 = 4
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RawConfig {
     max_stack_bytes: u64
     memory_limit_bytes: u64
@@ -36,6 +36,7 @@ pub struct RawConfig {
     wait_limit_ms: f64
     run_limit_ms: f64
     time: u64
+    only_fixed: u64
 }
 
 /// Memory held by one runtime. `heap_allocated_bytes` includes allocator rounding. So it can be over `Config.memory_limit_bytes`,

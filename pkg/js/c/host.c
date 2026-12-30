@@ -95,6 +95,7 @@ typedef struct Host {
     bool compiled; /* so the parser has used memory */
     bool failed; /* a turn failed, so the project's state is unknown */
     uint64_t time; /* BVJS_TIME_* */
+    bool only_fixed;
     bool uses_time;
     BvDesk *desk; /* NULL if sizes are not answered */
     bool load_began; /* so it is too late for bvjs_set_input_props and bvjs_set_metadata */
@@ -751,6 +752,11 @@ static const char *const ASK_NAMES[] = {
     [BVJS_ABOUT_RULE] = "rule",
 };
 
+/* The questions whose answer depends on no frame, no element and no other computer. A new question is not one of them until it is put here. */
+static const bool IS_FIXED[sizeof ASK_NAMES / sizeof *ASK_NAMES] = {
+    [BVJS_ABOUT_SOUND_LENGTH] = true, [BVJS_ABOUT_SOUND_RANGE] = true, [BVJS_ABOUT_SOUND_SAMPLES] = true,
+};
+
 /* A text of a question, which JS_FreeCString must free, or NULL with an exception. */
 static const char *text_of(JSContext *ctx, JSValueConst value, const char *name, const char *what, const uint8_t **text, size_t *len) {
     if (!JS_IsString(value)) {
@@ -1010,6 +1016,9 @@ static int install_globals(Host *h) {
     }
     if (h->desk) {
         for (int about = 0; about < (int)(sizeof ASK_NAMES / sizeof *ASK_NAMES); about++) {
+            if (h->only_fixed && !IS_FIXED[about]) {
+                continue;
+            }
             const char *name = ASK_NAMES[about];
             failed |= set_property(ctx, api, name, JS_NewCFunctionMagic(ctx, js_ask, name, 4, JS_CFUNC_generic_magic, about)) < 0;
         }
@@ -1374,6 +1383,7 @@ static uint64_t open_host(const BvjsConfig *config, uint64_t desk) {
     h->run_limit_ms = config->run_limit_ms;
     h->epoch_ms = config->epoch_ms;
     h->time = config->time;
+    h->only_fixed = config->only_fixed != 0;
     if (desk != 0) {
         h->desk = bv_desk_use(desk);
         if (!h->desk) {

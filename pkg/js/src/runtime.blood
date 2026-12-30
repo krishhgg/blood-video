@@ -35,6 +35,9 @@ pub struct Config {
     pub run_limit_ms: f64 = 60000.0
     /// What the writing API does when the project asks for the time or a random number.
     pub time: Time = .Stops
+    /// Only matters with a [[Desk]]: the script can only ask what has the same answer in every frame, so about sound files, but nothing
+    /// about elements. Then the frames can come in any order.
+    pub asks_only_fixed: bool = false
 }
 
 /// Only the writing API reads this. The host's own clocks and timers do not change.
@@ -136,6 +139,7 @@ priv fn checked(config: Config) -> RawConfig needs { Engine } fails { Error } {
             .Asks => TIME_ASKS,
             .FollowsVideo => TIME_FOLLOWS_VIDEO,
         },
+        only_fixed: if config.asks_only_fixed { 1 } else { 0 },
     }
     match Engine.config_problem(raw) {
         BAD_EPOCH => fail Error.BadInput { reason: "epoch_ms must be within 8e12 of 0" },

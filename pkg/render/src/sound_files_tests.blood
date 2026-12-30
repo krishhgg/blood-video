@@ -34,7 +34,7 @@ priv fn some_sounds() -> Vec<(str, Vec<u8>)> needs { std.sys.Fs } fails { std.sy
 }
 
 /// What `said` gives in each frame, as in [[told]]. The first `gone` files are deleted after the project was opened.
-priv fn heard(before: str, said: str, workers: u64, gone: u64 = 0) -> str needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+priv fn heard(before: str, said: str, workers: u64, gone: u64 = 0, video: Option<Composition> = .None) -> str needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
     let dir = std.test.TempDir.new()?
     defer dir.close_quiet()
     let bundle = dir.join("bundle")?
@@ -44,7 +44,7 @@ priv fn heard(before: str, said: str, workers: u64, gone: u64 = 0) -> str needs 
     defer Project.close(move p)
     for i in 0..gone { std.sys.Fs.remove("$bundle/assets/$i")? }
     let out = ""
-    for f in looked(p, moving_film(8)?, 0, 7, workers)? { out = "$out${f.diagnostic.message}\n" }
+    for f in looked(p, video ?? moving_film(8)?, 0, 7, workers)? { out = "$out${f.diagnostic.message}\n" }
     out
 }
 
@@ -74,6 +74,22 @@ test "every worker gets the same numbers for an MP3 file, also while the project
         for v in samples { sum = (sum * 31 + v.to_bits().to_u64()) % 4294967296 }
         for workers in [1u64, 4, 8] {
             assert heard(early, "JSON.stringify([bloodVideo.soundLength('song.mp3'), first, sum(1), sum(0) !== first])", workers)? == "[[${length.samples},44100,2],$sum,$sum,true]\n"
+        }
+    }
+}
+
+test "a script in a film without the clock gets the same answers about sound files, but can ask nothing else" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let early = "const first = JSON.stringify(bloodVideo.soundLength('a.wav')), others = ['sizes', 'visiblePart', 'computed', 'fetch', 'body', 'rule'].filter((name) => name in bloodVideo);\n"
+        let asked = "JSON.stringify([first, bloodVideo.soundLength('slow.wav'), bloodVideo.soundRange('a.wav', 1), Array.from(new Float32Array(bloodVideo.soundSamples('a.wav', 1, 1, 2)))])"
+        let with_clock = heard(early, asked, 1)?
+        assert with_clock.contains("[3,48000,2]") && with_clock.contains("[6000,24000,1]")
+        for time in [bvideo.js.Time.Stops, .Asks] {
+            for workers in [1u64, 4, 8] {
+                let video = Composition { time, ..moving_film(8)? }
+                assert heard(early, asked, workers, 0, .Some(video.clone()))? == with_clock
+                assert heard(early, "'none: ' + others", workers, 0, .Some(video))? == "none: \n"
+            }
         }
     }
 }
