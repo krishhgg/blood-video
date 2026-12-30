@@ -4,7 +4,7 @@
 
 `read(css)` gives:
 
-- **Rules:** style rules, also inside each other, `@media`, `@supports`, `@layer`, `@font-face`, `@property`, `@import`, and the name of every `@keyframes`. Escapes in names are replaced.
+- **Rules:** style rules, also inside each other, `@media`, `@supports`, `@layer`, `@font-face`, `@property`, `@import`, and `@keyframes`. Escapes in names are replaced.
 - **Declarations:** name, value and `!important`. The value stays as written.
 - **Rules it does not read:** `Unread` is a rule that Chromium knows, such as `@page` or `@container`. `Unknown` is one whose name we never asked Chromium about. Both keep their text, so that the next step can report them.
 - **Dropped names:** properties and at-rules that Chromium does not know, with their lines. At most the first 100.
@@ -18,7 +18,6 @@ These need the meaning of the text, so later steps have to decide them:
 - Whether a condition or a value is valid. This includes a wrong `var()` in a custom property, which Chromium drops. [Selectors](#selectors) have their own functions.
 - An `@import` after other rules, which Chromium drops.
 - The descriptors of `@font-face` and `@property`, and whether an `@property` is complete.
-- The contents of `@keyframes`.
 
 A byte order mark at the start of a file belongs to the decoding of the file. `read` takes it for a part of the text, as Chromium does in a `<style>` element.
 

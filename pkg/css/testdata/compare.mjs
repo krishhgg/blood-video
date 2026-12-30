@@ -66,14 +66,14 @@ function compare(pairs) {
     if (name === "Import") return `@import ${prelude};\n`;
     if (name === "Layer") return `@layer ${layer(data.name)}${block}`;
     if (name === "LayerOrder") return `@layer ${data.names.map(layer).join(",")};\n`;
-    if (name === "Keyframes") return `@keyframes ${string(data.name)}{}\n`;
+    if (name === "Keyframes") return `@${data.is_prefixed ? "-webkit-" : ""}keyframes ${string(data.name)}${block}`;
     return `${data.text}\n`;
   };
   const TYPES = { CSSStyleRule: "Style", CSSMediaRule: "Media", CSSSupportsRule: "Supports", CSSFontFaceRule: "FontFace", CSSPropertyRule: "Property", CSSImportRule: "Import", CSSLayerBlockRule: "Layer", CSSLayerStatementRule: "LayerOrder", CSSKeyframesRule: "Keyframes" };
   const typeOf = (rule) => TYPES[rule.constructor.name];
   const show = (rule) => {
     const type = typeOf(rule);
-    if (type === "Keyframes") return ["Keyframes", rule.name];
+    if (type === "Keyframes") return ["Keyframes", rule.name, [...rule.cssRules].map((one) => [one.keyText, one.style.cssText])];
     if (type === "Style") return ["Style", rule.selectorText, rule.style.cssText, [...rule.cssRules].map(show)];
     if (type === "Media" || type === "Supports" || type === "Layer") return [type, rule.conditionText ?? rule.name, [...rule.cssRules].map(show)];
     return rule.cssText;
@@ -112,7 +112,8 @@ function compare(pairs) {
       }
       if (name === "Style" && !works(parent, `${prelude}{}`)) continue;
       if (theirs[at] && typeOf(theirs[at]) === name) {
-        if (body.length > 0 && name !== "FontFace" && name !== "Property") wrong.push(...extra(body, theirs[at], isNested || name === "Style"));
+        // The places of keyframes are read later, see keyframes.tsv.
+        if (body.length > 0 && name !== "Keyframes" && name !== "FontFace" && name !== "Property") wrong.push(...extra(body, theirs[at], isNested || name === "Style"));
         at++;
       } else if (name === "Supports" || name === "Property" || name === "Import") unchecked[name] = (unchecked[name] ?? 0) + 1;
       else wrong.push(`${name} ${prelude}`);

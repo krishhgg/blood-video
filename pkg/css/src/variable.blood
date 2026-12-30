@@ -306,7 +306,7 @@ fn Cascader.value_of(mut c: Cascader, s: Styles, at: u64, one: Candidate) -> (Va
 }
 
 /// Puts the values into a template. One that is invalid does not end it, because those after it can be in a circle.
-priv fn Cascader.filled(mut c: Cascader, s: Styles, at: u64, template: u64, inside: u64) -> (Value, u64) fails { TooMuchWork } {
+fn Cascader.filled(mut c: Cascader, s: Styles, at: u64, template: u64, inside: u64) -> (Value, u64) fails { TooMuchWork } {
     if inside == MAX_CHAIN { return (.Unsupported, NOWHERE) }
     let own = s.templates.list.len()
     let n = if template < own { s.templates.list[template].len() } else { c.variables.templates.list[template - own].len() }
