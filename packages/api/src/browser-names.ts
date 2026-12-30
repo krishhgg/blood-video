@@ -45,6 +45,9 @@ SVGPolylineElement SVGRadialGradientElement SVGRectElement SVGSVGElement SVGStop
 SVGTextPathElement SVGTextPositioningElement SVGUseElement SVGViewElement`;
 
 export const BROWSER_NAMES: readonly string[] = NAMES.trim().split(/\s+/);
-/** We set `document` and `MutationObserver`, and the engine of pkg/js brings the others. A test there fails if that changes. */
-const HERE = ["document", "MutationObserver", "atob", "btoa", "DOMException"];
+/**
+ * We set the first ones, those for fetch() only with a host that loads files. The engine of pkg/js brings the others. A test there fails if
+ * that changes.
+ */
+const HERE = ["document", "MutationObserver", "fetch", "Headers", "Response", "atob", "btoa", "DOMException"];
 export const MISSING_NAMES: readonly string[] = BROWSER_NAMES.filter((name) => !HERE.includes(name));

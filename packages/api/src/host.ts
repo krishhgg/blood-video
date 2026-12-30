@@ -20,7 +20,18 @@ interface Offered {
   usesTime?: () => void;
   /** What calculateMetadata() gave for this render: the `metadata` of a composition in the list. */
   metadata?: string;
+  /**
+   * Loads files. Takes the JSON text of a list of { url, headers } and returns that of a list of Answer in the same order. An address that
+   * begins with "/public/" is a file of the project, and every other one is on the web.
+   */
+  fetch?: (requests: string) => string;
+  /** The body with this number, as a text by the rules of browsers or as bytes. */
+  body?: (body: number, asText: boolean) => string | ArrayBuffer;
 }
+export type Answer =
+  | { status: number; statusText?: string; url: string; redirected?: boolean; headers: [name: string, value: string][]; body: number }
+  /** There is no answer. The text is for people. */
+  | { failed: string };
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
 /** Null for a host that uses the global that index.ts sets. */
@@ -52,4 +63,6 @@ const offeredMetadata: unknown = offered?.metadata;
 if (offeredMetadata !== undefined && typeof offeredMetadata !== "string") throw new TypeError("bloodVideo.metadata must be a text from the list of compositions");
 /** Null if the host has none, because the composition has no calculateMetadata(). */
 export const metadataText = offeredMetadata ?? null;
+/** Null for a host that cannot load anything. */
+export const fetching = typeof offered?.fetch === "function" && typeof offered.body === "function" ? { ask: offered.fetch.bind(offered), body: offered.body.bind(offered) } : null;
 delete globals.bloodVideo;

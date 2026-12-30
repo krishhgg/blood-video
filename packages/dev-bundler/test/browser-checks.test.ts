@@ -47,7 +47,7 @@ test("every way to write the check is found, at the place of typeof", async () =
   assert.deepEqual(await places('a; typeof globalThis["window"];'), ["1:4"]);
   assert.deepEqual(await places('if ((typeof window).startsWith("o")) draw();'), ["1:6"]);
   assert.deepEqual(await places("(typeof globalThis.window)[0]; f(0, typeof navigator).then();"), ["1:2", "1:37"]);
-  assert.deepEqual(await places("(typeof (0, globalThis.window)).length; typeof (0, globalThis.fetch).name;"), ["1:2", "1:41"]);
+  assert.deepEqual(await places("(typeof (0, globalThis.window)).length; typeof (0, globalThis.caches).name;"), ["1:2", "1:41"]);
   assert.deepEqual(await places("const has = typeof window! as string;"), ["1:13"]);
   assert.deepEqual(await places("const a = <p title={typeof window}>typeof window</p>;"), ["1:21"]);
   assert.deepEqual(await places("a = typeof window ? 1 : 2;"), ["1:5"]);
@@ -72,14 +72,14 @@ test("what only looks like the check is left alone", async () => {
     "typeof window.innerWidth; typeof window(); typeof window[0]; typeof window`x`;",
     "typeof windows; typeof a.window; const b = { window: typeof document };",
     // Known gaps: the name is not written as one, or it is not one of a browser.
-    'const key = "fetch"; key in globalThis; "performance" in globalThis; "fetch" in globalThis.navigators;',
+    'const key = "caches"; key in globalThis; "performance" in globalThis; "caches" in globalThis.navigators;',
     // Not declared here, but no question either: it stops with an error that names it.
-    "navigator.userAgent; fetch('a'); localStorage; <Image />;",
+    "navigator.userAgent; caches.open('a'); localStorage; <Image />;",
     // Our engine has these.
     "typeof document; typeof atob; 'btoa' in globalThis; globalThis.DOMException;",
     // A change is no question.
-    "globalThis.fetch = f; globalThis.caches ??= f; globalThis.innerHeight ||= 1; delete globalThis.alert; globalThis.scrollX += 1; ++globalThis.scrollY;",
-    "import { Image } from './image'; typeof Image; 'Image' in all; const { fetch } = tools; typeof fetch;",
+    "globalThis.navigator = f; globalThis.caches ??= f; globalThis.innerHeight ||= 1; delete globalThis.alert; globalThis.scrollX += 1; ++globalThis.scrollY;",
+    "import { Image } from './image'; typeof Image; 'Image' in all; const { caches } = tools; typeof caches;",
   ]) {
     assert.deepEqual(await places(code), [], code);
   }
@@ -115,8 +115,8 @@ test("a project that brings the part itself is not told", async (t) => {
 });
 
 test("an assignment that a missing name never gets is a question", async () => {
-  const { asks, sets } = await browserChecks("a.js", "typeof navigator; globalThis.navigator &&= f; globalThis.fetch &&= f;");
-  assert.deepEqual([asks.map(({ name, form }) => [name, form]), sets], [[["navigator", "typeof"], ["fetch", "read"]], []]);
+  const { asks, sets } = await browserChecks("a.js", "typeof navigator; globalThis.navigator &&= f; globalThis.caches &&= f;");
+  assert.deepEqual([asks.map(({ name, form }) => [name, form]), sets], [[["navigator", "typeof"], ["caches", "read"]], []]);
 });
 
 test("a source map inside the file does not change the place", async () => {

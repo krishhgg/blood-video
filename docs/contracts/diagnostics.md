@@ -80,7 +80,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1018 | Wrong bundler option |
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root and the folders of `--also-read` |
-| BV1021 | The project's own code asks for something that only a browser has, such as `typeof window`, `"fetch" in globalThis` or `globalThis.matchMedia`. It is not here, so the code for a browser does not run. A warning, but the picture may differ. |
+| BV1021 | The project's own code asks for something that only a browser has, such as `typeof window`, `"caches" in globalThis` or `globalThis.matchMedia`. It is not here, so the code for a browser does not run. A warning, but the picture may differ. |
 | BV1022 | A `react-is` older than 19 in the bundle. It takes no element of React 19 for an element. A warning, but the picture may differ. It names the packages whose files in the bundle import it. The code that needs it may have been dropped. Not reported if only `hoist-non-react-statics` 3.3.2 imports it, in one of the 24 releases from 16.7.0 to 18.3.1: on React 19.3.1 it copied the same statics as with `react-is` 19.3.1 between all pairs of a class, a function, `memo`, `forwardRef` and `memo(forwardRef())`. |
 | BV1023 | Source text left out of the bundle's source map, because the source maps that the file carries in itself cannot be cut out. A warning, once for each file |
 | BV1030 | File of the bundle missing or changed, or a bundle from another version |
@@ -113,6 +113,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3033 | The project uses the time, and it follows the video. A warning that names the first call, and also the first that asks for a date: a video starts at 1 January 2026, 00:00 UTC. Only if the host lets the time follow the video |
 | BV3034 | The project uses random numbers, and they are the same in every render. A warning that names the first call. Only if the host lets the time follow the video |
 | BV3035 | Frame that comes too late for time that follows the video. It would need all frames before it |
+| BV3040 | `fetch()` that got no answer, or an address that is neither a file in `public/` nor on the web. Also if the project catches the error |
+| BV3041 | `fetch()` whose answer may differ from Remotion: nothing holds the frame while it loads, the server does not allow other pages, or its status is 400 or higher. A warning |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
