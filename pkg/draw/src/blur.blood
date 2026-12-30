@@ -52,6 +52,12 @@ priv fn boxes_of(deviation: f64) -> Option<Boxes> {
     .Some(if d % 2 == 1 { Boxes { sizes: [d, d, d], reach: 3 * (d - 1) / 2 } } else { Boxes { sizes: [d, d, d + 1], reach: 3 * d / 2 - 1 } })
 }
 
+/// The same for a blur that may mirror. Under a scale it does that in another place, also if it is too small to blur anything.
+priv fn boxes_behind(deviation: f64, scale: f64, mirrors: bool) -> Option<Boxes> {
+    let found = boxes_of(deviation * scale)
+    if found.is_none() && mirrors && deviation > 0.0 && scale != 1.0 { .Some(Boxes { sizes: [1, 1, 1], reach: 0 }) } else { found }
+}
+
 priv fn reach_of_blur(deviation: f64) -> i64 { if boxes_of(deviation) is .Some(b) { b.reach.to_i64() } else { 0 } }
 
 /// How far a shadow moves in one direction: whole pixels, and a part of one more.
@@ -170,7 +176,7 @@ priv fn change(mut pixels: Vec<u8>, width: u64, functions: Vec<bvideo.contract.F
         change_rows(mut pixels, width, colors)
         colors.clear()
         match f {
-            .Blur { deviation } => blur_pixels(mut pixels, width, 4, boxes_of(deviation.to_f64() * scale.x), boxes_of(deviation.to_f64() * scale.y), mirror),
+            .Blur { deviation } => blur_pixels(mut pixels, width, 4, boxes_behind(deviation.to_f64(), scale.x, mirror.is_some()), boxes_behind(deviation.to_f64(), scale.y, mirror.is_some()), mirror),
             .DropShadow { offset, deviation, color } => {
                 let alpha = Vec.filled<u8>(pixels.len() / 4, 0)
                 for i in 0..alpha.len() { alpha[i] = pixels[i * 4 + 3] }
