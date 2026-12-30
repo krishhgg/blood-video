@@ -16,6 +16,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/motion/` | Four boxes from the package `motion` that move by the frame. Composition `MotionBoxes`, 640x360, 30 fps, 60 frames |
 | `fixtures/motion/reference/linux-x64/` | Hashes of frames 0, 1, 30 and 59 on Linux, and the observed values |
 | `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
+| `fixtures/modes/` | Small projects that show in which mode, strict or loose, a bundler runs each file. See its [README](../fixtures/modes/README.md) |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
 
@@ -168,7 +169,7 @@ The SSIM values agree with scikit-image (`gaussian_weights=True, sigma=1.5, use_
 
 ## Judging whole projects
 
-`judge.mjs` compares our renders of whole projects with Remotion's frames and gives every project one verdict.
+`judge.mjs` compares our renders of whole projects with Remotion's frames and gives every project one verdict. **For now this is a tool for our own projects in `fixtures/`.** Projects in other places are not supported.
 
 ```sh
 node tools/reference/judge.mjs LIST.json [--jobs N] [--json FILE] [--diff DIR]
@@ -180,7 +181,9 @@ The head of the file shows what `LIST.json` holds: both browser versions, and fo
 node tools/reference/capture-project.mjs --project harbour-notes --composition Small --out out/small
 ```
 
-It renders the composition twice with the pinned Remotion: once as it is, and once with a reporter that logs the browser's rectangle of every character. It writes the frames of the second render, and `text.json` with the hash of each frame in both renders and its lines of text. The project needs a `Root` in `src/Root` that returns its compositions directly.
+It renders the composition twice with the pinned Remotion: once as it is, and once with a reporter that logs the browser's rectangle of every character. It writes the frames of the second render, and `text.json` with the hash of each frame in both renders and its lines of text. The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
+
+**References for a verdict come from Linux x64 only**, because browsers draw text differently on other systems. The judge reads the system from the `environment.json` of the reference. For another one, or without that file, the project is "not compared".
 
 | Verdict | Meaning |
 | --- | --- |
@@ -191,12 +194,12 @@ It renders the composition twice with the pinned Remotion: once as it is, and on
 
 - The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it in the reference. What ours looks like there does not matter for that.
 - The places of the text are only read from the folder of the reference. In every frame the boxes must hold all visible characters, no box may be empty or much larger than its characters, and the hashes must be those of the frames. Otherwise the project is "not compared". The same goes if the two renders of the reference differ in a frame.
-- Text turned so far that its box is much higher than a line, `::before` and `::after` with text, numbered lists, form fields and frames make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
+- Text turned so far that its box is much higher than a line, `::before` and `::after` with text, numbered lists, form fields and embedded pages (`<iframe>`) make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
 - The three renders need folders and reports of their own, outside of the reference, also after links are followed. **A copy of the reference in place of our frames, or a forged `text.json`, cannot be noticed.** The judge finds mistakes, not forgery. So whoever starts it must make all of these folders new, and never take one from outside.
 - The last line counts all four verdicts, over all projects in the list. Warnings of a project are printed beside it, also if it passed.
 - What our drawing cannot match yet is under [known differences](drawing.md#known-differences). The judge makes no exception for it, so a project that uses it can fail.
 - It does not check the video file or the sound, and says so in every result.
-- Exit codes: 0 all passed, 1 one failed, 2 one was not compared or the call was wrong, 4 nothing worse than a stop.
+- Exit codes, the first that holds: 1 if a project failed, 2 if one was not compared or the call was wrong, 4 if one stopped, 0 if all passed. So a failed project always gives 1.
 
 ## Remotion references
 
@@ -211,11 +214,7 @@ node tools/reference/verify-remotion.mjs --out out/remotion --against fixtures/t
 
 This captures everything twice, fails unless both runs have the same bytes, and compares the hashes with the committed list. Use `--part frames`, `--part video` or `--part values` for one part. The frames are then in `out/remotion/run-1/frames/`. Git holds only the hashes and the values, because the frames are large. The Remotion reference workflow uploads the output as artifacts when a check fails, or when you start it by hand.
 
-Judge a render of ours with the crops, so that missing text cannot hide in the whole-frame score:
-
-```sh
-node tools/reference/compare.mjs out/remotion/run-1/frames OUR_FRAMES --boxes fixtures/title-card/crops.json --min-ssim N
-```
+To judge a render of ours, use [the judge](#judging-whole-projects). `compare.mjs` pairs frames by the names of their files, and ours have other names (`000000.png`) than these (`frame-000.png`).
 
 **This is not quite a default Remotion render.** We start its browser with `--disable-lcd-text`, through the documented `chromiumOptions.flags`. By default, Remotion on Linux draws some text with LCD edges: red, green and blue cover different shares of an edge pixel, so the edge is coloured. That suits one kind of screen and not a video, and it depends on the layer, so the headline was grey while the summary was not. Our renderer draws grey edges, and could never match coloured ones. We compared all 150 frames with and without the flag on Linux x64. The coloured edges are gone. Rounding also moved, by 1 step of 255 in the opening title and by at most 2 in the picture while it fades in. Nothing else outside the text changed. `environment.json` lists it under `changedFromRemotionDefaults`, and the capture fails if text in the frames has coloured edges.
 

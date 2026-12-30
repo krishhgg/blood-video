@@ -5,11 +5,11 @@
 // LIST.json has the browsers and every project that was tried. Paths start at its own folder:
 //   { "browsers": { "these projects": "Chromium 158.0.8127.2", "fixtures/layout": "Chrome Headless Shell 161.0.8219.4" },
 //     "projects": [{ "name": "title-card", "width": 1920, "height": 1080, "frames": 150,
-//       "reference": "remotion",           the folder that capture-project.mjs wrote, with frames/ and text.json
+//       "reference": "remotion",           the folder that capture-project.mjs wrote, with frames/, text.json and environment.json
 //       "runs": [{ "workers": 1, "frames": "ours/1", "exitCode": 0, "report": "ours/1.json" }, … 4 and 8 workers] }] }
 //
-// Exit code: 0 every project passed, 1 one failed, 2 one could not be compared, 4 none of these, but one
-// render stopped with a named error.
+// Exit code, the first that holds: 1 a project failed, 2 one could not be compared or the call was wrong,
+// 4 one stopped with a named error, 0 every project passed.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -71,8 +71,8 @@ async function main() {
   if (args.json) save(args.json, { browsers, lines: LINES, notChecked: NOT_CHECKED, results });
   console.log(NOT_CHECKED);
   console.log(`${count("passed")} of ${results.length} passed, ${count("stopped")} stopped, ${count("failed")} failed, ${count("not compared")} not compared`);
-  if (count("not compared") > 0) return 2;
   if (count("failed") > 0) return 1;
+  if (count("not compared") > 0) return 2;
   return count("passed") === results.length ? 0 : 4;
 }
 

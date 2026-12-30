@@ -8,19 +8,22 @@
 //   text.json                for each frame the hash of its PNG in both renders, and its lines of text
 //   environment.json         versions, browser flags and command
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { save, sha256 } from "./lib/files.mjs";
-import * as lab from "./lib/remotion.mjs";
+import { REPO, save, sha256 } from "./lib/files.mjs";
 import { textLines } from "./lib/text-lines.mjs";
 
 const { values: args } = parseArgs({
   options: { project: { type: "string" }, composition: { type: "string" }, out: { type: "string" }, concurrency: { type: "string", default: "2" } },
 });
-if (!/^[\w-]+$/.test(args.project ?? "") || !/^[\w-]+$/.test(args.composition ?? "")) throw new Error("Give --project and --composition");
+if (!args.project || !args.composition) throw new Error("Give --project and --composition");
+if (!/^[\w-]+$/.test(args.project) || !existsSync(join(REPO, "fixtures", args.project, "src/Root.tsx"))) {
+  throw new Error(`--project must be the name of a folder in fixtures/ with a src/Root.tsx, not "${args.project}". Projects in other places are not supported`);
+}
 const concurrency = Number(args.concurrency);
 if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a whole number from 1");
+const lab = await import("./lib/remotion.mjs"); // Only now: it needs the installed packages.
 const out = resolve(args.out ?? join("out/projects", `${args.project}-${args.composition}`));
 rmSync(out, { recursive: true, force: true });
 process.chdir(lab.FIXTURES); // Remotion keeps its browser in the node_modules of the current folder.

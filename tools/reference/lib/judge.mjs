@@ -171,6 +171,12 @@ function checkFiles(files) {
   }
 }
 
+/** Browsers draw text differently on other systems, so a right render could fail there. */
+function checkSystem(reference) {
+  const { platform, arch } = JSON.parse(readFileSync(join(reference, "environment.json"), "utf8"));
+  if (platform !== "linux" || arch !== "x64") throw new Error(`the reference was made on ${platform} ${arch}, and only linux x64 counts`);
+}
+
 /**
  * Reads what capture-project.mjs wrote about the text of its frames. Each frame has the hash of its picture,
  * the number of its visible characters, and its lines. The boxes must hold all characters, and none may be
@@ -213,6 +219,7 @@ export async function judgeProject(project, { jobs = availableParallelism(), dif
   const end = (verdict, failures, more = {}) => ({ name: project.name, verdict, failures, ...more });
   try {
     checkProject(project);
+    checkSystem(project.reference);
     const pictures = join(project.reference, "frames");
     const reference = frameFiles(pictures, REFERENCE_NAME);
     const all = [...Array(project.frames).keys()];

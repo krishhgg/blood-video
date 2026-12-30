@@ -109,6 +109,7 @@ function project(dir, name, change = () => {}) {
   files.each = (action) => [1, 4, 8].forEach((workers) => action(`ours/${workers}`));
   // What the reference says about its text. The hashes are those of the pictures after `change`.
   files.text = { version: 0, source: "made by the test", width: W, height: H, frames: [0, 1, 2].map(() => ({ characters: 4, lines: [{ ...line, box: { ...box } }] })) };
+  files.put("reference/environment.json", { platform: "linux", arch: "x64" });
   for (let n = 0; n < 3; n++) files.put(`reference/frames/frame-${n}.png`, reference);
   files.each((run) => {
     files.put(`${run}.json`, report());
@@ -170,6 +171,9 @@ const cases = [
 
   // Nothing that could be judged.
   ["wrong-call", ends(2), "not compared", [/wrong arguments/]],
+  ["reference-from-a-mac", ({ put }) => put("reference/environment.json", { platform: "darwin", arch: "x64" }), "not compared", ["the reference was made on darwin x64, and only linux x64 counts"]],
+  ["reference-from-arm", ({ put }) => put("reference/environment.json", { platform: "linux", arch: "arm64" }), "not compared", ["the reference was made on linux arm64, and only linux x64 counts"]],
+  ["reference-from-nowhere", ({ remove }) => remove("reference/environment.json"), "not compared", [/no such file.*environment\.json/]],
   ["reference-short", ({ remove }) => remove("reference/frames/frame-2.png"), "not compared", ["the reference has no frame 2"]],
   ["both-short", ({ remove, each }) => { remove("reference/frames/frame-2.png"); each((run) => remove(`${run}/000002.png`)); }, "not compared", ["the reference has no frame 2"]],
   ["reference-long", ({ put }) => put("reference/frames/frame-3.png", reference), "not compared", ["the reference has 4 frames, not 3"]],
@@ -271,10 +275,22 @@ Not checked: the video file and its sound. Only the drawn frames were compared.
   assert.deepEqual(saved.results.map((r) => r.verdict), ["passed", "stopped", "failed"]);
   assert.deepEqual(saved.browsers, browsers);
   assert.deepEqual([0, 1, 2].map((n) => existsSync(join(dir, `diff/flat-off-by-3/${n}.png`))), [false, true, false]);
-  assert.equal(run({ browsers, projects: [made["flat-off-by-3"], made["reference-short"]] })[0], 2);
+  // A failed project wins over all others, and one that was not compared over one that stopped.
+  assert.equal(run({ browsers, projects: [made["reference-short"], made.stopped, made["flat-off-by-3"], made.warning] })[0], 1);
+  assert.equal(run({ browsers, projects: [made.stopped, made["reference-short"], made.warning] })[0], 2);
 
   const one = [made.warning];
   for (const list of [{ browsers, projects: [] }, { projects: one }, { browsers: { "these projects": "158" }, projects: one }, { browsers, projects: [{ ...made.warning, name: ".." }] }, { browsers, projects: [...one, ...one] }]) assert.equal(run(list)[0], 2);
   assert.equal(run({ browsers, projects: one }, "--jobs", "0")[0], 2);
   assert.equal(run({ browsers, projects: one }, "--min-ssim", "0.5")[0], 2);
+});
+
+test("only projects in fixtures/ can be captured, and the error says so", () => {
+  const capture = (...args) => spawnSync(process.execPath, [join(import.meta.dirname, "../capture-project.mjs"), ...args], { encoding: "utf8" });
+  for (const project of ["../my-film", "/tmp/my-film", "no-such-project", "fonts"]) {
+    const { status, stderr } = capture("--project", project, "--composition", "A");
+    assert.equal(status, 1);
+    assert.ok(stderr.includes(`must be the name of a folder in fixtures/ with a src/Root.tsx, not "${project}"`), stderr);
+  }
+  assert.match(capture("--project", "harbour-notes").stderr, /Give --project and --composition/);
 });
