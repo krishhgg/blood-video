@@ -32,6 +32,11 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
         }
         return i == 6
     }
+    if property == "aspect-ratio" {
+        let .Some((w, h)) = got.ratio else { return value == "auto" }
+        let theirs = value.split(" / ")
+        return theirs.len() == 2 && near(w / h, std.num.parse_f64(theirs[0])? / std.num.parse_f64(theirs[1])?)
+    }
     if property == "font-weight" {
         let (own, theirs) = (got.text.weight.to_f64(), std.num.parse_f64(value)?)
         let hundreds: fn(f64) -> (f64, bool) = { x => ((x / 100.0).floor(), x % 100.0 == 0.0) }
@@ -96,7 +101,7 @@ test "animations are where they are in Chromium" {
         if bad.len() > 12 { bad.truncate(12) }
         assert std.text.join(bad, "\n") == ""
         // Transforms that do not fit together, and pictures that turn into others.
-        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1163 right with 11549 values, refused: background-image 4, transform 130"
+        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1191 right with 11745 values, refused: background-image 4, transform 130"
     }
 }
 

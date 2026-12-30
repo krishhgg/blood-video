@@ -43,6 +43,11 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "height" => to.height = mix_size(a.height, b.height, p, true)?,
         "min-width" => to.min_width = mix_size(a.min_width, b.min_width, p, true)?,
         "min-height" => to.min_height = mix_size(a.min_height, b.min_height, p, true)?,
+        "aspect-ratio" => to.ratio = match (a.ratio, b.ratio) {
+            // CSS Box Sizing 4, section 5.1: by the logarithm, so that 1/2 and 2 meet at 1.
+            (.Some((aw, ah)), .Some((bw, bh))) => .Some((aw / ah * std.f64.pow(bw / bh / (aw / ah), p), 1.0)),
+            (x, y) => if p < 0.5 { x } else { y },
+        },
         "max-width" => to.max_width = mix_size(a.max_width, b.max_width, p, true)?,
         "max-height" => to.max_height = mix_size(a.max_height, b.max_height, p, true)?,
         "flex-basis" => to.basis = mix_size(a.basis, b.basis, p, true)?,

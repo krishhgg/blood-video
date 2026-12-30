@@ -8,6 +8,7 @@
 //   node pkg/scene/testdata/record_boxes.mjs places 1 0 > pkg/scene/testdata/places.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs buttons 1 200 > pkg/scene/testdata/buttons.txt
+//   node pkg/scene/testdata/record_boxes.mjs ratios 1 400 > pkg/scene/testdata/ratios.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
@@ -18,6 +19,7 @@
 // "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
 // the size of the frame. The others are in a block.
 // "buttons" is "words" where many elements are a <button>, without the browser's own look of it.
+// "ratios" is "flex" where many elements have an `aspect-ratio`.
 // "images" has only columns with images that follow a height. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
@@ -34,7 +36,8 @@ const inPage = process.argv[2] === "page";
 const withSums = process.argv[2] === "sums";
 const withButtons = process.argv[2] === "buttons";
 const withWords = process.argv[2] === "words" || withSums || withButtons;
-const withFlex = process.argv[2] === "flex" || withWords || inPage;
+const withRatios = process.argv[2] === "ratios";
+const withFlex = process.argv[2] === "flex" || withRatios || withWords || inPage;
 const seed = Number(process.argv[3] ?? 1);
 const count = Number(process.argv[4] ?? 400);
 const deepest = Number(process.argv[5] ?? 2);
@@ -158,6 +161,7 @@ function style(parentIsFlex, isButton = false) {
   }
   add(isAbsolute ? 0.4 : parentIsFlex ? 0.25 : 0.05, "align-self", () => pick(align));
   add(0.1, "text-align", () => pick(["center", "right", "left"]));
+  if (withRatios) add(0.45, "aspect-ratio", () => pick(["1", "1 / 1", "16/9", "2 / 3", "0.4", "3 / 1", "auto"]));
   if (withWords) {
     // Each name once, as in the style object of a React element.
     const last = new Map();

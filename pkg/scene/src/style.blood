@@ -158,6 +158,8 @@ pub struct Style {
     /// `auto` counts as 0.
     pub min_width: Size = .Auto
     pub min_height: Size = .Auto
+    /// `aspect-ratio`: width and height. None for `auto`.
+    pub ratio: Option<(f64, f64)> = .None
     /// `Auto` stands for `none`.
     pub max_width: Size = .Auto
     pub max_height: Size = .Auto

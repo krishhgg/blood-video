@@ -159,9 +159,12 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         known_height = .Some(h)
     } else if space.width is .Some(w) {
         width = w
+    } else if s.width == .Auto && s.ratio.is_some() && known_height is .Some(h) {
+        width = width_by_ratio(boxes, faces, at, h, .Some(space.base), space.base_height, mut l)?
     } else {
-        let wanted = outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? limited(space.base - margin.left - margin.right)
-        width = fit_width(s, wanted, .Some(space.base), frame.across())
+        width = if outer(s.width, .Some(space.base), s.border_box, frame.across()) is .Some(set) { fit_width(s, set, .Some(space.base), frame.across()) } else {
+            fit_free_width(s, limited(space.base - margin.left - margin.right), .Some(space.base), space.base_height, frame.across(), frame.down())
+        }
     }
     let least = std.num.max((least_outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
     let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
@@ -177,6 +180,9 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height.is_share())
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
+    if s.ratio.is_some() && known_height.is_none() && !space.is_natural && !(boxes[at].content is .Image { .. }) {
+        known_height = .Some(set_height_by_ratio(boxes, faces, at, width, space, frame, mut inside, mut l)?)
+    }
     if write {
         l.placed[at].border = border
         l.placed[at].padding = padding
@@ -248,6 +254,8 @@ priv struct Inside {
     /// None if the contents decide it.
     height: Option<i64>
     is_definite: bool
+    /// What percentages in the children refer to, if it is another height.
+    share_base: Option<i64> = .None
     /// Limits for a height that the contents decide.
     least: i64
     most: Option<i64>
@@ -258,13 +266,15 @@ priv struct Inside {
 }
 
 /// The height that percentages in the children refer to.
-priv fn base_height(i: Inside) -> Option<i64> { if i.is_definite { i.height } else { .None } }
+priv fn base_height(i: Inside) -> Option<i64> { if i.share_base.is_some() { i.share_base } else if i.is_definite { i.height } else { .None } }
 
 /// What the contents of a box take up. The margins that could move out are not part of the height.
 priv struct Filled {
     height: i64 = 0
     /// The lines of a flex box next to each other.
     across: i64 = 0
+    /// The height that the items of a flex box ask for, whatever its own is.
+    extent: i64 = 0
     lines: Vec<Line> = []
     top: Strut = Strut {}
     bottom: Strut = Strut {}

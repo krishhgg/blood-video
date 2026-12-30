@@ -69,6 +69,7 @@ const pairs = {
   transform: ["none", "translateX(50px)", "translate(-100%, 20px)", "translateX(calc(-50% - 10px))", "translateY(10%)", "scale(2)", "scale(1, 0.5)", "scaleX(0)", "rotate(90deg)", "rotate(-1turn)", "translate(10px) rotate(30deg)", "translate(-50%, -50%) scale(0.9)", "skewX(20deg)", "matrix(1, 0, 0, 1, 10, 20)"],
   "transform-origin": ["center", "0px 0px", "100% 20px"], "box-shadow": ["none", "0 0 10px #f00", "5px 6px 7px 8px #00f8", "0 0 0 2px #0f0, 1px 1px 3px #000", "0 0 4px currentcolor"], "text-align": ["left", "right"], "flex-direction": ["row", "column"], overflow: ["visible", "hidden"],
   "background-image": ["none", "linear-gradient(#f00, #00f)"],
+  "aspect-ratio": ["auto", "1", "16 / 9", "0.4", "3 / 2"],
   "-webkit-text-fill-color": ["#f00", "#00f8", "currentcolor"], "background-clip": ["border-box", "text"],
   "background-position": ["0% 0%", "10px 20px", "right", "calc(-100% - 30px) 0", "200% -5px"], "background-size": ["auto", "20px", "20px 10%", "auto 10%", "50% auto", "calc(10% + 5px) 0px", "cover"], "background-repeat": ["repeat", "no-repeat"],
 };

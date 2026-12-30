@@ -300,6 +300,7 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
         if x.color != y.color { out.push("$name-color") }
     }
     for (name, x, y) in [("top-left", a.corners.a, b.corners.a), ("top-right", a.corners.b, b.corners.b), ("bottom-right", a.corners.c, b.corners.c), ("bottom-left", a.corners.d, b.corners.d)] { if x != y { out.push("border-$name-radius") } }
+    if a.ratio is .Some((aw, ah)) && b.ratio is .Some((bw, bh)) && (aw, ah) != (bw, bh) { out.push("aspect-ratio") }
     if a.grow != b.grow { out.push("flex-grow") }
     if a.shrink != b.shrink { out.push("flex-shrink") }
     if a.has_row_gap && b.has_row_gap && a.row_gap != b.row_gap { out.push("row-gap") }
