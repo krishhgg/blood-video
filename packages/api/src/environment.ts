@@ -2,6 +2,7 @@
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
+import { checkLanguage, numberRules, numberText } from "./english.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
@@ -406,8 +407,9 @@ const randomSource = {
 const NO_LOCALE = "text for a language is not supported yet, because it differs between computers";
 function refuseLocales(): void {
   const refused: [prototype: object, type: string, names: string[], fix: string][] = [
-    [Number.prototype, "Number", ["toLocaleString"], "Write the number with toFixed(), and add the separators yourself."],
-    [BigInt.prototype, "BigInt", ["toLocaleString"], "Write the number with toString(), and add the separators yourself."],
+    // Engines without languages do not hand the language on to what is in the list.
+    [Array.prototype, "Array", ["toLocaleString"], "Call it for each value, and join the texts."],
+    [Object.getPrototypeOf(Uint8Array.prototype) as object, "TypedArray", ["toLocaleString"], "Call it for each value, and join the texts."],
     [Date.prototype, "Date", ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"], "Build the text from getFullYear(), getMonth() and so on."],
     [String.prototype, "String", ["localeCompare"], "Compare with < and >."],
     [String.prototype, "String", ["toLocaleLowerCase", "toLocaleUpperCase"], "Use toLowerCase() or toUpperCase()."],
@@ -418,6 +420,36 @@ function refuseLocales(): void {
       Object.defineProperty(prototype, name, { value, writable: true, configurable: true });
     }
   }
+  for (const [prototype, feature] of [[Number.prototype, "Number.toLocaleString()"], [BigInt.prototype, "BigInt.toLocaleString()"]] as const) {
+    const { valueOf } = prototype;
+    // A method, so that `new` does not work with it, as in the language.
+    const { toLocaleString } = {
+      toLocaleString(this: unknown, locales?: unknown, options?: unknown): string {
+        const value = Reflect.apply(valueOf, this, []) as number | bigint;
+        checkLanguage(locales, feature, warnLanguage);
+        return numberText(value, numberRules(options, feature));
+      },
+    };
+    Object.defineProperty(prototype, "toLocaleString", { value: toLocaleString, writable: true, configurable: true });
+  }
+}
+function warnLanguage(feature: string): void {
+  warnOnce(feature, (name) => problem("notRepeatable", feature, `${name === null ? "" : `the npm package "${name}" uses it, and `}no language is named. In a browser the text is in the language of the computer, and here it is always in English`, 'Write the language into the call, such as toLocaleString("en-US").', null, "warning"));
+}
+
+// ---- Intl.NumberFormat, with or without `new`. https://tc39.es/ecma402/#numberformat-objects
+const FORMAT = "Intl.NumberFormat()";
+function NumberFormat(locales?: unknown, options?: unknown): object {
+  checkLanguage(locales, FORMAT, warnLanguage);
+  const rules = numberRules(options, FORMAT);
+  return only(FORMAT, { format: (value?: unknown) => numberText(numberFrom(value), rules) }, "only format() is supported here", "Use format(), or build the text yourself.");
+}
+/** https://tc39.es/ecma402/#sec-tointlmathematicalvalue. A text keeps all its digits there, and here it becomes a number first. */
+function numberFrom(value: unknown): number | bigint {
+  const plain = Object(value) === value ? (value as number).valueOf() : value;
+  if (typeof plain === "bigint") return plain;
+  if (typeof plain === "string" && plain.replace(/\D/g, "").length > 15) refuse("browserGlobal", `${FORMAT}.format() of a text`, "a text with more than 15 digits is not supported", "Give it a number or a bigint.");
+  return Number(value);
 }
 
 // ---- Fonts. The engine loads the file and says whether it worked.
@@ -707,7 +739,7 @@ export function installEnvironment(): void {
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
-    Intl: only("Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
+    Intl: only("Intl", { getCanonicalLocales, NumberFormat: only("Intl.NumberFormat", NumberFormat, NO_LOCALE, "Only the constructor is supported.") }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });
   // It has a clock and time zones of its own, and not every engine has it.
