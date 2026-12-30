@@ -224,6 +224,7 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
         .Drawing { .. } => p.drawing(at),
+        .Canvas { .. } => p.canvas(at),
         .Lines => p.text(faces, at),
         _ => {},
     }

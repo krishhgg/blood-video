@@ -194,6 +194,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 | `mark` | black on yellow |
 | `span`, `time`, `data`, `label`, `a` without `href`, `abbr` | nothing |
 | `img`, `br` | see [Layout](#layout) and [Text](#text) |
+| `canvas` | see [Canvas](#canvas) |
 
 - **The project's own styles win,** for example `margin: 0` or `fontWeight: 400`. The `em` of a margin counts from the element's own size, and the `em` of a size from that of its parent.
 - **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
@@ -222,6 +223,18 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 - Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` is one of them, except as a style of the `<svg>` itself.
 - After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
 - A padding, a border, a background, round corners, a shadow or `overflow: visible` on the `<svg>` itself is reported. An element around it can have them.
+
+## Canvas
+
+A `<canvas>` is laid out like an `<img>`. Its natural size are its attributes `width` and `height`, or 300 and 150 without them, as in the [HTML standard](https://html.spec.whatwg.org/multipage/canvas.html#attr-canvas-width). What a project can draw on it is in `packages/api/README.md`: rectangles, whole circles and ellipses, and shapes with four corners, each in one colour.
+
+- **One pixel of the canvas has to be one of the video.** Its box needs the size of the canvas and has to begin at a whole pixel, and transforms may only move it by whole pixels. Everything else is an error as soon as something of the canvas would show (BV5010), because its pixels would have to be scaled.
+- A padding, a border, a background, round corners or a shadow on the `<canvas>` itself is an error too (BV5010). An element around it can have them.
+- All shapes are one group, which goes onto the page once. An `opacity` counts for all of them together. With one below 1, colours can be 1 or 2 of 255 off: Chromium rounds the opacity of a canvas in another way than that of a `<div>`. Recorded on Linux x86-64 with opacities of 0.37, 0.6 and 0.85.
+- **Circles are those of an `<svg>`.** Chromium draws `arc()` on a canvas a little differently at the edge. 288 random circles in a canvas beside the same ones in an `<svg>`, on Linux x86-64: in 33 to 36 of them a pixel at the edge was more than 1 of 255 off, by up to 71. With a radius of up to 3 px it was 4 or 5 of 288, by up to 9. Rectangles had no difference, also between two pixels. As a picture this is far from the limits of this project: the page `canvas-circles` has an SSIM of 0.9998 with Chromium and the same colours in all flat areas, and each kind of circle on it alone has at least 0.999. The page `canvas-rectangles` is the same in every byte.
+- **Ellipses and shapes with four corners are those of an `<svg>` too**, and their edges differ in the same way. 288 random ones of each kind beside those of an `<svg>`, on Linux x86-64: 116 and 124 ellipses had a pixel at the edge that was more than 1 of 255 off, by up to 54, and 27 to 35 shapes with corners, by up to 22. We had expected 1 of 8 ellipses and no shape with corners. A scene like confetti, with 50 small pieces, has an SSIM of at least 0.99999, and is at most 2 of 255 off where it is flat.
+    - The line was written before the first recording: an SSIM of at least 0.985, and at most 3 of 255 off where neither picture has an edge, also for the scenes with corners alone. **By the letter these missed it**, with 5 and 6 on a dark page. That measure looks for edges in shades of grey, and did not see those between two dark blues. All eight pixels lie on a side of a shape, at most 0.33 px from it. So they were judged as edges, after the result, and the shapes are drawn. The measure was not changed.
+- Like an `<img>`, it cannot stand in a line of text here yet. It needs `display: block`, `position: absolute` or a flex box around it.
 
 ## What elements start with
 
