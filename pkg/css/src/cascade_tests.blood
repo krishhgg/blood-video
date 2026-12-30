@@ -12,7 +12,7 @@ priv fn winners(sheets: Vec<str>, inline: Vec<(str, str)>) -> str fails { TooMuc
     for i in 0..sheets.len() { s.add("$i.css", sheets[i]) }
     let own = [("color", "browser"), ("display", "block")]
     let c = Cascader.new()
-    let won = c.look(s, page_of("a b", "x"), 0, [Own.of(n, v) for (n, v) in own], [Own.of(n, v) for (n, v) in inline])?
+    let won = c.look(s, page_of("a b", "x"), 0, [Own.of(n, v) for (n, v) in own], [Own.of(n, v) for (n, v) in inline], inline)?
     let out: Vec<str> = []
     for win in won.wins {
         let (name, value) = match win.from {
@@ -20,6 +20,7 @@ priv fn winners(sheets: Vec<str>, inline: Vec<(str, str)>) -> str fails { TooMuc
             .Inline(i) => (inline[i].0.clone(), inline[i].1.clone()),
             .Sheet(i) => (s.text(i).name, s.text(i).value),
         }
+        if win.value is .Some(text) { value = text.clone() }
         if name == "box-sizing" || name == "display" { continue }
         let kept = std.text.join([property_name(p) for p in win.kept], " ")
         out.push(if kept.is_empty() { "$name: $value" } else { "$name: $value but not $kept" })
@@ -111,7 +112,7 @@ test "layers have the order of their first names" {
     let s = Styles.new(640, 360)
     s.add("a.css", "@layer c { #x { box-sizing: content-box } }")
     let c = Cascader.new()
-    let won = c.look(s, page_of("a b", "x"), 0, [], [])?
+    let won = c.look(s, page_of("a b", "x"), 0, [], [], [])?
     assert won.wins.len() == 1 && s.text(if won.wins[0].from is .Sheet(i) { i } else { 9 }).sheet == "page"
 }
 
@@ -148,6 +149,7 @@ test "a layer in a condition has a place only if the condition holds" {
         "@layer b; @media (hover) { @layer b { } } @layer c { } @layer b { }", "@media (hover) { @layer b { } } @layer c { } @media (hover) { @layer b { } }"
         "@container (width > 1px) { @layer b { } } @layer c { } @layer b { }",
     ] { assert layer_notes(css) == "" }
+    assert layer_notes("@media (hover) { @property --a { syntax: \"*\"; inherits: false } }") == "NoteKind.Unread @property --a"
     let many = std.text.join(["b$i" for i in 0..MAX_LAYERS], ",")
     assert layer_notes("@layer $many;") == "NoteKind.Limit more than $MAX_LAYERS layers"
 }
