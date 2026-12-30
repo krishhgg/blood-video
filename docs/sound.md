@@ -24,6 +24,7 @@ WAV, by Microsoft's public description: PCM with 8, 16, 24 or 32 bits and 32-bit
 MP3, by `pkg/mp3`: MPEG 1, 2 and 2.5, layer III, all nine sample rates, one or two channels, constant and variable bit rate. The file has to start with an ID3 tag, or with a frame that another one follows.
 
 - **Start and end.** An encoder puts silence before and after the sound. If the file says how much (the note of LAME, which ffmpeg writes as well), that is taken away, and the first and last sample are those that went into the encoder. If the file says nothing, all of it is played. Recorded with Remotion 4.0.550: both of its components do the same at the start. At the end, `Html5Audio` does too, and `Audio` of `@remotion/media` plays 422 samples more in the file that was recorded.
+- **Past full level.** A decoded sample past -1 or 1 is cut there. Loud music often has such samples. Chromium does the same.
 - **Damage.** Bytes between two frames that are no frame are passed over. A frame that cannot be decoded is silent for as long as it lasts, for example the first one of a file that was cut at its start. A frame that is cut off at the end is left out. If no frame can be decoded, the file is refused.
 - **Refused:** a sample rate or a number of channels that changes in the middle, and the free format, in which frames do not say how long they are.
 
@@ -42,7 +43,7 @@ All decoded files together may take 1 GiB of memory, which is about 46 minutes o
 |---|---|---|
 | `Damaged` | BV7004 | The file contradicts itself or ends too early |
 | `Unsupported` | BV7005 | The file is of a kind that cannot be read, a sound inside its address, or more than the memory limit |
-| `Setting` | BV7003 | A setting of the project that does not work with this file. `feature` is `playbackRate`, `volume` or `loop` |
+| `Setting` | BV7003 | A setting of the project that does not work with this file. `feature` is `playbackRate`, `volume`, `loop` or `trimAfter` |
 | `Invalid` | BV9004 | A record that breaks the contract, or a file that was not added: a fault of the caller |
 
 The caller adds the code and the place in the project. An error of `mix` about a record names the file. An error of `add_file`, `check` and `read_sound` does not, because the caller knows it.
@@ -61,6 +62,15 @@ A file with another sample rate, or another speed, needs values between its samp
 - At most 64 samples of the file may go into one of the film: a file with 192,000 samples a second 16 times as fast, or one with 48,000 64 times. A higher speed is an error.
 - The table is made with `+ - * /` only, so every processor gets the same bits. A test compares them with a recorded checksum.
 - A file with 48,000 samples a second at normal speed and full volume comes out with the same bits.
+
+## Past full level
+
+A sound past -1 or 1 is cut there **before its volume**, so 1.4 at half the volume is 0.5 and not 0.7. All sounds together are cut once more at the end.
+
+- Recorded with Remotion 4.0.550: `Html5Audio` and `Audio` of `@remotion/media` both do this, for MP3 and for 32-bit float WAV, at 44,100 and 48,000 samples a second.
+- An MP3 file is cut when it is decoded, and once more after a change of the sample rate. A float WAV is cut only after it. That is the order of `Html5Audio`.
+- For `Audio` of `@remotion/media` with files at 44,100, the order could not be found out. We use the same one.
+- At a speed other than 1, we cut after rate and speed are changed, which is one step here. That was not recorded.
 
 ## How good it is
 
@@ -89,4 +99,14 @@ Four films with one MP3 file each, at normal speed and full volume, against the 
 | 48,000, without the note | at most 1.12 | 81.7 dB |
 | 44,100, with the note | at most 155 in the first 21 samples, at most 2.13 from sample 50 on | 75.6 dB, and 80.1 dB from sample 50 on |
 
-The two filters treat the first samples of a sound that starts at once in different ways. Other settings (volume, trims, loops, speed) are not compared like this yet.
+The two filters treat the first samples of a sound that starts at once in different ways.
+
+Eight films with a tone at 1.4 times full level, at volume 1 and 0.5, against `Html5Audio` as well:
+
+| File | Difference, of 32,768 | In the first 50 samples |
+|---|---|---|
+| 48,000, WAV and MP3 | at most 1.1 | the same |
+| 44,100, 32-bit float WAV | at most 1.0 | up to 48.6 |
+| 44,100, MP3 | at most 8.8 | up to 37.6 |
+
+Trims, loops and speed are not compared like this yet.

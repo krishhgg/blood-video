@@ -59,7 +59,11 @@ priv fn row_of(clip: bvideo.contract.AudioClip, file: Sound, rate: timeline.Time
         return Row { base, end, length: 0.0, k: 0, from: 0, until: std.u64.MAX, at: 0 }
     }
     let last = file.len().to_f64()
-    if clip.trim_end is .Some(t) { last = std.num.min(last, bvideo.file_place(t, rate, file.rate)) }
+    if clip.trim_end is .Some(t) {
+        // Recorded: such a round goes on in silence. Where the next one starts was not recorded.
+        if bvideo.file_sample(t, rate, file.rate) > file.len() { fail setting("trimAfter", "a round of the loop ends behind the end of the sound file, which is not supported") }
+        last = bvideo.file_place(t, rate, file.rate)
+    }
     let length = last - bvideo.file_place(clip.trim_start, rate, file.rate)
     if length < 1.0 { fail setting("loop", "a round of the loop is shorter than one sample") }
     Row { base, end: file.len(), length, k: 0, from: 0, until: 0, at: 0 }
@@ -161,7 +165,10 @@ priv fn Mixer.add(m: Mixer, clip: bvideo.contract.AudioClip, frame: u32, first: 
                 if stereo { right += file.samples[at * 2 + 1].to_f64() * weight }
             }
         }
+        // Recorded: a sound past full level is cut before its volume, and not only at the end with all others.
+        left = std.num.clamp(left, -1.0, 1.0)
+        right = if stereo { std.num.clamp(right, -1.0, 1.0) } else { left }
         sum[i * 2] += left * volume
-        sum[i * 2 + 1] += (if stereo { right } else { left }) * volume
+        sum[i * 2 + 1] += right * volume
     }
 }
