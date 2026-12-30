@@ -271,7 +271,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 
 | Tag | Starts with |
 |---|---|
-| `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav`, `search`, `hgroup`, `figcaption` | `display: block` |
+| `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav`, `search`, `hgroup`, `figcaption`, `form` | `display: block` |
 | `h1` to `h6` | also bold, with a size of 2, 1.5, 1.17, 1, 0.83 and 0.67 em, and margins above and below |
 | `p` | also margins of 1em above and below |
 | `blockquote`, `figure` | also margins of 1em above and below, and 40 px at the sides |
@@ -303,7 +303,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
   - It starts as an `inline-block`, and that is reported in a line of text with BV5001. Give it `display: block` or `flex`, or put it in a flex box.
   - `type` is allowed. `disabled` is reported, because it changes the look.
 - **`width` and `height` of an `img`** are sizes in px, or in `%` with that sign, by the [HTML standard](https://html.spec.whatwg.org/multipage/rendering.html#dimRendering), section 15.4.3. Every rule of the project and the `style` attribute win over them, also `height: auto` in a reset sheet. What does not start with a number does nothing. If only one is set, the picture keeps its own shape.
-- **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
+- **All other tags** are reported with BV3020 and their name. Tables and form controls have a layout of their own, and `sub` and `sup` move text up and down.
 
 ## Transitions and animations
 
