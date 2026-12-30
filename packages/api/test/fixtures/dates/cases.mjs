@@ -56,8 +56,8 @@ export const EXPECTED = [
   [MONDAY, TIME, { hour12: false }, "15:04:05"],
   [MONDAY, TIME, { hour: "2-digit", minute: "2-digit", hour12: false }, "15:04"],
   [MONDAY, TIME, { hour12: true }, "3:04:05 PM"],
-  // A guess: midnight is 24 with hour12: false.
-  [at(2026, 0, 5, 0, 4, 5), TIME, { hour12: false }, "24:04:05"],
+  // The one wrong guess: it was that midnight is 24 with hour12: false.
+  [at(2026, 0, 5, 0, 4, 5), TIME, { hour12: false }, "00:04:05"],
   // Both. A guess: "at" if the month is written out, and a comma otherwise.
   [MONDAY, BOTH, { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }, "January 5 at 3:04 PM"],
   [MONDAY, BOTH, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, "Jan 5, 3:04 PM"],

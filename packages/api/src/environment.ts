@@ -2,7 +2,7 @@
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
-import { checkLanguage, numberRules, numberText } from "./english.ts";
+import { checkLanguage, dateRules, englishDate, numberRules, numberText } from "./english.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
@@ -410,7 +410,6 @@ function refuseLocales(): void {
     // Engines without languages do not hand the language on to what is in the list.
     [Array.prototype, "Array", ["toLocaleString"], "Call it for each value, and join the texts."],
     [Object.getPrototypeOf(Uint8Array.prototype) as object, "TypedArray", ["toLocaleString"], "Call it for each value, and join the texts."],
-    [Date.prototype, "Date", ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"], "Build the text from getFullYear(), getMonth() and so on."],
     [String.prototype, "String", ["localeCompare"], "Compare with < and >."],
     [String.prototype, "String", ["toLocaleLowerCase", "toLocaleUpperCase"], "Use toLowerCase() or toUpperCase()."],
   ];
@@ -433,6 +432,20 @@ function refuseLocales(): void {
     Object.defineProperty(prototype, "toLocaleString", { value: toLocaleString, writable: true, configurable: true });
   }
 }
+function installDateTexts(): void {
+  for (const [name, kind] of [["toLocaleString", "any"], ["toLocaleDateString", "date"], ["toLocaleTimeString", "time"]] as const) {
+    const feature = `Date.${name}()`;
+    const method = {
+      [name](this: Date, locales?: unknown, options?: unknown): string {
+        const isInvalid = Number.isNaN(this.getTime());
+        checkLanguage(locales, feature, warnLanguage);
+        const rules = dateRules(options, kind, feature);
+        return isInvalid ? "Invalid Date" : englishDate(this, rules);
+      },
+    }[name];
+    Object.defineProperty(Date.prototype, name, { value: method, writable: true, configurable: true });
+  }
+}
 function warnLanguage(feature: string): void {
   warnOnce(feature, (name) => problem("notRepeatable", feature, `${name === null ? "" : `the npm package "${name}" uses it, and `}no language is named. In a browser the text is in the language of the computer, and here it is always in English`, 'Write the language into the call, such as toLocaleString("en-US").', null, "warning"));
 }
@@ -450,6 +463,19 @@ function numberFrom(value: unknown): number | bigint {
   if (typeof plain === "bigint") return plain;
   if (typeof plain === "string" && plain.replace(/\D/g, "").length > 15) refuse("browserGlobal", `${FORMAT}.format() of a text`, "a text with more than 15 digits is not supported", "Give it a number or a bigint.");
   return Number(value);
+}
+
+// ---- Intl.DateTimeFormat. https://tc39.es/ecma402/#datetimeformat-objects
+const DATE_FORMAT = "Intl.DateTimeFormat()";
+function DateTimeFormat(locales?: unknown, options?: unknown): object {
+  checkLanguage(locales, DATE_FORMAT, warnLanguage);
+  const rules = dateRules(options, "date", DATE_FORMAT);
+  const format = (value?: unknown) => {
+    const date = new Date(value === undefined ? Date.now() : Number(value));
+    if (Number.isNaN(date.getTime())) throw new RangeError("Invalid time value");
+    return englishDate(date, rules);
+  };
+  return only(DATE_FORMAT, { format }, "only format() is supported here", "Use format(), or build the text yourself.");
 }
 
 // ---- Fonts. The engine loads the file and says whether it worked.
@@ -730,6 +756,7 @@ export function installEnvironment(): void {
   Math.random = () => random("Math.random()");
   globals["Date"] = utcDates(clock);
   refuseLocales();
+  installDateTexts();
   installProcess();
   // Also if the host has some of its own. Defined, because it may have them as getters.
   const fixed = {
@@ -739,7 +766,7 @@ export function installEnvironment(): void {
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
-    Intl: only("Intl", { getCanonicalLocales, NumberFormat: only("Intl.NumberFormat", NumberFormat, NO_LOCALE, "Only the constructor is supported.") }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
+    Intl: only("Intl", { getCanonicalLocales, NumberFormat: only("Intl.NumberFormat", NumberFormat, NO_LOCALE, "Only the constructor is supported."), DateTimeFormat: only("Intl.DateTimeFormat", DateTimeFormat, NO_LOCALE, "Only the constructor is supported.") }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });
   // It has a clock and time zones of its own, and not every engine has it.
