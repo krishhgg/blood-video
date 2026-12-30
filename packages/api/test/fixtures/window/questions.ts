@@ -265,5 +265,7 @@ export const CLONES: [code: string, answer: unknown][] = [
   ["(() => { class Mine extends Error {} const one = new Mine('a'); const c = structuredClone({ a: one, b: one }); return [c.a === c.b, c.a.constructor.name, c.a.message, Object.getOwnPropertyDescriptor(c.a, 'message').enumerable]; })()", [true, "Error", "a", false]],
   ["(() => { const one = new Error('a'); Object.defineProperty(one, 'message', { get: () => 'b' }); const other = new Error(); other.message = 5; return [one, other].map((given) => { const c = structuredClone(given); return [c.message, Object.hasOwn(c, 'message')]; }); })()", [["", false], ["5", true]]],
   ["[[{}], [[]], [{ done: true }, {}]].map((transfer) => { try { structuredClone({ a: 1 }, { transfer }); } catch (error) { return [error.name, error.code, error instanceof DOMException]; } })", [["DataCloneError", 25, true], ["DataCloneError", 25, true], ["DataCloneError", 25, true]]],
+  // https://webidl.spec.whatwg.org/#idl-DOMException, the serialization steps
+  ["(() => { const one = new DOMException('a', 'DataCloneError'); one.more = 1; const c = structuredClone({ a: one, b: one }); const d = structuredClone(new DOMException('b', 'Mine')); return [c.a === c.b, c.a !== one, c.a instanceof DOMException, c.a.name, c.a.message, c.a.code, c.a.more === undefined, d.name, d.code]; })()", [true, true, true, "DataCloneError", "a", 25, true, "Mine", 0]],
   ["(() => { let read = false; try { structuredClone({ get a() { read = true; } }, { transfer: [{}] }); } catch { return read; } })()", false],
 ];
