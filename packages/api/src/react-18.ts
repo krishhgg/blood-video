@@ -49,9 +49,9 @@ const isReader = (type: unknown, props: Props | null | undefined, child: unknown
   typeof child === "function" && (type as Type | null)?.$$typeof === CONTEXT && !Object.hasOwn(props ?? {}, "value");
 
 type Make = (type: unknown, props: Props | null | undefined, ...others: unknown[]) => unknown;
-const react = React as unknown as { createElement: Make; cloneElement: Make; Fragment: unknown };
+type Makers = { createElement: Make; cloneElement: Make };
 const jsxRuntime = runtime as unknown as { jsx: Make; jsxs: Make };
-const drawsChildren = (type: unknown) => typeof type === "string" || type === react.Fragment;
+const drawsChildren = (type: unknown) => typeof type === "string" || type === React.Fragment;
 
 for (const name of ["jsx", "jsxs"] as const) {
   const make = jsxRuntime[name];
@@ -63,16 +63,18 @@ for (const name of ["jsx", "jsxs"] as const) {
   };
 }
 
-const { createElement, cloneElement } = react;
-react.createElement = (type, props, ...children) => {
-  if (isReader(type, props, children.length > 0 ? children[0] : props?.["children"])) return createElement((type as Type).Consumer, props, ...children);
-  if (!drawsChildren(type)) return createElement(type, withDefaults(type, props), ...children);
+// Always as React.createElement: the renderer takes any other one for a package that makes elements of the page, and warns about style sheets.
+const make = (React as unknown as Makers).createElement;
+(React as unknown as Makers).createElement = (type, props, ...children) => {
+  if (isReader(type, props, children.length > 0 ? children[0] : props?.["children"])) return make((type as Type).Consumer, props, ...children);
+  if (!drawsChildren(type)) return make(type, withDefaults(type, props), ...children);
   const given = props?.["children"];
   const drawn = withoutBigints(given);
-  return createElement(type, drawn === given ? props : { ...props, children: drawn }, ...children.map(withoutBigints));
+  return make(type, drawn === given ? props : { ...props, children: drawn }, ...children.map(withoutBigints));
 };
 
-react.cloneElement = (element, props, ...children) => {
+const { cloneElement } = React as unknown as Makers;
+(React as unknown as Makers).cloneElement = (element, props, ...children) => {
   const type = (element as { type?: unknown } | null)?.type;
   if (drawsChildren(type)) return cloneElement(element, props, ...children.map(withoutBigints));
   // Only what is given as undefined gets the default. The element has the others already.

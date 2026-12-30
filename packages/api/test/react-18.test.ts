@@ -38,6 +38,19 @@ const DIFFERENT: Record<string, [text: string, ...said: string[]]> = {
 };
 const project = await bundled(folder);
 
+test("createElement is only set and called as React's own, or the renderer would warn about style sheets in every such project", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "blood-video-react-18-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  cpSync(folder, root, { recursive: true });
+  writeFileSync(join(root, "src/index.jsx"), `import { Composition, registerRoot } from "remotion"; registerRoot(() => <Composition id="A" component={() => <p />} width={6} height={4} fps={30} durationInFrames={9} />);`);
+  const { script, said } = await bundled(root);
+  assert.deepEqual(said, ["warning BV1015"]);
+  assert.match(script, /\bimport_react\d*\.default\.createElement = /);
+  // The renderer knows the names that esbuild gives to React: MAKERS in pkg/scene/src/sheet.blood. A name in quotes is not from react-18.ts.
+  const other = /(?<!\bimport_react\d*(?:\.default)?\.|\bexports\.|")createElement/;
+  assert.deepEqual(script.split("\n").filter((line) => other.test(line)), []);
+});
+
 test("a project with React 18 draws what React 18 draws", async () => {
   assert.deepEqual([versions, project.said], [["18.3.1", "19.3.1"], ["warning BV1015"]]);
   const quickjs = await quickJsRealm();
