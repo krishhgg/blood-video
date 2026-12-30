@@ -20,7 +20,7 @@ pub struct Decoded {
     pub rate: u32
     /// 1 or 2.
     pub channels: u64
-    /// Every number is finite. One sample of each channel in turn.
+    /// From -1 to 1. One sample of each channel in turn.
     pub samples: Vec<f32>
 }
 
@@ -126,7 +126,8 @@ priv fn note_in(frame: [u8], side: u64) -> Option<Note> {
 pub fn is_mp3(file: [u8]) -> bool { file.starts_with(b"ID3") || frame_at(file, 0, false).is_some() }
 
 /// Decodes a whole file, unless it has more than `most` samples, all channels together. The first and the last sample
-/// are those that went into the encoder, if the file says what the encoder added.
+/// are those that went into the encoder, if the file says what the encoder added. What the decoder gives past -1 and 1 is
+/// cut, as recorded in Remotion 4.0.550 and in Chromium 161.
 pub fn read_mp3(file: [u8], most: u64) -> Decoded needs { Decoder } fails { Error } {
     // First only the headers, so that a file that is too long is refused before anything is decoded.
     let frames: Vec<(u64, u64)> = []
@@ -168,7 +169,7 @@ pub fn read_mp3(file: [u8], most: u64) -> Decoded needs { Decoder } fails { Erro
         for i in 0..k.count * k.channels {
             let v = if is_silent { 0.0 } else { out[i] }
             if !v.is_finite() { fail damaged("a sample of it is not a number") }
-            samples.push(v)
+            samples.push(std.num.clamp(v, -1.0, 1.0))
         }
     }
     if heard == 0 { fail damaged("none of its frames can be decoded") }

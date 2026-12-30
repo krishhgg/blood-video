@@ -48,6 +48,22 @@ test "every sample rate gives the sound that went in, from its first to its last
     }
 }
 
+test "what goes past full level is cut" {
+    provide { std.sys.Host, Decoder } {
+        for name in ["loud-44100", "loud-48000"] {
+            let d = read_mp3(read(name)?, MOST)?
+            let (over, high, low) = (0u64, 0u64, 0u64)
+            for v in d.samples {
+                if v > 1.0 || v < -1.0 { over += 1 }
+                if v == 1.0 { high += 1 }
+                if v == -1.0 { low += 1 }
+            }
+            // A sine of 1.33 is past 1 for 46% of the time, half of it on each side.
+            assert over == 0 && high * 5 > d.samples.len() && low * 5 > d.samples.len()
+        }
+    }
+}
+
 test "a file that says nothing about its start is played as it is" {
     provide { std.sys.Host, Decoder } {
         let d = read_mp3(read("plain-44100")?, MOST)?
