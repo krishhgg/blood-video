@@ -229,3 +229,15 @@ test "a size of the contents that we do not know does not hide the other one" {
         assert "${told(sizes.page.0)} ${told(sizes.page.1)}" == "- 360"
     }
 }
+
+test "a grid that clips has no known size of its contents" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        let item = "<div style=\"width: 90px; height: 45px\"></div>"
+        t.apply(operations("<div style=\"display: grid; width: 60px; height: 30px; padding: 5px; overflow: hidden\">$item</div><div style=\"display: grid; width: 60px; height: 30px\">$item</div>"))?
+        let sizes = sizes_of(t, [], faces()?, 640, 360)?
+        let said: Vec<(Option<i64>, Option<i64>)> = []
+        for n in t.nodes { if n.kind == .Element && n.parent == ROOT && sizes.of(n.id)? is .Some(s) { said.push(s.scroll) } }
+        assert said == [(.None, .None), (.Some(90), .Some(45))]
+    }
+}

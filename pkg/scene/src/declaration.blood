@@ -24,20 +24,20 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 59] = [
+priv const WITHOUT_EFFECT: [(str, str); 58] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
     ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
-    ("font-variant-numeric", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
-    ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
+    ("font-variant-numeric", "normal"), ("font-variation-settings", "normal"), ("grid-auto-flow", "row"), ("hyphens", "manual"), ("image-rendering", "auto"),
+    ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-wrap", "wrap"),
     ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
-    ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
+    ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
 ]
 
 priv fn cascade_from(move start: Style, units: Units) -> Cascade {
@@ -135,12 +135,11 @@ priv fn Cascade.refuse(c: Cascade, why: Refusal, name: str, value: str, m: Match
 /// printing or macOS, or about lists, tables, grids, floats, animations, transitions and lines, which are reported
 /// by their `display`, `float`, `animation-name`, `transition-duration`, `outline-style` or `text-decoration-line`.
 /// `testdata/check_unseen.mjs` compares pictures.
-priv const UNSEEN: [str; 58] = [
+priv const UNSEEN: [str; 44] = [
     "-webkit-font-smoothing", "-webkit-tap-highlight-color", "-webkit-user-drag", "accent-color",
     "border-collapse", "border-spacing", "break-after", "break-before", "break-inside", "caption-side", "caret-color",
-    "clear", "cursor", "empty-cells", "grid-area", "grid-auto-columns", "grid-auto-flow", "grid-auto-rows", "grid-column", "grid-column-end",
-    "grid-column-start", "grid-row", "grid-row-end", "grid-row-start", "grid-template", "grid-template-areas", "grid-template-columns",
-    "grid-template-rows", "list-style-position", "orphans", "outline-color", "outline-offset",
+    "clear", "cursor", "empty-cells",
+    "list-style-position", "orphans", "outline-color", "outline-offset",
     "outline-width", "overscroll-behavior", "pointer-events", "print-color-adjust", "quotes", "scroll-behavior", "scroll-margin", "scroll-padding",
     "scroll-snap-align", "scroll-snap-stop", "scroll-snap-type", "scrollbar-color", "scrollbar-width", "tab-size", "table-layout",
     "text-decoration-color", "text-decoration-skip-ink", "text-decoration-style", "text-decoration-thickness", "text-size-adjust",
@@ -185,7 +184,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "appearance" => pick(mut v, [("none", ()), ("auto", ()), ("button", ())])?,
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
-            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("grid", .Grid), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex), ("inline-grid", .InlineGrid)])? }
         },
         "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
@@ -248,19 +247,38 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.has_column_gap = !v.take_word("normal")
             c.style.column_gap = if c.style.has_column_gap { read_extent(mut v, em)? } else { ZERO }
         },
-        "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
-        "align-content" => c.style.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) },
-        "align-items" => c.style.align_items = read_align(mut v)?,
-        "align-self" => {
-            c.style.self_is_normal = v.take_word("normal")
-            c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+        "justify-content" => read_along(mut v, mut c.style)?,
+        "align-content" => read_across(mut v, mut c.style)?,
+        "align-items" => read_align_items(mut v, mut c.style)?,
+        "align-self" => read_align_self(mut v, mut c.style)?,
+        "justify-items" => c.style.justify_items = read_justify(mut v)?,
+        "justify-self" => c.style.justify_self = read_justify_self(mut v)?,
+        "grid-template-columns" => c.style.grid.columns = read_tracks(mut v, em)?,
+        "grid-template-rows" => c.style.grid.rows = read_tracks(mut v, em)?,
+        "grid-auto-columns" => c.style.grid.more_columns = read_more_tracks(mut v, em)?,
+        "grid-auto-rows" => c.style.grid.more_rows = read_more_tracks(mut v, em)?,
+        "grid-row-start" => c.style.place.a = read_grid_line(mut v)?,
+        "grid-column-start" => c.style.place.b = read_grid_line(mut v)?,
+        "grid-row-end" => c.style.place.c = read_grid_line(mut v)?,
+        "grid-column-end" => c.style.place.d = read_grid_line(mut v)?,
+        "grid-row" => {
+            let lines = read_lines(mut v, 2)?
+            c.style.place.a = lines[0]
+            c.style.place.c = lines[1]
+        },
+        "grid-column" => {
+            let lines = read_lines(mut v, 2)?
+            c.style.place.b = lines[0]
+            c.style.place.d = lines[1]
+        },
+        "grid-area" => {
+            let lines = read_lines(mut v, 4)?
+            c.style.place = Four { a: lines[0], b: lines[1], c: lines[2], d: lines[3] }
         },
 
-        // No layout here moves boxes this way. What would is reported, see `add` in `box.blood`.
-        "justify-items" => c.style.justifies_items = is_moving(mut v)?,
-        "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
-
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "isolation" => c.style.isolates = pick(mut v, [("auto", false), ("isolate", true)])?,
+        "will-change" => c.style.will_change = read_will_change(mut v)?,
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
             .Number { value: n, .. } => n,
             .Percent(p) => p / 100.0,
@@ -294,10 +312,6 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         },
     }
 }
-
-/// Whether `justify-items` or `justify-self` is anything but `normal` and `stretch`. These two change nothing in
-/// the layouts that we have.
-priv fn is_moving(mut v: Values) -> bool fails { BadValue } { !(v.take_word("normal") || read_align(mut v)? == .Stretch) }
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
 /// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second
@@ -335,6 +349,50 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
     if !fits { fail BadValue {} }
     if name != "list-style-image" { s.has_marker = types == 1 || nones == 0 }
     if name != "list-style-type" { s.has_marker_image = images == 1 }
+}
+
+/// The properties that make a box a stacking context and hold its absolute boxes, if `will-change` names them. All lists
+/// were recorded with every property of Chromium in `testdata/will-change.tsv`. Other properties do nothing.
+priv const WILL_HOLD: [str; 12] = [
+    "transform", "translate", "rotate", "scale", "perspective", "transform-style", "offset", "offset-path", "offset-position", "contain"
+    "-webkit-transform", "-webkit-perspective"
+]
+/// Those that only make a box a stacking context.
+priv const WILL_ISOLATE: [str; 11] = [
+    "clip-path", "mask", "mask-image", "isolation", "mix-blend-mode", "view-transition-name", "-webkit-box-reflect", "-webkit-clip-path"
+    "-webkit-mask", "-webkit-mask-box-image", "-webkit-mask-box-image-source"
+]
+/// Those that also change what an inline element holds, which is not supported.
+priv const WILL_CHANGE_MORE: [str; 4] = ["filter", "backdrop-filter", "-webkit-filter", "position"]
+/// Those with which Chromium draws an element in another way, as with `opacity` and as with `transform`. Recorded in
+/// `testdata/will-change-layers.tsv`.
+priv const WILL_DRAW: [str; 12] = [
+    "opacity", "-webkit-opacity", "translate", "top", "right", "bottom", "left", "inset", "mix-blend-mode", "offset", "offset-path", "offset-position"
+]
+priv const WILL_DRAW_PARTS: [str; 8] = [
+    "transform", "rotate", "scale", "perspective", "transform-style", "-webkit-transform", "-webkit-perspective", "-webkit-transform-style"
+]
+/// Words that cannot stand for a property here.
+priv const NOT_A_PROPERTY: [str; 9] = ["will-change", "none", "all", "inherit", "initial", "unset", "revert", "revert-layer", "default"]
+
+priv fn read_will_change(mut v: Values) -> WillChange fails { BadValue } {
+    let will = WillChange {}
+    if v.take_word("auto") { return will }
+    while true {
+        let .Word { name, .. } = v.next()? else { fail BadValue {} }
+        if name == "auto" || holds(NOT_A_PROPERTY, name) || holds(WILL_CHANGE_MORE, name) { fail BadValue {} }
+        if name == "opacity" || name == "-webkit-opacity" { will.isolates = true }
+        if holds(WILL_HOLD, name) {
+            will.holds = true
+            will.isolates_box = true
+        }
+        if holds(WILL_ISOLATE, name) { will.isolates_box = true }
+        if holds(WILL_DRAW, name) { will.draws = true }
+        if holds(WILL_DRAW_PARTS, name) { will.draws_parts = true }
+        if v.is_empty() { return will }
+        v.expect(.Comma)?
+    }
+    will
 }
 
 priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
@@ -694,13 +752,45 @@ priv fn read_flex(mut v: Values, em: f64, mut s: Style) -> () fails { BadValue }
 
 priv fn read_spread(mut v: Values, normal: Spread) -> Spread fails { BadValue } {
     pick(mut v, [
-        ("normal", normal), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("stretch", normal),
+        ("normal", normal), ("flex-start", .Start), ("start", .Start), ("flex-end", .End), ("end", .End), ("center", .Center), ("stretch", normal),
         ("space-between", .Between), ("space-around", .Around), ("space-evenly", .Evenly),
     ])?
 }
 
+/// `justify-content`
+priv fn read_along(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let stretches = !v.is_empty() && v.tokens[v.at] is .Word { name: "normal" | "stretch", .. }
+    if at_start(v) { s.names_start = true }
+    s.justify = read_spread(mut v, .Start)?
+    s.justify_stretches = stretches
+}
+
+priv fn read_across(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    if at_start(v) { s.names_start = true }
+    s.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) }
+}
+
+/// Whether the next word is `start` or `end`.
+priv fn at_start(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Word { name: "start" | "end", .. } }
+
+priv fn read_align_items(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let is_normal = !v.is_empty() && v.tokens[v.at] is .Word { name: "normal", .. }
+    if at_start(v) { s.names_start = true }
+    s.align_items = read_align(mut v)?
+    s.items_are_normal = is_normal
+}
+
+priv fn read_align_self(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    if at_start(v) { s.self_names_start = true }
+    let is_normal = v.take_word("normal")
+    s.align_self = if is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+    s.self_is_normal = is_normal
+}
+
+priv fn read_justify_self(mut v: Values) -> Justify fails { BadValue } { if v.take_word("auto") { .Auto } else { read_justify(mut v)? } }
+
 priv fn read_align(mut v: Values) -> Align fails { BadValue } {
-    pick(mut v, [("normal", Align.Stretch), ("stretch", .Stretch), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("baseline", .Baseline)])?
+    pick(mut v, [("normal", Align.Stretch), ("stretch", .Stretch), ("flex-start", .Start), ("start", .Start), ("flex-end", .End), ("end", .End), ("center", .Center), ("baseline", .Baseline)])?
 }
 
 priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {

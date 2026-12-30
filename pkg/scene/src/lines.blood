@@ -41,6 +41,7 @@ pub struct Lines {
     priv images: Vec<InlineImage> = []
     /// The line boxes: left, top, width and height.
     priv rows: Vec<(i64, i64, i64, i64)> = []
+    priv boxes: Vec<InlineBox> = []
     /// Places in `pieces`, sorted by node, and in `fragments`, sorted by look. So what belongs to one of them is found
     /// without going through all.
     priv by_node: Vec<u64> = []
@@ -98,6 +99,11 @@ fn Lines.first_fragments(l: Lines, look: u64, most: u64) -> Vec<u64> {
 /// the line is.
 @derive(Copy)
 priv struct InlineImage { box: u64, x: i64, y: i64, baseline: i64 }
+
+/// Where an absolute box would be in its line, from the left, its place in the text, and whether something is before it
+/// on the line.
+@derive(Copy)
+priv struct InlineBox { box: u64, at: u64, x: i64, is_after: bool }
 
 /// What takes room in the lines of a paragraph besides its text, at one width of its box: images, inline blocks,
 /// and what is around inline elements.
@@ -357,7 +363,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     let line = Cursor { filled: Vec.filled(p.looks.len(), 0) }
     while line.start < p.text.len() {
         let end = line_end(p, images, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)?
-        let (piece, fragment, image) = (out.pieces.len(), out.fragments.len(), out.images.len())
+        let (piece, fragment, image, beside) = (out.pieces.len(), out.fragments.len(), out.images.len(), out.boxes.len())
         if write && box_in_way(p, line.part, end) is .Some(source) {
             l.found.error("BV5001", "position: absolute", "a box between a word and the space after it is not supported if the space does not fit on the line", p.box_sources[source], "Put the box before the word, or after the space.")
         }
@@ -400,6 +406,17 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
                 l.placed[out.images[i].box].y = out.images[i].y
             }
         }
+        if write {
+            // After spaces that have no room at the end of the text, a box goes to a line of its own.
+            let ends_over = end.is_last && p.keeps && s.wraps && row.width > inside.width && p.text.ends_with(" ")
+            for b in out.boxes[beside..] {
+                if ends_over && b.at == p.text.len() {
+                    place_in_line(boxes, InlineBox { x: 0, is_after: false, ..b }, inside.x + align_by(s.align, inside.width), inside, y + row.up + row.down, 0, mut l)
+                } else {
+                    place_in_line(boxes, b, x, inside, y, row.up + row.down, mut l)
+                }
+            }
+        }
         if baseline.is_none() { baseline = .Some(base) }
         last = .Some(base)
         if write { out.rows.push((x, inside.y + y, row.width, row.up + row.down)) }
@@ -411,6 +428,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         let left: Vec<u64> = if line.part < p.parts.len() { [look for (look, _) in line.open] } else { [] }
         for i in line.part..p.parts.len() {
             if p.parts[i] is .Open { look, .. } { left.push(look) }
+            if p.parts[i] is .Box { box, .. } { place_in_line(boxes, InlineBox { box, at: p.text.len(), x: 0, is_after: false }, inside.x + align_by(s.align, inside.width), inside, y, 0, mut l) }
         }
         let first = out.fragments.len()
         for look in left {
@@ -423,6 +441,15 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         l.lines[at] = move out
     }
     Filled { height: y, baseline, last, is_through: p.text.is_empty() }
+}
+
+/// Where an absolute box goes that no inset places, from CSS 2.2 section 10.3.7: where it would be without `position`.
+/// What was in the line keeps its place there. A block starts at the left whatever `text-align` is, and below the line
+/// if something is before it. Recorded in `testdata/places-in-text.txt`. The line starts at `x`, `y` and has this height.
+priv fn place_in_line(boxes: Vec<LayoutBox>, b: InlineBox, x: i64, inside: Inside, y: i64, height: i64, mut l: Layout) {
+    let is_inline = boxes[b.box].was_inline
+    l.placed[b.box].x = if is_inline { x + b.x } else { inside.x }
+    l.placed[b.box].y = inside.y + y + if !is_inline && b.is_after { height } else { 0 }
 }
 
 /// How much of the kept spaces at the end of a line does not count when the line is aligned. `first` is the part and
@@ -988,6 +1015,7 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
     // The elements that have an absolute box in them there.
     let beside: Vec<u64> = []
     let is_ended = false
+    let has_content = false
     // Images that go to the top or the bottom of the line, and their place in `out`.
     let edges: Vec<EdgeImage> = []
     for (look, is_first) in std.mem.take(mut line.open) { open.push((look, start_fragment(p.looks[look], look, images.frame(look), is_first, mut row, mut out))) }
@@ -1004,6 +1032,7 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
                     // A space that ended the line before can be in an element that moved to this one.
                     if s.from < s.to { write_pieces(p, images, faces, s, node, look, p.keeps && out.pieces.len() > first_piece, mut row, mut out) }
                     row.width += s.width
+                    if s.from < s.to { has_content = true }
                     done += 1
                     line.filled[look] = line.nth
                 }
@@ -1021,6 +1050,7 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
                 }
                 out.images.push(InlineImage { box, x: row.width + size.left, y: size.top - (up ?? 0), baseline: 0 })
                 row.width += size.width
+                has_content = true
                 line.filled[look] = line.nth
             },
             .Open { look, at, is_empty } => {
@@ -1045,8 +1075,9 @@ priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut 
                 out.fragments[i].is_last = true
                 row.width += f.margin.right
             },
-            .Box { at, .. } => {
+            .Box { at, box, .. } => {
                 if at > end.next { break }
+                out.boxes.push(InlineBox { box, at, x: row.width, is_after: has_content || row.width != 0 })
                 if !open.is_empty() { beside.push(open[open.len() - 1].0) }
             },
             .Blank { at } => {

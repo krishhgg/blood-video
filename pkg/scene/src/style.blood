@@ -39,13 +39,13 @@ pub enum Fit { Least, Most, Room }
 pub struct Four<T> { pub a: T, pub b: T, pub c: T, pub d: T }
 
 @derive(Copy, Eq, Show)
-pub enum Display { None, Block, Inline, Flex, InlineBlock, InlineFlex }
+pub enum Display { None, Block, Inline, Flex, Grid, InlineBlock, InlineFlex, InlineGrid }
 
 /// Whether something goes into a line of text.
-pub fn Display.is_in_line(d: Display) -> bool { d == .Inline || d == .InlineBlock || d == .InlineFlex }
+pub fn Display.is_in_line(d: Display) -> bool { d == .Inline || d == .InlineBlock || d == .InlineFlex || d == .InlineGrid }
 
 /// What it is outside of a line, from CSS Display 3, section 2.7.
-pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineBlock => .Block, .InlineFlex => .Flex, _ => d } }
+pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineBlock => .Block, .InlineFlex => .Flex, .InlineGrid => .Grid, _ => d } }
 
 @derive(Copy, Eq, Show)
 pub enum Position { Static, Relative, Absolute }
@@ -157,6 +157,21 @@ priv const NO_SIZE: f64 = 0.000001
 /// recorded in `testdata/values.tsv`.
 fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > NO_SIZE { std.f64.max(t.size, 6.0) } else { t.size } }
 
+/// What `will-change` does to an element now, before anything changes.
+@derive(Copy, Eq, Show)
+pub struct WillChange {
+    /// It is a stacking context.
+    pub isolates: bool = false
+    /// The same if it is a box, and not an inline element.
+    pub isolates_box: bool = false
+    /// It is a box that absolute boxes inside refer to, as with a transform.
+    pub holds: bool = false
+    /// Chromium draws it in another way if it is turned, scaled or moved by a part of a pixel, as with `opacity`.
+    pub draws: bool = false
+    /// Also if only something in it is between two pixels, as with `transform`.
+    pub draws_parts: bool = false
+}
+
 @derive(Eq, Show)
 pub struct Style {
     pub text: TextStyle = TextStyle {}
@@ -190,15 +205,20 @@ pub struct Style {
     pub direction: Direction = Direction {}
     pub wrap: Wrap = .NoWrap
     pub justify: Spread = .Start
-    /// None for `normal`, which is `stretch` in a flex box.
+    /// Whether `justify-content` is `normal` or `stretch`. In a flex box both are `flex-start`, but not in a grid.
+    pub justify_stretches: bool = true
+    /// None for `normal`, which is `stretch` in a flex box and in a grid.
     pub align_content: Option<Spread> = .None
     pub align_items: Align = .Stretch
+    /// Whether one of these three, or `align-self`, has the word `start` or `end`. They are `flex-start` and `flex-end`,
+    /// except in a flex box that is reversed.
+    pub names_start: bool = false
+    pub self_names_start: bool = false
+    /// Whether `align-items` is `normal`. That is `stretch`, except for images in a grid.
+    pub items_are_normal: bool = true
     pub align_self: Option<Align> = .None
     /// Whether `align-self` is the word `normal`. That is `stretch`, except for absolute images.
     pub self_is_normal: bool = false
-    /// Whether `justify-items` or `justify-self` would move or shrink boxes in a block layout.
-    pub justifies_items: bool = false
-    pub justifies_self: bool = false
     pub grow: f64 = 0.0
     pub shrink: f64 = 1.0
     /// `Auto` takes the width or height.
@@ -208,6 +228,13 @@ pub struct Style {
     /// Whether they are lengths, and not `normal`.
     priv has_row_gap: bool = false
     priv has_column_gap: bool = false
+
+    pub grid: Grid = Grid {}
+    /// `justify-items`. The initial value is `legacy`, which is `normal` unless a parent says more.
+    pub justify_items: Justify = .Normal
+    pub justify_self: Justify = .Auto
+    /// `grid-row-start`, `grid-column-start`, `grid-row-end` and `grid-column-end`, in the order of `grid-area`.
+    pub place: Four<GridLine> = Four { a: .Auto, b: .Auto, c: .Auto, d: .Auto }
 
     /// `overflow: hidden`
     pub clips: bool = false
@@ -225,6 +252,9 @@ pub struct Style {
     /// The first one is on top.
     pub shadows: Vec<Shadow> = []
     pub opacity: f64 = 1.0
+    /// `isolation: isolate`, which makes a stacking context, as an opacity below 1 does.
+    pub isolates: bool = false
+    pub will_change: WillChange = WillChange {}
     /// Empty for `none`.
     pub transform: Vec<Transform> = []
     pub origin_x: Length = HALF

@@ -325,7 +325,7 @@ test "elements start as in the page of a Remotion project" {
 
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2010"]
-    assert refusals("display: grid; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("display: ruby; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without `var()`.
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
@@ -452,4 +452,14 @@ test "sums that get too large on the way are reported, and terms can take each o
         assert styled("width: calc($sum)").width == px(wanted) && refusals("width: calc($sum)") == []
     }
     assert refusals("width: calc(5px$up)") == ["BV2002"]
+}
+
+test "a property that is read is not among those that change nothing" {
+    // Two merged branches can bring both, and then the property is ignored without a word.
+    for (name, value) in [
+        ("grid-template-columns", "10px 20px"), ("grid-template-rows", "10px 20px"), ("grid-auto-columns", "10px"), ("grid-auto-rows", "10px"), ("grid-row", "2 / 3"), ("grid-column", "2 / 3"), ("grid-area", "2 / 3")
+        ("grid-row-start", "2"), ("grid-row-end", "2"), ("grid-column-start", "2"), ("grid-column-end", "2")
+    ] { assert "$name ${styled("$name: $value") == Style {}} ${is_unseen(name)}" == "$name false false" }
+    for name in EVERY { assert "$name ${is_unseen(name)}" == "$name false" }
+    for (name, value) in [("grid-template", "10px / 10px"), ("grid-template-areas", "\"a b\""), ("grid-auto-flow", "column")] { assert "$name ${refusals("$name: $value").len()}" == "$name 1" }
 }

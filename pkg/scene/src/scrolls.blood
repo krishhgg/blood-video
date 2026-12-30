@@ -46,8 +46,9 @@ priv fn way_out(laid: Laid) -> WayOut {
     WayOut { order: [order[order.len() - 1 - i] for i in 0..order.len()], above, parents }
 }
 
-/// Whether the width and the height of each box follow no rule that we know. Recorded in `testdata/scroll-more.txt`:
+/// Whether the width and the height of each box follow no rule that we know. The first and the last are recorded in `testdata/scroll-more.txt`:
 /// - A flex box in reverse order that clips has its contents reach out at the other end.
+/// - A grid that clips: nothing is recorded for it.
 /// - Kept spaces that do not fit on their line do not count, so a line with them reaches less far than it is long.
 priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
     let out: Vec<(bool, bool)> = Vec.filled(laid.boxes.len(), (false, false))
@@ -69,6 +70,7 @@ priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
             if if s.direction.column { s.wrap == .Reverse } else { s.direction.reverse } { wide = true }
             if if s.direction.column { s.direction.reverse } else { s.wrap == .Reverse } { high = true }
         }
+        if s.clips && laid.boxes[at].content == .Grid { (wide, high) = (true, true) }
         out[at] = (wide, high)
     }
     out

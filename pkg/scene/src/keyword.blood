@@ -141,15 +141,37 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.column_gap = from.column_gap
             to.has_column_gap = from.has_column_gap
         },
-        "justify-content" => to.justify = from.justify,
-        "align-content" => to.align_content = from.align_content,
-        "align-items" => to.align_items = from.align_items,
+        "justify-content" => {
+            to.justify = from.justify
+            to.justify_stretches = from.justify_stretches
+            to.names_start = to.names_start || from.names_start
+        },
+        "align-content" => {
+            to.align_content = from.align_content
+            to.names_start = to.names_start || from.names_start
+        },
+        "align-items" => {
+            to.align_items = from.align_items
+            to.items_are_normal = from.items_are_normal
+            to.names_start = to.names_start || from.names_start
+        },
         "align-self" => {
             to.align_self = from.align_self
             to.self_is_normal = from.self_is_normal
+            to.self_names_start = to.self_names_start || from.self_names_start
         },
-        "justify-items" => to.justifies_items = from.justifies_items,
-        "justify-self" => to.justifies_self = from.justifies_self,
+        "justify-items" => to.justify_items = from.justify_items,
+        "justify-self" => to.justify_self = from.justify_self,
+        "grid-template-columns" => to.grid.columns = from.grid.columns.clone(),
+        "grid-template-rows" => to.grid.rows = from.grid.rows.clone(),
+        "grid-auto-columns" => to.grid.more_columns = from.grid.more_columns.clone(),
+        "grid-auto-rows" => to.grid.more_rows = from.grid.more_rows.clone(),
+        "grid-row-start" => to.place.a = from.place.a,
+        "grid-column-start" => to.place.b = from.place.b,
+        "grid-row-end" => to.place.c = from.place.c,
+        "grid-column-end" => to.place.d = from.place.d,
+        "isolation" => to.isolates = from.isolates,
+        "will-change" => to.will_change = from.will_change,
         "overflow" => to.clips = from.clips,
         "opacity" => to.opacity = from.opacity,
         "background-color" => {
@@ -186,12 +208,13 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 83] = [
+priv const EVERY: [str; 93] = [
     "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
-    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
+    "grid-template-columns", "grid-template-rows", "grid-auto-columns", "grid-auto-rows", "grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "isolation", "will-change", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
     "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode", "animation-delay", "animation-iteration-count", "animation-direction", "animation-play-state", "animation-timing-function", "animation-composition",
 ]
 

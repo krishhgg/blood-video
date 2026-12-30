@@ -317,6 +317,8 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.text.size != b.text.size { out.push("font-size") }
     if a.text.weight != b.text.weight { out.push("font-weight") }
     if a.text.letter_spacing != b.text.letter_spacing { out.push("letter-spacing") }
+    if a.grid.columns != b.grid.columns { out.push("grid-template-columns") }
+    if a.grid.rows != b.grid.rows { out.push("grid-template-rows") }
     let lines_move = match (a.text.line_height, b.text.line_height) {
         (.Times(x), .Times(y)) | (.Px(x), .Px(y)) => x != y,
         _ => false,
