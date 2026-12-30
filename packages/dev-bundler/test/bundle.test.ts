@@ -1239,7 +1239,14 @@ test("what the API package brings along may read import.meta.env too", async (t)
   assert.deepEqual(await linked(inOuter, "export const mode = import.meta\n  .env?.MODE;\n"), [["warning", "BV1010", reader, `${own}/index.js`, 1, 21]]);
   // Nobody counts a byte order mark, and our own files are read without it.
   assert.deepEqual(await linked(inOuter, "\uFEFFexport const mode = import.meta.env;\n"), [["warning", "BV1010", reader, `${own}/index.js`, 1, 21]]);
+  const marked = "\uFEFFexport const mode = import.meta\n.env;\n";
+  assert.deepEqual(await linked(inOuter, marked), [["warning", "BV1010", reader, `${own}/index.js`, 1, 21]]);
+  // The same without a link, in our own package and in one of the project.
+  assert.deepEqual(await found({}), [["warning", "BV1010", reader, `${own}/index.js`]]);
   write(api, { [inOuter]: reads });
+  const project = { ...npmPackage("marked", { "index.js": marked }, { type: "module" }), "src/index.ts": 'import { mode } from "marked";\nconsole.log(mode);\n' };
+  const { diagnostics } = succeeded(await run(installSample(tempFolder(t), project)));
+  assert.deepEqual(diagnostics.map((one) => [one.severity, one.code, one.source]), [["warning", "BV1010", { file: "node_modules/marked/index.js", line: 1, column: 21 }]]);
   // The project may have the same package. No path of this machine is shown.
   const twins = await found({ ...same("inner"), "src/index.ts": 'import { mode } from "inner";\nconsole.log(mode);\n' });
   assert.deepEqual(twins.map((one) => one.slice(2)).sort(), [

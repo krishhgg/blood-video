@@ -520,14 +520,14 @@ function isMetaEnv(code: string, at: number): boolean {
 
 type Lines = (file: string) => { code: string; starts: number[] } | null;
 
-/** The code of a file and where its lines start. Each file is read once. */
+/** The code of a file, as our own loader gives it, and where its lines start. Each file is read once. */
 function linesIn(root: string): Lines {
   const known = new Map<string, ReturnType<Lines>>();
   return (file) => {
     let found = known.get(file);
     if (found === undefined) {
       const path = resolve(root, file);
-      const code = existsSync(path) ? readFileSync(path, "utf8") : null;
+      const code = existsSync(path) ? readable(readFileSync(path, "utf8")) : null;
       found = code === null ? null : { code, starts: [...code.matchAll(/(?<=^|\r\n|[\n\u2028\u2029]|\r(?!\n))/g)].map(({ index }) => index) };
       known.set(file, found);
     }
@@ -543,7 +543,8 @@ interface EnvPlace {
 }
 
 /** The package that reads `import.meta.env` here, or null. Some bundlers set it, and without them it is undefined, as here. */
-function readsEnv(context: Context, linesOf: Lines, { id, location }: esbuild.Message): EnvPlace | null {
+function readsEnv(context: Context, linesOf: Lines, message: esbuild.Message): EnvPlace | null {
+  const { id, location } = message;
   if (id !== "empty-import-meta" || location === null || !isOnDisk(location.file)) return null;
   const file = toPosix(realFileOf(context, location.file));
   const name = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(isOwn(location.file) ? file : location.file)?.[1];
@@ -558,7 +559,8 @@ function readsEnv(context: Context, linesOf: Lines, { id, location }: esbuild.Me
   if (lines === null) return null;
   const { code, starts } = lines;
   const line = starts[location.line - 1] ?? code.length;
-  return isMetaEnv(code, line + Buffer.from(code.slice(line, line + location.column)).subarray(0, location.column).toString().length) ? place : null;
+  const column = withoutMark(context.root, message).location?.column ?? 0;
+  return isMetaEnv(code, line + Buffer.from(code.slice(line, line + column)).subarray(0, column).toString().length) ? place : null;
 }
 
 /** A build that failed has its other findings too. Of these, only import.meta is an error. */
