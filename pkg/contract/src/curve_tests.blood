@@ -61,6 +61,9 @@ test "powers of very large and very small numbers" {
     assert power(2.0, 1e308) == inf && power(0.5, 1e308) == 0.0 && power(1.0, 1e308) == 1.0
     assert power(inf, 2.4) == inf && power(inf, -1.0) == 0.0 && power(inf, 0.0) == 1.0 && power(-inf, 2.0) == 0.0
     assert cube_root(inf) == inf && cube_root(-inf) == -inf
+    for x in [1.7976931348623157e308f64, 5e-324, 0.1, inf] { assert power(x, 1.0) == x && power(-x, 1.0) == 0.0 && signed_power(-x, 1.0) == -x }
+    // Below the largest number by 2e-12 of it, other exponents still have a result.
+    assert (power(1.340780792993e154, 2.0) / 1.340780792993e154 / 1.340780792993e154 - 1.0).abs() < 2.5e-13
     for bad in [power(nan, 1.0), power(1.0, nan), power(1.0, inf), power(-1.0, nan), signed_power(nan, 1.0), cube_root(nan), srgb_encoded(nan), srgb_linear(nan)] { assert bad.is_nan() }
 }
 
