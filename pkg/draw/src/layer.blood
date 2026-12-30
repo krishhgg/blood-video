@@ -231,7 +231,7 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
     if flattens(m) { return .None }
     let bounds = match command {
         .FillRect { rect, .. } => bounds_of(rect),
-        .DrawImage { to, .. } => bounds_of(to),
+        .DrawImage { to, .. } | .TileImage { to, .. } => bounds_of(to),
         .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),
         .BoxShadow { shape, offset, blur, spread, .. } => {

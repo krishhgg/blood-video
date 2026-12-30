@@ -1,0 +1,262 @@
+namespace bvideo.draw
+
+/// A case of capture_tiles.mjs, drawn by us: its name, the pixels, and the box in which it can differ.
+priv fn drawn_tiles(line: str, pictures: image.Image, i: u64) -> (str, Vec<u8>) needs { std.tasks.Tasks } fails { Error, bvideo.picture.Error, image.Error } {
+    let field = line.split("\t")
+    let (sides, tile, to, m) = (floats(field[1]), floats(field[2]), floats(field[3]), floats(field[5]))
+    let (w, h) = (sides[0].to_u64(), sides[1].to_u64())
+    let pixels = crop(pictures.pixels, pictures.w.to_u64(), [i % 20 * 48, i / 20 * 36, w, h])
+    let drawer = Drawer.new(0, 0)
+    drawer.add_picture(hash(0), bvideo.picture.decode(image.png.encode(image.Image { w: w.to_u32(), h: h.to_u32(), pixels }))?)
+    let list = small(64, 64, [
+        fill(box(0.0, 0.0, 64.0, 64.0), 0x26547c),
+        transform(bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
+        .TileImage { image: 0, tile: box(tile[0], tile[1], tile[2], tile[3]), to: box(to[0], to[1], to[2], to[3]), repeat_x: field[4] != "y", repeat_y: field[4] != "x" },
+        .PopTransform,
+    ])
+    list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+    (field[0].clone(), drawer.draw(list, [])?.bytes)
+}
+
+/// A picture of noise, 7 by 5 px, some of it translucent.
+priv fn tile_picture() -> image.Image {
+    let pixels = [((i * 7919 + i * i * 31) % 251).to_u8() for i in 0..140u64]
+    image.Image { w: 7, h: 5, pixels }
+}
+
+/// Draws commands that use the picture on 64 by 48 px.
+priv fn with_tile(move commands: Vec<bvideo.contract.Command>) -> Vec<u8> needs { std.tasks.Tasks } fails { Error, bvideo.contract.Error, bvideo.picture.Error, image.Error } {
+    let drawer = Drawer.new(0, 0)
+    drawer.add_picture(hash(0), bvideo.picture.decode(image.png.encode(tile_picture()))?)
+    let list = small(64, 48, commands)
+    list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+    let _ = list.encode()?
+    drawer.draw(list, [9, 20, 80])?.bytes
+}
+
+priv fn tiled(tile: bvideo.contract.Rect, to: bvideo.contract.Rect) -> bvideo.contract.Command { .TileImage { image: 0, tile, to, repeat_x: true, repeat_y: true } }
+
+test "a picture repeats as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/tiles.png")?, image.Caps.default())?
+        let pictures = image.decode(std.sys.Fs.read("pkg/draw/testdata/tile_pictures.png")?, image.Caps.default())?
+        // Cells within 2 steps, for a seam in one direction and in both. Turned pictures differ at their outlines.
+        let (i, one, both, turned) = (0u64, 0u64, 0u64, 0u64)
+        let all: Vec<u8> = []
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/tiles.tsv")?.lines() {
+            let (name, bytes) = drawn_tiles(line, pictures, i)?
+            let d = compare(bytes, crop(want.pixels, want.w.to_u64(), [i % 20 * 64, i / 20 * 64, 64, 64]), 64, 64)
+            assert d.ssim >= 0.9995
+            if name.contains("turned") { if d.largest > 13 { turned += 1 } } else if d.largest <= 2 { if name.starts_with("one") { one += 1 } else { both += 1 } }
+            for v in bytes { all.push(v) }
+            i += 1
+        }
+        assert (i, one, both, turned) == (240, 120, 76, 1)
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "74cad152053aceb5a782ecb3d5bc4a3fd0586ac51f4a40c37dbfad4825ab883d"
+    }
+}
+
+test "any copy can be the one that is given" {
+    provide { std.tasks.PoolTasks } {
+        let to = box(3.0, 2.0, 50.0, 40.0)
+        let want = with_tile([tiled(box(-6.0, -4.0, 13.0, 9.0), to)])?
+        // The remainder is that of a floor, so copies before `tile` are like those after it.
+        let steps: Vec<f32> = [-70000.0, -3.0, 1.0, 2.0, 5.0, 70000.0]
+        for k in steps { assert with_tile([tiled(box(13.0 * k - 6.0, 9.0 * k - 4.0, 13.0, 9.0), to)])? == want }
+    }
+}
+
+test "a repeated picture that begins far outside stays exact" {
+    provide { std.tasks.PoolTasks } {
+        let near = with_tile([tiled(box(0.0, 0.0, 21.0, 15.0), box(-21.0, -15.0, 100.0, 80.0))])?
+        assert with_tile([tiled(box(0.0, 0.0, 21.0, 15.0), box(-16777216.0, -15728640.0, 16777300.0, 15728700.0))])? == near
+    }
+}
+
+test "very small copies are not drawn, and cost nothing" {
+    provide { std.tasks.PoolTasks } {
+        let empty = with_tile([fill(box(0.0, 0.0, 1.0, 1.0), 0x000000), tiled(box(0.0, 0.0, 9.0, 9.0), box(70.0, 0.0, 9.0, 9.0))])?
+        assert with_tile([fill(box(0.0, 0.0, 1.0, 1.0), 0x000000), tiled(box(0.0, 0.0, 0.001, 0.001), box(0.0, 0.0, 64.0, 48.0))])? == empty
+    }
+}
+
+/// The command in a turned, cut and translucent group.
+priv fn in_group(m: bvideo.contract.Transform, c: bvideo.contract.Command) -> Vec<bvideo.contract.Command> {
+    [transform(m), .PushClip { shape: rounded(box(6.0, 6.0, 30.0, 28.0), 5.0, 5.0, 5.0, 5.0) }, .PushLayer { opacity: 0.6 }, c.clone(), .PopLayer, .PopClip, .PopTransform]
+}
+
+test "one copy of a repeated picture is the picture" {
+    provide { std.tasks.PoolTasks } {
+        let to = box(4.0, 5.0, 37.0, 31.0)
+        let one: bvideo.contract.Command = .DrawImage { image: 0, from: box(0.0, 0.0, 7.0, 5.0), to }
+        for m in [bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }, bvideo.contract.Transform { a: 0.9, b: 0.2, c: -0.2, d: 0.9, e: 9.0, f: 1.0 }] {
+            assert with_tile(in_group(m, tiled(to, to)))? == with_tile(in_group(m, one))?
+        }
+    }
+}
+
+test "next to the outline, a direction without a seam does not show the other side" {
+    provide { std.tasks.PoolTasks } {
+        // The only copy in this row begins a quarter of a pixel before the box, and a turned outline covers pixels there.
+        let m = bvideo.contract.Transform { a: 0.95, b: 0.1, c: -0.1, d: 0.95, e: 6.0, f: 3.0 }
+        let (tile, to) = (box(7.75, 6.0, 50.0, 9.0), box(8.0, 6.0, 30.0, 27.0))
+        let free = with_tile([transform(m), .TileImage { image: 0, tile, to, repeat_x: true, repeat_y: true }, .PopTransform])?
+        assert with_tile([transform(m), .TileImage { image: 0, tile, to, repeat_x: false, repeat_y: true }, .PopTransform])? == free
+    }
+}
+
+test "a seam that only rounding moves into the box is none" {
+    provide { std.tasks.PoolTasks } {
+        // The copy begins 0.0005 px after the box. Were it the copy before, only its last column would show.
+        let (tile, to) = (box(8.0005, 6.0005, 30.0, 9.0), box(8.0, 6.0, 30.0, 27.0))
+        let whole = with_tile([.TileImage { image: 0, tile, to, repeat_x: false, repeat_y: true }])?
+        assert with_tile([.TileImage { image: 0, tile, to, repeat_x: true, repeat_y: true }])? == whole
+    }
+}
+
+test "a seam that only rounding moves past an end of the box is none" {
+    // From 5 to 10 px, with the end or the start of a copy one digit inside of the box.
+    assert first_tile(0.0, 10.0, 5.0, 5.0000005, 1.0, 0.0, true) == (0.0, false)
+    assert first_tile(0.0, 10.0, 9.999999, 5.0, 1.0, 0.0, true) == (10.0, false)
+    // Under a large scale the same can be seen.
+    assert first_tile(0.0, 10.0, 5.0, 5.0000005, 100000.0, 0.0, true).1 && first_tile(0.0, 10.0, 9.999999, 5.0, 100000.0, 0.0, true).1
+}
+
+test "a side of exactly half a pixel rounds up" {
+    provide { std.tasks.PoolTasks } {
+        // 5 times the f32 0.7 is below 3.5, and a picture of 3 px would come from a smaller copy.
+        let d = Drawer.new(0, 0)
+        d.add_picture(hash(0), bvideo.picture.decode(image.png.encode(tile_picture()))?)
+        let list = small(64, 48, [tiled(box(0.0, 0.0, 4.0, 3.5), box(0.0, 0.0, 30.0, 30.0))])
+        list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+        let _ = d.draw(list, [])?
+        assert d.album.copies.len() == 0
+    }
+}
+
+/// 2 by 1 px: red on the left, blue on the right.
+priv fn red_and_blue() -> bvideo.picture.Picture fails { bvideo.picture.Error, image.Error } {
+    bvideo.picture.decode(image.png.encode(image.Image { w: 2, h: 1, pixels: [255, 0, 0, 255, 0, 0, 255, 255] }))?
+}
+
+/// Draws one command that uses it on 4 by 1 px, `scale` times as wide.
+priv fn widened(scale: f32, move command: bvideo.contract.Command) -> Vec<u8> needs { std.tasks.Tasks } fails { Error, bvideo.contract.Error, bvideo.picture.Error, image.Error } {
+    let drawer = Drawer.new(0, 0)
+    drawer.add_picture(hash(0), red_and_blue()?)
+    let list = small(4, 1, [transform(bvideo.contract.Transform { a: scale, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }), command, .PopTransform])
+    list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+    let _ = list.encode()?
+    drawer.draw(list, [])?.bytes
+}
+
+test "a tiny copy under a large scale is the picture as DrawImage has it" {
+    provide { std.tasks.PoolTasks } {
+        // 1/4096 px wide, and 2 px on the surface. An allowance of 0.001 px would be four copies.
+        let tiny = 1.0f32 / 4096.0
+        let one = box(0.0, 0.0, tiny, 1.0)
+        let single = widened(8192.0, .DrawImage { image: 0, from: box(0.0, 0.0, 2.0, 1.0), to: one })?
+        assert single[0] == 255 && single[2] == 0 && single[4] == 0 && single[6] == 255
+        for (x, y) in [(true, true), (true, false), (false, true)] {
+            assert widened(8192.0, .TileImage { image: 0, tile: one, to: one, repeat_x: x, repeat_y: y })? == single
+        }
+        // Two copies: there is a seam in the middle, and both show the whole picture.
+        let two = widened(8192.0, .TileImage { image: 0, tile: one, to: box(0.0, 0.0, 2.0 * tiny, 1.0), repeat_x: true, repeat_y: true })?
+        assert two[0..8] == single[0..8] && two[8..16] == single[0..8]
+    }
+}
+
+test "a narrow box shows the copy that covers it, on both sides of a seam and in both directions" {
+    provide { std.tasks.PoolTasks } {
+        // One pixel of the surface. The copies meet two pixels after it, or two pixels before it.
+        let (one, cut) = (1.0f32 / 8192.0, 1.0f32 / 4096.0)
+        for (start, red, blue) in [(cut, 0u8, 255u8), (cut - 0.5, 0, 255), (-cut, 255, 0), (-cut - 0.5, 255, 0)] {
+            for both in [false, true] {
+                let across = widened(8192.0, .TileImage { image: 0, tile: box(start, 0.0, 0.5, 1.0), to: box(0.0, 0.0, one, 1.0), repeat_x: true, repeat_y: both })?
+                assert across[0] == red && across[2] == blue && across[4] == 0 && across[6] == 0
+            }
+        }
+        // The same downwards, with the picture turned by a transform.
+        let turned = bvideo.contract.Transform { a: 0.0, b: 8192.0, c: 1.0, d: 0.0, e: 0.0, f: 0.0 }
+        for (start, red, blue) in [(cut, 0u8, 255u8), (-cut, 255, 0)] {
+            let drawer = Drawer.new(0, 0)
+            drawer.add_picture(hash(0), red_and_blue()?)
+            let list = small(1, 4, [transform(turned), .TileImage { image: 0, tile: box(start, 0.0, 0.5, 1.0), to: box(0.0, 0.0, one, 1.0), repeat_x: true, repeat_y: false }, .PopTransform])
+            list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+            let down = drawer.draw(list, [])?.bytes
+            assert down[0] == red && down[2] == blue && down[4] == 0 && down[6] == 0
+        }
+    }
+}
+
+test "the copy to count from is not the one behind a tiny box far away" {
+    // The box ends 0.00000006 px before a seam, and the start of the tile is 546 million px away.
+    let (from, length) = (-0.7164307236671448f32, 9.313225746154785e-10f32)
+    let (at, seam) = first_tile(-546127296.0, 1606.2142333984375, from, length, 1.0, from.to_f64(), true)
+    assert !seam && at < from.to_f64() + length.to_f64() && at > from.to_f64() - 1607.0
+}
+
+test "the copy to count from always covers the box, or there is a seam in it" (seed: u64) {
+    let r = std.rand.seeded(seed)
+    // From about 1/16,000 px to 16,000 px, and scales in the same range.
+    let some: fn(u64, u64) -> f64 = { power, part => (1.0 + part.to_f64() / 1024.0) * (1u64 << power).to_f64() / 16384.0 }
+    for _ in 0..2000 {
+        let (size, length, scale) = (some(r.below(28), r.below(1024)).to_f32(), some(r.below(28), r.below(1024)).to_f32(), some(r.below(28), r.below(1024)))
+        let from = ((r.below(4097).to_f64() - 2048.0) / 8.0).to_f32()
+        // Often exactly on a side of the box, or a little beside it.
+        let beside = (r.below(9).to_f64() - 4.0) * some(r.below(28), 0) / 1024.0
+        let tile = (from.to_f64() + (if r.below(2) == 0 { length.to_f64() } else { 0.0 }) + beside + (r.below(7).to_f64() - 3.0) * (1u64 << (r.below(2) * r.below(18))).to_f64() * size.to_f64()).to_f32()
+        let (a, b) = (from.to_f64(), from.to_f64() + length.to_f64())
+        let (at, seam) = first_tile(tile, size, from, length, scale, a, true)
+        assert at < b && at + size.to_f64() > a
+        // What it leaves out can be seen neither on the surface nor in the box.
+        let left_out = std.f64.max(at - a, b - at - size.to_f64())
+        let most = 0.001001 * std.f64.min(length.to_f64(), std.f64.min(1.0, 1.0 / scale))
+        assert seam || left_out <= most
+        // And a seam is really in it.
+        if seam { assert at + size.to_f64() > a && at + size.to_f64() < b }
+    }
+}
+
+test "it does not matter which copy names the tile, also one that is far away" {
+    provide { std.tasks.PoolTasks } {
+        // The seam at 0 is in the middle of a surface of 8 px, and the picture is 2^38 px wide there. So all of it is half way
+        // between the last pixel of a copy and the first one of the next. The farthest copy begins at 2^29 px.
+        let thin = 1.0f32 / 67108864.0
+        for down in [false, true] {
+            let first: Vec<u8> = []
+            for copies in [0.0f32, 1.0, -1.0, 524288.0, -524288.0] {
+                let (matrix, w, h) = if down { (bvideo.contract.Transform { a: 0.0, b: 268435456.0, c: 1.0, d: 0.0, e: 0.0, f: 4.0 }, 1u32, 8u32) } else { (bvideo.contract.Transform { a: 268435456.0, b: 0.0, c: 0.0, d: 1.0, e: 4.0, f: 0.0 }, 8u32, 1u32) }
+                let drawer = Drawer.new(0, 0)
+                drawer.add_picture(hash(0), red_and_blue()?)
+                let list = small(w, h, [transform(matrix), .TileImage { image: 0, tile: box(copies * 1024.0, 0.0, 1024.0, 1.0), to: box(-thin, 0.0, thin * 2.0, 1.0), repeat_x: true, repeat_y: false }, .PopTransform])
+                list.resources = [bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) }]
+                let bytes = drawer.draw(list, [])?.bytes
+                if copies == 0.0 { first = bytes.clone() }
+                assert bytes == first
+                for i in 0..8u64 { assert bytes[i * 4] == 128 && bytes[i * 4 + 1] == 0 && bytes[i * 4 + 2] >= 127 && bytes[i * 4 + 2] <= 128 }
+            }
+        }
+    }
+}
+
+test "every copy that names a tile gives the same first copy" (seed: u64) {
+    let r = std.rand.seeded(seed)
+    let seams = 0u64
+    for _ in 0..2000 {
+        // Numbers of so few digits that every start is exact as `f32`.
+        let size = (1 + r.below(15)).to_f32() * (1u64 << r.below(12)).to_f32() / 16.0
+        let near = (r.below(15).to_f32() - 7.0) * size / 16.0
+        let power = r.below(20)
+        let (from, length) = (near + (r.below(9).to_f32() - 4.0) / (1u64 << power).to_f32() * size, size * (1 + r.below(7)).to_f32() / (1u64 << power).to_f32())
+        let scale = (1u64 << r.below(28)).to_f64()
+        let want = first_tile(near, size, from, length, scale, from.to_f64(), true)
+        if want.1 { seams += 1 }
+        for copies in [1.0f32, -1.0, 3.0, 1024.0, -1024.0, 65536.0, -65536.0] {
+            let start = near + copies * size
+            assert (start.to_f64() - near.to_f64()) == copies.to_f64() * size.to_f64()
+            assert first_tile(start, size, from, length, scale, from.to_f64(), true) == want
+        }
+    }
+    assert seams > 100 && seams < 1900
+}
