@@ -97,7 +97,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `useCurrentFrame`, `useVideoConfig` | Everything |
 | `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
-| `Audio` | Always refused, at the place where it is written |
+| `Audio`, `Html5Audio`, and `Audio` from `@remotion/media` | Draw nothing. Each one that is not `muted` is reported with the address of its file (BV7001). The [render command](../../docs/render.md) leaves the sound out of a folder of pictures, with one warning, and stops if the file is missing. Other props are not checked yet. |
 
 Anything else in this table's right column is reported when it is used. Other names from `remotion` are reported by the bundler.
 

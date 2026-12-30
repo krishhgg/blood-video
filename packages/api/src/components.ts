@@ -100,7 +100,15 @@ export function Img(props: ImgProps): ReactNode {
   return timedElement(host("img", attributes, props), timing, problems);
 }
 
-/** Exists only to be refused, with the place where it was written. */
+/**
+ * Draws nothing, and is reported with the address of its file. The host decides what that means: a folder of pictures has no place
+ * for a sound, but a video without it would be wrong. Only the host knows whether the file is there.
+ */
 export function Audio(props: object): ReactNode {
-  return report(problem("audio", "Audio", "sound is not supported yet", "Remove it, and add the sound to the finished video with another program.", sourceOf(props)));
+  const { src, muted } = props as { src?: unknown; muted?: unknown };
+  if (typeof src !== "string" || src === "") return report(problem("audio", "Audio", 'it needs a "src"', "Give it the address of a sound file.", sourceOf(props)));
+  if (muted === true) return null;
+  // The whole file can be in such an address.
+  const address = src.startsWith("data:") ? "data:" : src;
+  return report(problem("audio", `<Audio src="${address}">`, "sound is not supported yet", "Remove it, and add the sound to the finished video with another program.", sourceOf(props)));
 }
