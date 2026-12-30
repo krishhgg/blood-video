@@ -78,6 +78,10 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, if word.len() == 8 { .PushTransform { matrix, pure_scale: only_scales(matrix) } } else { transform(matrix) })
             open.push(.PopTransform)
         },
+        "path" => {
+            add(mut s, .PushClipPath { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
+            open.push(.PopClipPath)
+        },
         "clip" => {
             add(mut s, .PushClip { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClip)

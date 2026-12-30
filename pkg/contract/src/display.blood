@@ -86,6 +86,9 @@ pub enum Command {
     PopTransform,
     PushClip { shape: RoundedRect },
     PopClip,
+    /// Cuts everything up to `PopClipPath`, like the CSS property `clip-path`. A `PushBackdrop` in it sees only what is in it.
+    PushClipPath { shape: RoundedRect },
+    PopClipPath,
     /// Draws the contents to a clear surface, then composites it once with `opacity`.
     PushLayer { opacity: f32 },
     PopLayer,
@@ -193,7 +196,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked, Backdrop }
+priv enum Scope { Transform, Clip, ClipPath, Layer, Filter, Mask, Masked, Backdrop }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -208,12 +211,17 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             s.push(.Clip, at)?
         },
+        .PushClipPath { shape } => {
+            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            s.push(.ClipPath, at)?
+        },
         .PushLayer { opacity } => {
             if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
             s.push(.Layer, at)?
         },
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
+        .PopClipPath => s.pop(.ClipPath, at)?,
         .PopLayer => s.pop(.Layer, at)?,
         .PushFilter { functions } => {
             if functions.is_empty() { fail invalid(at, "a filter has no function") }
@@ -539,6 +547,11 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_shape(mut out, shape)?
         },
         .PopClip => out.push_u16_le(4),
+        .PushClipPath { shape } => {
+            out.push_u16_le(9)
+            put_shape(mut out, shape)?
+        },
+        .PopClipPath => out.push_u16_le(10),
         .PushLayer { opacity } => {
             out.push_u16_le(5)
             put_f32(mut out, opacity)?
@@ -695,6 +708,8 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         2 => Command.PopTransform,
         3 => Command.PushClip { shape: get_shape(mut r)? },
         4 => Command.PopClip,
+        9 => Command.PushClipPath { shape: get_shape(mut r)? },
+        10 => Command.PopClipPath,
         5 => Command.PushLayer { opacity: get_f32(mut r)? },
         6 => Command.PopLayer,
         32 => {

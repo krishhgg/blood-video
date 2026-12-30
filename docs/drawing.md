@@ -160,6 +160,18 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 **Where these rules come from.** What ends a backdrop: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2, and each entry was tried in Chromium. All other rules were read from recordings, each against other forms: the whole pixels of the box, the mirror at its edges and its place under a scale, the opacity that counts twice, and the picture of the contents that is moved. That moving has 16 places between two pixels: we recorded the values at .2, .4, .6 and .8 first. That scaled images often have 16 such places is general knowledge, source unknown, and gave the idea. 29 more places then confirmed it, on Linux arm64 and x86-64.
 
+### Clip paths
+
+[The contract](contracts/display-list.md#clip-paths) has the rule for the CSS property `clip-path`. `node pkg/draw/testdata/capture_filters.mjs paths` records 117 drawings on Linux x86-64: `inset()` with and without round corners, `circle()` and `ellipse()`, on whole pixels and between them, over texts and groups, under a move, two scales and a turn, together with a filter, a mask and an opacity, and with a backdrop inside. The bounds were written down before the recording: an SSIM of at least 0.99, 2 steps for boxes and 40 for round corners.
+
+- **The SSIM is at least 0.99.** This holds. The lowest is 0.9924.
+- **63 are within 2 steps in every pixel.** 39 of the others have a round outline, and are up to 29 steps off. Four are turned (up to 4), and four have a text (up to 6, and 47 in one that nothing is cut from).
+- **The last 7 have a backdrop inside and are 1.3 times as large.** They miss the bounds, by up to 57 steps along the edges. We did not find the rule.
+
+**A backdrop in a clip path between two pixels.** 400 random drawings without a scale (`BACKDROPS=1 CARDS=inside PATHS=1`, seed 4725) were recorded twice on Linux x86-64, as for the [cards](#backdrops) and with the same bounds. 102 of them have a scaled image that is alone, or an opaque box that covers the backdrop. 19 of these are below 0.99, and such drawings get a warning also without a clip path. None of the other 298 is below 0.99, and the lowest is 0.9951. Six of them have more than 40 steps in single pixels, with 57 at most: a row or a column at an edge, or a letter.
+
+**Where these rules come from.** Filter, clip, mask and opacity in this order: [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement). That a clip path ends what a backdrop sees: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2. Read from recordings, each against other forms: that the numbers are not rounded, that `circle()` has the edges of a round box, and that with a backdrop inside all pixels that a square outline touches stay whole. The last one was wrong in the first version. We changed it after we had seen this list, so the fresh drawings had to confirm it.
+
 ### Clips
 
 [The contract](contracts/display-list.md#clips-inside-each-other) says which clips become one shape and which multiply their coverage. `capture_clips.mjs` records 485 drawings on Linux x86-64: two to four clips inside each other, with and without round corners, under eight transforms, with a transform, a group or a drawing between them, and with fills, images and groups inside. 100 of them are random. No case has a text. How far shadows and texts reach was tried one by one, and is only in our own tests.
