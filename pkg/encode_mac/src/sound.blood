@@ -1,4 +1,4 @@
-/// AAC sound from the encoder built into macOS, through the audio converter of AudioToolbox. `docs/h264.md` describes it.
+/// AAC sound from the encoder built into macOS, through the audio converter of AudioToolbox. `docs/aac.md` describes it.
 namespace bvideo.encode_mac
 
 /// A converter is a `Ref` here, but it is not an object that can be retained.
