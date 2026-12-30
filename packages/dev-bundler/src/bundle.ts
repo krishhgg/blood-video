@@ -443,6 +443,51 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   return { script: contents("bundle.js").toString(), map: contents("bundle.js.map").toString(), styles: contents("bundle.css"), starts: [0], sizes };
 }
 
+const GAP = /\s+|\/\/.*|\/\*[^]*?\*\//y;
+// The whole name: `env$foo` is another property, and so is one with an escape.
+const META_ENV = [/import/y, /\./y, /meta/y, /\??\./y, /env(?![\p{ID_Continue}$\u200c\u200d\\])/uy];
+
+/** Whether `import.meta.env` starts at this place, also with spaces, line breaks and comments in it. */
+function isMetaEnv(code: string, at: number): boolean {
+  const skip = (pattern: RegExp) => {
+    pattern.lastIndex = at;
+    if (!pattern.test(code)) return false;
+    at = pattern.lastIndex;
+    return true;
+  };
+  return META_ENV.every((part) => {
+    while (skip(GAP));
+    return skip(part);
+  });
+}
+
+/** The package that reads `import.meta.env` here, or null. Some bundlers set it, and without them it is undefined, as here. */
+function readsEnv(root: string, { id, location }: esbuild.Message): string | null {
+  const name = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(location?.file ?? "")?.[1];
+  if (id !== "empty-import-meta" || location === null || name === undefined) return null;
+  // The message has one line, and the code may go on in the next one. Columns are counted in bytes.
+  const start = Buffer.from(location.lineText).subarray(location.column).toString();
+  if (isMetaEnv(start, 0)) return name;
+  const file = resolve(root, location.file);
+  // Mostly the line has another whole name, and the file need not be read.
+  if (/^import\.meta\.\w/.test(start) || !["", "file"].includes(location.namespace) || !existsSync(file)) return null;
+  const code = readFileSync(file, "utf8");
+  const line = [...code.matchAll(/(?<=^|\r\n|[\n\u2028\u2029]|\r(?!\n))/g)][location.line - 1]?.index ?? code.length;
+  return isMetaEnv(code, line + Buffer.from(code.slice(line)).subarray(0, location.column).toString().length) ? name : null;
+}
+
+/** A build that failed has its other findings too. Of these, only import.meta is an error. */
+function withMetaErrors(root: string, error: unknown): unknown {
+  const { errors, warnings } = error as Partial<esbuild.BuildFailure>;
+  errors?.push(...(warnings ?? []).filter((message) => message.id === "empty-import-meta" && readsEnv(root, message) === null));
+  return error;
+}
+
+const envWarning = (name: string, { source }: Diagnostic): Diagnostic => ({
+  ...problem("importMeta", "import.meta.env", `the package "${name}" reads this, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", source),
+  severity: "warning",
+});
+
 /** The diagnostics of a build that failed. Any other error is a fault of this program. */
 function failures(error: unknown, correct = (message: esbuild.Message) => message): Diagnostic[] {
   const { errors } = error as Partial<esbuild.BuildFailure>;
@@ -653,7 +698,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
           "indirect-require": "warning",
           // esbuild hides this one for dependencies.
           "import-is-undefined": "warning",
-          "empty-import-meta": "error",
+          "empty-import-meta": "warning",
           "css-syntax-error": "error",
           "unsupported-jsx-comment": "error",
         },
@@ -671,6 +716,8 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
           redirects(context),
         ],
       });
+    } catch (error) {
+      throw withMetaErrors(root, error);
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }
@@ -690,6 +737,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const messages = built.warnings.flatMap((message) => {
+    if (message.id === "empty-import-meta") {
+      const [name, found] = [readsEnv(root, message), fromEsbuild(withoutMark(root, message), "error")];
+      return name === null ? found : envWarning(name, found);
+    }
     const diagnostic = fromEsbuild(withoutMark(root, message), "warning");
     // Dependencies often look whether another package has some function.
     const fromDependency = inDependency(diagnostic.source?.file ?? "");

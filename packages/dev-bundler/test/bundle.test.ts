@@ -12,6 +12,7 @@ import { newQuickJSWASMModuleFromVariant, type QuickJSSyncVariant } from "quickj
 import { CODES } from "../src/diagnostics.ts";
 import type { HostNode } from "./api-double/src/renderer.ts";
 import { type BundleOptions, type BundleResult, bundle, type Diagnostic, formatDiagnostic, writeBundle } from "../src/bundle.ts";
+import { engines } from "./run-bundle.ts";
 
 const sample = join(import.meta.dirname, "fixtures/sample-project");
 const apiPackage = join(import.meta.dirname, "api-double");
@@ -625,6 +626,43 @@ test("the classic JSX comment in a dependency is an error only if it has JSX", a
   assert.deepEqual(errors.map(place), [{ code: "BV1012", file: "node_modules/esm-dep/index.js", line: 1, column: 5 }]);
   // Compiled packages keep the comment.
   succeeded(await run(installSample(tempFolder(t), dependency('export const Badge = () => React.createElement("b");\n'))));
+});
+
+test("a package may look for import.meta.env, which is undefined, and for nothing else of import.meta", async (t) => {
+  const looks = 'export const mode = (import.meta.env ? import.meta.env.MODE : void 0) !== "production";\nexport const all = { ...import.meta?.env };\n';
+  const using = (code: string) => ({ ...npmPackage("meta", { "index.js": code }, { type: "module" }), "src/index.ts": 'import * as meta from "meta";\nglobalThis.found = [meta.mode, meta.all];\n' });
+  const result = succeeded(await run(installSample(tempFolder(t), using(looks))));
+  // One for each time it is read, also where the package has asked before.
+  assert.deepEqual(result.diagnostics.map((d) => [d.severity, d.feature, place(d)]), [[1, 22], [1, 40], [2, 25]].map(([line = 0, column = 0]) => ["warning", "import.meta.env", { code: "BV1010", file: "node_modules/meta/index.js", line, column }]));
+  assert.match(result.diagnostics[0]?.message ?? "", /the package "meta" reads this, and here it is undefined/);
+  assert.equal(await engines.QuickJS("", text(result.files["bundle.js"]), "JSON.stringify(found)"), "[true,{}]");
+
+  const [error, ...others] = await errorsFor(t, using(`${looks}export const here = new URL("a.wasm", import.meta.url);\n`));
+  assert.deepEqual([others.length, error && place(error)], [0, { code: "BV1010", file: "node_modules/meta/index.js", line: 3, column: 39 }]);
+  assert.match(error?.fix ?? "", /version of this package/);
+  // The name may go on in the next line, and have comments in it.
+  const spread = '\uFEFF/* é */ export const mode = import.meta\n  .env;\r\nexport const all = [import/*x*/.meta/* .url\n */ ?. // y\r  env,\u2028"é", import.meta/*x*/.env];\n';
+  const found = succeeded(await run(installSample(tempFolder(t), using(spread))));
+  assert.deepEqual(found.diagnostics.map((d) => [d.severity, d.feature, d.source?.line, d.source?.column]), [["warning", "import.meta.env", 1, 29], ["warning", "import.meta.env", 3, 21], ["warning", "import.meta.env", 6, 6]]);
+  for (const other of ["import.meta\n  .url", "import.meta/* .env */.url", "import.meta/*\n*/.env2", "import.meta // .env\n"]) {
+    const errors = await errorsFor(t, using(`export const other = ${other};\n`));
+    assert.deepEqual(errors.map((d) => d.feature), ["import.meta"], other);
+  }
+  // Another property is not import.meta.env.
+  for (const other of ["env$foo", "envs", "env\\u0061", "enve\u0301", "environment"]) {
+    const found = await errorsFor(t, using(`export const other = import.meta.${other};\n`));
+    assert.deepEqual(found.map((d) => d.feature), ["import.meta"], other);
+  }
+  // A linked package of a workspace is not below node_modules.
+  const linked = installSample(tempFolder(t), { "packages/@me/linked/package.json": '{ "name": "@me/linked", "type": "module", "main": "index.js" }', "packages/@me/linked/index.js": looks, "src/index.ts": 'import * as meta from "@me/linked";\nglobalThis.found = meta;\n' });
+  mkdirSync(join(linked, "node_modules/@me"), { recursive: true });
+  symlinkSync("../../packages/@me/linked", join(linked, "node_modules/@me/linked"));
+  assert.deepEqual((await run(linked)).diagnostics.map((d) => [d.severity, place(d).file]), Array.from({ length: 3 }, () => ["error", "packages/@me/linked/index.js"]));
+  const scoped = succeeded(await run(installSample(tempFolder(t), { ...npmPackage("@me/meta", { "index.js": "globalThis.MARK = import.meta.env?.MODE;\n" }, { type: "module" }), "src/index.ts": 'import "@me/meta";\n' })));
+  assert.deepEqual(scoped.diagnostics.map(({ message }) => /"(.*)"/.exec(message)?.[1]), ["@me/meta"]);
+  // Also if something else is wrong.
+  const both = await errorsFor(t, { ...using(looks), "src/index.ts": 'import "./gone";\nimport "meta";\nglobalThis.found = import.meta.env;\n' });
+  assert.deepEqual(both.map((d) => [d.code, d.source?.line]), [["BV1004", 1], ["BV1010", 3]]);
 });
 
 test("unsupported code is an error with file, line and column", async (t) => {
