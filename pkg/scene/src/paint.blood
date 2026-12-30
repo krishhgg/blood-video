@@ -184,12 +184,12 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
     let outer = p.enter(at)
-    p.decorate(images, at)
+    p.decorate(images, faces, at)
     let raised: Vec<(i64, u64)> = []
     p.raised(at, mut raised)
     raised.sort_by { a, b => a.0.cmp(b.0) }
     for (z, child) in raised { if z < 0 { p.raise(images, faces, child) } }
-    p.blocks(images, at)
+    p.blocks(images, faces, at)
     p.contents(images, faces, at)
     for (z, child) in raised { if z >= 0 { p.raise(images, faces, child) } }
     p.leave(at, outer)
@@ -207,18 +207,18 @@ fn Painter.refuse_inline_opacity(mut p: Painter, source: Option<bvideo.contract.
 
 /// A box that is painted in one go. What is raised in it belongs to the context around it.
 fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
-    p.decorate(images, at)
-    p.blocks(images, at)
+    p.decorate(images, faces, at)
+    p.blocks(images, faces, at)
     p.contents(images, faces, at)
 }
 
 /// The backgrounds and borders of the blocks in a box.
-fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
+fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     if p.boxes[at].content == .Flex { return }
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
-        p.decorate(images, child)
-        p.blocks(images, child)
+        p.decorate(images, faces, child)
+        p.blocks(images, faces, child)
     }
 }
 
@@ -472,7 +472,7 @@ priv fn times(m: [f64; 6], n: [f64; 6]) -> [f64; 6] {
 }
 
 /// Shadow, background and border of a box.
-fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
+fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     if p.boxes[at].is_anonymous || at == 0 { return }
     let s = p.boxes[at].style
     let (_, _, w, h) = p.edges(at)
@@ -495,23 +495,134 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     }
     if is_empty { return }
     let has_gradient = s.gradient.is_some() && !p.is_covered(images, at)
-    if s.clips_to_text && (has_background || has_gradient) && p.is_box_on_page(at) {
-        p.refuse(at, "background-clip", "a background that only the letters show is not supported", "Remove `background-clip: text`, and give the text a `color`.")
-    }
     let is_round = shape.radii != SQUARE_RADII
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.
     let is_image = p.boxes[at].content is .Image && (s.background.a > 0.0 || s.gradient.is_some())
     let is_cut = (is_image && !(is_round && has_border)) || (is_round && has_background && (has_gradient || has_border) && !(has_border && has_solid_border(s)))
+    let is_masked = s.clips_to_text && (has_background || has_gradient)
+    if is_masked {
+        p.push_letters(faces, at)
+        if p.letters_cross(faces, shape) {
+            p.found.warning("BV5013", "background-clip", "this element is turned or skewed, and a letter reaches over an edge of its background, so the picture may differ. Look at the letters there: a browser cuts them off hard, and here the edge is soft", p.boxes[at].source.clone(), "Give the element a `padding`, so that the background is larger than the letters.")
+        }
+    }
+    let is_trimmed = is_masked && p.trim(at, shape.rect)
     if is_cut { p.push_clip(at, "background", shape) }
     let filled = if is_cut { square(shape) } else { p.under_border(at, shape) }
     // Under an opaque gradient the colour shows at round corners only if it is not cut there as well.
     let is_under = is_cut && is_round && has_gradient && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
     if has_background && !is_under { p.commands.push(if filled.radii != SQUARE_RADII { .FillRoundedRect { shape: filled, color: s.background } } else { .FillRect { rect: filled.rect, color: s.background } }) }
     if has_gradient && s.gradient is .Some(g) { p.gradient(at, filled, g) }
+    if is_masked {
+        if is_cut { p.commands.push(.PopClip) }
+        if is_trimmed { p.commands.push(.PopClip) }
+        p.commands.push(.PopMask)
+        p.layers -= 1
+        if has_border { p.border(at, shape, false) }
+        return
+    }
     if has_border { p.border(at, shape, is_cut && is_round) }
     if is_cut { p.commands.push(.PopClip) }
 }
+
+/// Opens a mask with the letters of an element, for its background. They are opaque and black, whatever their colour is:
+/// `docs/contracts/display-list.md`, "Masks".
+fn Painter.push_letters(mut p: Painter, faces: Vec<Face>, at: u64) {
+    p.commands.push(.PushMask)
+    p.layers += 1
+    p.check_depth(at, "background-clip")
+    let before = p.base
+    p.base = p.open.len()
+    p.letters(faces, at)
+    while p.open.len() > p.base { p.close_clip() }
+    p.base = before
+    p.commands.push(.UseMask)
+}
+
+/// Whether an open mask has a letter that reaches over the edge of this shape, or closer to it than a pixel, and the edge is
+/// not upright. The control points of a letter lie around it, so this can be true for one that ends just before the edge.
+fn Painter.letters_cross(p: Painter, faces: Vec<Face>, shape: bvideo.contract.RoundedRect) -> bool {
+    let m = p.map()
+    let area = (m[0] * m[3] - m[1] * m[2]).abs()
+    if (m[1] == 0.0 && m[2] == 0.0) || area == 0.0 { return false }
+    // A pixel, across each pair of edges. A round corner leaves less than a third of its radius free.
+    let r = shape.radii
+    let largest = 0.0f64
+    for c in [r.top_left, r.top_right, r.bottom_right, r.bottom_left] { largest = std.f64.max(largest, std.f64.max(c.x.to_f64(), c.y.to_f64())) }
+    let corner = largest * 0.3
+    let (across, down) = (std.f64.hypot(m[2], m[3]) / area + corner, std.f64.hypot(m[0], m[1]) / area + corner)
+    let (left, top) = (shape.rect.x.to_f64() + across, shape.rect.y.to_f64() + down)
+    let (right, bottom) = ((shape.rect.x + shape.rect.width).to_f64() - across, (shape.rect.y + shape.rect.height).to_f64() - down)
+    let i = p.commands.len()
+    while i > 0 && p.commands[i - 1] != .PushMask {
+        i -= 1
+        let .DrawGlyphs { font: file, size, glyphs, .. } = p.commands[i] else { continue }
+        let hash = p.resources[file.to_u64()].sha256
+        for face in faces {
+            if face.sha256 != hash { continue }
+            let scale = size.to_f64() / face.font.units_per_em().to_f64() / font.UNIT.to_f64()
+            for g in glyphs {
+                // A letter that cannot be read is reported where it is drawn.
+                let outline = face.font.outline(g.id) catch { font.Malformed { .. } => continue }
+                for q in outline.points {
+                    // In a font, y points up.
+                    let (x, y) = (g.x.to_f64() + q.x.to_f64() * scale, g.y.to_f64() - q.y.to_f64() * scale)
+                    if x < left || x > right || y < top || y > bottom { return true }
+                }
+            }
+            break
+        }
+    }
+    false
+}
+
+/// Behind letters, Chromium does not draw the part of a pixel below one half at the edge of a background. Opens a clip that
+/// cuts such parts off, and says whether it was needed: `docs/contracts/display-list.md`, "Masks".
+fn Painter.trim(mut p: Painter, at: u64, box: bvideo.contract.Rect) -> bool {
+    let m = p.map()
+    if m[1] != 0.0 || m[2] != 0.0 || m[0] == 0.0 || m[3] == 0.0 { return false }
+    let (left, right, is_cut_across) = trimmed(box.x.to_f64(), box.width.to_f64(), m[0], m[4])
+    let (top, bottom, is_cut_down) = trimmed(box.y.to_f64(), box.height.to_f64(), m[3], m[5])
+    if !is_cut_across && !is_cut_down { return false }
+    p.push_clip(at, "background-clip", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(left), y: f(top), width: f(std.f64.max(right - left, 0.0)), height: f(std.f64.max(bottom - top, 0.0)) }, radii: SQUARE_RADII })
+    true
+}
+
+/// Two sides of a box after this scale and move, each on a whole pixel if a part below one half lies outside of it, and
+/// whether one is. A side that stays is a pixel further out, so that the clip does not cut it a second time.
+priv fn trimmed(from: f64, size: f64, scale: f64, by: f64) -> (f64, f64, bool) {
+    let (a, b) = (from * scale + by, (from + size) * scale + by)
+    let (first, last) = (std.f64.min(a, b), std.f64.max(a, b))
+    let (low, high) = ((first + 0.5).floor(), (last + 0.5).floor())
+    // The last digits of the sums are no part of a pixel.
+    let (is_low, is_high) = (low - first > 0.0001, last - high > 0.0001)
+    let (x, y) = (if is_low { low } else { first.floor() - 1.0 }, if is_high { high } else { last.ceil() + 1.0 })
+    let (c, d) = ((x - by) / scale, (y - by) / scale)
+    (std.f64.min(c, d), std.f64.max(c, d), is_low || is_high)
+}
+
+/// The letters in a box. Those of an absolute box in it are not in the mask.
+fn Painter.letters(mut p: Painter, faces: Vec<Face>, at: u64) {
+    if p.boxes[at].content == .Lines {
+        p.clip_to(p.clips_of_lines(at), at)
+        for i in 0..p.lines[at].pieces.len() { if !p.lines[at].pieces[i].glyphs.is_empty() { p.piece(faces, at, i, BLACK) } }
+        return
+    }
+    for child in p.boxes[at].children.clone() { if p.has_flat_letters(child) { p.letters(faces, child) } }
+}
+
+/// Whether the letters of a box belong into the mask of an element around it. How a box counts that is moved or drawn as a
+/// group is not recorded, so it is refused.
+fn Painter.has_flat_letters(mut p: Painter, at: u64) -> bool {
+    if !p.is_raised(at) { return true }
+    if p.boxes[at].style.position != .Absolute && p.has_text(at) && p.is_box_on_page(at) {
+        p.refuse(at, "background-clip", "an element with a `position`, a transform, an opacity, a filter, a mask or a `z-index` is not supported inside of one with `background-clip: text`", "Put `background-clip: text` and the background on this element instead.")
+    }
+    false
+}
+
+fn Painter.has_text(p: Painter, at: u64) -> bool { p.boxes[at].paragraph.parts.any({ part => part is .Text { .. } }) || p.boxes[at].children.any({ child => p.has_text(child) }) }
 
 /// What a background fills. Under an opaque and round border it ends in the middle of the border, so that it
 /// does not show at the edge.
@@ -851,10 +962,7 @@ priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: b
 fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     let items = p.items(at)
     if items.is_empty() && !p.boxes[at].paragraph.looks.any({ k => k.style.gradient.is_some() || !k.style.shadows.is_empty() }) { return }
-    // Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
-    let clips = p.sites[at].clips.clone()
-    if p.boxes[at].style.clips { clips.push(at) }
-    p.clip_to(clips, at)
+    p.clip_to(p.clips_of_lines(at), at)
     if !p.is_seen(at, EVERYWHERE) { return }
     p.check_inline(at, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
@@ -871,13 +979,26 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         }
         // Glyphs can reach out of their line, so for text the place does not count.
         if item.color.a > 0.0 { p.seen += 1 }
-        let piece = p.lines[at].pieces[item.i].clone()
-        let font = p.resource(.Font, faces[piece.face].sha256)
-        // The baseline is on a whole pixel before any transform.
-        let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
-        let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        p.piece(faces, at, item.i, item.color)
     }
+}
+
+/// Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
+fn Painter.clips_of_lines(p: Painter, at: u64) -> Vec<u64> {
+    let clips = p.sites[at].clips.clone()
+    if p.boxes[at].style.clips { clips.push(at) }
+    clips
+}
+
+/// Draws the letters of one piece of text.
+fn Painter.piece(mut p: Painter, faces: Vec<Face>, at: u64, i: u64, color: bvideo.contract.Color) {
+    let (x, y) = (p.sites[at].x, p.sites[at].y)
+    let piece = p.lines[at].pieces[i].clone()
+    let font = p.resource(.Font, faces[piece.face].sha256)
+    // The baseline is on a whole pixel before any transform.
+    let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
+    let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
+    p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color, glyphs })
 }
 
 /// Where a part of an inline element is, before any rounding.
