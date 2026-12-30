@@ -2,7 +2,13 @@
 /// painted exactly is reported.
 namespace bvideo.scene
 
-pub struct Painted { pub list: bvideo.contract.DisplayList, pub found: Findings, pub shown: Vec<ShownImage> }
+pub struct Painted {
+    pub list: bvideo.contract.DisplayList
+    pub found: Findings
+    pub shown: Vec<ShownImage>
+    /// How many parts of lines were looked at.
+    priv work: u64
+}
 
 /// One of the images that `paint` was given, and the first element in the list that shows it. The list itself knows only
 /// digests, and two files can have the same one.
@@ -29,10 +35,10 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
     let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
-    let Painter { commands, resources, shown, cut_by, found, .. } = move p
+    let Painter { commands, resources, shown, cut_by, found, work, .. } = move p
     let list = bvideo.contract.DisplayList { width, height, resources, commands }
     warn_of_clips(list, cut_by, mut found)
-    Painted { list, found, shown }
+    Painted { list, found, shown, work }
 }
 
 /// Whether a display list can hold all this. Counts at least the bytes that it takes.
@@ -69,6 +75,8 @@ priv struct Painter {
     base: u64
     /// Groups with an opacity that are open.
     layers: u64 = 0
+    /// Parts, texts and pieces of lines that were looked at.
+    work: u64 = 0
 }
 
 /// The largest scale at which we saw Chromium draw a box, of 30 px. At ten times that it draws nothing.
@@ -206,19 +214,11 @@ fn Painter.is_faded(p: Painter, at: u64, part: u64) -> bool {
 }
 
 /// The part after the end of the inline element that starts at `part`.
-fn Painter.end_of_element(p: Painter, at: u64, part: u64) -> u64 {
-    let end = part + 1
-    let depth = 1u64
-    while end < p.boxes[at].paragraph.parts.len() && depth > 0 {
-        match p.boxes[at].paragraph.parts[end] { .Open { .. } => depth += 1, .Close { .. } => depth -= 1, _ => {} }
-        end += 1
-    }
-    end
-}
+fn Painter.end_of_element(p: Painter, at: u64, part: u64) -> u64 { p.boxes[at].paragraph.after[part] }
 
 /// The parts of the lines that are painted together: those of a box, or with `element` those of the inline
 /// element that starts there. Without the elements with an opacity in them.
-fn Painter.own_parts(p: Painter, at: u64, element: Option<u64>) -> Vec<u64> {
+fn Painter.own_parts(mut p: Painter, at: u64, element: Option<u64>) -> Vec<u64> {
     let out: Vec<u64> = []
     let part = element ?? 0
     let to = if element is .Some(e) { p.end_of_element(at, e) } else { p.boxes[at].paragraph.parts.len() }
@@ -227,6 +227,7 @@ fn Painter.own_parts(p: Painter, at: u64, element: Option<u64>) -> Vec<u64> {
             out.push(part)
             part += 1
         }
+        p.work += 1
     }
     out
 }
@@ -879,7 +880,7 @@ priv enum ItemKind { Text, Background, Image }
 fn Painter.text(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, element: Option<u64>) {
     let parts = p.own_parts(at, element)
     let items = p.items(at, parts)
-    if items.is_empty() && !p.boxes[at].paragraph.looks.any({ k => k.style.gradient.is_some() || !k.style.shadows.is_empty() }) { return }
+    if items.is_empty() && !parts.any({ part => p.has_unpainted(at, part) }) { return }
     p.clip_to(p.clips_of_lines(at), at)
     if !p.is_seen(at, EVERYWHERE) { return }
     p.check_inline(at, parts, items)
@@ -928,22 +929,26 @@ fn Painter.place_of(p: Painter, at: u64, part: Fragment) -> Extent {
     Extent { left: x.to_f64() / 64.0, top: y.to_f64() / 64.0, right: (x + part.width).to_f64() / 64.0, bottom: (y + part.height).to_f64() / 64.0 }
 }
 
+/// Whether an inline element starts at this part that has a gradient or a shadow.
+fn Painter.has_unpainted(p: Painter, at: u64, part: u64) -> bool {
+    let .Open { look, .. } = p.boxes[at].paragraph.parts[part] else { return false }
+    let s = p.boxes[at].paragraph.looks[look].style
+    s.gradient.is_some() || !s.shadows.is_empty()
+}
+
 /// Reports what inline elements have that is not supported, if it can be seen.
 fn Painter.check_inline(mut p: Painter, at: u64, parts: Vec<u64>, items: Vec<LineItem>) {
+    // The parts that can be seen, in their order.
+    let seen = [item.part for item in items if item.color.a > 0.0 && (item.kind == .Text || p.lines[at].fragments[item.i].width > 0)]
+    seen.sort()
     for part in parts {
         let .Open { look, .. } = p.boxes[at].paragraph.parts[part] else { continue }
         let s = p.boxes[at].paragraph.looks[look].style.clone()
         let source = p.boxes[at].paragraph.looks[look].source.clone()
         // Text and backgrounds from here to the end of the element.
-        let end = p.end_of_element(at, part)
-        let is_there = false
-        for item in items {
-            if item.part >= part && item.part < end && item.color.a > 0.0 && (item.kind == .Text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
-        }
-        if s.layer.is_some() && is_there { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
-        for i in 0..p.lines[at].fragments.len() {
+        if s.layer.is_some() && first_from(seen, part) < first_from(seen, p.end_of_element(at, part)) { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
+        for i in p.fragments_of(at, look) {
             let fragment = p.lines[at].fragments[i]
-            if fragment.look != look { continue }
             let place = p.place_of(at, fragment)
             let has_size = fragment.width > 0 && fragment.height > 0
             if has_size && p.is_on_page(place) {
@@ -957,26 +962,42 @@ fn Painter.check_inline(mut p: Painter, at: u64, parts: Vec<u64>, items: Vec<Lin
     }
 }
 
+/// The place of the first value in a sorted list that is not below this one.
+priv fn first_from(list: Vec<u64>, value: u64) -> u64 {
+    let (first, end) = (0u64, list.len())
+    while first < end {
+        let middle = (first + end) / 2
+        if list[middle] < value { first = middle + 1 } else { end = middle }
+    }
+    first
+}
+
+/// Where the parts of an inline element are in `fragments`, and counts them.
+fn Painter.fragments_of(mut p: Painter, at: u64, look: u64) -> Vec<u64> {
+    let found = p.lines[at].fragments_of(look)
+    p.work += 1 + found.len()
+    found
+}
+
 /// What can be seen in these parts of the lines of a box, in the order in which it is painted.
-fn Painter.items(p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
+fn Painter.items(mut p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
     let out: Vec<LineItem> = []
     for part in parts {
         match p.boxes[at].paragraph.parts[part] {
             // Clear text too, because it counts for the clips around it.
             .Text { node, .. } => {
-                for i in 0..p.lines[at].pieces.len() {
+                let found = p.lines[at].pieces_of(node)
+                p.work += 1 + found.len()
+                for i in found {
                     let piece = p.lines[at].pieces[i]
-                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, kind: .Text, i, color: piece.color }) }
+                    if !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, kind: .Text, i, color: piece.color }) }
                 }
             },
             .Open { look, .. } => {
-                let k = p.boxes[at].paragraph.looks[look]
-                let s = k.style
-                if s.background.a == 0.0 { continue }
-                for i in 0..p.lines[at].fragments.len() {
-                    let fragment = p.lines[at].fragments[i]
-                    if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, kind: .Background, i, color: s.background }) }
-                }
+                let color = p.boxes[at].paragraph.looks[look].style.background
+                if color.a == 0.0 { continue }
+                let ascent = p.boxes[at].paragraph.looks[look].ascent
+                for i in p.fragments_of(at, look) { out.push(LineItem { baseline: p.lines[at].fragments[i].y + ascent, part, kind: .Background, i, color }) }
             },
             .Image { box, nth, .. } => {
                 // If the layout is not finished, not every one has a place.

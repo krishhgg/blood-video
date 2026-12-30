@@ -374,6 +374,49 @@ test "the work of a line grows evenly with its elements" {
     }
 }
 
+test "the pieces of a node and the parts of an element are found by sorted places" {
+    provide { std.sys.Host } {
+        let one = "a <span style=\"background-color: #eee\">b c <span style=\"color: red\">d e</span></span><span></span> "
+        let (_, laid) = lay_out_page(faces()?, "<div style=\"font-family: 'PT Serif'; width: 30px\">${repeated(one, 9)}</div>", 640, 360)?
+        let longest = 0u64
+        for l in laid.lines {
+            // One more than there are, for keys without any.
+            for key in 0..laid.boxes.len() + 200 {
+                let pieces = [i for i in 0..l.pieces.len() if l.pieces[i].node == key]
+                let parts = [i for i in 0..l.fragments.len() if l.fragments[i].look == key]
+                longest = std.num.max(longest, parts.len())
+                assert l.pieces_of(key) == pieces
+                assert l.fragments_of(key) == parts
+            }
+        }
+        // Some elements are on several lines, or this would say little.
+        assert longest > 1
+    }
+}
+
+/// How many parts of lines are looked at to paint twice as many of something: about twice as many, not four times.
+priv fn assert_painting_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } {
+    let steps: Vec<u64> = []
+    for count in [256u64, 512] {
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">${repeated(one, count)}</div>", 640, 360)?
+        let painted = paint(move laid, [], fonts, 640, 360)
+        assert painted.found.list.is_empty()
+        assert painted.work >= count
+        steps.push(painted.work)
+    }
+    assert steps[1] * 10 <= steps[0] * 23
+}
+
+test "the work of painting grows evenly with groups and coloured elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["<span style=\"opacity: 0.5\">a</span> ", "<span style=\"background-color: #eee\">a</span> ", "<span style=\"opacity: 0.5; background-color: #eee\">a <span style=\"opacity: 0.5\">b</span></span> ", "a <span>b</span> "] {
+            assert_painting_grows_evenly(fonts, "width: 90px", one)?
+            assert_painting_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+    }
+}
+
 test "images that are missing are reported" {
     assert page("<img src=\"river.png\" style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
