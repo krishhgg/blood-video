@@ -1,0 +1,201 @@
+/// The project's JavaScript, for one worker. If the time follows the video, a script can ask in the middle of a frame how large an
+/// element is, or what of it can be seen. It runs in the thread of the worker, which then waits, so a second thread lays out what there is so
+/// far and answers. That one lives as long as the runtime and sleeps until there is a question: a video that measures nothing never waits for it.
+namespace bvideo.render
+
+/// End it with [[Script.close]].
+linear struct Script {
+    priv rt: bvideo.js.Runtime
+    /// None if the script cannot ask, because its frames can come in any order.
+    priv helper: Option<Helper>
+}
+
+priv linear struct Helper { thread: std.sys.Thread<()>, page: std.sync.Shared<std.sync.Mutex<Page>> }
+
+/// What the helper needs for an answer. The worker lends its state while the script makes a frame, and this has a stand-in at all other
+/// times. The script waits for each answer. Only if it reaches a limit of time does it end before the answer, and then the worker waits
+/// for the lock.
+priv struct Page { w: Worker, is_lent: bool = false, n: u32, time: Option<f64>, found: Vec<Found> }
+
+priv linear struct Help { desk: bvideo.js.Desk, page: std.sync.Shared<std.sync.Mutex<Page>>, project: Content, width: u32, height: u32 }
+
+/// Loads the project. `asks_time` is as for [[Content.open_runtime]].
+fn Job.open_script(job: Job, mut asks_time: bool) -> Script needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    let p = job.project
+    if job.engine.time != .FollowsVideo {
+        let rt = p.open_runtime(job.engine, job.props, job.video.metadata, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
+        return Script { rt: move rt, helper: .None }
+    }
+    let desk = bvideo.js.Desk.open() catch { e => fail Stopped { list: [explain(e)] } }
+    let key = desk.key()
+    // Before the script loads, because it can ask from its first line on.
+    let helper = start_helper(move desk, job)?
+    match try p.open_runtime(job.engine, job.props, job.video.metadata, mut asks_time, .Some(key)) {
+        .Ok(rt) => Script { rt: move rt, helper: .Some(move helper) }
+        // The desk knows that no script comes any more, so the helper ends.
+        .Err(e) => { end_helper(.Some(move helper)); fail Stopped { list: [explain(e)] } }
+    }
+}
+
+fn Script.close(move js: Script) needs { bvideo.js.Engine } {
+    let Script { rt, helper } = move js
+    // The helper hears this, and ends.
+    bvideo.js.Runtime.close(move rt)
+    end_helper(move helper)
+}
+
+/// Waits until it has ended. The runtime must be closed before.
+priv fn end_helper(move helper: Option<Helper>) {
+    if move helper is .Some(h) {
+        let Helper { thread, page } = move h
+        std.sys.Thread.join(move thread)
+        std.sync.Shared.release_mutex(move page)
+    }
+}
+
+fn Script.uses_time(js: Script) -> bool needs { bvideo.js.Engine } { js.rt.uses_time() }
+
+/// Lets the script make frame `n`, and answers its questions. They bring the tree to the state that the script has at that moment, so
+/// the message of the frame has only the changes after the last question.
+fn Worker.evaluate(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> bvideo.js.Evaluation needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let time_ms = n.to_f64() * 1000.0 / job.video.fps
+    let .Some(helper) = js.helper else { return js.rt.evaluate(job.video.id, job.props, n, time_ms)? }
+    // The images, the fonts and the time of the last question can be other ones.
+    w.sizes = .None
+    std.sync.Shared.with_mutex(helper.page, { mut page =>
+        page.is_lent = true
+        page.n = n
+        page.time = time_of(job, n)
+        std.mem.swap(mut page.w, mut w)
+    })
+    let out = try js.rt.evaluate(job.video.id, job.props, n, time_ms)
+    std.sync.Shared.with_mutex(helper.page, { mut page =>
+        std.mem.swap(mut page.w, mut w)
+        page.is_lent = false
+        found.append_move(std.mem.take(mut page.found))
+    })
+    w.sizes = .None
+    out?
+}
+
+priv fn start_helper(move desk: bvideo.js.Desk, job: Job) -> Helper needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    let page = std.sync.Shared.new_mutex(Page { w: new_worker(), n: job.first, time: .None, found: [] })
+    let help = Help { desk: move desk, page: page.share(), project: job.project.to_owned(), width: job.video.width, height: job.video.height }
+    match std.sys.Thread.spawn(move help, std.sys.Thread.Options { name: .Some("sizes"), stack_bytes: .Some(STACK) }, { move h => answer_all(move h) }) {
+        .Ok(thread) => Helper { thread: move thread, page: move page }
+        .Err(e) => {
+            let std.sys.Thread.SpawnError { arg, error } = move e
+            end_help(move arg)
+            std.sync.Shared.release_mutex(move page)
+            fail stopped(problem("BV6022", "JavaScript", "the thread that answers its questions cannot be started: ${error.kind.message()}", .Some("Use fewer workers.")))
+        }
+    }
+}
+
+priv fn end_help(move h: Help) needs { bvideo.js.Engine } {
+    let Help { desk, page, .. } = move h
+    bvideo.js.Desk.close(move desk)
+    std.sync.Shared.release_mutex(move page)
+}
+
+/// Until the runtime is closed.
+priv fn answer_all(move h: Help) needs { bvideo.js.Engine, std.sys.Fs } {
+    while true {
+        match h.desk.next() {
+            .Asked(q) => match std.sync.Shared.with_mutex(h.page, { mut page => try page.answer(h.project, h.width, h.height, move q) }) {
+                .Ok(numbers) => h.desk.answer(numbers)
+                .Err(no) => h.desk.refuse(no.reason)
+            }
+            .CallEnded => ()
+            .Left => break
+        }
+    }
+    end_help(move h)
+}
+
+@derive(Copy)
+priv enum About { Sizes, VisiblePart }
+
+/// Why a script gets no answer. It is part of a sentence, so it has no dot at its end.
+priv struct NoAnswer { reason: str }
+
+/// The numbers of one element, in the order that the writing API expects: see `Size` and `visiblePart` in packages/api/src. What is wrong
+/// with the page so far is also wrong with the frame, because its picture can depend on the answer.
+priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q: bvideo.js.Question) -> Vec<f64> needs { std.sys.Fs } fails { NoAnswer } {
+    // Every other question has no answer in the render command yet.
+    let about = match q.about {
+        .Sizes => About.Sizes
+        .VisiblePart => About.VisiblePart
+        .Computed => fail NoAnswer { reason: "the render command cannot give a computed style yet" }
+        .SoundLength | .SoundRange | .SoundSamples => fail NoAnswer { reason: "the render command cannot read a sound for the script yet" }
+        .Fetch | .Body => fail NoAnswer { reason: "the render command cannot load anything for the script yet" }
+        .Rule => fail NoAnswer { reason: "the render command cannot say yet whether a browser takes a CSS rule" }
+    }
+    // While the script loads, or after a limit of time. Then nobody hears it.
+    if !page.is_lent { fail NoAnswer { reason: "no frame is being made" } }
+    let n = page.n
+    let bvideo.js.Question { ops, node, fonts, .. } = move q
+    if ops is .Some(bytes) {
+        page.w.sizes = .None
+        let scene = bvideo.contract.SceneOps.decode(bytes) catch { e => { page.found.push(at_frame(n, problem("BV9004", "scene message", "$e", .None))); fail NoAnswer { reason: "$e" } } }
+        page.w.tree.apply(scene.ops) catch { e => {
+            let d = e.to_diagnostic()
+            page.found.push(at_frame(n, d.clone()))
+            fail NoAnswer { reason: d.message.clone() }
+        } }
+    }
+    if fonts != page.w.asked {
+        page.w.sizes = .None
+        try { page.w.load_fonts(p, move fonts)? } catch { Stopped { list } => {
+            for f in list { page.found.push(at_frame(n, f.diagnostic.clone())) }
+            fail NoAnswer { reason: "${list[0].diagnostic.feature}: ${list[0].diagnostic.message}" }
+        } }
+    }
+    if page.w.sizes.is_none() {
+        let (sizes, styled) = page.w.measure(p.images, width, height, page.time) catch { bvideo.scene.Unsure { found: wrong } => {
+            for d in wrong.list { page.found.push(at_frame(n, say_why(p, d))) }
+            let first = wrong.list.find_index({ d => d.severity == .Error }) ?? 0
+            fail NoAnswer { reason: "${wrong.list[first].feature}: ${wrong.list[first].message}" }
+        } }
+        page.w.sizes = .Some(move sizes)
+        // In a browser a transition can start at a question: the styles count then as at the end of a frame. Recorded in Chromium 161.
+        page.w.moved = page.w.follow(move styled)
+    }
+    let .Some(sizes) = page.w.sizes else { fail NoAnswer { reason: "there is no layout" } }
+    let unknown = "the layout does not know this element, which is a fault in Blood Video"
+    match about {
+        .Sizes => {
+            let size = sizes.of(node) catch { bvideo.scene.NoSize { reason } => fail NoAnswer { reason } }
+            numbers_of(size ?? fail NoAnswer { reason: unknown })
+        }
+        .VisiblePart => {
+            let part = sizes.visible(node) catch { bvideo.scene.NoSize { reason } => fail NoAnswer { reason } }
+            let known = part ?? fail NoAnswer { reason: unknown }
+            match known {
+                .Nothing => [0.0f64, 0.0, -1.0, -1.0].to_vec()
+                .Part(r) => [r.x, r.y, r.width, r.height].to_vec()
+            }
+        }
+    }
+}
+
+/// Lays out the page as it is now, with the time of the frame that is being made and the styles of the last moment before it. This is
+/// the only place that does it for a question.
+priv fn Worker.measure(w: Worker, images: Vec<bvideo.scene.ImageFacts>, width: u32, height: u32, time: Option<f64>) -> (bvideo.scene.Sizes, bvideo.scene.Styled) fails { bvideo.scene.Unsure } {
+    let laid = bvideo.scene.lay_out(w.tree, images, w.faces, width, height, w.sheets, true, time, w.before)
+    (bvideo.scene.sizes_in(w.tree, laid)?, laid.styled(w.tree))
+}
+
+/// `s.scroll` is not among them: the writing API has to take 21 numbers first.
+priv fn numbers_of(s: bvideo.scene.ElementSize) -> Vec<f64> {
+    let whole: fn(bvideo.scene.WholeRect) -> [f64; 4] = { r => [r.x.to_f64(), r.y.to_f64(), r.width.to_f64(), r.height.to_f64()] }
+    let exact: fn(bvideo.scene.SizeRect) -> [f64; 4] = { r => [r.x, r.y, r.width, r.height] }
+    let out: Vec<f64> = []
+    for x in exact(s.rect) { out.push(x) }
+    for x in whole(s.offset) { out.push(x) }
+    out.push(if s.offset_parent is .Some(id) { id.to_f64() } else { -1.0 })
+    for x in whole(s.client) { out.push(x) }
+    for x in exact(s.content) { out.push(x) }
+    for x in s.border_box { out.push(x) }
+    out
+}
