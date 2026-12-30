@@ -138,8 +138,15 @@ priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, pr
     }
     if stop.is_asked() { fail bvideo.render.interrupted() }
     // Something can have got the name meanwhile.
-    bvideo.render.look_at_file(output, overwrite)?
-    let _ = file.finish() catch { e => fail cannot_encode(output, e) }
+    if overwrite {
+        bvideo.render.look_at_file(output, true)?
+        let _ = file.finish() catch { e => fail cannot_encode(output, e) }
+    } else {
+        let _ = file.finish_new() catch { e => {
+            bvideo.render.look_at_file(output, false)?
+            fail cannot_encode(output, e)
+        } }
+    }
     found
 }
 

@@ -14,7 +14,7 @@
 //    program of pkg/encode_frames, makes from the PNG frames in their order. It passes check-video but for the order, see docs/vp9.md:
 //    hardly anything moves in some of its frames, and the encoder saves bits there. How many pictures that are is printed.
 //  - A film with sound does not become a silent video: it stops with BV7001, and an older file stays.
-//  - Ctrl-C and --overwrite=false leave an older video as it was. All of this needs ffmpeg.
+//  - Ctrl-C and --overwrite=false leave an older video as it was, the second one also if it appears during the render. All of this needs ffmpeg.
 //
 // Exit code: 0 passed, 1 failed.
 import { execFile, spawn } from "node:child_process";
@@ -245,6 +245,18 @@ async function olderVideo() {
   const same = (when) => {
     if (!isDeepStrictEqual(readdirSync(at), ["film.webm"]) || readFileSync(film, "utf8") !== "from before") problems.push(`${when} the older file did not stay as it was: ${readdirSync(at).join(", ")}`);
   };
+  // The name is still free at the start, and taken as soon as the encoder has begun.
+  const late = join(folder, "late");
+  mkdirSync(late);
+  const rendering = render("title-card/src/index.ts", "TitleCard", join(late, "film.webm"), "--overwrite=false");
+  let isOver = false;
+  void rendering.then(() => (isOver = true), () => (isOver = true));
+  while (!isOver && !readdirSync(late, { withFileTypes: true }).some((entry) => entry.isFile())) await new Promise((next) => setTimeout(next, 5));
+  if (isOver) problems.push("the render was over before the encoder began");
+  writeFileSync(join(late, "film.webm"), "from another program");
+  const beaten = await rendering;
+  if (beaten.status !== 1 || !beaten.stderr.includes("BV6020") || !beaten.stderr.includes("something with this name exists")) problems.push(`for a name that is taken during the render the exit code is ${beaten.status}, with this text: ${beaten.stderr}`);
+  if (!isDeepStrictEqual(readdirSync(late), ["film.webm"]) || readFileSync(join(late, "film.webm"), "utf8") !== "from another program") problems.push(`the file of another program did not stay as it was: ${readdirSync(late).join(", ")}`);
   const refused = await render("title-card/src/index.ts", "TitleCard", film, "--overwrite=false");
   if (refused.status !== 1 || !refused.stderr.includes("BV6020")) problems.push(`the exit code is ${refused.status}, with this text: ${refused.stderr}`);
   same("without the right to replace it");
