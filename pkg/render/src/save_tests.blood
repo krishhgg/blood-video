@@ -140,7 +140,7 @@ test "an animation of a style sheet follows the video, also over frames that a w
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let bundle = dir.join("bundle")?
-        write_bundle(bundle, std.bytes.of_str(scripted(build, body)), [], [std.bytes.of_str("@keyframes redder { from { background-color: rgb(0, 0, 0) } to { background-color: rgb(30, 0, 0) } }").to_vec()])?
+        write_bundle(bundle, std.bytes.of_str(scripted(build, body)), [], [std.bytes.of_str("@keyframes redder { from { background-color: rgb(0, 0, 0) } to { background-color: rgb(30, 0, 0) } }")])?
         let p = open_project(bundle)?
         defer Project.close(move p)
         let video = Composition { fps: 30.0, ..small_film(20)? }

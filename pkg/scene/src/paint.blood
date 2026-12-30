@@ -47,7 +47,7 @@ priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -
     commands.len() <= bvideo.contract.MAX_RECORDS && bytes <= bvideo.contract.MAX_MESSAGE
 }
 
-priv struct Painter {
+struct Painter {
     boxes: Vec<LayoutBox>
     placed: Vec<Placed>
     lines: Vec<Lines>

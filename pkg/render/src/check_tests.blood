@@ -400,9 +400,9 @@ test "a transition is an error only if a value changes from one frame to the nex
     let box = element(1, "div", [("position", "absolute"), ("width", "64px"), ("height", "36px"), ("transition", "opacity 1s")], [])
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for (change, first, last, wanted) in [
-            ("", 0u32, 19u32, [])
             // There and back between two frames of one block.
-            ("if (frame === 7) writer.setStyle(1, 'opacity', '0.5'); if (frame === 8) writer.setStyle(1, 'opacity', '1');", 0, 19, ["7/2"].to_vec())
+            ("if (frame === 7) writer.setStyle(1, 'opacity', '0.5'); if (frame === 8) writer.setStyle(1, 'opacity', '1');", 0u32, 19u32, ["7/2"].to_vec())
+            ("", 0, 19, [])
             // Exactly between two blocks of 2, 4 and 8 workers.
             ("if (frame === 10) writer.setStyle(1, 'opacity', '0.5');", 0, 19, ["10/1"].to_vec())
             ("if (frame === 5) writer.setStyle(1, 'opacity', '0.5');", 0, 19, ["5/1"].to_vec())
