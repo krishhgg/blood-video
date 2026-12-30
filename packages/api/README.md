@@ -133,7 +133,7 @@ Anything else in this table's right column is reported when it is used. Other na
 
 The samples of a file stay with the host. `visualizeAudio()` asks for the few that a frame needs. Reading `channelWaveforms[0]` loads that whole channel, and a script can hold 16,000,000 samples of all files together. More is an error. With several files, it can come with one worker and not with eight, because each worker holds only what its own frames read. The arrays are the same in every frame, so do not write into them. A copy such as `{...audioData}` works and loads nothing. `JSON.stringify(audioData)` loads every channel.
 
-**The bars of a loud file can differ visibly from Remotion's if it does not have 48,000 samples a second**, and a warning says so. Near full volume the smallest difference between Chrome's filter and ours decides whether a sample wraps around. Measured with WAV files against Chromium 161 on Linux x86-64, as bars of `64 * 5 * sqrt(value)` pixels, at most 64, with 256 values and smoothing:
+**The bars of a loud file can differ visibly from Remotion's if it does not have 48,000 samples a second**, and a warning says so. It also comes if you draw another channel, as with `channelWaveforms: [audioData.channelWaveforms[1]]`, but not for an array that you copied yourself. Near full volume the smallest difference between Chrome's filter and ours decides whether a sample wraps around. Measured with WAV files against Chromium 161 on Linux x86-64, as bars of `64 * 5 * sqrt(value)` pixels, at most 64, with 256 values and smoothing:
 
 | Sound with 44,100 samples a second | Bars more than 1 px off | 99 % are under | Worst |
 | --- | --- | --- | --- |

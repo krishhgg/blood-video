@@ -8,13 +8,13 @@ import { visualizeAudio } from "../src/media-utils.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, type Host, type ReplayedNode, Replayer } from "./engine-host.ts";
 
-/** Sample `i` of a channel. Only + - * / and %, so that every engine has the same. The second channel is half as loud. */
-const SAMPLE = "(asset, channel, i) => ((i * 7 % 61) / 30 - 1) * (asset.includes('loud') ? 1.2 : 0.5) / (channel + 1)";
+/** Sample `i` of a channel. Only + - * / and %, so that every engine has the same. The second channel is half as loud, or twice if the name has "right". */
+const SAMPLE = "(asset, channel, i) => ((i * 7 % 61) / 30 - 1) * (asset.includes('loud') ? 1.2 : 0.5) / (asset.includes('right') ? 2 - channel : channel + 1)";
 const HOST = `
   globalThis.asked = [];
   const sample = ${SAMPLE};
   // Samples in the file, samples a second in the file, channels.
-  const files = { "/public/a.wav": [16000, 48000, 2], "/public/short.wav": [16000, 48000, 1], "/public/loud.wav": [16000, 48000, 1], "/public/loud44.wav": [14701, 44100, 1], "/public/calm44.wav": [14701, 44100, 1], "/public/most.wav": [16000000, 48000, 1], "/public/more.wav": [16000001, 48000, 1], "/public/pieces.wav": [2500000, 48000, 1] };
+  const files = { "/public/a.wav": [16000, 48000, 2], "/public/short.wav": [16000, 48000, 1], "/public/loud.wav": [16000, 48000, 1], "/public/loud44.wav": [14701, 44100, 1], "/public/loudright44.wav": [14701, 44100, 2], "/public/calm44.wav": [14701, 44100, 1], "/public/most.wav": [16000000, 48000, 1], "/public/more.wav": [16000001, 48000, 1], "/public/pieces.wav": [2500000, 48000, 1] };
   const lengthOf = (asset) => { if (!files[asset]) throw new Error("WAV format 6 is not supported"); return files[asset]; };
   globalThis.bloodVideo = {
     soundLength: (asset) => { asked.push("length " + asset); return lengthOf(asset); },
@@ -140,6 +140,15 @@ test("loud files with another rate give one warning, if their bars are drawn", a
   assert.deepEqual(await warnings("loud44.wav", "bars(data, frame)"), both);
   assert.deepEqual(await warnings("loud44.wav", "data.channelWaveforms[0].length && bars(data, frame)"), both);
   assert.deepEqual(await warnings("loud44.wav", "data.durationInSeconds"), []);
+  // The project can draw from a list of its own. The channel that it draws decides.
+  const right = both.map((text) => text.replace("loud44", "loudright44"));
+  assert.deepEqual(await warnings("loud44.wav", "bars({ ...data, channelWaveforms: data.channelWaveforms.slice() }, frame)"), both);
+  assert.deepEqual(await warnings("loudright44.wav", "bars({ ...data, channelWaveforms: [data.channelWaveforms[1]] }, frame)"), right);
+  assert.deepEqual(await warnings("loudright44.wav", "bars({ ...data, channelWaveforms: [data.channelWaveforms[0]] }, frame)"), []);
+  assert.deepEqual(await warnings("loudright44.wav", "bars(data, frame)"), []);
+  // Samples of the project itself, in the place of those of the file.
+  assert.deepEqual(await warnings("loud44.wav", "(data.channelWaveforms = [new Float32Array(16000)], bars(data, frame))"), []);
+  assert.deepEqual(await warnings("loud44.wav", "(data.channelWaveforms[0] = new Float32Array(16000), bars(data, frame))"), []);
   assert.deepEqual(await warnings("loud.wav", "bars(data, frame)"), []);
   assert.deepEqual(await warnings("calm44.wav", "bars(data, frame)"), []);
 });

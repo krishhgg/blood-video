@@ -87,6 +87,7 @@ class Sound {
     const all = new Float32Array(this.length);
     for (let at = 0; at < all.length; at += PIECE) all.set(this.read(channel, at, Math.min(PIECE, all.length - at)), at);
     held += this.length;
+    byArray.set(all, { sound: this, channel });
     put(list, channel, all);
     return all;
   }
@@ -96,9 +97,9 @@ class Sound {
    * two filters decides. A file with 48,000 samples a second has none: recorded for three loud sounds, each cut at full volume in two ways.
    * The text is the same in every frame, so the report has it once.
    */
-  warn(): void {
+  warn(channel: number): void {
     if (this.#fileRate === RATE) return;
-    const [low, high] = this.range(0) as [number, number];
+    const [low, high] = this.range(channel) as [number, number];
     if (low >= -1 && high <= 1) return;
     note(problem("audio", `visualizeAudio() ${PACKAGE}`, `${this.asset} has ${this.#fileRate} samples a second and is so loud that some go beyond full volume when they are changed to ${RATE}. Its bars can differ visibly from Remotion's`, `Save the file with ${RATE} samples a second.`, null, "warning"));
   }
@@ -108,6 +109,8 @@ const put = (list: Float32Array[], channel: number, value: Float32Array): void =
 /** Docs: a file is loaded once. */
 const known = new Map<string, Sound>();
 const byList = new WeakMap<object, Sound>();
+/** The channels that were read as a whole. A project can put them into a list of its own, for example to draw the second one. */
+const byArray = new WeakMap<object, { sound: Sound; channel: number }>();
 
 function load(name: string, src: string, options: UseAudioDataOptions | undefined): MediaUtilsAudioData {
   const feature = `${name}() ${PACKAGE}`;
@@ -132,10 +135,16 @@ export const getAudioData = async (src: string, options?: UseAudioDataOptions): 
 /** Docs: null until the data is loaded. The host answers at once, so it is there in the first render and nothing has to hold the frame. */
 export const useAudioData = (src: string, options?: UseAudioDataOptions): MediaUtilsAudioData | null => load("useAudioData", src, options);
 
+/** The sound of a list whose first channel nobody has read as a whole. */
+function unread(list: Float32Array[] | undefined): Sound | null {
+  const sound = typeof list === "object" && list !== null ? byList.get(list) : undefined;
+  return sound !== undefined && Object.getOwnPropertyDescriptor(list, 0)?.get === sound.first ? sound : null;
+}
+
 /** The first channel of a file that nobody has read as a whole. After that the project may have written into it, and its list counts. */
 export function unreadSamples(list: Float32Array[] | undefined): Samples | null {
-  const sound = typeof list === "object" && list !== null ? byList.get(list) : undefined;
-  if (sound === undefined || Object.getOwnPropertyDescriptor(list, 0)?.get !== sound.first) return null;
+  const sound = unread(list);
+  if (sound === null) return null;
   return {
     length: sound.length,
     peak: (size) => Math.max(...sound.range(0).map((sample) => Math.abs(size(sample)))),
@@ -143,5 +152,10 @@ export function unreadSamples(list: Float32Array[] | undefined): Samples | null 
   };
 }
 
-/** To be called when bars are drawn from this list. */
-export const drawsFrom = (list: Float32Array[]): void => byList.get(list)?.warn();
+/** To be called when bars are drawn from the first channel of this list. */
+export function drawsFrom(list: Float32Array[]): void {
+  const sound = unread(list);
+  if (sound !== null) return sound.warn(0);
+  const from = byArray.get(list[0]!);
+  from?.sound.warn(from.channel);
+}
