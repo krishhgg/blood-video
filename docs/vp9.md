@@ -41,6 +41,8 @@ let report = v.finish()?
 
 The size must be even, and the rate from 1 to 1,000,000,000 pictures in a second. The pictures must be opaque.
 
+**Colours compared with Remotion.** Our files hold BT.709 and say so completely. By default, Remotion 4.0.550 writes BT.601 and does not name the matrix (recorded on Linux x86-64 at 320x240), so a player has to guess, and the colours of the two files can look a little different.
+
 **The same pictures give the same bytes** on one type of processor, with any number of threads from 2. One thread would give another video, so it is refused. **arm64 and x86-64 give slightly different files.** libvpx has its own code for each. libvpx's own program `vpxenc`, with the settings above and 5 threads, turned the same 150 pictures into 11,828 kB on arm64 and 11,953 kB on x86-64.
 
 ## Measurements
