@@ -144,6 +144,19 @@ test "rem on the root counts from its own size, but not in font-size" {
     assert m.units.rem == 32.0 && m.page.width == .Set(.Px(96.0))
 }
 
+test "a selector finds an attribute that React writes with capitals" {
+    let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }, PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
+    t.apply([.SetAttribute { id: 1, name: "videoWidth", value: "640" }])?
+    let sheet = "[videowidth] { top: 1px } [videoWidth] { left: 2px } [videowidth=\"640\"] { right: 3px } [videowidth=\"641\"] { bottom: 4px }"
+    let found = Findings { list: [] }
+    let m = match_all(t, styles_of([sheet], 640, 360), 640, 360, mut found)
+    assert found.list.is_empty()
+    // Whether the attribute itself is reported is not asked here.
+    let (one, other) = (style_of(t.nodes[1], 1, m, m.page, true, mut found).inset, style_of(t.nodes[2], 2, m, m.page, true, mut found).inset)
+    assert one.a == .Set(.Px(1.0)) && one.d == .Set(.Px(2.0)) && one.b == .Set(.Px(3.0)) && one.c == .Auto
+    assert other.a == .Auto && other.b == .Auto && other.c == .Auto && other.d == .Auto
+}
+
 test "the margin that the browser gives the page comes back with revert" {
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
     for (css, wanted) in [("", 0.0f64), ("body { margin: revert }", 8.0), ("* { margin: revert-rule }", 0.0), ("@layer a { body { margin: 3px } }", 0.0)] {
@@ -257,17 +270,4 @@ test "the deepest tree with style sheets fits on the stack of a thread" {
             }
         }
     }
-}
-
-test "a selector finds an attribute that React writes with capitals" {
-    let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }, PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
-    t.apply([.SetAttribute { id: 1, name: "videoWidth", value: "640" }])?
-    let sheet = "[videowidth] { top: 1px } [videoWidth] { left: 2px } [videowidth=\"640\"] { right: 3px } [videowidth=\"641\"] { bottom: 4px }"
-    let found = Findings { list: [] }
-    let m = match_all(t, styles_of([sheet], 640, 360), 640, 360, mut found)
-    assert found.list.is_empty()
-    // Whether the attribute itself is reported is not asked here.
-    let (one, other) = (style_of(t.nodes[1], 1, m, m.page, true, mut found).inset, style_of(t.nodes[2], 2, m, m.page, true, mut found).inset)
-    assert one.a == .Set(.Px(1.0)) && one.d == .Set(.Px(2.0)) && one.b == .Set(.Px(3.0)) && one.c == .Auto
-    assert other.a == .Auto && other.b == .Auto && other.c == .Auto && other.d == .Auto
 }
