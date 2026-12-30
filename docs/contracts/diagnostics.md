@@ -91,7 +91,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1018 | Wrong bundler option |
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root and the folders of `--also-read` |
-| BV1021 | `typeof window` in the project's own code. There is no window, so the code for a browser does not run. A warning, but the picture may differ. |
+| BV1021 | The project's own code asks for something that only a browser has, such as `typeof window`, `"fetch" in globalThis` or `globalThis.matchMedia`. It is not here, so the code for a browser does not run. A warning, but the picture may differ. |
 | BV1022 | A `react-is` older than 19 in the bundle. It takes no element of React 19 for an element. A warning, but the picture may differ. It names the packages whose files in the bundle import it. The code that needs it may have been dropped. Not reported if only `hoist-non-react-statics` 3.3.2 imports it, in one of the 24 releases from 16.7.0 to 18.3.1: on React 19.3.1 it copied the same statics as with `react-is` 19.3.1 between all pairs of a class, a function, `memo`, `forwardRef` and `memo(forwardRef())`. |
 | BV1023 | Source text left out of the bundle's source map, because the source maps that the file carries in itself cannot be cut out. A warning, once for each file |
 | BV1030 | File of the bundle missing or changed, or a bundle from another version |
@@ -107,20 +107,26 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3005 | Event that never happens |
 | BV3006 | Use of a DOM element through a ref |
 | BV3007 | Part of the browser that does not exist |
-| BV3008 | Value that differs between runs, such as the time or a random number. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
+| BV3008 | Value that differs between runs, such as the time, a random number, or what a listener for `resize` has counted. An error in the project's own code. A warning if an npm package asks for it: the picture may differ. |
 | BV3009 | Nothing is left that could finish the frame |
 | BV3010 | Composition missing or not valid, or its id is there twice. Also one that is larger than a picture can be (`MAX_SIDE`), or whose frame rate is no fraction that a video can hold |
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end |
-| BV3014 | Timer still running when the frame was complete |
+| BV3014 | Timer still running when the frame was complete. An error in the project's own code. A warning if an npm package set it, or if it was set while the project loaded: the picture may differ. |
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
+| BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |
+| BV3018 | Code that asked for a part of the browser and caught the error, so it may take another path than in Remotion. A warning: the picture may differ. It names the part, but not the frame or who asked. |
+| BV3019 | Something that React 19 took away without an error, such as `defaultProps` of a function component. A warning: with React 19 the picture is the same in Remotion, but the project may have been written for React 18. |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
 | BV3030 | The code of the project failed |
 | BV3031 | `--props` is not valid |
 | BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. One frame reports up to 255 different problems of layout and painting, and then this one. |
+| BV3033 | The project uses the time, and it follows the video. A warning that names the first call, and also the first that asks for a date: a video starts at 1 January 2026, 00:00 UTC. Only if the host lets the time follow the video |
+| BV3034 | The project uses random numbers, and they are the same in every render. A warning that names the first call. Only if the host lets the time follow the video |
+| BV3035 | Frame that comes too late for time that follows the video. It would need all frames before it |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
