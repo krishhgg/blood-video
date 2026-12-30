@@ -1,2 +1,2 @@
-import { canSplit } from "test-page/refused";
-globalThis.canSplit = canSplit;
+import { canCount } from "test-page/refused";
+globalThis.canCount = canCount;
