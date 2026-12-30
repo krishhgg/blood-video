@@ -71,13 +71,23 @@ priv fn reason(e: bvideo.sysfont.Error) -> str {
     }
 }
 
+/// Why a font that the computer names cannot be used, if so.
+priv fn refusal(doubt: Option<str>, f: bvideo.sysfont.Font) -> Option<str> {
+    if doubt is .Some(d) { return .Some("we do not know whether a browser takes it: $d") }
+    if f.is_coloured { return .Some("it has coloured letters, which are not supported") }
+    if f.is_variable { return .Some("it is a variable font, which is not supported") }
+    if f.format != "TrueType" { return .Some("it has ${f.format} outlines, which are not supported") }
+    if f.index != 0 { return .Some("it is in a file with several fonts, which is not supported") }
+    .None
+}
+
 /// Asks the computer about one list.
 priv fn ask(settings: str, wish: bvideo.scene.FontWish) -> Known needs { bvideo.sysfont.Library, std.sys.Fs } fails { bvideo.sysfont.Error } {
     let found = bvideo.sysfont.look_up(settings, [listed(name) for name in wish.families], wish.weight.to_f64(), wish.italic)?
     let known = Known { wish: wish.clone(), fonts: [], gaps: [], left_out: found.left_out }
     for (link, font) in found.fonts {
         let family = if font.families.is_empty() { font.name.clone() } else { font.families[0].clone() }
-        let why: Option<str> = if link.doubt is .Some(d) { .Some("we do not know whether a browser takes it: $d") } else if font.is_coloured { .Some("it has coloured letters, which are not supported") } else if font.is_variable { .Some("it is a variable font, which is not supported") } else if font.format != "TrueType" { .Some("it has ${font.format} outlines, which are not supported") } else if font.index != 0 { .Some("it is in a file with several fonts, which is not supported") } else { .None }
+        let why = refusal(link.doubt, font)
         if why is .Some(w) {
             known.gaps.push((link.nth, "the computer's font \"$family\" (${font.path}) cannot be used: $w"))
             continue
@@ -159,12 +169,13 @@ fn Worker.note_installed(mut w: Worker, n: u32, laid: bvideo.scene.Findings, mut
         let face = w.faces[i]
         let .Some(a) = face.answer else { continue }
         let kind = match (face.weight >= 600, face.italic) { (true, true) => " bold italic", (true, false) => " bold", (false, true) => " italic", _ => "" }
-        let text = "\"${face.family}\"$kind for `font-family: ${std.text.join(a.wish.families, ", ")}`"
+        let asked = if a.wish.families.is_empty() { "text without a `font-family`" } else { "`font-family: ${std.text.join(a.wish.families, ", ")}`" }
+        let text = "\"${face.family}\"$kind for $asked"
         if !w.installed.used.contains(text) { w.installed.used.push(text) }
     }
     for wish in laid.wishes {
         for f in w.families { if wish.families.any({ name => name.lower() == f.name }) { for one in f.wrong { found.push(at_frame(n, one.diagnostic.clone())) } } }
-        let feature = "font-family: ${std.text.join(wish.families, ", ")}"
+        let feature = if wish.families.is_empty() { "font-family" } else { "font-family: ${std.text.join(wish.families, ", ")}" }
         let known = w.installed.known.find_index({ k => k.wish == wish })
         if known is .Some(i) {
             if !w.installed.known[i].gaps.is_empty() { found.push(at_frame(n, problem("BV4011", feature, w.installed.known[i].gaps[0].1, .Some("Load a font file, and name it first.")))) }

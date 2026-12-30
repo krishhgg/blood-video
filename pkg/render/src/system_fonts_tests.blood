@@ -59,3 +59,60 @@ test "what the computer cannot give is an error with a reason" {
         assert none.any { m => m.starts_with("BV4011 Severity.Error font-family: Poppins: the fonts of this computer cannot be used: fontconfig cannot read its settings") }
     }
 }
+
+test "each kind of font that cannot be used has a reason" {
+    let good = bvideo.sysfont.Font { families: ["A"], name: "A", format: "TrueType", path: "/a.ttf", index: 0, weight: 80.0, slant: 0, is_coloured: false, is_variable: false, problem: .None }
+    assert refusal(.None, good) == .None
+    let cases = [
+        (refusal(.Some("why"), good), "we do not know whether a browser takes it: why"), (refusal(.None, bvideo.sysfont.Font { is_coloured: true, ..good.clone() }), "it has coloured letters, which are not supported")
+        (refusal(.None, bvideo.sysfont.Font { is_variable: true, ..good.clone() }), "it is a variable font, which is not supported")
+        (refusal(.None, bvideo.sysfont.Font { format: "CFF", ..good.clone() }), "it has CFF outlines, which are not supported")
+        (refusal(.None, bvideo.sysfont.Font { index: 1, ..good.clone() }), "it is in a file with several fonts, which is not supported")
+    ]
+    for (got, wanted) in cases { assert (got ?? "") == wanted }
+}
+
+/// The font as the only one of a collection: 16 bytes before it, and all places in it moved by them (OpenType, "Font Collections").
+priv fn collection_of(font: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = [0x74, 0x74, 0x63, 0x66, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 16]
+    for b in font { out.push(b) }
+    let tables = font[4].to_u64() * 256 + font[5].to_u64()
+    for i in 0..tables {
+        let at = 16 + 12 + 16 * i + 8
+        let place = 16u32
+        for k in 0..4u64 { place += out[at + k].to_u32() << (24 - 8 * k.to_u32()) }
+        for k in 0..4u64 { out[at + k] = (place >> (24 - 8 * k.to_u32()) & 0xFF).to_u8() }
+    }
+    out
+}
+
+@target(os: "linux")
+test "a font that cannot be used stops the film where it is the one, and is named" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        // Poppins is only a collection here.
+        std.sys.Fs.write(dir.join("fonts/a.ttf")?, collection_of(std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?))?
+        std.sys.Fs.remove(dir.join("fonts/b.ttf")?)?
+        for workers in [1u64, 4] {
+            let told = told_with(dir, "c$workers", text_film("['Poppins']", "a"), fonts, workers)?
+            if !told.any({ m => m.starts_with("BV4011 Severity.Error font-family: Poppins: the computer's font \"Poppins\" (") && m.contains("fonts/a.ttf) cannot be used: ") }) { assert std.text.join(told, "\n") == "a collection" }
+            // Before it in the list there is a good one that has the letter.
+            let fine = told_with(dir, "d$workers", text_film("['PT Serif, Poppins']", "a"), fonts, workers)?
+            assert std.text.join(fine, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif, Poppins`. Another computer can draw the text differently"
+        }
+    }
+}
+
+@target(os: "linux")
+test "text without a font-family gets the browser's own font" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        let script = scripted("${element(1, "div", [("font-size", "20px")], [])}writer.createText(2, 'ab'); writer.insert(2, 1, 0)", "")
+        let told = told_with(dir, "none", script, fonts, 2)?
+        assert told.len() == 1 && told[0].starts_with("BV4011 Severity.Warning") && told[0].contains(" for text without a `font-family`. Another")
+    }
+}

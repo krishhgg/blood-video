@@ -259,14 +259,16 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     let names = ""
     for f in s.families { names.push(if names.is_empty() { f } else { ", $f" }) }
     let feature = "font-family: $names"
-    if s.families.is_empty() {
+    let knows = is_answered(faces, s)
+    if s.families.is_empty() && !knows {
+        found.wish(s)
         found.error("BV4004", "font-family", "this text has no font, and the browser's own differs between computers", look.source, "Load a font file, and name it in `fontFamily` of the element around the text.")
         return false
     }
-    let family = s.families[0]
+    let family = if s.families.is_empty() { "" } else { s.families[0].clone() }
     let is_kind = holds(FONT_KINDS, family.lower())
     let (files, gap) = files_of(faces, family, s)
-    if files.is_empty() && !is_answered(faces, s) {
+    if files.is_empty() && !knows {
         found.wish(s)
         if is_kind { report_kind(feature, family, look.source, mut found) } else {
             if !found.families.contains(family) { found.families.push(family.clone()) }
@@ -587,6 +589,6 @@ priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64,
         font.OutOfRange.Size | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => "the text is too long or too large",
     }
     let text = p.text[from..to]
-    found.error("BV4006", "text \"${text.trim_view()}\"", "\"${k.style.text.families[0]}\" cannot set it: $message", k.source, "Change the text or the font.")
+    found.error("BV4006", "text \"${text.trim_view()}\"", "${first_family(k.style.text)} cannot set it${if faces[k.face].answer is .Some(_) { " (here with the computer's font \"${faces[k.face].family}\")" } else { "" }}: $message", k.source, "Change the text or the font.")
     false
 }

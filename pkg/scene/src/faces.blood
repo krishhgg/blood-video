@@ -72,6 +72,9 @@ priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, 
     (files, gap)
 }
 
+/// For reports.
+priv fn first_family(s: TextStyle) -> str { if s.families.is_empty() { "the browser's own font" } else { "\"${s.families[0]}\"" } }
+
 priv fn answers(face: Face, s: TextStyle) -> Option<u64> {
     let .Some(a) = face.answer else { return .None }
     if a.wish.weight == s.weight && a.wish.italic == s.italic && a.wish.families == s.families { .Some(a.nth) } else { .None }
@@ -225,7 +228,7 @@ priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Res
         if c == 0x20 && is_for(faces[i], c) { return .Err(NoFile { why: "the file of \"${faces[i].family}\" for the space has no glyph for it" }) }
         if may_replace(faces[i], c) { return .Err(NoFile { why: "a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it" }) }
     }
-    .Err(NoFile { why: "\"${k.style.text.families[0]}\" has no file with it, and ${k.stop}", is_last: true })
+    .Err(NoFile { why: "${first_family(k.style.text)} has no file with it, and ${k.stop}", is_last: true })
 }
 
 priv fn has_glyph(face: Face, c: u32) -> bool {
