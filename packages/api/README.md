@@ -20,7 +20,7 @@ We differ on purpose here:
 | `interpolateColors()` called with NaN | Returns a colour | Throws |
 | `hwb()` in `interpolateColors()` with numbers that have no `%` | Draws a grey | Throws |
 
-`interpolateColors()` takes hex colours, the 148 names of CSS, `rgb()`, `rgba()`, `hsl()` and `hsla()` with commas, and `hwb()`, `lab()`, `lch()`, `oklab()` and `oklch()` with spaces. It mixes in sRGB and returns `rgba()`. **`lab()` and `lch()` give the colours that Remotion gives, and a browser shows others for the same text**, because Remotion's numbers do not have the step from D50 to D65 that CSS has. With `hsl()` or `hsla()`, red, green or blue is now and then one step of 255 away from Remotion: in 8 of 12,000 random calls with `hsla()`.
+`interpolateColors()` takes hex colours, the 148 names of CSS, `rgb()`, `rgba()`, `hsl()` and `hsla()` with commas, and `hwb()`, `lab()`, `lch()`, `oklab()` and `oklch()` with spaces. It mixes in sRGB and returns `rgba()`. **`lab()` and `lch()` give the colours that Remotion gives, and a browser shows others for the same text**, because Remotion's numbers do not have the step from D50 to D65 that CSS has. **With `hsl()` and `hsla()`, red, green or blue is now and then one step of 255 away from Remotion**, where it lies next to the middle between two whole numbers: in 37 of 39,988 colours chosen near such places, and in none of 32,000 random ones. `hsl(30, 96%, 50%)` has a green of 127 here and of 128 in version 4.0.552. With `hwb()` it is 278 of 10,000 near such places.
 
 ### Limits
 
