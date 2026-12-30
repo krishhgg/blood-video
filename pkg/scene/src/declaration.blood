@@ -24,14 +24,14 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 53] = [
-    ("backdrop-filter", "none"), ("backface-visibility", "visible"),
+priv const WITHOUT_EFFECT: [(str, str); 49] = [
+    ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
-    ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
+    ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
-    ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
+    ("isolation", "auto"), ("line-break", "auto"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
@@ -302,6 +302,15 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "background" => read_background(mut v, em, current, mut c.style)?,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
+        "filter" => c.style.filters = read_filters(mut v, em, current)?,
+        "backdrop-filter" => {
+            let functions = read_filters(mut v, em, current)?
+            if functions.any({ f => f is .DropShadow { .. } }) { fail BadValue {} }
+            c.style.backdrop = functions
+        },
+        // Chromium does not know it with the prefix. Projects write both.
+        "-webkit-backdrop-filter" => { v.at = v.tokens.len() },
+        "mask" | "mask-image" | "-webkit-mask" | "-webkit-mask-image" => c.style.mask = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "transform" => c.style.transform = read_transforms(mut v, em)?,
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?

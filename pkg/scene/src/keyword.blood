@@ -56,13 +56,17 @@ priv fn follows_color(name: str, parent: Style) -> bool {
     let color = parent.text.color
     match name {
         "background-color" => parent.background == color,
-        "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent, color),
+        "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent.gradient, color),
+        "mask" | "mask-image" => has_stop(parent.mask, color),
+        "filter" => has_drop(parent.filters, color),
         "box-shadow" => parent.shadows.any({ s => s.color == color }),
         _ => name.starts_with("border") && [parent.sides.a, parent.sides.b, parent.sides.c, parent.sides.d].any({ s => s.color == .Some(color) }),
     }
 }
 
-priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { if s.gradient is .Some(g) { g.stops.any({ stop => stop.color == color }) } else { false } }
+priv fn has_stop(gradient: Option<Gradient>, color: bvideo.contract.Color) -> bool { if gradient is .Some(g) { g.stops.any({ stop => stop.color == color }) } else { false } }
+
+priv fn has_drop(functions: Vec<bvideo.contract.Filter>, color: bvideo.contract.Color) -> bool { functions.any({ f => if f is .DropShadow { color: one, .. } { one == color } else { false } }) }
 
 /// Copies what one property says, also if it stands for several.
 priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownProperty } {
@@ -179,6 +183,9 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.clips_to_text = from.clips_to_text
         },
         "box-shadow" => to.shadows = from.shadows.clone(),
+        "filter" => to.filters = from.filters.clone(),
+        "backdrop-filter" => to.backdrop = from.backdrop.clone(),
+        "mask" | "mask-image" => to.mask = from.mask.clone(),
         "transform" => to.transform = from.transform.clone(),
         "transform-origin" => {
             to.origin_x = from.origin_x
@@ -203,17 +210,17 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 95] = [
+priv const EVERY: [str; 98] = [
     "color", "-webkit-text-fill-color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "aspect-ratio", "container-type", "container-name", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
-    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "clip-path", "clip", "opacity", "background-color", "background-image", "background-clip", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "transform", "transform-origin",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "clip-path", "clip", "opacity", "background-color", "background-image", "background-clip", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "filter", "backdrop-filter", "mask-image", "transform", "transform-origin",
     "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode", "animation-delay", "animation-iteration-count", "animation-direction", "animation-play-state", "animation-timing-function", "animation-composition",
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "font-variant" | "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style" | "container"
+    name is "font-variant" | "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "mask" | "list-style" | "container"
 }
 
 /// The two parts of `overflow` and of `white-space` are one value here.

@@ -55,6 +55,8 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 4 | PopClip | |
 | 5 | PushLayer | `opacity: f32` |
 | 6 | PopLayer | |
+| 9 | PushClipPath | `shape: RoundedRect` |
+| 10 | PopClipPath | |
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
 | 34 | FillLinearGradient | `shape: RoundedRect`, `start: Point`, `end: Point`, `stops: Stop[]` |
@@ -65,12 +67,20 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 64 | DrawImage | `image: u32`, `from: Rect`, `to: Rect` |
 | 65 | TileImage | `image: u32`, `tile: Rect`, `to: Rect`, `repeat_x: bool`, `repeat_y: bool` |
 | 96 | DrawGlyphs | `font: u32`, `size: f32`, `color: Color`, `glyphs: Glyph[]` |
+| 128 | PushFilter | `functions: Filter[]` |
+| 129 | PopFilter | |
+| 130 | PushMask | |
+| 131 | UseMask | |
+| 132 | PopMask | |
+| 133 | PushBackdrop | `shape: RoundedRect`, `functions: Filter[]`, `opacity: f32` |
+| 134 | PopBackdrop | |
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
 
-- **Stacks.** Transforms, clips and layers share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
+- **Stacks.** Transforms, clips, clip paths, layers, filters, masks and backdrops share one stack. Each pop must match the last push still open, all pushes are closed at the end, and at most 1024 are open at once.
 - **PushTransform** applies to a point before the transforms already on the stack. All shapes, clips included, use the current transform. `pure_scale` says that the element is only scaled, and then what is in it is put together first. [Pure scales](#pure-scales) has the condition and the rule.
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
+- **PushClipPath** and **PopClipPath** cut an element like the CSS property `clip-path`. [Clip paths](#clip-paths) has the rule.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillRing, FillPath, StrokePath, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape.
 - **BoxShadow** is a CSS outer shadow of the box `shape`. `RoundedRect.outside` gives the shape that is blurred. Nothing is drawn inside `shape` itself, except along its edge if `opaque_box` is true. [Shadows](#shadows) says how it is blurred, and what `opaque_box` means.
@@ -79,6 +89,82 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **DrawImage** scales the part `from`, in image pixels, to `to`. The drawing backend decodes the image to premultiplied sRGB. `from` must lie inside the image. A backend refuses a part that reaches more than 1/64 px outside, and takes less than that as rounding. [Scaling images](#scaling-images) says which colour each pixel gets.
 - **TileImage** fills `to` with copies of the whole image, side by side without gaps. `tile` is the place and size of one copy, and all others lie whole tiles away from it, in both directions. It may lie outside of `to`, and `to` often begins left of it or above it. `repeat_x` and `repeat_y` say in which directions there are more copies, and at least one is true. In a direction that does not repeat, `to` lies inside `tile`, and the reader takes up to 1/64 px outside as rounding. Clips, groups and the hash treat the command like a DrawImage whose box is `to`, and it colours a pixel at most once. [Repeated images](#repeated-images) says which colour each pixel gets, and what the limits are. Under a turn or a skew a backend may draw it, but the painter does not send it yet: turned ones [missed a limit](../drawing.md#known-differences).
 - **DrawGlyphs.** A `Glyph` is `id: u32`, then the baseline origin `x: f32`, `y: f32`. `size` is pixels per em. Anti-aliasing is greyscale, never subpixel.
+- **PushFilter** draws its contents to a clear surface, changes the colours of that surface with its functions, and then composites it once. There is at least one function. [Filters](#filters) has the formulas and the rounding. The transforms and clips that are open around it hold as for any other command.
+- **PushMask** begins a mask and **UseMask** its content, and **PopMask** ends both. [Masks](#masks) has the rule.
+- **PushBackdrop** changes what lies behind an element, and **PopBackdrop** ends its contents. [Backdrops](#backdrops) has the rule.
+
+## Filters
+
+A `Filter` is a `u8` kind, then its fields:
+
+| Kind | Name | Fields | Meaning |
+|---|---|---|---|
+| 1 | Brightness | `amount: f32`, at least 0 | red, green and blue times `amount` |
+| 2 | Grayscale | `amount: f32`, from 0 to 1 | the matrix of `grayscale()`. 1 is grey, 0 changes nothing |
+| 3 | Saturate | `amount: f32`, at least 0 | the matrix of `saturate()`. 0 is grey, 1 changes nothing |
+| 4 | Blur | `deviation: f32`, at least 0 | a blur of all four channels |
+| 5 | DropShadow | `offset: Point`, `deviation: f32`, at least 0, `color: Color` | a shadow of the alpha of the surface, under it |
+
+They are functions of the CSS property `filter`, in the order of the page. The formulas are those of [Filter Effects 1, "Filter primitive representation"](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents), on sRGB-encoded values. The writer limits an amount of `grayscale()` above 1 to 1, as CSS says. It reports every other function.
+
+- **The steps.** The colours of the surface have 8 bits and are multiplied by alpha. Red, green and blue are divided by alpha. Then each function in turn gives new values, which are limited to 0 to 1 and not rounded. At the end they are multiplied by alpha again and rounded once, to the nearest of 255. Alpha stays as it is.
+- **Putting it down.** The opacities that belong to the group come first. Then a group whose functions only change colours is blended to the nearest step, `color + round(there * (255 - alpha) / 255)`, like an image that is not upright. One with a blur or a drop shadow rounds like a group without a filter.
+- **Blur** is that of [feGaussianBlur](https://www.w3.org/TR/filter-effects-1/#feGaussianBlurElement): three averages in a row, whose size `d = floor(deviation * 3 * sqrt(2 * pi) / 4 + 0.5)` counts in pixels of the surface. If `d` is even, the first two lie half a pixel to different sides, and the third is `d + 1` wide. With `d` of 0 or 1 nothing is blurred. The sums are exact, and are rounded once after the rows and once after the columns, to the nearest of 255. A scale around the filter multiplies the deviation, across and down by itself. Everything outside of the contents is clear.
+- **DropShadow** takes the alpha of the surface, blurs it in the same way and moves it. Then it is multiplied by the colour, and the surface is composited over it. Each part of the move goes down to a whole px of the page, and then is scaled. If that is not a whole number of pixels, the two nearest rows or columns are mixed.
+- **These two read pixels around their own.** So a clip around the filter cuts only the result, and what lies outside of it or of the picture still shows. The colour functions before and after them are rounded by themselves.
+- **They are refused** in a transform that turns, skews or mirrors, with more than 200 pixels of deviation on the surface, and a DropShadow without a blur that moves by parts of a pixel. The writer reports the first.
+- **A filter is always a group,** also with one drawing in it, and also with functions that change nothing. The writer sends `grayscale(0)` too, but nothing for `filter: none`.
+- **The order in CSS** is filter, then clip, then opacity. So the PushFilter of an element comes inside of its PushTransform and PushLayer, and around everything that the element draws.
+
+## Masks
+
+What is drawn between PushMask and UseMask is the mask, and what is drawn between UseMask and PopMask is its content. Each of the two may use every command, masks and filters too, and closes in itself all that it opens: on the stack UseMask takes the place of its PushMask.
+
+- **The mask counts by its alpha,** and its colours do not matter. It is drawn to a clear surface like anything else, with the rounding and the dither of what is in it. Where nothing is drawn, nothing of the content is seen. So a mask without a drawing hides everything.
+- **The rounding.** The content is drawn to a clear surface of its own. Each of its bytes is multiplied by the alpha of the mask, `round(byte * alpha / 255)`. Then it is blended to the nearest step, `color + round(there * (255 - alpha) / 255)`, like a [filter](#filters).
+- **CSS.** `mask-image` is one linear gradient over the border box of the element. Chromium also cuts each drawing of the content at that box. So the writer puts a PushClip with the box right after the UseMask, and an edge between two pixels counts twice. The order is filter, then mask, then opacity: the PushMask of an element comes inside of its PushTransform and PushLayer and around its PushFilter.
+
+## Clip paths
+
+PushClipPath cuts everything up to its PopClipPath at `shape`, with the same edges and the same rounding as a PushClip. There are two differences:
+
+- **It is a group for a backdrop.** If a PushBackdrop lies in it, its contents are drawn to a clear surface, and that is cut and composited once. The PushBackdrop sees only what is on that surface. Without a PushBackdrop in it there is no surface, and each drawing is cut by itself, as in a PushClip.
+  With one, a `shape` that is square and upright on the surface leaves all pixels whole that it touches, for everything in it. A round one cuts as always. Under a scale Chromium does something else that we did not find. A writer that sends such a list warns: a PushBackdrop in a PushClipPath, under a scale, if a side of `shape` lies between two pixels.
+- **What it cuts in CSS.** It cuts everything that is inside of the element, also absolute boxes whose containing block lies further out, and the shadow and the border of the element itself. `overflow` does none of that. So the writer opens and closes it around the whole element, where it opens a PushLayer, and not where it opens the PushClip for `overflow`.
+
+For the writer:
+
+- **The order on one element** is that of [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement): filter, then clip, then mask, then opacity. So the PushClipPath comes inside of the PushTransform, PushLayer and PushMask, and around the PushFilter.
+- **The numbers are not rounded.** Layout puts boxes on whole px, but the sides of `inset()` and the centre and radius of `circle()` stay as they are.
+- **The shapes.** `inset()`, also with `round`, is a RoundedRect. `circle()` and `ellipse()` are one whose radii are half of its width and height.
+- **An outline without an area,** such as `inset(50%)` or an `inset()` whose sides cross, is sent with a width or height of 0. Then nothing is drawn. That is no error.
+- **It must not be left out** if a PushBackdrop is in it, also if it cuts nothing.
+- `path()`, `url()` and a box name such as `content-box` are errors, each with its name. `polygon()` follows with the paths.
+
+## Backdrops
+
+They are elements with the CSS property `backdrop-filter`. What lies behind such an element is changed and put on top of itself, and then the element is drawn over it.
+
+1. **What lies behind it** is all that the surface around it has so far. That surface begins at the innermost PushLayer with an opacity below 1, PushFilter, PushMask, UseMask, PushClipPath or PushBackdrop that is still open, or it is the page. These are the [backdrop roots](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2 that the list has. PushTransform and PushClip are none, also not a [pure scale](#pure-scales), and neither is a PushLayer with an opacity of 1. A writer that opens another kind of group for a reason that is not in CSS needs a mark for it.
+2. **The box.** Chromium takes whole pixels: from `floor` of the left and upper edge of `shape` on the surface, `ceil` of its width and height. The page cuts the box, and so do the clips around a group that is the surface. The clips inside that group only cut what is drawn.
+3. **The functions** are those of a [filter](#filters), with the same averages and the same rounding. A blur reads nothing outside of the box. It mirrors the pixels at its edges, and those at the edge count twice: `c b a | a b c`. Where the box is cut, it mirrors there.
+4. **The result** is cut like by a PushClip with `shape`, moved back to the whole pixel where the box begins. The open clips cut it too. It is drawn once with `opacity`.
+5. **The contents** are drawn to a clear surface and composited with `opacity` too, after the result and not together with it. `shape` does not cut them.
+
+- **A group that changes nothing** is still a root, such as `blur(0)`, an opaque mask or `clip-path: inset(0)`. The writer must not leave it out if a PushBackdrop is in it.
+- **Between two pixels.** If the box does not begin at a whole pixel, Chromium draws the contents as if it did, and then moves the finished picture.
+  - The picture has the whole pixels of the box and of all that sticks out of it. It is clear where nothing is drawn. Where something sticks out, it goes to the next whole px of the space that the PushBackdrop is in.
+  - A part `f` of a pixel gives `(k * own + (16 - k) * before) / 16` with `k = floor(16 * (1 - f))`. At its two ends the picture repeats its last pixel, and covers as much of the pixel there as its exact place does. If the surface or an open clip cuts off a whole column or row of the picture, it covers such a pixel fully or not at all: the middle of the pixel decides.
+  - The last column and row are left out if `shape` itself does not reach them.
+  - Everything is drawn where it is, as in any other group, if a DrawGlyphs in the contents can be seen, or if they are only one square box in one colour that covers `shape`. A DrawGlyphs in a PushBackdrop inside does not count.
+  - With such a DrawGlyphs, and without a scale or a round clip, the contents are cut once more at the exact edges of the box and of all that sticks out of it. An edge there counts twice. If a whole column or row is cut off, the middle of the pixel decides here too.
+- **Clips whose sides lie between two pixels,** if all of them in the same group are square and upright:
+  - They leave all pixels whole that they touch, for the result and for the contents. If they cut off a whole column or row of the contents, and nothing is scaled, the middle of the pixel decides for the contents.
+  - In a PushLayer with an opacity below 1 and a PushBackdrop in it, all else is cut too: clips around it and in it leave the share of a pixel that lies inside of them, and not quarters. On a side where what is in the clip ends inside of it or at it, the clip does not cut at all, so an edge that both have counts once.
+- **Under a scale** a blur mirrors in another place. Say the part of the box that is not cut goes from `a` to `b`, in pixels from the left edge of the box. Then it is mirrored at `ceil(a * scale)` and `floor(b * scale)`, and in the same way down. Between the box and such a place outside of it everything is clear.
+- **The order in CSS** is `opacity`, then `backdrop-filter`. The writer sends one PushBackdrop with the opacity in place of a PushLayer, because a PushLayer around it would be the surface that it reads.
+
+`pkg/draw` refuses the command by name with `drop-shadow()` in it, under a turn, a skew, a mirror or a scale that is not the same in both directions, inside of a `blur()` or a `drop-shadow()`, and inside of another one whose contents are moved as a picture.
 
 ## Paths
 

@@ -76,7 +76,7 @@ test "values are read as Chromium reads them" {
             assert "$line ${kinds.any({ k => k })}" == "$line true"
             for i in 0..kinds.len() { if kinds[i] { gaps[i] += 1 } }
         }
-        assert std.text.join(["$n" for n in gaps], " ") == "41 4 1 3 2 32 35 3 8 4 19 10"
+        assert std.text.join(["$n" for n in gaps], " ") == "47 4 1 3 2 32 35 3 8 4 19 10"
     }
 }
 
@@ -323,6 +323,39 @@ test "shadows, transforms and origins" {
     assert origin("3px") == (.Px(3.0), HALF)
 }
 
+test "a mask is one gradient" {
+    let fade = styled("background-image: linear-gradient(90deg, #000, transparent)").gradient
+    assert fade.is_some()
+    for name in ["mask", "mask-image", "-webkit-mask", "-webkit-mask-image"] { assert styled("$name: linear-gradient(90deg, #000, transparent)").mask == fade }
+    assert styled("mask-image: linear-gradient(#000, transparent); mask: none").mask.is_none()
+    for value in ["url(#a)", "linear-gradient(#000, transparent), linear-gradient(#000, #000)", "linear-gradient(#000, transparent) no-repeat", "conic-gradient(#000, transparent)"] { assert refusals("mask: $value") == ["BV2002"] }
+    for property in ["mask-size: 10px", "mask-composite: intersect", "mask-clip: padding-box"] { assert refusals(property) == ["BV2001"] }
+}
+
+test "filters are read in their order" {
+    assert styled("filter: saturate(0.6) brightness(110%)").filters == [.Saturate { amount: 0.6 }, .Brightness { amount: 1.1 }]
+    // Without a number it is 1, and more than all of the grey is all of it.
+    assert styled("filter: grayscale() GRAYSCALE(250%) brightness( )").filters == [.Grayscale { amount: 1.0 }, .Grayscale { amount: 1.0 }, .Brightness { amount: 1.0 }]
+    // The last length of a shadow is a standard deviation. Without a colour it has that of the text.
+    let shadow: fn(f32, f32, f32) -> bvideo.contract.Filter = { x, y, deviation => .DropShadow { offset: bvideo.contract.Point { x, y }, deviation, color: bvideo.contract.Color.from_srgb8(255, 0, 0, 1.0) } }
+    assert styled("filter: drop-shadow(1px 2px 3px red) drop-shadow(#f00 0 -2px)").filters == [shadow(1.0, 2.0, 3.0), shadow(0.0, -2.0, 0.0)]
+    assert styled("color: red; font-size: 10px; filter: drop-shadow(1em 0 0.5em) blur(0.2em) blur()").filters == [shadow(10.0, 0.0, 5.0), .Blur { deviation: 2.0 }, .Blur { deviation: 0.0 }]
+    assert styled("filter: grayscale(1); filter: none").filters.is_empty()
+    // Those that are not drawn yet or wrong are named, and nothing of the others is taken.
+    for value in ["blur(-1px)", "blur(4)", "blur(10%)", "grayscale(1) blur(4px 4px)", "drop-shadow(1px)", "drop-shadow(0 1px -1px)", "drop-shadow(0 1px 1px 1px)", "drop-shadow(0 1px #000, 0 1px)", "drop-shadow(inset 0 1px)", "drop-shadow()", "contrast(2)", "url(#a)", "brightness(-1)", "brightness(1px)", "brightness(1, 2)", "brightness 1", "none none", ""] {
+        let named = refusals("filter: $value")
+        assert named == ["BV2002"] && styled("filter: $value").filters.is_empty()
+    }
+}
+
+test "a backdrop has the functions of a filter, without a shadow" {
+    assert styled("backdrop-filter: blur(4px) saturate(180%)").backdrop == [.Blur { deviation: 4.0 }, .Saturate { amount: 1.8 }]
+    assert styled("backdrop-filter: blur(4px); backdrop-filter: none").backdrop.is_empty()
+    for value in ["drop-shadow(0 1px 2px #000)", "blur(4px) drop-shadow(0 1px)", "invert(1)", "url(#a)", "blur(-1px)", ""] { assert refusals("backdrop-filter: $value") == ["BV2002"] }
+    // Chromium does not know this one, so its value does not matter.
+    assert refusals("-webkit-backdrop-filter: blur(4px); -webkit-backdrop-filter: anything") == [] && styled("-webkit-backdrop-filter: blur(4px)").backdrop.is_empty()
+}
+
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
@@ -339,7 +372,7 @@ test "elements start as in the page of a Remotion project" {
 }
 
 test "what is not supported is reported" {
-    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2010"]
+    assert refusals("mix-blend-mode: multiply; colr: red; filter: invert(1)") == ["BV2001", "BV2002", "BV2010"]
     assert refusals("display: grid; width: calc(1px + 2); height: 3ic; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without `var()`.
@@ -350,8 +383,8 @@ test "what is not supported is reported" {
     assert found.list.len() == 1
     assert found.list[0].feature == "width: 3ic"
     assert found.list[0].is_valid()
-    let _ = style_in(declarations("filter: blur(4px)"), mut found)
-    assert found.list[1].feature == "filter: blur(4px)"
+    let _ = style_in(declarations("filter: invert(1)"), mut found)
+    assert found.list[1].feature == "filter: invert(1)"
 }
 
 priv fn element(tag: str, attributes: Vec<Named>, class: str) -> Node {
@@ -400,7 +433,7 @@ test "any text is read or refused" (seed: u64) {
     ]
     let names = [
         "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "flex", "margin",
-        "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "--x", "nonsense",
+        "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "backdrop-filter", "--x", "nonsense",
     ]
     let read = 0u64
     for _ in 0..4000 {

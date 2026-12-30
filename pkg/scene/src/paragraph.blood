@@ -170,6 +170,15 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if !made[0].style.clip.is_empty() {
         b.found.error("BV5001", "clip-path", "it is not supported on an element in a line of text", n.source, "Make the element a flex item, or put it on an element around it.")
     }
+    if !made[0].style.filters.is_empty() {
+        b.found.error("BV5010", "filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it or in it.")
+    }
+    if !made[0].style.backdrop.is_empty() {
+        b.found.error("BV5010", "backdrop-filter", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the filter on an element around it.")
+    }
+    if made[0].style.mask.is_some() {
+        b.found.error("BV5010", "mask-image", "it is not supported on an inline element", n.source, "Make the element a flex item, or put the mask on an element around it or in it.")
+    }
     if made[0].style.text.wraps != p.looks[0].style.text.wraps {
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }

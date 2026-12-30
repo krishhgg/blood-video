@@ -26,17 +26,70 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .PushLayer { opacity: v[0] })
             open.push(.PopLayer)
         },
+        "filter" => {
+            let functions: Vec<bvideo.contract.Filter> = []
+            for i in 0..v.len() / 2 {
+                functions.push(match word[1 + i * 2] {
+                    "brightness" => bvideo.contract.Filter.Brightness { amount: v[i * 2 + 1] },
+                    "blur" => .Blur { deviation: v[i * 2 + 1] },
+                    "drop-shadow" => {
+                        let n = numbers(word[2 + i * 2])
+                        .DropShadow { offset: bvideo.contract.Point { x: n[0].to_f32(), y: n[1].to_f32() }, deviation: n[2].to_f32(), color: bvideo.contract.Color.from_srgb8(n[3].to_u8(), n[4].to_u8(), n[5].to_u8(), n[6].to_f32()) }
+                    },
+                    "grayscale" => .Grayscale { amount: v[i * 2 + 1] },
+                    _ => .Saturate { amount: v[i * 2 + 1] },
+                })
+            }
+            add(mut s, .PushFilter { functions })
+            open.push(.PopFilter)
+        },
+        // The box and its radius, the opacity, and the functions. What follows is drawn in the element.
+        "backdrop" => {
+            let functions: Vec<bvideo.contract.Filter> = []
+            for i in 0..(v.len() - 6) / 2 {
+                let amount = v[i * 2 + 7]
+                functions.push(match word[7 + i * 2] {
+                    "brightness" => bvideo.contract.Filter.Brightness { amount },
+                    "blur" => .Blur { deviation: amount },
+                    "grayscale" => .Grayscale { amount },
+                    _ => .Saturate { amount },
+                })
+            }
+            add(mut s, .PushBackdrop { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]), functions, opacity: v[5] })
+            open.push(.PopBackdrop)
+        },
+        "mask" => {
+            // Where a gradient of CSS begins and ends, for this angle.
+            let turn = v[4].to_f64() * std.f64.PI / 180.0
+            let (x, y) = (std.f64.sin(turn), -std.f64.cos(turn))
+            let half = ((v[2].to_f64() * x).abs() + (v[3].to_f64() * y).abs()) / 2.0
+            let (cx, cy) = (v[0].to_f64() + v[2].to_f64() / 2.0, v[1].to_f64() + v[3].to_f64() / 2.0)
+            let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[6 + i]) } for i in 0..2u64]
+            // pkg/scene writes both the mask and the clip.
+            add(mut s, .PushMask)
+            add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at((cx - half * x).to_f32(), (cy - half * y).to_f32()), end: at((cx + half * x).to_f32(), (cy + half * y).to_f32()), stops: ends })
+            add(mut s, .UseMask)
+            add(mut s, .PushClip { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0) })
+            open.push(.PopMask)
+        },
         "move" => {
             let matrix = bvideo.contract.Transform { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] }
             // A seventh word says that the element only scales, and that the move comes from its place.
             add(mut s, if word.len() == 8 { .PushTransform { matrix, pure_scale: only_scales(matrix) } } else { transform(matrix) })
             open.push(.PopTransform)
         },
+        "path" => {
+            add(mut s, .PushClipPath { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
+            open.push(.PopClipPath)
+        },
         "clip" => {
             add(mut s, .PushClip { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]) })
             open.push(.PopClip)
         },
-        "end" => if (try open.pop()) is .Ok(end) { add(mut s, end) },
+        "end" => if (try open.pop()) is .Ok(end) {
+            if end is .PopMask { add(mut s, .PopClip) }
+            add(mut s, end)
+        },
         "shadow" => {
             let shape = corners(box(v[0], v[1], v[2], v[3]), word[6])
             // The colour of the box, or `text` for an opaque one that is not drawn.

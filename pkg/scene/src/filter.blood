@@ -1,0 +1,83 @@
+/// The CSS property `filter`, by Filter Effects 1, chapter 6.1.
+namespace bvideo.scene
+
+/// Functions, or `none`. Each one stays, also if it changes nothing, because it still makes a group.
+priv fn read_filters(mut v: Values, em: f64, current: bvideo.contract.Color) -> Vec<bvideo.contract.Filter> fails { BadValue } {
+    let out: Vec<bvideo.contract.Filter> = []
+    if v.take_word("none") { return out }
+    while out.is_empty() || !v.is_empty() {
+        let .Open(name) = v.next()? else { fail BadValue {} }
+        out.push(match name {
+            "brightness" => bvideo.contract.Filter.Brightness { amount: read_amount(mut v)? },
+            // More than all of it is all of it.
+            "grayscale" => .Grayscale { amount: std.f32.min(read_amount(mut v)?, 1.0) },
+            "saturate" => .Saturate { amount: read_amount(mut v)? },
+            "blur" => .Blur { deviation: if v.take(.Close) { 0.0 } else {
+                let deviation = read_px(mut v, em)?
+                if deviation < 0.0 { fail BadValue {} }
+                v.expect(.Close)?
+                f(deviation)
+            } },
+            "drop-shadow" => read_drop_shadow(mut v, em, current)?,
+            _ => fail BadValue {},
+        })
+    }
+    out
+}
+
+/// A number or a percentage that is not negative, and the end of the function. Without one it is 1.
+priv fn read_amount(mut v: Values) -> f32 fails { BadValue } {
+    if v.take(.Close) { return 1.0 }
+    let amount = read_ratio(mut v)?
+    if amount < 0.0 { fail BadValue {} }
+    v.expect(.Close)?
+    f(amount)
+}
+
+/// Two or three lengths, with a colour before or after them, and the end of the function. The third is a standard deviation,
+/// and not twice of it as in `box-shadow`.
+priv fn read_drop_shadow(mut v: Values, em: f64, current: bvideo.contract.Color) -> bvideo.contract.Filter fails { BadValue } {
+    let color: Option<bvideo.contract.Color> = .None
+    if part_at(v)? == 2 { color = .Some(read_color(mut v, current)?) }
+    let x = read_px(mut v, em)?
+    let y = read_px(mut v, em)?
+    if v.is_empty() { fail BadValue {} }
+    let deviation = if v.tokens[v.at] != .Close && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
+    if deviation < 0.0 { fail BadValue {} }
+    if v.is_empty() { fail BadValue {} }
+    if color.is_none() && v.tokens[v.at] != .Close { color = .Some(read_color(mut v, current)?) }
+    v.expect(.Close)?
+    .DropShadow { offset: bvideo.contract.Point { x: f(x), y: f(y) }, deviation: f(deviation), color: color ?? current }
+}
+
+/// How many times stronger the functions together can make a difference between two colours. The largest sum of a row in each
+/// matrix, and those of all functions multiplied.
+priv fn strength_of(functions: Vec<bvideo.contract.Filter>) -> f64 {
+    let all = 1.0
+    for one in functions {
+        all *= match one {
+            .Brightness { amount } => std.f64.max(amount.to_f64(), 1.0),
+            // The row of blue: 0.072 + 0.928 s for itself, and s - 1 times 0.213 and 0.715 for the others.
+            .Saturate { amount } => std.f64.max(1.856 * amount.to_f64() - 0.856, 1.0),
+            _ => 1.0,
+        }
+    }
+    all
+}
+
+/// Our own limit for a warning.
+priv const MOST_STRENGTH: f64 = 10.0
+
+/// How far a filter carries what is in the element, in px. 0 if it reads no other pixels than its own.
+priv fn reach_of(functions: Vec<bvideo.contract.Filter>) -> f64 {
+    let all = 0.0
+    for one in functions {
+        // The blur ends after less than three standard deviations.
+        all += match one {
+            .Blur { deviation } => deviation.to_f64() * 3.0,
+            .DropShadow { offset, deviation, .. } => std.f64.max(offset.x.to_f64().abs(), offset.y.to_f64().abs()) + deviation.to_f64() * 3.0 + 1.0,
+            _ => 0.0,
+        }
+    }
+    all
+}

@@ -48,7 +48,15 @@ priv fn area_of_text(t: Text) -> Area {
 /// A group while the list is read.
 priv struct Group {
     opacity: f32
-    /// Its `PushLayer` in the list.
+    /// Empty unless it is a filter.
+    filters: Vec<bvideo.contract.Filter>
+    /// Whether a `backdrop-filter` in it sees only what is in it. A group for a scale is not in CSS, and does not count.
+    root: bool
+    /// Whether it is the content of a mask.
+    masked: bool
+    /// Whether a backdrop is in it. Then Chromium does not draw all of its contents together.
+    split: bool
+    /// Its `PushLayer`, `PushFilter`, `PushMask` or `UseMask` in the list.
     command: u64
     /// Where its steps begin.
     step: u64
@@ -74,7 +82,21 @@ priv fn weight_of(opacity: f32) -> Option<u32> {
 }
 
 /// A layer of one band. It draws like a surface of its own, and only clips from `clips` on hold in it.
-priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, clips: u64 }
+priv struct Open { bytes: Vec<u8>, area: Area, weight: u32, plain: bool, filters: Vec<bvideo.contract.Filter>, masked: bool, clips: u64 }
+
+/// Multiplies the colours of a layer by the alpha of another one, to the nearest of 255. Both have the rows from `top` on.
+priv fn apply_mask(mut bytes: Vec<u8>, mask: Vec<u8>, area: Area, width: u64, top: u64) {
+    let row = width * 4
+    for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + bytes.len() / row) {
+        let start = (y - top) * row
+        for x in area.left..area.right {
+            let k = start + x * 4
+            let alpha = mask[k + 3].to_u32()
+            if alpha == 255 { continue }
+            for c in k..k + 4 { bytes[c] = mul255(bytes[c].to_u32(), alpha).to_u8() }
+        }
+    }
+}
 
 /// Draws a row of colours with an opacity over the row that begins at `start`. If the clips are `plain`, a pixel
 /// is covered completely or not at all, and everything is rounded once. Else the opacity is rounded first.
@@ -161,6 +183,8 @@ priv struct Fence {
     /// The clip in its own space, with those around it that became one with it, and how many are around those.
     frame: Frame
     outside: u64
+    /// Where it lies on the surface, if it is a box there.
+    exact: Option<Bounds>
     /// The transforms and the groups that were open.
     space: (u64, u64)
     /// Whether something was drawn that needed this clip. Then clips inside it no longer become one with it.
@@ -240,7 +264,11 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
             let (x, y) = (offset.x.to_f64(), offset.y.to_f64())
             Bounds { from: Spot { x: b.from.x + x - more, y: b.from.y + y - more }, to: Spot { x: b.to.x + x + more, y: b.to.y + y + more } }
         },
-        _ => if step is .Glyphs { text } { moved(bounds_of_area(area_of_text(text)), inverse(m)) } else { return .None },
+        _ => match step {
+            .Glyphs { text } => moved(bounds_of_area(area_of_text(text)), inverse(m)),
+            .Part { area, .. } => moved(bounds_of_area(area), inverse(m)),
+            _ => return .None,
+        },
     }
     if has_area(bounds) { .Some(bounds) } else { .None }
 }

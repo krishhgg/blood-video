@@ -2,7 +2,7 @@
 //
 //   node tools/reference/capture-motion.mjs [--out DIR]
 //
-// Writes:
+// --out must be new or empty. Without it, the script takes a new folder in out/. Writes:
 //   frames/frame-000.png ...  frames 0, 1, 30 and 59 as lossless PNG
 //   values/motion.json        style, computed transform and opacity, place and size of each box in these frames
 //   environment.json          versions, browser flags and commands
@@ -10,15 +10,13 @@
 //
 // Fails unless all 60 frames have the same bytes and values in order and in a shuffled order within one page, and these four
 // have the same bytes when each is the only frame of its render.
-import { rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { hashList, listFiles, save } from "./lib/files.mjs";
-import * as lab from "./lib/remotion.mjs";
+import { outputFolder, save, saveHashList } from "./lib/files.mjs";
 
-const { values: args } = parseArgs({ options: { out: { type: "string", default: "out/motion" } } });
-const out = resolve(args.out);
-rmSync(out, { recursive: true, force: true });
+const { values: args } = parseArgs({ options: { out: { type: "string" } } });
+const out = outputFolder(args.out, "out/motion");
+const lab = await import("./lib/remotion.mjs"); // Only now: it needs the installed packages.
 
 const KEPT = [0, 1, 30, 59];
 const IN_ORDER = Array.from({ length: 60 }, (_, frame) => frame);
@@ -80,5 +78,5 @@ try {
 } finally {
   await session.close();
 }
-save(join(out, "SHA256SUMS"), hashList(out, listFiles(out)));
-console.log(`${listFiles(out).length - 1} files written to ${out}`);
+const count = saveHashList(out);
+console.log(`${count} files written to ${out}`);

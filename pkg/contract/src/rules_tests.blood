@@ -567,6 +567,51 @@ test "gradients have ordered stops" {
     assert list_verdict([], [gradient(square, [stop(0.5), stop(0.4)])])? == "gradient stops are out of order"
 }
 
+test "a mask has two parts, and each is closed before the next" {
+    let shade = Command.PushLayer { opacity: 0.5 }
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([.PushMask, .UseMask, .PopMask], "ok"), ([.PushMask, .PushMask, .UseMask, .PopMask, .UseMask, .PushMask, .UseMask, .PopMask, .PopMask], "ok")
+        ([.PushMask, .PopMask], "pop does not match the last push"), ([.UseMask, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, .UseMask, .PopMask], "pop does not match the last push")
+        ([.PushMask, shade.clone(), .UseMask, .PopLayer, .PopMask], "pop does not match the last push"), ([.PushMask, .UseMask, shade, .PopMask, .PopLayer], "pop does not match the last push")
+        ([.PushMask], "a push has no pop"), ([.PushMask, .UseMask], "a push has no pop")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+}
+
+test "a backdrop has a box, functions and an opacity" {
+    let behind: fn(f32, f32) -> Command = { deviation, opacity => .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: Radii { top_left: Point { x: 4.0, y: 4.0 }, top_right: Point { x: 0.0, y: 0.0 }, bottom_right: Point { x: 0.0, y: 0.0 }, bottom_left: Point { x: 0.0, y: 0.0 } } }, functions: if deviation == 9.0 { [] } else { [.Blur { deviation }] }, opacity } }
+    // 9 stands for no function at all.
+    let cases: Vec<(Vec<Command>, str)> = [
+        ([behind(2.0, 1.0), behind(2.0, 0.0), .PopBackdrop, .PopBackdrop], "ok"), ([behind(9.0, 1.0), .PopBackdrop], "a filter has no function")
+        ([behind(-1.0, 1.0), .PopBackdrop], "the amount of a filter is out of range"), ([behind(2.0, 1.5), .PopBackdrop], "opacity is outside 0 to 1")
+        ([behind(2.0, 1.0)], "a push has no pop"), ([behind(2.0, 1.0), .PopFilter], "pop does not match the last push"), ([.PushMask, behind(2.0, 1.0), .UseMask, .PopBackdrop, .PopMask], "pop does not match the last push")
+    ]
+    for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
+}
+
+test "a clip path is no clip, and its box follows the same rules" {
+    let path: fn(f32) -> Command = { width => .PushClipPath { shape: shape(0.0, 0.0, width, 1.0, 0.0) } }
+    assert list_verdict([], [path(1.0), path(0.0), .PopClipPath, .PopClipPath])? == "ok"
+    assert list_verdict([], [path(-1.0), .PopClipPath])? == "size is negative, or radii are negative or overlap"
+    assert list_verdict([], [path(1.0), .PopClip])? == "pop does not match the last push"
+    assert list_verdict([], [.PushClip { shape: shape(0.0, 0.0, 1.0, 1.0, 0.0) }, .PopClipPath])? == "pop does not match the last push"
+}
+
+test "filters have functions with amounts in range" {
+    assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
+    assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
+    let bad = [Filter.Brightness { amount: -0.1 }, .Saturate { amount: -0.1 }, .Grayscale { amount: -0.1 }, .Grayscale { amount: 1.1 }, .Blur { deviation: -0.1 }, .DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: -0.1, color: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 } }]
+    for f in bad { assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 1.0 }, f] }, .PopFilter])? == "the amount of a filter is out of range" }
+    let shadow = Filter.DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: 1.0, color: Color { r: 0.6, g: 0.0, b: 0.0, a: 0.5 } }
+    assert list_verdict([], [.PushFilter { functions: [shadow] }, .PopFilter])? == "colour is not premultiplied, or is outside 0 to 1"
+    let grey = Command.PushFilter { functions: [.Grayscale { amount: 1.0 }] }
+    assert list_verdict([], [grey.clone(), .PopLayer])? == "pop does not match the last push"
+    // Command 128 at 32, the count of functions at 34, and the kind of the first at 38.
+    let bytes = finish_message(raw_display([], [grey, .PopFilter])?)?
+    assert display_error(bytes) == .None && bytes[32..43] == [128, 0, 1, 0, 0, 0, 2, 0, 0, 128, 63]
+    assert reason(display_error(patched(bytes, 38, 6))) == "unknown filter function"
+}
+
 test "opacity and colours are in range everywhere" {
     let why = "colour is not premultiplied, or is outside 0 to 1"
     assert list_verdict([], [.PushLayer { opacity: 0.0 }, .PopLayer])? == "ok"
@@ -682,7 +727,7 @@ test "unknown numbers, flags and text are refused" {
     assert display_error(scale) == .None && display_error(patched(scale, 58, 1)) == .None
     assert reason(display_error(patched(scale, 58, 2))) == "flag is not 0 or 1"
     let pop = finish_message(raw_display([], [.PushLayer { opacity: 1.0 }, .PopLayer])?)?
-    assert reason(display_error(patched(pop, 32, 7))) == "unknown command number"
+    assert reason(display_error(patched(pop, 32, 11))) == "unknown command number"
 }
 
 test "floats are finite and never negative zero" {

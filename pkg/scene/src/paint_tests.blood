@@ -1,15 +1,16 @@
 namespace bvideo.scene
 
 /// Lays out, paints and draws a page. Returns the pixels, or the property that was reported.
-/// `warnings` is how many warnings there have to be.
-priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: u64) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
+/// `warnings` are the codes and features of the warnings that there have to be.
+priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: str) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html[html.find("<div id=\"root\"") ?? 0..html.find("</body>") ?? html.len()].trim()))?
     let laid = lay_out(t, images, faces, width, height)
     if !laid.found.list.is_empty() { return .Err(laid.found.list[0].feature.clone()) }
     let Painted { list, found, .. } = paint(move laid, images, faces, width, height)
     for r in found.list { if r.severity == .Error { return .Err(r.feature.clone()) } }
-    if found.list.len() != warnings { return .Err("${found.list.len()} warnings") }
+    let warned = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
+    if warned != warnings { return .Err("the warnings $warned") }
     let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
     for (path, bytes) in files {
         if path.ends_with(".png") {
@@ -166,8 +167,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let at = "fixtures/layout/reference/linux-x64/$name"
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
-        // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" || name == "decorations" || name.starts_with("border-widths") { 1 } else { 0 })? {
+        // under `scale(0.9)` and other scales below 1. One has a scaled card with `backdrop-filter`. Equal warnings count once.
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else if name == "backdrops" { "BV5013 backdrop-filter" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -265,6 +266,16 @@ test "what cannot be painted is reported" {
     }
 }
 
+test "filters that make colours very much stronger have a warning" {
+    let box = "width: 90px; height: 60px; background-color: #48c"
+    for (filter, wanted) in [
+        // 9.9 and 10.1 times for one function, and 2.76 times 2.72 times 3.13 for three.
+        ("brightness(9.9)", false), ("brightness(10.1)", true), ("saturate(5.8)", false), ("saturate(6)", true)
+        ("saturate(1.95) saturate(1.925) saturate(2.15)", true), ("brightness(3) brightness(0.1) brightness(4)", true)
+        ("saturate(2) brightness(3)", false), ("grayscale(1) blur(9px) brightness(0.1) drop-shadow(0 4px 9px #000)", false)
+    ] { assert "$filter ${painted_reports([], "<div style=\"$box; filter: $filter\"></div>")?}" == "$filter ${if wanted { ["BV5013 filter"].to_vec() } else { [] }}" }
+}
+
 /// What a page draws and cuts off, as one word for each command.
 priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
     let t = Tree.new()
@@ -277,7 +288,11 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PushTransform { .. } => "move",
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
-            .PopLayer => "end",
+            .PopLayer | .PopFilter | .PopMask | .PopBackdrop => "end",
+            .PushMask => "mask",
+            .PushBackdrop { .. } => "behind",
+            .UseMask => "on",
+            .PushFilter { .. } => "filter",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
             .BoxShadow { .. } => "shadow",
@@ -286,6 +301,76 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
         })
     }
     std.text.join(out, " ")
+}
+
+test "a mask is cut at the border box, and lies between the opacity and the filter" {
+    let box = "width: 40px; height: 30px; background-color: #000; mask-image: linear-gradient(#000, transparent)"
+    for (style, wanted) in [("", "mask other on [ fill ] end"), ("opacity: 0.5; filter: grayscale(1); transform: scale(2)", "move layer mask other on [ filter fill end ] end end back"), ("height: 0", "mask on [ ] end")] {
+        assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
+    }
+}
+
+priv fn glass(style: str, inside: str) -> str { "<div style=\"position: absolute; left: 0; top: 0; width: 60px; height: 40px; backdrop-filter: blur(2px); $style\">$inside</div>" }
+
+test "a scaled image that is alone in a backdrop, or before it in a group, gets a warning" {
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: false, sha256: [7; 32] }]
+    let place = "position: absolute; left: 0; top: 0; width: 60px; height: 40px"
+    let (image, own, box) = ("<img src=\"a.png\" style=\"$place\"/>", "<img src=\"a.png\" style=\"position: absolute; left: 0; top: 0\"/>", "<div style=\"$place; background-color: #123\"></div>")
+    for (html, wanted) in [
+        (glass("", image), 1u64), (glass("", own), 0), (glass("", "$image$box"), 0), (glass("background-color: #fff3", image), 0), (glass("opacity: 0", image), 0), (glass("", ""), 0)
+        (glass("", "<div style=\"transform: scale(1.1)\">$own</div>"), 1), (glass("", "<div style=\"position: relative; width: 50px; height: 30px; overflow: hidden\">$image</div>"), 0)
+        // It sees the page, where images are always the same.
+        ("$image${glass("", box)}", 0), ("<div style=\"opacity: 0.9\">$image${glass("", box)}</div>", 1), ("<div style=\"opacity: 0.9\">$box$image${glass("", box)}</div>", 0), ("<div style=\"opacity: 0.9\">$own${glass("", box)}</div>", 0)
+        ("<div style=\"opacity: 0.9\">$box${glass("", box)}$image</div>", 0), ("<div style=\"filter: grayscale(1)\"><div style=\"opacity: 0.5\">$box</div>$image${glass("", image)}</div>", 1)
+    ] {
+        let t = Tree.new()
+        t.apply(operations(html))?
+        let found = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list
+        assert "$html: ${found.len()}" == "$html: $wanted"
+        assert found.all({ d => d.code == "BV5013" && d.feature == "backdrop-filter" })
+    }
+}
+
+priv fn card(move_by: str, inside: str) -> str { "<div style=\"transform: translate($move_by, 0); width: 80px\"><div style=\"position: relative; width: 80px; height: 50px; overflow: hidden\">$inside</div></div>" }
+
+test "a backdrop that a clip between two pixels cuts off gets a warning" {
+    let wide = "<div style=\"position: absolute; left: 50px; top: 0; width: 40px; height: 9px; background-color: #123\"></div>"
+    for (html, wanted) in [
+        (card("0.3px", glass("", "")), 0u64), (card("0.3px", glass("width: 90px", "")), 1), (card("1px", glass("width: 90px", "")), 0), (card("0.3px", glass("left: 0; width: 80px; height: 50px", "")), 0)
+        (card("0.3px", glass("", wide)), 1), (card("1px", glass("", wide)), 0), (card("0.3px", glass("overflow: hidden", wide)), 0), (card("0.3px", glass("width: 90px; opacity: 0", "")), 0), (card("0.3px", wide), 0)
+        // Both end at the same part of a pixel.
+        ("<div style=\"transform: translate(0.3px, 0); position: relative; width: 60.4px; height: 40.4px; overflow: hidden\">${glass("width: 60.4px; height: 40.4px; background-color: rgba(0, 0, 0, 0.5)", "")}</div>", 0)
+        // Without a clip nothing is cut off.
+        ("<div style=\"transform: translate(0.3px, 0)\">${glass("width: 90px", wide)}</div>", 0)
+    ] {
+        let found = painted_reports([], html)?
+        assert "$html: ${std.text.join(found, ", ")}" == "$html: ${if wanted == 1 { "BV5013 backdrop-filter" } else { "" }}"
+    }
+}
+
+test "a scaled backdrop with an edge between two pixels gets a warning" {
+    let box = "left: 0; width: 40px; height: 30px; background-color:"
+    for (around, style, wanted) in [
+        ("scale(1.11)", "#123", 1u64), ("scale(0.93)", "rgba(9, 9, 9, 0.5)", 1), ("none", "#123; transform: scale(1.03)", 1), ("translate(0.3px, 0) scale(1.5)", "#123", 1)
+        // All edges on whole pixels, no scale, or nothing to see.
+        ("scale(1.5)", "#123", 0), ("scale(1.1)", "#123", 0), ("translate(0.3px, 0.7px)", "#123", 0), ("translate(0.3px, 0) scale(1.1) scale(0.90909090909090909)", "#123", 0), ("scale(1.11)", "#123; opacity: 0", 0)
+        // It is refused, and that is enough.
+        ("scale(1.1, 1.2)", "#123", 2), ("rotate(4deg)", "#123", 2)
+    ] {
+        let found = painted_reports([], "<div style=\"transform-origin: 0 0; transform: $around\">${glass("$box $style", "")}</div>")?
+        assert "$around $style: ${std.text.join(found, ", ")}" == "$around $style: ${if wanted == 1 { "BV5013 backdrop-filter" } else if wanted == 2 { "BV5010 backdrop-filter" } else { "" }}"
+    }
+}
+
+test "a backdrop takes the place of the group for the opacity" {
+    let box = "width: 40px; height: 30px; background-color: #000; backdrop-filter: blur(2px)"
+    for (style, wanted) in [("", "behind fill end"), ("opacity: 0.5; transform: scale(2); overflow: hidden", "move behind fill end back"), ("height: 0", "behind end")] {
+        assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
+    }
+    for (style, wanted) in [("", ""), ("transform: rotate(4deg)", "BV5010 backdrop-filter"), ("transform: scaleX(-1)", "BV5010 backdrop-filter"), ("transform: scale(1.2, 1)", "BV5010 backdrop-filter"), ("transform: scale(1.2)", ""), ("transform: scale(0)", ""), ("transform: rotate(4deg); opacity: 0", ""), ("filter: grayscale(1)", "BV5010 backdrop-filter"), ("mask-image: linear-gradient(#000, #fff)", "BV5010 backdrop-filter"), ("backdrop-filter: brightness(11)", "BV5013 backdrop-filter")] {
+        assert "$style: ${std.text.join(painted_reports([], "<div style=\"$box; $style\"></div>")?, ", ")}" == "$style: $wanted"
+    }
+    assert painted_reports([], "<div style=\"filter: blur(2px)\"><div style=\"$box\"></div></div>")? == ["BV5010 backdrop-filter"]
 }
 
 test "the sides of a border are drawn by themselves where Chromium does" {
@@ -311,6 +396,7 @@ test "a box cuts off its own text, but not its background, border and shadow" {
             ("", "a<span style=\"background-color: #f00\">b</span>", "fill [ text fill text ]")
             ("border-radius: 9px", "text", "fill ( text ]"), ("position: absolute", "text", "fill [ text ]")
             ("transform: translate(3px)", "text", "move fill [ text ] back"), ("opacity: 0.5", "text", "layer fill [ text ] end")
+            ("filter: grayscale(0)", "text", "filter fill [ text ] end"), ("filter: grayscale(1); opacity: 0.5; transform: translate(3px)", "text", "move layer filter fill [ text ] end end back")
             ("display: flex", "text", "fill [ text ]")
             // One clip for all that is in it.
             ("", "a<div style=\"background-color: #f00; height: 9px\"></div>b", "fill [ fill text text ]")
@@ -617,26 +703,42 @@ test "a baseline is on a whole pixel before a transform" {
     }
 }
 
-test "a full list keeps its first warnings, and an error that comes again takes no place" {
+/// A list with this many different warnings, and then this many different errors.
+priv fn filled(warnings: u64, errors: u64) -> Vec<bvideo.contract.Diagnostic> {
     let found = Findings { list: [] }
-    for i in 0..MAX_FINDINGS - 1 { found.warning("BV5013", "warning $i", "m", .None, "") }
-    found.error("BV5010", "error", "m", .None, "")
-    let before = found.list.clone()
-    assert before.len() == MAX_FINDINGS
-    found.error("BV5010", "error", "m", .None, "")
-    found.warning("BV5013", "one more", "m", .None, "")
-    assert found.list == before
+    for i in 0..warnings { found.warning("BV5013", "warning $i", "m", .None, "") }
+    for i in 0..errors { found.error("BV5010", "error $i", "m", .None, "") }
+    found.list
 }
 
-test "a warning does not take the place of an error" {
-    let found = Findings { list: [] }
-    for i in 0..MAX_FINDINGS + 5 { found.warning("BV5013", "warning $i", "m", .None, "") }
-    assert found.list.len() == MAX_FINDINGS
+test "a frame with too many reports says that some are missing" {
+    // Nothing is missing yet.
+    for (warnings, errors) in [(255u64, 0u64), (0, 255), (100, 155)] {
+        let list = filled(warnings, errors)
+        assert list.len() == 255 && !list.any { d => d.code == "BV3032" }
+    }
+    for (warnings, errors, kept, wrong) in [
+        (256u64, 0u64, 255u64, false), (257, 0, 255, false), (900, 0, 255, false)
+        // An error takes the place of the first warning, and only an error that is missing makes the last one an error.
+        (255, 1, 254, false), (256, 1, 254, false), (257, 255, 0, false), (257, 256, 0, true), (0, 256, 0, true), (0, 257, 0, true)
+    ] {
+        let list = filled(warnings, errors)
+        assert list.len() == MAX_FINDINGS
+        let last = list[MAX_FINDINGS - 1].clone()
+        assert last.code == "BV3032" && last.message.contains("more than 255") && (last.severity == .Error) == wrong
+        assert [d.code.clone() for d in list if d.code == "BV3032"].len() == 1
+        assert [d.code.clone() for d in list if d.code == "BV5013"].len() == kept
+        let first_errors = ["error $i" for i in 0..std.num.min(errors, 255)]
+        assert [d.feature.clone() for d in list if d.code == "BV5010"] == first_errors
+    }
+}
+
+test "a report that comes again takes no place in a full list" {
+    let found = Findings { list: filled(254, 1) }
+    let before = found.list.clone()
     found.error("BV5010", "error 0", "m", .None, "")
-    assert found.list.len() == MAX_FINDINGS && found.list[MAX_FINDINGS - 1].feature == "error 0"
-    for i in 1..MAX_FINDINGS + 5 { found.error("BV5010", "error $i", "m", .None, "") }
-    found.warning("BV5013", "one more", "m", .None, "")
-    assert found.list.len() == MAX_FINDINGS && found.list.all { d => d.severity == .Error }
+    found.warning("BV5013", "warning 3", "m", .None, "")
+    assert found.list == before && before.len() == 255
 }
 
 /// `pure_scale` of the first transform that a page paints, as text.
