@@ -25,10 +25,30 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 | Kind | Supported |
 |---|---|
 | Lengths | `px`, `em`, `rem`, `%` and `0`, up to 10,000,000 px. `rem` is 16 px. |
+| Sums | `calc()`, `min()`, `max()` and `clamp()` wherever a length or `%` is allowed, and `calc()` with plain numbers for `line-height` |
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
 | Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `transparent`, `currentcolor` |
 
-Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others. A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
+Not supported anywhere: `var()`, `revert-layer`, `revert-rule`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others. A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
+
+Sums follow CSS Values and Units 4, section 10: `+` and `-` need a space on both sides, one factor of `*` and the right side of `/` must be a number, and sums can be inside each other, up to 32 levels. A result below 0 counts as 0 where no negative length is allowed. Where no `%` is allowed, as in `border` and `box-shadow`, a sum with one is wrong, also `max(0%, 12px)`. The last 1/64 px is as in Chromium, which rounds a `%` alone, a `%` with a length, and `line-height` each in its own way. `testdata/sums.txt` and `testdata/values.tsv` have the recordings.
+
+These sums work in a browser, but are reported here: a division by 0 or by a length, `infinity`, `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and `calc()` for other numbers, such as `opacity` and `flex-grow`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
+
+**Words for another value.** Every property below takes these, alone, and so do the shorthands:
+
+| Word | Meaning |
+|---|---|
+| `inherit` | The value of the parent. |
+| `initial` | The value in the standard, for example `inline` for `display`, and `content-box` for `box-sizing`. |
+| `unset` | `inherit` for the properties that children take over anyway (those of text and `color`), and `initial` for all others. |
+| `revert` | What the browser has for the tag, see [Tags](#tags), for example `block` for `display` of a `<div>` and the margins of a `<p>`. Without such a value it is `unset`. It skips the page's `border-box`, so `box-sizing: revert` is `content-box`. |
+
+Two uses of `inherit` are reported. The outermost element of a video can take over only what its children would, because the page around it is not known here. A background, shadow or border that has the parent's text colour may be `currentcolor`, and would then change with the colour of the child. It is reported if the two text colours differ.
+
+**Logical names.** Text goes from left to right and lines go down, so `inline-start` is always the left side and `block-start` the top. `direction: rtl`, `writing-mode` and the attribute `dir` with anything but `ltr` are reported. Where a logical and a physical name mean the same side, the later one counts.
+
+**Small fonts.** If `font-size` is only a share, as in `0.2em` or `30%`, in the element and in all around it, Chromium draws letters that would be smaller than 6 px with 6 px. `em` still counts from the smaller size, but a number or a `%` for `line-height` counts from the 6 px. `testdata/small-lines.tsv` has the heights of such lines. Very small sizes count as 0 in Chromium too, and have no letters. Where that begins we have not measured: here it is up to a millionth of a pixel, a value of our own. A size in `px` or `rem`, or a `calc()` with a length, ends the rule. We assume that the page of a video gives no size of its own.
 
 ## Properties
 
@@ -37,19 +57,21 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `display` | `none`, `block`, `inline`, `flex`, and `list-item`, which is a block with a marker, see `list-style` |
 | `list-style`, `list-style-type`, `list-style-image` | `none`. With another type, or `url("…")` in quotes, the marker is reported with BV5001 at each list item. |
 | `position` | `static`, `relative`, `absolute` |
-| `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides | length, `%`, `auto` |
-| `padding` and its sides | length, `%` |
-| `width`, `height`, `min-width`, `min-height` | length, `%`, `auto` |
-| `max-width`, `max-height` | length, `%`, `none` |
+| `top`, `right`, `bottom`, `left`, `inset`, `margin` and its sides, and `inset-` and `margin-` with `block`, `inline`, `block-start` and so on | length, `%`, `auto` |
+| `padding` and its sides, and `padding-block`, `padding-inline` and their `-start` and `-end` | length, `%` |
+| `width`, `height`, `min-width`, `min-height`, and as `inline-size`, `block-size`, `min-inline-size`, `min-block-size` | length, `%`, `auto` |
+| `max-width`, `max-height`, `max-inline-size`, `max-block-size` | length, `%`, `none` |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
 | `overflow` | `visible`, `hidden` |
 | `z-index` | `auto`, integer |
-| `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex` | all but `flex-flow` and content sizes such as `max-content` |
+| `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
 | `justify-content`, `align-content` | `normal`, `flex-start`, `flex-end`, `center`, `stretch`, `space-between`, `space-around`, `space-evenly` |
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
+| `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
+| `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
 | `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
@@ -62,7 +84,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `font-weight` | `normal`, `bold`, `bolder`, `lighter`, whole numbers from 1 to 1000 |
 | `font-kerning` | `auto`, `normal`, `none` |
 | `line-height` | `normal`, number, length, `%` |
-| `letter-spacing` | `normal`, length |
+| `letter-spacing` | `normal`, length (a `%` is reported) |
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `white-space` | `normal`, `nowrap` |
 
@@ -85,6 +107,7 @@ These layouts are refused with BV5001, because Chromium's result depends on the 
 | A height in %, if the parent is a flex item that takes its height from its contents, both heights come out the same, and the margin of the last child reaches the lower edge | Remove the height, or the margin. |
 | `align-self` on an absolute box with both `top` and `bottom` that is longer than the space between them | Remove `align-self`, `top` or `bottom`. |
 | `align-content` on an element that is not a flex box | Add `display: flex`, or remove it. |
+| `justify-items` on an element that is not a flex box, and `justify-self` on a box in one, or on an absolute box with both `left` and `right`, or with neither outside of a flex box. `place-items` and `place-self` set them too. `normal`, `stretch` and `auto` are fine. A few of these would change nothing, and are refused all the same. | Add `display: flex`, or use margins. |
 | Boxes that reach further than 33,554,431 px, alone or in a row. Chromium cuts off every sum there. Sizes, margins, gaps, padding and borders count without their sign, so a few layouts that would fit are refused too. | Use smaller lengths. |
 
 Two results differ from what one may expect, and follow Chromium:
@@ -210,7 +233,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 - **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
 - **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none`.
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.
-- **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address.
+- **`href`** may not be empty, or only spaces: such a link leads to the page itself. Chromium paints `href=""` as visited, in another colour. All other links are painted as not visited, also `#` and the page's own address. That was recorded in a browser started fresh, as for a render. One that has been to other pages before could paint links to them as visited.
 - **An `h1` is as large in a `section`** as anywhere else. Chromium 161 does the same.
 - **All other tags** are reported with BV3020 and their name. Tables and forms have a layout of their own, and `sub` and `sup` move text up and down.
 
@@ -233,6 +256,10 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `record_lists.mjs` records what `list-style` and its parts mean with every pair of 30 words and other pieces, and with random longer values. `record_links.mjs` records which of 48 values of `href` are painted as visited, on five page addresses. `record_kerning.mjs` records whether two letters are kerned where the font size changes between them: only if both sizes are the same 32-bit number. All three were recorded on Linux x86-64, and the same scripts gave the same files on arm64.
 
 `words.txt` comes from the same script as `text.txt`. Its layouts also have every other word and spelling that the tables above list and that can move a box, such as `normal`, `em`, one to four values, or the parts of a border.
+
+`record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
+
+`record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 

@@ -13,7 +13,7 @@ priv fn declarations(text: str) -> Vec<Named> {
 /// An element in a parent whose text is `rgb(1, 2, 3)` and 16 px.
 priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
     let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0) }
-    read_style([], style, Style { text: move parent }, mut found, .None)
+    read_style([], style, Style { text: parent.clone() }, Style { text: move parent, display: .Block }, true, mut found, .None)
 }
 
 priv fn styled(text: str) -> Style {
@@ -46,11 +46,81 @@ test "values are read as Chromium reads them" {
             if line.contains("hsl") { gaps[0] += 1 }
             if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
             if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
-            // `inherit` and the other five words that stand for another value, in small and in capital letters.
+            // `revert-layer` and `revert-rule`, in small and in capital letters.
             if line.starts_with("font-family\t") { gaps[3] += 1 }
         }
         assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
-        assert gaps == [40, 4, 1, 12]
+        assert gaps == [40, 4, 1, 4]
+    }
+}
+
+/// What a length is for boxes of several sizes.
+priv fn push_length(mut out: Vec<f64>, l: Length) { for whole in [0.0f64, 10.0, 100.0, 1000.0] { out.push(l.of(whole)) } }
+
+priv fn push_size(mut out: Vec<f64>, s: Size) {
+    if s is .Set(l) { push_length(mut out, l) } else { out.push(-77777.0) }
+}
+
+/// Every length of a style.
+priv fn numbers(s: Style) -> Vec<f64> {
+    let out = [s.text.letter_size(), s.text.letter_spacing, s.grow, s.shrink]
+    out.push(match s.text.line_height {
+        .Normal => -1.0,
+        .Times(n) => n * s.text.letter_size(),
+        .Px(n) => n,
+    })
+    for size in [s.width, s.height, s.min_width, s.min_height, s.max_width, s.max_height, s.basis, s.margin.a, s.margin.b, s.margin.c, s.margin.d, s.inset.a, s.inset.b, s.inset.c, s.inset.d] { push_size(mut out, size) }
+    for l in [s.padding.a, s.padding.b, s.padding.c, s.padding.d, s.row_gap, s.column_gap, s.origin_x, s.origin_y] { push_length(mut out, l) }
+    for c in [s.corners.a, s.corners.b, s.corners.c, s.corners.d] {
+        push_length(mut out, c.x)
+        push_length(mut out, c.y)
+    }
+    for b in [s.border.a, s.border.b, s.border.c, s.border.d] { out.push(b.width.to_f64()) }
+    for h in s.shadows { for n in [h.x, h.y, h.blur, h.spread] { out.push(n) } }
+    for t in s.transform { if t is .Translate { x, y } { for l in [x, y] { push_length(mut out, l) } } }
+    if s.gradient is .Some(g) { for stop in g.stops { if stop.at is .Some(at) { push_length(mut out, at) } } }
+    out
+}
+
+/// A computed value has six digits.
+priv fn is_near(a: Vec<f64>, b: Vec<f64>) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] && !((a[i] - b[i]).abs() <= 0.00002 * std.f64.max(1.0, a[i].abs())) { return false } }
+    true
+}
+
+test "sums have the values that Chromium computes" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let missed: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/values.tsv")?.lines() {
+            let p = line.split("\t")
+            let first = if p[0].starts_with("border-") && p[0].ends_with("width") { "border-style: solid; " } else if p.len() > 4 { "${p[4]}; " } else { "" }
+            let is_taken = refusals("$first${p[0]}:${p[1]}").is_empty()
+            if p[2] == "0" {
+                if is_taken { wrong.push(line.clone()) }
+            } else if !is_taken { missed.push(line.clone()) } else {
+                assert refusals("$first${p[0]}:${p[3]}") == []
+                if !is_near(numbers(styled("$first${p[0]}:${p[1]}")), numbers(styled("$first${p[0]}:${p[3]}"))) { wrong.push(line.clone()) }
+            }
+        }
+        assert wrong == []
+        // Each of them is reported: more than numbers, lengths and `%`, one share more, or no end.
+        let gaps: Vec<str> = []
+        for line in missed { gaps.push(line.split("\t")[1].clone()) }
+        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "calc(5px + 1vw)", "-webkit-calc(5px + 1px)",
+            // `letter-spacing` can have a `%` in a browser.
+            "max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "clamp(0%, 12px, 0%)", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)"]
+    }
+}
+
+// CSS Values 4 §10.2: the outer function decides, whatever the `%` is, and so also below a minus.
+test "a limit outside of another limit wins" {
+    for (value, wanted) in [("max(min(50%, 100px), 200px)", 200.0f64), ("min(max(50%, 200px), 100px)", 100.0f64)] {
+        for (sum, n) in [(value.clone(), wanted), ("calc(-1 * $value)", -wanted)] {
+            let left = styled("margin-left: $sum").margin.d
+            for whole in [0.0f64, 300.0f64, 1000.0f64] { assert left is .Set(l) && l.of(whole) == n }
+        }
     }
 }
 
@@ -198,7 +268,7 @@ test "elements start as in the page of a Remotion project" {
 
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
-    assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("display: grid; width: calc(1px + 2); height: 3vw; color: revert-layer; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without var().
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
@@ -219,7 +289,7 @@ priv fn element(tag: str, attributes: Vec<Named>, class: str) -> Node {
 
 priv fn element_refusals(n: Node, allows_classes: bool = false) -> Vec<str> {
     let found = Findings { list: [] }
-    let _ = style_of(n, TextStyle {}, allows_classes, mut found)
+    let _ = style_of(n, Style {}, true, allows_classes, mut found)
     [d.to_text().clone() for d in found.list]
 }
 
@@ -236,8 +306,8 @@ test "elements, attributes and classes" {
         assert element_refusals(element("div", [bad.clone()], ""))[0].starts_with("a.tsx:4:5: error[BV3021]: ${bad.name}=")
     }
     let found = Findings { list: [] }
-    assert style_of(element("div", [], ""), TextStyle {}, false, mut found).display == .Block
-    let s = style_of(element("span", [named("lang", "ro")], ""), TextStyle { size: 5.0 }, false, mut found)
+    assert style_of(element("div", [], ""), Style {}, true, false, mut found).display == .Block
+    let s = style_of(element("span", [named("lang", "ro")], ""), Style { text: TextStyle { size: 5.0 } }, true, false, mut found)
     assert s.display == .Inline && s.text.size == 5.0 && s.text.language == .Some("ro")
 }
 
@@ -288,4 +358,41 @@ test "long values take time in proportion" {
     assert found.list.is_empty()
     let _ = style_in([Named { name: "font-family", value: std.text.repeat("a ", 32769) }], mut found)
     assert found.list.len() == 1
+}
+
+test "a division by 0 is refused where its result would not matter" {
+    assert refusals("width: min(5px, 1px / 0); height: calc(5px + 0px / 0); top: max(5px, -1px / (1 - 1))") == ["BV2002", "BV2002", "BV2002"]
+}
+
+test "deep sums are read or refused" {
+    assert refusals("width: calc(${std.text.repeat("(", 31)}5px${std.text.repeat(")", 31)})") == []
+    assert refusals("width: calc(${std.text.repeat("(", 20000)}5px${std.text.repeat(")", 20000)})") == ["BV2002"]
+}
+
+test "a sum with a % is wrong where none is allowed, also if its value has none" {
+    for sum in ["max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)", "calc(6px - max(0%, 6px) / 2)", "clamp(0%, 12px, 0%)", "max(max(0%, 1px), 12px)"] {
+        // A browser takes a `%` for `letter-spacing`. We do not, and report it.
+        for bad in ["border: $sum solid red", "border-left-width: $sum", "border-width: 1px $sum", "box-shadow: $sum 4px red", "box-shadow: 1px 4px $sum red", "box-shadow: 1px 4px 0 $sum red", "letter-spacing: $sum"] {
+            assert "$bad: ${refusals(bad)}" == "$bad: [BV2002]"
+        }
+        for good in ["width", "padding", "margin", "top", "gap", "border-radius", "font-size", "line-height", "flex-basis", "transform-origin"] {
+            assert "$good: $sum: ${refusals("$good: $sum")}" == "$good: $sum: []"
+        }
+    }
+    assert refusals("border: max(0px, 12px) solid red; box-shadow: max(0px, 12px) 4px red; letter-spacing: max(0px, 1px)") == []
+}
+
+test "sums that get too large on the way are reported, and terms can take each other away" {
+    let many = std.text.repeat(" * 1000000000", 40)
+    for sum in ["1px$many", "1%$many", "1px$many / 1000000000", "min(50%, 5px)$many", "max(50%, -5px)$many", "clamp(1px, 50%, 5px)$many", "1px${std.text.repeat(" / 0.0000000001", 40)}", "min(50%, 20000000px)"] {
+        assert "$sum: ${refusals("width: calc($sum)")}" == "$sum: [BV2002]"
+    }
+    assert refusals("line-height: calc(1$many)") == ["BV2002"]
+    assert refusals("line-height: calc(2 * 3)") == []
+    let up = std.text.repeat(" + 10000000px", 400)
+    let down = std.text.repeat(" - 10000000px", 400)
+    for (sum, wanted) in [("9000000000px - 9000000000px + 5px", 5.0f64), ("5px$up$down", 5.0), ("5px$down$up", 5.0), ("1px * 1000000000 * 1000000000 / 1000000000 / 1000000000", 1.0)] {
+        assert styled("width: calc($sum)").width == px(wanted) && refusals("width: calc($sum)") == []
+    }
+    assert refusals("width: calc(5px$up)") == ["BV2002"]
 }

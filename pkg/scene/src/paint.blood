@@ -114,7 +114,7 @@ priv fn is_thin(start: i64, size: i64) -> bool { size > NEXT_TO_NOTHING && snap(
 
 priv const NEXT_TO_NOTHING: i64 = 4
 
-priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v) => size * v / 100.0 } }
+priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 
 /// Whether absolute boxes inside refer to this box.
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() }
