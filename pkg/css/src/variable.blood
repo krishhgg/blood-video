@@ -163,7 +163,12 @@ priv fn is_length(b: [u8]) -> bool {
 }
 
 /// The custom properties that the rules give an element, the weakest first.
-priv struct Scope { parent: u64, list: Vec<Candidate> }
+priv struct Scope {
+    parent: u64
+    list: Vec<Candidate>
+    /// It is a `::before` or `::after`, and the parent is the element that it belongs to.
+    is_part: bool = false
+}
 
 /// How far the value of a custom property of an element is known. The numbers are places in the chain of those that
 /// wait for each other.
@@ -198,12 +203,20 @@ priv fn Cascader.variable(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Va
     let registered = s.registered.lookup(name)
     let place = at
     let inherits = if registered is .Some(one) { one.inherits } else { true }
+    let is_from_above = false
     // The parents that say nothing about it pass on what theirs have.
     while inherits && !c.variables.scopes[place].list.any({ one => one.own.property == name }) {
         c.matcher.step()?
+        if !c.variables.scopes[place].is_part { is_from_above = true }
         place = c.variables.scopes[place].parent
         if place == NONE { return (initial_value(s, name), NOWHERE) }
     }
+    let (value, first) = c.variable_at(s, place, name)?
+    (if is_from_above { passed_down(value) } else { value }, first)
+}
+
+/// The same, if the element at `place` has a declaration of it, or if it is not inherited.
+priv fn Cascader.variable_at(mut c: Cascader, s: Styles, place: u64, name: u32) -> (Value, u64) fails { TooMuchWork } {
     let key = place * 4294967296 + name.to_u64()
     match c.variables.known.lookup(key) {
         .Some(.Waiting(depth)) => return (.Invalid, depth),
@@ -240,6 +253,18 @@ priv fn Cascader.variable(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Va
     (value, NOWHERE)
 }
 
+/// What an element gets from the one around it. In a browser `attr()` has read its attribute there already. We put it in where
+/// the value is used, which would be another element. Recorded: the case with `.up` in `pkg/scene/testdata/attr.jsonl`.
+priv fn passed_down(move value: Value) -> Value { if value is .Known(text) && may_ask_attribute(text) { .Unsupported } else { value } }
+
+/// Whether there is an `attr()` in it, or it cannot be read.
+priv fn may_ask_attribute(value: str) -> bool {
+    if !value.contains("(") { return false }
+    let Tokens { text, list } = tokens_of(value) catch { SheetError.TooLarge | SheetError.TooDeep { .. } | SheetError.TooManyRules { .. } => return true }
+    let b: [u8] = text
+    list.any({ t => t.kind == .Function && name_of(b[t.start..t.end - 1]).lower() == "attr" })
+}
+
 priv fn initial_value(s: Styles, name: u32) -> Value {
     if s.registered.lookup(name) is .Some(one) && one.initial is .Some(text) { typed(one.syntax, text) } else { .Invalid }
 }
@@ -250,7 +275,7 @@ priv fn Cascader.unset(mut c: Cascader, s: Styles, at: u64, name: u32) -> Value 
     if one.syntax == "*" { return .Invalid }
     let up = c.variables.scopes[at].parent
     // What the parent has does not use anything that still waits.
-    if one.inherits && up != NONE { c.variable(s, up, name)?.0 } else { initial_value(s, name) }
+    if one.inherits && up != NONE { c.above(s, at, name)?.0 } else { initial_value(s, name) }
 }
 
 /// The value from the declarations of the element at `at`.
@@ -283,10 +308,16 @@ priv fn Cascader.declared(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Va
     c.inherited(s, at, name, first)?
 }
 
+/// The value of the element around the one at `at`, as that one gets it.
+priv fn Cascader.above(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Value, u64) fails { TooMuchWork } {
+    let (value, first) = c.variable(s, c.variables.scopes[at].parent, name)?
+    (if c.variables.scopes[at].is_part { value } else { passed_down(value) }, first)
+}
+
 priv fn Cascader.inherited(mut c: Cascader, s: Styles, at: u64, name: u32, first: u64) -> (Value, u64) fails { TooMuchWork } {
     let up = c.variables.scopes[at].parent
     if up == NONE { return (initial_value(s, name), first) }
-    let (value, to) = c.variable(s, up, name)?
+    let (value, to) = c.above(s, at, name)?
     (value, std.num.min(first, to))
 }
 

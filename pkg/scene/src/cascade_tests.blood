@@ -170,6 +170,43 @@ priv fn sheet_reports(css: str) -> str fails { BadScene } {
     std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")
 }
 
+@derive(std.Json)
+priv struct AttrCase { css: str, attributes: Vec<AttrNamed>, content: str }
+
+@derive(std.Json)
+priv struct AttrNamed { name: str, value: str }
+
+test "the value of an attribute in a content is as in Chromium" {
+    provide { std.sys.Host } {
+        let refused = 0u64
+        let lines = std.sys.Fs.read_text("pkg/scene/testdata/attr.jsonl")?.lines()
+        for line in lines {
+            let one: AttrCase = std.json.decode(line)?
+            let ops: Vec<bvideo.contract.Op> = []
+            for (id, class, up) in [(1u32, "up", 0u32), (2, "a", 1)] {
+                ops.push(.Create { id, tag: "div", source: .None })
+                ops.push(.SetClass { id, class: class.clone() })
+                ops.push(.Insert { parent: up, id, before: 0 })
+            }
+            for (name, value) in [("id", "outer"), ("data-text", "outer text")] { ops.push(.SetAttribute { id: 1, name: name.clone(), value: value.clone() }) }
+            for a in one.attributes { ops.push(.SetAttribute { id: 2, name: a.name.clone(), value: a.value.clone() }) }
+            let t = Tree.new()
+            t.apply(ops)?
+            let found = Findings { list: [] }
+            let m = match_all(t, styles_of([one.css.clone()], 640, 360), 640, 360, mut found)
+            if !found.list.is_empty() {
+                assert one.css.starts_with(".up")
+                refused += 1
+                continue
+            }
+            let whole = m.with_parts.get()?
+            let texts = [n.text.clone() for n in whole.nodes if n.kind == .Text]
+            assert (one.css.clone(), std.text.join(texts, "|")) == (one.css.clone(), bvideo.css.strings_of(one.content) ?? "?")
+        }
+        assert (lines.len(), refused) == (18, 1)
+    }
+}
+
 test "the style sheets of most projects have no report" {
     for css in [
         "* { margin: 0; padding: 0; box-sizing: border-box }",
@@ -251,7 +288,15 @@ test "every rule that could change something is reported" {
     assert sheet_reports("@media (hover) {\n  .a,\n  .b { color: red; top: 0 } }")? == "BV2012 @media (hover) (1.css:2)"
     // The parts themselves are not read here.
     assert sheet_reports(".a::after { content: \"x\"; filter: blur(1px) } .a::before { content: \"\" \"\" }")? == ""
-    assert sheet_reports(".a::after { content: attr(id) }")? == "BV2002 .a::after { content: attr(id) } (1.css:1)"
+    assert sheet_reports(".a::after { content: attr(id) }")? == ""
+    assert sheet_reports(".a::after { content: attr(style) }")? == "BV2002 .a::after { content: attr(style) } (1.css:1)"
+    assert sheet_reports(".a::after { content: attr(id, \"b\") }")? == "BV2002 .a::after { content: attr(id, \"b\") } (1.css:1)"
+    // In a browser it reads the attribute of `.a` here, and not that of the `p`.
+    assert sheet_reports(".a { --c: attr(id) } p::after { content: var(--c) }")? == "BV2002 p::after { content: var(--c) } (1.css:1)"
+    assert sheet_reports(".a { --c: attr(id) } p { --c: inherit } p::after { content: var(--c) }")? == "BV2002 p::after { content: var(--c) } (1.css:1)"
+    assert sheet_reports(".a { --c: \"\\201C attr(id)\" } p::after { content: var(--c) }")? == ""
+    assert sheet_reports(".a { --c: \\61 ttr(id) } p::after { content: var(--c) }")? == "BV2002 p::after { content: var(--c) } (1.css:1)"
+    assert sheet_reports("p { --c: attr(id) } p::after { --c: inherit; content: var(--c) }")? == ""
     assert sheet_reports(".a::after { content: \"a\" / \"b\" } .a::before { content: url(a.png) \"b\" }")? == "BV2002 .a::before { content: url(a.png) \"b\" } (1.css:1); BV2002 .a::after { content: \"a\" / \"b\" } (1.css:1)"
     assert sheet_reports(".a::after { content: \"x\" } .a::after { content: none }")? == ""
     // Of a page around the video, and of one line of a text.
