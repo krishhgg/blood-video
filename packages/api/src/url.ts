@@ -26,9 +26,9 @@ function walk<T>(list: () => readonly Pair[], pick: (pair: Pair) => T): Iterable
   let at = 0;
   const next = () => {
     const pair = list()[at];
-    if (pair === undefined) return { value: undefined, done: true };
+    if (pair === undefined) return { done: true, value: undefined };
     at++;
-    return { value: pick(pair), done: false };
+    return { done: false, value: pick(pair) };
   };
   return Object.create(steps, { next: { value: next, writable: true, enumerable: true, configurable: true } }) as IterableIterator<T>;
 }
@@ -231,8 +231,9 @@ export class URL {
     return this.#url.query ? `?${this.#url.query}` : "";
   }
   set search(value: unknown) {
-    const text = textOf(value);
-    if (text === "") this.#url.query = null;
+    const given = textOf(value);
+    const text = given.replace(/[\t\n\r]/g, "");
+    if (given === "" || text === "?") this.#url.query = null; // The standard keeps the "?" for "?", Chrome does not.
     else this.#change(text.startsWith("?") ? text.slice(1) : text, "query");
     replace(this.#params, this.#url.query);
   }

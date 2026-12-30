@@ -23,10 +23,10 @@ const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 // #percent-encoded-bytes: what each set takes.
 const CONTROLS = /[^\x20-\x7e]/gu;
 const FRAGMENT = /[^\x21\x23-\x3b\x3d\x3f-\x5f\x61-\x7e]/gu;
-const QUERY = /[^\x21\x24-\x3b\x3d\x3f-\x7e]/gu;
-const SPECIAL_QUERY = /[^\x21\x24-\x26\x28-\x3b\x3d\x3f-\x7e]/gu;
-const PATH = /[^\x21\x24-\x3b\x3d\x40-\x5d\x5f\x61-\x7a\x7c\x7e]/gu;
-export const USER = /[^\x21\x24-\x2e\x30-\x39\x41-\x5a\x5f\x61-\x7a\x7e]/gu;
+/** Chrome writes "'" as "%27" for every scheme, not only for the special ones. */
+const QUERY = /[^\x21\x24-\x26\x28-\x3b\x3d\x3f-\x7e]/gu;
+const PATH = /[^\x21\x24-\x3b\x3d\x40-\x5d\x5f\x61-\x7a\x7e]/gu;
+export const USER = /[^\x21\x24-\x26\x28-\x2e\x30-\x39\x41-\x5a\x5f\x61-\x7a\x7e]/gu;
 export const FORM = /[^*\-._0-9A-Za-z]/gu;
 /** `text` has no half pairs. */
 export const encode = (text: string, set: RegExp): string =>
@@ -57,14 +57,9 @@ export const isSpecial = (url: Address): boolean => SPECIAL.has(url.scheme);
 const hasCredentials = (url: Address): boolean => url.username !== "" || url.password !== "";
 /** #cannot-have-a-username-password-port */
 export const cannotHavePort = (url: Address): boolean => url.host === null || url.host === "" || url.scheme === "file";
-const isDrive = (text: string): boolean => /^[a-z][:|]$/i.test(text);
-/** #start-with-a-windows-drive-letter */
-const startsWithDrive = (text: string): boolean => /^[a-z][:|](?:$|[/\\?#])/i.test(text);
 /** #shorten-a-urls-path */
 function shorten(url: Address): void {
-  const path = url.path as string[];
-  if (url.scheme === "file" && path.length === 1 && /^[a-z]:$/i.test(path[0]!)) return;
-  path.pop();
+  (url.path as string[]).pop();
 }
 
 /** #concept-ipv4 number parser. Null for a failure. */
@@ -123,7 +118,8 @@ function ipv6(text: string): string | null {
     if (text[at + digits.length] === ".") {
       if (digits === "" || piece > 6) return null;
       const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text.slice(at))?.slice(1);
-      if (parts === undefined || parts.some((part) => Number(part) > 255 || (part.length > 1 && part.startsWith("0")))) return null;
+      if (parts === undefined || parts.some((part) => Number(part) > 255 )) return null;
+      if (parts.some((part) => part.length > 1 && part.startsWith("0"))) unsure(`[${text}]`, "with a zero before a number");
       const [a, b, c, d] = parts.map(Number) as [number, number, number, number];
       address[piece++] = a * 256 + b;
       address[piece++] = c * 256 + d;
@@ -155,8 +151,10 @@ function writeIpv6(address: readonly number[]): string {
   return from < 0 ? written(address) : `${written(address.slice(0, from))}::${written(address.slice(from + size))}`;
 }
 
+/** Where Chrome does not follow the standard, and we do not know its rule. */
+const unsure = (text: string, how: string): never => refuse("browserGlobal", `URL of ${JSON.stringify(text.slice(0, 80))}`, `it is not certain what a browser makes of it ${how}`, "Write the whole address.");
 const NO_HOST_CHARACTER = /[\0\t\n\r #/:<>?@[\\\]^|]/;
-const NO_DOMAIN_CHARACTER = /[\0-\x20#%/:<>?@[\\\]^|\x7f]/;
+const NO_DOMAIN_CHARACTER = /[\0-\x1f#%/:<>?@[\\\]^|\x7f]/;
 /** #concept-host-parser. Null for a failure. */
 function hostOf(text: string, isOpaque: boolean): string | null {
   if (text.startsWith("[")) return text.endsWith("]") ? ipv6(text.slice(1, -1)) : null;
@@ -165,7 +163,7 @@ function hostOf(text: string, isOpaque: boolean): string | null {
   if (domain.includes("\ufffd")) return null; // UTS 46 forbids it.
   if (/[^\0-\x7f]/.test(domain)) refuse("browserGlobal", `URL with the host ${JSON.stringify(text)}`, "a name with letters outside of ASCII is not supported", 'Write it as a browser shows it in the address, with "xn--".');
   if (domain === "" || NO_DOMAIN_CHARACTER.test(domain)) return null;
-  return endsInNumber(domain) ? ipv4(domain) : domain;
+  return endsInNumber(domain) ? ipv4(domain) : domain.replaceAll(" ", "%20").replaceAll("*", "%2A");
 }
 
 export type State = "scheme" | "host" | "hostname" | "port" | "path" | "query" | "fragment";
@@ -178,7 +176,7 @@ const PORT_END = 65_535;
  */
 export function read(given: string, base: Address | null, url?: Address, from?: State): Address | null {
   const isWhole = url === undefined;
-  const text = (isWhole ? given.replace(/^[\0-\x20]+|[\0-\x20]+$/g, "") : given).replace(/[\t\n\r]/g, "");
+  const text = (isWhole ? given.replace(/^[\0-\x20]+|[\0-\x20]+$/g, "") : given).replace(isWhole && /^[\t\n\r]*data:/i.test(given) ? /$^/ : /[\t\n\r]/g, ""); // Chrome keeps them in "data:".
   const to: Address = url ?? { scheme: "", username: "", password: "", host: null, port: null, path: [], query: null, fragment: null };
   const rest = (at: number) => text.slice(at);
   const isSlash = (one: string | undefined) => one === "/" || (one === "\\" && isSpecial(to));
@@ -186,7 +184,7 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
   let at = 0;
   const query = () => {
     const end = isWhole ? text.indexOf("#", at) : -1;
-    to.query = encode(end < 0 ? rest(at) : text.slice(at, end), isSpecial(to) ? SPECIAL_QUERY : QUERY);
+    to.query = encode(end < 0 ? rest(at) : text.slice(at, end), QUERY);
     if (end >= 0) to.fragment = encode(rest(end + 1), FRAGMENT);
     return to;
   };
@@ -202,6 +200,7 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
   for (;;) {
     switch (state) {
       case "scheme": {
+        if (!isWhole && /^[^:]*[\t\n\r]/.test(given)) return null; // As Chrome does it.
         const [, found] = /^([a-z][a-z\d+\-.]*):/i.exec(text) ?? [];
         if (found === undefined) {
           if (!isWhole) return null;
@@ -224,7 +223,7 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
           // #cannot-be-a-base-url-path-state
           const end = /[?#]/.exec(rest(at))?.index;
           const path = end === undefined ? rest(at) : text.slice(at, at + end);
-          to.path = encode(end === undefined ? path : path.replace(/ $/, "%20"), CONTROLS);
+          to.path = encode(path, CONTROLS);
           at += path.length;
           return tail();
         }
@@ -236,6 +235,7 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
           [to.scheme, to.path, to.query] = [base.scheme, base.path, base.query];
           return tail();
         }
+        if (!isSpecial(base) && (text.includes("\\") || text.startsWith("///"))) unsure(given, "relative to an address that does not begin with http or the like");
         state = base.scheme === "file" ? "file" : "relative";
         break;
       case "relative":
@@ -295,8 +295,9 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
         if (name === "" && !isWhole && (hasCredentials(to) || to.port !== null)) return null;
         const host = name === "" ? "" : hostOf(name, !isSpecial(to));
         if (host === null) return null;
-        to.host = host;
         at = end;
+        if (!isWhole && hasPort && rest(at).includes("]")) unsure(given, "as a host");
+        to.host = host;
         if (hasPort) at++;
         else if (!isWhole) return to;
         state = hasPort ? "port" : "pathStart";
@@ -327,8 +328,7 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
         takeFrom(base, "host", "path", "query");
         if (at === text.length || text[at] === "?" || text[at] === "#") return tail();
         to.query = null;
-        if (startsWithDrive(rest(at))) to.path = [];
-        else shorten(to);
+        shorten(to);
         break;
       }
       case "fileSlash":
@@ -337,24 +337,18 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
           state = "fileHost";
           break;
         }
-        if (base?.scheme === "file") {
-          to.host = base.host;
-          if (!startsWithDrive(rest(at)) && /^[a-z]:$/i.test(base.path[0] ?? "")) (to.path as string[]).push(base.path[0]!);
-        }
+        if (base?.scheme === "file") to.host = base.host;
         state = "path";
         break;
       case "fileHost": {
         const [name] = /^[^/\\?#]*/.exec(rest(at))!;
-        // Here it is the first part of the path.
-        if (isWhole && isDrive(name)) {
-          state = "path";
-          break;
-        }
+        if (!isWhole && (name.includes(":") || name.toLowerCase() === "localhost")) unsure(given, "as the host of a file");
         const host = name === "" ? "" : hostOf(name, false);
         if (host === null) return null;
-        to.host = host === "localhost" ? "" : host;
+        to.host = host; // Chrome keeps "localhost".
         if (!isWhole) return to;
         at += name.length;
+        if ((name === "" || base?.scheme === "file" || at < text.length) && !isSlash(text[at])) unsure(given, "without a path");
         state = "pathStart";
         break;
       }
@@ -369,6 +363,7 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
         state = "path";
         break;
       case "path": {
+        if (!isSpecial(to) && /(^|\/)(\.|%2e){1,2}\\/i.test(rest(at))) unsure(given, "with a backslash after dots");
         const path = to.path as string[];
         for (;;) {
           let end = at;
@@ -379,10 +374,11 @@ export function read(given: string, base: Address | null, url?: Address, from?: 
           if (dots === "..") shorten(to);
           if (dots === ".." || dots === ".") {
             if (isLast) path.push("");
-          } else path.push(to.scheme === "file" && path.length === 0 && isDrive(part) ? `${part[0]!}:` : part);
+          } else path.push(part);
           at = end + 1;
           if (!isLast) continue;
           at = end;
+          if (to.scheme === "file" && path.length > 1 && path[0] === "") unsure(given, "with so many slashes");
           return tail();
         }
       }
@@ -410,7 +406,7 @@ export function write(url: Address): string {
 export function originOf(url: Address): string {
   if (url.scheme === "blob") {
     const inner = read(pathOf(url), null);
-    return inner !== null && ["http", "https"].includes(inner.scheme) ? originOf(inner) : "null";
+    return inner !== null && isSpecial(inner) ? originOf(inner) : "null";
   }
   if (url.scheme === "file") return "file://";
   return isSpecial(url) ? `${url.scheme}://${hostAndPort(url)}` : "null";
