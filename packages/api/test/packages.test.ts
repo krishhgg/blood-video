@@ -228,7 +228,7 @@ test("1, 4 and 8 workers give the same frames in any order, and together the sam
   assert.deepEqual(new Set(reports), new Set([[TIME("dayjs"), TIME("test-tween"), TIME("lodash"), RANDOM("lodash"), RANDOM("roughjs")].sort().join()]));
 });
 
-const LEFT = (name: string, severity = "error") => `${severity} BV3014 ${name}`;
+const LEFT = (name: string) => `warning BV3014 ${name}`;
 test("a timer of 0 ms fires before the frame is complete, and any other that is left is stopped", () =>
   inBoth(async (show) => {
     const cases: Record<string, [text: string | null, said: string[]]> = {
@@ -245,7 +245,7 @@ test("a timer of 0 ms fires before the frame is complete, and any other that is 
       ShortThrows: [null, ["error BV3001 component"]],
       Every: ["0", [LEFT("setInterval()")]],
       Limit: ["0", []],
-      LeftByLodash: ["0", [LEFT("setTimeout() in lodash", "warning")]],
+      LeftByLodash: ["0", [LEFT("setTimeout() in lodash")]],
     };
     for (const [scene, [text, said]] of Object.entries(cases)) {
       for (const at of [4, 0]) {
