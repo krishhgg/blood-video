@@ -198,10 +198,10 @@ Measured with Chromium 143.0.7499.4 on Linux, and the same in 161.0.8219.4, `--f
 1. Points are rounded to 1/64 px, turned, and then their height is rounded to 1/4 px, halves up. `Turn.of` and `place` in `raster.blood` do this in four steps:
    1. The numbers of the matrix go to 1/1024, halves up.
    2. The size is the font's `page_size` times how much higher the matrix makes the text, cut to 1/64 px. For a turned or skewed matrix that factor is `|ad - bc| / sqrt(a² + b²)`, with the rounded numbers.
-   3. The size of a font unit goes to 1/65536 of 1/64 px, halves up. Each point is multiplied by that and goes to 1/64 px, in both directions, before any turn.
+   3. The size of a font unit goes to 1/65536 of 1/64 px, halves up. Each point is multiplied by that and goes to 1/64 px, in both directions, before any turn. Where a font leaves out the point between two control points, the middle of the two rounded points is cut to 1/64 px, towards the baseline and the left edge of the glyph, so towards zero.
    4. What is left of the matrix without that factor turns the points. They are not rounded to 1/64 px again. Then come the heights to 1/4 px. Halves go up in the font, except that a height exactly between two quarters goes down on the screen.
 
-   Above 256 px points are rounded at 64 px in the same way, and then enlarged with the numbers of the matrix as they are.
+   Above 256 px points are rounded at 64 px in the same way, and then enlarged with the numbers of the matrix as they are. Their curves are off as far as those of any path, see [Large letters](#large-letters).
 2. A curve that turns up or down is cut where it turns. Each part becomes 2 straight pieces if it bends less than 3.75 px, 4 below 15.75, 8 below 63.75, and so on: each limit is 1/4 px below a power of four. The bend is `|P0 - 2 P1 + P2|`, taken as the longer of x and y plus half of the shorter. The upper end goes to 1/4 px, and the whole part moves with it. Then each inner point is rounded, from the upper end down. If it lies at least 2 px below the point before it, both not rounded, its height goes to the nearest whole row, and it moves sideways with the line that comes from the rounded point before it. Else its height goes to 1/4 px and it does not move sideways. All halves go up. A point that would lie below the rounded lower end moves up to it, and one that is not below the rounded point before it is left out.
 3. A glyph that is a single upright rectangle and spans 3 to 32 pixel columns, such as a hyphen, keeps its height to 1/64 px. For large ones this is probably wrong, see [Single glyphs](#single-glyphs).
 
@@ -242,6 +242,7 @@ Sizes, scales and turns were measured with staircases, whose steps end at 940 he
 | Size cut to 1/64 px | Found from the first recording: the sizes that fit are whole numbers of 1/64 px |
 | Font unit to 1/65536 of 1/64 px | Known before and documented, then confirmed. FreeType's [reference](https://freetype.org/freetype2/docs/reference/ft2-sizing_and_scaling.html) describes `x_scale` and `y_scale` as "a 16.16 fractional scaling value to convert" metrics "from font units to 26.6 fractional pixels". The [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/ttch01) says: "TrueType describes pixel coordinates to the nearest sixty-fourth of a pixel." That halves go up was measured. |
 | Points rounded at that size, turned after it | Expected before and documented, then confirmed. FreeType's [reference](https://freetype.org/freetype2/docs/reference/ft2-glyph_retrieval.html) says that a glyph is "scaled to device pixels" and that "the loaded glyph may be transformed". The second and third recording decide it against the other order. |
+| The point between two control points cut towards zero | General knowledge of such libraries, source unknown, then confirmed. Not rounded, down, up, away from zero and to 1/32 px were compared with recordings, and all are worse. |
 
 The second and third recording were made to check the rule. Each form was compared on the 84,600 heights of one series of scales:
 
@@ -262,11 +263,24 @@ Of 79,288 heights at sizes that are not a multiple of 1/64 px, 2,144 are wrong i
 
 `edge_tests.blood` checks 47 of the setups with staircases and 14 of the matrices. The setups were picked so that every form above fails in some of them. `testdata/capture_edges.mjs` records them.
 
+#### Large letters
+
+Chromium draws letters above 256 px as paths, with the points of the outline rounded at 64 px and enlarged. We recorded 8 characters in Poppins Bold and PT Serif Regular at ten sizes from 200 to 400 px on Linux x86-64, and drew the same outlines as `<path>` in the same browser. Up to 256 px letter and path differ. At 256.5 px and more, 75 of 96 letters have no pixel that is off by more than 2 steps from the path. 21 have some, up to 42 pixels in a letter and up to 52 steps. We did not look for the cause.
+
+Our letters against Chromium's in the same recording:
+
+| | Letters | Lowest SSIM | Pixels over 2 steps in a letter, median and most | Largest difference |
+| --- | --- | --- | --- | --- |
+| Up to 256 px | 64 | 0.9998 | 258 and 526 | 18 |
+| Above 256 px | 96 | 0.9989 | 430 and 1,006 | 112 |
+
+So single pixels on the curves of large letters are further off. It is the difference that all our [paths](drawing.md#paths) have: in six letters at 300 px, the code for paths misses by as much in the same places. As an example, a "3" of 300 px has 411 pixels over 2 steps, the largest with 67, against a Chromium on Linux arm64. There is no warning for it.
+
 What we know to be different or did not measure:
 
 - In the top 1% of the em, steps can be up to half a pixel lower in Chromium: 24 of 1,792 above 95.5% of the em in the stored setups. They are cut there by the line. In the same font with a line that is half an em higher, none of 1,540 differs. We do not cut letters at the line.
 - Under an exact quarter turn a height exactly between two quarters can go the other way. This was so for 3 of 30 letters, all at a scale of 1.0492.
-- Fonts above 800 px in a small scale, running CSS animations, perspective, and exactly where Chromium switches at 256 px were not measured.
+- Fonts above 800 px in a small scale, running CSS animations, and perspective were not measured.
 
 The limits for curves come from 600 random curves that bend by about 3.75, 15 or 60 px, and were then checked with 800 others. A curve tells which number of pieces Chromium used if one choice is clearly closer than the other:
 
@@ -362,7 +376,7 @@ The pages in `fixtures/layout`, captured on Linux x86-64: 11 pages, 17 colour pa
 
 37 or 38 glyphs are left out because they stick out of the box with their background. With rounding one glyph fewer does. In `transform-text` the text scaled by 2 and the text moved by 0.4 px also match, with an SSIM of at least 0.992. docs/drawing.md has the results for the rotated text. Not compared are the two pages that draw text with opacity or a rounded clip.
 
-`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 585, 317 and 7 times. The 7 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`. Widths are also checked against 504 lines from `testdata/capture_widths.mjs`, with sizes from 7.5 to 640.1 px and up to 506 characters. All are equal to 1/64 px, and the script gives the same bytes on Linux x86-64 and arm64.
+`reference_tests.blood` checks a stored sample of 3,576 single glyphs on every platform, with all four combinations of steps. They miss 694, 572, 317 and 7 times. The 7 are the same as above, and `testdata/known_misses.txt` lists them, as colour pair, font, size, character and offset in quarter pixels. The same file checks glyph ids, advances, widths and line metrics against 96 stored lines of text. `testdata/capture.mjs` records both. It gives the same bytes on Linux x86-64 and arm64, and so do `capture_look.mjs` and `capture_overlaps.mjs`. Widths are also checked against 504 lines from `testdata/capture_widths.mjs`, with sizes from 7.5 to 640.1 px and up to 506 characters. All are equal to 1/64 px, and the script gives the same bytes on Linux x86-64 and arm64.
 
 ## Speed and memory
 

@@ -148,64 +148,76 @@ priv fn draw_turned(f: Font, glyph: u32, weight: Weight, turn: Turn, dx: i64, dy
 
 /// Appends one closed contour as straight pieces in 1/65536 px, y down, ending where it starts.
 priv fn flatten(f: Font, points: [Point], turn: Turn, dx: i64, dy: i64, rounding: Rounding, mut out: Vec<Spot>) fails { OutOfRange } {
-    let n = points.len()
-    if n < 2 { return }
-    let spots = [place(f, p, turn, dx, dy, rounding) for p in points]
+    if points.len() < 2 { return }
+    // Between two controls is a point on the curve that the font leaves out.
+    let spots: Vec<Spot> = []
+    let on_curve: Vec<bool> = []
+    let last = points[points.len() - 1]
+    let (before, was_on) = (on_grid(f, last, turn, rounding), last.on_curve)
+    for p in points {
+        let here = on_grid(f, p, turn, rounding)
+        if !p.on_curve && !was_on {
+            spots.push(to_screen(f, middle(before, here), turn, dx, dy, rounding))
+            on_curve.push(true)
+        }
+        spots.push(to_screen(f, here, turn, dx, dy, rounding))
+        on_curve.push(p.on_curve)
+        before = here
+        was_on = p.on_curve
+    }
     for p in spots {
         if distance(p.x, 0) > MAX_REACH || distance(p.y, 0) > MAX_REACH { fail OutOfRange.Mask }
     }
-    // Start on the curve. If no point is on it, start halfway between the first two controls.
+    // At least one point is on the curve now.
+    let n = spots.len()
     let start = 0u64
-    while start < n && !points[start].on_curve { start += 1 }
-    let pen = if start < n { spots[start] } else { middle(spots[n - 1], spots[0]) }
-    let from = if start < n { start + 1 } else { 0 }
-    let count = if start < n { n - 1 } else { n }
+    while !on_curve[start] { start += 1 }
+    let pen = spots[start]
     let home = pen
     out.push(if rounding == .Heights { to_quarter(pen) } else { pen })
     let control: Option<Spot> = .None
-    for k in 0..count {
-        let i = (from + k) % n
-        let p = spots[i]
-        if points[i].on_curve {
-            join_to(mut out, pen, control, p, rounding)?
-            pen = p
+    for k in 1..n {
+        let i = (start + k) % n
+        if on_curve[i] {
+            join_to(mut out, pen, control, spots[i], rounding)?
+            pen = spots[i]
             control = .None
         } else {
-            if control is .Some(c) {
-                let between = middle(c, p)
-                join_to(mut out, pen, control, between, rounding)?
-                pen = between
-            }
-            control = .Some(p)
+            control = .Some(spots[i])
         }
     }
     join_to(mut out, pen, control, home, rounding)?
 }
 
-/// Where a point of the outline is in the pixel grid. The size of a font unit is rounded to 1/65536 of
-/// 1/64 px and then the point to 1/64 px, all halves up. It is turned only after that.
+/// Where a point of the outline is in the pixel grid.
+priv fn place(f: Font, p: Point, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot { to_screen(f, on_grid(f, p, turn, rounding), turn, dx, dy, rounding) }
+
+/// A point before any turn, with y up. The size of a font unit is rounded to 1/65536 of 1/64 px and then the
+/// point to 1/64 px, all halves up. Without rounding it stays in font units.
 ///
 /// These steps were not found from recordings, only confirmed by them. They are how public documents describe
 /// scaling: FreeType's reference has "a 16.16 fractional scaling value" from font units "to 26.6 fractional pixels"
 /// (https://freetype.org/freetype2/docs/reference/ft2-sizing_and_scaling.html), and OpenType has pixel
 /// coordinates "to the nearest sixty-fourth of a pixel"
 /// (https://learn.microsoft.com/en-us/typography/opentype/spec/ttch01). docs/fonts.md has more.
-priv fn place(f: Font, p: Point, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot {
-    let grid = FINE / 1024
-    let (x, y, t, from) = if rounding == .Off {
-        // The exact place, from font units.
-        (p.x, p.y, Turn { size: 0, a: mul_div(turn.size, turn.a, grid), b: mul_div(turn.size, turn.b, grid), c: mul_div(turn.size, turn.c, grid), d: mul_div(turn.size, turn.d, grid), small: true }, f.units * UNIT)
-    } else {
-        let unit = mul_div(turn.size, ONE, f.units)
-        (mul_div(p.x, unit, ONE * UNIT), mul_div(p.y, unit, ONE * UNIT), turn, grid)
-    }
-    // The font's y points up.
-    Spot { x: mul_div(x, t.a, from) - mul_div(y, t.c, from) + dx, y: dy - (mul_div(y, t.d, from) - mul_div(x, t.b, from)) }
+priv fn on_grid(f: Font, p: Point, turn: Turn, rounding: Rounding) -> Spot {
+    if rounding == .Off { return Spot { x: p.x, y: p.y } }
+    let unit = mul_div(turn.size, ONE, f.units)
+    Spot { x: mul_div(p.x, unit, ONE * UNIT), y: mul_div(p.y, unit, ONE * UNIT) }
 }
 
-priv fn middle(a: Spot, b: Spot) -> Spot {
-    Spot { x: floor_div(a.x + b.x, 2), y: floor_div(a.y + b.y, 2) }
+/// Turns a point from `on_grid`. It is not rounded to 1/64 px again.
+priv fn to_screen(f: Font, p: Spot, turn: Turn, dx: i64, dy: i64, rounding: Rounding) -> Spot {
+    let grid = FINE / 1024
+    let (t, from) = if rounding == .Off {
+        (Turn { size: 0, a: mul_div(turn.size, turn.a, grid), b: mul_div(turn.size, turn.b, grid), c: mul_div(turn.size, turn.c, grid), d: mul_div(turn.size, turn.d, grid), small: true }, f.units * UNIT)
+    } else { (turn, grid) }
+    Spot { x: mul_div(p.x, t.a, from) - mul_div(p.y, t.c, from) + dx, y: dy - (mul_div(p.y, t.d, from) - mul_div(p.x, t.b, from)) }
 }
+
+/// Halfway between two points from `on_grid`, rounded towards zero, also to 1/64 px. General knowledge of such
+/// libraries, source unknown, and confirmed by our recordings against five other forms.
+priv fn middle(a: Spot, b: Spot) -> Spot { Spot { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
 
 priv fn join_to(mut out: Vec<Spot>, a: Spot, control: Option<Spot>, b: Spot, rounding: Rounding) fails { OutOfRange } {
     match control {
