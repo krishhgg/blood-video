@@ -124,6 +124,13 @@ for (const word of special) {
 for (const [name, value] of [["line-height", "-1"], ["box-shadow", "0 0 -1px red"]]) cases.set(`${name}\t${value}`, [name, value]);
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
+// These come last, so that all values before them stay as they were.
+const distance = () => pick([`${number()}px`, `${number()}em`, `${number()}rem`, "0"]);
+for (let i = 0; i < 100; i++) {
+  const value = some(1, 3, () => shuffled([some(i % 4 ? 2 : 1, i % 4 ? 3 : 5, i % 4 ? distance : length, " "), ...(below(2) ? [color()] : [])]).join(" "), ", ");
+  cases.set(`text-shadow\t${value}`, ["text-shadow", value]);
+}
+for (const value of ["none", "NONE", "none, 1px 1px", "1px 1px none", "1px 1px 1px 1px red", "inset 1px 1px red", "1px 1px inset", "1px red 1px", "red 1px 1px red", "1px 1px -1px red", "1px 1px,", "1px, 1px", "1px 1px red 2px"]) cases.set(`text-shadow\t${value}`, ["text-shadow", value]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");

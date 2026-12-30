@@ -1,0 +1,7 @@
+one file: letters over a shadow 2806 of 2806, first shadow over the second 2806 of 2806
+two files: letters over a shadow 2495 of 2495, first shadow over the second 2495 of 2495
+two files, the other first: letters over a shadow 2495 of 2495, first shadow over the second 2495 of 2495
+two elements: letters over a shadow 2330 of 2495, first shadow over the second 2330 of 2495
+currentcolor from red in blue: rgb(0, 0, 255) 20px 0px 0px
+no colour from red in blue: rgb(0, 0, 255) 20px 0px 0px
+1em 0.5em 0.25em from 40px in 20px: rgb(255, 0, 0) 40px 20px 10px

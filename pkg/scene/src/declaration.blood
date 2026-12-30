@@ -20,11 +20,11 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 26] = [
+priv const WITHOUT_EFFECT: [(str, str); 25] = [
     ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
     ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
     ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
-    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
+    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-transform", "none"), ("transition", "none"),
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
 ]
 
@@ -83,6 +83,7 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
+        "text-shadow" => c.style.text.shadows = read_text_shadows(mut v, em)?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
 
         "display" => {
@@ -587,6 +588,31 @@ priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> 
         v.expect(.Comma)?
     }
     out
+}
+
+priv fn read_text_shadows(mut v: Values, em: f64) -> Vec<TextShadow> fails { BadValue } {
+    let out: Vec<TextShadow> = []
+    if v.take_word("none") { return out }
+    while true {
+        let color: Option<bvideo.contract.Color> = .None
+        let has_color = part_at(v)? == 2
+        if has_color { color = read_shadow_color(mut v)? }
+        let x = read_px(mut v, em)?
+        let y = read_px(mut v, em)?
+        let blur = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
+        if blur < 0.0 { fail BadValue {} }
+        if !has_color && at_value(v) { color = read_shadow_color(mut v)? }
+        out.push(TextShadow { x, y, blur, color })
+        if v.is_empty() { return out }
+        v.expect(.Comma)?
+    }
+    out
+}
+
+/// None for `currentcolor`.
+priv fn read_shadow_color(mut v: Values) -> Option<bvideo.contract.Color> fails { BadValue } {
+    if v.take_word("currentcolor") { return .None }
+    .Some(read_color(mut v, CLEAR)?)
 }
 
 priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadValue } {

@@ -53,6 +53,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `font-kerning` | `auto`, `normal`, `none` |
 | `line-height` | `normal`, number, length, `%` |
 | `letter-spacing` | `normal`, length |
+| `text-shadow` | any number of shadows |
 | `text-align` | `left`, `right`, `center`, `start`, `end` |
 | `white-space` | `normal`, `nowrap` |
 
@@ -132,6 +133,8 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 A background is left out if something opaque in the box covers it: an image, a colour or a gradient, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
 
+The shadows of `text-shadow` lie under the letters of the same text on the same line, and over all text that was painted before. The first one is on top. If the letters come from several font files, all of them lie over the shadows of all. A shadow without a colour, or with `currentcolor`, has the colour of the text, also in an element that only inherits it. Lengths in `em` count from the element that has the declaration. `testdata/shadow-files.txt` has the recording.
+
 An element with a transform has coordinates of its own, from the whole pixel on which it starts. If the transform only moves it, the fraction of a pixel counts too. If it scales in one direction, the fraction counts in the other one, but after a turn or a skew in none. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
 
 **Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
@@ -158,6 +161,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
+| `text-shadow` with a blur on text that is turned, skewed, mirrored, stretched, or larger than 256 px on the screen. No recording covers it yet. | Remove the blur, or the transform. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
