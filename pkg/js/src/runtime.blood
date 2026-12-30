@@ -165,6 +165,19 @@ pub fn Runtime.compile(mut rt: Runtime, name: str, source: str) -> Cache needs {
     Cache { id }
 }
 
+/// Gives the bundle the props of the render, as the JSON text of an object, so that a module can read them while it loads. This must
+/// come before the load, else it fails with `BadInput`. If this fails, do not load: the bundle would get the props from before, or none.
+///
+/// The host does not look at the text. That is for the bundle. A writing API that reads the input props fails to load with anything but
+/// an object, and refuses other props in [[Runtime.compositions]] and [[Runtime.evaluate]]. One that does not read them ignores the text
+/// without a word, even if it is not JSON.
+///
+/// They hold for the life of the runtime, so give every later call the same text. For other props, open another runtime. It can load the
+/// same cache.
+pub fn Runtime.set_input_props(mut rt: Runtime, props: str) needs { Engine } fails { Error } {
+    check(rt.host, Engine.set_input_props(rt.host, std.bytes.of_str(props)))?
+}
+
 /// Runs a compiled bundle as a classic script. It must call `bloodVideo.connect(project)` or `bloodVideo.onFrame(handler)`.
 ///
 /// This may be called at any time before [[Cache.close]]. The limits of this runtime count, not those of the one that compiled. The

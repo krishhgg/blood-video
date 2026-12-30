@@ -29,6 +29,15 @@ bloodVideo.connect({
 
 `ops` is one SceneOps message. The host does not look inside it. `diagnostics` holds plain objects and comes out as a JSON array. A `toJSON` counts as in `JSON.stringify`, but not if it comes from `Array.prototype` or `Object.prototype`, so a project cannot remove reports or fonts with it. `stack` is the text of the stack if the project threw. `props` is an object that the host makes from JSON text. Frames can come in any order, so the tree after a frame must depend only on that frame. A `WeakRef` always keeps its target, and a `FinalizationRegistry` never calls back, because both would otherwise show what earlier frames did to memory. What a `WeakRef` holds counts toward the memory limit until the `WeakRef` itself is gone, at the latest until the runtime closes.
 
+**A module can read the props of the render while it loads**, if the caller gives them before the load:
+
+```blood
+rt.set_input_props(props_json)?   // the JSON text of an object
+rt.load(cache)?
+```
+
+The bundle finds this text in `bloodVideo.inputProps`. Without the call, the property does not exist. After a load has begun, the call fails with `BadInput`, because nobody would read the text. If the call fails, do not load: the bundle would get the props from before, or none. The host does not look at the text. The writing API checks it if it [reads the input props](../../packages/api/README.md), and then it also refuses a later request with other props. A bundle that does not read them ignores the text without a word, even if it is not JSON. A module may keep what it has read, so other props need another runtime. The compiled bundle does not contain them, so all runtimes can still share one cache.
+
 **With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
