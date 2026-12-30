@@ -27,9 +27,9 @@ const scriptOf = async (body: string): Promise<string> => {
 };
 const SCENES = await scriptOf(`
   let ticks = 0;
-  /** The root takes random numbers and starts a timer too. */
+  /** The root takes random numbers too, and starts a timer that it never stops. */
   let roots = 0;
-  Around = ({ children }) => { const [one] = useState(() => Math.random()); useEffect(() => { const id = setInterval(() => roots++, 100); return () => clearInterval(id); }, []); return children; };
+  Around = ({ children }) => { const [one] = useState(() => Math.random()); useEffect(() => { setInterval(() => roots++, 100); }, []); return children; };
   setInterval(() => ticks++, 100);
   const loadedAt = Date.now();
   const scenes = {
@@ -289,4 +289,18 @@ test("without the host's word, a timer that throws in a waiting frame ends it be
   const script = await scriptOf(`const scenes = { One: () => { useState(() => delayRender("x")); useEffect(() => { setTimeout(() => { Promise.resolve().then(() => { try { Math.random(); } catch {} }); throw new Error("from the timer"); }, 5); }, []); return null; } };`);
   const { status, diagnostics } = await viewer(await load(bareRealm(), script))("One", 0);
   assert.deepEqual([status, diagnostics.map(({ code }) => code)], ["failed", ["BV3001"]]);
+});
+
+test("promise jobs run after each animation frame callback, and React's work after the last", async () => {
+  const script = await scriptOf(`const scenes = { One: () => {
+    const [n, setN] = useState(0);
+    const renders = useRef(0), seen = useRef([]);
+    renders.current++;
+    useEffect(() => {
+      for (const name of ["a", "b"]) requestAnimationFrame(() => { seen.current.push(name); setN((n) => n + 1); Promise.resolve().then(() => seen.current.push(name + "'")); });
+    }, []);
+    useCurrentFrame();
+    return h("p", null, [n, renders.current, ...seen.current].join(" "));
+  } };`);
+  assert.equal((await viewer(await open(script))("One", 0)).text, "2 2 a a' b b'");
 });

@@ -98,6 +98,7 @@ export class VideoTime {
    * If not, the clock has arrived.
    */
   before(): boolean {
+    if (this.#runNext()) return true;
     let tickAt = Infinity;
     if (this.#waiting.size > 0) {
       // Those that nobody waited for are left out at once. At a very low rate there are billions of them.
@@ -119,6 +120,7 @@ export class VideoTime {
   }
   /** The same for what is due at the time of the frame, after it was rendered. The last animation frame is exactly here. */
   at(): boolean {
+    if (this.#runNext()) return true;
     const first = this.#first();
     if (first !== null && first[1].due <= this.now) return this.#fire(first);
     if (this.#tick > this.#ticks) return false;
@@ -181,20 +183,24 @@ export class VideoTime {
     }
     return true;
   }
-  /** All that wait now. What they ask for comes in the next one. */
+  /** Begins an animation frame with all that wait now. What they ask for comes in the next one. */
   #animate(): void {
     this.#running = this.#waiting;
     this.#waiting = new Map();
-    let failed: { error: unknown } | null = null;
-    // A Map leaves out what is deleted before its turn.
-    for (const run of this.#running.values()) {
+    this.#runNext();
+  }
+  /** One at a time, because in the HTML standard the promise jobs run after each. */
+  #runNext(): boolean {
+    for (const [id, run] of this.#running) {
+      this.#running.delete(id);
       this.#calls++;
-      try {
-        run(this.now);
-      } catch (error) {
-        failed ??= { error }; // The others still run, as in a browser.
-      }
+      run(this.now);
+      return true;
     }
-    if (failed) throw failed.error;
+    return false;
+  }
+  /** Whether an animation frame has begun and is not over. A browser renders nothing before its end. */
+  get isAnimating(): boolean {
+    return this.#running.size > 0;
   }
 }
