@@ -238,6 +238,14 @@ priv const WILL_ISOLATE: [str; 11] = [
 ]
 /// Those that also change what an inline element holds, which is not supported.
 priv const WILL_CHANGE_MORE: [str; 4] = ["filter", "backdrop-filter", "-webkit-filter", "position"]
+/// Those with which Chromium draws an element in another way, as with `opacity` and as with `transform`. Recorded in
+/// `testdata/will-change-layers.tsv`.
+priv const WILL_DRAW: [str; 12] = [
+    "opacity", "-webkit-opacity", "translate", "top", "right", "bottom", "left", "inset", "mix-blend-mode", "offset", "offset-path", "offset-position"
+]
+priv const WILL_DRAW_PARTS: [str; 8] = [
+    "transform", "rotate", "scale", "perspective", "transform-style", "-webkit-transform", "-webkit-perspective", "-webkit-transform-style"
+]
 /// Words that cannot stand for a property here.
 priv const NOT_A_PROPERTY: [str; 9] = ["will-change", "none", "all", "inherit", "initial", "unset", "revert", "revert-layer", "default"]
 
@@ -253,6 +261,8 @@ priv fn read_will_change(mut v: Values) -> WillChange fails { BadValue } {
             will.isolates_box = true
         }
         if holds(WILL_ISOLATE, name) { will.isolates_box = true }
+        if holds(WILL_DRAW, name) { will.draws = true }
+        if holds(WILL_DRAW_PARTS, name) { will.draws_parts = true }
         if v.is_empty() { return will }
         v.expect(.Comma)?
     }

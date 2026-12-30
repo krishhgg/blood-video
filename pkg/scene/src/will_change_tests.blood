@@ -55,16 +55,17 @@ test "will-change with each property of Chromium does what it does there" {
     }
 }
 
-// `getClientRects` gives as many for `aa <span>b<br></span>c`, recorded on Linux x86-64: a box of its own has none on the
-// line where nothing of it is.
+// How many rectangles `getClientRects` gives for `aa <span>b<br></span>c`, recorded on Linux x86-64. Without a box of its
+// own the letter and the <br> count each. With one there is only that box.
 test "an inline element that is a stacking context has a box of its own" {
     provide { std.sys.Host } {
         let fonts = faces()?
         for (css, wanted) in [("color: red", 2u64), ("opacity: 0.5", 1), ("isolation: isolate", 1), ("will-change: opacity", 1), ("position: relative", 1), ("will-change: transform", 2), ("will-change: z-index", 2), ("will-change: clip-path", 2)] {
             let (_, laid) = lay_out_page(fonts, "<div style=\"width: 60px; font: 16px\"><div style=\"font-family: 'PT Serif'\">aa <span style=\"$css\">b<br></span>c</div></div>", 640, 360)?
-            let count = 0u64
-            for lines in laid.lines { count += lines.fragments.len() }
-            assert "$css $count" == "$css $wanted"
+            let own: Vec<u64> = []
+            for b in laid.boxes { for look in b.paragraph.looks[std.num.min(1, b.paragraph.looks.len())..] { own.push(if look.has_box { 1 } else { 2 }) } }
+            assert own.len() == 1
+            assert "$css ${own[0]}" == "$css $wanted"
         }
     }
 }
@@ -73,11 +74,38 @@ test "will-change is drawn with a warning where Chromium draws it in another way
     let box = "position: absolute; left: 10px; top: 5px; width: 40px; height: 20px; background: #f00"
     for (html, wanted) in [
         ("<div style=\"$box; will-change: transform\"></div>", ""), ("<div style=\"$box; will-change: transform; transform: translateX(7px)\"></div>", ""),
-        ("<div style=\"$box; will-change: opacity; left: 10.3px\"></div>", ""), ("<div style=\"$box; will-change: top; left: 10.3px; transform: scale(2)\"></div>", ""),
+        ("<div style=\"$box; will-change: opacity; left: 10.3px\"></div>", ""), ("<div style=\"$box; will-change: contain; left: 10.3px; transform: scale(2)\"></div>", ""),
         ("<div style=\"$box; will-change: clip-path; left: 10.3px; transform: scale(2)\"></div>", ""), ("<div style=\"$box; isolation: isolate; left: 10.3px; transform: scale(2)\"></div>", ""),
         ("<div style=\"$box; will-change: transform; left: 10.3px\"></div>", "BV5013 will-change"), ("<div style=\"$box; will-change: scale; width: 40.3px\"></div>", "BV5013 will-change"),
         ("<div style=\"$box; will-change: transform\"><div style=\"margin-top: 3.3px; height: 5px; background: #00f\"></div></div>", "BV5013 will-change"),
         ("<div style=\"$box; will-change: transform; transform: translateX(7.5px)\"></div>", "BV5013 will-change"), ("<div style=\"$box; will-change: opacity; transform: scale(2)\"></div>", "BV5013 will-change"),
         ("<div style=\"$box; transform: rotate(5deg)\"><div style=\"height: 5px; background: #00f; will-change: opacity\"></div></div>", "BV5013 will-change"),
+        // Not a stacking context, and not raised.
+        ("<div style=\"$box; transform: rotate(5deg)\"><div style=\"height: 5px; background: #00f; will-change: top\"></div></div>", "BV5013 will-change"),
     ] { assert "$html: ${doubts(html)?.0}" == "$html: $wanted" }
+}
+
+/// The place of a word in a line of `will-change-layers.tsv` as one letter: like without, like `opacity`, like `transform`.
+priv fn drawn_as(names: str) -> str { if names.contains("auto") { "-" } else if names.contains("opacity") { "o" } else if names.contains("transform") { "t" } else { "?" } }
+
+test "will-change has the warning for every property that changes how Chromium draws an element" {
+    provide { std.sys.Host } {
+        let box = "position: absolute; left: 10px; top: 5px; width: 40px; height: 20px; background: #f00"
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/will-change-layers.tsv")?.lines() {
+            let p = line.split("\t")
+            if p.len() < 5 || p[0] == "property" { continue }
+            count += 1
+            // Between two pixels, scaled and turned. These three are refused with another report.
+            if p[0] is "filter" | "backdrop-filter" | "-webkit-filter" { continue }
+            let wanted: fn(bool) -> str = { is => if is { "BV5013 will-change" } else { "" } }
+            assert "${p[0]} parts: ${doubts("<div style=\"$box; left: 10.3px; will-change: ${p[0]}\"></div>")?.0}" == "${p[0]} parts: ${wanted(drawn_as(p[2]) == "t")}"
+            for (i, turn) in [(3u64, "scale(2)"), (4, "rotate(7deg)")] {
+                assert "${p[0]} $turn: ${doubts("<div style=\"$box; transform: $turn; will-change: ${p[0]}\"></div>")?.0}" == "${p[0]} $turn: ${wanted(drawn_as(p[i]) != "-")}"
+            }
+        }
+        assert count == 23
+        let text = painted_reports(faces()?, "<div style=\"$box; font-family: 'PT Serif'; font-size: 16px; transform: scale(2)\">a <span style=\"will-change: top\">b</span></div>")?
+        assert std.text.join(text, ", ") == "BV5013 will-change"
+    }
 }

@@ -182,13 +182,23 @@ priv fn mark_parts(boxes: Vec<LayoutBox>, placed: Vec<Placed>, sites: Vec<Site>,
     }
 }
 
+/// For a box and the inline elements in its lines. Of those only boxes were recorded, so all that count get the warning.
+fn Painter.look_at_will_change(mut p: Painter, at: u64) {
+    p.warn_of_will_change(p.boxes[at].style.will_change, p.parts[at], p.boxes[at].source.clone())
+    for i in 1..p.boxes[at].paragraph.looks.len() {
+        let will = p.boxes[at].paragraph.looks[i].style.will_change
+        if will.draws { p.warn_of_will_change(WillChange { draws: true }, false, p.boxes[at].paragraph.looks[i].source.clone()) }
+    }
+}
+
 /// Chromium draws an element with `will-change` like others, as long as it is moved by whole pixels at most. With
-/// `transform`, everything in it also has to be on whole pixels. Recorded in `testdata/will-change-pictures.tsv`.
+/// `transform`, everything in it also has to be on whole pixels. Recorded in `testdata/will-change-pictures.tsv`, and
+/// `will-change-layers.tsv` has which properties are drawn like which.
 fn Painter.warn_of_will_change(mut p: Painter, will: WillChange, has_parts: bool, source: Option<bvideo.contract.SourcePos>) {
-    if !will.holds && !will.isolates { return }
+    if !will.draws && !will.draws_parts { return }
     let m = p.map()
     let is_moved_whole = m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5]
-    if is_moved_whole && !(will.holds && has_parts) { return }
+    if is_moved_whole && !(will.draws_parts && has_parts) { return }
     p.found.warning("BV5013", "will-change", "this element is turned, scaled or between two pixels, and Chromium then draws it in another way than without `will-change`, so the picture may differ. Look at its edges and its text: they can be up to a pixel elsewhere, and lighter or darker", source, "Remove `will-change`. Nothing else depends on it, unless an absolute box or a `z-index` in this element does.")
 }
 
@@ -281,7 +291,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
     let outer = p.enter(at)
-    p.warn_of_will_change(p.boxes[at].style.will_change, p.parts[at], p.boxes[at].source.clone())
+    p.look_at_will_change(at)
     p.decorate(images, at)
     let raised: Vec<(i64, Raised)> = []
     p.raised(at, mut raised)
@@ -305,7 +315,6 @@ fn Painter.element(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     let s = p.style_at(at, part)
     if s.opacity == 0.0 { return }
     if !is_inline_context(s) { return p.text(images, faces, at, .Some(part)) }
-    if p.boxes[at].paragraph.parts[part] is .Open { look, .. } { p.warn_of_will_change(WillChange { isolates: s.will_change.isolates }, false, p.boxes[at].paragraph.looks[look].source.clone()) }
     let before = p.base
     if s.opacity < 1.0 {
         p.clip_to(p.clips_of_lines(at), at)
@@ -336,6 +345,7 @@ fn Painter.clips_of_lines(p: Painter, at: u64) -> Vec<u64> {
 
 /// A box that is painted in one go. What is raised in it belongs to the context around it.
 fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
+    p.look_at_will_change(at)
     p.decorate(images, at)
     p.blocks(images, at)
     p.contents(images, faces, at)
@@ -347,6 +357,7 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if p.boxes[at].content == .Flex || p.boxes[at].content == .Lines { return }
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
+        p.look_at_will_change(child)
         p.decorate(images, child)
         p.blocks(images, child)
     }

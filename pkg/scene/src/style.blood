@@ -136,6 +136,10 @@ pub struct WillChange {
     pub isolates_box: bool = false
     /// It is a box that absolute boxes inside refer to, as with a transform.
     pub holds: bool = false
+    /// Chromium draws it in another way if it is turned, scaled or moved by a part of a pixel, as with `opacity`.
+    pub draws: bool = false
+    /// Also if only something in it is between two pixels, as with `transform`.
+    pub draws_parts: bool = false
 }
 
 pub struct Style {
