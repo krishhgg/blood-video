@@ -103,6 +103,42 @@ test "places and sizes in a style win over the attributes" {
     for wrong in ["r: 10%", "cx: auto", "r: a", "r: 1px 2px"] { assert drawn("<circle r=\"4\" style=\"$wrong\"></circle>")?.1 == ["BV2002 $wrong"] }
 }
 
+test "a transform in a style is around the box of the shape or the drawing" {
+    let rect = "<rect x=\"2\" y=\"4\" width=\"6\" height=\"8\"></rect>"
+    let on: fn(str, str) -> str = { style, more => "<rect x=\"2\" y=\"4\" width=\"6\" height=\"8\" style=\"$style\" $more></rect>" }
+    let (fill, middle) = ("transform-box: fill-box", "transform-origin: 50% 50%")
+    for (style, more, wanted) in [
+        ("transform: scale(3)", "", "move(3 0 0)"), ("transform: scale(3); $fill", "", "move(3 -4 -8)"), ("transform: scale(3); $fill; $middle", "", "move(3 -10 -16)"), ("transform: scale(3); $middle", "", "move(3 -40 -20)")
+        ("transform: scale(3); $middle; transform-box: view-box", "", "move(3 -40 -20)"), ("transform: scale(3); transform-origin: 1px 2px 0", "", "move(3 -2 -4)"), ("transform: scale(3); $fill; transform-origin: right bottom", "", "move(3 -16 -24)")
+        // The style wins as a whole. The origin counts for the attribute too, and it is one itself.
+        ("transform: translate(1em, 50%); $fill", "transform=\"scale(9)\"", "move(1 16 4)"), ("$fill; $middle", "transform=\"scale(3)\"", "move(3 -10 -16)"), ("transform: scale(3)", "transform-origin=\"1px 2px\"", "move(3 -2 -4)"), ("transform: translateX(10%)", "", "move(1 4 0)")
+    ] {
+        let (words, reports) = drawn(on(style, more), "viewBox=\"9 9 40 20\" preserveAspectRatio=\"xMidYMid\"")?
+        let all = "$style $more: $reports $words"
+        // The `viewBox` moves all of it by -9 and -9 + 10, but its box for an origin begins at 0.
+        let inner = wanted[5..wanted.len() - 1].clone()
+        let numbers = inner.split(" ")
+        let (x, y) = ((std.num.parse_f64(numbers[1]) ?? 0.0) - 9.0, (std.num.parse_f64(numbers[2]) ?? 0.0) + 1.0)
+        assert all == "$style $more: [] move(1 0 0) clip(40 40) move(${numbers[0]} $x $y) rect(2 4 6 8 a1) back end back".replace(".0 ", " ").replace(".0)", ")")
+    }
+    assert shapes(on("transform: none", "transform=\"scale(9)\""))? == "rect(2 4 6 8 a1)" && shapes(on("transform: scale(0); $fill; $middle", ""))? == ""
+    // Chromium takes no origin without units.
+    assert drawn(on("transform: scale(3)", "transform-origin=\"1 2\""))?.1 == ["BV3021 transform-origin=\"1 2\""]
+    // The box of a group is around those of its shapes, each with its own transform. What is hidden by `display`, or has no size, does not count.
+    let small = "<rect width=\"9\" height=\"9\" style=\"display: none\"></rect><circle></circle><defs>$rect</defs>"
+    for (inside, wanted) in [
+        ("$rect$small", "move(3 -4 -8)"), ("<g transform=\"translate(1 1)\">$rect</g>", "move(3 -3 -7)"), ("$rect<line x1=\"1\" y1=\"1\" x2=\"9\" y2=\"1\"></line>", "move(3 -2 -2)")
+        ("<rect x=\"2\" y=\"4\" width=\"6\" height=\"8\" transform=\"rotate(90)\"></rect>", "move(0 24 -4)"), ("$rect<rect width=\"9\" height=\"9\" transform=\"scale(0)\"></rect>", "move(3 0 0)"), (small, "")
+    ] {
+        let words = shapes("<g style=\"transform: scale(3); $fill\">$inside</g>")?
+        assert if wanted == "" { words == "" } else { words.starts_with(wanted) }
+    }
+    // Too many groups that are measured inside of each other.
+    let deep = rect
+    for _ in 0..9 { deep = "<g style=\"transform: scale(1.5); $fill\">$deep</g>" }
+    assert drawn(deep)?.1 == ["BV5010 transform-box: fill-box"]
+}
+
 test "shapes take over their style, also from the elements of HTML" {
     let rect = "<rect width=\"3\" height=\"3\"></rect>"
     assert shapes(rect, "fill-opacity=\"0.5\"")? == "rect(0 0 3 3 a0.5)"
@@ -196,7 +232,9 @@ test "what an <svg> cannot have yet is reported" {
         ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
-        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
+        ("<g style=\"transform: scale3d(2, 2, 1)\"></g>", "", "BV2002 transform: scale3d(2, 2, 1)"), ("<g style=\"transform-box: stroke-box\"></g>", "", "BV2002 transform-box: stroke-box"), ("<g style=\"transform-origin: 1px 2px 3px\"></g>", "", "BV2002 transform-origin: 1px 2px 3px")
+        ("<g style=\"rotate: 9deg\"></g>", "", "BV2001 rotate: 9deg"), ("<g transform-origin=\"a\"></g>", "", "BV3021 transform-origin=\"a\""), ("<rect width=\"9\" height=\"9\" style=\"transform: scale(2); transform-origin: center\"></rect>", "", "BV5010 transform of a <rect>")
+        ("<rect width=\"50%\" height=\"9\" style=\"transform: scale(2); transform-box: fill-box\"></rect>", "", "BV5010 transform-box: fill-box"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
     ] {
         let (_, reports) = drawn(inside, attributes)?

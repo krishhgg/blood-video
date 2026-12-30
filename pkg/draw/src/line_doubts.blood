@@ -44,6 +44,20 @@ priv fn length_with_curves(subpath: Vec<bvideo.contract.Segment>) -> f64 {
     if bent { whole } else { 0.0 }
 }
 
+/// The smallest box around a path, tight around its curves. A move that no line follows does not count, but a line without a length does,
+/// as in Chromium. None if nothing is left, or if it does not fit into an `f32`.
+pub fn box_of_path(path: Vec<bvideo.contract.Segment>) -> Option<bvideo.contract.Rect> {
+    let drawn: Vec<bvideo.contract.Segment> = []
+    for i in 0..path.len() {
+        let is_alone = path[i] is .Move { .. } && (i + 1 == path.len() || path[i + 1] is .Move { .. })
+        if !is_alone { drawn.push(path[i]) }
+    }
+    if drawn.is_empty() { return .None }
+    let b = bounds_of_path(drawn, IDENTITY)
+    let r = bvideo.contract.Rect { x: b.from.x.to_f32(), y: b.from.y.to_f32(), width: (b.to.x - b.from.x).to_f32(), height: (b.to.y - b.from.y).to_f32() }
+    if [r.x, r.y, r.width, r.height].any({ v => !(v.abs() < std.f32.INFINITY) }) { .None } else { .Some(r) }
+}
+
 /// The length of all subpaths together, along the curves. What a move jumps over does not count.
 pub fn length_of_path(path: Vec<bvideo.contract.Segment>) -> f64 {
     let origin = Spot { x: 0.0, y: 0.0 }

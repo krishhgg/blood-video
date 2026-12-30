@@ -1,0 +1,130 @@
+/// `transform`, `transform-origin` and `transform-box` in the style of a shape or a group in an `<svg>`.
+///
+/// "Transforms" is https://www.w3.org/TR/css-transforms-1/. What it leaves open is recorded in Chromium, and said so where it counts.
+namespace bvideo.scene
+
+/// More groups in each other than this are not measured.
+priv const MEASURED_LEVELS: u64 = 8
+
+/// The declarations that `own_move` looks at.
+priv const OWN_MOVES: [str; 3] = ["transform", "transform-origin", "transform-box"]
+
+/// The box that percentages and the origin refer to. Transforms, 5.
+@derive(Copy, Eq)
+priv enum Basis {
+    /// That of `viewBox`, but it always begins at 0, 0. Recorded.
+    View
+    /// The box of the shape, without its line and its own transform.
+    Fill
+}
+
+/// The numbers of the transform that the element at `place` has itself, around its origin. None if it has none, or if it is reported.
+/// `parent` is the style of the text around it, and `view` the `viewBox`. `levels` is how many groups in each other may be measured for it.
+priv fn own_move(t: Tree, place: u64, parent: TextStyle, view: Option<[f64; 4]>, levels: u64, mut found: Findings) -> Option<[f64; 6]> {
+    let n = t.node(place)
+    let (origin, basis) = ((Length.Px(0.0), Length.Px(0.0)), Basis.View)
+    let written: Option<[f64; 6]> = .None
+    let styled: Option<Vec<Transform>> = .None
+    for a in n.attributes {
+        if a.name == "transform" { written = transform_in(a.value) }
+        // Transforms, 4: it is an attribute too, and `transform-box` is not. Recorded.
+        if a.name == "transform-origin" { origin = read_shape_origin(a.value, parent.size) catch { BadValue { .. } => { refuse_attribute(a, n, mut found); return .None } } }
+    }
+    for s in n.style {
+        if n.text == "svg" || !holds(OWN_MOVES, s.name) { continue }
+        try {
+            match s.name {
+                "transform" => {
+                    let v = Values.read(s.value)?
+                    styled = .Some(read_transforms(mut v, parent.size)?)
+                    v.finish()?
+                },
+                "transform-origin" => origin = read_shape_origin(s.value, parent.size)?,
+                _ => basis = match s.value.trim() {
+                    "view-box" => .View,
+                    "fill-box" | "content-box" => .Fill,
+                    _ => fail BadValue {},
+                },
+            }
+        } catch {
+            BadValue { .. } => {
+                found.error("BV2002", "${s.name}: ${s.value}", "this CSS value is not supported on a <${n.text}>", n.source, if s.name == "transform-box" { "Use `fill-box` or `view-box`." } else { "Use the functions and lengths that docs/css.md names." })
+                return .None
+            },
+        }
+    }
+    // The style wins as a whole, also with `none`.
+    let list = styled ?? []
+    if styled.is_some() { if list.is_empty() { return .None } } else if written.is_none() { return .None }
+    let free = if styled.is_some() { product(SAME_PLACE, list, 0.0, 0.0) } else { written ?? SAME_PLACE }
+    let has_parts = is_part(origin.0) || is_part(origin.1)
+    // An origin changes nothing if the shape is only moved.
+    let is_only_moved = free[0] == 1.0 && free[1] == 0.0 && free[2] == 0.0 && free[3] == 1.0
+    let moves_by_part = list.any({ one => if one is .Translate { x, y } { is_part(x) || is_part(y) } else { false } })
+    if is_only_moved && !moves_by_part { return .Some(free) }
+    let box = bvideo.contract.Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+    if basis == .Fill || has_parts || moves_by_part {
+        let (measured, is_certain): (Option<bvideo.contract.Rect>, bool) = if basis == .Fill { box_in_drawing(t, place, parent, view, levels) } else if view is .Some(v) { (.Some(bvideo.contract.Rect { x: 0.0, y: 0.0, width: f(v[2]), height: f(v[3]) }), true) } else { (.None, false) }
+        if !is_certain {
+            if basis == .Fill { found.error("BV5010", "transform-box: fill-box", "the box of this <${n.text}> cannot be measured: with a percentage as its size, or with something not supported in it", n.source, "Write the origin in px, with `transform-box: view-box`.") } else { found.error("BV5010", "transform of a <${n.text}>", "its percentages refer to an <svg> without a `viewBox`, or to a <pattern>, which is not supported", n.source, "Give the <svg> a `viewBox`, or write the origin in px.") }
+            return .None
+        }
+        // Without anything in it, nothing is drawn.
+        box = measured ?? box
+    }
+    let (w, h) = (box.width.to_f64(), box.height.to_f64())
+    let (x, y) = (box.x.to_f64() + part_of(origin.0, w), box.y.to_f64() + part_of(origin.1, h))
+    .Some(times(times([1.0f64, 0.0, 0.0, 1.0, x, y], if styled.is_some() { product(SAME_PLACE, list, w, h) } else { free }), [1.0f64, 0.0, 0.0, 1.0, -x, -y]))
+}
+
+priv fn is_part(l: Length) -> bool { if l is .Percent(v) { v != 0.0 } else { false } }
+
+/// One or two values, and a third one that has to be 0.
+priv fn read_shape_origin(text: str, em: f64) -> (Length, Length) fails { BadValue } {
+    let v = Values.read(text)?
+    let parts = text.trim().split(" ")
+    let has_depth = parts.len() == 3 && (parts[2] == "0" || parts[2] == "0px")
+    if has_depth { v = Values.read("${parts[0]} ${parts[1]}")? }
+    let out = read_origin(mut v, em)?
+    v.finish()?
+    out
+}
+
+/// The box of a shape or a group in its own space, or none if there is nothing in it. The second value is whether that is certain.
+priv fn box_in_drawing(t: Tree, place: u64, parent: TextStyle, view: Option<[f64; 4]>, levels: u64) -> (Option<bvideo.contract.Rect>, bool) {
+    // What is wrong with the shapes is reported when they are drawn.
+    let ignored = Findings { list: [] }
+    let n = with_sizes(t.node(place), parent.size, mut ignored)
+    if n.text != "g" {
+        let .Some(places) = places_of(n.text) else { return (.None, false) }
+        if n.text == "svg" || n.attributes.any({ a => holds(places, a.name) && attribute_part(a.value).is_some() }) { return (.None, false) }
+        let path = path_of(n, mut ignored)
+        // One without a size does not count, but a path that is only a move does. That is not measured here.
+        if path.is_empty() { return (.None, true) }
+        let box = bvideo.draw.box_of_path(path)
+        return (box, box.is_some())
+    }
+    // Each group in a group can be measured twice, so the work doubles with each level.
+    if levels == 0 { return (.None, false) }
+    let style = shape_style(n, parent, mut ignored)
+    let all: Option<bvideo.contract.Rect> = .None
+    for child in t.children(place) {
+        let inner = t.node(child)
+        if inner.kind == .Text || holds(SILENT, inner.text) || shape_style(inner, style.text, mut ignored).display == .None { continue }
+        let before = ignored.list.len()
+        let m = own_move(t, child, style.text, view, levels - 1, mut ignored) ?? SAME_PLACE
+        let (measured, is_certain) = box_in_drawing(t, child, style.text, view, levels - 1)
+        if ignored.list.len() > before || !is_certain { return (.None, false) }
+        let .Some(box) = measured else { continue }
+        // The box around its turned box, not around the turned shape. A flat one counts too. Both are recorded.
+        for (right, down) in [(0.0f64, 0.0f64), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+            let (x, y) = (box.x.to_f64() + right * box.width.to_f64(), box.y.to_f64() + down * box.height.to_f64())
+            let (px, py) = (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
+            let b = all ?? bvideo.contract.Rect { x: f(px), y: f(py), width: 0.0, height: 0.0 }
+            let (left, top) = (std.f64.min(b.x.to_f64(), px), std.f64.min(b.y.to_f64(), py))
+            let (end, bottom) = (std.f64.max(b.x.to_f64() + b.width.to_f64(), px), std.f64.max(b.y.to_f64() + b.height.to_f64(), py))
+            all = .Some(bvideo.contract.Rect { x: f(left), y: f(top), width: f(end - left), height: f(bottom - top) })
+        }
+    }
+    (all, true)
+}
