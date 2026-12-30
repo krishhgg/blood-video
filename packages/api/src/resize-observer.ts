@@ -3,7 +3,7 @@
 // https://drafts.csswg.org/resize-observer/. What Chrome says is in test/fixtures/observers/.
 import { elementOf } from "./element.ts";
 import { refuse } from "./problem.ts";
-import { lastLayout, Rect, type Size, sizeOf } from "./sizes.ts";
+import { FixedRect, lastLayout, type Size, sizeOf } from "./sizes.ts";
 import type { HostElement } from "./tree.ts";
 
 type BoxName = "content-box" | "border-box";
@@ -38,17 +38,10 @@ let orderOf: (observer: ResizeObserver) => number;
 let gather: (observer: ResizeObserver, deeperThan: number) => number | null;
 let tell: (observer: ResizeObserver) => boolean;
 
-/** A DOMRectReadOnly: without the setters. https://drafts.fxtf.org/geometry/#domrectreadonly */
-class FixedRect extends Rect {
-  override get x() { return super.x; }
-  override get y() { return super.y; }
-  override get width() { return super.width; }
-  override get height() { return super.height; }
-}
 /** As in a browser, its parts cannot be written. */
 class Entry {
   readonly #target: object;
-  readonly #rect: Rect;
+  readonly #rect: FixedRect;
   readonly #boxes: Record<BoxName, readonly object[]>;
   constructor({ target }: Observation, size: Size) {
     this.#target = target;

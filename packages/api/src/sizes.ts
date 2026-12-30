@@ -1,6 +1,6 @@
 // The sizes of elements, for a host that has the layout. Only it knows how large an element is, so the script stops until it has answered.
 // pkg/js/README.md describes the call. Without it, or if frames can come in any order, a size behind a ref stays an error.
-import { sizes } from "./host.ts";
+import { sizes, visiblePart } from "./host.ts";
 import { type Diagnostic, note, refuse } from "./problem.ts";
 import type { FontRequest } from "./environment.ts";
 import type { HostElement, HostNode } from "./tree.ts";
@@ -48,7 +48,7 @@ export const measureWith = (given: typeof source): void => void (source = given)
 export const MOST_LAYOUTS = 100;
 let layouts = { frame: -1, count: 0 };
 /** The answers for one state of the page. */
-let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size> } | null = null;
+let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size>; parts: Map<HostElement, Box | null> } | null = null;
 /** Another object for each layout that anybody has asked for. */
 export const lastLayout = (): object | null => known;
 /** The version that the host has. */
@@ -63,20 +63,21 @@ function shownIn(nodes: readonly HostNode[], found = new Set<HostNode>()): Set<H
 }
 
 const FIX = "Calculate the size from useVideoConfig(), or give the element a fixed one.";
-/** `part` is what the project has asked for. */
-export function sizeOf(node: HostElement, part: string): Size {
+type Ask = (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
+/** The answer from before if nothing has changed since then. `part` is what the project has asked for. */
+function askFor<T>(node: HostElement, part: string, ask: Ask | null, without: string, answersOf: (now: NonNullable<typeof known>) => Map<HostElement, T>, elsewhere: T, read: (numbers: readonly number[]) => T | undefined): T {
   const stop = (why: string, fix = FIX) => refuse("elementSize", `${node.tag} ref: ${part}`, why, fix, node.source);
-  if (sizes === null) return stop("whoever renders this video does not say how large an element is");
+  if (ask === null) return stop(`whoever renders this video does not say ${without}`);
   const now = source();
   if (now === null) return stop("there is a size only while a frame of a composition is made");
   if (now.isChanging) return stop("it is asked for while React changes the elements, so some are new and some are old", "Ask in an effect, and not in the function that cleans it up.");
   const fonts = JSON.stringify(now.fonts);
-  if (known === null || known.version !== now.version || known.fonts !== fonts) known = { version: now.version, fonts, shown: shownIn(now.children), answers: new Map() };
-  if (!known.shown.has(node)) return NOTHING;
-  const before = known.answers.get(node);
-  if (before !== undefined) return before;
+  if (known === null || known.version !== now.version || known.fonts !== fonts) known = { version: now.version, fonts, shown: shownIn(now.children), answers: new Map(), parts: new Map() };
+  if (!known.shown.has(node)) return elsewhere;
+  const answers = answersOf(known);
+  if (answers.has(node)) return answers.get(node) as T;
 
-  if (known.answers.size === 0) {
+  if (known.answers.size === 0 && known.parts.size === 0) {
     if (layouts.frame !== now.frame) layouts = { frame: now.frame, count: 0 };
     if (++layouts.count > MOST_LAYOUTS) return stop(`the project changes something and then asks for a size, more than ${MOST_LAYOUTS} times in this frame`, "Read all sizes first, and then change the elements.");
   }
@@ -91,15 +92,19 @@ export function sizeOf(node: HostElement, part: string): Size {
   }
   let numbers: readonly number[];
   try {
-    numbers = sizes(changes, node.id, fonts);
+    numbers = ask(changes, node.id, fonts);
   } catch (error) {
     return stop(`the layout cannot say it: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const size = sizeFrom(numbers);
-  if (size === null) return stop(`the layout answered with ${numbers.length} numbers and not with ${COUNT}`, "Use the same version of all parts of Blood Video.");
-  known.answers.set(node, size);
-  return size;
+  const answer = read(numbers);
+  if (answer === undefined) return stop(`the layout answered with ${numbers.length} numbers and not as expected`, "Use the same version of all parts of Blood Video.");
+  answers.set(node, answer);
+  return answer;
 }
+export const sizeOf = (node: HostElement, part: string): Size => askFor(node, part, sizes, "how large an element is", ({ answers }) => answers, NOTHING, (numbers) => sizeFrom(numbers) ?? undefined);
+/** What is left of its border box after everything around it has cut off its part. Null if nothing is, also of an element that is not in the page. */
+export const visiblePartOf = (node: HostElement, part: string): Box | null =>
+  askFor<Box | null>(node, part, visiblePart, "which part of an element is in view", ({ parts }) => parts, null, (all) => (all.length !== 4 ? undefined : all[2]! < 0 || all[3]! < 0 ? null : [all[0]!, all[1]!, all[2]!, all[3]!]));
 /** In the order of the fields of Size. */
 function sizeFrom(all: readonly number[]): Size | null {
   if (all.length !== COUNT) return null;
@@ -129,6 +134,14 @@ export class Rect {
     const { x, y, width, height, top, right, bottom, left } = this;
     return { x, y, width, height, top, right, bottom, left };
   }
+}
+
+/** A DOMRectReadOnly: without the setters. https://drafts.fxtf.org/geometry/#domrectreadonly */
+export class FixedRect extends Rect {
+  override get x() { return super.x; }
+  override get y() { return super.y; }
+  override get width() { return super.width; }
+  override get height() { return super.height; }
 }
 
 const OFFSET = ["offsetLeft", "offsetTop", "offsetWidth", "offsetHeight"];

@@ -17,10 +17,9 @@ let onAbort: (signal: object, run: () => void) => void;
 let abort: (signal: object, reason: unknown) => void;
 /** Taken before window.ts puts something in its place, because not every engine has it. */
 const OwnException = (globalThis as { DOMException?: new (message: string, name: string) => Error }).DOMException;
-const defaultReason = (): unknown => {
-  const text = "signal is aborted without reason";
-  return OwnException !== undefined ? new OwnException(text, "AbortError") : Object.assign(new Error(text), { name: "AbortError", code: 20 });
-};
+/** https://webidl.spec.whatwg.org/#idl-DOMException */
+export const exception = (text: string, name: string, code: number): Error => (OwnException !== undefined ? new OwnException(text, name) : Object.assign(new Error(text), { name, code }));
+const defaultReason = (): unknown => exception("signal is aborted without reason", "AbortError", 20);
 const setOf = (options: unknown): Record<string, unknown> => (Object(options) === options ? (options as Record<string, unknown>) : { capture: options });
 
 /** Reports an error of a listener, and goes on. https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke */

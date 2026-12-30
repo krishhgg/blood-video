@@ -34,7 +34,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
   replacesMethod: ["(window.matchMedia = () => 'own', [matchMedia(), window.matchMedia()])", ["own", "own"]],
   bareLook: ["[typeof localStorage, globalThis === window]", ["undefined", false]],
-  brings: ["(window.IntersectionObserver = class {}, typeof new IntersectionObserver())", "object"],
+  brings: ["(window.IntersectionObserver = class {}, typeof new MutationObserver())", "object"],
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
 };
 const REFUSED: Record<string, [code: string, feature: string]> = {
@@ -42,7 +42,7 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   call: ["window.fetch('a')", "fetch()"],
   bound: ["window.requestIdleCallback.bind(window)(() => {})", "requestIdleCallback()"],
   called: ["window.scrollTo.call(window, 0, 0)", "scrollTo()"],
-  made: ["new IntersectionObserver(() => {})", "new IntersectionObserver()"],
+  made: ["new MutationObserver(() => {})", "new MutationObserver()"],
   extended: ["class extends window.Worker {}", "Worker.prototype"],
   part: ["window.Notification.permission", "Notification.permission"],
   mayBeOne: ["window.document instanceof Document", "instanceof Document"],
