@@ -81,7 +81,7 @@ const LAYOUT = `
   };
   globalThis.bloodVideo = { time: "video", styles: "", sizes, visiblePart };
 `;
-const SCENES = { ...RESIZE, ...INTERSECTION };
+const SCENES = [...Object.entries(RESIZE), ...Object.entries(INTERSECTION)];
 const OWN = `{
   // A call for each frame of the video, also those that nobody asked for. The sum is in the picture.
   Counts: () => {
@@ -197,7 +197,7 @@ before(async () => {
     import { INTERSECTION } from "./intersection.mjs";
     import { RESIZE } from "./resize.mjs";
     const say = (text) => void said.push(text);
-    const recorded = Object.values({ ...RESIZE, ...INTERSECTION }).map(({ scene }) => () => h(scene, { frame: useCurrentFrame(), say }));
+    const recorded = [...Object.values(RESIZE), ...Object.values(INTERSECTION)].map(({ scene }) => () => h(scene, { frame: useCurrentFrame(), say }));
     const scenes = { ...Object.fromEntries(recorded.map((scene, at) => ["R" + at, scene])), ...${OWN} };
     registerRoot(() => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 800, height: 600, fps: 30, durationInFrames: 100 })));
   `);
@@ -217,7 +217,7 @@ async function open(composition: string, realm: ReturnType<typeof bareRealm> = b
 const last = <T>(all: readonly T[]): T => all[all.length - 1]!;
 
 test("the scenes of the recording, in V8 and in QuickJS", async (t) => {
-  for (const [at, [name, { expected }]] of Object.entries(SCENES).entries()) {
+  for (const [at, [name, { expected }]] of SCENES.entries()) {
     for (const engine of ["V8", "QuickJS"]) {
       await t.test(`${name}, ${engine}`, async (t) => {
         const quickjs = engine === "QuickJS" ? await quickJsRealm() : null;

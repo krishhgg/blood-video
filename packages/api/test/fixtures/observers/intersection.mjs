@@ -144,7 +144,9 @@ export const INTERSECTION = {
     },
     expected: [["a true 1 (10 10 100 100)"], [], []],
   },
+  // The order is that of the specification. In Chrome it was not always the same.
   "two observers, in the order in which they were made": {
+    varies: true,
     scene: ({ say }) => {
       const [box] = useWatch((text) => { say(`first: ${text}`); Promise.resolve().then(() => say("job")); }, ["a"]);
       const [other] = useWatch((text) => say(`second: ${text}`), ["b"]);
@@ -153,7 +155,9 @@ export const INTERSECTION = {
     expected: [["first: a true 1 (5 6 7 8)", "job", "second: b true 1 (1 2 3 4)"], []],
   },
   // Chrome. By the specification, the entries that are made stay, and are told.
+  // The order is that of the specification. In Chrome it was not always the same.
   "an observer that stops a later one, or takes its element": {
+    varies: true,
     scene: ({ say }) => {
       const later = useRef(null);
       const [box] = useWatch((text) => { say(`first: ${text}`); later.current[0].current.disconnect(); later.current[2].current.unobserve(later.current[1].current.c); }, ["a"]);
@@ -164,7 +168,9 @@ export const INTERSECTION = {
     },
     expected: [["first: a true 1 (5 6 7 8)"], []],
   },
+  // The order is that of the specification. In Chrome it was not always the same.
   "an observer that takes one of two elements from a later one": {
+    varies: true,
     scene: ({ say }) => {
       const later = useRef(null);
       const [box] = useWatch((text) => { say(`first: ${text}`); later.current[1].current.unobserve(later.current[0].current.b); }, ["a"]);
