@@ -1,6 +1,6 @@
 // What we expect a browser to answer about `window`, written down before the first run of record.mjs.
 // Rules: https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object and https://webidl.spec.whatwg.org/#Replaceable
-export const QUESTIONS = [
+export const QUESTIONS: [code: string, answer: unknown][] = [
   ["typeof window", "object"],
   // A page that is in no frame: each of these is the window itself.
   ["window === globalThis && window.window === window && self === window && frames === window && parent === window && top === window", true],
@@ -25,3 +25,10 @@ export const QUESTIONS = [
   ["'ontouchstart' in window", false],
   ["'onresize' in window && window.onresize === null", true],
 ];
+
+/**
+ * A script of the page adds a listener for each of these three events to the window and to the document. What they hear, in order, as
+ * event, target, currentTarget. https://html.spec.whatwg.org/multipage/parsing.html#the-end: the last two are sent at the window only.
+ */
+export const LOADING = ["DOMContentLoaded", "load", "pageshow"];
+export const HEARD = ["DOMContentLoaded document document", "DOMContentLoaded document window", "load document window", "pageshow document window"];
