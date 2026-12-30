@@ -26,53 +26,55 @@ const { entries, fromEntries, getPrototypeOf, hasOwn, prototype: objects } = Obj
 const { parse } = JSON;
 const { isArray } = Array;
 
-/** A value of the project in a form for JSON. Every array begins with a letter, so a list, a date, a Map and a Set stay apart. */
+/** A value of the project in a form for JSON. Every array begins with a word, so that a list and a date stay apart. */
 type Packed = null | string | number | boolean | Packed[] | { [name: string]: Packed };
-// Docs, calculate-metadata: the returned props may hold Date, Map, Set and staticFile(), which is a text here.
-function pack(value: unknown, path: string, lost: string[], above: readonly object[]): Packed {
+interface Notes {
+  /** Values that arrive as something else in Remotion, and so here. */
+  changed: string[];
+  /** Values for which nobody has recorded what arrives, or where Remotion fails. */
+  refused: string[];
+}
+// Recorded, metadata: dates arrive as dates, and everything else as after JSON. A Map or a Set is {}, although the documentation says that it
+// may be there. A function is gone, or null in a list, as undefined is. NaN is null. An object of a class is a plain one with its fields.
+function pack(value: unknown, path: string, notes: Notes, above: readonly object[] = []): Packed | undefined {
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) lost.push(`${path} (${value})`);
-    return Object.is(value, -0) ? ["-0"] : value;
+    if (Number.isFinite(value)) return value;
+    notes.changed.push(`${path} (${value})`);
+    return null;
   }
   if (typeof value !== "object") {
-    // As in JSON, a list keeps the place of an undefined value.
-    if (value !== undefined) lost.push(`${path} (${typeof value})`);
-    return null;
+    if (value !== undefined) (typeof value === "bigint" ? notes.refused : notes.changed).push(`${path} (${typeof value})`);
+    return undefined;
   }
-  if (above.includes(value)) {
-    lost.push(`${path} (it contains itself)`);
-    return null;
-  }
+  if (above.includes(value)) return void notes.refused.push(`${path} (it contains itself)`);
   const inside = [...above, value];
-  const list = (values: Iterable<unknown>, name: string) => Array.from(values, (item, index) => pack(item, `${name}[${index}]`, lost, inside));
-  if (isArray(value)) return ["list", ...list(value, path)];
-  if (value instanceof Date) return ["date", Number.isNaN(value.getTime()) ? null : value.getTime()];
-  if (value instanceof Map) return ["map", ...list(value.keys(), `${path}.keys()`), ...list(value.values(), `${path}.values()`)];
-  if (value instanceof Set) return ["set", ...list(value, path)];
+  if (isArray(value)) return ["list", ...Array.from(value, (item, index) => pack(item, `${path}[${index}]`, notes, inside) ?? null)];
+  if (value instanceof Date) {
+    if (!Number.isNaN(value.getTime())) return ["date", value.getTime()];
+    return void notes.refused.push(`${path} (a date that is not valid)`);
+  }
   const kind = getPrototypeOf(value) as unknown;
   if (kind !== objects && kind !== null) {
-    lost.push(`${path} (${value.constructor?.name ?? "object"})`);
-    return null;
+    const isKnown = typeof (value as Data)["toJSON"] !== "function";
+    (isKnown ? notes.changed : notes.refused).push(`${path} (${value.constructor?.name ?? "object"})`);
+    if (!isKnown) return undefined;
   }
-  return fromEntries(entries(value).flatMap(([name, item]) => (item === undefined ? [] : [[name, pack(item, `${path}.${name}`, lost, inside)]])));
+  return fromEntries(entries(value).flatMap(([name, item]) => {
+    const packed = pack(item, `${path}.${name}`, notes, inside);
+    return packed === undefined ? [] : [[name, packed]];
+  }));
 }
 function unpack(value: Packed): unknown {
   if (typeof value !== "object" || value === null) return value;
   if (!isArray(value)) return fromEntries(entries(value).map(([name, item]) => [name, unpack(item)]));
-  const [kind, ...rest] = value;
-  if (kind === "-0") return -0;
-  if (kind === "date") return new Date((rest[0] as number | null) ?? NaN);
-  const values = rest.map(unpack);
-  if (kind === "set") return new Set(values);
-  if (kind === "map") return new Map(values.slice(0, values.length / 2).map((key, index) => [key, values[values.length / 2 + index]]));
-  return values;
+  return value[0] === "date" ? new Date(value[1] as number) : value.slice(1).map(unpack);
 }
 
 interface Metadata extends Numbers {
   id: string;
   defaults: Defaults;
-  /** Null if calculateMetadata() has returned none, so that the component gets those that it would get without it. */
+  /** Null without calculateMetadata(), so that the component gets the input props over the defaults. */
   props: Packed;
 }
 /** What the host has given for this render, or null. */
@@ -101,6 +103,8 @@ export interface Calculating {
   name: string;
   state: "runs" | "returned" | "threw";
   value: unknown;
+  /** The object that the function got. Null if there is no function. */
+  props: Data | null;
   asked: Asked;
 }
 
@@ -110,13 +114,15 @@ const neverAborted = () => ({ aborted: false, reason: undefined, onabort: null, 
 /** Calls the function of the project, if there is one. The value is there after some promise jobs. */
 export function calculate(asked: Asked): Calculating {
   const { tag, id, calculate: run } = asked;
-  if (run === null) return { name: `<${tag} id="${id}">`, state: "returned", value: {}, asked };
-  const running: Calculating = { name: `calculateMetadata() of <${tag} id="${id}">`, state: "runs", value: undefined, asked };
-  // Not in the frames either, if it changes what it gets here.
-  const copy = (): Data => unpack(pack(asked.defaultProps, "defaultProps", [], [])) as Data;
+  if (run === null) return { name: `<${tag} id="${id}">`, state: "returned", value: {}, props: null, asked };
+  // Only JSON values and dates, because the list has checked them.
+  const defaults = pack(asked.defaultProps, "defaultProps", { changed: [], refused: [] })!;
+  const copy = () => unpack(defaults) as Data;
+  const props = { ...copy(), ...asked.inputProps };
+  const running: Calculating = { name: `calculateMetadata() of <${tag} id="${id}">`, state: "runs", value: undefined, props, asked };
   void (async () => {
     try {
-      running.value = await run({ defaultProps: copy(), props: { ...copy(), ...asked.inputProps }, abortSignal: neverAborted(), compositionId: id, isRendering: true });
+      running.value = await run({ defaultProps: copy(), props, abortSignal: neverAborted(), compositionId: id, isRendering: true });
       running.state = "returned";
     } catch (error) {
       running.value = error;
@@ -127,28 +133,29 @@ export function calculate(asked: Asked): Calculating {
 }
 
 /** The finished numbers and the text for the workers. The text is null if something is wrong. */
-export function finishMetadata({ name, value, asked }: Calculating): { numbers: Numbers; text: string | null; diagnostics: Diagnostic[] } {
-  const { id, tag, source, check, overrides } = asked;
+export function finishMetadata({ name, value, props: got, asked }: Calculating): { numbers: Numbers; text: string | null; diagnostics: Diagnostic[] } {
+  const { id, source, check, overrides } = asked;
   const diagnostics: Diagnostic[] = [];
   const bad = (message: string, fix: string) => void diagnostics.push(problem("badComposition", name, message, fix, source));
   const numbers = { ...asked.numbers };
   const defaults = { ...NO_DEFAULTS };
-  let props: Packed = null;
-  if (typeof value !== "object" || value === null || isArray(value)) {
-    bad(`it must return an object, but returned ${value === null ? "null" : isArray(value) ? "a list" : typeof value}`, "Return {} if nothing is to change.");
+  // Recorded, metadata: if it returns no props, what it has changed in those that it got arrives.
+  let props: unknown = got;
+  // Recorded, metadata: null and undefined change nothing, as {} does.
+  const result = value ?? {};
+  if (typeof result !== "object" || isArray(result)) {
+    bad(`it must return an object, but returned ${isArray(result) ? "a list" : typeof result}`, "Return {} if nothing is to change.");
     return { numbers, text: null, diagnostics };
   }
-  for (const [field, given] of entries(value)) {
-    // Docs, calculate-metadata: every field is optional.
-    if (given === undefined) continue;
+  for (const [field, given] of entries(result)) {
+    // Docs, calculate-metadata: every field is optional. Recorded, metadata: null is as if the field were not there.
+    if (given === undefined || given === null) continue;
     if (field === "props") {
-      const lost: string[] = [];
-      if (typeof given !== "object" || given === null || isArray(given)) bad("its props are no object", "Return the props as an object.");
-      else props = pack(given, "props", lost, []);
-      if (lost.length > 0) bad(`these values cannot be passed to a render: ${lost.join(", ")}`, "Use only JSON values, dates, Map and Set in the returned props.");
+      if (typeof given !== "object" || isArray(given)) bad("its props are no object", "Return the props as an object.");
+      else props = given;
     } else if (hasOwn(numbers, field)) {
-      if (tag === "Still" && (field === "fps" || field === "durationInFrames") && given !== 1) bad(`it returned ${field}: ${String(given)}, but a still has one frame at 1 fps`, `Leave ${field} out, or use a <Composition>.`);
-      else numbers[field as keyof Numbers] = given as number;
+      // Recorded, metadata: also the length and the rate of a <Still>.
+      numbers[field as keyof Numbers] = given as number;
     } else if (hasOwn(defaults, field)) {
       if (field === "defaultSampleRate" ? typeof given !== "number" || !(given > 0) || given === Infinity : typeof given !== "string") bad(`its ${field} is not valid: ${String(given)}`, `Correct ${field}, or leave it out.`);
       else {
@@ -165,6 +172,13 @@ export function finishMetadata({ name, value, asked }: Calculating): { numbers: 
     numbers[field as keyof Numbers] = given as number;
   }
   check(numbers, bad);
+  const notes: Notes = { changed: [], refused: [] };
+  const packed = pack(props, "props", notes) ?? null;
+  if (notes.refused.length > 0) bad(`these values cannot be passed to a render: ${notes.refused.join(", ")}`, "Use only JSON values and dates in the props.");
+  if (notes.changed.length > 0) {
+    const what = "these values do not reach the component as they are, and it is the same in Remotion. A Map or a Set is an empty object there, a function is missing, and an object of a class has only its fields";
+    diagnostics.push(problem("componentProp", `${name}: props`, `${what}: ${notes.changed.join(", ")}`, "Use only JSON values and dates in the props.", source, "warning"));
+  }
   const works = !diagnostics.some(({ severity }) => severity === "error");
-  return { numbers, text: works ? jsonOf({ id, ...numbers, defaults, props } satisfies Metadata) : null, diagnostics };
+  return { numbers, text: works ? jsonOf({ id, ...numbers, defaults, props: packed } satisfies Metadata) : null, diagnostics };
 }

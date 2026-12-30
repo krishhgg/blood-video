@@ -365,7 +365,8 @@ function poll(): Result {
   // While a component is loading, React commits nothing, keeps the last frame, or shows the fallback of a <Suspense>.
   const isLoading = commitCount() === mounted.commits || mounted.mount.isWaiting() || (request.kind === "frame" && tops.some((stage) => stage.props["frame"] !== wanted));
   const fonts = pendingFonts();
-  const on = [...openHolds(), ...fonts.map(fontName), ...(isLoading ? ["a component that is loading"] : []), ...(calculating?.state === "runs" ? [calculating.name] : [])];
+  // Recorded, metadata: a delayRender() in calculateMetadata() holds nothing. None is open when that begins.
+  const on = [...(calculating === null ? openHolds() : []), ...fonts.map(fontName), ...(isLoading ? ["a component that is loading"] : []), ...(calculating?.state === "runs" ? [calculating.name] : [])];
   // Whatever React has just done may have started a promise.
   if (commitCount() !== before) return waiting(on, fonts);
   if (on.length > 0) frameStillWaits();
@@ -386,6 +387,7 @@ function poll(): Result {
   if (request.kind === "list") {
     const compositions = tops.map((top) => top.props["info"] as CompositionInfo);
     const { composition } = request;
+    if (calculating !== null) resetHolds(); // Not in the next request either.
     if (calculating === null) {
       const same = compositions.filter(({ id }) => id === composition);
       const asked = same.length === 1 && !same[0]!.diagnostics.some(({ severity }) => severity === "error") ? calculationOf(same[0]!) : undefined;

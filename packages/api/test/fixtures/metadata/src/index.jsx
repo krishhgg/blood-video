@@ -1,13 +1,12 @@
 import { Composition, continueRender, delayRender, getInputProps, registerRoot, Still, useCurrentFrame, useVideoConfig } from "remotion";
 
-/** A date, a Map or a Set as text, so that a test can see which of them arrived. */
+/** Dates as text, so that a test can see that they arrived. A Map or a Set would be an error. */
 const plain = (value) => {
   if (value instanceof Date) return `date ${value.getTime()}`;
-  if (value instanceof Map) return ["map", ...[...value].map(plain)];
-  if (value instanceof Set) return ["set", ...[...value].map(plain)];
+  if (value instanceof Map || value instanceof Set) throw new TypeError("a Map or a Set arrived");
   if (Array.isArray(value)) return value.map(plain);
   if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, plain(item)]));
-  return Object.is(value, -0) ? "-0" : value;
+  return value;
 };
 let calls = 0;
 const Shows = (props) => {
@@ -18,19 +17,32 @@ const later = (value) => new Promise((resolve) => setTimeout(() => resolve(value
 
 const functions = {
   Numbers: ({ props }) => ({ durationInFrames: props.seconds * 10, fps: 10, width: 200, height: 100 }),
-  Some: async () => ({ durationInFrames: 7, width: undefined }),
+  Some: async () => ({ durationInFrames: 7, width: undefined, height: null }),
   Nothing: () => ({}),
   Waits: () => later({ durationInFrames: 9 }),
   Props: ({ props }) => ({ props: { ...props, title: `${props.title}!`, seconds: undefined } }),
   Fewer: () => ({ props: { only: 1 } }),
   Kinds: () => ({
-    props: { date: new Date(5), bad: new Date(NaN), map: new Map([["a", [1]], [{ b: 2 }, new Set(["x"])]]), set: new Set([1, new Date(6)]), list: ["date", 5, undefined, null, []], zero: -0, nested: { ["__proto__"]: 1, list: [["list"], ["-0"]] } },
+    props: {
+      date: new Date(5),
+      list: ["date", 5, undefined, null, [], new Date(6)],
+      nested: { ["__proto__"]: 1, list: [["list"]], date: new Date(7) },
+      map: new Map([["a", 1]]),
+      set: new Set([1]),
+      film: new (class Film {
+        seconds = 3;
+        play() {}
+      })(),
+      far: [NaN, Infinity, () => 1],
+      run: () => 1,
+      nothing: undefined,
+    },
   }),
   Changes: ({ props, defaultProps }) => {
     props.title = "changed";
     props.deep.list.push(9);
-    defaultProps.deep.list.push(9);
-    return {};
+    defaultProps.title = "not this";
+    defaultProps.deep.list.push(8);
   },
   Given: (given) => ({ props: { given: { ...given, abortSignal: [given.abortSignal.aborted, typeof given.abortSignal.addEventListener] }, input: getInputProps(), calls: ++calls } }),
   Formats: () => ({ defaultCodec: "vp9", defaultOutName: "film", defaultSampleRate: 44100 }),
@@ -43,7 +55,7 @@ const functions = {
     throw new Error("not found");
   },
   Never: () => new Promise(() => {}),
-  Holds: () => (delayRender("the data"), {}),
+  Holds: () => (delayRender("the data"), { durationInFrames: 5 }),
   Continues: async () => {
     const handle = delayRender("the data");
     await later();
@@ -56,13 +68,12 @@ const functions = {
   Zero: () => ({ durationInFrames: 0 }),
   Half: () => ({ width: 10.5 }),
   Text: () => ({ height: "100" }),
-  NullWidth: () => ({ width: null }),
   NoRate: () => ({ fps: NaN }),
-  NullProps: () => ({ props: null }),
+  NullProps: () => ({ props: null, width: 70 }),
   Lost: () => {
     const round = {};
     round.again = { round };
-    return { props: { f: () => 1, list: [Symbol.iterator], url: new (class Film {})(), round, far: Infinity } };
+    return { props: { round, big: [1n], date: new Date(NaN), own: new (class Film { toJSON() {} })() } };
   },
   BadCodec: () => ({ defaultCodec: 1 }),
   Clock: () => ({ props: { at: Date.now() } }),
@@ -78,7 +89,7 @@ registerRoot(() => [
   <Composition key="NoFunction" id="NoFunction" component={Shows} {...size} calculateMetadata={{}} />,
   <Composition key="LostDefaults" id="LostDefaults" component={Shows} {...size} defaultProps={{ f: () => 1 }} calculateMetadata={() => ({})} />,
   <Still key="Still" id="Still" component={Shows} width={10} height={10} calculateMetadata={() => ({ width: 20, props: { a: 1 } })} />,
-  <Still key="LongStill" id="LongStill" component={Shows} width={10} height={10} calculateMetadata={() => ({ durationInFrames: 2 })} />,
+  <Still key="LongStill" id="LongStill" component={Shows} width={10} height={10} calculateMetadata={() => ({ durationInFrames: 2, fps: 25 })} />,
   <Composition key="Twice" id="Twice" component={Shows} {...size} calculateMetadata={() => ({})} />,
   globalThis.twice && <Composition key="Twice2" id="Twice" component={Shows} {...size} calculateMetadata={() => ({})} />,
 ]);

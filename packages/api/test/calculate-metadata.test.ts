@@ -66,10 +66,11 @@ test("what it returns wins, and what it leaves out stays", async () => {
     quickjs.dispose();
     other.dispose();
   }
-  for (const [id, changed] of [["Some", { durationInFrames: 7 }], ["Nothing", {}], ["Waits", { durationInFrames: 9 }], ["Continues", { durationInFrames: 4 }], ["Bare", { width: 65 }]] as const) {
+  for (const [id, changed] of [["Some", { durationInFrames: 7 }], ["Nothing", {}], ["Waits", { durationInFrames: 9 }], ["Continues", { durationInFrames: 4 }], ["Holds", { durationInFrames: 5 }], ["Null", {}], ["Undefined", {}], ["NullProps", { width: 70 }], ["Bare", { width: 65 }]] as const) {
     const { id: _, defaultProps: __, diagnostics, metadata, ...numbers } = await resolved(id);
     assert.deepEqual([numbers, diagnostics, typeof metadata], [{ ...size, ...changed }, [], "string"], id);
-    assert.deepEqual((await (await worker(id))(3)).config, { id, ...size, ...changed, ...none });
+    const { config, props } = await (await worker(id))(3);
+    assert.deepEqual([config, props], [{ id, ...size, ...changed, ...none }, id === "Bare" ? {} : defaultProps]);
   }
 });
 
@@ -89,13 +90,15 @@ test("the props that it returns take the place of all others", async () => {
   assert.deepEqual((await (await worker("Some", given))(0)).props, { ...defaultProps, title: "given" });
 });
 
-test("dates, Map, Set and lists of any content arrive as they were", async () => {
-  for (const options of [{}, { time: "video" }]) assert.deepEqual((await (await worker("Kinds", options))(0)).props, JSON.parse('{"date":"date 5","bad":"date NaN","map":["map",["a",[1]],[{"b":2},["set","x"]]],"set":["set",1,"date 6"],"list":["date",5,null,null,[]],"zero":"-0","nested":{"__proto__":1,"list":[["list"],["-0"]]}}'));
+test("dates arrive as they were, and everything else as after JSON, with a warning for what is lost", async () => {
+  for (const options of [{}, { time: "video" }]) assert.deepEqual((await (await worker("Kinds", options))(0)).props, JSON.parse('{"date":"date 5","list":["date",5,null,null,[],"date 6"],"nested":{"__proto__":1,"list":[["list"]],"date":"date 7"},"map":{},"set":{},"film":{"seconds":3},"far":[null,null,null]}'));
+  const { diagnostics } = await resolved("Kinds");
+  assert.deepEqual(diagnostics.map(({ code, severity, feature, message }) => `${severity} ${code} ${feature}: ${message.split(": ")[1]}`), ['warning BV3004 calculateMetadata() of <Composition id="Kinds">: props: props.map (Map), props.set (Set), props.film (Film), props.far[0] (NaN), props.far[1] (Infinity), props.far[2] (function), props.run (function)']);
 });
 
-test("it gets copies, so what it changes in them does not count", async () => {
+test("what it changes in its props arrives, and what it changes in the default props does not", async () => {
   const { props, defaultProps: defaults } = await (await worker("Changes"))(0);
-  assert.deepEqual([props, defaults], [defaultProps, defaultProps]);
+  assert.deepEqual([props, defaults], [{ ...defaultProps, title: "changed", deep: { list: [1, 9] } }, defaultProps]);
 });
 
 test("it gets the props, the default props, the id, a signal that never comes, and that this is a render", async () => {
@@ -105,10 +108,11 @@ test("it gets the props, the default props, the id, a signal that never comes, a
   assert.equal(calls, 0, "it does not run again for the frames");
 });
 
-test("a still can calculate its size and props, but has one frame", async () => {
+test("a still can calculate its size and props, and also its length and rate", async () => {
   const { config, props } = await (await worker("Still"))(0);
   assert.deepEqual([config, props], [{ id: "Still", width: 20, height: 10, fps: 1, durationInFrames: 1, ...none }, { a: 1 }]);
-  assert.deepEqual(await errors("LongStill"), ['BV3010 calculateMetadata() of <Still id="LongStill">: it returned durationInFrames: 2, but a still has one frame at 1 fps']);
+  const long = await (await worker("LongStill"))(1);
+  assert.deepEqual([long.frame, long.config], [1, { id: "LongStill", width: 10, height: 10, fps: 25, durationInFrames: 2, ...none }]);
 });
 
 test("formats reach useVideoConfig(), and a field that has no effect is a warning", async () => {
@@ -124,21 +128,16 @@ test("whatever goes wrong in it is an error with its name", async () => {
     Throws: "it threw an error: TypeError: no such film",
     Rejects: "it threw an error: Error: not found",
     Never: "the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers",
-    Null: "it must return an object, but returned null",
-    Undefined: "it must return an object, but returned undefined",
     List: "it must return an object, but returned a list",
     Zero: "durationInFrames must be a whole number above 0, but is 0",
     Half: "width must be a whole number above 0, but is 10.5",
     Text: "height must be a whole number above 0, but is 100",
-    NullWidth: "width must be a whole number above 0, but is null",
     NoRate: "fps must be a number above 0, but is NaN",
     Missing: "durationInFrames must be a whole number above 0, but is undefined",
-    NullProps: "its props are no object",
-    Lost: "these values cannot be passed to a render: props.f (function), props.list[0] (symbol), props.url (Film), props.round.again.round (it contains itself), props.far (Infinity)",
+    Lost: "these values cannot be passed to a render: props.round.again.round (it contains itself), props.big[0] (bigint), props.date (a date that is not valid), props.own (Film)",
     BadCodec: "its defaultCodec is not valid: 1",
   };
   for (const [id, message] of Object.entries(all)) assert.deepEqual(await errors(id), [`${id === "Never" ? "BV3009" : "BV3010"} calculateMetadata() of <Composition id="${id}">: ${message}`], id);
-  assert.match((await errors("Holds")).join(), /^BV3009 the data: /);
   assert.deepEqual(await errors("NoFunction"), ['BV3010 <Composition id="NoFunction">: calculateMetadata must be a function, but is object']);
   assert.deepEqual(await errors("LostDefaults"), ['BV3010 <Composition id="LostDefaults">: these values cannot be passed to a render: defaultProps.f (function)']);
   const thrown = await list("Throws");
@@ -150,7 +149,7 @@ test("an error in one composition does not stop another, and the next request go
   const host = await open();
   const asked = (composition: string) => ask(host, { kind: "list", composition, props: "{}" });
   assert.equal((await asked("Throws")).status, "failed");
-  for (const id of ["Some", "Waits", "Some"]) {
+  for (const id of ["Some", "Waits", "Holds", "Some"]) {
     const result = await asked(id);
     assert.ok(result.status === "compositions");
     assert.deepEqual(result.compositions.flatMap(({ id, metadata }) => (metadata === undefined ? [] : [id])), [id]);
