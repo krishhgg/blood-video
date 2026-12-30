@@ -27,8 +27,9 @@ function print(result) {
     console.log(`  ${compared.length} frames: lowest SSIM ${lowest(compared.map((f) => f.ssim))}, lowest text SSIM ${lowest(compared.flatMap((f) => f.text))}, flat areas differ by ${Math.max(...compared.map((f) => f.flat.largest))}`);
     console.log(`  measured on ${result.textBoxes} text boxes (${result.textFrom}) and ${result.flatPixels} flat pixels`);
   }
-  for (const { code, feature, frames } of result.warnings ?? []) {
-    console.log(`  warning ${code}: ${feature}, ${frames === null ? "number of frames not in the report" : `in ${frames} ${frames === 1 ? "frame" : "frames"}`}`);
+  for (const { code, feature, firstFrame, frames } of result.warnings ?? []) {
+    const first = firstFrame === null ? "" : `, first in frame ${firstFrame}`;
+    console.log(`  warning ${code}: ${feature}, ${frames === null ? "number of frames not in the report" : `in ${frames} ${frames === 1 ? "frame" : "frames"}`}${first}`);
   }
   for (const failure of result.failures.slice(0, 20)) console.log(`  ${failure}`);
   if (result.failures.length > 20) console.log(`  and ${result.failures.length - 20} more`);

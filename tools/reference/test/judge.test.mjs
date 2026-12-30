@@ -128,7 +128,7 @@ const noise = (x, y) => [(x * 7 + y * 13) % 5 + 100, 50, 50];
 const cases = [
   ["equal", undefined, "passed", []],
   ["same-pixels-other-bytes", ({ put }) => put("ours/8/000001.png", pngjs.PNG.sync.write(Object.assign(new pngjs.PNG({ width: W, height: H }), { data: reference.data }), { deflateLevel: 0 })), "passed", []],
-  ["warning", all(({ put }, run) => put(`${run}.json`, report(problem("BV5013", "warning", { frames: 2 })))), "passed", []],
+  ["warning", all(({ put }, run) => put(`${run}.json`, report(problem("BV5013", "warning", { first_frame: 1, frames: 2 })))), "passed", []],
   ["no-text", ({ put }) => put("text.json", { source: "test", frames: Array(3).fill({ characters: 0, boxes: [] }) }), "passed", []],
 
   ["flat-off-by-3", all(({ put }, run) => put(`${run}/000001.png`, paint(cardOff(3)))), "failed", ["frame 1: flat areas differ by 3, more than 2"]],
@@ -156,6 +156,7 @@ const cases = [
   ["killed", ends(null), "failed", Array(3).fill(/the render crashed \(exit code null\)/)],
   ["no-report", ({ remove }) => remove("ours/4.json"), "failed", [/^with 4 workers: the report cannot be read/]],
   ["odd-report", ends(1, problem("BV2001", "fatal")), "failed", Array(3).fill(/unknown severity/)],
+  ...[{ frames: 2 }, { first_frame: 0, frames: 0 }, { first_frame: -1 }, { first_frame: null }].map((more, i) => [`wrong-frames-${i}`, all(({ put }, run) => put(`${run}.json`, report(problem("BV5013", "warning", more)))), "failed", Array(3).fill(/BV5013 has wrong frames/)]),
 
   // Nothing that could be judged.
   ["wrong-call", ends(2), "not compared", [/wrong arguments/]],
@@ -188,7 +189,7 @@ test("each project gets the right verdict for the right reason", async (t) => {
 test("command line: every project is printed, with warnings, browsers, exit codes, JSON and diff pictures", (t) => {
   const dir = temporaryFolder(t);
   const made = Object.fromEntries(["warning", "stopped", "flat-off-by-3", "reference-short"].map((name) => [name, project(dir, name, cases.find((c) => c[0] === name)[1])]));
-  made.uncounted = project(dir, "uncounted", all(({ put }, run) => put(`${run}.json`, report(problem("BV3008", "warning")))));
+  made.uncounted = project(dir, "uncounted", all(({ put }, run) => put(`${run}.json`, report(problem("BV3008", "warning"), problem("BV3017", "warning", { first_frame: 0 })))));
   const browsers = { "these projects": "Chromium 158.0.8127.2", "fixtures/layout": "Chrome Headless Shell 161.0.8219.4" };
   const run = (list, ...more) => {
     const file = join(dir, "list.json");
@@ -203,13 +204,13 @@ test("command line: every project is printed, with warnings, browsers, exit code
 PASSED  warning
   3 frames: lowest SSIM 1.00000, lowest text SSIM 1.00000, flat areas differ by 0
   measured on 3 text boxes (made by the test) and ${3 * compareFlat(reference, reference).inBoth} flat pixels
-  warning BV5013: f, in 2 frames
+  warning BV5013: f, in 2 frames, first in frame 1
 Not checked: the video file and its sound. Only the drawn frames were compared.
 1 of 1 passed, 0 stopped, 0 failed, 0 not compared
 `);
   const stopped = run({ browsers, projects: [made.uncounted, made.stopped] });
   assert.equal(stopped[0], 4);
-  assert.match(stopped[1], /warning BV3008: f, number of frames not in the report\n/);
+  assert.match(stopped[1], /warning BV3008: f, number of frames not in the report\n.*warning BV3017: f, number of frames not in the report, first in frame 0\n/);
   assert.match(stopped[1], /STOPPED {2}stopped {2}BV2001, BV2003\n.*\n1 of 2 passed, 1 stopped, 0 failed, 0 not compared\n$/);
   assert.equal(run({ browsers, projects: [made.warning, made.stopped, made["flat-off-by-3"]] }, "--json", "out.json", "--diff", "diff")[0], 1);
   const saved = JSON.parse(readFileSync(join(dir, "out.json"), "utf8"));

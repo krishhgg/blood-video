@@ -86,9 +86,13 @@ const OUR_NAME = /^(\d{6,})\.png$/;
 function readReport(path) {
   const report = JSON.parse(readFileSync(path, "utf8"));
   if (report?.version !== 0 || !Array.isArray(report.diagnostics)) throw new Error("not a report of version 0");
-  for (const { code, severity } of report.diagnostics) {
+  for (const { code, severity, first_frame: first, frames } of report.diagnostics) {
     if (!/^BV[1-9]\d{3}$/.test(code)) throw new Error(`unknown code ${JSON.stringify(code)}`);
     if (severity !== "error" && severity !== "warning") throw new Error(`unknown severity ${JSON.stringify(severity)}`);
+    // Both keys are optional. The number of frames never comes without the first one.
+    if ((first !== undefined && !isCount(first, 0)) || (frames !== undefined && (first === undefined || !isCount(frames, 1)))) {
+      throw new Error(`${code} has wrong frames: first ${first}, number ${frames}`);
+    }
   }
   return report.diagnostics;
 }
@@ -115,7 +119,7 @@ export function outcome({ exitCode, report, frames }) {
     return { stopped: codes };
   }
   if (codes.length > 0) return { failure: `exit code 0, but the report has the error ${codes.join(", ")}` };
-  return { warnings: diagnostics.map(({ code, feature, frames: count }) => ({ code, feature, frames: count ?? null })) };
+  return { warnings: diagnostics.map(({ code, feature, first_frame: first, frames }) => ({ code, feature, firstFrame: first ?? null, frames: frames ?? null })) };
 }
 
 const isCount = (value, least) => Number.isInteger(value) && value >= least;
