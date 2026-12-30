@@ -65,6 +65,26 @@ globalThis.out = [make().is, size, loose, old];
   assert.deepEqual(drawn?.children.map(({ source }) => source ?? null), [{ fileName: "src/index.js", lineNumber: 5, columnNumber: 23 }, null]);
 });
 
+// The file never says __esModule as one word, so nobody can find that in its text.
+const old: Files = pkg("old", { "index.js": 'exports["__es" + "Module"] = true;\nexports.default = 3;\nexports.named = 4;\n' }, { type: "commonjs" });
+
+test("a CommonJS file gives a kept file of an ES module package all of module.exports", async (t) => {
+  const lib = 'import old, { named } from "old";\nimport * as all from "old";\nimport { x } from "./x.js";\nexport { old, named, all, x };\nexport const load = () => require("./x.js");\nexport const later = () => import("old");\n';
+  const files = { ...old, ...pkg("lib", { "index.js": lib, "x.js": "export let x = 7;\n" }), "src/index.js": 'import { x, old, named, all, later } from "lib";\nglobalThis.out = [x, old, named, all.default === old];\nlater().then((later) => out.push(later.default === old, later.named));\n' };
+  const result = await check(t, files, [7, { __esModule: true, default: 3, named: 4 }, 4, true, true, 4]);
+  assert.doesNotMatch(Buffer.from(result.files["bundle.js.map"]).toString(), /node-imports/);
+});
+
+test("the same if a loose file loads the file of the ES module package", async (t) => {
+  const files = {
+    ...old,
+    ...pkg("module", { "index.js": 'import old, { named } from "old";\nexport const found = [old, named];\n' }, {}),
+    ...pkg("loose", { "index.js": 'exports.isLoose = (function () { return this !== undefined; })();\nexports.found = require("module").found;\n' }, { type: "commonjs" }),
+    "src/index.js": 'import { isLoose, found } from "loose";\nglobalThis.out = [isLoose, ...found];\n',
+  };
+  await check(t, files, [true, { __esModule: true, default: 3, named: 4 }, 4]);
+});
+
 /** Always the same numbers for the same start, from 0 to 1. */
 function numbers(state: number): () => number {
   return () => {
@@ -73,7 +93,7 @@ function numbers(state: number): () => number {
   };
 }
 
-/** A package whose files import and pass on names of each other. File 0 imports nothing. */
+/** A package whose files import and pass on names of each other, and of the CommonJS package "old". File 0 imports none of the others. */
 function randomPackage(name: string, next: () => number): { files: Files; uses: string[] } {
   const count = 4 + Math.floor(next() * 7);
   const names: string[][] = [];
@@ -87,8 +107,16 @@ function randomPackage(name: string, next: () => number): { files: Files; uses: 
         lines.push(`import { ${anyOf(names[file] ?? [])} as used${at} } from "./${file}.js";`);
         return `used${at}`;
       });
+      if (next() < 0.2) {
+        lines.push('import old from "old";');
+        used.push("JSON.stringify(old)");
+      }
       lines.push(`export ${anyOf(["const", "let", "var"])} v${i} = [${[`"v${i}"`, ...used].join(", ")}].join("+");`);
       own.add(`v${i}`);
+    }
+    if (next() < 0.2) {
+      lines.push(`export { default as old${i} } from "old";`);
+      own.add(`old${i}`);
     }
     for (const file of some(0.4)) {
       const all = names[file] ?? [];
@@ -105,17 +133,24 @@ function randomPackage(name: string, next: () => number): { files: Files; uses: 
     files[`${i}.js`] = `${lines.join("\n")}\n`;
     names.push([...own]);
   }
-  const uses = names.flatMap((all, i) => (all.length > 0 && (i === count - 1 || next() < 0.2) ? [`import { ${anyOf(all)} as NAME } from "${name}/${i}.js";`] : []));
-  return { files: pkg(name, files), uses };
+  const all = pkg(name, files);
+  const uses = names.flatMap((all, i) => (all.length > 0 && (i === count - 1 || next() < 0.2) ? [[anyOf(all), `${name}/${i}.js`]] : []));
+  // Some are loaded by a file in loose mode.
+  const lines = uses.map(([used, from], i) => {
+    if (next() < 0.8) return `import { ${used} as NAME } from "${from}";`;
+    Object.assign(all, pkg(`${name}-${i}`, { "index.js": `exports.found = require("${from}").${used};\n` }, { type: "commonjs" }));
+    return `import { found as NAME } from "${name}-${i}";`;
+  });
+  return { files: all, uses: lines };
 }
 
 test("150 packages with files in any order give what Node gives without a bundler", async (t) => {
   const made = Array.from({ length: 150 }, (_, i) => randomPackage(`p${i}`, numbers(i + 1)));
   const uses = made.flatMap((one) => one.uses).map((line, i) => line.replace("NAME", `n${i}`));
-  const files = Object.assign({}, ...made.map((one) => one.files)) as Files;
+  const files = Object.assign({ ...old }, ...made.map((one) => one.files)) as Files;
   const all = `[${uses.map((_, i) => `n${i}`).join(", ")}]`;
   const plain = project(t, { ...files, "index.mjs": `${uses.join("\n")}\nexport default ${all};\n` });
   const { default: wanted } = (await import(pathToFileURL(join(plain, "index.mjs")).href)) as { default: unknown[] };
-  assert.ok(wanted.length > 150 && wanted.every((value) => typeof value === "string"));
+  assert.ok(wanted.length > 150 && wanted.every((value) => value !== undefined));
   await check(t, { ...files, "src/index.js": `${uses.join("\n")}\nglobalThis.out = ${all};\n` }, wanted);
 });

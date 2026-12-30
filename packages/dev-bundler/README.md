@@ -44,7 +44,7 @@ The last statement of `bundle.js` defines `globalThis.__bloodVideoLines` as `[[f
 
 ## Packages without side effects
 
-A file that is also loaded with `import()` or `require()` runs only when it is asked for. If a package has `"sideEffects": false`, esbuild 0.28.2 can forget to ask, and a value of the package is undefined. `motionValue` of Motion 15 is an example. So if a project loads an ES module that way, everything is bundled a second time, and the files that lead to such a module are kept. The bundle gets a little larger, and files run that esbuild would otherwise drop. In a rare case, `src/lazy-files.ts` says which, no file is dropped.
+A file that is also loaded with `import()` or `require()` runs only when it is asked for. If a package has `"sideEffects": false`, esbuild 0.28.2 can forget to ask, and a value of the package is undefined. `motionValue` of Motion 15 is an example. So if a project loads an ES module that way, everything is bundled a second time, and the files that lead to such a module are kept. The bundle gets a little larger, and files run that esbuild would otherwise drop. In that bundle, and in the two for loose and strict files, an import of a CommonJS file by a package with `"type": "module"` goes through a small module of ours, because esbuild would otherwise forget that such a package gets all of `module.exports` as the default import, as in Node.
 
 ## Project root
 
