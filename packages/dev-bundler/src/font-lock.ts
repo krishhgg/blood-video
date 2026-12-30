@@ -22,8 +22,16 @@ export interface LockedFont extends LockedFile {
   source: string | null;
 }
 
+/** Everything that the family has, also what the project has no files for. */
+export interface Available {
+  /** The weights of each style. */
+  styles: Partial<Record<"normal" | "italic", number[]>>;
+  subsets: string[];
+}
+
 export interface LockedFamily {
   family: string;
+  available?: Available;
   license: LockedFile;
   /** In the order in which they count: a later file wins. */
   files: LockedFont[];
@@ -40,14 +48,15 @@ const wholeNumber = (first: number, last: number, rule: string): Check => (value
   if (!Number.isInteger(value) || (value as number) < first || (value as number) > last) wrong(where, `must be ${rule}`);
 };
 
-/** An object with exactly these keys. */
-const object = (keys: Record<string, Check>): Check => (value, where, wrong) => {
+/** An object with exactly these keys, and maybe some of the others. */
+const object = (keys: Record<string, Check>, others: Record<string, Check> = {}): Check => (value, where, wrong) => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return wrong(where, "must be an object");
-  for (const key of Object.keys(value)) if (!Object.hasOwn(keys, key)) wrong(`${where}.${key}`, "is not known");
+  for (const key of Object.keys(value)) if (!Object.hasOwn(keys, key) && !Object.hasOwn(others, key)) wrong(`${where}.${key}`, "is not known");
   for (const [key, check] of Object.entries(keys)) {
     if (Object.hasOwn(value, key)) check((value as Record<string, unknown>)[key], `${where}.${key}`, wrong);
     else wrong(`${where}.${key}`, "is missing");
   }
+  for (const [key, check] of Object.entries(others)) if (Object.hasOwn(value, key)) check((value as Record<string, unknown>)[key], `${where}.${key}`, wrong);
 };
 
 const list = (item: Check): Check => (value, where, wrong) => {
@@ -75,6 +84,9 @@ const FILE = {
   sha256: text(/^[0-9a-f]{64}$/, "64 lowercase hexadecimal digits"),
 };
 
+const WEIGHT = wholeNumber(1, 1000, "a whole number from 1 to 1000");
+const SUBSET = text(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'a name such as "latin-ext"');
+
 const LOCK = object({
   version: wholeNumber(0, 0, "0. Another version needs another Blood Video"),
   families: list(
@@ -84,8 +96,8 @@ const LOCK = object({
       files: list(
         object({
           style: text(/^(normal|italic)$/, '"normal" or "italic"'),
-          weight: wholeNumber(1, 1000, "a whole number from 1 to 1000"),
-          subset: text(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'a name such as "latin-ext"'),
+          weight: WEIGHT,
+          subset: SUBSET,
           unicode_range: unicodeRange,
           ...FILE,
           source: (value, where, wrong) => {
@@ -93,6 +105,8 @@ const LOCK = object({
           },
         }),
       ),
+    }, {
+      available: object({ styles: object({}, { normal: list(WEIGHT), italic: list(WEIGHT) }), subsets: list(SUBSET) }),
     }),
   ),
 });
@@ -100,7 +114,7 @@ const LOCK = object({
 /** Where the same thing is there twice. Ranges are compared as they are written. */
 function repeated(families: readonly LockedFamily[], wrong: Problems): void {
   const names = new Map<string, string>();
-  for (const [index, { family, files }] of families.entries()) {
+  for (const [index, { family, files, available }] of families.entries()) {
     const at = `families[${index}]`;
     const name = family.replaceAll(" ", "").toLowerCase();
     const known = names.get(name);
@@ -111,6 +125,9 @@ function repeated(families: readonly LockedFamily[], wrong: Problems): void {
       const key = `${style} ${weight} ${subset} ${unicode_range}`;
       if (fonts.has(key)) wrong(`${at}.files[${number}]`, "has the same style, weight, subset and unicode_range as one before it");
       fonts.add(key);
+      if (available === undefined) continue;
+      if (available.styles[style]?.includes(weight) !== true) wrong(`${at}.files[${number}]`, `has the weight ${weight} in style ${style}, which "available" does not name`);
+      if (!available.subsets.includes(subset)) wrong(`${at}.files[${number}]`, `has the subset ${subset}, which "available" does not name`);
     }
   }
 }

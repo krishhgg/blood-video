@@ -78,7 +78,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `jsxRuntime` exports `Fragment` and `jsxDEV(type, props, key, isStatic, source, self)`. `source` is `{ fileName, lineNumber, columnNumber }`, counted from 1. Elements with a `key` after a spread, which React's own transform sends to `createElement`, come here too, so their children are already in `props`.
 - `reactDom` and `reactDomClient` are what code gets that imports `react-dom` and `react-dom/client`. Their default export has the same parts, as in the npm packages.
 - `needsPage` names the exports of the two that need a page and whose absence could change a picture. The bundler warns if one of them is still in the bundle.
-- `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
+- `googleFont` exports `googleFont(name, family, files, available)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter, and with what the family has beyond them. This entry is optional. Without it, such an import is an error.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.

@@ -175,6 +175,31 @@ test("refuses everything that the format does not allow, and says where", (t) =>
   }
 });
 
+test("a family can say what else there is of it", (t) => {
+  const { root, lock } = project(t);
+  const family = lock.families[0]!;
+  const available = { styles: { normal: [300, 400, 700], italic: [400] }, subsets: ["latin", "latin-ext"] };
+  const withAll = (value: unknown) => ({ version: 0, families: [{ ...family, available: value }] });
+  save(root, withAll(available));
+  assert.deepEqual(readFontLock(root), { families: [{ ...family, available }], problems: [] });
+  const at = `BV4009 ${FONT_LOCK}: families[0].`;
+  for (const [value, messages] of [
+    [null, ["available: must be an object"]],
+    [{ styles: available.styles }, ["available.subsets: is missing"]],
+    [{ ...available, extra: 0 }, ["available.extra: is not known"]],
+    [{ ...available, styles: { normal: [400, 700], oblique: [400] } }, ["available.styles.oblique: is not known"]],
+    [{ ...available, styles: { normal: [] } }, ["available.styles.normal: must not be empty"]],
+    [{ ...available, styles: { normal: ["400"] } }, ["available.styles.normal[0]: must be a whole number from 1 to 1000"]],
+    [{ ...available, subsets: ["Latin"] }, ['available.subsets[0]: must be a name such as "latin-ext"']],
+    // The files have to be among what there is.
+    [{ ...available, styles: { normal: [400] } }, ['files[1]: has the weight 700 in style normal, which "available" does not name']],
+    [{ styles: { normal: [400, 700] }, subsets: ["greek"] }, [0, 1].map((n) => `files[${n}]: has the subset latin, which "available" does not name`)],
+  ] as [unknown, string[]][]) {
+    save(root, withAll(value));
+    assert.deepEqual(said(root), messages.map((one) => at + one), JSON.stringify(value));
+  }
+});
+
 test("reports every fault of the lock file at once", (t) => {
   const { root, lock } = project(t);
   save(root, { version: 0, families: [{ ...lock.families[0], family: "", files: [{ ...lock.families[0]!.files[0], weight: 0, style: "bold" }] }] });

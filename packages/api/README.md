@@ -186,7 +186,8 @@ import { loadFont } from "@remotion/google-fonts/Inter";
 const { fontFamily } = loadFont("normal", { weights: ["400", "700"], subsets: ["latin"] });
 ```
 
-- The style, `weights` and `subsets` must be given, and only the subset `latin` works. Without them Remotion 4 loads everything, which is an error here (BV3003). So are `document`, `getInfo()` and `loadVariableFont()`. `ignoreTooManyRequestsWarning` does nothing.
+- What a call leaves out, it loads all of, as Remotion 4 does: `loadFont()` takes every style and weight of the family. The lock file then has to say what there is, in `available`, and the project needs a file for each. Without a list of `subsets`, only `latin` is loaded, with a warning (BV4010).
+- Only the subset `latin` works. Another one in the list is an error (BV3003), and so are an empty list, `document`, `getInfo()` and `loadVariableFont()`. `ignoreTooManyRequestsWarning` does nothing.
 - **A font that is not in the project is an error** (BV4010) that says which one it is and where it belongs. All missing fonts are reported at once, also if the project catches errors.
 - Every error of this module stays for all later frames of the same bundle, because a project can keep what `loadFont()` returned.
 - Each file is one weight, declared with its `unicode-range`. Remotion 4.0.550 declares single weights too, as recorded for three families.

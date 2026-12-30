@@ -28,7 +28,7 @@ export function googleFontModule(path: string, families: readonly LockedFamily[]
   const files = (locked?.files ?? [])
     .filter(({ subset }) => subset === SUBSET)
     .map(({ style, weight, subset, unicode_range: unicodeRange, path }) => ({ style, weight, subset, unicodeRange, url: useAsset(path).url }));
-  const args = [name, locked?.family ?? null, files].map((value) => JSON.stringify(value)).join(", ");
+  const args = [name, locked?.family ?? null, files, locked?.available ?? null].map((value) => JSON.stringify(value)).join(", ");
   // esbuild leaves out what is marked as pure and not used. So the error for an unknown name comes only if the project uses it.
   const family = locked === undefined ? "/* @__PURE__ */ font.unknownFamily()" : "font.fontFamily";
   return `import { googleFont } from ${JSON.stringify(implementation)};\nconst font = googleFont(${args});\nexport const { ${NAMES} } = font;\nexport const fontFamily = ${family};\n`;
