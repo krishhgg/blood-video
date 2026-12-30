@@ -31,7 +31,10 @@ test "a background has a size, a place and repeats" {
         assert "$value ${refusals(value)}" == "$value []"
     }
     // Of these only the initial value is known.
-    for value in ["background-attachment: fixed", "background-origin: border-box", "background-origin: content-box"] { assert "$value ${refusals(value) == ["BV2001"]}" == "$value true" }
+    assert refusals("background-attachment: fixed") == ["BV2001"]
+    for value in ["background-origin: border-box", "background-origin: content-box", "background-origin: border-box, padding-box", "background-clip: padding-box, border-box, border-box", "background: linear-gradient(red, red) border-box, linear-gradient(red, blue) padding-box", "background: linear-gradient(red, red) padding-box, linear-gradient(red, blue)"] {
+        assert "$value ${refusals(value)}" == "$value [BV2002]"
+    }
     assert refusals("background-attachment: scroll; background-clip: border-box; background-origin: padding-box; background: red scroll padding-box border-box") == []
 }
 
@@ -75,6 +78,56 @@ test "several images that cannot be drawn together are reported" {
             assert "$style $reports" == "$style $expected"
         }
     }
+}
+
+test "two backgrounds that make a border are drawn, and other boxes for backgrounds are reported" {
+    provide { std.sys.Host } {
+        let border = "border: 2px solid transparent"
+        let ring = "background: linear-gradient(#fff, #fff) padding-box, linear-gradient(45deg, red, blue) border-box"
+        let white = "linear-gradient(#fff, #fff)"
+        let lower = "linear-gradient(45deg, red, blue)"
+        for (style, wanted) in [
+            // Both ways to write a gradient of one colour, and the longhands.
+            ("$border; background: $white padding-box, $lower border-box", ""), ("$border; background: linear-gradient(#fff 0 0) padding-box, $lower border-box", "")
+            ("$border; background: $white padding-box, $lower border-box; border-radius: 9px", ""), ("$border; background-image: $white, $lower; background-origin: padding-box, border-box; background-clip: padding-box, border-box", "")
+            ("$border; background: $white padding-box, radial-gradient(red, transparent) border-box", "")
+            // A line of 1 px with round corners, a place between two pixels, and transforms.
+            ("border: 1px solid transparent; $ring", ""), ("border: 1px solid transparent; border-radius: 9px; $ring", "BV5013 background-clip"), ("border: 1px solid transparent; border-radius: 9px; left: 0.5px; $ring", "BV5010 background-clip")
+            ("border: 1px solid transparent; left: 0.5px; $ring", ""), ("$border; border-radius: 9px; left: 0.5px; $ring", ""), ("$border; transform: translate(3px, 4px); $ring", "")
+            ("$border; transform: translateX(0.5px); $ring", "BV5010 background-clip"), ("$border; transform: scale(2); $ring", "BV5010 background-clip"), ("$border; transform: rotate(90deg); $ring", "BV5010 background-clip")
+            // The two have to be there together.
+            ("$border; background-image: $white, $lower; background-clip: padding-box, border-box", "BV5010 background-clip"), ("$border; background-image: $white, $lower; background-origin: padding-box, border-box", "BV5010 background-clip")
+            // The upper one has one opaque colour.
+            ("$border; background: linear-gradient(#fff, #eee) padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: linear-gradient(#fff8, #fff8) padding-box, $lower border-box", "BV5010 background-clip")
+            // A border that is not clear, has two widths, or is not there.
+            ("border: 2px solid #0001; background: $white padding-box, $lower border-box", "BV5010 background-clip"), ("$border; border-left-width: 3px; background: $white padding-box, $lower border-box", "BV5010 background-clip")
+            ("background: $white padding-box, $lower border-box", "BV5010 background-clip")
+            // A size, a colour, and another number of images.
+            ("$border; background: $white 0 0 / 5px 5px padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: $white padding-box, $lower border-box red", "BV5010 background-clip")
+            ("$border; background: $white padding-box, $lower border-box; background-image: $white", "BV5010 background-clip")
+            // Without an image nothing depends on the boxes, and later values win.
+            ("$border; background: $white padding-box, $lower border-box; background-image: none", ""), ("$border; background: $white padding-box, $lower border-box; background: red", "")
+        ] {
+            let t = Tree.new()
+            t.apply(operations("<div style=\"position: absolute; width: 90px; height: 60px; $style\"></div>"))?
+            let laid = lay_out(t, [], [], 640, 360)
+            assert laid.found.list.is_empty()
+            let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+            assert "$style ${std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")}" == "$style $wanted"
+        }
+    }
+}
+
+test "the two boxes of a border made of backgrounds can be inherited or reset" {
+    let ring = "background: linear-gradient(red, red) padding-box, linear-gradient(red, blue) border-box"
+    let found = Findings { list: [] }
+    let whole = child_of(ring, "background: inherit", mut found)
+    assert whole.back.has_ring_clips && whole.back.has_ring_origins
+    let one = child_of(ring, "background-clip: inherit", mut found)
+    assert one.back.has_ring_clips && !one.back.has_ring_origins
+    let other = child_of(ring, "$ring; background-clip: initial", mut found)
+    assert !other.back.has_ring_clips && other.back.has_ring_origins
+    assert found.list == []
 }
 
 test "three layers with a translucent gradient warn, and two do not" {

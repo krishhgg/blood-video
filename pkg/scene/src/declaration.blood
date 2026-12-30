@@ -24,9 +24,9 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: Wide, weig
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 50] = [
+priv const WITHOUT_EFFECT: [(str, str); 49] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
-    ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
+    ("background-attachment", "scroll"), ("background-blend-mode", "normal"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
@@ -287,7 +287,11 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
             c.style.background = if c.style.background_is_current { current.painted()? } else { read_color(mut v, current)? }
         },
         // CSS Backgrounds 4, section 2.4. The other boxes change where the picture ends.
-        "background-clip" => c.style.clips_to_text = pick(mut v, [("border-box", false), ("text", true)])?,
+        "background-clip" => {
+            c.style.clips_to_text = v.take_word("text")
+            c.style.back.has_ring_clips = !c.style.clips_to_text && read_ring_boxes(mut v, "border-box")?
+        },
+        "background-origin" => c.style.back.has_ring_origins = read_ring_boxes(mut v, "padding-box")?,
         "background-image" => read_background_image(mut v, em, current, mut c.style.back)?,
         "background" => read_background(mut v, em, current, mut c.style)?,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.back)?,
