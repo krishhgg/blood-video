@@ -60,11 +60,8 @@ priv fn watch(stop: bvideo.render.Stop, over: std.sync.Atomic<bool>, ready: std.
     }
 }
 
-/// What [[std.os.target_os]] says on a Mac.
-priv const MACOS: u8 = 1
-
 /// Whether this command can write a video of this kind here.
-priv fn can_write(kind: Kind) -> bool { kind == .Png || (kind == .Webm && std.os.target_os() != MACOS) }
+priv fn can_write(kind: Kind) -> bool { kind == .Png || (kind == .Webm && std.os.target() is .Linux) }
 
 /// Without an encoder it stops before any work. The command in `fix` works.
 priv fn no_video(o: Options) -> bvideo.render.Stopped {
@@ -107,7 +104,8 @@ priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop
     let last = end ?? video.duration - 1
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
     let workers = o.workers.threads(std.tasks.Tasks.width())
-    if o.kind == .Webm { return save_webm(project, video, props, first, last, workers, stop, o.output, overwrite)? }
+    // Only Linux has the codecs. This form keeps their names out of the program for a Mac, where they could not be linked.
+    if std.os.target() is .Linux { if o.kind == .Webm { return save_webm(project, video, props, first, last, workers, stop, o.output, overwrite)? } }
     project.save_pngs(video, props, first, last, workers, stop, o.output, overwrite)?
 }
 
