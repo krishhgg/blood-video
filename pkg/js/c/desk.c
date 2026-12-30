@@ -17,6 +17,8 @@ struct BvDesk {
     State state;
     int32_t about;
     uint32_t node;
+    uint64_t start;
+    uint32_t samples;
     uint8_t *ops;
     size_t ops_len;
     uint8_t *fonts;
@@ -160,6 +162,22 @@ uint32_t bvjs_desk_node(uint64_t id) {
     return node;
 }
 
+uint64_t bvjs_desk_start(uint64_t id) {
+    pthread_mutex_lock(&desks_lock);
+    BvDesk *desk = find(id);
+    uint64_t start = desk ? desk->start : 0;
+    pthread_mutex_unlock(&desks_lock);
+    return start;
+}
+
+uint32_t bvjs_desk_count(uint64_t id) {
+    pthread_mutex_lock(&desks_lock);
+    BvDesk *desk = find(id);
+    uint32_t count = desk ? desk->samples : 0;
+    pthread_mutex_unlock(&desks_lock);
+    return count;
+}
+
 bool bvjs_desk_has_ops(uint64_t id) {
     pthread_mutex_lock(&desks_lock);
     BvDesk *desk = find(id);
@@ -214,7 +232,16 @@ uint64_t bvjs_desk_name_read(uint64_t id, uint8_t *out, size_t out_len) {
 typedef enum Kind { NUMBERS, TEXT, BYTES } Kind;
 
 static Kind answer_to(int32_t about) {
-    return about == BVJS_ABOUT_COMPUTED || about == BVJS_ABOUT_FETCH ? TEXT : about == BVJS_ABOUT_BODY ? BYTES : NUMBERS;
+    switch (about) {
+    case BVJS_ABOUT_COMPUTED:
+    case BVJS_ABOUT_FETCH:
+        return TEXT;
+    case BVJS_ABOUT_BODY:
+    case BVJS_ABOUT_SOUND_SAMPLES:
+        return BYTES;
+    default:
+        return NUMBERS;
+    }
 }
 
 /* True if the desk waits for an answer of this kind. One of another kind refuses the question. */
@@ -363,6 +390,8 @@ BvReply bv_desk_ask(BvDesk *desk, const BvQuestion *question, bool (*go_on)(void
     } else {
         desk->about = question->about;
         desk->node = question->node;
+        desk->start = question->start;
+        desk->samples = question->count;
         desk->state = ASKED;
         pthread_cond_broadcast(&desk->changed);
         bool in_time = true;

@@ -8,6 +8,8 @@ const ABOUT_COMPUTED: i32 = 2
 const ABOUT_SOUND_LENGTH: i32 = 3
 const ABOUT_FETCH: i32 = 4
 const ABOUT_BODY: i32 = 5
+const ABOUT_SOUND_RANGE: i32 = 6
+const ABOUT_SOUND_SAMPLES: i32 = 7
 
 /// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
 /// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
@@ -35,16 +37,24 @@ pub enum About {
     Fetch
     /// `bloodVideo.body`: the bytes of one answer. Its number is in [[Question.node]].
     Body
+    /// `bloodVideo.soundRange`: the lowest and the highest sample of a channel. The asset is in [[Question.name]] and the channel in [[Question.node]].
+    SoundRange
+    /// `bloodVideo.soundSamples`: a piece of a channel. The asset and the channel are where `SoundRange` has them, and [[Question.start]] and [[Question.count]] say which
+    /// samples. The answer is bytes.
+    SoundSamples
 }
 
 pub struct Question {
     pub about: About
     /// The operations since the last question, as a whole SceneOps message. None if nothing has changed.
     pub ops: Option<Vec<u8>>
-    /// The id of the element in SceneOps, or the number for [[About.Body]].
+    /// The id of the element in SceneOps, the number for [[About.Body]], or the channel of a sound.
     pub node: u32
-    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], the asset for [[About.SoundLength]], or the requests for [[About.Fetch]]. Else empty.
+    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], the asset of a sound, or the requests for [[About.Fetch]]. Else empty.
     pub name: str
+    /// The first sample and how many, for [[About.SoundSamples]]. Else 0.
+    pub start: u64
+    pub count: u32
     /// All fonts that text may use at this moment, as in [[Evaluation]]. They take the place of those of the last question.
     pub fonts: Vec<FontRequest>
 }
@@ -105,16 +115,18 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
             ABOUT_SOUND_LENGTH => .SoundLength,
             ABOUT_FETCH => .Fetch,
             ABOUT_BODY => .Body,
+            ABOUT_SOUND_RANGE => .SoundRange,
+            ABOUT_SOUND_SAMPLES => .SoundSamples,
             _ => .Sizes,
         }
         let name = Vec.filled<u8>(Engine.desk_name_len(desk.id), 0)
         let _ = Engine.desk_name_read(desk.id, mut name)
-        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), name: decode_text(name), fonts })
+        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), name: decode_text(name), start: Engine.desk_start(desk.id), count: Engine.desk_count(desk.id), fonts })
     }
     .Left
 }
 
-/// At most 32 numbers. The script gets them as they are. For [[About.Computed]] and [[About.Fetch]] use [[Desk.answer_text]], and for [[About.Body]] [[Desk.answer_bytes]]: an answer of the wrong kind refuses the question.
+/// At most 32 numbers. The script gets them as they are. For [[About.Computed]] and [[About.Fetch]] use [[Desk.answer_text]], and for [[About.Body]] and [[About.SoundSamples]] [[Desk.answer_bytes]]: an answer of the wrong kind refuses the question.
 pub fn Desk.answer(mut desk: Desk, numbers: Vec<f64>) needs { Engine } {
     Engine.desk_answer(desk.id, numbers)
 }
@@ -124,7 +136,7 @@ pub fn Desk.answer_text(mut desk: Desk, text: str) needs { Engine } {
     Engine.desk_answer_text(desk.id, std.bytes.of_str(text))
 }
 
-/// The answer for [[About.Body]]. The script gets an `ArrayBuffer`, or the text that a browser makes of it.
+/// The answer for [[About.Body]] and [[About.SoundSamples]]. The script gets an `ArrayBuffer`, or for `Body` the text that a browser makes of it if it wants that.
 pub fn Desk.answer_bytes(mut desk: Desk, bytes: [u8]) needs { Engine } {
     Engine.desk_answer_bytes(desk.id, bytes)
 }
