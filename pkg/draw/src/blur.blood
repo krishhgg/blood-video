@@ -138,6 +138,7 @@ priv fn make_parts(plan: Plan, album: Album, shadows: Vec<Shadow>) -> Vec<Made> 
             copy_area(drawn, rows, mut contents, p.contents, p.contents)
             pixels = moved_by_a_part(contents, p.contents, p.working, pane.rest, cut)
         } else if p.way is .Turned { map, centres } {
+            if !p.functions.is_empty() { change(mut drawn, p.width, p.functions, p.scale, .None) }
             pixels = turned_picture(Raster { width: p.width, height: p.contents.bottom, pixels: move drawn }, map, centres, p.working)
         } else {
             pixels = Vec.filled<u8>(area_bytes(p.working), 0)

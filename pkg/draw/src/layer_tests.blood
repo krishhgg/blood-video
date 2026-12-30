@@ -146,7 +146,7 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
         "crop" => add(mut s, .DrawImage { image: if word[9] == "alpha" { 1u32 } else { 0 }, from: box(v[4], v[5], v[6], v[7]), to: box(v[0], v[1], v[2], v[3]) }),
         "run" => {
             let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]
-            add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0] + v[2], v[1]), stops: ends })
+            add(mut s, .FillLinearGradient { shape: corners(box(v[0], v[1], v[2], v[3]), if word.len() > 7 { word[7] } else { "0" }), start: at(v[0], v[1]), end: at(v[0] + v[2], v[1]), stops: ends })
         },
         "fall" => {
             let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[5 + i]) } for i in 0..2u64]

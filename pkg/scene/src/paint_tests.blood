@@ -300,6 +300,24 @@ test "a mask is cut at the border box, and lies between the opacity and the filt
     }
 }
 
+test "a blur in a turned element is drawn around one box, and refused around anything else" {
+    provide { std.sys.Host } {
+        let box = "position: absolute; left: 40px; top: 40px; width: 60px; height: 30px"
+        for (around, style, inside, is_refused) in [
+            ("rotate(-45deg)", "background-color: #123; filter: blur(4px)", "", false), ("rotate(30deg) scale(1.5)", "border-radius: 9px; background-image: linear-gradient(red, blue); filter: blur(4px)", "", false)
+            ("none", "background-color: #123; filter: blur(4px); transform: rotate(9deg)", "", false)
+            // Nothing in it can be seen.
+            ("rotate(9deg)", "filter: blur(4px)", "", false)
+            ("rotate(9deg)", "background-color: #123; filter: blur(4px)", "a", true), ("rotate(9deg)", "background-color: #123; filter: blur(4px)", "<div style=\"width: 9px; height: 9px; background-color: red\"></div>", true)
+            ("rotate(9deg)", "background-color: #123; filter: blur(4px) grayscale(1)", "", true), ("rotate(9deg)", "background-color: #123; filter: drop-shadow(1px 1px 4px red)", "", true)
+            ("rotate(9deg) scale(1, -1)", "background-color: #123; filter: blur(4px)", "", true), ("rotate(9deg) scale(1, 1.1)", "background-color: #123; filter: blur(4px)", "", true), ("skewX(9deg)", "background-color: #123; filter: blur(4px)", "", true)
+        ] {
+            let found = painted_reports(faces()?, "<div style=\"font-family: Poppins; transform: $around\"><div style=\"$box; $style\">$inside</div></div>")?
+            assert "$around $style $inside ${std.text.join(found, ", ")}" == "$around $style $inside ${if is_refused { "BV5010 filter" } else { "" }}"
+        }
+    }
+}
+
 priv fn glass(style: str, inside: str) -> str { "<div style=\"position: absolute; left: 0; top: 0; width: 60px; height: 40px; backdrop-filter: blur(2px); $style\">$inside</div>" }
 
 test "a scaled image that is alone in a backdrop, or before it in a group, gets a warning" {

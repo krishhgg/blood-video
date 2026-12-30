@@ -1,0 +1,42 @@
+namespace bvideo.draw
+
+/// Why these parts cannot be drawn, with their images and fonts.
+priv fn problem_with(parts: str) -> Option<Error> needs { std.sys.Fs } fails { std.sys.IoError, bvideo.picture.Error, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet_of_parts(parts)?
+    match try s.drawer.check(s.list) { .Ok(_) => .None, .Err(e) => .Some(e) }
+}
+
+test "a blur in a turned element is refused around anything but one box" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let turned = "move 0.8 0.6 -0.6 0.8 20 0"
+        let why = "`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored"
+        let one = "fill 4 4 20 14 200,40,90,1 5"
+        for parts in [
+            "$turned;filter blur 2;text 4 20 20 200,40,90,1 H;end;end", "$turned;filter blur 2;image 4 4 20 14 even;end;end", "$turned;filter blur 2;$one;$one;end;end", "$turned;filter blur 2;group 0.5;$one;end;end;end"
+            "$turned;filter blur 2;move 1 0 0 1 2 0;$one;end;end;end", "$turned;filter blur 2 saturate 0.5;$one;end;end", "$turned;filter blur 2 blur 3;$one;end;end", "$turned;filter drop-shadow 2,2,3,0,0,0,1;$one;end;end"
+            // Skewed, mirrored, and with two scales.
+            "move 1 0 0.2 1 0 0;filter blur 2;$one;end;end", "move -1 0 0 1 50 0;filter blur 2;$one;end;end", "move 0.8 0.6 0.6 -0.8 0 20;filter blur 2;$one;end;end", "move 0.8 0.6 -0.3 0.4 20 0;filter blur 2;$one;end;end"
+        ] { assert problem_with(parts)? == .Some(Error.Filter { command: 2, why: why.clone() }) }
+        assert problem_with("$turned;filter blur 2;$one;end;end")? == .None
+        // The limit counts pixels of the surface.
+        assert problem_with("move 1.6 1.2 -1.2 1.6 20 0;filter blur 101;$one;end;end")? == .Some(Error.Filter { command: 2, why: "a blur of more than 200 pixels is not supported" })
+        assert problem_with("move 1.6 1.2 -1.2 1.6 20 0;filter blur 99;$one;end;end")? == .None
+    }
+}
+
+test "a blur in a turned box looks like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "turned-blurs", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // Round corners that are not blurred, and round clips. docs/drawing.md has the numbers.
+            let limit = if name.contains("round clip") || name == "round fill, blur 0.6" { 18 } else if name == "round run, blur 0.6" { 6 } else { 4 }
+            if d.largest > limit || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "148 129 149082 078cdcff7241eebafa631c65fdf190189983fa91f54fcf1e6c6625529d5096c2"
+    }
+}

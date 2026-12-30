@@ -133,9 +133,20 @@ They are functions of the CSS property `filter`, in the order of the page. The f
 - **Blur** is that of [feGaussianBlur](https://www.w3.org/TR/filter-effects-1/#feGaussianBlurElement): three averages in a row, whose size `d = floor(deviation * 3 * sqrt(2 * pi) / 4 + 0.5)` counts in pixels of the surface. If `d` is even, the first two lie half a pixel to different sides, and the third is `d + 1` wide. With `d` of 0 or 1 nothing is blurred. The sums are exact, and are rounded once after the rows and once after the columns, to the nearest of 255. A scale around the filter multiplies the deviation, across and down by itself. Everything outside of the contents is clear.
 - **DropShadow** takes the alpha of the surface, blurs it in the same way and moves it. Then it is multiplied by the colour, and the surface is composited over it. Each part of the move goes down to a whole px of the page, and then is scaled. If that is not a whole number of pixels, the two nearest rows or columns are mixed.
 - **These two read pixels around their own.** So a clip around the filter cuts only the result, and what lies outside of it or of the picture still shows. The colour functions before and after them are rounded by themselves.
-- **They are refused** in a transform that turns, skews or mirrors, with more than 200 pixels of deviation on the surface, and a DropShadow without a blur that moves by parts of a pixel. The writer reports the first.
+- **They are refused** in a transform that turns, skews or mirrors, but for a [turned box with a blur](#a-blur-in-a-turned-box), with more than 200 pixels of deviation on the surface, and a DropShadow without a blur that moves by parts of a pixel. The writer reports the first.
 - **A filter is always a group,** also with one drawing in it, and also with functions that change nothing. The writer sends `grayscale(0)` too, but nothing for `filter: none`.
 - **The order in CSS** is filter, then clip, then opacity. So the PushFilter of an element comes inside of its PushTransform and PushLayer, and around everything that the element draws.
+
+### A blur in a turned box
+
+One form is drawn under a transform that turns:
+
+- The PushFilter has one function, a Blur, and one command between it and its PopFilter: FillRect, FillRoundedRect, FillLinearGradient or FillPaint.
+- All open transforms together only turn, move, and scale by one number in both directions. They do not skew or mirror.
+
+Other contents, such as a text, an image, a group or a second box, are refused under a turn, and so is a second function or a DropShadow. The writer reports them.
+
+The box is drawn to a surface that is scaled but not turned. Its pixels are whole ones counted from the point 0, 0 of the space of the box. The blur goes along the rows and columns of that surface. Then the surface is laid down turned, like an image: each pixel is mixed from the four around its place. As for every box, the writer moves its sides to whole px before the transform.
 
 ## Masks
 

@@ -116,6 +116,21 @@ A blur and a drop shadow read other pixels too. So their contents become a pictu
 
 **Where these rules come from.** The formulas are those of [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents), also the three averages of a blur and their sizes. Read from recordings, each against other forms: that alpha is divided out of colours that are rounded already, that each function is limited to 0 to 1 and not rounded, that a filter always makes a layer, that a layer whose colours are changed is blended to the nearest step, how often a blur is rounded, and that the move of a shadow goes down to a whole px before the scale. The limits, and which blurs are refused, are our own choice.
 
+### A blur in a turned box
+
+[The contract](contracts/display-list.md#a-blur-in-a-turned-box) has the form that is drawn, and the steps. Everything else with a `blur()` or a `drop-shadow()` under a turn is refused.
+
+`node pkg/draw/testdata/capture_filters.mjs turned-blurs` records 148 drawings on Linux x86-64: six boxes, blurs from 0.6 to 36 px, nine turns and scales, and an opacity, a mode or a clip around. 129 are within 2 steps, 142 within 5, and the lowest SSIM is 0.9994. The other six have a round clip around (up to 18 steps), or round corners and a blur so small that it changes nothing (18 and 6).
+
+400 random drawings (`TURNED=1`, seed 4830) came after that, once, and nothing was changed after them. The bounds were written down before: an SSIM of at least 0.99, 2 steps if the deviation is 4 pixels of the surface or more, 5 if it is less, and 40 with a round clip around. We expected at most 10 outside. **It holds: 2 are outside,** one with 3 steps where 2 were allowed, and one in a round clip with 42.
+
+| Random drawings | Number | Within 2 steps | Outside | Largest step | Lowest SSIM |
+| --- | --- | --- | --- | --- | --- |
+| Deviation of 4 pixels or more | 250 | 238 | 2 | 42 | 0.9974 |
+| Less | 150 | 140 | 0 | 31 | 0.9985 |
+
+**Where these rules come from.** That a filter comes before the transform: [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement). That drawing libraries blur in the space of the element and turn the result is general knowledge, source unknown. We wrote it down before the recording, and the 148 drawings confirmed it: 104 were within 2 steps, against 35 for a blur along the rows of the page, and 96 if the pixels are counted from the corner of the box. 25 of the 148 had a box between two px in that first recording, which Chromium moves to whole ones.
+
 ### Masks
 
 [The contract](contracts/display-list.md#masks) has the rule. The mask and its content are two layers that are open at the same time, also around one drawing, and both count in the limit for [layers](#limits). Each holds 32 rows at a time.
