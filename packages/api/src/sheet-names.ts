@@ -46,8 +46,10 @@ const withoutBrackets = (text: string): string => {
 };
 /** There is no mouse and no keyboard while a video is made. */
 const NEVER = /:(?:hover|focus|active|focus-within|focus-visible)(?![\w-])/i;
-/** The page itself, which no project makes, and what only Firefox has. */
-const NOT_OURS = /:(?:root|host)(?![\w-])|:-moz-/i;
+/** A shadow root, which no project makes here, and what only Firefox has. */
+const NOT_OURS = /:host(?![\w-])|:-moz-/i;
+/** <html>. No element of a project has this tag, but the page itself can be asked for too. */
+const ROOT = /:root(?![\w-])/i;
 const BEFORE_OR_AFTER = /::?(?:before|after)$/i;
 const PSEUDO_ELEMENT = /::|:(?:before|after|first-line|first-letter)(?![\w-])/i;
 
@@ -58,7 +60,7 @@ function needsOf(selectors: string, around: Needs): Needs {
     const isPseudo = BEFORE_OR_AFTER.test(last);
     if (NOT_OURS.test(last) || (PSEUDO_ELEMENT.test(last) && !isPseudo)) return [];
     const classes = [...last.matchAll(/\.([\w\-\x80-\uffff]+)/g)].map(([, name]) => name!);
-    const tag = last.includes("|") ? null : (/^[a-z][\w-]*/i.exec(last)?.[0].toLowerCase() ?? null);
+    const tag = ROOT.test(last) ? "html" : last.includes("|") ? null : (/^[a-z][\w-]*/i.exec(last)?.[0].toLowerCase() ?? null);
     return last.includes("&") ? around.map((outer) => ({ tag: tag ?? outer.tag, classes: [...outer.classes, ...classes], isPseudo: isPseudo || outer.isPseudo })) : [{ tag, classes, isPseudo }];
   });
 }

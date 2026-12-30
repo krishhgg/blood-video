@@ -761,7 +761,16 @@ const classList = only("document.documentElement.classList", { contains: () => f
 // Nobody scrolls the page, so it stays at 0. How far it could be scrolled depends on the layout: content that is larger than the composition
 // makes the page longer. So scrollHeight and the like stay errors.
 const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
-const html = only("document.documentElement", { className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
+/**
+ * The size of the viewport without scroll bars: https://drafts.csswg.org/cssom-view/#dom-element-clientwidth. Remotion's browser hides scroll
+ * bars, so no style sheet and no large content changes it (recorded in Remotion 4.0.550, and see test/fixtures/computed/page-cases.ts).
+ */
+const PAGE_SIZES: PropertyDescriptorMap = {
+  clientWidth: { get: () => pageSize("document.documentElement.clientWidth").width },
+  clientHeight: { get: () => pageSize("document.documentElement.clientHeight").height },
+};
+const htmlParts = Object.defineProperties({ className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, timeFollowsVideo ? PAGE_SIZES : {});
+const html = only("document.documentElement", htmlParts, NO_BROWSER, USE_ELEMENTS);
 /** The standards mode, see compatMode: https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
 const bodyParts = {};
 const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", bodyParts, NO_BROWSER, USE_ELEMENTS) } : {};

@@ -1,6 +1,7 @@
 // getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value, and for `background-color`, which the
-// renderer is asked for, because it has the cascade and this does not. Everything else is an error with its name. Only if the time follows the video.
-// https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts.
+// renderer is asked for, because it has the cascade and this does not. Of <html> it knows `writing-mode` and `flex-direction`, which useScroll() of
+// motion asks for, where nothing gives them a value. Everything else is an error with its name. Only if the time follows the video.
+// https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts and page-cases.ts.
 import { elementOf, readBack } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
 import { sheetText } from "./host.ts";
@@ -12,6 +13,12 @@ import { hasStyleElement, type HostElement } from "./tree.ts";
 /** What sets each of the two, beside `all`. */
 const NAMES: Record<string, readonly string[]> = { transform: ["transform", "-webkit-transform"], opacity: ["opacity"] };
 const FIRST: Record<string, string> = { transform: "none", opacity: "1" };
+/** The same for <html>. The older names are in Chrome too. */
+const PAGE_NAMES: Record<string, readonly string[]> = {
+  "writing-mode": ["writing-mode", "-webkit-writing-mode", "-epub-writing-mode"],
+  "flex-direction": ["flex-direction", "flex-flow", "-webkit-flex-direction", "-webkit-flex-flow"],
+};
+const PAGE_FIRST: Record<string, string> = { "writing-mode": "horizontal-tb", "flex-direction": "row" };
 const ANIMATIONS = ["animation", "animation-name", "-webkit-animation", "-webkit-animation-name"];
 const TRANSITIONS = ["transition", "transition-property", "transition-duration", "-webkit-transition", "-webkit-transition-property", "-webkit-transition-duration"];
 const FIX = "Give the element the value in its style, and keep it in a variable.";
@@ -19,12 +26,15 @@ const FIX = "Give the element the value in its style, and keep it in a variable.
 const KNOWN = "only transform, opacity and background-color are known here";
 
 let read: SheetNames | null = null;
-const sheets = (text: string): SheetNames => (read ??= new SheetNames(text, [...Object.values(NAMES).flat(), "all", ...ANIMATIONS, ...TRANSITIONS]));
+const sheets = (text: string): SheetNames => (read ??= new SheetNames(text, [...Object.values(NAMES).flat(), ...Object.values(PAGE_NAMES).flat(), "all", ...ANIMATIONS, ...TRANSITIONS]));
+
+const NO_SHEETS = "whoever renders this video does not say which style sheets it has";
+const OWN_SHEET = "the project has an element named style, and what is in it is not known here";
 
 function valueOf(node: HostElement, name: string): string {
   const stop = (why: string) => refuse("browserGlobal", `getComputedStyle().${name}`, why, FIX, node.source);
-  if (sheetText === null) return stop("whoever renders this video does not say which style sheets it has");
-  if (hasStyleElement()) return stop("the project has an element named style, and what is in it is not known here");
+  if (sheetText === null) return stop(NO_SHEETS);
+  if (hasStyleElement()) return stop(OWN_SHEET);
   if (!node.isInPage) return stop("the element is not in the page");
   const known = sheets(sheetText);
   const { style, className, attributes } = node.writable;
@@ -45,11 +55,42 @@ function valueOf(node: HostElement, name: string): string {
   return (number >= 1 ? "1" : number <= 0 ? "0" : readBack(name, text)) ?? stop("it is not known here how a browser writes this value");
 }
 
+const OF_PAGE = "getComputedStyle(document.documentElement)";
+const PAGE_KNOWN = "of the page, only writing-mode and flex-direction are known here";
+const PAGE_FIX = "Give the value to an element of the component, and keep it in a variable.";
+/** Nothing can change <html> itself, which has only a `lang`, so only a style sheet can give it a value. */
+function valueOfPage(name: string, asked: string): string {
+  const stop = (why: string) => refuse("browserGlobal", `${OF_PAGE}.${asked}`, why, PAGE_FIX);
+  if (sheetText === null) return stop(NO_SHEETS);
+  if (hasStyleElement()) return stop(OWN_SHEET);
+  const known = sheets(sheetText);
+  const isGiven = (names: readonly string[]) => names.some((one) => known.mayGive(one, "html", ""));
+  const names = PAGE_NAMES[name]!;
+  if (isGiven(["all", ...names])) return stop("a style sheet may give the page a value, and it is not known here which one");
+  if (names.some((one) => known.mayMove(one)) && isGiven(ANIMATIONS)) return stop("an animation may change it");
+  return PAGE_FIRST[name]!;
+}
+const pageStyle = (): object =>
+  only(OF_PAGE, {
+    get writingMode() {
+      return valueOfPage("writing-mode", "writingMode");
+    },
+    get flexDirection() {
+      return valueOfPage("flex-direction", "flexDirection");
+    },
+    getPropertyValue(given: unknown): string {
+      const [name, asked] = [String(given).toLowerCase(), `getPropertyValue(${JSON.stringify(String(given))})`];
+      return Object.hasOwn(PAGE_NAMES, name) ? valueOfPage(name, asked) : refuse("browserGlobal", `${OF_PAGE}.${asked}`, PAGE_KNOWN, PAGE_FIX);
+    },
+  }, PAGE_KNOWN, PAGE_FIX);
+
 export function getComputedStyle(element: unknown, pseudo?: unknown): object {
   const stop = (feature: string, why: string) => refuse("browserGlobal", feature, why, FIX);
   const node = elementOf(element);
   if (node === null) {
     if (Object(element) !== element) throw new TypeError("getComputedStyle() needs an element");
+    const isPlain = pseudo === undefined || pseudo === null || pseudo === "";
+    if (isPlain && element === (globalThis as { document?: { documentElement: unknown } }).document?.documentElement) return pageStyle();
     if (isPagePart(element as object)) return only("getComputedStyle() of the page", {}, "it is only known for the element of a ref", FIX);
     return stop("getComputedStyle()", "it is only known for the element of a ref");
   }
