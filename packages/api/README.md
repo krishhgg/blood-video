@@ -145,9 +145,9 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/wipe`.
 
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
-- **React is always version 19**, also for a project written for React 18. Two things that 19 took away change the picture without an error of React, so they are errors here (BV3019), also in npm packages:
-  - `defaultProps` of a function component, also inside `memo()`, `forwardRef()` and `lazy()`. It is only an error where a value was missing. `React.createElement()` still fills them in, and classes keep them.
-  - The old context with `contextTypes`, if a component around it gives the value.
+- **React is always version 19**, also for a project written for React 18. Two things that 19 took away change the picture without an error of React, so they get a warning here (BV3019), also in npm packages. With React 19 installed, Remotion shows the same picture as we do:
+  - `defaultProps` of a function component, also inside `memo()`, `forwardRef()` and `lazy()`. The warning is only for elements where a value was missing. `React.createElement()` still fills them in, and classes keep them.
+  - The old context with `contextTypes`, if a component around it gives the value, for classes and functions.
 
   For string refs, `createFactory()` and components that return an object with `render()`, React 19 throws. `propTypes` never changed a picture.
 - **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.
