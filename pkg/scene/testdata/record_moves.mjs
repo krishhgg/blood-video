@@ -65,11 +65,12 @@ const short = [0, 250, 500, 777, 1000, 1500, 1900];
 const pairs = {
   opacity: ["0", "1", "0.3", "50%"], left: ["0px", "10px", "50%", "calc(20% + 5px)", "auto", "-30px"], width: ["0px", "10px", "50%", "calc(20% + 5px)", "auto"], "max-width": ["none", "10px", "50%"], "min-height": ["0px", "30px", "auto"], "margin-left": ["0px", "10.5px", "-5px", "10%"], "padding-top": ["0px", "10.5px", "10%"],
   color: ["#f00", "#00f8", "transparent", "rgb(10 20 30 / 0.3)", "hsl(120 50% 50%)", "white"], "background-color": ["#f00", "#00f8", "transparent", "rgb(10 20 30 / 0.3)", "currentcolor", "white"], "border-top-color": ["#f00", "#00f8", "currentcolor"], "border-top-width": ["0px", "1px", "4.7px", "10px"],
-  "border-top-left-radius": ["0px", "10px", "50%", "10px 20px"], "font-weight": ["400", "700", "900"], "letter-spacing": ["normal", "2px", "-1px"], "line-height": ["1", "2", "20px", "normal"], "z-index": ["0", "5", "-3", "auto"], "flex-grow": ["0", "1", "3"], "flex-shrink": ["0", "1"], "row-gap": ["normal", "5px", "10%"],
+  "border-top-left-radius": ["0px", "10px", "50%", "10px 20px"], "font-weight": ["400", "700", "900"], "letter-spacing": ["normal", "2px", "-1px", "5%", "calc(1px - 5%)"], "line-height": ["1", "2", "20px", "normal"], "z-index": ["0", "5", "-3", "auto"], "flex-grow": ["0", "1", "3"], "flex-shrink": ["0", "1"], "row-gap": ["normal", "5px", "10%"],
   transform: ["none", "translateX(50px)", "translate(-100%, 20px)", "translateX(calc(-50% - 10px))", "translateY(10%)", "scale(2)", "scale(1, 0.5)", "scaleX(0)", "rotate(90deg)", "rotate(-1turn)", "translate(10px) rotate(30deg)", "translate(-50%, -50%) scale(0.9)", "skewX(20deg)", "matrix(1, 0, 0, 1, 10, 20)"],
   "transform-origin": ["center", "0px 0px", "100% 20px"], "box-shadow": ["none", "0 0 10px #f00", "5px 6px 7px 8px #00f8", "0 0 0 2px #0f0, 1px 1px 3px #000", "0 0 4px currentcolor"], "text-align": ["left", "right"], "flex-direction": ["row", "column"], overflow: ["visible", "hidden"],
   "background-image": ["none", "linear-gradient(#f00, #00f)"],
   "aspect-ratio": ["auto", "1", "16 / 9", "0.4", "3 / 2"],
+  "-webkit-text-stroke-color": ["#f00", "#00f8", "currentcolor", "transparent"], "-webkit-text-stroke-width": ["0px", "2.5px", "thick", "0.1em"],
   "-webkit-text-fill-color": ["#f00", "#00f8", "currentcolor"], "background-clip": ["border-box", "text"],
   "background-position": ["0% 0%", "10px 20px", "right", "calc(-100% - 30px) 0", "200% -5px"], "background-size": ["auto", "20px", "20px 10%", "auto 10%", "50% auto", "calc(10% + 5px) 0px", "cover"], "background-repeat": ["repeat", "no-repeat"],
 };
@@ -80,7 +81,7 @@ for (const [property, values] of Object.entries(pairs)) for (const a of values) 
   if (values.indexOf(a) < 2) add(`@keyframes a { to { ${property}: ${b} } }`, `${rest}; ${property}: ${a}; animation: a 2s cubic-bezier(0.5, -1, 0.5, 2)`, property, short);
 }
 // The text colour is part of other values.
-for (const property of ["-webkit-text-fill-color: currentcolor", "-webkit-text-fill-color: #0f0", "background-color: currentcolor", "border-top: 2px solid", "box-shadow: 0 0 4px"]) add("@keyframes a { from { color: #f00 } to { color: #00f } }", `${property}; animation: a 2s linear`, property.split(":")[0] === "border-top" ? "border-top-color" : property.split(":")[0], short);
+for (const property of ["-webkit-text-stroke-color: currentcolor", "-webkit-text-fill-color: currentcolor", "-webkit-text-fill-color: #0f0", "background-color: currentcolor", "border-top: 2px solid", "box-shadow: 0 0 4px"]) add("@keyframes a { from { color: #f00 } to { color: #00f } }", `${property}; animation: a 2s linear`, property.split(":")[0] === "border-top" ? "border-top-color" : property.split(":")[0], short);
 
 const browser = await launch();
 const page = await browser.newPage();

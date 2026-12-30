@@ -274,7 +274,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     look.face = at
     look.size = font.page_size(s.letter_size())
     // Chromium cuts it to 1/65536 px.
-    look.spacing = (s.letter_spacing * 65536.0).to_i64()
+    look.spacing = (s.spacing() * 65536.0).to_i64()
     // The height of a line does not know the cut to 1/64 px.
     let .Ok(m) = (try face.font.line_metrics(font.page_size(s.letter_size()))) else {
         found.error("BV5001", "font-size: ${s.letter_size()}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
@@ -529,7 +529,7 @@ priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) ->
 }
 
 priv fn options_of(k: Look) -> font.ShapeOptions {
-    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, tabular_numbers: k.style.text.tabular_numbers, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
+    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.spacing() == 0.0, tabular_numbers: k.style.text.tabular_numbers, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
 }
 
 /// Shapes text of one font, and gives the glyphs to the nodes from `first` on.
