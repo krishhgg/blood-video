@@ -46,14 +46,15 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
     let found = Findings { list: [] }
     let m = Matches { elements: [], texts: Map.new(), page: page_style(), units: Units {} }
     for first in [true, false] { apply_declaration(mut c, property, value, m, .None, [], first, page_style(), mut found, .None) }
-    let old = got.text.color
-    if (try { renew_colors(mut c.style, old)? }) is .Err(_) { return false }
+    let (old, old_wide) = (got.text.color, got.text.wide.clone())
+    if (try { renew_colors(mut c.style, old, old_wide)? }) is .Err(_) { return false }
     let (own, theirs) = (shown_colors(got), shown_colors(c.style))
     if !found.list.is_empty() || own.len() != theirs.len() { return false }
     for i in 0..own.len() { if !is_same_color(own[i], theirs[i], off) { return false } }
     // With the colours compared, only the rest counts.
     let same = got.clone()
     same.text.color = c.style.text.color
+    same.text.wide = c.style.text.wide.clone()
     same.text.text_fill = c.style.text.text_fill
     same.background = c.style.background
     same.border = c.style.border
@@ -212,4 +213,18 @@ test "an animation of a `::before` goes on while its element stays" {
     assert opacities(part, 10, [(2, [.SetClass { id: 1, class: "a b" }]), (4, [.SetClass { id: 1, class: "a" }])])? == "0 167 - - 0 167 333 500 667 833"
     // Also as a box.
     assert opacities("$part .a::before { display: block }", 8, [(2, more)])? == "0 167 333 500 667 833 1000 1000"
+}
+
+test "translate, rotate and scale are mixed like transform" {
+    // Recorded in Chromium, at a quarter of the way.
+    for (name, from, to, wanted) in [
+        ("translate", "none", "10px 40%", "2.5px 10%"), ("translate", "10px", "-20% 8px", "calc(-5% + 7.5px) 2px"), ("rotate", "90deg", "-0.5turn", "22.5deg"), ("rotate", "none", "720deg", "180deg")
+        ("scale", "none", "0.5 3", "0.875 1.5"), ("scale", "2", "none", "1.75")
+    ] {
+        let found = Findings { list: [] }
+        let moved = styles_at("@keyframes a { from { $name: $from } to { $name: $to } }", "animation: a 1s linear", [250.0], mut found)?
+        let still = styles_at("", "$name: $wanted", [250.0], mut found)?
+        assert "$name $from $to ${moved[0].moves == still[0].moves && moved[0].transform == still[0].transform}" == "$name $from $to true"
+        assert found.list == []
+    }
 }

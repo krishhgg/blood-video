@@ -101,6 +101,10 @@ test "what is inherited keeps its meaning" {
     assert child_of("font-family: A, B", "font-family: C; font-family: inherit", mut found).text.families == ["A", "B"]
     assert child_of("font-family: A, B", "font-family: initial", mut found).text.families == []
     assert child_of("font-size: 5px", "font-size: inherit", mut found).text.letter_size() == 5.0
+    for (radius, px) in [("calc(infinity * 1px)", std.f64.INFINITY), ("10000000px", 10_000_000.0)] {
+        let c = child_of("border-radius: $radius 1px", "border-radius: inherit; border-top-right-radius: 0", mut found).corners
+        assert c.a.x == .Px(px) && c.c.y == .Px(px) && c.b.x == .Px(0.0)
+    }
     assert child_of("font-size: 5px", "font-size: initial; width: 1em", mut found).width == px(16.0)
     assert !child_of("font-size: 5px", "font-size: initial", mut found).text.has_size
     // The size after `font` counts.
@@ -117,6 +121,39 @@ test "what is inherited keeps its meaning" {
         let _ = child_of("color: red; background-color: red; box-shadow: 1px 1px red; background-image: linear-gradient(red, blue); border: 1px solid red", "$name: inherit", mut found)
         assert found.list.len() == 1
     }
+}
+
+test "single transforms are inherited one by one" {
+    let found = Findings { list: [] }
+    let parent = "translate: 1px; rotate: 2deg; scale: 3; transform: skewX(4deg)"
+    assert child_of(parent, "", mut found).transform == []
+    assert child_of(parent, "scale: 5; rotate: inherit; transform: inherit", mut found).transform == [Transform.Rotate(2.0), .Scale { x: 5.0, y: 5.0 }, .Skew { x: 4.0, y: 0.0 }]
+    assert child_of(parent, "scale: inherit; translate: inherit; translate: initial", mut found).transform == [Transform.Scale { x: 3.0, y: 3.0 }]
+    assert child_of(parent, "translate: inherit", mut found).transform == [Transform.Translate { x: .Px(1.0), y: .Px(0.0) }]
+    assert found.list == []
+}
+
+test "a colour made from currentcolor is not inherited as another one" {
+    let mix = "color-mix(in oklab, currentcolor 50%, transparent)"
+    let parent = "color: red; background-color: $mix; box-shadow: 1px 1px $mix; border: 1px solid $mix"
+    for name in ["background-color", "background", "box-shadow", "border-color", "border", "border-top-color"] {
+        let found = Findings { list: [] }
+        let _ = child_of(parent, "color: lime; $name: inherit", mut found)
+        assert "$name ${found.list.len()}" == "$name 1"
+        let _ = child_of(parent, "$name: inherit", mut found)
+        assert found.list.len() == 1
+    }
+    let found = Findings { list: [] }
+    // `color` itself is the colour of the parent, so it does not change. Neither does the shape of a border.
+    assert child_of("color: $mix", "background-color: inherit; color: lime", mut found).background == CLEAR
+    let _ = child_of(parent, "color: lime; border-radius: inherit; width: inherit", mut found)
+    assert found.list == []
+    // Two spellings of one colour are not the same inside of another colour.
+    let _ = child_of("color: hsl(0 100% 50%); background: $mix", "color: red; background: inherit", mut found)
+    assert found.list.len() == 1
+    // The child has it too, and gives it to its own children.
+    let middle = child_of(parent, "background-color: inherit", mut found)
+    assert middle.mixes_current && !child_of(parent, "width: inherit", mut found).mixes_current
 }
 
 test "another direction is refused" {

@@ -38,7 +38,10 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             to.back.places_y = [mix_length(a.back.y(), b.back.y(), p, false)?]
             to.back.shorten()
         },
-        "color" => to.text.color = mix_color(a.text.color, b.text.color, p),
+        "color" => {
+            to.text.color = mix_color(a.text.color, b.text.color, p)
+            to.text.wide = if a.text.wide == b.text.wide { a.text.wide.clone() } else { wide_from(to.text.color) }
+        },
         "-webkit-text-fill-color" => {
             let (x, y) = (a.text.text_fill, b.text.text_fill)
             if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
@@ -109,7 +112,23 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "border-bottom-width" | "border-bottom-color" => to.sides.c = mix_side(a.sides.c, b.sides.c, a.text.color, name, p, colors_move, to.sides.c)?,
         "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, colors_move, to.sides.d)?,
         "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, colors_move)?,
-        "transform" => to.transform = mix_transforms(a.transform, b.transform, p)?,
+        "transform" => {
+            to.moves.list = mix_transforms(a.moves.list, b.moves.list, p)?
+            to.transform = to.moves.in_order()
+        },
+        // CSS Transforms Level 2, section 5: `none` is the function that does nothing.
+        "translate" => {
+            to.moves.translate = mix_alone(a.moves.translate, b.moves.translate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "rotate" => {
+            to.moves.rotate = mix_alone(a.moves.rotate, b.moves.rotate, p)?
+            to.transform = to.moves.in_order()
+        },
+        "scale" => {
+            to.moves.scale = mix_alone(a.moves.scale, b.moves.scale, p)?
+            to.transform = to.moves.in_order()
+        },
         "transform-origin" => {
             to.origin_x = mix_length(a.origin_x, b.origin_x, p, false)?
             to.origin_y = mix_length(a.origin_y, b.origin_y, p, false)?
@@ -126,7 +145,7 @@ priv fn whole_weight(weight: f64) -> u32 {
 }
 
 /// What `currentcolor` means, after the text colour has changed. `old` is what it was.
-priv fn renew_colors(mut s: Style, old: bvideo.contract.Color) fails { BadValue } {
+priv fn renew_colors(mut s: Style, old: bvideo.contract.Color, old_wide: Wide) fails { BadValue } {
     let color = s.text.color
     if color != old {
         // A gradient does not keep which of its colours that was.
@@ -228,6 +247,19 @@ priv fn mix_transforms(a: Vec<Transform>, b: Vec<Transform>, p: f64) -> Vec<Tran
     out
 }
 
+/// `translate`, `rotate` and `scale` have one function each.
+priv fn mix_alone(a: Option<Transform>, b: Option<Transform>, p: f64) -> Option<Transform> fails { BadValue } {
+    let list: fn(Option<Transform>) -> Vec<Transform> = { one => if one is .Some(t) { [t] } else { [] } }
+    let out = mix_transforms(list(a), list(b), p)?
+    if out.is_empty() { .None } else { .Some(out[0]) }
+}
+
+/// A colour that was mixed, as if somebody had written it.
+priv fn wide_from(c: bvideo.contract.Color) -> Wide {
+    let part: fn(f32, f32) -> Option<f64> = { x, alpha => .Some(if alpha == 0.0 { 0.0 } else { (x / alpha).to_f64() }) }
+    Wide { space: .Srgb, x: [part(c.r, c.a), part(c.g, c.a), part(c.b, c.a)], alpha: .Some(c.a.to_f64()), is_old: true }
+}
+
 /// The function of the same kind that changes nothing.
 priv fn nothing_like(t: Transform) -> Transform fails { BadValue } {
     match t {
@@ -236,5 +268,6 @@ priv fn nothing_like(t: Transform) -> Transform fails { BadValue } {
         .Rotate(_) => .Rotate(0.0),
         .Skew { .. } => .Skew { x: 0.0, y: 0.0 },
         .Matrix(_) => fail BadValue {},
+        .Layer => .Layer,
     }
 }
