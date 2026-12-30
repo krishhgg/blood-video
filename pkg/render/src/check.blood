@@ -8,9 +8,9 @@ priv const MOST_CHECKED: u64 = 20
 /// Glyph masks that one worker keeps, in bytes.
 priv const GLYPH_CACHE: u64 = 32_000_000
 
-/// Pictures and smaller copies of them that one worker keeps, in bytes. A first choice, not measured.
-/// What a frame needs is kept even if it is more.
-priv const PICTURE_CACHE: u64 = 300_000_000
+/// Pictures and smaller copies of them that one worker keeps from frame to frame, in bytes. A first choice, not measured.
+/// What a frame needs is kept even if it is more, up to `bvideo.draw.MAX_PICTURE_BYTES` and `bvideo.draw.MAX_COPY_BYTES`.
+const PICTURE_CACHE: u64 = 268_435_456
 
 /// Of the thread of each worker, in bytes. Layout calls itself for each element inside another one, and so does React.
 priv const STACK: u64 = 8_388_608
@@ -26,6 +26,8 @@ struct Job {
     workers: u64
     stop: view Stop
     engine: bvideo.js.Config = ENGINE
+    /// `PICTURE_CACHE`, or less in a test. It changes no pixel.
+    pictures: u64 = PICTURE_CACHE
 }
 
 struct Worker {
@@ -38,13 +40,15 @@ struct Worker {
     asked: Vec<bvideo.js.FontRequest> = []
     faces: Vec<bvideo.scene.Face> = []
     pictures: Vec<Tried>
+    /// Finds one of `pictures` by the digest of its file.
+    numbers: Map<bvideo.contract.DigestKey, u64>
 }
 
-/// A picture that was decoded once, and what is wrong with it. Its pixels are not kept: a video can show a thousand
+/// What is wrong with a picture that was decoded once. Its pixels are not kept: a video can show a thousand
 /// pictures, and the check needs only the answer.
-struct Tried { sha256: [u8; 32], wrong: Vec<bvideo.contract.Diagnostic> }
+struct Tried { wrong: Vec<bvideo.contract.Diagnostic> }
 
-priv fn new_worker() -> Worker { Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE, PICTURE_CACHE), pictures: [] } }
+priv fn new_worker(pictures: u64 = PICTURE_CACHE) -> Worker { Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE, pictures), pictures: [], numbers: Map.new() } }
 
 priv fn at_frame(n: u32, move d: bvideo.contract.Diagnostic) -> Found { Found { frame: .Some(n), frames: 1, diagnostic: d } }
 
@@ -54,9 +58,9 @@ priv fn next_of(job: Job, n: u32) -> Option<u32> {
     if next > job.last.to_u64() { .None } else { .Some(next.to_u32()) }
 }
 
-/// Reads and decodes the picture `r` of a display list. The start of its file was read before, but the rest can be damaged.
-fn Content.decode(p: Content, r: bvideo.contract.Resource) -> bvideo.picture.Picture needs { std.sys.Fs } fails { Stopped } {
-    let .Some(i) = p.images.find_index({ i => i.sha256 == r.sha256 }) else { fail stopped(problem("BV9004", "display list", "it names a picture that is not in the bundle", .None)) }
+/// Reads and decodes a picture of a display list, by the digest of its file. The start of its file was read before, but the rest can be damaged.
+fn Content.decode(p: Content, sha256: [u8; 32]) -> bvideo.picture.Picture needs { std.sys.Fs } fails { Stopped } {
+    let .Some(i) = p.images.find_index({ i => i.sha256 == sha256 }) else { fail stopped(problem("BV9004", "display list", "it names a picture that is not in the bundle", .None)) }
     let url = p.images[i].url.clone()
     let .Some(a) = p.assets.find_index({ a => a.url == url }) else { fail stopped(problem("BV9004", "display list", "$url is not in the bundle", .None)) }
     let bytes = read_listed(p.folder, p.assets[a].file)?
@@ -66,20 +70,19 @@ fn Content.decode(p: Content, r: bvideo.contract.Resource) -> bvideo.picture.Pic
 /// Whether frame `n` can be drawn: every picture that it shows can be decoded, and the drawer can plan its list. A
 /// damaged picture does not hide another one, or a limit of the drawer.
 fn Worker.prove(mut w: Worker, p: Content, painted: bvideo.scene.Painted, n: u32, mut found: Vec<Found>) needs { std.sys.Fs } {
-    for r in painted.list.resources {
-        if r.kind != .Image || w.pictures.any({ t => t.sha256 == r.sha256 }) { continue }
-        let wrong: Vec<bvideo.contract.Diagnostic> = try { let _ = p.decode(r)?; [] } catch { e => [f.diagnostic.clone() for f in e.list] }
-        // Its size is known from the start of the file, even if the rest is damaged.
-        if p.images.find_index({ i => i.sha256 == r.sha256 }) is .Some(i) { w.drawer.add_picture_size(r.sha256, p.images[i].width, p.images[i].height) }
-        w.pictures.push(Tried { sha256: r.sha256, wrong })
-    }
     // Files with the same bytes are tried once, but each address that the frame uses is named, at its own place.
     for s in painted.shown {
         let image = p.images[s.image]
-        for t in w.pictures {
-            if t.sha256 != image.sha256 { continue }
-            for d in t.wrong { found.push(at_frame(n, if d.code == "BV5012" { bvideo.contract.Diagnostic { feature: feature_of(image.url), source: s.source.clone(), ..d.clone() } } else { d.clone() })) }
+        let known = w.numbers.lookup(bvideo.contract.DigestKey.of(image.sha256))
+        let number = known ?? w.pictures.len()
+        if known is .None {
+            let wrong: Vec<bvideo.contract.Diagnostic> = try { let _ = p.decode(image.sha256)?; [] } catch { e => [f.diagnostic.clone() for f in e.list] }
+            // Its size is known from the start of the file, even if the rest is damaged.
+            w.drawer.add_picture_size(image.sha256, image.width, image.height)
+            w.numbers.insert(bvideo.contract.DigestKey.of(image.sha256), number)
+            w.pictures.push(Tried { wrong })
         }
+        for d in w.pictures[number].wrong { found.push(at_frame(n, if d.code == "BV5012" { bvideo.contract.Diagnostic { feature: feature_of(image.url), source: s.source.clone(), ..d.clone() } } else { d.clone() })) }
     }
     w.drawer.check(painted.list) catch { e => found.push(at_frame(n, cannot_draw(e))) }
 }
@@ -96,6 +99,7 @@ fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
         .TooMuchText { .. } => ("text", "one frame has too much large text", "Show less of it at once.")
         .OutsidePicture { .. } => ("display list", "it shows a part that lies outside of a picture", "")
         .TooManyCopies { .. } => ("<img>", "one frame shows too many large pictures at a smaller size", "Use picture files with fewer pixels, or show fewer at once.")
+        .TooManyPictures { bytes } => ("<img>", "the pictures of one frame need ${bytes / 1048576 + 1} MiB of memory, and at most 1024 are possible", "Use picture files with fewer pixels, or show fewer at once.")
         .TooManyLayers { .. } => ("opacity", "too many elements inside each other have an opacity or a scale, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
         .TooManyShadows { .. } => ("box-shadow", "one frame has too many large blurred shadows", "Use fewer or smaller ones.")
     }
@@ -188,6 +192,7 @@ linear struct Seat {
     last: u32
     workers: u64
     engine: bvideo.js.Config
+    pictures: u64
     k: u64
     stop: Stop
     /// The first frame known to fail while drawing. Those after it do not matter.
@@ -196,9 +201,9 @@ linear struct Seat {
     folder: str
 }
 
-fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
+fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, pictures: job.pictures, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
 
-fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine } }
+fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine, pictures: s.pictures } }
 
 fn Seat.close(move s: Seat) {
     let Seat { stop, failed, .. } = move s
