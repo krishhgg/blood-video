@@ -198,8 +198,20 @@ const MORE = await scriptOf(`
       return [["Listens" + name, listening(Text)], ["Listens" + name + "Memo", listening(InMemo)]];
     })),
     Svg: () => { const ref = useRef(null); const inner = useRef(null); useLayoutEffect(() => { ref.current.setAttribute("viewBox", "0 0 5 5"); inner.current.setAttribute("DATA-X", "1"); }, []); return h("svg", { ref, viewBox: "0 0 1 1" }, h("foreignObject", null, h("p", { ref: inner }))); },
+    Kinds: () => {
+      const refs = useRef({});
+      const [text, set] = useState("");
+      const to = (name) => (element) => { if (element) refs.current[name] = element; };
+      useLayoutEffect(() => {
+        const { div, svg, g, path, p } = refs.current;
+        const kinds = (x) => [x instanceof Node, x instanceof Element, x instanceof HTMLElement, x instanceof SVGElement].map(Number).join("");
+        const thrown = (run) => { try { run(); return "nothing"; } catch (error) { return error.constructor.name; } };
+        set(JSON.stringify([kinds(div), kinds(svg), kinds(p), kinds({}), kinds(null), div.tagName, svg.tagName, path.tagName, p.tagName, "ownerSVGElement" in div, div.ownerSVGElement === undefined, "ownerSVGElement" in svg, svg.ownerSVGElement, path.ownerSVGElement === svg, "ownerSVGElement" in p, "tagName" in p, Object.getPrototypeOf(HTMLElement) === Element, thrown(() => new HTMLElement())]));
+      }, []);
+      return h("div", { ref: to("div") }, h("p", null, text), h("svg", { ref: to("svg") }, h("g", { ref: to("g") }, h("path", { ref: to("path") })), h("foreignObject", null, h("p", { ref: to("p") }))));
+    },
     ...Object.fromEntries(Object.entries({
-      innerHTML: (el) => { el.innerHTML = "x"; }, offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), cssText: (el) => { el.style.cssText = "x"; },
+      innerHTML: (el) => { el.innerHTML = "x"; }, offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click, cssText: (el) => { el.style.cssText = "x"; },
       style: (el) => { el.style = "color: red"; }, looksFor: (el) => "transform" in el.style, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.noSuchName, color: (el) => { el.style.color = "#fff"; return el.style.color; },
       digits: (el) => { el.style.width = "33.3333333px"; return el.style.width; }, zeros: (el) => { el.style.width = "1.50px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
@@ -223,9 +235,9 @@ test("reading gives what a browser gives", async () => {
 });
 
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
-  for (const name of ["innerHTML", "offsetWidth", "classList", "cssText", "style", "looksFor", "lists", "unknownStyle", "color", "digits", "zeros", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
+  for (const name of ["innerHTML", "offsetWidth", "classList", "cssText", "patches", "takes", "style", "looksFor", "lists", "unknownStyle", "color", "digits", "zeros", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
-    assert.match(errors.join(), /^BV3006 div ref: /, name);
+    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 HTMLElement\.prototype\.)/, name);
   }
   assert.deepEqual((await (await more())("Removes", 0)).errors, []);
 });
@@ -262,6 +274,19 @@ test("after React has hidden an element, its own display is back and other write
   const styles = [];
   for (const frame of [0, 1, 2]) styles.push(Object.fromEntries((await show("Hides", frame)).top!.style!));
   assert.deepEqual(styles, [{ display: "flex" }, { display: "grid", opacity: "0.5" }, { display: "flex", opacity: "0.5" }]);
+});
+
+test("an element knows what it is, as in a browser", async (t) => {
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const realm of [bareRealm(), quickjs]) {
+    const { top, errors } = await viewer(await load(realm, FOLLOWS + MORE))("Kinds", 0);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(JSON.parse(textOf(top!.children![0]!)), ["1110", "1101", "1110", "0000", "0000", "DIV", "svg", "path", "P", false, true, true, null, true, false, true, true, "TypeError"]);
+  }
+  // Without the switch the names are missing, as before.
+  const without = await viewer(await load(bareRealm(), MORE))("Kinds", 0);
+  assert.deepEqual(without.errors, ["BV3007 Node"]);
 });
 
 test("SVG keeps the letters of a name, and HTML inside it does not", async () => {

@@ -1,7 +1,7 @@
 import { createContext, type ReactNode } from "react";
 import createReconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants.js";
-import { elementBehindRef } from "./element.ts";
+import { elementOfNode } from "./element.ts";
 import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh, videoTime } from "./environment.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
@@ -101,7 +101,7 @@ const reconciler = createReconciler({
   getRootHostContext: () => false,
   getChildHostContext: (isInSvg: boolean, type: string) => (type === "svg" ? true : type === "foreignObject" ? false : isInSvg),
   getPublicInstance: (node: HostNode) => {
-    if (videoTime !== null && node instanceof HostElement) return (node.instance ??= elementBehindRef(node));
+    if (videoTime !== null && node instanceof HostElement) return elementOfNode(node);
     const known = instances.get(node) ?? publicInstance(node);
     instances.set(node, known);
     return known;
