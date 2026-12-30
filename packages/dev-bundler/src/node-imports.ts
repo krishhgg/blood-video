@@ -32,9 +32,21 @@ function typeAt(folder: string, known: Map<string, unknown>): unknown {
   return type;
 }
 
-/** `inputs` of the first build, with these modules between the files. */
+/** The files that a file leads to, in any way. */
+function behind(start: string, inputs: Inputs): Set<string> {
+  const found = new Set([start]);
+  for (const input of found) for (const { path, external } of inputs[input]?.imports ?? []) if (!external) found.add(path);
+  return found;
+}
+
+/**
+ * `inputs` of the first build, with these modules between the files. All importers of a file share one, so that `import * as` gives
+ * them the same object, as in Node. Only a file that the CommonJS file leads back to has its own: in such a circle, the shared
+ * one may have started and not have its values yet.
+ */
 export function withNodeImports(inputs: Inputs, placeOf: (input: string) => Place): Inputs {
   const known = new Map<string, unknown>();
+  const circles = new Map<string, Set<string>>();
   const all: Inputs = { ...inputs };
   for (const [input, file] of Object.entries(inputs)) {
     // The names of .mjs and .cjs files say it themselves.
@@ -43,7 +55,9 @@ export function withNodeImports(inputs: Inputs, placeOf: (input: string) => Plac
       // Our own files and React never set __esModule. An empty file, for one that a package turns off, does not either.
       const isCommonJs = !one.external && one.kind !== "require-call" && inputs[one.path]?.format === "cjs" && !one.path.startsWith("(disabled):") && placeOf(one.path).namespace === "file";
       if (!isCommonJs || typeAt(placeOf(input).folder, known) !== "module") return one;
-      const path = `${NAMESPACE}:${input} imports ${one.path}.mjs`;
+      const circle = circles.get(one.path) ?? behind(one.path, inputs);
+      circles.set(one.path, circle);
+      const path = `${NAMESPACE}:${circle.has(input) ? `${input} imports ` : ""}${one.path}.mjs`;
       all[path] = { bytes: NODE_IMPORT.length, format: "esm", imports: [{ path: one.path, kind: "import-statement", original: "file" }] };
       return { ...one, path };
     });

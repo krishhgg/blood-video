@@ -75,6 +75,21 @@ test("a CommonJS file gives a kept file of an ES module package all of module.ex
   assert.doesNotMatch(Buffer.from(result.files["bundle.js.map"]).toString(), /node-imports/);
 });
 
+test("two files of the package get the same object for a CommonJS file", async (t) => {
+  const lib = pkg("lib", { "index.js": 'import * as a from "old";\nimport { b } from "./b.js";\nimport { x } from "./x.js";\nexport { a, b, x };\nexport const load = () => require("./x.js");\n', "b.js": 'import * as b from "old";\nexport { b };\n', "x.js": "export let x = 7;\n" });
+  await check(t, { ...old, ...lib, "src/index.js": 'import { a, b, x } from "lib";\nglobalThis.out = [a === b, a.default === b.default, x];\n' }, [true, true, 7]);
+});
+
+test("a CommonJS file may lead back to the file that imports it", async (t) => {
+  const files = {
+    ...pkg("round", { "index.js": 'exports.early = 1;\nexports.fromB = require("lib/b.js").seen;\nexports.late = 2;\n' }, { type: "commonjs" }),
+    ...pkg("lib", { "index.js": 'import round from "round";\nimport { x } from "./x.js";\nexport { round, x };\nexport const load = () => require("./x.js");\n', "b.js": 'import round from "round";\nexport const seen = round.early;\n', "x.js": "export let x = 7;\n" }),
+    "src/index.js": 'import { round, x } from "lib";\nglobalThis.out = [round, x];\n',
+  };
+  // Node refuses this circle with an error. esbuild gives what is there, and so do we.
+  await check(t, files, [{ early: 1, fromB: 1, late: 2 }, 7]);
+});
+
 test("the same if a loose file loads the file of the ES module package", async (t) => {
   const files = {
     ...old,
