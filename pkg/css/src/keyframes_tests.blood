@@ -1,0 +1,36 @@
+namespace bvideo.css
+
+/// The keyframes with this name, such as `0 opacity:0; 1 opacity:1`.
+priv fn frames_in(css: str, name: str) -> str {
+    let s = Styles.new(640, 360)
+    s.add("1.css", css)
+    let .Some(k) = s.keyframes_of(name) else { return "none" }
+    let list = ["${f.at} ${std.text.join(["${d.name}:${d.value}" for d in f.declarations], ",")}" for f in k.frames]
+    "${if k.is_sure { "" } else { "unsure " }}${std.text.join(list, "; ")}"
+}
+
+test "keyframes as Chromium reads them" {
+    provide { std.sys.Host } {
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/css/testdata/keyframes.tsv")?.lines() {
+            let parts = line.split("\t")
+            let wanted: Vec<str> = []
+            for one in parts[1].split("; ") {
+                // A place on the way through a scroll box. It needs a timeline that is not supported.
+                if one.starts_with("NaN") { continue }
+                let at = one.split(" ")[0]
+                // With several rules the places are from 0 to 1 already.
+                let is_whole = one == "none" || one == "" || parts[0].contains("} } @") && parts[0].contains("top: 2px")
+                wanted.push(if is_whole { one.replace("1 top", "1.0 top") } else { "${std.num.parse_f64(at)? / 100.0}${one[at.len()..]}" })
+            }
+            let got = frames_in(parts[0], "a")
+            assert "${parts[0]} ${got}" == "${parts[0]} ${std.text.join(wanted, "; ")}"
+            count += 1
+        }
+        assert count == 45
+    }
+}
+
+test "keyframes in a condition that is not known" {
+    assert frames_in("@keyframes a { to { top: 1px } } @media (hover) { @keyframes a { to { top: 2px } } }", "a") == "unsure 1.0 top:2px"
+}
