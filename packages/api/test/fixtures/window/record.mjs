@@ -42,9 +42,10 @@ function inPage(questions, loading) {
       if (name !== "constructor") kinds["value" in property ? (typeof property.value === "function" ? "functions" : "values") : property.set ? "attributes" : "readOnly"].push(name);
     }
   }
+  const inherited = [...new Set([...kinds.functions, ...kinds.values, ...kinds.attributes, ...kinds.readOnly])].filter((name) => !Object.hasOwn(window, name)).sort();
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   for (const list of [...Object.values(kinds), documentMethods]) list.sort();
-  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, lists, ...kinds };
+  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, lists, inherited, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
 }
 /** In a second page, which is no secure context. */
@@ -137,6 +138,9 @@ ${lines(facts.attributes)}\`;
 /** Writing to these is an error in strict code, and does nothing in other code. */
 export const WINDOW_READ_ONLY = \`
 ${lines(facts.readOnly)}\`;
+/** These are not in the window itself, but in what it inherits from. */
+export const WINDOW_INHERITED = \`
+${lines(facts.inherited)}\`;
 /** Classes whose prototype has the iterator of an array. */
 export const WINDOW_LISTS = \`
 ${lines(facts.lists)}\`;

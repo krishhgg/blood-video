@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
-import { ABORTING, DETACHED, HEARD, IN_BODY, LISTS, LOADING, MESSAGES, NAVIGATOR } from "./fixtures/window/questions.ts";
+import { ABORTING, CUES, DETACHED, HEARD, IN_BODY, LISTS, LOADING, MESSAGES, NAMES, NAVIGATOR } from "./fixtures/window/questions.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -32,6 +32,8 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   ...Object.fromEntries(DETACHED.slice(0, -1).map((one, at) => [`detached${at}`, one])),
   ...Object.fromEntries(IN_BODY.map((one, at) => [`inBody${at}`, one])),
   ...Object.fromEntries(LISTS.map((one, at) => [`list${at}`, one])),
+  ...Object.fromEntries(CUES.map((one, at) => [`cue${at}`, one])),
+  ...Object.fromEntries(NAMES.map((one, at) => [`names${at}`, one])),
   ...Object.fromEntries(NAVIGATOR.map((one, at) => [`navigator${at}`, one])),
   // Not from the computer. The version is that of our reference Chromium.
   navigatorValues: ["[navigator.userAgent, navigator.platform, navigator.vendor, navigator.language, navigator.languages, navigator.hardwareConcurrency, navigator.maxTouchPoints, navigator.onLine]", ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36", "Linux x86_64", "Google Inc.", "en-US", ["en-US"], 4, 0, true]],
@@ -73,6 +75,8 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   navigatorPart: ["navigator.permissions.query({ name: 'midi' })", "navigator.permissions.query"],
   navigatorCall: ["navigator.sendBeacon('/a')", "navigator.sendBeacon()"],
   navigatorAbsent: ["navigator.clipboard.writeText('a')", "navigator.clipboard"],
+  cueHandler: ["(new VTTCue(0, 1, 'a').onenter = () => {}, 1)", "VTTCue.onenter"],
+  cueText: ["new VTTCue(0, 1, 'a').getCueAsHTML()", "VTTCue.getCueAsHTML()"],
   listSupports: ['document.createElement("p").classList.supports("a")', "DOMTokenList.prototype.supports"],
   listItem: ["FileList.prototype.item", "FileList.prototype.item"],
   portClone: ["new MessageChannel().port1.postMessage(new Date(0))", "MessagePort.postMessage() of an object of a class"],

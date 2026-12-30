@@ -147,6 +147,9 @@ scrollbars self status statusbar toolbar viewport visualViewport`;
 export const WINDOW_READ_ONLY = `
 caches closed cookieStore crashReport credentialless crossOriginIsolated crypto customElements document documentPictureInPicture frameElement history
 indexedDB isSecureContext launchQueue localStorage navigator originAgentCluster sessionStorage speechSynthesis styleMedia top trustedTypes window`;
+/** These are not in the window itself, but in what it inherits from. */
+export const WINDOW_INHERITED = `
+PERSISTENT TEMPORARY addEventListener dispatchEvent removeEventListener when`;
 /** Classes whose prototype has the iterator of an array. */
 export const WINDOW_LISTS = `
 CSSFunctionDescriptors CSSKeyframesRule CSSNumericArray CSSPositionTryDescriptors CSSRuleList CSSStyleDeclaration CSSTransformValue CSSUnparsedValue
