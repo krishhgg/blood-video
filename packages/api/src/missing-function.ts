@@ -9,8 +9,12 @@ const standIns = new WeakSet<object>();
 export const isStandIn = (value: unknown): boolean => standIns.has(value as object);
 
 let isElement: (value: unknown) => boolean = () => false;
-/** element.ts cannot be imported here, because it needs environment.ts, which needs this. */
-export const knowElements = (given: typeof isElement): void => void (isElement = given);
+let isTarget = isElement;
+/** Elements, and everything that is certainly an EventTarget. Their files cannot be imported here, because they need environment.ts, which needs this. */
+export function knowKinds(elements: typeof isElement, targets: typeof isElement): void {
+  isElement = elements;
+  isTarget = targets;
+}
 
 /** The few that can be made. */
 const MAKES: Record<string, () => object> = {
@@ -32,7 +36,7 @@ export function missingFunction(name: string, why: string, fix: string): object 
   // https://webidl.spec.whatwg.org/#es-interfaces: an object is one of a class only if the browser made it. What we made may be one.
   // An element behind a ref knows whether it is of HTML or SVG, but not the class of its tag. https://dom.spec.whatwg.org/#interface-element
   const isOne = (value: unknown): boolean =>
-    isPagePart(value as object) || isStandIn(value) || (isElement(value) && /^EventTarget$|Element$/.test(name)) ? report(`instanceof ${name}`) : false;
+    name === "EventTarget" && isTarget(value) ? true : isPagePart(value as object) || isStandIn(value) || (isElement(value) && name.endsWith("Element")) ? report(`instanceof ${name}`) : false;
   const made: object = new Proxy(function () {}, {
     get(target, key) {
       if (key === "name") return name.slice(name.lastIndexOf(".") + 1);
