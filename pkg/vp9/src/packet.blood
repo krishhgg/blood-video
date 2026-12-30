@@ -24,6 +24,8 @@ pub struct Frame {
     pub is_key: bool
     /// Another frame may use a hidden one, but nobody sees it.
     pub is_shown: bool
+    /// It holds no picture and shows one from before again.
+    pub is_again: bool
     /// Width and height, if the frame says them. Otherwise it has the size of a frame before it.
     pub size: Option<(u32, u32)>
     /// Only key frames say them.
@@ -103,8 +105,9 @@ priv fn read_frame(p: [u8], from: u64, to: u64) -> Frame fails { Error } {
     // The low bit of the profile comes first.
     if r.take(2)? != 0 { fail unsupported("it is not VP9 profile 0, so it has more than 8 bits or other chroma") }
     if r.flag()? {
-        // A hidden frame from before is shown now. Its number has 3 bits, and the frame ends there.
-        return Frame { from, to, is_key: false, is_shown: true, size: .None, colours: .None }
+        // A hidden frame from before is shown now. Its number has 3 bits, and only padding of zeros may follow.
+        for i in from + 1..to { if p[i] != 0 { fail damaged("more bytes follow after the end of a frame") } }
+        return Frame { from, to, is_key: false, is_shown: true, is_again: true, size: .None, colours: .None }
     }
     let is_key = !r.flag()?
     let is_shown = r.flag()?
@@ -115,7 +118,7 @@ priv fn read_frame(p: [u8], from: u64, to: u64) -> Frame fails { Error } {
         if space == 7 { fail damaged("VP9 profile 0 cannot hold RGB") }
         let full_range = r.flag()?
         let size = read_size(mut r)?
-        return Frame { from, to, is_key, is_shown, size: .Some(size), colours: .Some(Colours { space, full_range }) }
+        return Frame { from, to, is_key, is_shown, is_again: false, size: .Some(size), colours: .Some(Colours { space, full_range }) }
     }
     let is_intra = !is_shown && r.flag()?
     if !is_robust { let _ = r.take(2)? }
@@ -134,7 +137,7 @@ priv fn read_frame(p: [u8], from: u64, to: u64) -> Frame fails { Error } {
             .None
         } else { .Some(read_size(mut r)?) }
     }
-    Frame { from, to, is_key, is_shown, size, colours: .None }
+    Frame { from, to, is_key, is_shown, is_again: false, size, colours: .None }
 }
 
 priv fn sync(mut r: Bits) -> () fails { Error } {

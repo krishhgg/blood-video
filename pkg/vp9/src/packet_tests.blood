@@ -51,7 +51,7 @@ priv fn why(packet: Vec<u8>) -> str {
 
 test "a key frame says its size and its colours" {
     let all = frames(key("1"))?
-    assert all == [Frame { from: 0, to: 40, is_key: true, is_shown: true, size: .Some((320, 180)), colours: .Some(Colours { space: 2, full_range: false }) }]
+    assert all == [Frame { from: 0, to: 40, is_key: true, is_shown: true, is_again: false, size: .Some((320, 180)), colours: .Some(Colours { space: 2, full_range: false }) }]
     assert picture(key("1"), 320, 180)? == all
     let full = frames(bits("10 00 0 0 1 0 $SYNC 001 1 $SIZE 0", 40))?
     assert full[0].colours == .Some(Colours { space: 1, full_range: true })
@@ -65,8 +65,11 @@ test "a packet may have hidden frames and one that is shown" {
     }
     // A frame from before, shown now: the marker, the profile, a 1 and the number of the frame.
     let again = picture([0x8B], 320, 180)?
-    assert again.len() == 1 && again[0].is_shown && !again[0].is_key && again[0].size is .None
+    assert again.len() == 1 && again[0].is_shown && again[0].is_again && !again[0].is_key && again[0].size is .None
     assert why(pack([key("0"), [0x88]], 1)) == ""
+    // Section 6.1 lets zeros follow, as many as somebody likes.
+    assert why([0x8B, 0, 0, 0]) == ""
+    assert why([0x8B, 0, 1]) == "damaged: more bytes follow after the end of a frame"
     assert why(pack([key("1")], 2)) == ""
 }
 
