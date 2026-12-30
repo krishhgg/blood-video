@@ -403,3 +403,20 @@ test "style sheets that come too late are an error, and the runtime goes on" {
         assert rt.compositions("{}")? == "[\"none\"]"
     }
 }
+
+test "a large style sheet arrives whole, and one that does not fit in the memory is an error" {
+    provide { Engine } {
+        let sheet = ".a { color: red }\n".repeat(250000) + ".é::after { content: \"»\" }"
+        let rt = Runtime.open(Config {})?
+        defer Runtime.close(move rt)
+        rt.set_styles(sheet)?
+        rt.load_source("test.js", r#"
+            const { styles } = bloodVideo;
+            const found = [styles.length, styles.split("\n").length, styles.slice(0, 17), styles.slice(-26)];
+            bloodVideo.connect({ compositions: () => found, evaluate() {}, waitingFor: () => [] })"#)?
+        assert rt.compositions("{}")? == r#"[4500026,250001,".a { color: red }",".é::after { content: \"»\" }"]"#
+        let small = Runtime.open(Config { memory_limit_bytes: 4194304 })?
+        defer Runtime.close(move small)
+        assert try { small.set_styles(sheet)?; false } catch { Error.OutOfMemory => true, e => fail e }
+    }
+}
