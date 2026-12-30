@@ -48,6 +48,10 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
     ops
 }
 
+/// The inline elements with blocks in them. A browser gives them a box around the letters of the text and the blocks,
+/// and ours is around the lines. Nothing shows either, so these boxes are not compared. What is in them is.
+priv fn split_elements(laid: Laid) -> Vec<u64> { [b.place for b in laid.boxes if b.holds_blocks] }
+
 /// Border boxes in 1/64 px from the top left of the frame, of all elements in the order of the
 /// document. None for an element without a box.
 priv fn boxes_of(t: Tree, laid: Laid) -> Vec<Option<(i64, i64, i64, i64)>> {
@@ -210,10 +214,11 @@ test "the layout pages are as in Chromium" {
             assert got.len() == wanted.elements.len()
             let spots = spots_of(t, laid)
             let places = [p for p in in_order(t) if is_element(t, p)]
+            let split = split_elements(laid)
             for i in 0..got.len() {
                 let e = wanted.elements[i]
                 // Not only within half a pixel, but exact.
-                assert miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
+                assert split.contains(places[i]) || miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
                 let mine: Vec<Spot> = []
                 for child in t.children(places[i]) { for s in spots[child] { mine.push(s.clone()) } }
                 let lines: Vec<TextLine> = []
@@ -238,7 +243,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 5949
+        assert letters == 6177
     }
 }
 
@@ -389,6 +394,19 @@ test "the deepest inline elements fit on the stack of a thread" {
                 "$pieces"
             }) { assert found == if style.contains("flex") { "BV5002" } else { "254" } }
         }
+        // Around a block, and many next to each other.
+        for (open, count, inner) in [("<span>", 253u64, "<div>b</div>"), ("<span> <div></div><span>", 126, "b<div>c</div>")] {
+            let html = "<div style=\"font-family: 'Poppins'; width: 90px\">${repeated(open, count)}$inner${repeated("</span>", if count == 126 { 252 } else { count })}</div>"
+            for found in std.tasks.for_n_bounded(4, 4, { _ =>
+                let (_, laid) = lay_out_page(fonts, html, 640, 360) catch { e => return "not read: $e" }
+                if laid.found.list.len() > 0 { return laid.found.list[0].code.clone() }
+                let pieces = laid.lines.fold(0u64, { n, l => n + l.pieces.len() })
+                let _ = paint(laid, [], fonts, 640, 360)
+                "$pieces"
+            }) { assert found == if count == 253 { "1" } else { "2" } }
+        }
+        let (_, wide) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\">${repeated("<span>a<div>b</div></span><div></div>", 3000)}</div>", 640, 360)?
+        assert wide.found.list.is_empty() && wide.lines.fold(0u64, { n, l => n + l.pieces.len() }) == 6000
     }
 }
 
@@ -530,8 +548,8 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 79] = [
-    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+priv const PAGES: [str; 80] = [
+    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "blocks-in-elements", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>blocks-in-elements</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 5px; top: 4px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><span>one<div style="height: 8px; background-color: #e8a35c"></div>two</span></div>
+      <div style="position: absolute; left: 111px; top: 4px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><span><div style="background-color: #ddd6c6">a block</div></span></div>
+      <div style="position: absolute; left: 217px; top: 4px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px">text <span><div style="background-color: #e8a35c">between</div></span> text</div>
+      <div style="position: absolute; left: 323px; top: 4px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><span style="color: #a33b20">red<div style="padding: 2px 6px; background-color: #ddd6c6">inside</div>after</span></div>
+      <div style="position: absolute; left: 429px; top: 4px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><span><div style="margin: 6px 0; background-color: #ddd6c6">apart</div><div style="margin: 6px 0; background-color: #e8a35c">again</div></span></div>
+      <div style="position: absolute; left: 535px; top: 4px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><span style="opacity: 0.5">half<div style="background-color: #2f6f7a; color: #f6f1e7">as strong</div></span></div>
+      <div style="position: absolute; left: 5px; top: 120px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><span style="position: relative; left: 8px; top: 4px">moved<div style="width: 60px; background-color: #e8a35c">along</div></span></div>
+      <div style="position: absolute; left: 111px; top: 120px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><span><div style="display: flex; gap: 4px"><div style="background-color: #ddd6c6">a</div><div style="flex: 1; background-color: #e8a35c">rest</div></div>below</span></div>
+      <div style="position: absolute; left: 217px; top: 120px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><span>image<img src="lantern.png" style="display: block; width: 32px; height: 24px" />under it</span></div>
+      <div style="position: absolute; left: 323px; top: 120px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><span><span><span>deep<div style="background-color: #ddd6c6">block</div></span></span></span></div>
+      <div style="position: absolute; left: 429px; top: 120px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><div style="text-align: right">right <span><div style="background-color: #ddd6c6">side</div></span> too</div></div>
+      <div style="position: absolute; left: 535px; top: 120px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><span style="background-color: #e8a35c"><div>no colour</div></span></div>
+      <div style="position: absolute; left: 5px; top: 236px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><span style="position: relative"><div style="height: 40px; background-color: #ddd6c6">box</div><div style="position: absolute; right: 4px; bottom: 3px; background-color: #e8a35c">corner</div></span></div>
+      <div style="position: absolute; left: 111px; top: 236px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="height: 60px; background-color: #ddd6c6"><span><div style="height: 50%; background-color: #e8a35c">half</div></span></div></div>
+      <div style="position: absolute; left: 217px; top: 236px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><span>a line that wraps here<div style="border: 1px solid #2f6f7a">framed</div></span></div>
+      <div style="position: absolute; left: 323px; top: 236px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><div style="width: fit-content; background-color: #ddd6c6"><span>as wide<div style="background-color: #e8a35c">as this one</div></span></div></div>
+      <div style="position: absolute; left: 429px; top: 236px; width: 100px; color: #18282e; font-family: 'Poppins'; font-size: 13px"><span style="white-space: nowrap">no wrap<div style="overflow: hidden; background-color: #ddd6c6">cut off at the side</div></span></div>
+      <div style="position: absolute; left: 535px; top: 236px; width: 100px; color: #18282e; font-family: 'PT Serif'; font-size: 14px"><span>one<br /><div style="background-color: #ddd6c6">block</div></span><span><div style="background-color: #e8a35c">next</div>last</span></div>
+    </div>
+  </body>
+</html>
