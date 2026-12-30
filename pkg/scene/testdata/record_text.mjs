@@ -8,6 +8,7 @@
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs isolates 901 400 > new.txt
 //   node pkg/scene/testdata/record_text.mjs buttons 4 300 > pkg/scene/testdata/labels.txt
+//   node pkg/scene/testdata/record_text.mjs button-lines 12 400 > pkg/scene/testdata/buttons-in-lines.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -22,6 +23,8 @@
 // <span> are an element with `unicode-bidi: isolate`: a block element with `display: inline`, or one with `dir`.
 // isolates.txt has 124 layouts from its seeds 901 and 902, among them all that differ, and 12 chosen ones.
 // "buttons" is "random" where many boxes are a <button>, without the browser's own border and background.
+// "button-lines" has buttons between the words of a text, as the inline blocks that they are without a `display`,
+// and some as blocks in an inline block.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -312,10 +315,41 @@ function listLayouts() {
   return out;
 }
 
+/** Lines of text with buttons in them. */
+function buttonLines() {
+  const text = (most) => Array.from({ length: Math.floor(next() * (most + 1)) }, () => pick(words)).join(" ");
+  const button = () => {
+    const out = [pick(resets), ...look(false)];
+    const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
+    if (!out.some((one) => one.startsWith("font-family") || one.includes("font: inherit"))) out.push("font-family: inherit");
+    add(0.3, "display", ["inline-flex", "inline-block"]);
+    add(0.35, "width", ["60px", "133.3px", "50%", "20px"]);
+    add(0.35, "height", ["40px", "61.5px", "10px"]);
+    add(0.4, "padding", ["5px", "3.3px 12px", "0 1em"]);
+    add(0.3, "margin", ["4px", "0 7.5px", "-3px 0"]);
+    add(0.25, "vertical-align", ["middle", "top", "bottom", "4px", "text-bottom", "sub"]);
+    add(0.2, "text-align", ["left", "right"]);
+    add(0.1, "overflow", ["hidden"]);
+    add(0.1, "white-space", ["nowrap"]);
+    const inner = some(0.1) ? "" : some(0.1) ? `<div style="width: 9px; height: ${pick(["9px", "33px"])}"></div>` : some(0.15) ? `<div>${text(2)}</div><div>${text(2)}</div>` : some(0.2) ? `${text(2)} <span style="${look(false).join("; ")}">${text(2)}</span>` : text(4);
+    // As a block in an inline block, it gives that its baseline.
+    if (some(0.12)) return `<span style="display: inline-block"><button style="${out.join("; ")}; display: ${pick(["block", "flex"])}">${inner}</button></span>`;
+    return `<button style="${out.join("; ")}">${inner}</button>`;
+  };
+  return Array.from({ length: Number(process.argv[4] ?? 400) }, () => {
+    let inner = "";
+    for (let n = 1 + Math.floor(next() * 4); n > 0; n--) inner += `${text(3)}${gap()}${some(0.15) ? `<span style="${look(false).join("; ")}">${text(1)} ${button()}</span>` : button()}${gap()}`;
+    const style = [...look(true), `width: ${pick(["100px", "200px", "301.7px", "500px"])}`];
+    if (some(0.3)) style.push(`text-align: ${pick(["center", "right"])}`);
+    return `<div style="position: relative; width: 640px; height: 360px"><div style="${style.join("; ")}">${inner}${text(3)}</div></div>`.replaceAll("\n", "&#10;");
+  });
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
+else if (process.argv[2] === "button-lines") layouts.push(...buttonLines());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());
 else if (isIsolates) for (let n = Number(process.argv[4] ?? 400) / 2; n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${isolate(block(0))}</div>`.replaceAll("\n", "&#10;"));
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px${withButtons ? "; font: 20px/1.4 'Poppins'; letter-spacing: 0.4px; color: red" : ""}">${block(0)}</div>`.replaceAll("\n", "&#10;"));
