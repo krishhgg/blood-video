@@ -132,7 +132,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
     }
     assert wrong == []
     drawn.sort()
-    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote button cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
+    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote button cite code data dd del dfn dir div dl dt em figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
 } }
 
 test "layouts with the browser's own styles are as in Chromium" {
@@ -210,10 +210,12 @@ test "links and the attributes of tags" {
     assert element_refusals(element("a", href(""), "")).len() == 2
     assert element_refusals(element("span", href("a"), "")).len() == 2
     assert element_refusals(element("label", [Named { name: "for", value: "a" }], "")).is_empty()
+    let sent = [Named { name: name.clone(), value: "a" } for name in ["action", "method", "enctype", "name", "novalidate", "autocomplete", "target", "rel"]]
+    assert element_refusals(element("form", sent, "")).is_empty() && element_refusals(element("div", sent, "")).len() == sent.len()
 }
 
 test "a tag that is not drawn is named, with what to write instead" {
-    for tag in ["table", "form", "fieldset"] {
+    for tag in ["table", "fieldset"] {
         let text = element_refusals(element(tag, [], ""))[0].clone()
         assert text.starts_with("a.tsx:4:5: error[BV3020]: <$tag>: ") && text.contains("Use a <div> instead")
     }
