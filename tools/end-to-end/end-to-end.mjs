@@ -18,6 +18,7 @@
 //  - A film with a flash and a click in the first, the middle and the last frame: the flashes are in exactly these pictures, each click begins at
 //    most 1 sample beside its picture, both tracks are 3 s long, and 1, 4 and 8 workers give the same bytes. ffmpeg decodes both.
 //  - A film with trims, a loop, a volume that changes and another speed has the samples that follow from its files, see tools/check-video.
+//    Both films are made with WAV and with MP3 files.
 //  - A loop whose trimAfter is behind the end of its file is an error (BV7003), and no video appears.
 //  - Ctrl-C and --overwrite=false leave an older video as it was, the second one also if it appears during the render. All of this needs ffmpeg.
 //
@@ -269,10 +270,18 @@ async function withSound() {
   return problems;
 }
 
-/** Left and right in turn, from -1 to 1. The files of this film have a header of 44 bytes. */
-function samplesOf(name) {
-  const file = readFileSync(join(root, "tools/end-to-end/sound/public", name)).subarray(44);
-  return Float64Array.from({ length: file.length / 2 }, (_, i) => file.readInt16LE(i * 2) / 32768);
+/** Left and right in turn, from -1 to 1. The WAV files of this film have a header of 44 bytes. ffmpeg decodes the MP3 files, so nothing here uses our own decoder. */
+async function samplesOf(name) {
+  const path = join(root, "tools/end-to-end/sound/public", name);
+  if (name.endsWith(".wav")) {
+    const file = readFileSync(path).subarray(44);
+    return Float64Array.from({ length: file.length / 2 }, (_, i) => file.readInt16LE(i * 2) / 32768);
+  }
+  const decoder = spawn("ffmpeg", ["-v", "error", "-i", path, "-f", "f32le", "-"], { stdio: ["ignore", "pipe", "inherit"] });
+  const parts = [];
+  for await (const part of decoder.stdout) parts.push(part);
+  const file = Buffer.concat(parts);
+  return Float64Array.from({ length: file.length / 4 }, (_, i) => file.readFloatLE(i * 4));
 }
 
 const SOUND = join(root, "tools/end-to-end/sound/index.ts");
@@ -280,10 +289,10 @@ const SOUND = join(root, "tools/end-to-end/sound/index.ts");
 const STEP = 1600;
 
 /** Pictures and sound belong together at the start, in the middle and at the end. */
-async function clicks() {
-  const at = join(folder, "clicks");
+async function clicks(kind) {
+  const at = join(folder, `clicks-${kind}`);
   const videos = [];
-  for (const workers of [1, 4, 8]) videos.push(await film(join(at, `${workers}`), SOUND, "Clicks", `--workers=${workers}`));
+  for (const workers of [1, 4, 8]) videos.push(await film(join(at, `${workers}`), SOUND, "Clicks", `--workers=${workers}`, `--props={"kind":"${kind}"}`));
   const problems = [];
   const [one, four, eight] = videos.map((name) => readFileSync(name));
   if (!one.equals(four) || !one.equals(eight)) problems.push("1, 4 and 8 workers give files with different bytes");
@@ -302,7 +311,7 @@ async function clicks() {
   if (light.length !== 90 || !isDeepStrictEqual(flashes, [0, 45, 89])) problems.push(`of ${light.length} pictures these are bright: ${flashes.join(", ")}`);
 
   const heard = soundOf(video);
-  const click = samplesOf("click.wav");
+  const click = await samplesOf(`click.${kind}`);
   if (heard.length !== 90 * STEP * 2) problems.push(`the sound has ${heard.length / 2} samples, not ${90 * STEP}`);
   const shifts = [0, 45, 89].map((frame) => {
     let [best, shift] = [0, undefined];
@@ -325,9 +334,9 @@ async function clicks() {
 }
 
 /** The sounds of the second film, from their files alone. */
-async function settings() {
-  const video = await film(join(folder, "settings"), SOUND, "Settings", "--workers=4");
-  const [music, wanted] = [samplesOf("music.wav"), new Float64Array(90 * STEP * 2)];
+async function settings(kind) {
+  const video = await film(join(folder, `settings-${kind}`), SOUND, "Settings", "--workers=4", `--props={"kind":"${kind}"}`);
+  const [music, wanted] = [await samplesOf(`music.${kind}`), new Float64Array(90 * STEP * 2)];
   /** `from`, `count` in frames of the film. `place` and `volume` get the samples since the start of the sound. */
   const play = (from, count, place, volume) => {
     for (let i = 0; i < count * STEP; i++) for (const side of [0, 1]) wanted[(from * STEP + i) * 2 + side] += music[place(i) * 2 + side] * volume(i);
@@ -464,8 +473,10 @@ try {
       await part("a video of the title card", video);
       await part("a video over an older file", olderVideo);
       await part("a video of a film with sound", withSound);
-      await part("clicks and flashes together", clicks);
-      await part("trims, a loop, a volume that changes and a speed", settings);
+      for (const kind of ["wav", "mp3"]) {
+        await part(`clicks and flashes together, ${kind}`, () => clicks(kind));
+        await part(`trims, a loop, a volume that changes and a speed, ${kind}`, () => settings(kind));
+      }
       await part("a loop that is longer than its file", tooLong);
     }
   }

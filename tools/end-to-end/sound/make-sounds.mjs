@@ -1,4 +1,6 @@
 // Writes the sound files of these films: node tools/end-to-end/sound/make-sounds.mjs
+// ffmpeg makes the MP3 files from the others.
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -30,3 +32,8 @@ wav("click.wav", 48000, 480, (i) => [1000, 1700].map((hertz) => 0.8 * Math.cos((
 // Tones that rise and fall, so that every place in the file is another one.
 wav("music.wav", 48000, 24000, (i) => [300, 450].map((hertz) => 0.5 * wave(hertz, i + i ** 2 / 40000, 48000) + 0.3 * wave(3 * hertz + 70, i, 48000)));
 wav("tone.wav", 44100, 22050, (i) => [0.5 * wave(440, i, 44100)]);
+
+for (const name of ["click", "music", "tone"]) {
+  const file = join(import.meta.dirname, "public", name);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", `${file}.wav`, "-c:a", "libmp3lame", "-b:a", "192k", "-map_metadata", "-1", `${file}.mp3`]);
+}
