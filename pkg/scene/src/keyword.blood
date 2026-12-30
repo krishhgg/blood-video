@@ -40,6 +40,7 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, own: Vec<(str, str
         if !has_parent && !is_inherited(name) { fail BadValue {} }
         copy_value(name, parent, mut c.style)?
         if !is_inherited(name) && follows_color(name, parent) && c.style.text.wide != parent.text.wide { fail BadValue {} }
+        if !is_inherited(name) && parent.mixes_current && follows_color(name, parent) { c.style.mixes_current = true }
     } else {
         copy_value(name, initial_style(), mut c.style)?
     }
@@ -71,6 +72,8 @@ priv fn style_with(c: Cascade, name: str, value: str) -> Style {
 priv fn follows_color(name: str, parent: Style) -> bool {
     let color = parent.text.color
     match name {
+        "background" | "background-color" | "background-image" | "box-shadow" if parent.mixes_current => true,
+        _ if parent.mixes_current && name.starts_with("border") && !name.ends_with("radius") => true,
         "background-color" => parent.background == color,
         "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent, color),
         "box-shadow" => parent.shadows.any({ s => s.color == color }),

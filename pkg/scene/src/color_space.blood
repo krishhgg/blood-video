@@ -1,4 +1,4 @@
-/// Colours in the space they were written in, and their way to sRGB. Sections are those of CSS Color 4,
+/// Colours in the space they were written in, and their way to other spaces. Sections are those of CSS Color 4,
 /// https://www.w3.org/TR/css-color-4/, named by their link, in the text of 17 December 2026. What it leaves open is recorded in `testdata/colors.tsv`.
 namespace bvideo.scene
 
@@ -17,7 +17,12 @@ pub struct Wide {
     /// Whether it has one of the forms from before the wide spaces: a name, `#`, `rgb()`, `hsl()` or `hwb()`
     /// without `none`. #interpolation-space: only between these a gradient without a named space is in sRGB.
     pub is_old: bool
+    /// `x` once more for each case of [[Bend]], if the errors of the numbers of Chromium matter for it.
+    priv others: Vec<Numbers> = []
 }
+
+@derive(Copy, Eq, Show)
+priv struct Numbers { x: [Option<f64>; 3] }
 
 priv const BLACK_TEXT: Wide = Wide { space: .Srgb, x: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: .Some(1.0), is_old: true }
 
@@ -35,12 +40,19 @@ priv fn each(v: [f64; 3], f: fn(f64) -> f64) -> [f64; 3] { [f(v[0]), f(v[1]), f(
 priv const SRGB_TO_XYZ: [[f64; 3]; 3] = [[506752.0 / 1228815.0, 87881.0 / 245763.0, 12673.0 / 70218.0], [87098.0 / 409605.0, 175762.0 / 245763.0, 12673.0 / 175545.0], [7918.0 / 409605.0, 87881.0 / 737289.0, 1001167.0 / 1053270.0]]
 priv const XYZ_TO_SRGB: [[f64; 3]; 3] = [[12831.0 / 3959.0, -329.0 / 214.0, -1974.0 / 3959.0], [-851781.0 / 878810.0, 1648619.0 / 878810.0, 36519.0 / 878810.0], [705.0 / 12673.0, -2585.0 / 12673.0, 705.0 / 667.0]]
 priv const P3_TO_XYZ: [[f64; 3]; 3] = [[608311.0 / 1250200.0, 189793.0 / 714400.0, 198249.0 / 1000160.0], [35783.0 / 156275.0, 247089.0 / 357200.0, 198249.0 / 2500400.0], [0.0, 32229.0 / 714400.0, 5220557.0 / 5000800.0]]
+priv const XYZ_TO_P3: [[f64; 3]; 3] = [[446124.0 / 178915.0, -333277.0 / 357830.0, -72051.0 / 178915.0], [-14852.0 / 17905.0, 63121.0 / 35810.0, 423.0 / 17905.0], [11844.0 / 330415.0, -50337.0 / 660830.0, 316169.0 / 330415.0]]
 priv const A98_TO_XYZ: [[f64; 3]; 3] = [[573536.0 / 994567.0, 263643.0 / 1420810.0, 187206.0 / 994567.0], [591459.0 / 1989134.0, 6239551.0 / 9945670.0, 374412.0 / 4972835.0], [53769.0 / 1989134.0, 351524.0 / 4972835.0, 4929758.0 / 4972835.0]]
+priv const XYZ_TO_A98: [[f64; 3]; 3] = [[1829569.0 / 896150.0, -506331.0 / 896150.0, -308931.0 / 896150.0], [-851781.0 / 878810.0, 1648619.0 / 878810.0, 36519.0 / 878810.0], [16779.0 / 1248040.0, -147721.0 / 1248040.0, 1266979.0 / 1248040.0]]
 priv const REC2020_TO_XYZ: [[f64; 3]; 3] = [[63426534.0 / 99577255.0, 20160776.0 / 139408157.0, 47086771.0 / 278816314.0], [26158966.0 / 99577255.0, 472592308.0 / 697040785.0, 8267143.0 / 139408157.0], [0.0, 19567812.0 / 697040785.0, 295819943.0 / 278816314.0]]
+priv const XYZ_TO_REC2020: [[f64; 3]; 3] = [[30757411.0 / 17917100.0, -6372589.0 / 17917100.0, -4539589.0 / 17917100.0], [-19765991.0 / 29648200.0, 47925759.0 / 29648200.0, 467509.0 / 29648200.0], [792561.0 / 44930125.0, -1921689.0 / 44930125.0, 42328811.0 / 44930125.0]]
 priv const PROPHOTO_TO_D50: [[f64; 3]; 3] = [[0.79776664490064230, 0.13518129740053308, 0.03134773412839220], [0.28807482881940130, 0.71183523424187300, 0.00008993693872564], [0.0, 0.0, 0.82510460251046020]]
+priv const D50_TO_PROPHOTO: [[f64; 3]; 3] = [[1.34578688164715830, -0.25557208737979464, -0.05110186497554526], [-0.54463070512490190, 1.50824774284514680, 0.02052744743642139], [0.0, 0.0, 1.21196754563894520]]
 // #color-conversion-code: from one white to the other, by Bradford.
+priv const D65_TO_D50: [[f64; 3]; 3] = [[1.0479297925449969, 0.022946870601609652, -0.05019226628920524], [0.02962780877005599, 0.9904344267538799, -0.017073799063418826], [-0.009243040646204504, 0.015055191490298152, 0.7518742814281371]]
 priv const D50_TO_D65: [[f64; 3]; 3] = [[0.955473421488075, -0.02309845494876471, 0.06325924320057072], [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323], [0.012314014864481998, -0.020507649298898964, 1.330365926242124]]
 // #color-conversion-code, "XYZ_to_OKLab" and "OKLab_to_XYZ".
+priv const XYZ_TO_LMS: [[f64; 3]; 3] = [[0.8190224379967030, 0.3619062600528904, -0.1288737815209879], [0.0329836539323885, 0.9292868615863434, 0.0361446663506424], [0.0481771893596242, 0.2642395317527308, 0.6335478284694309]]
+priv const LMS_TO_OKLAB: [[f64; 3]; 3] = [[0.2104542683093140, 0.7936177747023054, -0.0040720430116193], [1.9779985324311684, -2.4285922420485799, 0.4505937096174110], [0.0259040424655478, 0.7827717124575296, -0.8086757549230774]]
 priv const LMS_TO_XYZ: [[f64; 3]; 3] = [[1.2268798758459243, -0.5578149944602171, 0.2813910456659647], [-0.0405757452148008, 1.1122868032803170, -0.0717110580655164], [-0.0763729366746601, -0.4214933324022432, 1.5869240198367816]]
 priv const OKLAB_TO_LMS: [[f64; 3]; 3] = [[1.0, 0.3963377773761749, 0.2158037573099136], [1.0, -0.1055613458156586, -0.0638541728258133], [1.0, -0.0894841775298119, -1.2914855480194092]]
 // #color-conversion-code, "Lab_to_XYZ".
@@ -59,13 +71,23 @@ priv fn rec2020_linear(x: f64) -> f64 {
     if x < 0.0 { -out } else { out }
 }
 
+priv fn rec2020_encoded(x: f64) -> f64 {
+    let size = x.abs()
+    if size <= REC2020_B { return 4.5 * x }
+    let out = REC2020_A * bvideo.contract.power(size, 0.45) - (REC2020_A - 1.0)
+    if x < 0.0 { -out } else { out }
+}
+
 // #predefined-prophoto-rgb also has a straight piece near black. Chromium 161 does not.
 priv fn prophoto_linear(x: f64) -> f64 { bvideo.contract.signed_power(x, 1.8) }
+priv fn prophoto_encoded(x: f64) -> f64 { bvideo.contract.signed_power(x, 1.0 / 1.8) }
 // #predefined-a98-rgb.
 priv fn a98_linear(x: f64) -> f64 { bvideo.contract.signed_power(x, 563.0 / 256.0) }
+priv fn a98_encoded(x: f64) -> f64 { bvideo.contract.signed_power(x, 256.0 / 563.0) }
 priv fn cube(x: f64) -> f64 { x * x * x }
 
 priv fn lab_light(f: f64) -> f64 { if f * f * f > LAB_EDGE { f * f * f } else { (116.0 * f - 16.0) / LAB_SLOPE } }
+priv fn lab_part(v: f64) -> f64 { if v > LAB_EDGE { bvideo.contract.cube_root(v) } else { (LAB_SLOPE * v + 16.0) / 116.0 } }
 
 /// #color-conversion-code, "Lab_to_XYZ", with white D50.
 priv fn lab_to_xyz(c: [f64; 3]) -> [f64; 3] {
@@ -74,7 +96,14 @@ priv fn lab_to_xyz(c: [f64; 3]) -> [f64; 3] {
     [WHITE_D50[0] * lab_light(x), if c[0] > LAB_SLOPE * LAB_EDGE { y * y * y } else { c[0] / LAB_SLOPE }, WHITE_D50[2] * lab_light(z)]
 }
 
-/// #lch-to-lab: a and b from chroma and hue.
+priv fn xyz_to_lab(c: [f64; 3]) -> [f64; 3] {
+    let (x, y, z) = (lab_part(c[0] / WHITE_D50[0]), lab_part(c[1]), lab_part(c[2] / WHITE_D50[2]))
+    [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
+}
+
+/// #lab-to-lch and #lch-to-lab: a and b as chroma and hue. The hue is from -180 to 180.
+priv fn to_hue(c: [f64; 3]) -> [f64; 3] { [c[0], (c[1] * c[1] + c[2] * c[2]).sqrt(), std.f64.atan2(c[2], c[1]) * 180.0 / 3.141592653589793] }
+
 priv fn from_hue(c: [f64; 3]) -> [f64; 3] {
     let (s, t) = sin_cos(c[2])
     [c[0], c[1] * t, c[1] * s]
@@ -104,6 +133,37 @@ priv fn hwb_to_srgb(c: [f64; 3]) -> [f64; 3] {
     [pure[0] * (1.0 - white - black) + white, pure[1] * (1.0 - white - black) + white, pure[2] * (1.0 - white - black) + white]
 }
 
+/// The largest and the smallest channel.
+priv fn ends(c: [f64; 3]) -> (f64, f64) { (std.f64.max(std.f64.max(c[0], c[1]), c[2]), std.f64.min(std.f64.min(c[0], c[1]), c[2])) }
+
+/// #rgb-to-hsl, `rgbToHsl`: the hue alone. 0 for a grey.
+priv fn hue_of(c: [f64; 3]) -> f64 {
+    let (most, least) = ends(c)
+    let d = most - least
+    if d == 0.0 { return 0.0 }
+    let sixth = if most == c[0] { (c[1] - c[2]) / d } else if most == c[1] { (c[2] - c[0]) / d + 2.0 } else { (c[0] - c[1]) / d + 4.0 }
+    (sixth * 60.0).rem_euclid(360.0)
+}
+
+/// #rgb-to-hsl.
+priv fn srgb_to_hsl(c: [f64; 3]) -> [f64; 3] {
+    let (most, least) = ends(c)
+    let lightness = (most + least) / 2.0
+    let hue = hue_of(c)
+    let saturation = if most == least || lightness.abs() <= 0.00001 || (1.0 - lightness).abs() < 0.00001 { 0.0 } else { (most - lightness) / std.f64.min(lightness, 1.0 - lightness) }
+    if saturation < 0.0 {
+        hue = (hue + 180.0) % 360.0
+        saturation = -saturation
+    }
+    [hue, if saturation <= 0.00001 { 0.0 } else { saturation * 100.0 }, lightness * 100.0]
+}
+
+/// #rgb-to-hwb.
+priv fn srgb_to_hwb(c: [f64; 3]) -> [f64; 3] {
+    let (most, least) = ends(c)
+    [hue_of(c), least * 100.0, (1.0 - most) * 100.0]
+}
+
 priv fn to_xyz(space: ColorSpace, c: [f64; 3]) -> [f64; 3] {
     match space {
         .Srgb => apply(SRGB_TO_XYZ, each(c, bvideo.contract.srgb_linear)),
@@ -125,42 +185,325 @@ priv fn to_xyz(space: ColorSpace, c: [f64; 3]) -> [f64; 3] {
     }
 }
 
+priv fn from_xyz(space: ColorSpace, c: [f64; 3]) -> [f64; 3] {
+    match space {
+        .Srgb => each(apply(XYZ_TO_SRGB, c), bvideo.contract.srgb_encoded),
+        .SrgbLinear => apply(XYZ_TO_SRGB, c),
+        .P3 => each(apply(XYZ_TO_P3, c), bvideo.contract.srgb_encoded),
+        .P3Linear => apply(XYZ_TO_P3, c),
+        .A98 => each(apply(XYZ_TO_A98, c), a98_encoded),
+        .ProPhoto => each(apply(D50_TO_PROPHOTO, apply(D65_TO_D50, c)), prophoto_encoded),
+        .Rec2020 => each(apply(XYZ_TO_REC2020, c), rec2020_encoded),
+        .XyzD50 => apply(D65_TO_D50, c),
+        .XyzD65 => c,
+        .Lab => xyz_to_lab(apply(D65_TO_D50, c)),
+        .Lch => turned(to_hue(from_xyz(.Lab, c))),
+        .Oklab => apply(LMS_TO_OKLAB, each(apply(XYZ_TO_LMS, c), bvideo.contract.cube_root)),
+        .Oklch => turned(to_hue(from_xyz(.Oklab, c))),
+        .Hsl => srgb_to_hsl(from_xyz(.Srgb, c)),
+        .Hwb => srgb_to_hwb(from_xyz(.Srgb, c)),
+    }
+}
+
+/// With the hue from 0 to 360.
+priv fn turned(c: [f64; 3]) -> [f64; 3] { [c[0], c[1], c[2].rem_euclid(360.0)] }
+
 /// `Hsl` and `Hwb` are other ways to write sRGB.
 priv fn is_srgb(s: ColorSpace) -> bool { s is .Srgb | .Hsl | .Hwb }
 
-priv fn as_srgb(space: ColorSpace, c: [f64; 3]) -> [f64; 3] {
-    match space {
-        .Srgb => c,
-        .Hsl => hsl_to_srgb(c),
-        .Hwb => hwb_to_srgb(c),
-        _ => each(apply(XYZ_TO_SRGB, to_xyz(space, c)), bvideo.contract.srgb_encoded),
+priv fn converted(from: ColorSpace, to: ColorSpace, c: [f64; 3]) -> [f64; 3] {
+    if from == to { return c }
+    if is_srgb(from) && is_srgb(to) {
+        let plain = match from { .Hsl => hsl_to_srgb(c), .Hwb => hwb_to_srgb(c), _ => c }
+        return match to { .Hsl => srgb_to_hsl(plain), .Hwb => srgb_to_hwb(plain), _ => plain }
+    }
+    match (from, to) {
+        (.Lab, .Lch) => turned(to_hue(c)),
+        // Recorded: only this way leaves the hue below 0, as `calc()` in a relative colour can see.
+        (.Oklab, .Oklch) => to_hue(c),
+        (.Lch, .Lab) | (.Oklch, .Oklab) => from_hue(c),
+        _ => from_xyz(to, to_xyz(from, c)),
     }
 }
 
 /// Where the hue is.
 priv fn hue_at(s: ColorSpace) -> Option<u64> { match s { .Hsl | .Hwb => .Some(0), .Lch | .Oklch => .Some(2), _ => .None } }
 
+/// #interpolation-missing: components with the same number here are analogous.
+priv fn kinds(s: ColorSpace) -> [u64; 3] {
+    match s {
+        .Lab | .Oklab => [1, 4, 5],
+        .Lch | .Oklch => [1, 2, 3],
+        .Hsl => [3, 2, 1],
+        .Hwb => [3, 6, 7],
+        _ => [8, 9, 10],
+    }
+}
+
+// #powerless: a grey has no hue. The limits are those of #color-conversion-code.
+priv const GREY_LCH: f64 = 0.0015
+priv const GREY_OKLCH: f64 = 0.000004
+
+// From this chroma on a colour is no grey. The numbers are ours: round ones, as low as ordinary colours in
+// `testdata/colors.tsv` show it. `lab(50 0.25 0)` and `oklch(98.5% 0.001 106.423)`, which is `stone-50` of Tailwind, keep
+// their hue in a mix. All colours with whole channels from 0 to 255 that are no greys have more: in `lch` at least 0.28
+// (`#040505`), in `oklch` 0.00105 (`#feffff`). Between these two we do not know what Chromium does.
+priv const NO_GREY_LCH: f64 = 0.25
+priv const NO_GREY_OKLCH: f64 = 0.001
+
+priv fn has_no_hue(s: ColorSpace, c: [f64; 3]) -> bool {
+    match s {
+        .Hsl => c[1] <= 0.001,
+        .Hwb => c[1] + c[2] >= 99.999,
+        .Lch => c[1] <= GREY_LCH,
+        .Oklch => c[1] <= GREY_OKLCH,
+        _ => false,
+    }
+}
+
+/// Whether it is not known if Chromium takes this for a grey.
+priv fn is_nearly_grey(s: ColorSpace, c: [f64; 3]) -> bool {
+    match s {
+        .Lch => c[1] > GREY_LCH && c[1] < NO_GREY_LCH,
+        .Oklch => c[1] > GREY_OKLCH && c[1] < NO_GREY_OKLCH,
+        _ => false,
+    }
+}
+
 /// The numbers, with 0 for each that is missing: #missing.
 fn Wide.numbers(w: Wide) -> [f64; 3] { [w.x[0] ?? 0.0, w.x[1] ?? 0.0, w.x[2] ?? 0.0] }
+
+/// The colour in another space, by #interpolation-missing. What is missing there is missing here too.
+fn Wide.to(w: Wide, space: ColorSpace, mut bend: Bend) -> Wide fails { BadValue } {
+    if w.space == space { return w.clone() }
+    let c = converted(w.space, space, w.numbers())
+    if is_srgb(space) && hue_at(space).is_some() && !is_srgb(w.space) {
+        let (most, least) = ends(hsl_or_hwb_as_srgb(space, c))
+        let off = srgb_slack(w)
+        // The hue that Chromium has for a grey comes from the rounding of its numbers.
+        if most - least <= 2.0 * off { fail BadValue {} }
+        // Close to white or black the saturation is a quotient of two small numbers.
+        let light = (most + least) / 2.0
+        if space == .Hsl && std.f64.min(light.abs(), (1.0 - light).abs()) <= off { fail BadValue {} }
+    }
+    // Recorded in `hues.tsv`: from 0.7 on, greys of `a98-rgb` have a hue in `oklch`. They have none in `lch`.
+    if w.space == .A98 && space == .Oklch && has_no_hue(space, c) && c[0] > 0.0 { fail BadValue {} }
+    // A grey with a hue, which only `color-mix()` makes. Whether Chromium takes it for a grey is a matter of rounding.
+    if hue_at(w.space) == .Some(2) && hue_at(space).is_some() && w.x[2].is_some() && w.x[1] is .Some(n) && n != 0.0 && (has_no_hue(w.space, w.numbers()) || is_nearly_grey(w.space, w.numbers())) { fail BadValue {} }
+    if is_nearly_grey(space, c) { fail BadValue {} }
+    c = w.bent(space, c, mut bend)
+    for n in c { if !(n.abs() <= MAX_CHANNEL) { fail BadValue {} } }
+    let out: [Option<f64>; 3] = [.Some(c[0]), .Some(c[1]), .Some(c[2])]
+    if has_no_hue(space, c) && hue_at(space) is .Some(at) { out[at] = .None }
+    let (from, to) = (kinds(w.space), kinds(space))
+    // Those without a partner go over as a whole: only if all of them are missing.
+    let has_partner = [false, false, false]
+    let (lonely, lonely_missing) = (0u64, 0u64)
+    for i in 0..3u64 {
+        let partner: Option<u64> = .None
+        for j in 0..3u64 { if to[j] == from[i] { partner = .Some(j) } }
+        if partner is .Some(j) {
+            has_partner[j] = true
+            if w.x[i].is_none() { out[j] = .None }
+        } else {
+            lonely += 1
+            if w.x[i].is_none() { lonely_missing += 1 }
+        }
+    }
+    if lonely > 0 && lonely == lonely_missing { for j in 0..3u64 { if !has_partner[j] { out[j] = .None } } }
+    Wide { space, x: out, alpha: w.alpha, is_old: w.is_old && is_srgb(space) }
+}
+
+priv fn hsl_or_hwb_as_srgb(space: ColorSpace, c: [f64; 3]) -> [f64; 3] { if space is .Hsl { hsl_to_srgb(c) } else { hwb_to_srgb(c) } }
+
+/// How `color-mix()` goes around the circle of hues: #hue-interpolation.
+@derive(Copy)
+priv enum Way { Shorter, Longer, Increasing, Decreasing }
+
+priv fn fixed_hues(a: f64, b: f64, way: Way) -> (f64, f64) {
+    let d = b - a
+    match way {
+        .Shorter => if d > 180.0 { (a + 360.0, b) } else if d < -180.0 { (a, b + 360.0) } else { (a, b) },
+        .Longer => if d > 0.0 && d < 180.0 { (a + 360.0, b) } else if d > -180.0 && d <= 0.0 { (a, b + 360.0) } else { (a, b) },
+        .Increasing => if b < a { (a, b + 360.0) } else { (a, b) },
+        .Decreasing => if a < b { (a + 360.0, b) } else { (a, b) },
+    }
+}
+
+/// Which errors a colour is read with: see [[read_wide]]. Without a `case` there are none. `used` counts the places
+/// where an error can have both signs, and `sees_others` says that `currentcolor` has some.
+@derive(Copy)
+priv struct Bend { case: Option<u64> = .None, used: u64 = 0, sees_others: bool = false }
+
+/// More signs than this repeat: a mix of two mixes has four.
+priv const MAX_SIGNS: u64 = 4
+
+fn Bend.sign(mut b: Bend) -> f64 {
+    let at = b.used % MAX_SIGNS
+    b.used += 1
+    let .Some(case) = b.case else { return 0.0 }
+    if (case >> at) & 1 == 0 { 1.0 } else { -1.0 }
+}
+
+// How far the numbers of Chromium 161 are from the exact ones: `testdata/hues.tsv` has what it finds for 3,275 colours in
+// `oklch`, `lch`, `srgb` and `a98-rgb`. That fits if each of X, Y and Z is off by up to this share of the largest
+// one. These are the largest errors that were seen, rounded up. Nothing proves that there are no larger ones.
+priv const XYZ_OFF: f64 = 0.0001
+priv const XYZ_OFF_FROM_A98: f64 = 0.00025
+// What a channel is off besides. For `a98-rgb` it is a share of its light and a part of the channel itself.
+priv const SRGB_OFF: f64 = 0.00005
+priv const SRGB_OFF_FROM_A98: f64 = 0.00015
+priv const A98_LIGHT_OFF: f64 = 0.0005
+priv const A98_OFF: f64 = 0.0002
+
+/// How far each number of a colour in another space can be from the one that Chromium has.
+priv fn slack(w: Wide, to: ColorSpace) -> [f64; 3] {
+    let xyz = to_xyz(w.space, w.numbers())
+    let ours = from_xyz(to, xyz)
+    let step = xyz_off(w.space, xyz)
+    let out: [f64; 3] = [0.0, 0.0, 0.0]
+    for i in 0..3u64 {
+        let most: [f64; 3] = [0.0, 0.0, 0.0]
+        for by in [step, -step] {
+            let moved = xyz
+            moved[i] += by
+            let there = from_xyz(to, moved)
+            for j in 0..3u64 {
+                let d = (there[j] - ours[j]).abs()
+                most[j] = std.f64.max(most[j], if hue_at(to) == .Some(j) { std.f64.min(d, 360.0 - d) } else { d })
+            }
+        }
+        for j in 0..3u64 { out[j] += most[j] }
+    }
+    out
+}
+
+priv fn xyz_off(from: ColorSpace, xyz: [f64; 3]) -> f64 {
+    std.f64.max(std.f64.max(xyz[0].abs(), xyz[1].abs()), xyz[2].abs()) * if from == .A98 { XYZ_OFF_FROM_A98 } else { XYZ_OFF }
+}
+
+/// The same for the channel of sRGB that can be off the most.
+priv fn srgb_slack(w: Wide) -> f64 { ends(slack(w, .Srgb)).0 + if w.space == .A98 { SRGB_OFF_FROM_A98 } else { SRGB_OFF } }
+
+/// Whether a hue in this space comes from the numbers of the colour alone, and not from X, Y and Z.
+fn Wide.keeps_hue(w: Wide, space: ColorSpace) -> bool { w.space == space || (is_srgb(w.space) && is_srgb(space)) || w.space is .Lab && space is .Lch || w.space is .Oklab && space is .Oklch }
+
+/// How far such a hue can be off in degrees, because the numbers of Chromium have 32 bits. `c` is the colour there.
+fn Wide.rounding_of_hue(w: Wide, c: Wide) -> f64 {
+    let .Some(at) = hue_at(c.space) else { return 0.0 }
+    let .Some(hue) = c.x[at] else { return 0.0 }
+    // Those without a fraction are exact if they were written, and the six corners of the circle always.
+    if (w.space == c.space && in_32(hue) == hue) || (is_srgb(c.space) && hue % 60.0 == 0.0) { return 0.0 }
+    // A step of 32 bits is 0.00003 for 360, and there are a few of them. In sRGB it is 60 times a difference of two
+    // channels, divided by the largest one.
+    if !is_srgb(c.space) || w.space == c.space { return 0.0001 }
+    let (most, least) = ends(hsl_or_hwb_as_srgb(c.space, c.numbers()))
+    0.0001 + 0.00002 / std.f64.max(most - least, 0.00002)
+}
+
+/// `c` with the errors of this case, if it was made from `w` in a way where a small one can be seen.
+fn Wide.bent(w: Wide, space: ColorSpace, c: [f64; 3], mut bend: Bend) -> [f64; 3] {
+    if w.keeps_hue(space) || has_no_hue(space, c) { return c }
+    let out = c
+    match space {
+        .Lch | .Oklch => {
+            let sign = bend.sign()
+            if sign != 0.0 { out[2] = (c[2] + sign * slack(w, space)[2]).rem_euclid(360.0) }
+        },
+        .Hsl | .Hwb => {
+            // From #rgb-to-hsl: with each channel off by `off`, how much the quotients for hue and saturation change at most.
+            let (turn, more) = (bend.sign(), if space is .Hsl { bend.sign() } else { 0.0 })
+            if turn == 0.0 { return c }
+            let off = srgb_slack(w)
+            let (most, least) = ends(hsl_or_hwb_as_srgb(space, c))
+            out[0] = (c[0] + turn * 120.0 * off / (most - least)).rem_euclid(360.0)
+            let light = (most + least) / 2.0
+            if space is .Hsl { out[1] = std.f64.max(c[1] + more * 100.0 * off / std.f64.min(light.abs(), (1.0 - light).abs()), 0.0) }
+        },
+        .A98 => {
+            // The curve is steep near 0. With these signs the errors add up in sRGB, where red and blue have a negative
+            // share of the green of `a98-rgb`.
+            let sign = bend.sign()
+            if sign == 0.0 { return c }
+            let xyz = to_xyz(w.space, w.numbers())
+            let light = apply(XYZ_TO_A98, xyz)
+            if light == [0.0, 0.0, 0.0] { return c }
+            for i in 0..3u64 {
+                let off = xyz_off(w.space, xyz) + light[i].abs() * A98_LIGHT_OFF
+                let way = if i == 1 { -sign } else { sign }
+                out[i] = a98_encoded(light[i] + way * off) + way * A98_OFF
+            }
+        },
+        _ => {},
+    }
+    out
+}
+
+/// `color-mix()`: CSS Color 5, section 3. `share` is the part of `b`, from 0 to 1, and `opacity` is below 1 if the
+/// percentages are less than 100 together.
+priv fn mixed(first: Wide, second: Wide, space: ColorSpace, way: Way, mut bend: Bend, share: f64, opacity: f64) -> Wide fails { BadValue } {
+    let a = first.to(space, mut bend)?
+    // The same colour gives the same numbers, with the same errors.
+    let b = if first == second { a.clone() } else { second.to(space, mut bend)? }
+    // #interpolation-missing: what is missing on one side is that of the other side.
+    let (p, q) = ([a.x[i] ?? (b.x[i] ?? 0.0) for i in 0..3u64], [b.x[i] ?? (a.x[i] ?? 0.0) for i in 0..3u64])
+    let has_alpha = a.alpha.is_some() || b.alpha.is_some()
+    let (from, to) = if has_alpha { (a.alpha ?? (b.alpha ?? 1.0), b.alpha ?? (a.alpha ?? 1.0)) } else { (1.0f64, 1.0f64) }
+    let alpha = from * (1.0 - share) + to * share
+    let hue = hue_at(space)
+    let out: [Option<f64>; 3] = [.None, .None, .None]
+    for i in 0..3u64 {
+        if a.x[i].is_none() && b.x[i].is_none() { continue }
+        out[i] = .Some(if hue == .Some(i) {
+            // Close to half a turn, or to none, rounding decides which way it goes.
+            let d = (q[i] - p[i]).abs()
+            let from_half = (d - 180.0).abs()
+            let from_none = std.f64.min(d, (360.0 - d).abs())
+            let from_edge = match way { .Shorter => from_half, .Longer => std.f64.min(from_half, from_none), _ => from_none }
+            if a.x[i].is_some() && b.x[i].is_some() && first != second && first.keeps_hue(space) && second.keeps_hue(space) {
+                let doubt = first.rounding_of_hue(a) + second.rounding_of_hue(b)
+                if from_edge < doubt { p[i] += bend.sign() * doubt }
+            }
+            let (x, y) = fixed_hues(p[i], q[i], way)
+            (x * (1.0 - share) + y * share).rem_euclid(360.0)
+        } else {
+            // #interpolation-alpha: multiplied by alpha while they are mixed.
+            let sum = p[i] * from * (1.0 - share) + q[i] * to * share
+            // #specifying-lab-lch and #specifying-oklab-oklch: a lightness is cut to 0 and 100%. Recorded: before the division by alpha.
+            if i == 0 && most_light(space) is .Some(most) { sum = std.f64.clamp(sum, 0.0, most) }
+            if alpha == 0.0 { sum } else { sum / alpha }
+        })
+    }
+    // Recorded: an alpha that is missing on both sides stays missing, also if the percentages are less than 100.
+    Wide { space, x: out, alpha: if has_alpha { .Some(alpha * opacity) } else { .None }, is_old: false }
+}
 
 /// The lightness of white, where a lightness is cut.
 priv fn most_light(s: ColorSpace) -> Option<f64> { match s { .Lab | .Lch => .Some(100.0), .Oklab | .Oklch => .Some(1.0), _ => .None } }
 
 /// #specifying-lab-lch and #specifying-oklab-oklch: a lightness is cut to 0 and 100%.
 fn Wide.with_limited_light(w: Wide) -> Wide {
-    let .Some(most) = most_light(w.space) else { return w }
-    let .Some(light) = w.x[0] else { return w }
-    Wide { x: [.Some(std.f64.clamp(light, 0.0, most)), w.x[1], w.x[2]], ..w }
+    let .Some(most) = most_light(w.space) else { return w.clone() }
+    let .Some(light) = w.x[0] else { return w.clone() }
+    Wide { x: [.Some(std.f64.clamp(light, 0.0, most)), w.x[1], w.x[2]], ..w.clone() }
 }
 
 /// Halves up, then into the range of a channel.
 priv fn channel(x: f64) -> u8 { std.f64.clamp((x + 0.5).floor(), 0.0, 255.0).to_u8() }
 
+/// What is painted on black, from 0 to 255.
+fn Wide.pixels(w: Wide) -> [f64; 3] fails { BadValue } {
+    let c = converted(w.space, .Srgb, w.numbers())
+    for n in c { if !(n.abs() <= MAX_CHANNEL) { fail BadValue {} } }
+    for i in 0..3u64 { c[i] = std.f64.clamp(c[i] * (w.alpha ?? 0.0), 0.0, 1.0) * 255.0 }
+    c
+}
+
 /// The colour that is painted. The old forms have 8 bits. The others are not rounded, and each channel is cut to
 /// what sRGB has.
 fn Wide.painted(w: Wide) -> bvideo.contract.Color fails { BadValue } {
     let alpha = w.alpha ?? 0.0
-    let c = as_srgb(w.space, w.numbers())
+    let c = converted(w.space, .Srgb, w.numbers())
     if w.is_old { return bvideo.contract.Color.from_srgb8(channel(c[0] * 255.0), channel(c[1] * 255.0), channel(c[2] * 255.0), alpha.to_f32()) }
     let out: [f64; 3] = [0.0, 0.0, 0.0]
     for i in 0..3 {

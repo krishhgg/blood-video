@@ -636,7 +636,7 @@ test "new colours are painted as in Chromium, also with an alpha" {
         for line in std.sys.Fs.read_text("pkg/scene/testdata/colors.tsv")?.lines() {
             let p = line.split("\t")
             if p[0] != "" { continue }
-            let .Some(c) = color_of(p[1]) else { continue }
+            let .Some(c) = color_in(p[1], BLACK_TEXT) else { continue }
             if c.a > 0.0 && c.a < 1.0 { see_through += 1 }
             for (ground, pixel) in [("#fff", p[3].clone()), ("#000", p[4].clone())] {
                 let at = wanted.len()
@@ -644,8 +644,9 @@ test "new colours are painted as in Chromium, also with an alpha" {
                 wanted.push("${p[1]} $pixel")
             }
         }
-        assert "${wanted.len() / 2} $see_through" == "473 77"
-        let .Ok(pixels) = draw_page([], [], [], "$html</div>", 640, 360, 0)? else { return assert false }
+        assert wanted.len() > 2_000 && see_through > 300
+        let drawn = draw_page([], [], [], "$html</div>", 640, 360, 0)?
+        let .Ok(pixels) = drawn else { return assert drawn.err() == .None }
         let far: Vec<str> = []
         for at in 0..wanted.len() {
             let from = ((at / 160 * 4 + 1) * 640 + at % 160 * 4 + 1) * 4

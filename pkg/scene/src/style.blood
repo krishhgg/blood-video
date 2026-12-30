@@ -112,7 +112,7 @@ fn Moves.in_order(m: Moves) -> Vec<Transform> {
 @derive(Eq, Show)
 pub struct TextStyle {
     pub color: bvideo.contract.Color = BLACK
-    /// The same colour as it was written, because `currentcolor` can stand for it in a gradient.
+    /// The same colour as it was written, for `currentcolor` inside of other colours.
     pub wide: Wide = BLACK_TEXT
     /// In order of preference. Empty means the browser's own choice.
     pub families: Vec<str> = []
@@ -199,6 +199,8 @@ pub struct Style {
     pub border: Four<Border> = NO_BORDERS
     /// What `border` is made from. Children can inherit it.
     priv sides: Four<Side> = NO_SIDES
+    /// Whether one of the colours was made from `currentcolor`, as in `color-mix()`.
+    priv mixes_current: bool = false
     pub corners: Four<Corner> = SQUARE
     /// The first one is on top.
     pub shadows: Vec<Shadow> = []

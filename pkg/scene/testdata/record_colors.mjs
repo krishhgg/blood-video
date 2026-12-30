@@ -74,11 +74,27 @@ const chosen = [
   "color-mix(in hsl, color-mix(in hsl, transparent, black 0%), color(xyz 0.5426 0.7923 none) 30%)",
   "color-mix(in hsl, color-mix(in hsl, hsl(110 74% 50% / 0), hsl(110 74% 50% / 0)), hsl(200 74% 50%))",
   "color-mix(in hwb, rebeccapurple, color-mix(in hwb, hwb(255.9deg 50% 59% / 50%), white))",
+  // Ordinary colours that are nearly greys, and greys: two of the ones nearest to a grey among those with whole channels, a
+  // named one, one of Tailwind, and white and gray.
+  ...["#feffff", "#040505", "#808081", "snow", "oklch(98.5% 0.001 106.423)", "white", "gray"].flatMap((x) => ["lch", "oklch"].map((space) => `color-mix(in ${space}, ${x}, blue)`)),
+  "color-mix(in lch, lab(50 0.25 0), blue)",
   // An alpha that is missing on both sides, with less than 100% together.
   "color-mix(in oklab, color-mix(in srgb, rgb(0 255 0 / none) 30%, rgb(0 255 0 / none) 30%), red)",
   // The lightness is cut before the division by alpha.
   "color-mix(in oklch, #0ce 0%, lab(120 69.39% -64.914 / 50%))",
   "color-mix(in lch, 1.6% transparent, oklch(1 0.0833 176))",
+  // Two hues that are the same, or opposite.
+  "color-mix(in lch increasing hue, tomato, tomato)",
+  "color-mix(in lch longer hue, tomato, tomato)",
+  "color-mix(in hsl, red, cyan)",
+  "color-mix(in oklch longer hue, oklch(0.5 0.1 20), oklch(0.5 0.1 20.01))",
+  "color-mix(in oklch decreasing hue, oklch(0.5 0.1 20), oklch(0.5 0.1 20.01))",
+  // Channels that are 0 up to rounding, where the curve is steep.
+  "color-mix(in a98-rgb, red, blue)",
+  "color(from red a98-rgb r g b)",
+  // A grey that has a hue in Chromium, and one that has none.
+  "color-mix(in oklch, color(a98-rgb 0.9 0.9 0.9), blue)",
+  "color-mix(in oklch, color(srgb 0.9 0.9 0.9), blue)",
 ];
 for (const color of chosen) cases.push(["", color]);
 cases.push(["hsl(3 68% 0%)", "color-mix(in hsl, hsl(89.3deg 6% 74%), currentcolor)"], ["rgb(100.4 100.4 100.4)", "rgb(from currentcolor calc(r * 2.5) calc(g * 2.5) calc(b * 2.5))"]);
