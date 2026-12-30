@@ -2007,3 +2007,116 @@ color	white	1	rgb(255, 255, 255)
 color	whitesmoke	1	rgb(245, 245, 245)
 color	yellow	1	rgb(255, 255, 0)
 color	yellowgreen	1	rgb(154, 205, 50)
+text-shadow	250rem, none	0	
+text-shadow	0.0rem 0, 0 0 7e1em #c22F	1	
+text-shadow	-0.75px 12em 1rem, 1.25em 100em 7e1em	1	
+text-shadow	-1px 0 .5em hsl(17 77 100%), 1.25px 100rem, 100rem +3em	1	
+text-shadow	.5 none hsla(-40 0% 0% / 0)	0	
+text-shadow	transparent 0em 250em 2em	1	
+text-shadow	0.0px .5rem +3px	1	
+text-shadow	12px 0	1	
+text-shadow	7e1px 250 rgb(254.5 12.5 128)	0	
+text-shadow	1em 0.0px hsl(0.3turn 254.5 50%)	1	
+text-shadow	0 7e1rem +3em rgb(0 254.5 300 / 55%), rgb(0%, 0%, 50%) 1.25em 0	1	
+text-shadow	0 0 0, hsl(17, 1, 120%, 1.5) 250em 0, .5em 0	0	
+text-shadow	auto +3% +3px, #349Aa67 -0.75deg 12rem 12px	0	
+text-shadow	grayish 100rem 0, 0 .5rem 0 rgb(0%, 87.5%, 120%), 0.0em -1px 0	0	
+text-shadow	0px 0, -0.75px 1rem	1	
+text-shadow	rgba(254.5, 12.5, 127.49, 0) +3rem +3px, 2em 250px 0 rgb(33.3%, 50%, 254.5, 0)	0	
+text-shadow	12 rgba(-4, 127.49, 77)	0	
+text-shadow	.5em 1em +3em, -0.75em +3em -1px #a31, 0.0px 7e1rem	0	
+text-shadow	+3px 0, 1em -0.75rem 0 rgba(254.5, 77, 77)	1	
+text-shadow	1.25rem 0.0em 0 rgb(127.49, 77, 12.5, 1.5), -0.75px +3px	1	
+text-shadow	rgb(33.3%, 50%, 128, 0) .5px 2px none none, -1rem none +3deg 1.25em rgba(12.5 1 255)	0	
+text-shadow	0 100em	1	
+text-shadow	rgb(120%, 87.5%, 254.5) .5em -1px, 100px .5px 0 rgb(128, 300, 127.49, .5)	0	
+text-shadow	rgb(120%, 33.3%, -5%, .5) 0 0 0	1	
+text-shadow	.5px 0 1.25deg hsl(0.3turn, 87.5%, 33.3%), -1 0deg none, #d167cd65 auto normal	0	
+text-shadow	.5rem 0, -1px -0.75rem 2rem	1	
+text-shadow	+3rem +3rem 1px, 100rem .5rem hsl(2rad 128 50% / 0.25), #fe17 12px -0.75em	1	
+text-shadow	0px 100px 7e1px, 250em 12em, 0 100em	1	
+text-shadow	.5px 0deg, 1.25px -0.75deg rgba(1 0 254.5 / 0), -1 +3px 100em none	0	
+text-shadow	2rem 0	1	
+text-shadow	250px 2rem, 0 1.25rem +3em hsl(359, 255, -5%, 1.5), #Fda4 0 0	0	
+text-shadow	250px -1em, rgb(127.49, 127.49, 128) 1.25em 0 .5rem, 0 1px 0.0rem	1	
+text-shadow	1px -0.75px #b31d2, none 0 -1rem	0	
+text-shadow	.5rem +3em #b788	1	
+text-shadow	+3em 250rem hsl(400, 10%, 50%, 1)	1	
+text-shadow	0 0 rgb(33.3% 10% 255)	1	
+text-shadow	auto 0 1.25 1.25 red	0	
+text-shadow	2rem 0.0em	1	
+text-shadow	+3em 7e1rem rgb(33.3%, 33.3%, 0%)	1	
+text-shadow	0.0px -0.75rem #c27, 100rem 0 12px	1	
+text-shadow	0 100em auto auto, normal none Tomato	0	
+text-shadow	2em 12px 0px	1	
+text-shadow	hsla(400 100% 87.5% / 0) 250px .5rem, #a842 -1rem .5px	1	
+text-shadow	250px 0 1.25em, 7e1rem -1em, transparent -0.75rem 7e1em 12em	1	
+text-shadow	+3px 250deg transparent	0	
+text-shadow	250em 0 7e1px, 0 7e1px 0 rgba(127.49, 77, 127.49)	1	
+text-shadow	hsl(359 0 87.5%) .5em 250rem, #75b74f 100rem 12px 1rem	1	
+text-shadow	2em 0	1	
+text-shadow	hsl(0.3turn, 254.5, 50%) normal none 2%, 1.25rem 7e1rem 1.25deg	0	
+text-shadow	0 0.0em 2px	1	
+text-shadow	0 0 1px, 0.0rem -1px -0.75em, 250rem .5em	0	
+text-shadow	rgb(100% 10% 120% / 1.5) 100px 100em 2rem	1	
+text-shadow	0 normal -0.75	0	
+text-shadow	-1px 0	1	
+text-shadow	0rem 250em 100rem hsl(400 33.3% 120% / 1), hsla(17, 10%, 10%, 0) 12rem 0 2rem	1	
+text-shadow	100em 2em, .5px 250px 12em #27fe3, rgb(50%, 50%, 1, 1) 0 0	0	
+text-shadow	0em 250px 2, 0em, none +3px	0	
+text-shadow	0 1em 7e1px, 1.25rem 2rem rgba(12.5, 255, 128)	1	
+text-shadow	-0.75px +3rem 12em, -0.75em 0, hsla(120deg, 87.5%, 100%) 7e1px 250em 1.25rem	1	
+text-shadow	1.25px 0 hsla(120deg, 100%, 100%, 1.5), 100rem 7e1px, rgb(120% 87.5% 10%) 0.0px 100rem .5em	1	
+text-shadow	hsla(2rad 87.5% -5% / 1) 2deg 7e1deg 0deg 0 normal, #bFb46c7c +3px 0 2px 12em	0	
+text-shadow	2rem 0 1.25px hsl(359, -5%, 10%, .5)	1	
+text-shadow	grayish +3px 100rem 0, grayish -1px 100rem 2em	0	
+text-shadow	0rem 1.25em 1.25rem, -1em 1px	1	
+text-shadow	auto auto none, 0% 100% none red	0	
+text-shadow	1.25rem .5rem	1	
+text-shadow	1.25px 1.25px, 0 0rem, 250em 0 +3px	1	
+text-shadow	1.25rem 0, grayish 250em 0em	0	
+text-shadow	hsl(200.5 120% 87.5%) -0.75em 0 0px, -0.75em -1rem 2px rgb(1 254.5 0)	1	
+text-shadow	1.25px 0 hsla(-40 0% 100%)	1	
+text-shadow	250em 100rem	1	
+text-shadow	+3rem 0, 0rem 250em 0	1	
+text-shadow	rgb(87.5% 0% -4) none 12 12em 1.25deg none, 1.25deg none none red	0	
+text-shadow	7e1px 0rem -1rem	0	
+text-shadow	-0.75rem 1.25em .5px, 100rem 0 250rem	1	
+text-shadow	1px 0, 12px .5em 0 rgb(10%, -5%, 120%, 0.25)	1	
+text-shadow	100em 1.25, normal	0	
+text-shadow	7e1px +3px	1	
+text-shadow	100px 250px 0	1	
+text-shadow	1.25em +3rem RGB(-4 77 255 / .5), 0 0, 0.0px 0rem -1rem	0	
+text-shadow	none -0.75rem 0 250px, 100 auto 0.0em 0 none	0	
+text-shadow	0 0 0.0px	1	
+text-shadow	0 .5em	1	
+text-shadow	-0.75px 2rem, +3em 0px 0.0px	1	
+text-shadow	7e1 -0.75rem +3% -1deg, +3px auto 12px 2px, 100px	0	
+text-shadow	12px 100em 100em, hsl(17, 12.5, 120%, 1) 0 -1em, +3em 0 0.0px	0	
+text-shadow	.5em 0, hsla(17 10% -5% / 1) -1em 0	1	
+text-shadow	12px 250px, hsla(90, 50%, 0%, .5) 2em +3rem, 12rem 100px 1.25em hsla(200.5 50% 50% / .5)	1	
+text-shadow	0.0px auto 0	0	
+text-shadow	0 .5px -1px, 0 0.0px 0, 1rem 250em transparent	0	
+text-shadow	1em -0.75rem #972526, 100rem -0.75px, #4e46bea -0.75px 100rem	0	
+text-shadow	0 100em, rgba(12.5 128 -4 / .5) .5em 0, 7e1px .5em 0 hsl(120deg, 0, 10%, 1.5)	0	
+text-shadow	0 none 1.25px none 0	0	
+text-shadow	hsl(200.5, 100%, -5%) 0 2em, 12rem 250em 0 #bFc9c	0	
+text-shadow	red 1px +3rem 1.25rem, hsla(0.3turn, 33.3%, -5%, 1) 0rem .5rem 12em	1	
+text-shadow	1.25rem -1px rgb(120% 0% 87.5%)	1	
+text-shadow	hsl(400 100% 50% / 55%) 2px -1 auto normal, #861 -1px	0	
+text-shadow	250rem +3px 0 hsl(90, 0, 100%, .5), 100rem 250rem .5px, hsl(17 128 87.5% / 55%) -0.75px 1.25em -0.75em	0	
+text-shadow	2px 100rem	1	
+text-shadow	hsl(200.5, 127.49, 120%, 55%) 12px 0 100em, -0.75px 1rem	0	
+text-shadow	none	1	
+text-shadow	NONE	1	
+text-shadow	none, 1px 1px	0	
+text-shadow	1px 1px none	0	
+text-shadow	1px 1px 1px 1px red	0	
+text-shadow	inset 1px 1px red	0	
+text-shadow	1px 1px inset	0	
+text-shadow	1px red 1px	0	
+text-shadow	red 1px 1px red	0	
+text-shadow	1px 1px -1px red	0	
+text-shadow	1px 1px,	0	
+text-shadow	1px, 1px	0	
+text-shadow	1px 1px red 2px	0	

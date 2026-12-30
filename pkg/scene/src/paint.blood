@@ -39,7 +39,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } | .TextShadow { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
         // A ring takes 114, a glyph 12 and a stop 20.
         bytes += 120 + many * 20
@@ -787,7 +787,7 @@ fn Painter.resource(mut p: Painter, kind: bvideo.contract.ResourceKind, sha256: 
 
 /// One thing in a line: text, or the background of an inline element.
 @derive(Copy)
-priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: bvideo.contract.Color }
+priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: bvideo.contract.Color, look: u64 }
 
 /// The lines of a box. In each line, an inline element paints its background and then what is in it.
 fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
@@ -800,7 +800,8 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     if !p.is_seen(at, EVERYWHERE) { return }
     p.check_inline(at, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
-    for item in items {
+    for n in 0..items.len() {
+        let item = items[n]
         if !item.is_text {
             let fragment = p.lines[at].fragments[item.i]
             let (left, top) = (snap(x + fragment.x), snap(y + fragment.y))
@@ -812,14 +813,69 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
             continue
         }
         // Glyphs can reach out of their line, so for text the place does not count.
-        if item.color.a > 0.0 { p.seen += 1 }
-        let piece = p.lines[at].pieces[item.i].clone()
-        let font = p.resource(.Font, faces[piece.face].sha256)
-        // The baseline is on a whole pixel before any transform.
-        let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
-        let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        if p.shows_letters(at, item) { p.seen += 1 }
+        // The shadows of a text lie under all of its letters on this line, whatever files they come from.
+        if n == 0 || !items[n - 1].is_text || items[n - 1].part != item.part || items[n - 1].baseline != item.baseline {
+            let end = n + 1
+            while end < items.len() && items[end].is_text && items[end].part == item.part && items[end].baseline == item.baseline { end += 1 }
+            p.text_shadows(faces, at, items[n..end])
+        }
+        let (font, size, glyphs) = p.letters(faces, at, item.i)
+        p.commands.push(.DrawGlyphs { font, size, color: item.color, glyphs })
     }
+}
+
+/// The font, the size and the glyphs of a piece of text.
+fn Painter.letters(mut p: Painter, faces: Vec<Face>, at: u64, i: u64) -> (u32, f32, Vec<bvideo.contract.Glyph>) {
+    let piece = p.lines[at].pieces[i].clone()
+    let font = p.resource(.Font, faces[piece.face].sha256)
+    // The baseline is on a whole pixel before any transform.
+    let (left, baseline) = ((p.sites[at].x + piece.x).to_f64() / 64.0, snap(p.sites[at].y + piece.baseline).to_f64())
+    let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
+    (font, f(piece.size.to_f64() / 65536.0), glyphs)
+}
+
+/// Whether a text or one of its shadows has a colour.
+fn Painter.shows_letters(p: Painter, at: u64, item: LineItem) -> bool {
+    item.color.a > 0.0 || p.boxes[at].paragraph.looks[item.look].style.text.shadows.any({ c => (c.color ?? item.color).a > 0.0 })
+}
+
+/// The shadows of one text on one line. `items` are its pieces.
+fn Painter.text_shadows(mut p: Painter, faces: Vec<Face>, at: u64, items: [LineItem]) {
+    let shadows = p.boxes[at].paragraph.looks[items[0].look].style.text.shadows.clone()
+    let is_refused = false
+    // The first shadow is on top.
+    for i in 0..shadows.len() {
+        let c = shadows[shadows.len() - 1 - i]
+        let color = c.color ?? items[0].color
+        if color.a == 0.0 { continue }
+        for item in items {
+            let (font, size, glyphs) = p.letters(faces, at, item.i)
+            if c.blur > 0.0 && !p.can_blur(size) {
+                // If not, nothing of it can be seen.
+                if p.is_on_page(p.around_letters(at, item.i, c)) { is_refused = true }
+                continue
+            }
+            p.commands.push(.TextShadow { font, size, color, offset: bvideo.contract.Point { x: f(c.x), y: f(c.y) }, blur: f(c.blur), glyphs })
+        }
+    }
+    if is_refused {
+        p.found.error("BV5010", "text-shadow", "a blurred shadow is not supported if the text is turned, skewed, mirrored, stretched, or larger than 256 px", p.boxes[at].paragraph.looks[items[0].look].source.clone(), "Remove the blur, or the transform.")
+    }
+}
+
+/// Whether the drawing can blur letters of this size, with all transforms around them.
+fn Painter.can_blur(p: Painter, size: f32) -> bool {
+    let m = p.map()
+    m[1] == 0.0 && m[2] == 0.0 && m[0] > 0.0 && (m[0] - m[3]).abs() <= m[0] * 0.000001 && font.Turn.of(size.to_f64(), m[0], 0.0, 0.0, m[3]).is_small()
+}
+
+/// Where a shadow of a piece of text can be. Letters can reach out of their line, but not by four times their size.
+fn Painter.around_letters(p: Painter, at: u64, i: u64, c: TextShadow) -> Extent {
+    let piece = p.lines[at].pieces[i]
+    let (x, y) = ((p.sites[at].x + piece.x).to_f64() / 64.0 + c.x, (p.sites[at].y + piece.baseline).to_f64() / 64.0 + c.y)
+    let reach = piece.size.to_f64() / 16384.0 + 1.5 * c.blur
+    Extent { left: x - reach, top: y - reach, right: x + piece.width.to_f64() / 64.0 + reach, bottom: y + reach }
 }
 
 /// Where a part of an inline element is, before any rounding.
@@ -845,7 +901,7 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
         }
         let is_there = false
         for item in items {
-            if item.part >= part && item.part < end && item.color.a > 0.0 && (item.is_text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
+            if item.part >= part && item.part < end && (if item.is_text { p.shows_letters(at, item) } else { item.color.a > 0.0 }) && (item.is_text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
         }
         if s.opacity < 1.0 && is_there { p.refuse_inline_opacity(source) }
         if s.layer.is_some() && is_there { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
@@ -872,10 +928,10 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
     for part in 0..parts.len() {
         match parts[part] {
             // Clear text too, because it counts for the clips around it.
-            .Text { node, .. } => {
+            .Text { node, look, .. } => {
                 for i in 0..p.lines[at].pieces.len() {
                     let piece = p.lines[at].pieces[i]
-                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
+                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color, look }) }
                 }
             },
             .Open { look, .. } => {
@@ -884,7 +940,7 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
                 if s.background.a == 0.0 { continue }
                 for i in 0..p.lines[at].fragments.len() {
                     let fragment = p.lines[at].fragments[i]
-                    if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, is_text: false, i, color: s.background }) }
+                    if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, is_text: false, i, color: s.background, look }) }
                 }
             },
             .Close { .. } | .Blank { .. } => {},

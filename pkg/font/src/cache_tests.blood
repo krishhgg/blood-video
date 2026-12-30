@@ -66,9 +66,34 @@ test "colours share masks where they look the same" {
     assert c.len() == 3
 }
 
+test "a mask without contrast is the coverage as it was filled" {
+    provide { std.sys.Host } {
+        let f = read_font(testdata("moves.ttf")?)?
+        let glyph = f.glyph_id('A')?
+        let c = MaskCache.new(1_000_000)
+        let black = Tone.of(0, 0, 0)
+        let (dx, size) = (ONE / 4, 32 * ONE)
+        let bare = draw(f, glyph, size, dx, 0, black, Look { contrast: false })?.coverage
+        assert f.mask(glyph, size, dx, 0, Tone.none())?.coverage == bare
+        // Each of the eight curves gives another mask, and the cache keeps all nine.
+        for v in [0u8, 40, 70, 100, 140, 170, 200, 255] {
+            assert c.mask(1, f, glyph, size, dx, 0, Tone.of(v, v, v))?.coverage != bare
+        }
+        assert c.len() == 8
+        for _ in 0..2 {
+            assert c.mask(1, f, glyph, size, dx, 0, Tone.none())?.coverage == bare
+            assert c.len() == 9
+        }
+        // Above 256 px no colour has contrast, so there is one mask for all.
+        let large = c.mask(1, f, glyph, MAX_MASK_SIZE + 1, 0, 0, Tone.none())?.coverage.clone()
+        assert c.mask(1, f, glyph, MAX_MASK_SIZE + 1, 0, 0, black)?.coverage == large
+        assert c.len() == 10
+    }
+}
+
 priv fn turned(size: f64, degrees: f64) -> Turn {
     let (s, c) = std.f64.sin_cos(degrees * 3.141592653589793 / 180.0)
-    Turn { a: px(c * size), b: px(s * size), c: px(-s * size), d: px(c * size) }
+    Turn.of(size, c, s, -s, c)
 }
 
 test "an em of 256 px is small at every angle, and a longer one is not" {
@@ -80,8 +105,8 @@ test "an em of 256 px is small at every angle, and a longer one is not" {
     // Upright text needs no allowance.
     assert Turn.upright(MAX_MASK_SIZE).is_small() && !Turn.upright(MAX_MASK_SIZE + 1).is_small()
     // Both directions count, also when only their length is too much.
-    let (short, long) = (100 * ONE, 200 * ONE)
-    assert !Turn { a: short, b: 0, c: long, d: long }.is_small()
-    assert !Turn { a: long, b: long, c: 0, d: short }.is_small()
-    assert Turn { a: short, b: short, c: short, d: short }.is_small()
+    let (short, long) = (100.0f64, 200.0f64)
+    assert !Turn.of(1.0, short, 0.0, long, long).is_small()
+    assert !Turn.of(1.0, long, long, 0.0, short).is_small()
+    assert Turn.of(1.0, short, short, -short, short).is_small()
 }

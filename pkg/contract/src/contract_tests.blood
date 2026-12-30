@@ -91,6 +91,14 @@ priv fn golden_display() -> DisplayList {
                 paint: sky
             },
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
+            .TextShadow {
+                font: 1
+                size: 64.0
+                color: Color.from_srgb8(0, 0, 0, 0.5)
+                offset: Point { x: 0.0, y: 2.0 }
+                blur: 6.0
+                glyphs: [Glyph { id: 43, x: 0.0, y: 0.0 }, Glyph { id: 72, x: 46.25, y: 0.0 }]
+            },
             .DrawGlyphs {
                 font: 1
                 size: 64.0
@@ -139,7 +147,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "44c5615b54f56db0637d056cc6122f8ff9a98dca3914fc56c53526fbd6de4cdd"
+        assert std.enc.hex_str(display_hash(want)) == "2190606c31cbd5364d960281b2d7001481e596916421f25149ab6fe5846df0f9"
     }
 }
 
@@ -296,6 +304,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
         _ => {
             let glyphs: Vec<Glyph> = []
             for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }
+            if t.bool() { return Command.TextShadow { font: 1, size: draw_size(mut t), color: draw_color(mut t), offset: draw_point(mut t), blur: draw_size(mut t), glyphs } }
             Command.DrawGlyphs { font: 1, size: draw_size(mut t), color: draw_color(mut t), glyphs }
         },
     }

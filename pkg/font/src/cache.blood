@@ -15,14 +15,14 @@ pub struct MaskCache {
 /// Counted for each mask on top of its pixels, so that empty ones do not pile up for free.
 priv const ENTRY: u64 = 128
 
-@derive(Copy, Eq, Hash)
+@derive(Eq, Hash)
 priv struct MaskKey {
     font: u32
     glyph: u32
     turn: Turn
     dx: i64
     dy: i64
-    /// Eight values, so text in many colours shares masks. Always the same above the size where
+    /// Nine values with the one for no contrast, so text in many colours shares masks. Always the same above the size where
     /// colour stops mattering.
     tone: Tone
     weight: Weight
@@ -50,7 +50,7 @@ pub fn MaskCache.mask_turned(mut c: MaskCache, font: u32, f: Font, glyph: u32, w
         c.bytes = 0
     }
     c.bytes += cost
-    c.places.insert(key, c.masks.len())
+    c.places.insert(move key, c.masks.len())
     c.masks.push(move m)
     c.masks[c.masks.len() - 1]
 }

@@ -243,6 +243,10 @@ test "sizes are not negative" {
     assert list_verdict([], [shadow(square, -1.0)])? == "blur is negative"
     assert list_verdict([font("a")], [draw_text(0)])? == "ok"
     assert list_verdict([font("a")], [.DrawGlyphs { font: 0, size: -1.0, color: black(), glyphs: [] }])? == "font size is negative"
+    let shadow: fn(f32, f32) -> Command = { size, blur => .TextShadow { font: 0, size, color: black(), offset: Point { x: -1.0, y: 0.5 }, blur, glyphs: [] } }
+    assert list_verdict([font("a")], [shadow(1.0, 0.0)])? == "ok"
+    assert list_verdict([font("a")], [shadow(-1.0, 0.0)])? == "font size is negative"
+    assert list_verdict([font("a")], [shadow(1.0, -1.0)])? == "blur is negative"
 }
 
 priv fn ring(outer: RoundedRect, inner: RoundedRect) -> Command { Command.FillRing { outer, inner, color: black() } }
@@ -599,6 +603,7 @@ priv fn color_verdicts(color: Color) -> str fails { Error } {
         if list_verdict([], [c.clone()])? != first { return "differs" }
     }
     if list_verdict([font("a")], [.DrawGlyphs { font: 0, size: 1.0, color, glyphs: [] }])? != first { return "differs" }
+    if list_verdict([font("a")], [.TextShadow { font: 0, size: 1.0, color, offset: point, blur: 0.0, glyphs: [] }])? != first { return "differs" }
     first
 }
 

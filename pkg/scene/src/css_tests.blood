@@ -50,7 +50,7 @@ test "values are read as Chromium reads them" {
             if line.starts_with("font-family\t") { gaps[3] += 1 }
         }
         assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
-        assert gaps == [40, 4, 1, 12]
+        assert gaps == [44, 4, 1, 12]
     }
 }
 
@@ -82,6 +82,17 @@ test "em and currentcolor use the font size and colour of the element" {
     assert styled("font-size: 20000px").text.size == 10000.0
     // The parent's colour is the current one for `color` itself.
     assert styled("color: currentcolor").text.color == color(1, 2, 3)
+}
+
+test "a text shadow without a colour has none of its own" {
+    let s = styled("text-shadow: 1em 2px, red -1px 0 3px, 0 0 1px currentcolor; font-size: 20px; color: red").text.shadows
+    assert s == [
+        TextShadow { x: 20.0, y: 2.0, blur: 0.0, color: .None }
+        TextShadow { x: -1.0, y: 0.0, blur: 3.0, color: .Some(color(255, 0, 0)) }
+        TextShadow { x: 0.0, y: 0.0, blur: 1.0, color: .None }
+    ]
+    assert styled("text-shadow: 1px 1px; text-shadow: none").text.shadows == []
+    for wrong in ["1px", "1px 1px -1px", "1px 1px 1px 1px", "inset 1px 1px", "1px 1px none", "none, 1px 1px", "red 1px 1px red", "1px 1px,"] { assert refusals("text-shadow: $wrong") == ["BV2002"] }
 }
 
 test "a line height is a factor or a length" {

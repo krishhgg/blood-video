@@ -193,6 +193,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
+                // Edges of letters are up to 7 off. The clear letters, of which only the shadow shows, are 2 off.
+                if name == "text-shadows" && (different(pixels, wanted, 7) > 0 || different_in(pixels[120 * 2560..180 * 2560], wanted[120 * 2560..180 * 2560], page.width, 480, 640, 2) > 0) { wrong.push("$name: a shadow is wrong\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
                 if name == "thin-clips" && different(pixels, wanted, 20) > 0 { wrong.push("$name: something is missing, or should not be there\n") }
                 for m in misses(pixels, wanted, page) { wrong.push("$name: $m\n") }
@@ -272,10 +274,64 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .FillRing { .. } => "border",
             .BoxShadow { .. } => "shadow",
             .DrawGlyphs { .. } => "text",
+            .TextShadow { .. } => "cast",
             _ => "other",
         })
     }
     std.text.join(out, " ")
+}
+
+/// The colour of each text shadow, and "text" for each text, in the order in which they are painted.
+priv fn painted_casts(faces: Vec<Face>, html: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    let out: Vec<str> = []
+    for command in paint(lay_out(t, [], faces, 640, 360), [], faces, 640, 360).list.commands {
+        match command {
+            .TextShadow { color, offset, blur, glyphs, .. } => out.push("${if color.r > 0.9 { "red" } else if color.b > 0.9 { "blue" } else { "black" }} ${offset.x} ${offset.y} $blur ${glyphs.len()}"),
+            .DrawGlyphs { .. } => out.push("text"),
+            _ => {},
+        }
+    }
+    out
+}
+
+test "text shadows lie under their text, and the first one is on top" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (style, inner, wanted) in [
+            ("text-shadow: 1px 2px 3px red, 4px 5px blue", "ab", "blue 4.0 5.0 0.0 2, red 1.0 2.0 3.0 2, text")
+            // The size is that of the element with the shadow, and the colour that of the text.
+            ("font-size: 20px; text-shadow: 1em 0", "a<span style=\"font-size: 40px; color: red\">b</span>", "black 20.0 0.0 0.0 1, text, red 20.0 0.0 0.0 1, text")
+            ("text-shadow: 1px 0 red", "a<span style=\"text-shadow: none\">b</span>", "red 1.0 0.0 0.0 1, text, text")
+            // Two lines.
+            ("width: 1px; text-shadow: 1px 0 red", "a b", "red 1.0 0.0 0.0 1, text, red 1.0 0.0 0.0 1, text")
+            // Clear letters have a shadow, but a clear shadow is nothing.
+            ("color: transparent; text-shadow: 1px 0 red, 2px 0 transparent, 3px 0", "a", "red 1.0 0.0 0.0 1, text")
+            // The letters of another file.
+            ("font-family: Poppins, 'PT Serif'; text-shadow: 1px 0 red, 2px 0 blue", "a\u{434}", "blue 2.0 0.0 0.0 1, blue 2.0 0.0 0.0 1, red 1.0 0.0 0.0 1, red 1.0 0.0 0.0 1, text, text")
+        ] {
+            let html = "<div style=\"font-family: Poppins; $style\">$inner</div>"
+            assert "$style: ${std.text.join(painted_casts(fonts, html)?, ", ")}" == "$style: $wanted"
+        }
+    }
+}
+
+test "a blurred text shadow is reported where the drawing has no rule for it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (style, wanted) in [
+            ("text-shadow: 1px 1px 2px red", ""), ("text-shadow: 1px 1px 2px red; transform: scale(1.5)", ""), ("text-shadow: 1px 1px red; transform: rotate(5deg)", "")
+            ("text-shadow: 1px 1px 2px red; transform: rotate(5deg)", "BV5010 text-shadow"), ("text-shadow: 1px 1px 2px red; transform: skewX(5deg)", "BV5010 text-shadow")
+            ("text-shadow: 1px 1px 2px red; transform: scaleX(-1)", "BV5010 text-shadow"), ("text-shadow: 1px 1px 2px red; transform: scale(1.5, 1.4)", "BV5010 text-shadow")
+            ("text-shadow: 1px 1px 2px red; font-size: 256px", ""), ("text-shadow: 1px 1px 2px red; font-size: 257px", "BV5010 text-shadow")
+            ("text-shadow: 1px 1px 2px red; font-size: 200px; transform: scale(1.5)", "BV5010 text-shadow"), ("text-shadow: 1px 1px red; font-size: 300px", "")
+            // Nobody sees these.
+            ("text-shadow: 1px 1px 2px transparent; transform: rotate(5deg)", ""), ("text-shadow: 1px 1px 2px red; transform: translate(2000px) rotate(5deg)", "")
+        ] {
+            assert "$style: ${std.text.join(painted_reports(fonts, "<div style=\"width: 90px; font-family: Poppins; $style\">a</div>")?, ", ")}" == "$style: $wanted"
+        }
+    }
 }
 
 test "the sides of a border are drawn by themselves where Chromium does" {
@@ -695,7 +751,7 @@ test "turns that end upright have an exact matrix" {
 
 /// Values that are valid CSS, ordinary ones and extreme ones, with "|" between them. Reading a style refuses
 /// numbers above 1e10, so larger ones would test nothing here.
-priv const RANDOM_STYLES: [(str, str); 17] = [
+priv const RANDOM_STYLES: [(str, str); 18] = [
     ("transform", "none|scale(1000000)|scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000)|scale(1e10) scale(1e-10)|scale(0)|scale(1e-10)|skewX(90deg)|skewY(90deg)|skew(90deg, 90deg)|skewX(270deg)|skewX(90deg) skewX(-90deg)|skewX(20deg)|translate(0px)|translate(9999999px, -1e10%)|rotate(1e10deg)|rotate(12deg) scale(0.5, 2)|matrix(1e10, 0, 0, 1, 0, 0)|matrix(1, 2, 3, 4, 5, 6)"),
     ("transform-origin", "0 0|1e10% 50%|-9999999px 9999999px|right bottom"),
     ("background-image", "none|linear-gradient(red)|linear-gradient(red 50%)|linear-gradient(1e10deg, red, blue)|linear-gradient(red -1e10%, blue 1e10%)|linear-gradient(to top left, red 9999999px, blue 0.0000001px)|linear-gradient(red, blue)|linear-gradient(red 5px 5px, blue, rgba(0, 0, 0, 0) 3px)"),
@@ -707,6 +763,7 @@ priv const RANDOM_STYLES: [(str, str); 17] = [
     ("top", "0px|-400px|0.6px|-999999px"),
     ("border-left-width", "0px|0.3px|7px"),
     ("box-shadow", "none|0 0 0 9999999px red|-9999999px 9999999px 9999999px -9999999px red|1px 2px 3px 4px rgba(0, 0, 0, 0.3), 0 0 5px transparent"),
+    ("text-shadow", "none|9999999px -9999999px 9999999px red|1px 2px 3px rgba(0, 0, 0, 0.3), 0 0 5px transparent|1em 1em"),
     ("opacity", "1|0.99|0.5|0|1e-30"),
     ("overflow", "visible|hidden"),
     ("position", "static|relative|absolute"),
@@ -715,7 +772,7 @@ priv const RANDOM_STYLES: [(str, str); 17] = [
     ("height", "auto|0px|0.3px|50%|70px|999999px"),
 ]
 
-priv const RANDOM_SPANS: [str; 5] = ["color: transparent", "background-color: red", "background-color: rgba(9, 9, 9, 0.3); font-size: 40px", "box-shadow: 0 0 3px red", "box-shadow: 0 0 0 2px transparent; letter-spacing: 3px"]
+priv const RANDOM_SPANS: [str; 6] = ["color: transparent; text-shadow: 0 0 2px red", "color: transparent", "background-color: red", "background-color: rgba(9, 9, 9, 0.3); font-size: 40px", "box-shadow: 0 0 3px red", "box-shadow: 0 0 0 2px transparent; letter-spacing: 3px"]
 
 test "every page can be written or is reported" (seed: u64) {
     provide { std.sys.Host } {

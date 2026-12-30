@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 69 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 70 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -88,6 +88,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Shadows that are stretched
 
 `stretched-shadows.html` has 48 boxes with a blurred shadow, scaled by different factors, half of them on whole pixels. In the upper half one factor is at most 4 times the other, and in the lower half it is more, so painting the page must give the warning BV5013. The browser ends a shadow with a hard edge if the element is only scaled. We do too, and differ by up to 16 of 255 in a few pixels, and by 29 without that edge.
+
+### Text shadows
+
+`text-shadows.html` has 24 texts with shadows: with and without a blur, up to three on one text, inherited by an element with another size or colour, on several lines, under clear letters, cut off, translucent, scaled, moved and turned. A pixel may be 7 of 255 off, and 2 under the clear letters.
 
 ### Text in a box that hides its overflow
 

@@ -47,6 +47,10 @@ pub struct Corner { pub x: Length, pub y: Length }
 @derive(Copy, Eq, Show)
 pub struct Shadow { pub x: f64, pub y: f64, pub blur: f64, pub spread: f64, pub color: bvideo.contract.Color }
 
+/// One of `text-shadow`. Without a colour it has that of the text, also if the text only inherits the shadow.
+@derive(Copy, Eq, Show)
+pub struct TextShadow { pub x: f64, pub y: f64, pub blur: f64, pub color: Option<bvideo.contract.Color> }
+
 /// Where the colours of a linear gradient go.
 @derive(Copy, Eq, Show)
 pub enum Towards {
@@ -89,6 +93,8 @@ pub struct TextStyle {
     pub wraps: bool = true
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
+    /// The first one is on top.
+    pub shadows: Vec<TextShadow> = []
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false

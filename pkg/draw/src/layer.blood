@@ -240,6 +240,14 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
             let (x, y) = (offset.x.to_f64(), offset.y.to_f64())
             Bounds { from: Spot { x: b.from.x + x - more, y: b.from.y + y - more }, to: Spot { x: b.to.x + x + more, y: b.to.y + y + more } }
         },
+        .TextShadow { blur, .. } => if step is .Glyphs { text } {
+            // Three deviations more than the letters have without the blur. It read less than that.
+            let area = area_of_text(text)
+            if area.left >= area.right || area.top >= area.bottom { return .None }
+            let (b, wide) = (bounds_of_area(area), blur.to_f64() * m.a.abs())
+            let more = if blur > 0.0 { 1.5 * wide - reach_of(std.f64.min(wide / 2.0, MAX_DEVIATION)).to_f64() } else { 0.0 }
+            moved(Bounds { from: Spot { x: b.from.x - more, y: b.from.y - more }, to: Spot { x: b.to.x + more, y: b.to.y + more } }, inverse(m))
+        } else { return .None },
         _ => if step is .Glyphs { text } { moved(bounds_of_area(area_of_text(text)), inverse(m)) } else { return .None },
     }
     if has_area(bounds) { .Some(bounds) } else { .None }
