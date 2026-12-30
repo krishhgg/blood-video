@@ -109,3 +109,17 @@ export function sumMisses(pictures) {
     worst: areas.reduce((a, b) => (a && a.over / a.flat >= b.over / b.flat ? a : b), undefined),
   };
 }
+
+const percent = (part) => `${(part * 100).toFixed(5)}%`;
+
+/**
+ * Compares a miss that sumMisses added up with one that is known: `known` has the largest error and the part of all flat
+ * pixels that may be over the line. `text` names the miss and what is allowed. `problems` is empty if it is not larger.
+ */
+export function knownMiss({ flat, over, error, pictures }, line, known) {
+  const share = over / flat;
+  const problems = [];
+  if (!(error <= known.error)) problems.push(`flat colours are off by ${error}, and ${known.error} is the most that is known`);
+  if (!(share <= known.share)) problems.push(`${percent(share)} of the flat pixels are off by more than ${line}, and ${percent(known.share)} is the most that is allowed`);
+  return { problems, text: `${percent(share)} of the flat pixels are off by more than ${line}, by up to ${error}, in ${pictures} pictures. Allowed: ${percent(known.share)}, by up to ${known.error}` };
+}
