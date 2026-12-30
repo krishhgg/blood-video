@@ -16,6 +16,8 @@ FONTS = {
     "off": [(100, 118, 107, 5, 88, 127)],
     "two": [(32, 38, 36, 1, 28, 40), (109, 136, 128, 0, 101, 136)],
 }
+# For the rows: noise with opaque, clear and partly transparent pixels.
+MIXED = [(109, 136, 128, 0, 101, 136)]
 CHARACTERS = {"noise": 0x1F600, "face": 0x1F44B}
 # Characters that Unicode shows as text unless U+FE0F follows.
 SIGNS = {"check": 0x2714, "heart": 0x2764, "sun": 0x2600}
@@ -25,6 +27,14 @@ FONTS_OF_SIGNS = {"signs": [(109, 136, 128, 0, 101, 136)]}
 def noise(w, h, seed):
     r = random.Random(seed)
     return [[(r.randrange(256), r.randrange(256), r.randrange(256), 255) for _ in range(w)] for _ in range(h)]
+
+
+def mixed(w, h, seed):
+    """Noise in blocks of 9 pixels, each of them opaque, clear, of one alpha, or of any alpha for each pixel."""
+    r = random.Random(seed)
+    kinds = [[r.choice(["opaque", "opaque", "clear", "even", "any"]) for _ in range(w // 9 + 1)] for _ in range(h // 9 + 1)]
+    alpha = {"opaque": lambda: 255, "clear": lambda: 0, "even": lambda: 120, "any": lambda: r.randrange(256)}
+    return [[(r.randrange(256), r.randrange(256), r.randrange(256), alpha[kinds[y // 9][x // 9]]()) for x in range(w)] for y in range(h)]
 
 
 def face(w, h):
@@ -113,7 +123,9 @@ if __name__ == "__main__":
     for font, strikes in FONTS.items():
         build(font, f"{sys.argv[1]}/{font}.ttf", CHARACTERS, strikes, pictures(font))
     # The same pictures for letters. Our painter draws `rows_cases.json` with it, because it does not take emoji yet.
-    build("letters", f"{sys.argv[1]}/letters.ttf", {"noise": ord("X"), "face": ord("Y")}, FONTS["one"], pictures("one"))
+    drawn = [{"noise": mixed(w, h, f"mixed {ppem}"), "face": face(w, h)} for ppem, w, h, *_ in MIXED]
+    build("mixed", f"{sys.argv[1]}/mixed.ttf", CHARACTERS, MIXED, drawn)
+    build("letters", f"{sys.argv[1]}/letters.ttf", {"noise": ord("X"), "face": ord("Y")}, MIXED, drawn)
     for font, strikes in FONTS_OF_SIGNS.items():
         build(font, f"{sys.argv[1]}/{font}.ttf", SIGNS, strikes, [{kind: noise(w, h, f"{kind} {ppem}") for kind in SIGNS} for ppem, w, h, *_ in strikes])
     build("plain", f"{sys.argv[1]}/plain.ttf", SIGNS)

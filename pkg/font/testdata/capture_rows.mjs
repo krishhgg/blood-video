@@ -10,7 +10,7 @@ const face = (name, file) => `@font-face{font-family:${name};src:url(data:font/t
 mkdirSync(out, { recursive: true });
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 640 }, deviceScaleFactor: 1 });
-await page.setContent(`<!doctype html><html lang="en"><style>${face("one", `${fonts}/one.ttf`)}${face("Poppins", poppins)}body{margin:0;background:white}</style><div id="a"></div>`);
+await page.setContent(`<!doctype html><html lang="en"><style>${face("one", `${fonts}/mixed.ttf`)}${face("Poppins", poppins)}body{margin:0;background:white}</style><div id="a"></div>`);
 await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const widths = [];
 for (const [n, c] of cases.entries()) {
