@@ -1,5 +1,6 @@
 /// The computed values that a script gets from `getComputedStyle`: CSSOM, https://www.w3.org/TR/cssom-1/#resolved-values.
-/// Only `background-color` so far. Its texts are those of `testdata/color-texts.tsv`, recorded in Chromium.
+/// Only `background-color`, `display` and `animation-name` so far. The texts are those of `testdata/color-texts.tsv` and
+/// `testdata/computed-names.tsv`, recorded in Chromium.
 namespace bvideo.scene
 
 /// We cannot tell the value. The reason is a sentence for the user.
@@ -7,16 +8,62 @@ pub struct NoValue { pub reason: str }
 
 /// The computed value of a property of the element with this id, as a browser writes it.
 ///
+/// `running animations` is no property but a question of our own: the names of the animations that the element or anything in it
+/// has now, or `none`. A browser sends events for exactly these, and they bubble: CSS Animations Level 1, section 5.
+///
 /// `t` is the tree and `found` the findings that belong to these styles, see [[styles_now]].
 pub fn Styled.computed(s: Styled, t: Tree, found: Findings, id: u32, name: str) -> str fails { NoValue } {
-    if name != "background-color" { fail NoValue { reason: "we have no computed value for `${shortened(name)}`, only for `background-color`" } }
+    if !(name is "background-color" | "display" | "animation-name" | "running animations") { fail NoValue { reason: "we have no computed value for `${shortened(name)}`, only for `background-color`, `display` and `animation-name`" } }
     // What a rule or a declaration with an error would have changed is not known.
     for d in found.list { if d.severity == .Error { fail NoValue { reason: "the page has an error, so its styles could be wrong: ${d.message}" } } }
     let place = try { place_of(t, id)? } catch { _ => fail NoValue { reason: "the element is not in the page" } }
+    if name == "running animations" { return s.animations_in(t, place)? }
     let .Some(kept) = s.elements.lookup(place) else { fail NoValue { reason: "the element has no box, for example because of `display: none`" } }
     if kept.style.lost_values { fail NoValue { reason: "it is an inline element with a block in it, and we do not keep its own values" } }
+    if name == "display" { return display_text(kept.style, t.node(place).text)? }
+    if name == "animation-name" { return animation_text(kept.style)? }
     let .Some(color) = kept.style.background_wide else { fail NoValue { reason: "we do not know how a browser writes this colour: only names, `#`, `rgb()`, `hsl()`, `hwb()` and `oklch()` with plain numbers are known" } }
     color.text() ?? fail NoValue { reason: "we do not know how a browser writes this colour: a number in it is too small" }
+}
+
+/// Also those of a `::before` and `::after`, which stand after all places of the tree. What has no box has no animation.
+priv fn Styled.animations_in(s: Styled, t: Tree, top: u64) -> str fails { NoValue } {
+    let names: Vec<str> = []
+    for key in s.order {
+        let place = if key >= PARTS { (key - PARTS) / 2 } else { key }
+        while place != top && place != ROOT && place != NONE { place = t.nodes[place].parent }
+        if place != top { continue }
+        let .Some(kept) = s.elements.lookup(key) else { continue }
+        if kept.style.lost_values { fail NoValue { reason: "an inline element in it has a block in it, and we do not keep whether it has an animation" } }
+        for motion in kept.style.motion { for one in motion.running { if !names.contains(one.name) { names.push(one.name.clone()) } } }
+    }
+    if names.is_empty() { "none" } else { std.text.join(names, ", ") }
+}
+
+/// By CSS Display Module Level 3, section 2.7, what is absolute or in a flex box is a block. The box has that already.
+priv fn display_text(s: Style, tag: str) -> str fails { NoValue } {
+    if tag == "button" && (s.is_list_item || (s.told_display ?? s.display) == .Inline) { fail NoValue { reason: "a browser has rules of its own for `display` on a <$tag>" } }
+    if s.is_list_item { return "list-item" }
+    match s.told_display ?? s.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" }
+}
+
+/// A name that needs an escape or quotes has no recorded rule.
+priv fn animation_text(s: Style) -> str fails { NoValue } {
+    let names = motion_of(s).animations.clone()
+    for name in mut names {
+        if name.is_empty() { name = "none" } else if !is_plain_name(name) { fail NoValue { reason: "we do not know how a browser writes the name `${shortened(name)}`" } }
+    }
+    std.text.join(names, ", ")
+}
+
+priv fn is_plain_name(name: str) -> bool {
+    let first = if name.starts_with("-") && !name.starts_with("--") { name[1..].clone() } else { name.clone() }
+    if first.is_empty() || (first.byte(0) >= '0' && first.byte(0) <= '9') { return false }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') { return false }
+    }
+    !(name.lower() is "inherit" | "initial" | "unset" | "revert" | "revert-layer" | "revert-rule" | "default" | "none")
 }
 
 /// Whether a colour is next that is a name, `#` or one of these functions with nothing but numbers in it.

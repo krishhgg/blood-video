@@ -44,6 +44,41 @@ test "a background colour is written as Chromium does" {
     }
 }
 
+test "display and animation-name are written as Chromium does" {
+    provide { std.sys.Host } {
+        // Without these the page has an error, and then there is no answer.
+        let ready = "* { font-family: Poppins; list-style: none } button { border: 0; padding: 0; background: none } svg { width: 9px; height: 9px }"
+        let sheets = Sheets.read([("1.css", "@keyframes a { to { opacity: 0.5 } } @keyframes b { to { top: 1px } } $ready")], false, 640, 360)
+        let fonts = faces()?
+        let (known, refused) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/computed-names.tsv")?.lines() {
+            let p = line.split("\t")
+            let t = Tree.new()
+            t.apply(div(0, 2, p[1]))?
+            let ops: Vec<bvideo.contract.Op> = [.Create { id: 1, tag: p[0].clone(), source: .None }]
+            for d in declarations(p[2]) { ops.push(.SetStyle { id: 1, name: d.name.clone(), value: d.value.clone() }) }
+            if p[0] == "img" { ops.push(.SetAttribute { id: 1, name: "src", value: "a.png" }) }
+            ops.push(.Insert { parent: 2, id: 1, before: 0 })
+            t.apply(ops)?
+            if p[3] != "-" { t.apply(div(1, 3, p[3]))? }
+            let (now, found) = styles_now(t, [ImageFacts { url: "a.png", width: 30, height: 20 }], fonts, 640, 360, sheets, 0.0)
+            for (name, theirs) in [("display", p[4].clone()), ("animation-name", p[5].clone())] {
+                let got = try { now.computed(t, found, 1, name)? } catch { NoValue { reason } => "no: $reason" }
+                if got.starts_with("no: ") {
+                    refused += 1
+                } else {
+                    known += 1
+                    if got != theirs { wrong.push("$line: $name is $got") }
+                }
+            }
+        }
+        assert std.text.join(wrong[..std.num.min(wrong.len(), 8)].to_vec(), "\n") == ""
+        // A <br> has no box, and names that need quotes or an escape are refused.
+        assert "$known known, $refused refused" == "1578 known, 156 refused"
+    }
+}
+
 test "the value is the one that wins" {
     assert background("", "", "")? == "rgba(0, 0, 0, 0)"
     assert background("", "", "background: none")? == "rgba(0, 0, 0, 0)"
@@ -59,6 +94,15 @@ test "a value that is not known is an error and not a guess" {
     for (style, why) in [("background-color: currentcolor", "how a browser writes"), ("display: none; background-color: red", "has no box"), ("background-color: oklch(0.95 0.3 264 / 0.14)", "the page has an error")] {
         let got = background("", "", style)?
         assert if got.starts_with("no: ") && got.contains(why) { "" } else { "$style: $got" } == ""
+    }
+    for name in ["background-color", "display", "animation-name"] {
+        let t = Tree.new()
+        t.apply(div(0, 2, ""))?
+        t.apply([.Create { id: 1, tag: "span", source: .None }, .SetStyle { id: 1, name: "background-color", value: "red" }, .Insert { parent: 2, id: 1, before: 0 }])?
+        t.apply(div(1, 3, ""))?
+        let (now, found) = styles_now(t, [], [], 640, 360, Sheets.read([], false, 640, 360), 0.0)
+        let got = Asked { t, now, found }.value(1, name)
+        assert if got.contains("an inline element with a block in it") { "" } else { "$name: $got" } == ""
     }
     let a = asked("", "", "background-color: red")?
     assert a.value(1, "color").contains("no computed value for `color`")
@@ -127,5 +171,27 @@ test "an alpha with many digits becomes the step of Chromium, in the picture and
         assert std.text.join(wrong[..std.num.min(wrong.len(), 8)].to_vec(), "\n") == ""
         // Those whose product with 32 bits is less than 0.0001 below a border. Counted apart from this code.
         assert all == 1000 && refused == 206
+    }
+}
+
+/// `inner` is the style of an element in it, or `before` for a `::before` with an animation.
+priv fn running_in(outer: str, own: str, inner: str) -> str fails { BadScene } {
+    let css = "@keyframes a { to { opacity: 0.5 } } @keyframes empty {} .q::before { content: \"\"; position: absolute; animation: a 50ms }"
+    let t = Tree.new()
+    t.apply(div(0, 2, outer))?
+    t.apply(div(2, 1, own))?
+    if inner == "before" { t.apply([.SetClass { id: 1, class: "q" }])? } else { t.apply(div(1, 3, inner))? }
+    let (now, found) = styles_now(t, [], [], 640, 360, Sheets.read([("1.css", css)], false, 640, 360), 0.0)
+    Asked { t, now, found }.value(1, "running animations")
+}
+
+test "the running animations are those for which Chromium sends events" {
+    // Recorded with listeners for the four events on the element, and 50 ms for each animation.
+    for (outer, own, inner, wanted) in [
+        ("", "animation: a 50ms", "", "a"), ("", "", "animation: a 50ms", "a"), ("", "animation: a 0s", "", "a"), ("", "animation: a 50ms paused", "", "a"), ("", "animation: a 50ms 60ms", "", "a"), ("", "", "before", "a"),
+        ("", "animation: empty 50ms", "animation: a 50ms", "empty, a"), ("", "animation: a 50ms", "animation: a 1s", "a"),
+        ("", "", "", "none"), ("", "animation: none 50ms", "", "none"), ("", "animation: missing 50ms", "", "none"), ("", "display: none; animation: a 50ms", "", "none"), ("", "", "display: none; animation: a 50ms", "none"), ("animation: a 50ms", "", "", "none"), ("", "transition: all 1s", "", "none"),
+    ] {
+        assert "$outer / $own / $inner: ${running_in(outer, own, inner)?}" == "$outer / $own / $inner: $wanted"
     }
 }
