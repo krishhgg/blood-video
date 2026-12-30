@@ -171,6 +171,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let counted: Vec<bool> = []
     // How many clips `loosen` and `tighten` opened, for each open backdrop and each group in `counted`.
     let extra: Vec<u64> = []
+    // Whether each open PushClipPath is.
+    let paths: Vec<bool> = []
     // The step and the area of each mask that is in use, and how many layers lie inside each other in it.
     let masks: Vec<(u64, Area, u64)> = []
     // Filters without a picture that are open here, and the end of the last one with a picture.
@@ -200,7 +202,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 cull = culls.pop() ?? cull
                 if whole { end_group(mut groups, mut steps, list, matrix, fences, w, h)? }
             },
-            .PushClip { shape } => {
+            .PushClip { shape } | .PushClipPath { shape } => {
                 if groups.len() > 0 { groups[groups.len() - 1].real = true }
                 if (fences.len() + 1) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command: i } }
                 culls.push(cull)
@@ -219,11 +221,25 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     let to = cut_where_more(b, moved(bounds_with_contents(list, i, .None), matrix))
                     shape = shape_of_box(to, w, h)
                 }
+                if list.commands[i] is .PushClipPath { .. } && exact is .Some(b) && has_area(b) && has_backdrop(list, i) {
+                    // With a backdrop in it, it leaves all pixels whole that it touches.
+                    shape = shape_of_box(Bounds { from: Spot { x: (b.from.x + NEAR).floor(), y: (b.from.y + NEAR).floor() }, to: Spot { x: (b.to.x - NEAR).ceil(), y: (b.to.y - NEAR).ceil() } }, w, h)
+                }
                 let sides = within(sides_around(fences, outside, groups), sides_of(shape))
                 fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, exact, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })
+                if list.commands[i] is .PushClipPath { .. } {
+                    // Only a backdrop can tell that it is a group.
+                    let whole = has_backdrop(list, i)
+                    paths.push(whole)
+                    if whole {
+                        begin_group(mut groups, mut steps, 1.0, [], i, fences, w, h)
+                        groups[groups.len() - 1].real = true
+                    }
+                }
             },
-            .PopClip => {
+            .PopClip | .PopClipPath => {
+                if list.commands[i] is .PopClipPath && (paths.pop() ?? false) { end_group(mut groups, mut steps, list, matrix, fences, w, h)? }
                 fences.truncate(fences.len() - 1)
                 cull = culls.pop() ?? cull
                 steps.push(Step.PopClip)
@@ -421,7 +437,7 @@ priv fn count_step(command: bvideo.contract.Command, i: u64, steps: Vec<Step>, m
     let bounds: Option<Bounds> = if fences.len() + groups.len() > 0 && steps.len() > 0 { bounds_of_drawing(command, steps[steps.len() - 1], matrix) } else { .None }
     if fences.len() > 0 && !(groups.len() > 0 && groups[groups.len() - 1].faint) {
         let around = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
-        if command is .PushClip { .. } {
+        if command is .PushClip { .. } || command is .PushClipPath { .. } {
             if groups.len() > 0 && has_area(cull) { use_clips(mut fences, std.num.min(fences[fences.len() - 1].outside, around), around) }
         } else if bounds is .Some(b) && has_area(shared(cull, b)) {
             use_clips(mut fences, if is_clear(command) { around } else { fences.len() }, around)

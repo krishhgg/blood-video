@@ -85,8 +85,8 @@ priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     for i in at + 1..list.commands.len() {
         match list.commands[i] {
             .PushBackdrop { .. } => return true,
-            .PushLayer { .. } => open += 1,
-            .PopLayer => if open == 0 { return false } else { open -= 1 },
+            .PushLayer { .. } | .PushClipPath { .. } => open += 1,
+            .PopLayer | .PopClipPath => if open == 0 { return false } else { open -= 1 },
             _ => {},
         }
     }
@@ -228,8 +228,8 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
         let drawn: Option<Bounds> = .None
         match list.commands[i] {
             .PushTransform { matrix, .. } => states.push((combine(m, matrix) ?? m, cut)),
-            .PushClip { shape } => states.push((m, .Some(within(cut, moved(bounds_of(shape.rect), m))))),
-            .PopTransform | .PopClip => {
+            .PushClip { shape } | .PushClipPath { shape } => states.push((m, .Some(within(cut, moved(bounds_of(shape.rect), m))))),
+            .PopTransform | .PopClip | .PopClipPath => {
                 if states.len() == 1 { break }
                 states.truncate(states.len() - 1)
             },

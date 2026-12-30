@@ -589,6 +589,14 @@ test "a backdrop has a box, functions and an opacity" {
     for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
 }
 
+test "a clip path is no clip, and its box follows the same rules" {
+    let path: fn(f32) -> Command = { width => .PushClipPath { shape: shape(0.0, 0.0, width, 1.0, 0.0) } }
+    assert list_verdict([], [path(1.0), path(0.0), .PopClipPath, .PopClipPath])? == "ok"
+    assert list_verdict([], [path(-1.0), .PopClipPath])? == "size is negative, or radii are negative or overlap"
+    assert list_verdict([], [path(1.0), .PopClip])? == "pop does not match the last push"
+    assert list_verdict([], [.PushClip { shape: shape(0.0, 0.0, 1.0, 1.0, 0.0) }, .PopClipPath])? == "pop does not match the last push"
+}
+
 test "filters have functions with amounts in range" {
     assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
     assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
@@ -719,7 +727,7 @@ test "unknown numbers, flags and text are refused" {
     assert display_error(scale) == .None && display_error(patched(scale, 58, 1)) == .None
     assert reason(display_error(patched(scale, 58, 2))) == "flag is not 0 or 1"
     let pop = finish_message(raw_display([], [.PushLayer { opacity: 1.0 }, .PopLayer])?)?
-    assert reason(display_error(patched(pop, 32, 7))) == "unknown command number"
+    assert reason(display_error(patched(pop, 32, 11))) == "unknown command number"
 }
 
 test "floats are finite and never negative zero" {
