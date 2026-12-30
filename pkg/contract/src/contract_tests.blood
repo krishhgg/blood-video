@@ -38,9 +38,22 @@ priv fn shape(x: f32, y: f32, width: f32, height: f32, radius: f32) -> RoundedRe
     RoundedRect { rect: Rect { x, y, width, height }, radii: Radii { top_left: p, top_right: p, bottom_right: p, bottom_left: p } }
 }
 
+/// A square with a hole, and every kind of segment.
+priv fn golden_badge() -> Vec<Segment> {
+    let p: fn(f32, f32) -> Point = { x, y => Point { x, y } }
+    [
+        .Move { to: p(864.0, 212.0) }, .Line { to: p(928.0, 212.0) }, .Line { to: p(928.0, 276.0) }, .Line { to: p(864.0, 276.0) }, .Close,
+        .Move { to: p(880.0, 228.0) },
+        .Quad { control: p(896.0, 220.0), to: p(912.0, 228.0) },
+        .Cubic { first: p(920.0, 240.0), second: p(920.0, 248.0), to: p(912.0, 260.0) },
+        .Conic { control: p(880.0, 260.0), to: p(880.0, 244.0), weight: 0.75 },
+    ]
+}
+
 priv fn golden_display() -> DisplayList {
     let card = shape(320.0, 180.0, 640.0, 360.0, 24.0)
     let navy = Color.from_srgb8(15, 23, 42, 1.0)
+    let sky = Paint.Solid { color: Color.from_srgb8(56, 189, 248, 1.0) }
     DisplayList {
         width: 1280
         height: 720
@@ -64,6 +77,18 @@ priv fn golden_display() -> DisplayList {
             .PopClip,
             .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
+            .FillPath { path: golden_badge(), rule: .EvenOdd, smooth: true, paint: sky },
+            .StrokePath {
+                path: [.Move { to: Point { x: 352.0, y: 300.0 } }, .Line { to: Point { x: 400.0, y: 300.0 } }]
+                width: 4.0
+                cap: .Round
+                join: .Miter
+                miter_limit: 10.0
+                dashes: [8.0, 4.5]
+                dash_offset: 2.0
+                smooth: false
+                paint: sky
+            },
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
                 font: 1
@@ -113,7 +138,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "6e04f7090e412475d759d08d818723fc7399d9b8b7deb5e052659fe41bf74d73"
+        assert std.enc.hex_str(display_hash(want)) == "52ea7ad2b0979e7278b321aa024a6b77a97834ba4691f37017a6b193c2477093"
     }
 }
 
@@ -207,8 +232,27 @@ priv fn draw_radii(mut t: std.Tape) -> Radii {
 
 priv fn draw_shape(mut t: std.Tape) -> RoundedRect { RoundedRect.reduced(draw_rect(mut t), draw_radii(mut t)) }
 
+/// One to three subpaths, each closed or not.
+priv fn draw_path(mut t: std.Tape) -> Vec<Segment> {
+    let path: Vec<Segment> = []
+    for _ in 0..t.uint_span(1, 3) {
+        path.push(.Move { to: draw_point(mut t) })
+        let count = t.pick(5)
+        for _ in 0..count {
+            path.push(match t.pick(4) {
+                0 => Segment.Line { to: draw_point(mut t) },
+                1 => Segment.Quad { control: draw_point(mut t), to: draw_point(mut t) },
+                2 => Segment.Cubic { first: draw_point(mut t), second: draw_point(mut t), to: draw_point(mut t) },
+                _ => Segment.Conic { control: draw_point(mut t), to: draw_point(mut t), weight: 0.5 + 0.49 * draw_unit(mut t) },
+            })
+        }
+        if count == 0 || t.bool() { path.push(.Close) }
+    }
+    path
+}
+
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(7) {
+    match t.pick(9) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -223,7 +267,25 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
             let inner = Rect { width: outer.rect.width / 2.0, height: outer.rect.height * draw_unit(mut t), ..outer.rect }
             Command.FillRing { outer, inner: RoundedRect.reduced(inner, outer.radii), color: draw_color(mut t) }
         },
-        5 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        5 => Command.FillPath { path: draw_path(mut t), rule: if t.bool() { .NonZero } else { .EvenOdd }, smooth: t.bool(), paint: Paint.Solid { color: draw_color(mut t) } },
+        6 => {
+            let join = [Join.Miter, Join.Round, Join.Bevel][t.pick(3)]
+            let dashes: Vec<f32> = []
+            for _ in 0..t.pick(3) * 2 { dashes.push(1.0 + draw_unit(mut t)) }
+            Command.StrokePath {
+                path: draw_path(mut t)
+                width: std.f32.max(draw_size(mut t), 1e-30)
+                cap: [Cap.Butt, Cap.Round, Cap.Square][t.pick(3)]
+                join
+                miter_limit: if join is .Miter { 1.0 + draw_size(mut t) } else { DEFAULT_MITER_LIMIT }
+                // The sum of the dashes is at least 2.
+                dash_offset: if dashes.is_empty() { 0.0 } else { draw_unit(mut t) }
+                dashes
+                smooth: t.bool()
+                paint: Paint.Solid { color: draw_color(mut t) }
+            }
+        },
+        7 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
         _ => {
             let glyphs: Vec<Glyph> = []
             for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }
