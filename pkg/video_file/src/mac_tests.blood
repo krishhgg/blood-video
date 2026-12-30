@@ -54,6 +54,15 @@ priv fn cancel_mac() -> u64 needs { Encoders, std.Unsafe, std.sys.Fs } fails { b
     files()?.len()
 }
 
+priv fn save_mac(calls: bvideo.encode_mac.CallTime) -> bvideo.contract.EncodeReport needs { Encoders, std.Unsafe, std.sys.Fs, std.test.Asserts } fails { bvideo.contract.MediaError } {
+    let v = VideoFile.create_timed(MP4, mac_config(), calls)?
+    defer v.close()
+    for n in 0..40 { v.add(mac_picture(n, .Opaque))? }
+    let report = v.finish()?
+    assert (try v.add(mac_picture(40, .Opaque))).is_err()
+    report
+}
+
 @target(os: "macos")
 @tag("hardware")
 test "a Mac writes H.264 in an MP4 file, and a cancelled video leaves nothing" {
@@ -66,16 +75,12 @@ test "a Mac writes H.264 in an MP4 file, and a cancelled video leaves nothing" {
 
         let calls = bvideo.encode_mac.CallTime.new()
         defer calls.close()
-        let v = VideoFile.create_timed(MP4, mac_config(), calls)?
-        defer v.close()
-        for n in 0..40 { v.add(mac_picture(n, .Opaque))? }
-        let report = v.finish()?
+        let report = save_mac(calls)?
         assert report.hardware && report.frames == 40 && report.packets == 40 && files()? == ["a.mp4"]
         // No call is still noted, however late it is.
         assert calls.stuck(bvideo.encode_mac.awake_ms() + 1000000).is_none()
         let bytes = std.sys.Fs.read(MP4)?
         assert bytes.slice(4, 8) == [0x66u8, 0x74, 0x79, 0x70]
-        assert (try v.add(mac_picture(40, .Opaque))).is_err()
     }
 }
 
