@@ -110,5 +110,19 @@ test("a place where text shows nothing is kept, at least 2 px deep", () => {
   assert.deepEqual(plain(cut, picture({ "1,12": 0 }), picture({ "1,12": 0 })), [{ x: 0, y: 10, width: 1, height: 16 }]);
   const beside = { x: 58, y: 5, width: 2, height: 16 };
   assert.deepEqual(plain({ characters: 0, lines: [], outside: [beside, beside] }, picture(), picture()), [beside]);
-  assert.deepEqual(plain({ characters: 0, lines: [], outside: [beside] }, picture({ "59,8": 0 }), picture({ "59,8": 0 })), []);
+  // A box of one pixel in the middle grows to the right and down.
+  const small = { characters: 1, lines: [{ characters: 1, width: 1, height: 1, box: { x: 30, y: 20, width: 1, height: 1 }, isFaint: true, isCut: false }] };
+  assert.deepEqual(plain(small, picture(), picture()), [{ x: 30, y: 20, width: 2, height: 2 }]);
+});
+
+test("of an edge with something else in it, each part with one colour is kept", () => {
+  const plain = (outside, pixels) => proveLines({ characters: 0, lines: [], outside: [outside] }, picture(pixels), picture(pixels)).plain;
+  const left = { x: 0, y: 5, width: 2, height: 20 };
+  // A grey line of one pixel at the top, as wide as the place, and one that covers only one column.
+  assert.deepEqual(plain(left, { "0,5": 221, "1,5": 221 }), [{ x: 0, y: 8, width: 2, height: 17 }]);
+  assert.deepEqual(plain(left, { "0,12": 221 }), [{ x: 0, y: 5, width: 2, height: 5 }, { x: 0, y: 15, width: 2, height: 10 }]);
+  assert.deepEqual(plain({ x: 10, y: 38, width: 20, height: 2 }, { "20,39": 0 }), [{ x: 10, y: 38, width: 8, height: 2 }, { x: 23, y: 38, width: 7, height: 2 }]);
+  // Four pixels in a row are not flat, and a picture has no such part at all.
+  assert.deepEqual(plain({ ...left, height: 5 }, { "0,9": 0 }), []);
+  assert.deepEqual(plain(left, Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${i % 2},${5 + (i >> 1)}`, i * 5]))), []);
 });

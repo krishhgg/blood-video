@@ -119,3 +119,15 @@ test("no letter comes in at an edge without being noticed", async (t) => {
   assert.deepEqual(missed, []);
   assert.ok(onlyAtTheEdge > 0, "no case that the check of flat areas misses");
 });
+
+test("a letter that comes in beside something else at the edge fails", async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  // A grey stripe stands still at the place where the letter comes in.
+  const page = (inside) => `<div style="left: 120px; top: 40px">A</div><div style="left: 0; top: 30px; width: 5px; height: 1px; background: #ddd"></div><div style="right: calc(100% - ${inside}px); top: 30px">W</div>`;
+  const reference = await read(browser, page(-1));
+  const boxes = reference.lines.map((l) => l.box);
+  assert.ok(reference.plain.length > 0);
+  assert.deepEqual(judgeFrame(reference.picture, reference.picture, boxes, reference.plain).failures, []);
+  for (const inside of [2, 3]) assert.match(judgeFrame(reference.picture, (await read(browser, page(inside))).picture, boxes, reference.plain).failures.join(), /plain place at 0,/);
+});
