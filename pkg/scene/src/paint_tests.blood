@@ -185,6 +185,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name == "stretched-shadows" && (different(pixels[0..lower], wanted[0..lower], 15) > 0 || different(pixels[lower..pixels.len()], wanted[lower..wanted.len()], 16) > 0) { wrong.push("$name: the edge of a shadow is in another place\n") }
                 // Edges of letters and round corners are up to 51 off, and text that is not cut off by far more.
                 if name == "own-clips" && different(pixels, wanted, 60) > 0 { wrong.push("$name: something is not cut off, or should not be\n") }
+                // Upright edges between two pixels, which are up to 56 off if the wrong way is taken. The two columns from 320 on are turned.
+                if name.starts_with("border-widths") && (different_in(pixels, wanted, page.width, 0, 320, 2) > 0 || different_in(pixels, wanted, page.width, 320, 448, 15) > 0 || different_in(pixels, wanted, page.width, 448, 640, 2) > 0) { wrong.push("$name: a border lies in another place\n") }
                 if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
@@ -273,6 +275,19 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
     std.text.join(out, " ")
 }
 
+test "the sides of a border are drawn by themselves where Chromium does" {
+    for (style, wanted) in [
+        // Four sides and one colour.
+        ("border-width: 3px", "border"), ("border-width: 1px 6px 3px 2px", "border")
+        ("border-width: 1px 6px 3px 0", "fill fill fill"), ("border-width: 0 0 3px 3px", "fill fill"), ("border-width: 2px 0", "fill fill"), ("border-width: 0 0 0 4px", "fill")
+        // Two translucent ones would cover a pixel twice.
+        ("border-width: 1px 6px 3px 0; border-color: rgba(0, 0, 0, 0.5)", "border"), ("border-width: 0 0 0 4px; border-color: rgba(0, 0, 0, 0.5)", "fill"), ("border-width: 0", "")
+    ] {
+        let html = "<div style=\"width: 40px; height: 30px; border: 1px solid #000; $style\"></div>"
+        assert "$style: ${painted_words([], html)?}" == "$style: $wanted"
+    }
+}
+
 test "a box cuts off its own text, but not its background, border and shadow" {
     provide { std.sys.Host } {
         let fonts = faces()?
@@ -302,6 +317,26 @@ test "a gradient of one colour has two stops" {
     }
 }
 
+/// The layout of elements inside each other, around `inner`. A tree may have only 256 levels, so this puts one
+/// layout into the innermost box of another, which is 100 px high.
+priv fn deep(images: Vec<ImageFacts>, opens: Vec<str>, inner: str) -> Laid fails { BadScene } {
+    let half = opens.len() / 2
+    let (outer, t) = (Tree.new(), Tree.new())
+    outer.apply(operations("${std.text.join(opens[..half].to_vec(), "")}<div style=\"height: 100px\"></div>${std.text.repeat("</div>", half)}"))?
+    t.apply(operations("${std.text.join(opens[half..].to_vec(), "")}$inner${std.text.repeat("</div>", opens.len() - half)}"))?
+    let laid = lay_out(outer, images, [], 640, 360)
+    let more = lay_out(t, images, [], 640, 360)
+    let n = laid.boxes.len()
+    laid.boxes[n - 1].children.push(n)
+    for b in mut more.boxes {
+        for child in mut b.children { child += n }
+        laid.boxes.push(b.clone())
+    }
+    for p in more.placed { laid.placed.push(p.clone()) }
+    for l in more.lines { laid.lines.push(l.clone()) }
+    laid
+}
+
 test "what is too large, too far away or too deep is reported" {
     let scales = std.text.repeat("scale(1000000) ", 7)
     for (transform, wanted) in [
@@ -316,11 +351,8 @@ test "what is too large, too far away or too deep is reported" {
     assert painted_reports([], "<div style=\"$half\"><div style=\"$half\"></div></div>")? == ["BV5010 transform"]
     // Each of these opens a clip, a layer and a transform. A display list holds 1,024.
     for (levels, wanted) in [(340u64, false), (350, true)] {
-        let open = std.text.repeat("<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">", levels)
-        let html = "$open<div style=\"width: 9px; height: 9px; background-color: #000\"></div>${std.text.repeat("</div>", levels)}"
-        let t = Tree.new()
-        t.apply(operations(html))?
-        let Painted { list, found } = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+        let opens = Vec.filled(levels, "<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">")
+        let Painted { list, found } = paint(deep([], opens, "<div style=\"width: 9px; height: 9px; background-color: #000\"></div>")?, [], [], 640, 360)
         if wanted { assert found.list.len() > 0 && found.list.all({ d => d.code == "BV5010" }) } else {
             assert found.list.is_empty()
             let _ = list.encode()?
@@ -329,11 +361,10 @@ test "what is too large, too far away or too deep is reported" {
     // At the limit, an image that opens three more: 1,021 around it are possible.
     let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: false, sha256: [7; 32] }]
     for (clips, wanted) in [(1u64, false), (2, true)] {
-        let open = "${std.text.repeat("<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">", 340)}${std.text.repeat("<div style=\"overflow: hidden\">", clips)}"
-        let html = "$open<img src=\"a.png\" style=\"display: block; background-color: #fff; border: 4px solid #000; border-top-color: #f00\"/>${std.text.repeat("</div>", 340 + clips)}"
-        let t = Tree.new()
-        t.apply(operations(html))?
-        let Painted { list, found } = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
+        let opens = Vec.filled(340, "<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">")
+        for _ in 0..clips { opens.push("<div style=\"overflow: hidden\">") }
+        let html = "<img src=\"a.png\" style=\"display: block; background-color: #fff; border: 4px solid #000; border-top-color: #f00\"/>"
+        let Painted { list, found } = paint(deep(images, opens, html)?, images, [], 640, 360)
         assert found.list.is_empty() == !wanted
         if !wanted {
             let (open, deepest) = (0u64, 0u64)

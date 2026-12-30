@@ -13,10 +13,10 @@ typedef struct BvFunctionText {
     uint32_t len; /* 0 = it has none */
 } BvFunctionText;
 
-/* The texts for one cache that a runtime has loaded. The block is shared by all runtimes of the process. */
+/* The texts for one cache that a runtime has loaded. They are in the cache. */
 typedef struct BvLoadedTexts {
     struct BvLoadedTexts *next;
-    struct BvTexts *shared;
+    struct BvCache *cache;
     const char *source;
     const BvFunctionText *functions;
     uint32_t count;

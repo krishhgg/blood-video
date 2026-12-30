@@ -12,6 +12,8 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
+| `fixtures/motion/` | Four boxes from the package `motion` that move by the frame. Composition `MotionBoxes`, 640x360, 30 fps, 60 frames |
+| `fixtures/motion/reference/linux-x64/` | Hashes of frames 0, 1, 30 and 59 on Linux, and the observed values |
 | `fixtures/api-values/` | A test project that calls the public functions and reports what they return |
 | `fixtures/refusals/audio-and-blur/` | `Audio` and `filter: blur(4px)`, both present at frame 0 |
 | `fixtures/refusals/late-audio/` | `Audio` that mounts at frame 30 and not before |
@@ -89,15 +91,21 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
 
+`border-widths.html` and `border-widths-2.html` have 60 boxes each with a border of one colour, whose sides have several widths or are missing. They are scaled, moved by a part of a pixel, or turned. No pixel may differ by more than 2 steps, and by 15 in the two columns with turned ones.
+
 `pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 
 ### Images in groups with an opacity
 
 `image-opacity.html` has six images that are alone in such a group: moved by a fraction of a pixel, scaled, turned, with a size that is not a whole number, cropped, and under a round clip. In two more groups the image is next to a second drawing.
 
+### Pictures in several sizes
+
+The browser keeps the small copies that it makes of a picture. A small picture was seen to come out differently when another size of the same one had been drawn first. The browser draws on several threads, so on a page with many sizes the first one changed from run to run: `river.png` at 11x9 px differed by up to 7 of 255. A new paint does not help, because the copies stay. So the capture hides the page until everything is loaded, draws each picture once on its own in the order of the page, and only then paints the whole page.
+
 ### Backgrounds under images
 
-The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture loads everything first and then paints the page from scratch.
+The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture paints the page from scratch at the end.
 
 ### Other machines
 
@@ -201,6 +209,20 @@ node tools/reference/verify-remotion.mjs --part values --out out/remotion --agai
 ```
 
 The other values are the same on macOS x64 and Linux x64. The browser computes them, so another JavaScript engine can still differ in the last digit of functions such as `Math.sin` and `Math.exp`.
+
+### Boxes of motion
+
+`fixtures/motion/` has four boxes from `motion` 15.0.3, each with another way to move by the frame: `x` and the like in `style` (two boxes), `animate` with `initial={false}`, and `initial` alone. Capture them with:
+
+```sh
+node tools/reference/verify-motion.mjs --out out/motion --against fixtures/motion/reference/linux-x64
+```
+
+It has the same browser and settings as the title card. Git holds the hashes of frames 0, 1, 30 and 59, and `values/motion.json` has the style that motion wrote for each box, with the computed transform. The pictures are then in `out/motion/run-1/frames/`.
+
+**The capture fails if the picture depends on the order of the frames.** It renders all 60 frames in order, then again in one page that goes through them in a shuffled order, and each of the four alone. All must have the same bytes. On macOS x64 the four pictures and the values were the same as on Linux x64.
+
+The last two boxes have the frame as their `key`, so each frame has a new box. Without the keys the capture fails on frame 30, because motion goes to a new `animate` value by real time and reads `initial` only once.
 
 ## Baseline
 

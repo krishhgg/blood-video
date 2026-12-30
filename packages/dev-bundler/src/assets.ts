@@ -29,7 +29,7 @@ export const isInside = (folder: string, path: string) => {
 export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Reads in pieces, because a video in public/ can be larger than memory. */
-function hashFile(path: string): { size: number; sha256: string } {
+export function hashFile(path: string): { size: number; sha256: string } {
   const hash = createHash("sha256");
   const buffer = Buffer.allocUnsafe(1 << 20);
   const file = openSync(path, "r");

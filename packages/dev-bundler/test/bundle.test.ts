@@ -12,6 +12,7 @@ import { newQuickJSWASMModuleFromVariant, type QuickJSSyncVariant } from "quickj
 import { CODES } from "../src/diagnostics.ts";
 import type { HostNode } from "./api-double/src/renderer.ts";
 import { type BundleOptions, type BundleResult, bundle, type Diagnostic, formatDiagnostic, writeBundle } from "../src/bundle.ts";
+import { engines } from "./run-bundle.ts";
 
 const sample = join(import.meta.dirname, "fixtures/sample-project");
 const apiPackage = join(import.meta.dirname, "api-double");
@@ -601,6 +602,18 @@ test("a package that npm installed inside remotion's folder is not remotion", as
   succeeded(await run(root));
 });
 
+test("the entry runs also if package.json says that the project has no side effects", async (t) => {
+  for (const sideEffects of [false, ["*.css"]]) {
+    for (const [entry, start] of [["index.ts", 'import { Title } from "./Title";\nglobalThis.started = [typeof Title];\n'], ["index.js", 'globalThis.started = [typeof require("./Title").Title];\n']] as const) {
+      const root = installSample(tempFolder(t), { "package.json": JSON.stringify({ sideEffects }), "tsconfig.json": "{}", [`src/${entry}`]: start });
+      const result = succeeded(await run(root, { entry: join(root, "src", entry) }));
+      assert.deepEqual(result.diagnostics, []);
+      assert.ok((result.inputs.find(({ path }) => path === `src/${entry}`)?.sizeInOutput ?? 0) > 0, `${entry} is missing with ${JSON.stringify(sideEffects)}`);
+      assert.match(text(result.files["bundle.js"]), /started/);
+    }
+  }
+});
+
 test("a package that turns a file off for browsers can be bundled", async (t) => {
   const files = { "index.js": 'require("./server.js");\nexports.double = (n) => n * 2;\n', "server.js": 'require("node:fs");\n' };
   succeeded(await run(installSample(tempFolder(t), npmPackage("commonjs-dep", files, { browser: { "./server.js": false } }))));
@@ -613,6 +626,43 @@ test("the classic JSX comment in a dependency is an error only if it has JSX", a
   assert.deepEqual(errors.map(place), [{ code: "BV1012", file: "node_modules/esm-dep/index.js", line: 1, column: 5 }]);
   // Compiled packages keep the comment.
   succeeded(await run(installSample(tempFolder(t), dependency('export const Badge = () => React.createElement("b");\n'))));
+});
+
+test("a package may look for import.meta.env, which is undefined, and for nothing else of import.meta", async (t) => {
+  const looks = 'export const mode = (import.meta.env ? import.meta.env.MODE : void 0) !== "production";\nexport const all = { ...import.meta?.env };\n';
+  const using = (code: string) => ({ ...npmPackage("meta", { "index.js": code }, { type: "module" }), "src/index.ts": 'import * as meta from "meta";\nglobalThis.found = [meta.mode, meta.all];\n' });
+  const result = succeeded(await run(installSample(tempFolder(t), using(looks))));
+  // One for each time it is read, also where the package has asked before.
+  assert.deepEqual(result.diagnostics.map((d) => [d.severity, d.feature, place(d)]), [[1, 22], [1, 40], [2, 25]].map(([line = 0, column = 0]) => ["warning", "import.meta.env", { code: "BV1010", file: "node_modules/meta/index.js", line, column }]));
+  assert.match(result.diagnostics[0]?.message ?? "", /the package "meta" reads this, and here it is undefined/);
+  assert.equal(await engines.QuickJS("", text(result.files["bundle.js"]), "JSON.stringify(found)"), "[true,{}]");
+
+  const [error, ...others] = await errorsFor(t, using(`${looks}export const here = new URL("a.wasm", import.meta.url);\n`));
+  assert.deepEqual([others.length, error && place(error)], [0, { code: "BV1010", file: "node_modules/meta/index.js", line: 3, column: 39 }]);
+  assert.match(error?.fix ?? "", /version of this package/);
+  // The name may go on in the next line, and have comments in it.
+  const spread = '\uFEFF/* é */ export const mode = import.meta\n  .env;\r\nexport const all = [import/*x*/.meta/* .url\n */ ?. // y\r  env,\u2028"é", import.meta/*x*/.env];\n';
+  const found = succeeded(await run(installSample(tempFolder(t), using(spread))));
+  assert.deepEqual(found.diagnostics.map((d) => [d.severity, d.feature, d.source?.line, d.source?.column]), [["warning", "import.meta.env", 1, 29], ["warning", "import.meta.env", 3, 21], ["warning", "import.meta.env", 6, 6]]);
+  for (const other of ["import.meta\n  .url", "import.meta/* .env */.url", "import.meta/*\n*/.env2", "import.meta // .env\n"]) {
+    const errors = await errorsFor(t, using(`export const other = ${other};\n`));
+    assert.deepEqual(errors.map((d) => d.feature), ["import.meta"], other);
+  }
+  // Another property is not import.meta.env.
+  for (const other of ["env$foo", "envs", "env\\u0061", "enve\u0301", "environment"]) {
+    const found = await errorsFor(t, using(`export const other = import.meta.${other};\n`));
+    assert.deepEqual(found.map((d) => d.feature), ["import.meta"], other);
+  }
+  // A linked package of a workspace is not below node_modules.
+  const linked = installSample(tempFolder(t), { "packages/@me/linked/package.json": '{ "name": "@me/linked", "type": "module", "main": "index.js" }', "packages/@me/linked/index.js": looks, "src/index.ts": 'import * as meta from "@me/linked";\nglobalThis.found = meta;\n' });
+  mkdirSync(join(linked, "node_modules/@me"), { recursive: true });
+  symlinkSync("../../packages/@me/linked", join(linked, "node_modules/@me/linked"));
+  assert.deepEqual((await run(linked)).diagnostics.map((d) => [d.severity, place(d).file]), Array.from({ length: 3 }, () => ["error", "packages/@me/linked/index.js"]));
+  const scoped = succeeded(await run(installSample(tempFolder(t), { ...npmPackage("@me/meta", { "index.js": "globalThis.MARK = import.meta.env?.MODE;\n" }, { type: "module" }), "src/index.ts": 'import "@me/meta";\n' })));
+  assert.deepEqual(scoped.diagnostics.map(({ message }) => /"(.*)"/.exec(message)?.[1]), ["@me/meta"]);
+  // Also if something else is wrong.
+  const both = await errorsFor(t, { ...using(looks), "src/index.ts": 'import "./gone";\nimport "meta";\nglobalThis.found = import.meta.env;\n' });
+  assert.deepEqual(both.map((d) => [d.code, d.source?.line]), [["BV1004", 1], ["BV1010", 3]]);
 });
 
 test("unsupported code is an error with file, line and column", async (t) => {
@@ -630,6 +680,12 @@ test("unsupported code is an error with file, line and column", async (t) => {
     ["classic JSX comment", { "src/Title.tsx": '/* a */\n/** @jsxRuntime classic */\nimport React from "react";\nexport const Title = () => <b />;' }, { code: "BV1012", file: "src/Title.tsx", line: 2, column: 5 }],
     ["JSX import source", { "src/Title.tsx": "/** @jsxImportSource @emotion/react */\nexport const Title = () => <b />;" }, { code: "BV1012", file: "src/Title.tsx", line: 2, column: 28 }],
     ["Tailwind", { "src/styles/reset.css": "/* @tailwind\n*/\n  @tailwind base;" }, { code: "BV1013", file: "src/styles/reset.css", line: 3, column: 3 }],
+    ["Tailwind 4", { "src/styles/reset.css": '@import "tailwindcss";' }, { code: "BV1013", file: "src/styles/reset.css", line: 1, column: 9 }],
+    [
+      "Tailwind 4, installed",
+      { "src/styles/reset.css": '@import "tailwindcss/theme.css" layer(theme);', ...npmPackage("tailwindcss", { "theme.css": "@theme { --a: 1px }" }, { exports: { "./theme.css": "./theme.css" } }) },
+      { code: "BV1013", file: "src/styles/reset.css", line: 1, column: 9 },
+    ],
     ["absolute CSS url", { "src/styles/reset.css": "a { background: url(/mark.svg) }" }, { code: "BV1014", file: "src/styles/reset.css", line: 1, column: 17 }],
     ["missing CSS url", { "src/styles/reset.css": "a { background: url(gone.png) }" }, { code: "BV1004", file: "src/styles/reset.css", line: 1, column: 17 }],
     ["export we do not have", { "src/Title.tsx": 'import { Audio } from "remotion";\nexport const Title = () => <Audio />;' }, { code: "BV1002", file: "src/Title.tsx", line: 1, column: 10 }],
@@ -641,6 +697,57 @@ test("unsupported code is an error with file, line and column", async (t) => {
   for (const [name, changes, expected] of cases) {
     await t.test(name, async (t) => assert.deepEqual((await errorsFor(t, changes)).map(place), [expected]));
   }
+});
+
+test("a package that was not found: the advice fits the reason", async (t) => {
+  const title = (specifier: string) => ({ "src/Title.tsx": `import x from "${specifier}";\nexport const Title = () => x;` });
+  const own = (manifest: object) => ({ "packages/ui/package.json": JSON.stringify({ name: "@repo/ui", ...manifest }), "packages/ui/src/index.ts": "export default 1;" });
+  const kit = (folder: string) => ({ [`${folder}/kit/package.json`]: '{ "name": "@repo/kit" }' });
+  const NOT_FOUND = "this import was not found";
+  const UNKNOWN = "Check how the name is written. If it is an alias, add it to compilerOptions.paths in tsconfig.json.";
+  const LINK = "List @repo/kit in the package.json of the package that imports it, as a package of the workspace, and install the workspace again.";
+  const both = { node: "./server.js", import: "./client.js" };
+  const some = "this package is installed, but not all files that its package.json names for this import exist";
+  const cases: [name: string, specifier: string, changes: Files, message: string, fix: string][] = [
+    ["not known",  "@a/b/c", {}, NOT_FOUND, UNKNOWN],
+    ["alias", "@/words", {}, NOT_FOUND, UNKNOWN],
+    ["name of the package itself", "#internal", { "package.json": '{ "imports": { "#other": "./src/x.ts" } }' }, NOT_FOUND, 'A name with # is one of the package itself. Check "imports" in package.json and that the file exists.'],
+    ["listed", "lib/x", { "package.json": '{ "dependencies": { "lib": "1" } }' }, "this package is in package.json, but it is not installed", "Install the dependencies of this project."],
+    ["listed under its name on npm only", "lib", { "package.json": '{ "dependencies": { "other": "npm:lib@1" } }' }, NOT_FOUND, UNKNOWN],
+    ["in the workspace, and not linked", "@repo/kit", { "package.json": '{ "workspaces": ["packages/*"], "dependencies": { "@repo/kit": "*" } }', ...kit("packages") }, "this package of the workspace is not linked. It is in packages/kit", LINK],
+    ["in a workspace with a list in it", "@repo/kit", { "package.json": '{ "workspaces": { "packages": ["./libs/**"] } }', ...kit("libs/a/b") }, "this package of the workspace is not linked. It is in libs/a/b/kit", LINK],
+    ["in the workspace of pnpm", "@repo/kit/x", { "pnpm-workspace.yaml": "# ours\npackages:\n  # libraries\n  - 'libs/k*' # all\n  - \"!libs/old\"\ncatalog:\n  - x\n", ...kit("libs") }, "this package of the workspace is not linked. It is in libs/kit", LINK],
+    ["in a folder that is not of the workspace", "@repo/kit", { "package.json": '{ "workspaces": ["apps/*"] }', ...kit("packages") }, NOT_FOUND, UNKNOWN],
+    ["not built", "@repo/ui", own({ exports: { ".": { types: "./dist/gone.d.ts", import: "./dist/index.js" } } }), "this package is installed, but its file ./dist/index.js does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["not built, with main", "@repo/ui", own({ main: "dist/index.js" }), "this package is installed, but its file dist/index.js does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["two files, both gone", "broken", npmPackage("broken", {}, { exports: both }), some, "Install broken again. If the file is still missing, use another version."],
+    ["two files, one gone", "broken", npmPackage("broken", { "server.js": "" }, { exports: both }), some, "Install broken again. If the file is still missing, use another version."],
+    ["file of a package", "@repo/ui/gone", own({}), "this package is installed, but its file ./gone does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["not offered", "@repo/ui/inner", own({ exports: { ".": "./src/index.ts" } }), "this package is installed, but it does not offer this import", 'See "exports" and "main" in packages/ui/package.json for what it offers.'],
+    ["broken npm package", "broken", npmPackage("broken", {}, { main: "./gone.js" }), "this package is installed, but its file ./gone.js does not exist", "Install broken again. If the file is still missing, use another version."],
+  ];
+  for (const [name, specifier, changes, message, fix] of cases) {
+    await t.test(name, async (t) => {
+      const root = installSample(tempFolder(t), { ...title(specifier), ...changes });
+      mkdirSync(join(root, "node_modules/@repo"));
+      if (Object.hasOwn(changes, "packages/ui/package.json")) symlinkSync("../../packages/ui", join(root, "node_modules/@repo/ui"));
+      const { diagnostics } = await run(root);
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.feature, d.message, d.fix]), [["BV1004", specifier, message, fix]]);
+    });
+  }
+  await t.test("a package that another one asks for", async (t) => {
+    for (const [name, key, value] of [["peer", "peerDependencies", "1"], ["internal-ui", "devDependencies", "file:../ui"], ["odd", "dependencies", { a: 1 }]] as const) {
+      const root = installSample(tempFolder(t), { ...title("lib"), ...npmPackage("lib", { "index.js": `export { default } from "${name}";\n` }, { [key]: { [name]: value } }) });
+      // The name alone may be that of a stranger's package, so there is no advice to install it.
+      const fix = `lib asks for it. Look at how it does: "${key}" in node_modules/lib/package.json has "${name}":${JSON.stringify(value)}.`;
+      assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [["this package is in node_modules/lib/package.json, but it is not installed", fix]]);
+    }
+  });
+  await t.test("a pnpm-workspace.yaml that cannot be read", async (t) => {
+    const root = installSample(tempFolder(t), title("gone"));
+    mkdirSync(join(root, "pnpm-workspace.yaml"));
+    assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [[NOT_FOUND, UNKNOWN]]);
+  });
 });
 
 test("settings for other bundlers are errors until the user accepts that they are not applied", async (t) => {
@@ -667,10 +774,39 @@ test("a computed import in a dependency is a warning, because it may never run",
   ]);
 });
 
+test("the reset of Tailwind 4 is plain CSS and can be imported alone", async (t) => {
+  const tailwind = npmPackage("tailwindcss", { "preflight.css": "* { margin: 0 }" }, { exports: { "./preflight": { style: "./preflight.css" }, "./preflight.css": "./preflight.css" } });
+  const result = succeeded(await run(installSample(tempFolder(t), { "src/styles/reset.css": '@import "tailwindcss/preflight.css";', ...tailwind })));
+  assert.match(text(result.files["styles.css"]), /margin: 0/);
+});
+
 test("a remote stylesheet stays in styles.css for the renderer to accept or refuse", async (t) => {
   const url = "https://fonts.googleapis.com/css2?family=Bangers";
   const result = succeeded(await run(installSample(tempFolder(t), { "src/styles/reset.css": `@import url("${url}");\n` })));
   assert.ok(text(result.files["styles.css"]).includes(url));
+});
+
+test("the advice for a CSS url from the root names a path only if the file is there", async (t) => {
+  const reset = { "src/styles/reset.css": "a { background: url(/a/mark.svg?x) }" };
+  for (const [file, advice] of [
+    ["public/a/mark.svg", ', such as "../../public/a/mark.svg".'],
+    ["a/mark.svg", ', such as "../../a/mark.svg".'],
+    ["src/mark.svg", "."],
+    ["public/a/mark.svg/inner", "."],
+  ] as const) {
+    const [error] = await errorsFor(t, { ...reset, [file]: "<svg/>" });
+    assert.equal(error?.fix, `Use a path relative to this stylesheet${advice}`, file);
+  }
+  for (const [url, advice] of [
+    ["/src", "."],
+    ["/", "."],
+    ["/icons", ', such as "../icons".'],
+    ["/src/a.svg#symbol", ', such as "./a.svg#symbol".'],
+    ["/src/.a.svg", ', such as "./.a.svg".'],
+  ] as const) {
+    const [error] = await errorsFor(t, { "src/Title.tsx": 'import "./x.css";\nexport const Title = () => null;\n', "src/x.css": `a { background: url(${url}) }`, "src/a.svg": "<svg/>", "src/.a.svg": "<svg/>", "public/icons/a.svg": "<svg/>", icons: "x" });
+    assert.equal(error?.fix, `Use a path relative to this stylesheet${advice}`, url);
+  }
 });
 
 test("an output folder inside public/ is refused, also through a link", async (t) => {

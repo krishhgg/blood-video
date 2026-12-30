@@ -5,7 +5,7 @@ Runs a JavaScript bundle and turns frame numbers into bytes. It embeds [QuickJS-
 ```blood
 let rt = bvideo.js.Runtime.open(bvideo.js.Config { random_seed: 7 })?
 defer bvideo.js.Runtime.close(move rt)
-rt.load("bundle.js", source)?
+rt.load_source("bundle.js", source)?
 let list = rt.compositions(props_json)?                          // JSON
 let out = rt.evaluate("Title", props_json, frame, time_ms)?      // out.ops, out.diagnostics, out.fonts, out.stack
 ```
@@ -18,7 +18,7 @@ A bundled project connects once, while it loads:
 
 ```js
 bloodVideo.connect({
-  // The list that Runtime.compositions returns as JSON, or a promise of it
+  // The list that Runtime.compositions returns as JSON, or a promise of it. The host does not look inside it.
   compositions({ props }) {},
   // { ops: Uint8Array, diagnostics: [], fonts: [], stack: null }, or a promise of it while still waiting
   evaluate({ composition, frame, props }) {},
@@ -190,22 +190,19 @@ It has no `Intl`, `fetch`, `URL`, `TextEncoder`, `structuredClone`, `MessageChan
 ## Cache
 
 ```blood
-let cache = rt.compile("bundle.js", source)?
-other.load("bundle.js", source, .Some(cache))?
+let cache = compiler.compile("bundle.js", source)?
+defer Cache.close(move cache)
+rt.load(cache)?
 ```
 
-A cache is the compiled bundle, and loads about 8 times faster. `load` still takes the source and refuses a cache that is damaged, or comes from another name, source, QuickJS-ng version or version of this package (`BadCache`). Load from the source then.
+A cache is the compiled bundle, and loads about 8 times faster than the source. `load_source` runs a bundle without one.
 
-QuickJS-ng trusts a cache completely, and the checks do not stop a forged one: it can take over the process. So `load` takes only a `Cache`, never plain bytes. **A cache may come from only two places:**
-
-- `compile` in the same process.
-- A file that this program wrote, with its SHA-256 kept where nobody else can write. Check the hash of the bytes in memory, then give the same bytes to `Cache.from_trusted_bytes`. The checksum inside the cache does not replace this, because anyone can compute it.
-
-If you cannot be sure of that, load from the source.
-
-**A renderer must compile once and give the cache to all its runtimes.** The memory limit of the project is met only this way. Without a cache, every runtime parses the bundle and keeps copies of its text. [The decision](../../docs/decisions/js-engine.md) has the numbers.
+**A renderer must compile once and load the cache in all its runtimes.** The memory limit of the project is met only this way. With `load_source`, every runtime parses the bundle and has a copy of its text. [The decision](../../docs/decisions/js-engine.md) has the numbers.
 
 1. Open a runtime only for compiling, call `compile`, and close it. On Linux with glibc, closing it gives the parser's memory back to the system.
-2. Then open the runtimes that render, and `load` the bundle in each with the cache.
+2. Then open the runtimes that render, on any threads, and `load` the cache in each. This may be at any time before `Cache.close`, also in several runtimes at once.
+3. Call `Cache.close` when no more runtimes will load it. Those that did go on.
 
-`fn.toString()` returns the same text with and without a cache. For that, the process keeps one copy of the source of each bundle that a runtime has loaded from a cache. This copy does not count towards `memory_limit_bytes`, but no bundle over `max_source_bytes` gets one. With it come 8 bytes for each function. It is gone when the last of these runtimes closes.
+The process has the source and the compiled code once, however many runtimes load them. They do not count towards `memory_limit_bytes`, but what a runtime makes from them does. The limits of a runtime also hold for a cache that another runtime compiled. The memory is freed after `Cache.close`, when the last of these runtimes closes. `fn.toString()` returns the same text with and without a cache.
+
+QuickJS-ng trusts compiled code completely, and forged code can take over the process. So a cache exists only in the process that compiled it: there is no way to save one to a file or to make one from bytes.

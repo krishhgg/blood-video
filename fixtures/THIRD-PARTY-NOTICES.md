@@ -17,5 +17,6 @@ The projects under `fixtures/` and `packages/api/test/fixtures/observe/` install
 
 - `remotion`, `@remotion/cli`, `@remotion/bundler` and `@remotion/renderer` 4.0.550, [Remotion License](https://www.remotion.dev/docs/license.md). Free for individuals and companies of up to three people. Larger companies need a paid licence to run these fixtures. `packages/api/test/observed-*.json` holds only values that they returned.
 - `react` and `react-dom` 19.3.1, MIT.
+- `motion`, `framer-motion` and `motion-dom` 15.0.3, and `motion-utils` 15.0.0, MIT.
 - `@types/react` 19.3.4, MIT.
 - `typescript` 5.9.3, Apache-2.0.

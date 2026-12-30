@@ -16,7 +16,14 @@ test "basic shapes" {
         assert none == NO_PATH
     }
     assert rect(3.0e38, 0.0, 3.0e38, 5.0, .None, .None).problem == .Some(0) && circle(3.0e38, 0.0, 3.0e38).problem == .Some(0)
-    assert line(0.0, 0.0, std.f32.INFINITY, 1.0) == Path { segments: [], problem: .Some(0) }
+    // No number that is not finite is taken for a missing one, or for a large one.
+    for v in [std.f32.INFINITY, -std.f32.INFINITY, std.f32.NAN] {
+        for bad in [
+            rect(v, 0.0, 9.0, 9.0, .None, .None), rect(0.0, v, 9.0, 9.0, .None, .None), rect(0.0, 0.0, v, 9.0, .None, .None), rect(0.0, 0.0, 9.0, v, .None, .None)
+            rect(0.0, 0.0, 9.0, 9.0, .Some(v), .None), rect(0.0, 0.0, 9.0, 9.0, .Some(2.0), .Some(v)), circle(0.0, 0.0, v), circle(v, 0.0, 2.0), circle(0.0, v, 2.0)
+            ellipse(0.0, 0.0, .Some(v), .Some(2.0)), ellipse(0.0, 0.0, .Some(2.0), .Some(v)), line(v, 0.0, 1.0, 1.0), line(0.0, v, 1.0, 1.0), line(0.0, 0.0, v, 1.0), line(0.0, 0.0, 1.0, v)
+        ] { assert bad == BAD_NUMBER }
+    }
 }
 
 test "a quarter of a circle is the same from an arc and from a circle" {

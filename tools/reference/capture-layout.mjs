@@ -12,7 +12,7 @@ import { environment, launch } from "./lib/browser.mjs";
 import { checkFonts } from "./lib/fonts.mjs";
 import { hashList, listFiles, REPO, save, sha256 } from "./lib/files.mjs";
 import { measure } from "./lib/measure.mjs";
-import { settle } from "./lib/settle.mjs";
+import { hideUntilSettled, settle } from "./lib/settle.mjs";
 
 const { values: args } = parseArgs({ options: { out: { type: "string" }, only: { type: "string" } } });
 const source = join(REPO, "fixtures/layout");
@@ -32,9 +32,9 @@ try {
   });
   for (const name of names) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    await hideUntilSettled(page);
     await page.goto(pathToFileURL(join(source, `${name}.html`)).href);
     const size = await settle(page);
-    await page.setViewportSize(size);
     await checkFonts(page, name);
 
     const png = await page.screenshot({ animations: "disabled", scale: "css" });

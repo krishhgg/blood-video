@@ -163,7 +163,7 @@ A damaged `gvar` does not stop Chromium from loading a font, unless the table is
 
 One case is known to differ. In a font without `HVAR`, a set of moves with its peak at the font's own weight changes the widths in Chromium even at that weight. `font` does not look at `gvar` there.
 
-On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. The heaviest glyph of 32 real fonts moves 872, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
+On one core of an Arm Neoverse-V2, another weight costs 0.3 to 0.6 µs more for each outline, on top of about 8 µs for a mask at 48 px. The masks of 101 letters take 57 to 66 KB there, and each weight needs its own. One request may move 4,194,304 points in all. Each point of a glyph counts once itself, and once more for each composite glyph that it is in, and each part counts 8. The heaviest glyph of 495 variable fonts from Google Fonts needs 41,576, and fonts of up to 144 KB that were made to waste time took 50 ms at most for a glyph.
 
 ## How Chromium lays out a line
 
@@ -341,6 +341,16 @@ Rounding makes drawing faster, because curves become fewer pieces. From the cach
 
 Every read is checked against the length of its table. A composite glyph can be drawn if it nests at most 8 deep and uses at most 512 parts, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
 
+Chromium does not load a font without `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `OS/2` or `post`, nor one in which one of them is empty or too short. It then uses the next font of the page. `parse` fails with `Malformed` for the same fonts. `needed.blood` has the rules for the tables of which `font` reads little or nothing. `testdata/capture_tables.mjs` records 1,168 fonts in Chromium 161.0.8219.4 on Linux x86-64: one with each table left out, cut to its different lengths, or with another number in its head. 1,004 are refused, and `needed_tests.blood` checks that `parse` gives the same answer for each.
+
+The same script records 1,482 fonts with other whole tables. These are maps of characters, names in other languages, names of glyphs, and fonts with fewer glyphs. Chromium reads every map in `cmap` that it could use, and the one for variation selectors, and refuses the font if any of them is damaged. `parse` does too. 858 are refused, and 591 load with the same width for U+E000. For the other 33, Chromium takes a map for symbols or one of format 13. `parse` fails with `Unsupported` for these.
+
+If a font has several maps, Chromium takes the first of these: symbols (3, 0), Windows with all characters (3, 10), Unicode (0, 4), Unicode (0, 3) in format 12, Windows (3, 1), Unicode (0, 1), (0, 0), and (0, 3) in format 4. `parse` takes the same one. A map can point to a glyph that the font does not have. Chromium then draws nothing, and `glyph_id` fails with `Malformed`.
+
+The tables can be in any order in the file and in its list of tables. Chromium refuses a font if any table, also an unknown one, is empty, ends outside of the file, starts at a place that is no multiple of 4, or shares bytes with another table or with the list. If the same table is there twice at different places, it takes the last one. `directory.tsv` has 143 such lists, and `parse` gives the same answer for each.
+
+This covers the damage that these recordings contain. `parse` may still load a font with other damage that Chromium refuses.
+
 Chromium reads every outline when it loads a font. If one is damaged it refuses the whole file and uses the next font, also when the text never needs that glyph. `parse` does the same and reports `Malformed`, with the place in `loca` or `glyf`. It refuses:
 
 - a glyph that starts after its end, or ends outside of `glyf`. An empty glyph may lie anywhere.
@@ -355,7 +365,7 @@ The number of parts and the depth of nesting do not matter to Chromium: it loade
 
 The check follows each part once, however often its glyph is used, so its time depends only on the size of the file. On one core of an Arm Neoverse-V2 it takes 0.4 ms for Noto Sans (0.55 MB) and 1.4 ms for Google Sans (2 MB). Fonts with 65,535 glyphs take 2 ms if all are nested in each other (1.6 MB), and 12 ms if each uses the next one 20 times (11.5 MB).
 
-`shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 3,000 more for each character. A font that needs more is reported as `Malformed` with `TooComplex`.
+`shape` counts every step it takes in a table, for all rules of a call together. The limit is 2,000,000 steps for a line and 3,000 more for each character. A font that needs more is reported as `Malformed` with `TooComplex`. At another weight than its own, a font without `HVAR` also pays for the outline of each letter. The twelve such fonts among those 495 need up to 2,302 steps for a glyph, and lines of 200,000 letters do not reach the limit in any of them. A font that needs more than 3,000 for each letter is refused in long lines only: with 4,000, after about 2,000 letters.
 
 Each lookup is first asked which of the line's different glyphs can start its rules, and only those places are tried. So a font with hundreds of rules costs little for ordinary text. Of 24 real fonts, 18 need less than 250 steps for each character in every text that was tried. Fonts for programming need the most: 1,544 for each character in a line of nothing but `<` in JetBrains Mono. All 24 can set lines of 20,000 characters.
 

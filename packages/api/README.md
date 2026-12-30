@@ -113,6 +113,8 @@ Anything else in this table's right column is reported when it is used. Other na
 
   `animate` in any other way, `whileInView` and `exit` are errors (BV3016). So is a child that follows the `animate` of its parent but starts elsewhere, for example with an `initial` of its own: give it `inherit={false}`. **A prop that changes while the frame waits or renders again is an error too**, except for those that the packages read each time, such as `children`, `className`, handlers such as `onClick` and most of `style`. Render the component only when its values are known, and define other functions outside the component, because a new function counts as a change. In `<MotionConfig isStatic>` nothing moves and everything is read each time, so only `exit` is an error. `layout` and `layoutId` are warnings, because the element is at its new place at once. `<AnimatePresence initial={false}>` does not count: a browser would animate a child that appears later, and one frame alone cannot tell.
 
+  **An old render in Remotion may differ from ours where `animate` with `initial={false}` gets new values from the frame.** There the component stays from frame to frame and moves to each new value by real time, so it lags behind and depends on the order of the frames, while we draw the exact value of each frame. With the frame as its key, as in `<motion.div key={frame} …>`, Remotion draws that value too.
+
   Hooks and functions such as `useMotionValue`, `useSpring`, `useTime` and `animate()` ask for the time, so they stop with BV3008. The packages turn `initial={{ opacity: 0 }}` into 0.001 by themselves.
 
   The tests use version 15.0.3 of both packages. Version 11.18.2, 12.43.0, 13.5.1 and 14.14.0 of `framer-motion` gave the same in a short check. We know the components by an internal mark of the packages, and a test fails if a new version no longer has it.
@@ -192,7 +194,9 @@ A bundle connects itself in one of two ways.
 - `fonts` lists the font files that text may use. They are in the order in which the project added them to `document.fonts`, and one that was deleted and added again counts from the last time. This order is a promise, because with several files for one family the one added last wins. Such a host cannot load files while JavaScript waits, so the project is told that each font is ready before anyone has loaded it. **Whoever calls `evaluate` must load every file in `fonts` before drawing the first frame, and must stop with an error if one fails. A later frame can list more fonts, and the same holds for them before that frame is drawn. No frame may be drawn with another font without a report.**
 - `stack` belongs to an error that the project threw.
 
-If a diagnostic is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
+`compositions` returns the list of compositions, each with its own `diagnostics`. If something is wrong with the project as a whole, such as two compositions with one id or a component that throws, the first entry is `{ diagnostics, stack }` instead of a composition. No composition has a `stack`.
+
+If a diagnostic of a frame is an error, do not draw the frame. `ops` is then still a valid message, so the next one can follow it.
 
 Such a host may also bring `bloodVideo.SceneWriter`, a class that writes the SceneOps message. If it is there when the bundle loads, it is used instead of the one in `src/wire.ts`. It must have the same methods and write the same bytes.
 

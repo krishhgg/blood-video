@@ -355,8 +355,11 @@ priv fn stack(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
 pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub lines: Vec<Lines>, pub found: Findings }
 
 /// Lays out a tree in a frame of this size, in pixels.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid {
-    let Builder { boxes, found } = build(t, images, faces, Findings { list: [] })
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, page_style()) }
+
+/// The same with another element around the tree, for recorded pages.
+priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style) -> Laid {
+    let Builder { boxes, found } = build(t, images, faces, host, Findings { list: [] })
     let n = boxes.len()
     let letters = 0u64
     for b in boxes { letters += b.paragraph.text.len() }
