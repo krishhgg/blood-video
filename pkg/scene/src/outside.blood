@@ -68,20 +68,20 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let nodes = [outside_node(at, width, height) for at in 0..PAGE.len()]
     let winners: Vec<bvideo.css.Winners> = []
     for at in 0..PAGE.len() {
-        let w = look_at(nodes[at], false, o.around[at], styles, page, mut c)?
+        let w = look_outside(nodes[at], false, o.around[at], styles, page, mut c)?
         keep_texts(styles, w, mut m.texts)
         winners.push(w)
     }
     for place in [o.head, o.script] {
-        let w = look_at(nodes[0], false, place, styles, page, mut c)?
+        let w = look_outside(nodes[0], false, place, styles, page, mut c)?
         keep_texts(styles, w, mut m.texts)
         if is_hidden(w, m) { continue }
         report_rules(w, m, { name => name == "display" }, "this rule also applies to the scripts and styles of the page, and a browser would write them into the video as text", mut found)
     }
-    let beside = look_at(nodes[2], false, o.beside, styles, page, mut c)?
+    let beside = look_outside(nodes[2], false, o.beside, styles, page, mut c)?
     keep_texts(styles, beside, mut m.texts)
     let away_node = Node { style: [Named { name: "position", value: "absolute" }, Named { name: "top", value: "-999999px" }], ..new_node(0, .Element, "div", .None) }
-    let away = look_at(away_node, false, o.beside, styles, page, mut c)?
+    let away = look_outside(away_node, false, o.beside, styles, page, mut c)?
     keep_texts(styles, away, mut m.texts)
 
     let usual = Findings { list: [] }
@@ -119,6 +119,13 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let cut = if around[0].clips { 0u64 } else { 1u64 }
     around[cut].clips = false
     m.around = move around
+}
+
+/// The same as [[look_at]]. The parts of these elements are not supported.
+priv fn look_outside(n: Node, in_list: bool, at: u64, styles: bvideo.css.Styles, page: bvideo.css.Page, mut c: bvideo.css.Cascader) -> bvideo.css.Winners fails { bvideo.css.TooMuchWork } {
+    let w = look_at(n, in_list, at, styles, page, mut c)?
+    for content in [w.before, w.after] { if content is .Some(declaration) { w.doubts.push(bvideo.css.Doubt { declaration, why: .PseudoElement }) } }
+    w
 }
 
 /// Whether the last rule about `display` says `none`.

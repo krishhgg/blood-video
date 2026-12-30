@@ -438,7 +438,14 @@ pub struct Winners {
     /// The weakest one first, so that each may overwrite what is there.
     pub wins: Vec<Win>
     pub doubts: Vec<Doubt>
+    /// A `content` that might give the element a `::before` or an `::after`. Then [[Cascader.look_part]] knows more.
+    pub before: Option<u64> = .None
+    pub after: Option<u64> = .None
 }
+
+/// A box that rules can add at the start or at the end of an element.
+@derive(Copy, Eq, Show)
+pub enum Pseudo { Before, After }
 
 /// A declaration of a style sheet, for the caller to read.
 @derive(Eq, Show)
@@ -498,22 +505,44 @@ pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [
     for i in 0..browser.len() {
         if browser[i] is .Some(own) { all.push(Candidate { key: key_of(first_level, NO_WEIGHT, i), from: .Browser(i), own, layer: first_level, is_sure: true }) }
     }
-    c.matched(s, page, at, mut all, mut doubts)?
+    let (before, after) = c.matched(s, page, at, mut all, mut doubts)?
     for i in 0..inline.len() {
         if inline[i] is .Some(own) { all.push(Candidate { key: key_of(inline_level, NO_WEIGHT, i), from: .Inline(i), own, layer: inline_level, is_sure: true }) }
     }
     c.add_texts(s, texts, mut all)
+    let wins = c.decide(s, at, page.elements[at].parent, mut all, mut doubts)?
+    c.candidates = move all
+    Winners { wins, doubts, before, after }
+}
+
+/// What the style sheets give to a part of an element, after that has been looked at. Nobody else gives it anything.
+/// A `content` is among its wins if it has one, and only then the part is there.
+pub fn Cascader.look_part(mut c: Cascader, s: Styles, page: Page, at: u64, part: Pseudo) -> Winners fails { TooMuchWork } {
+    let all: Vec<Candidate> = []
+    let doubts: Vec<Doubt> = []
+    let name: Option<str> = .Some(match part { .Before => "before", .After => "after" })
+    let found = c.matcher.all(s.selectors, s.index, page, at)?
+    let i = 0u64
+    while i < found.len() { i = add_list(s, found, i, name, mut all) }
+    // A place that no element has.
+    let scope = std.num.max(c.variables.scopes.len(), page.elements.len())
+    let wins = c.decide(s, scope, at, mut all, mut doubts)?
+    Winners { wins, doubts }
+}
+
+/// The winners among the candidates of what has its custom properties at `scope`, and gets others from `parent`.
+priv fn Cascader.decide(mut c: Cascader, s: Styles, scope: u64, parent: u64, mut all: Vec<Candidate>, mut doubts: Vec<Doubt>) -> Vec<Win> fails { TooMuchWork } {
     all.sort()
     let custom = [one for one in all if one.own.is_custom]
     if !custom.is_empty() { all.retain({ one => !one.own.is_custom }) }
-    for _ in c.variables.scopes.len()..at + 1 { c.variables.scopes.push(Scope { parent: NONE, list: [] }) }
-    c.variables.scopes[at] = Scope { parent: page.elements[at].parent, list: move custom }
+    for _ in c.variables.scopes.len()..scope + 1 { c.variables.scopes.push(Scope { parent: NONE, list: [] }) }
+    c.variables.scopes[scope] = Scope { parent, list: move custom }
     let values: Vec<Option<str>> = []
     c.turn += 1
     c.skips.clear()
     for back in 0..all.len() {
         let i = all.len() - 1 - back
-        values.push(c.claim(s, at, all, i, mut doubts)?)
+        values.push(c.claim(s, scope, all, i, mut doubts)?)
     }
     let wins: Vec<Win> = []
     for i in 0..all.len() {
@@ -525,8 +554,7 @@ pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [
         }
         if has_won { wins.push(Win { from: all[i].from, kept, value: std.mem.take(mut values[all.len() - 1 - i]) }) }
     }
-    c.candidates = move all
-    Winners { wins, doubts }
+    wins
 }
 
 /// What the `style` attribute says with custom properties or `var()`, by its place there.
@@ -621,37 +649,48 @@ priv fn is_skipped(skips: Vec<(u32, Skip)>, s: Styles, property: u32, one: Candi
 }
 
 /// Adds the declarations of the style sheets that match, or that might.
-priv fn Cascader.matched(mut c: Cascader, s: Styles, page: Page, at: u64, mut all: Vec<Candidate>, mut doubts: Vec<Doubt>) -> () fails { TooMuchWork } {
+priv fn Cascader.matched(mut c: Cascader, s: Styles, page: Page, at: u64, mut all: Vec<Candidate>, mut doubts: Vec<Doubt>) -> (Option<u64>, Option<u64>) fails { TooMuchWork } {
     let found = c.matcher.all(s.selectors, s.index, page, at)?
     // The strongest `content` of `::before` and `::after`.
     let contents: (Vec<Candidate>, Vec<Candidate>) = ([], [])
-    // Those of one list follow each other. The strongest selector counts, section 6.4.3.
     let i = 0u64
     while i < found.len() {
-        let list = found[i].list
-        let sure: Option<Specificity> = .None
-        let maybe: Option<Specificity> = .None
-        while i < found.len() && found[i].list == list {
-            let Found { selector, answer, .. } = found[i]
-            i += 1
-            let one = s.selectors.get(list, selector)
-            if one.pseudo_element is .Some(name) {
-                pseudo_element(s, list, name, one.specificity, answer == .Yes, mut contents, mut doubts)
-            } else if answer == .Yes {
-                sure = .Some(std.num.max(sure ?? one.specificity, one.specificity))
-            } else {
-                maybe = .Some(std.num.max(maybe ?? one.specificity, one.specificity))
-            }
+        let from = i
+        i = add_list(s, found, from, .None, mut all)
+        for k in from..i {
+            let one = s.selectors.get(found[k].list, found[k].selector)
+            if one.pseudo_element is .Some(name) { pseudo_element(s, found[k].list, name, one.specificity, found[k].answer == .Yes, mut contents, mut doubts) }
         }
-        if sure is .Some(weight) { add_blocks(s, list, weight, true, mut all) }
-        if maybe is .Some(weight) && (sure is .None || weight > (sure ?? weight)) { add_blocks(s, list, weight, false, mut all) }
     }
-    box_doubt(s, contents.0, mut doubts)
-    box_doubt(s, contents.1, mut doubts)
+    (content_of(s, contents.0), content_of(s, contents.1))
 }
 
-/// Whether there might be a `::before` or `::after`, from all its declarations of `content`.
-priv fn box_doubt(s: Styles, contents: Vec<Candidate>, mut doubts: Vec<Doubt>) {
+/// Adds the declarations of the list of selectors at `from`, or of those in it that have this pseudo-element. Gives
+/// where the next list starts.
+priv fn add_list(s: Styles, found: Vec<Found>, from: u64, part: Option<str>, mut all: Vec<Candidate>) -> u64 {
+    // Those of one list follow each other. The strongest selector counts, section 6.4.3.
+    let i = from
+    let list = found[from].list
+    let sure: Option<Specificity> = .None
+    let maybe: Option<Specificity> = .None
+    while i < found.len() && found[i].list == list {
+        let Found { selector, answer, .. } = found[i]
+        i += 1
+        let one = s.selectors.get(list, selector)
+        if one.pseudo_element != part { continue }
+        if answer == .Yes {
+            sure = .Some(std.num.max(sure ?? one.specificity, one.specificity))
+        } else {
+            maybe = .Some(std.num.max(maybe ?? one.specificity, one.specificity))
+        }
+    }
+    if sure is .Some(weight) { add_blocks(s, list, weight, true, mut all) }
+    if maybe is .Some(weight) && (sure is .None || weight > (sure ?? weight)) { add_blocks(s, list, weight, false, mut all) }
+    i
+}
+
+/// The strongest declaration of `content` that might be there and may show something.
+priv fn content_of(s: Styles, contents: Vec<Candidate>) -> Option<u64> {
     let sorted = contents.clone()
     sorted.sort()
     for back in 0..sorted.len() {
@@ -659,9 +698,10 @@ priv fn box_doubt(s: Styles, contents: Vec<Candidate>, mut doubts: Vec<Doubt>) {
         let .Sheet(declaration) = one.from else { continue }
         // Without `content` there is no such element. Recorded.
         let is_empty = ascii_lower(s.declarations[declaration].value) is "none" | "normal" | "initial" | "unset" | "revert"
-        if !is_empty { doubts.push(Doubt { declaration, why: .PseudoElement }) }
+        if !is_empty { return .Some(declaration) }
         if one.is_sure { break }
     }
+    .None
 }
 
 priv fn add_blocks(s: Styles, list: u64, weight: Specificity, is_sure: bool, mut all: Vec<Candidate>) {

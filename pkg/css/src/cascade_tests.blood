@@ -26,6 +26,7 @@ priv fn winners(sheets: Vec<str>, inline: Vec<(str, str)>) -> str fails { TooMuc
         out.push(if kept.is_empty() { "$name: $value" } else { "$name: $value but not $kept" })
     }
     for doubt in won.doubts { out.push("${doubt.why}? ${s.text(doubt.declaration).name}: ${s.text(doubt.declaration).value}") }
+    for (name, content) in [("before", won.before), ("after", won.after)] { if content is .Some(i) { out.push("$name ${s.text(i).name}: ${s.text(i).value}") } }
     std.text.join(out, "; ")
 }
 
@@ -157,7 +158,7 @@ test "a layer in a condition has a place only if the condition holds" {
 test "a pseudo-element counts only with a content" {
     assert winners([".a::before { color: one }"], [])? == "color: browser"
     assert winners(["*, ::before, ::after { box-sizing: border-box; top: 0 }"], [])? == "color: browser; top: 0"
-    assert winners([".a::before { content: \"\" }"], [])? == "color: browser; Why.PseudoElement? content: \"\""
+    assert winners([".a::before { content: \"\" }"], [])? == "color: browser; before content: \"\""
     assert winners([".a::before { content: none }"], [])? == "color: browser"
     assert winners([".a::before { content: \"\" } #x::before { content: none }"], [])? == "color: browser"
     assert winners([".a::first-line { color: one }"], [])? == "color: browser; Why.PseudoElement? color: one"
@@ -180,6 +181,37 @@ test "a hint of an attribute is weaker than every rule" {
         for win in won.wins { match win.from { .Browser(_) => got = "hint", .Sheet(i) => if s.text(i).name == "width" { got = s.text(i).value }, .Inline(_) => got = "inline" } }
         assert "$css $inline: $got" == "$css $inline: $wanted"
     }
+}
+
+/// What wins for the `::before` of `<div class="a b" id="x">`.
+priv fn before(css: str) -> str fails { TooMuchWork } {
+    let s = Styles.new(640, 360)
+    s.add("a.css", css)
+    let c = Cascader.new()
+    let page = page_of("a b", "x")
+    let _ = c.look(s, page, 0, [], [], [])?
+    let won = c.look_part(s, page, 0, .Before)?
+    let out = ["${s.text(i).name}: ${win.value ?? s.text(i).value}" for win in won.wins if win.from is .Sheet(i)]
+    for doubt in won.doubts { out.push("${doubt.why}? ${s.text(doubt.declaration).name}") }
+    std.text.join(out, "; ")
+}
+
+test "a part has its own winners" {
+    assert before(".a { top: 0 } .a::before { content: \"b\"; top: 1px } #x::after { top: 2px } #y::before { top: 3px }")? == "content: \"b\"; top: 1px"
+    assert before("#x::before { top: 1px } .a::before, .a.b:BEFORE { top: 2px }")? == "top: 1px"
+    // One selector of a list for the element, and one for its part.
+    assert before("#x, .a::before { top: 1px } .b.a::before { top: 2px }")? == "top: 2px"
+    assert before(".a::before { top: 1px } .a:unknown::before { top: 2px }")? == "top: 1px; Why.Selector? top"
+    // It gets custom properties from the element, and those of its own do not go back.
+    assert before(".a { --a: 1px } .a::before { top: var(--a); left: var(--b, 2px) } .a::after { --b: 3px }")? == "top: 1px; left: 2px"
+    assert before(".a { --a: 1px } .a::before { --a: 4px; top: var(--a) }")? == "top: 4px"
+    // There is no mouse.
+    assert before(".a::before:hover { content: \"b\" }")? == ""
+}
+
+test "the text of strings" {
+    for (value, text) in [("\"\"", ""), ("'a' \"b\"/**/'c'", "abc"), ("\"\\201C a\\\"\\\nb\"", "\u{201C}a\"b"), ("\"a", "a")] { assert (strings_of(value) ?? "none") == text }
+    for value in ["", " ", "a", "\"a\" b", "\"a\" / \"b\"", "attr(a)", "url(\"a\")", "\"a\nb\""] { assert strings_of(value) == .None }
 }
 
 test "comments beside white space are left out" {

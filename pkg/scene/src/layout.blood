@@ -373,7 +373,7 @@ priv fn button_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
 }
 
 /// The boxes of a frame and where they are.
-pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub lines: Vec<Lines>, pub found: Findings, priv outside: Vec<Style> }
+pub struct Laid { priv boxes: Vec<LayoutBox>, pub placed: Vec<Placed>, pub lines: Vec<Lines>, pub found: Findings, priv outside: Vec<Style>, priv part_owners: Vec<(u64, bool)> }
 
 /// Lays out a tree in a frame of this size, in pixels.
 ///
@@ -394,7 +394,7 @@ pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, h
 /// What [[Laid.styled]] gives, for a frame that is not drawn. It places nothing, and reports nothing.
 pub fn style_only(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, time: f64, before: Option<Styled> = .None) -> Styled {
     let (built, outside) = build_in(t, images, faces, width, height, sheets, false, .Some(time), before)
-    styled_of(built.boxes, outside, t)
+    styled_of(built.boxes, outside, built.matches.part_owners, t)
 }
 
 priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
@@ -417,12 +417,15 @@ priv fn build_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32,
     matches.now.time = time
     if before is .Some(last) { matches.now.before = last.running_in(t) }
     if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
-    (build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first), outside)
+    let with_parts = std.mem.take(mut matches.with_parts)
+    let allows_classes = !(sheets is .MayHaveRules) && !t.has_sheet()
+    let builder = if with_parts is .Some(tree) { build(tree, images, faces, allows_classes, move matches, move first) } else { build(t, images, faces, allows_classes, move matches, move first) }
+    (builder, outside)
 }
 
 priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool, time: Option<f64> = .None, before: Option<Styled> = .None) -> Laid {
     let (built, outside) = build_in(t, images, faces, width, height, sheets, in_block, time, before)
-    let Builder { boxes, found, matches: Matches { if_above, .. }, .. } = move built
+    let Builder { boxes, found, matches: Matches { if_above, part_owners, .. }, .. } = move built
     let n = boxes.len()
     let letters = 0u64
     for b in boxes { letters += b.paragraph.text.len() }
@@ -448,7 +451,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
     let Layout { placed, lines, found, .. } = move l
-    Laid { boxes, placed, lines, found, outside }
+    Laid { boxes, placed, lines, found, outside, part_owners }
 }
 
 /// Where a line starts that leaves `free` empty.
