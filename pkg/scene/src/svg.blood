@@ -292,7 +292,7 @@ priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let declarations: Vec<Named> = []
     for s in n.style {
         // The other properties can mean something in an `<svg>`, but not the same as on a box.
-        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" && !is_size_of_shape(n.text, s.name) {
+        if holds(PRESENTATION, s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" && !is_size_of_shape(n.text, s.name) && !(n.text != "svg" && holds(OWN_MOVES, s.name)) {
             found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
     }
@@ -321,11 +321,15 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     for a in n.attributes {
         let is_place = holds(places, a.name)
         let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || (n.text == "rect" && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) || (a.name == "pathLength" && !places.is_empty() && n.text != "svg" && !is_too_short(n)) }
-        if a.name == "transform" && transform_in(a.value) is .Some(own) {
-            matrix = times(around, own)
-            // Many large scales inside each other do not fit into an `f32`.
-            for v in matrix { if !(v.abs() <= MAX_LENGTH) { refuse_attribute(a, n, mut found); return } }
-        } else if !is_known { refuse_attribute(a, n, mut found) }
+        if !is_known && !(a.name == "transform" && transform_in(a.value).is_some()) && !(a.name == "transform-origin" && n.text != "svg") { refuse_attribute(a, n, mut found) }
+    }
+    if own_move(t, place, parent, d.view, MEASURED_LEVELS, mut found) is .Some(own) { matrix = times(around, own) }
+    // Many large scales inside each other do not fit into an `f32`.
+    for v in matrix {
+        if v.abs() <= MAX_LENGTH { continue }
+        for a in n.attributes { if a.name == "transform" { refuse_attribute(a, n, mut found); return } }
+        found.error("BV3021", "transform of a <${n.text}>", "together with those around it, it is larger than a frame can say", n.source, "Use smaller numbers.")
+        return
     }
     let s = shape_style(n, parent, mut found)
     if s.display == .None {
