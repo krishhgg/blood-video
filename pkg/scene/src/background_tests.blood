@@ -67,6 +67,23 @@ priv fn judged(name: str) -> (u64, u64) needs { std.sys.Fs, std.tasks.Tasks } fa
     (cell, refused)
 }
 
+test "a copy that reaches into the box without a pixel of it is reported" {
+    for (is_seen, place, wanted) in [
+        (true, "-19.7px 5px", true), (true, "99.7px 5px", true), (true, "5px -19.7px", true), (true, "5px 49.7px", true), (true, "-19.7px -19.7px", true), (true, "99.7px 49.7px", true), (true, "-19.7px 49.7px", true)
+        // Half a pixel: the first pixel is there, and the last one is not.
+        (true, "-19.5px 5px", false), (true, "99.5px 5px", true), (true, "99.4px 5px", false)
+        (true, "-19px 5px", false), (true, "5px 49px", false), (true, "-20px 5px", false), (true, "100px 5px", false), (true, "5px 300px", false), (true, "-19.7px 300px", false), (false, "-19.7px 5px", false)
+    ] {
+        let image = if is_seen { "linear-gradient(red, blue)" } else { "linear-gradient(transparent, transparent)" }
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 100px; height: 50px; background-image: $image; background-size: 20px 20px; background-position: $place; background-repeat: no-repeat\"></div>"))?
+        let laid = lay_out(t, [], [], 640, 360)
+        assert laid.found.list.is_empty()
+        let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+        assert "$is_seen $place ${found.list.len()} ${found.list.all({ d => d.code == "BV5013" && d.severity == .Warning && d.feature == "background-position" })}" == "$is_seen $place ${if wanted { 1u64 } else { 0 }} true"
+    }
+}
+
 test "gradients with a size, a place and copies of their own look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } { assert judged("placed_gradients")? == (140, 7) }
 }
