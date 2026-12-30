@@ -7,6 +7,15 @@ pub struct Findings {
     /// The families that a text of the frame needs and that no loaded font has: the first one of a text, and a later one if those before
     /// it have no file for a character or the space. A style sheet can have them.
     pub families: Vec<str> = []
+    /// The lists of families that need a font of the computer, and for which no `Face` has an answer.
+    pub wishes: Vec<FontWish> = []
+    /// Places in the list of faces: the fonts of the computer that the text uses.
+    pub used: Vec<u64> = []
+}
+
+fn Findings.wish(mut f: Findings, s: TextStyle) {
+    let wish = FontWish { families: s.families.clone(), weight: s.weight, italic: s.italic }
+    if !f.wishes.contains(wish) { f.wishes.push(move wish) }
 }
 
 /// Most diagnostics that one frame reports. If there are more, the last one says so.
@@ -84,7 +93,8 @@ priv fn instead_of(tag: str) -> str {
 }
 
 /// Whether the size of a text is another one because of its font.
-priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && s.families[0].lower() == "monospace" }
+/// In quotes it counts too, because we have not recorded whether a browser tells the two apart here.
+priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && (s.families[0].lower() == "monospace" || s.families[0].lower() == "\"monospace\"") }
 
 /// The style of an element at `place`, given that of its parent.
 priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes: bool, mut found: Findings) -> Style {

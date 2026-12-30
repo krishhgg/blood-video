@@ -554,7 +554,8 @@ priv fn read_families(mut v: Values) -> Vec<str> fails { BadValue } {
     let out: Vec<str> = []
     while true {
         match v.next()? {
-            .Text(name) => out.push(name.clone()),
+            // In quotes, such a word is a name. It keeps the quotes, so that it is not taken for the kind.
+            .Text(name) => out.push(if holds(FONT_KINDS, name.lower()) || name.lower() == "emoji" { "\"$name\"" } else { name.clone() }),
             .Word { name: first, source } => {
                 let name = source.clone()
                 if (if at_value(v) { holds(FONT_KINDS, first) } else { holds(NOT_A_FAMILY, first) }) { fail BadValue {} }

@@ -2,6 +2,20 @@
 /// known.
 namespace bvideo.scene
 
+/// A `font-family` for which the fonts of the project are not enough. A kind of font without quotes is as in CSS, and one with
+/// quotes, which is a name, has them.
+@derive(Eq)
+pub struct FontWish { pub families: Vec<str>, pub weight: u32, pub italic: bool }
+
+/// The font of the computer that a browser takes for an entry of a list, which stands at `nth`. The browser's own font after
+/// the list has the length of the list. A name without an answer is not installed.
+pub struct Answer {
+    pub wish: FontWish
+    pub nth: u64
+    /// Entries whose font cannot be used, and why, for each font of the list alike.
+    pub gaps: Vec<(u64, str)> = []
+}
+
 /// A font file that text may use.
 pub struct Face {
     pub family: str
@@ -14,6 +28,8 @@ pub struct Face {
     /// The characters it is for, both ends included, from `ranges_of`. Empty means all of them. If
     /// two files have a character, the later one in the list of faces is used.
     pub ranges: Vec<(u32, u32)> = []
+    /// Set for a font of the computer. It is used for this list only, and `family` is what a warning calls it.
+    pub answer: Option<Answer> = .None
 }
 
 /// How an element sets its text.
@@ -250,7 +266,8 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     let family = s.families[0]
     let is_kind = holds(FONT_KINDS, family.lower())
     let (files, gap) = files_of(faces, family, s)
-    if files.is_empty() {
+    if files.is_empty() && !is_answered(faces, s) {
+        found.wish(s)
         if is_kind { report_kind(feature, family, look.source, mut found) } else {
             if !found.families.contains(family) { found.families.push(family.clone()) }
             found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, "Load a font file with this name, or put a loaded font first.")
@@ -261,7 +278,11 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
         found.error("BV4005", g.feature, "\"$family\" ${g.message}", look.source, g.fix)
         return false
     }
-    add_files(faces, mut look)
+    let wrong = add_files(faces, mut look)
+    if look.files.is_empty() {
+        if wrong is .Some(g) { found.error("BV4005", g.feature, g.message, look.source, g.fix) } else { found.error("BV4011", feature, look.stop, look.source, "Load a font file, and name it first.") }
+        return false
+    }
     let first: Option<u64> = .None
     for i in look.files {
         if first.is_none() && is_for(faces[i], 0x20) { first = .Some(i) }
