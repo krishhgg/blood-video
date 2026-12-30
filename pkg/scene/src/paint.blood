@@ -686,7 +686,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         let s = p.boxes[child].style
         if p.is_raised(child) || s.clips { continue }
         if s.corners == SQUARE {
-            let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
+            let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) && s.lie == Lie {} } else { false })
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
             if p.boxes[child].content is .Image { image, .. } { if images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }
