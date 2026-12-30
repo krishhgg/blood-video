@@ -67,7 +67,7 @@ priv fn replay_of(rec: Recording) -> Replay fails { std.NotFound } {
         numbers.insert(key, fonts.len().to_u32())
         fonts.push(Font {
             families: f.families.clone(), name: f.postscript.clone(), format: f.format.clone(), path: f.file.clone(), index: f.index,
-            weight: f.weight ?? -1.0, slant: f.slant, is_coloured: f.color, is_variable: f.variable,
+            weight: f.weight ?? -1.0, slant: f.slant, is_coloured: f.color, is_variable: f.variable, problem: .None,
         })
     }
     let answers = Map.new<str, Option<u32>>()
@@ -87,10 +87,10 @@ layer Source.Recorded(replay: Replay): Source {
         // As `rules.mjs` writes a pattern for `fc-match`.
         let name = family.replace("\\", "\\\\").replace("-", "\\-").replace(":", "\\:")
         let pattern = "$name:weight=$weight:slant=$slant:scalable=true"
-        try { replay.answers.get(pattern)? } catch { std.NotFound => fail Error.BadFont { reason: "not recorded: $pattern" } }
+        try { replay.answers.get(pattern)? } catch { std.NotFound => fail Error.BadList { reason: "not recorded: $pattern" } }
     }
     fn best_emoji() -> Option<u32> fails { Error } {
-        try { replay.answers.get("emoji:scalable=true:color=true")? } catch { std.NotFound => fail Error.BadFont { reason: "not recorded: emoji" } }
+        try { replay.answers.get("emoji:scalable=true:color=true")? } catch { std.NotFound => fail Error.BadList { reason: "not recorded: emoji" } }
     }
     fn has(font: u32, character: u32) -> bool {
         match replay.characters.get_view(font.to_u64()) {

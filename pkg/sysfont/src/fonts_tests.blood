@@ -56,6 +56,63 @@ test "fonts from a private folder" {
     }
 }
 
+priv fn put(mut out: Vec<u8>, number: u64, bytes: u64) {
+    for i in 0..bytes { out.push((number >> (8 * (bytes - 1 - i)) & 0xFF).to_u8()) }
+}
+
+/// The font with other names: a table `name` (OpenType) at the end of the file, and its entry in the table of contents changed.
+/// Each name is for Macintosh, English, with its number and its text.
+priv fn renamed(font: [u8], names: Vec<(u64, str)>) -> Vec<u8> {
+    let (table, texts) = (Vec.new<u8>(), Vec.new<u8>())
+    for n in [0u64, names.len(), 6 + 12 * names.len()] { put(mut table, n, 2) }
+    for (number, text) in names {
+        for n in [1u64, 0, 0, number, text.len(), texts.len()] { put(mut table, n, 2) }
+        for b in std.bytes.of_str(text) { texts.push(b) }
+    }
+    for b in texts { table.push(b) }
+    with_names(font, table)
+}
+
+priv fn with_names(font: [u8], table: Vec<u8>) -> Vec<u8> {
+    let entry = 12u64
+    while font[entry..entry + 4] != std.bytes.of_str("name") { entry += 16 }
+    let place = Vec.new<u8>()
+    put(mut place, font.len(), 4)
+    put(mut place, table.len(), 4)
+    let out = Vec.new<u8>()
+    for i in 0..font.len() { out.push(if i >= entry + 8 && i < entry + 16 { place[i - entry - 8] } else { font[i] }) }
+    for b in table { out.push(b) }
+    out
+}
+
+@target(os: "linux")
+test "bad fonts beside good ones" {
+    provide { std.sys.Host, Library } {
+        let dir = std.test.TempDir.with_prefix("sysfont")?
+        defer std.test.TempDir.close_quiet(move dir)
+        let settings = settings_in(dir, true)?
+        let poppins = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        std.sys.Fs.write(dir.join("fonts/damaged.ttf")?, with_names(poppins, Vec.filled<u8>(40, 0xFF)))?
+        std.sys.Fs.write(dir.join("fonts/text.ttf")?, std.bytes.of_str("This is no font."))?
+        // fontconfig lists this one with both of its families.
+        std.sys.Fs.write(dir.join("fonts/long.ttf")?, renamed(poppins, [(1, "a".repeat(5000)), (6, "Long"), (16, "Long Name")]))?
+
+        let f = Fonts.open_with(settings)?
+        defer Fonts.close(move f)
+        // fontconfig leaves out what is no font, and names the damaged one after its file.
+        assert !f.all().any { font => font.path.ends_with("text.ttf") }
+        assert f.count_unusable() == 1
+        assert f.has_unusable("long name")
+        assert !f.has_unusable("Poppins")
+
+        assert ask(f, [.Name { name: "Poppins" }], 400.0, "a")? == "Poppins-Regular"
+        assert ask(f, [.Name { name: "Poppins" }], 700.0, "a")? == "Poppins-Bold"
+        assert ask(f, [.Name { name: "Poppins" }], 400.0, "Ж")? == "PTSerif-Regular"
+        assert ask(f, [.Name { name: "Poppins" }, .Name { name: "Long Name" }], 400.0, "a")? == "Poppins-Regular"
+        assert ask(f, [.Name { name: "Long Name" }], 400.0, "a")? == "unsure, a name or its path is too long: Long"
+    }
+}
+
 @target(os: "linux")
 test "no fonts, and settings that cannot be read" {
     provide { std.sys.Host, Library } {

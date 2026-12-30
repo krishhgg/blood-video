@@ -41,12 +41,15 @@ The answer can name a font that our font code cannot read, such as one with CFF 
 
 The language of the page changes nothing (4,260 texts with fonts for Chinese, Japanese and Korean, as `en`, `ja`, `zh-CN`, `zh-TW` and `ko`).
 
-**No claim.** In four cases the rules name no font, and the renderer has to stop with an error there:
+**No claim.** In five cases the rules name no font, and the renderer has to stop with an error there:
 
 - A font of the list lacks the character but has its parts, such as `U` and an accent for `Ủ`. Chromium may write it with them.
 - A family has some weights or slants only as Type 1. Once Chromium has asked for such a one, the whole family is missing for all later text of the page.
 - The names of two families differ only in spaces, such as `Cabin Sketch` and `CabinSketch`. fontconfig takes one for the other, Chromium does not, and then the same happens.
 - Rule 5 leads to a slanted font that does not call itself slanted in its file, such as the Caslon of the package `fonts-georgewilliams`. fontconfig takes it for slanted. In the three recorded texts Chromium did not.
+- The font would be one that we cannot use: without a file or family name, or with a name or path that is longer than 4,096 bytes or not UTF-8. Chromium can still take it; it did with a path that is not UTF-8.
+
+Such a font does not touch the others. `count_unusable` counts them, and `has_unusable` tells whether one is of a family. Fonts with a damaged name table mostly do not belong to them: fontconfig 2.15.0 names those after their file, and leaves out files that are no font.
 
 **Known difference.** Rarely, Chromium gives a text the font of another text on the same page; alone on a page it follows the rules. All recorded cases have the weights 631, 815, 839 or 933.
 

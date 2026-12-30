@@ -13,11 +13,16 @@
 #define BVSF_OLD_LIBRARY 3 /* It lacks a function. */
 #define BVSF_BAD_CONFIG 4  /* It cannot read its settings. */
 #define BVSF_OUT_OF_MEMORY 5
-#define BVSF_BAD_FONT 6 /* It lists a font without a file or a name, or more fonts than we take. */
+#define BVSF_BAD_LIST 6 /* Its list is broken as a whole, or has more fonts than we take. */
 
 /* What a question for one font can return instead of its number. */
 #define BVSF_NONE (-1)
 #define BVSF_FAILED (-2)
+
+/* Why a single font cannot be used. The others still can. */
+#define BVSF_NO_FILE 1
+#define BVSF_NO_FAMILY 2
+#define BVSF_LONG_TEXT 3
 
 typedef struct BvsfFont {
     double weight; /* fontconfig's scale, -1 for a variable font without a weight of its own */
@@ -26,6 +31,7 @@ typedef struct BvsfFont {
     int32_t color;
     int32_t variable;
     uint64_t text_len; /* of bvsf_text */
+    int32_t problem;   /* 0, or one of the above */
 } BvsfFont;
 
 /* `config` is the path of a settings file, or empty for the computer's own settings. Returns 0 if it fails, and the reason in `problem`.
@@ -38,7 +44,8 @@ int32_t bvsf_version(uint64_t handle);
 /* Fonts have the numbers from 0 to count - 1. */
 uint32_t bvsf_count(uint64_t handle);
 int32_t bvsf_font(uint64_t handle, uint32_t font, BvsfFont *out);
-/* PostScript name, format, file and all family names, each with a zero byte after it. Returns the bytes written. */
+/* PostScript name, format, file and all family names, each with a zero byte after it. A missing or too long one is empty, or left out if it is not
+ * the first family. The bytes can be anything but zero, so check them. Returns the bytes written. */
 uint64_t bvsf_text(uint64_t handle, uint32_t font, uint8_t *out, size_t out_len);
 int32_t bvsf_has(uint64_t handle, uint32_t font, uint32_t character);
 

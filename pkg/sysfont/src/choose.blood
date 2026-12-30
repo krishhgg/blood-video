@@ -73,13 +73,20 @@ layer Source.Live(handle: u64, fonts: [Font]): Source needs { Library, std.sys.F
 
 priv fn number(found: i64) -> Option<u32> fails { Error } {
     if found == NONE { return .None }
-    if found < 0 { fail Error.BadFont { reason: "a question for a font failed" } }
+    if found < 0 { fail Error.BadList { reason: "a question for a font failed" } }
     .Some(found.to_u32())
 }
 
 /// The font for a character.
 pub fn Fonts.choose(f: Fonts, q: Question) -> Choice needs { Library, std.sys.Fs } fails { Error } {
     provide { Source.Live(f.handle, f.fonts.view_of()) } { choose(q, f.fonts, f.sorted, f.emoji)? }
+}
+
+/// Unsure if the font has a problem, because we do not know whether a browser takes it.
+priv fn has(font: u32, all: [Font]) -> Choice {
+    let place = Place.Computer { font }
+    if all[font.to_u64()].problem is .Some(why) { return .Unsure { font: place, why: why.clone() } }
+    .Has { place }
 }
 
 /// Families with letters of the same widths, from the list in fontconfig's settings file 30-metric-aliases.conf. Chromium takes
@@ -108,8 +115,8 @@ fn weight_of(css: f64) -> i32 {
     215
 }
 
-/// Chromium takes no font of another format.
-priv fn is_usable(f: Font) -> bool { f.format == "TrueType" || f.format == "CFF" }
+/// Chromium takes no font of another format. One whose format we could not read may be usable.
+priv fn is_usable(f: Font) -> bool { f.format == "TrueType" || f.format == "CFF" || (f.format == "" && f.problem is .Some(_)) }
 
 priv fn is_of(f: Font, family: str) -> bool { f.families.any { name => std.text.eq_fold(name, family) } }
 
@@ -216,6 +223,7 @@ fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs
         if place is .Computer { font } && doubt(all[font.to_u64()], all) is .Some(why) { return .Unsure { font: place, why } }
     }
     for place in places {
+        if place is .Computer { font } && has(font, all) is .Unsure { font, why } { return .Unsure { font, why } }
         let (has, makes) = match place {
             .Project { listed } => match q.families[listed] {
                 .Project { has, has_parts } => (has, has_parts),
@@ -235,7 +243,7 @@ fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs
             .Name { name } => named(all, name, 80, 0)?,
             .Generic { name } => named(all, name, 80, 0)?,
         }
-        if again is .Some(font) && Source.has(font, c) { return .Has { place: .Computer { font } } }
+        if again is .Some(font) && Source.has(font, c) { return has(font, all) }
     }
     let other = if is_emoji(c) { first_with(all, emoji, c) } else { Option.None<u32> }
     if other is .None { other = first_with(all, sorted, c) }
@@ -243,17 +251,17 @@ fn choose(q: Question, all: [Font], sorted: [u32], emoji: [u32]) -> Choice needs
         if places.len() == 0 { return .NoFont }
         return .Box { place: places[0] }
     }
-    let plain = Choice.Has { place: .Computer { font } }
-    if !is_bold && !q.is_slanted { return plain }
+    let plain = has(font, all)
+    if (!is_bold && !q.is_slanted) || all[font.to_u64()].problem is .Some(_) { return plain }
     // One of the same family, if it is as bold and as slanted as the text. Other weights than bold count for nothing here.
     let .Some(styled) = best(all, all[font.to_u64()].families[0], weight, slant)? else { return plain }
     let f = all[styled.to_u64()]
     let fits = share_family(f, all[font.to_u64()]) && (!is_bold || f.weight >= 180.0) && (!q.is_slanted || f.slant > 0) && Source.has(styled, c)
     if !fits { return plain }
-    if q.is_slanted && !Source.is_marked_slanted(styled)? {
+    if q.is_slanted && f.problem is .None && !Source.is_marked_slanted(styled)? {
         return .Unsure { font: .Computer { font: styled }, why: "it is installed as a slanted font, but does not say so in its file" }
     }
-    .Has { place: .Computer { font: styled } }
+    has(styled, all)
 }
 
 /// Whether a font file says that the font is slanted, in `macStyle` of its table `head` or in `fsSelection` of `OS/2` (OpenType).
