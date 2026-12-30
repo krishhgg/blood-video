@@ -266,7 +266,15 @@ registerRoot(() => <Composition id="Video" component={Video} width={64} height={
   assert.deepEqual(result.diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3003", "warning", "slide()"]]);
   const textOf = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
   assert.equal(textOf(new Replayer().apply(result.bytes).tree()), 'a{"entering":0.25,"exiting":0,"isInTransitionSeries":true}');
-  for (const name of ["wipe", "flip", "clock-wipe", "iris"]) {
+  // These work, or are an error by name where the project calls them, see transitions-cut.test.ts.
+  writeFileSync(entry, `import { clockWipe } from "@remotion/transitions/clock-wipe";
+import { flip } from "@remotion/transitions/flip";
+import { iris } from "@remotion/transitions/iris";
+import { wipe } from "@remotion/transitions/wipe";
+console.log(clockWipe, flip, iris, wipe);
+`);
+  assert.deepEqual((await bundle({ entry })).diagnostics, []);
+  for (const name of ["dissolve", "cube"]) {
     writeFileSync(entry, `import * as all from "@remotion/transitions/${name}";\nconsole.log(all);\n`);
     const { ok, diagnostics } = await bundle({ entry });
     assert.deepEqual([ok, diagnostics.map(({ code, feature }) => [code, feature])], [false, [["BV1001", `@remotion/transitions/${name}`]]]);

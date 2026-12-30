@@ -23,9 +23,13 @@
     "provides": {
       "remotion": "./src/index.ts",
       "@remotion/transitions": "./src/transitions.ts",
+      "@remotion/transitions/clock-wipe": "./src/transitions-clock-wipe.ts",
       "@remotion/transitions/fade": "./src/transitions-fade.ts",
+      "@remotion/transitions/flip": "./src/transitions-flip.ts",
+      "@remotion/transitions/iris": "./src/transitions-iris.ts",
       "@remotion/transitions/none": "./src/transitions-none.ts",
-      "@remotion/transitions/slide": "./src/transitions-slide.ts"
+      "@remotion/transitions/slide": "./src/transitions-slide.ts",
+      "@remotion/transitions/wipe": "./src/transitions-wipe.ts"
     }
   },
   "dependencies": {
