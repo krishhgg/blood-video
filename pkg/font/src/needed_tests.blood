@@ -10,27 +10,25 @@ test "a font loads without a part of its tables only if it does in Chromium" {
             let p = row.split("\t")
             let data = whole.clone()
             let entry = entry_of(data, p[0])
-            let start = u32_be(data, entry + 8)
-            let part = data[start..start + u32_be(data, entry + 12)].to_vec()
-            let len = if p[1] == "-" { 0 } else { std.num.parse_u64(p[1])? }
-            while part.len() < len { part.push(0) }
-            if p[2] != "-" {
-                for edit in p[2].split(" ") {
-                    let e = edit.split(":")
-                    let (at, value) = (std.num.parse_u64(e[0])?, std.num.parse_u64(e[1])?)
-                    part[at] = (value >> 8).to_u8()
-                    part[at + 1] = (value & 255).to_u8()
+            if p[1] == "-" {
+                // Only the name goes. The table itself stays whole, so that nothing but its absence can be the reason.
+                data[entry] = 'x'
+            } else {
+                let start = u32_be(data, entry + 8)
+                let part = data[start..start + u32_be(data, entry + 12)].to_vec()
+                let len = std.num.parse_u64(p[1])?
+                while part.len() < len { part.push(0) }
+                if p[2] != "-" {
+                    for edit in p[2].split(" ") {
+                        let e = edit.split(":")
+                        let (at, value) = (std.num.parse_u64(e[0])?, std.num.parse_u64(e[1])?)
+                        part[at] = (value >> 8).to_u8()
+                        part[at + 1] = (value & 255).to_u8()
+                    }
                 }
+                put_table(mut data, p[0], part[..len])
             }
-            put_table(mut data, p[0], part[..len])
-            if p[1] == "-" { data[entry] = 0x78 }
-            let ours = try {
-                let f = parse(move data)?
-                let m = f.line_metrics(100 * ONE)?
-                let work = LINE_WORK
-                let width = advance_of(f, units_at(f, f.glyph_id(0xE000)?.to_u64(), Weight.fixed(), mut work)?, 100 * ONE)
-                "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},${width * 64 / ONE}"
-            } catch {
+            let ours = try { measured(move data)? } catch {
                 Malformed { .. } => "refused",
                 Unsupported { feature: .CharacterMap, .. } => "refused",
                 _ => ?
@@ -117,10 +115,7 @@ test "the list of tables is read as Chromium does" {
             }
             while head.len() < 400 { head.push_byte(0) }
             head.push_bytes(rest)
-            let ours = try {
-                let m = parse(std.bytes.Bytes.into_vec(move head))?.line_metrics(100 * ONE)?
-                "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},1600"
-            } catch {
+            let ours = try { measured(std.bytes.Bytes.into_vec(move head))? } catch {
                 Malformed { .. } => "refused",
                 _ => ?
             }
@@ -176,6 +171,15 @@ test "maps that share their bytes many times are refused" {
         for _ in 0..count { parts.push(words(one)) }
         assert verdict(sample_with("cmap", join(parts))) == expected
     }
+}
+
+/// Ascent, descent and the width of U+E000 at 100 px, in 64ths of a pixel as in the recordings.
+priv fn measured(move data: Vec<u8>) -> str fails { Malformed, Unsupported, OutOfRange } {
+    let f = parse(move data)?
+    let m = f.line_metrics(100 * ONE)?
+    let work = LINE_WORK
+    let width = advance_of(f, units_at(f, f.glyph_id(0xE000)?.to_u64(), Weight.fixed(), mut work)?, 100 * ONE)
+    "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},${width * 64 / ONE}"
 }
 
 /// Adds another table at the end of a font, and makes the font use that one.
