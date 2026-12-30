@@ -50,7 +50,7 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
     ops
 }
 
-/// What the pages `canvas-*.html` draw. Each shape is a letter, four numbers and a colour, see the script in them.
+/// What the pages `canvas-*.html` draw. Each shape is a letter, numbers and a colour, see the scripts in them.
 priv fn shapes_in(tag: str, text: str) -> bvideo.contract.Drawing {
     let d = bvideo.contract.Drawing { width: if tag.contains(" width=") { 0 } else { 300 }, height: if tag.contains(" height=") { 0 } else { 150 }, colors: [], shapes: [] }
     for (name, side) in [(" width=\"", 0u64), (" height=\"", 1)] {
@@ -61,17 +61,23 @@ priv fn shapes_in(tag: str, text: str) -> bvideo.contract.Drawing {
     for shape in text.split("; ") {
         let words: Vec<str> = []
         for word in shape.split(" ") { words.push(word.clone()) }
-        let number: Vec<f64> = [std.num.parse_f64(w) ?? std.f64.NAN for w in words[1..5]]
+        let last = words.len() - 1
+        let number: Vec<f64> = [std.num.parse_f64(w) ?? std.f64.NAN for w in words[1..last]]
         let color = d.colors.len().to_u32()
         // From #rrggbbaa. The contract has red in the lowest byte.
         let value = 0u32
         for i in 0..4u64 {
-            let digits = std.bytes.of_str(words[5])
+            let digits = std.bytes.of_str(words[last])
             let digit: fn(u8) -> u32 = { c => if c >= 'a' { (c - 'a').to_u32() + 10 } else { (c - '0').to_u32() } }
             value = value | ((digit(digits[1 + i * 2]) * 16 + digit(digits[2 + i * 2])) << (i * 8).to_u32())
         }
         d.colors.push(value)
-        d.shapes.push(if words[0] == "r" { .Rectangle { color, x: number[0], y: number[1], width: number[2], height: number[3] } } else { .Circle { color, x: number[0], y: number[1], radius: number[2] } })
+        d.shapes.push(match words[0].clone() {
+            "r" => bvideo.contract.CanvasShape.Rectangle { color, x: number[0], y: number[1], width: number[2], height: number[3] },
+            "c" => bvideo.contract.CanvasShape.Circle { color, x: number[0], y: number[1], radius: number[2] },
+            "e" => bvideo.contract.CanvasShape.Ellipse { color, x: number[0], y: number[1], radius_x: number[2], radius_y: number[3], turn: number[4] },
+            _ => bvideo.contract.CanvasShape.Quadrilateral { color, corners: [number[0], number[1], number[2], number[3], number[4], number[5], number[6], number[7]] },
+        })
     }
     d
 }
@@ -383,8 +389,8 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 74] = [
-    "canvas-circles", "canvas-rectangles",
+priv const PAGES: [str; 75] = [
+    "canvas-circles", "canvas-confetti", "canvas-rectangles",
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
