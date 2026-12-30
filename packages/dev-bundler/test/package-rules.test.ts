@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { bundle } from "../src/bundle.ts";
+import { pageProblems } from "../src/react-dom.ts";
 import { engines, project } from "./run-bundle.ts";
 
 type Files = Record<string, string>;
@@ -172,6 +173,26 @@ test("a file that is also loaded later, or that require() loads, has a warning f
     for (const index of ['export { go } from "./go.js";\nexport const load = () => import("./go.js");\n', 'export { go } from "./go.js";\nexport const load = () => require("./go.js");\n'])
       assert.deepEqual(await outOf(t, files(index), wanted), ["function", "function"], code + index);
   }
+});
+
+test("the project is bundled once more for react-dom only if a package may need a warning", async (t) => {
+  const root = project(t, pkg("a", { "index.js": 'import dom from "react-dom";\n' }));
+  // How often the project is bundled if these files import react-dom and esbuild has kept all of it, and who gets the warning.
+  const count = async (...files: string[]) => {
+    const imports = [{ path: "blood-video:react-dom", kind: "import-statement" as const }];
+    const inputs = Object.fromEntries(files.map((file) => [file, { bytes: 1, imports }]));
+    const sizes = new Map(["default", "createPortal"].map((part) => [`blood-video:react-dom/part/${part}/used`, 1]));
+    let bundled = 1;
+    const found = await pageProblems(root, "blood-video", { inputs, sizes }, async () => {
+      bundled += 1;
+      return { inputs, sizes };
+    });
+    return [bundled, found.map(({ message }) => message.split(" takes")[0])];
+  };
+  assert.deepEqual(await count("src/index.js"), [1, []]);
+  assert.deepEqual(await count("src/index.js", "src/more.js"), [1, []]);
+  assert.deepEqual(await count("node_modules/a/index.js"), [2, ['the package "a"']]);
+  assert.deepEqual(await count("src/index.js", "node_modules/a/index.js"), [2, ['the package "a"']]);
 });
 
 test("a name that this version of React does not have is an error, also in a dependency, and so is another entry point", async (t) => {

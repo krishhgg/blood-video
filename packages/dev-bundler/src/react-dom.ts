@@ -96,7 +96,8 @@ const list = (names: readonly string[]) => (names.length < 2 ? names.join() : `$
  * Code of a package often asks for a `window` first, finds none and draws nothing, without a call that could be reported. So each
  * package that can still reach a part that needs a page has a warning. In a file of the project, both the question for a
  * `window` and the call are reported where they are. A data: URL has no file, so it has the warning too.
- * If everything is left, esbuild may have kept it for nobody, so the other bundle has to say what is used.
+ * If everything is left, esbuild may have kept it for nobody, so the other bundle has to say what is used. Without a package among
+ * its users there is nothing to warn about, and no other bundle is made.
  */
 export async function pageProblems(root: string, own: string, built: Bundled, again: (plugin: Plugin) => Promise<Bundled>): Promise<Diagnostic[]> {
   const left = partsIn(built, own);
@@ -116,7 +117,7 @@ export async function pageProblems(root: string, own: string, built: Bundled, ag
     }
   };
 
-  let exact = left.some(({ part }) => part === "default") ? lookAgain() : undefined;
+  let exact = left.some(({ module, part }) => part === "default" && users(module).some((user) => user !== null)) ? lookAgain() : undefined;
   const used = await exact;
   for (const { module, name, part } of left) {
     if (used && !used.parts.some((one) => one.name === name && one.part === part)) continue;
