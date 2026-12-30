@@ -65,6 +65,8 @@ priv struct Layout {
     widths: Vec<Option<(Option<i64>, (i64, i64))>>
     /// The height that percentages in the children of each box refer to.
     heights: Vec<Option<i64>>
+    /// The width and height of the area that each item of a grid is in.
+    areas: Vec<(i64, i64)>
     /// It is an inline element with blocks in it, and Chromium gives its absolute boxes another area than its box: if
     /// there is text in it or beside it, or a margin at its start or end, or if it is empty.
     is_uncertain: Vec<bool>
@@ -182,7 +184,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         most: if space.is_natural { Option<i64>.None } else { most }
         room: .None
         is_late: (space.height.is_some() && set_height.is_none() && s.position != .Absolute) || (space.is_late && s.height is .Set(.Percent(_)))
-        outer: if passes_height(boxes[at]) && boxes[at].content != .Flex { Option.Some(space.base_height) } else { .None }
+        outer: if passes_height(boxes[at]) && !has_items(boxes[at].content) { Option.Some(space.base_height) } else { .None }
     }
     inside.room = if space.is_natural || space.is_same { wrap_height(s, space, frame.down()) } else if inside.height.is_some() { inside.height } else { most.map({ move m => std.num.max(m, least) }) }
     if write {
@@ -195,6 +197,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let filled = match boxes[at].content {
         .Blocks => stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
         .Flex => flex(boxes, faces, at, inside, write, mut l)?,
+        .Grid => grid(boxes, faces, at, inside, write, mut l)?,
         .Lines => lines(boxes, faces, at, inside, write, mut l)?,
         .Image { .. } => Filled {},
     }
@@ -227,7 +230,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     }
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
-    let last = if boxes[at].content == .Flex { baseline } else if s.clips { Option.Some(height + margin.bottom) } else { filled.last }
+    let last = if has_items(boxes[at].content) { baseline } else if s.clips { Option.Some(height + margin.bottom) } else { filled.last }
     let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline, last }
     if !write { l.measured[at].push((space, outcome.clone())) }
     outcome
@@ -408,7 +411,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
     let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), areas: Vec.filled(n, (0, 0)), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n]
         work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)

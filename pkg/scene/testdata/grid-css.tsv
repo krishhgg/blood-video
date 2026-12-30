@@ -1,0 +1,962 @@
+grid-template-columns	[a] minmax(5, fit-content(20px))	0
+grid-template-columns	20%	1	grid-template-columns: 20%
+grid-template-columns	[a] minmax(-1fr, max-content)	0
+grid-template-columns	none	1	grid-template-columns: none
+grid-template-columns	masonry	0
+grid-template-columns	-1fr	0
+grid-template-columns	min-content	1	grid-template-columns: min-content
+grid-template-columns	AUTO repeat(1.5, min-content -3px) auto 0	0
+grid-template-columns	0 20%	1	grid-template-columns: 0px 20%
+grid-template-columns	subgrid	1	grid-template-columns: subgrid
+grid-template-columns	1fr, auto	0
+grid-template-columns	repeat(2, minmax(auto, 2rem))	1	grid-template-columns: repeat(2, minmax(auto, 32px))
+grid-template-columns	[a] .5FR	1	grid-template-columns: [a] 0.5fr
+grid-template-columns	minmax(-3px, 2.5fr)	0
+grid-template-columns	AUTO minmax(fit-content(20px), 2.5fr)	0
+grid-template-columns	repeat(3, minmax(20%, 5) 2.5fr)	0
+grid-template-columns	.5FR repeat(-1, minmax(auto, 2rem) fit-content(20px))	0
+grid-template-columns	minmax(AUTO, none), none	0
+grid-template-columns	repeat(3, minmax(none, 1.5em))	0
+grid-template-columns	.5FR	1	grid-template-columns: 0.5fr
+grid-template-columns	minmax(max-content, none), 1.5em	0
+grid-template-columns	[a] 10px	1	grid-template-columns: [a] 10px
+grid-template-columns	repeat(1, minmax(-1fr, none))	0
+grid-template-columns	repeat(12, 5 fit-content(20px))	0
+grid-template-columns	AUTO	1	grid-template-columns: auto
+grid-template-columns	repeat(auto-fill, 1.5em) max-content 2.5fr	0
+grid-template-columns	minmax(fit-content(20px), auto), 1.5em	0
+grid-template-columns	[a] nonsense	0
+grid-template-columns	auto	1	grid-template-columns: auto
+grid-template-columns	minmax(none, AUTO) auto repeat(auto-fill, minmax(nonsense, .5FR))	0
+grid-template-columns	[a] fit-content(20px)	1	grid-template-columns: [a] fit-content(20px)
+grid-template-columns	repeat(auto-fit, minmax(0, 1.5em))	1	grid-template-columns: repeat(auto-fit, minmax(0px, 24px))
+grid-template-columns	-3px, 0	0
+grid-template-columns	AUTO, -1fr	0
+grid-template-columns	0fr, 1.5em	0
+grid-template-columns	[a] minmax(2.5fr, 2.5fr)	0
+grid-template-columns	repeat(12, fit-content(20px)) repeat(1, max-content)	1	grid-template-columns: repeat(12, fit-content(20px)) repeat(1, max-content)
+grid-template-columns	repeat(1.5, minmax(none, 2.5fr) minmax(2rem, none))	0
+grid-template-columns	minmax(min-content, 2.5fr), none	0
+grid-template-columns	5 AUTO .5FR repeat(2.0, -1fr)	0
+grid-template-columns	[a] none	0
+grid-template-columns	1.5em	1	grid-template-columns: 24px
+grid-template-columns	minmax(auto, 1.5em), minmax(2rem, 0)	0
+grid-template-columns	minmax(-3px, nonsense) 0fr max-content	0
+grid-template-columns	[a] max-content	1	grid-template-columns: [a] max-content
+grid-template-columns	2.5fr, minmax(2.5fr, 20%)	0
+grid-template-columns	minmax(10px, AUTO) 20% auto repeat(auto-fill, 2.5fr)	0
+grid-template-columns	minmax(0, min-content), 20%	0
+grid-template-columns	-1fr, 20%	0
+grid-template-columns	[a] 2.5fr	1	grid-template-columns: [a] 2.5fr
+grid-template-columns	minmax(2rem, 20%)	1	grid-template-columns: minmax(32px, 20%)
+grid-template-columns	repeat(2, 5 nonsense)	0
+grid-template-columns	-3px, minmax(-1fr, 20%)	0
+grid-template-columns	[a] 2rem	1	grid-template-columns: [a] 32px
+grid-template-columns	minmax(none, -1fr) minmax(-1fr, 10px) minmax(-1fr, 2.5fr) repeat(auto-fill, AUTO 1fr)	0
+grid-template-columns	nonsense	0
+grid-template-columns	repeat(12, .5FR -3px)	0
+grid-template-columns	1fr auto	1	grid-template-columns: 1fr auto
+grid-template-columns	2.5fr, AUTO	0
+grid-template-columns	1.5em auto minmax(-3px, .5FR)	0
+grid-template-columns	10px none -3px minmax(max-content, 2rem)	0
+grid-template-columns	repeat(auto-fill, 20%)	1	grid-template-columns: repeat(auto-fill, 20%)
+grid-template-columns	minmax(2rem, fit-content(20px))	0
+grid-template-columns	minmax(1fr, 0), fit-content(20px)	0
+grid-template-columns	repeat(-1, max-content)	0
+grid-template-columns	.5FR minmax(none, 0fr) 0	0
+grid-template-columns	repeat(2, minmax(AUTO, auto))	1	grid-template-columns: repeat(2, minmax(auto, auto))
+grid-template-columns	repeat(1.5, minmax(1.5em, 2rem) nonsense) repeat(0, 0)	0
+grid-template-columns	repeat(2.0, -1fr) 2rem .5FR fit-content(20px)	0
+grid-template-columns	2.5fr	1	grid-template-columns: 2.5fr
+grid-template-columns	0fr	1	grid-template-columns: 0fr
+grid-template-columns	10px, minmax(10px, 1fr)	0
+grid-template-columns	minmax(20%, 20%) 0fr minmax(-3px, 0fr) 5	0
+grid-template-columns	repeat(12, auto) minmax(-1fr, 5)	0
+grid-template-columns	minmax(2rem, 10px)	1	grid-template-columns: minmax(32px, 10px)
+grid-template-columns	[a] minmax(0fr, -3px)	0
+grid-template-columns	repeat(2, 20%)	1	grid-template-columns: repeat(2, 20%)
+grid-template-columns	fit-content(20px) 20%	1	grid-template-columns: fit-content(20px) 20%
+grid-template-columns	max-content 0fr	1	grid-template-columns: max-content 0fr
+grid-template-columns	minmax(5, -3px)	0
+grid-template-columns	repeat(2, max-content minmax(2.5fr, 0))	0
+grid-template-columns	[a] 0fr	1	grid-template-columns: [a] 0fr
+grid-template-columns	[a] auto	1	grid-template-columns: [a] auto
+grid-template-columns	[a] minmax(min-content, 1.5em)	1	grid-template-columns: [a] minmax(min-content, 24px)
+grid-template-columns	repeat(auto-fill, auto minmax(min-content, 0fr)) repeat(2.0, 1.5em minmax(20%, 1fr)) repeat(0, 2rem fit-content(20px))	0
+grid-template-columns	repeat(auto-fill, min-content 2rem) minmax(.5FR, 0)	0
+grid-template-columns	repeat(auto-fill, minmax(.5FR, 2.5fr) 10px)	0
+grid-template-columns	minmax(0, 10px), auto	0
+grid-template-columns	minmax(-3px, -3px)	0
+grid-template-rows	masonry	0
+grid-template-rows	min-content 1fr minmax(0, max-content) minmax(2rem, 5)	0
+grid-template-rows	repeat(2, -3px 0fr)	0
+grid-template-rows	10px	1	grid-template-rows: 10px
+grid-template-rows	none	1	grid-template-rows: none
+grid-template-rows	subgrid	1	grid-template-rows: subgrid
+grid-template-rows	10px 1fr	1	grid-template-rows: 10px 1fr
+grid-template-rows	minmax(nonsense, 0)	0
+grid-template-rows	minmax(AUTO, 0), -3px	0
+grid-template-rows	repeat(2, minmax(AUTO, -1fr) minmax(2.5fr, auto))	0
+grid-template-rows	[a] AUTO	1	grid-template-rows: [a] auto
+grid-template-rows	repeat(2, 0fr)	1	grid-template-rows: repeat(2, 0fr)
+grid-template-rows	AUTO	1	grid-template-rows: auto
+grid-template-rows	5, minmax(0fr, 10px)	0
+grid-template-rows	[a] 1fr	1	grid-template-rows: [a] 1fr
+grid-template-rows	minmax(20%, 0) nonsense repeat(-1, min-content)	0
+grid-template-rows	auto, minmax(0fr, nonsense)	0
+grid-template-rows	0, 1.5em	0
+grid-template-rows	[a] none	0
+grid-template-rows	5	0
+grid-template-rows	repeat(1.5, max-content .5FR)	0
+grid-template-rows	[a] minmax(1.5em, 20%)	1	grid-template-rows: [a] minmax(24px, 20%)
+grid-template-rows	repeat(0, minmax(20%, min-content)) auto repeat(2, 20%) repeat(auto-fit, min-content)	0
+grid-template-rows	1.5em	1	grid-template-rows: 24px
+grid-template-rows	repeat(12, -1fr minmax(2rem, 1.5em))	0
+grid-template-rows	repeat(auto-fit, minmax(1fr, -3px) minmax(AUTO, 20%))	0
+grid-template-rows	minmax(2rem, 1.5em)	1	grid-template-rows: minmax(32px, 24px)
+grid-template-rows	repeat(0, minmax(-1fr, 5))	0
+grid-template-rows	[a] 5	0
+grid-template-rows	minmax(min-content, AUTO) none 1.5em minmax(.5FR, none)	0
+grid-template-rows	minmax(2rem, nonsense)	0
+grid-template-rows	[a] minmax(-3px, 5)	0
+grid-template-rows	repeat(2, 20%)	1	grid-template-rows: repeat(2, 20%)
+grid-template-rows	minmax(1.5em, auto), none	0
+grid-template-rows	repeat(auto-fill, 10px)	1	grid-template-rows: repeat(auto-fill, 10px)
+grid-template-rows	[a] min-content	1	grid-template-rows: [a] min-content
+grid-template-rows	minmax(1fr, 0), 0fr	0
+grid-template-rows	0fr minmax(10px, 2.5fr) 0	1	grid-template-rows: 0fr minmax(10px, 2.5fr) 0px
+grid-template-rows	repeat(auto-fill, minmax(min-content, 0) minmax(5, fit-content(20px)))	0
+grid-template-rows	2rem, .5FR	0
+grid-template-rows	none, min-content	0
+grid-template-rows	20%	1	grid-template-rows: 20%
+grid-template-rows	minmax(AUTO, .5FR), fit-content(20px)	0
+grid-template-rows	-1fr	0
+grid-template-rows	[a] minmax(0, -3px)	0
+grid-template-rows	[a] minmax(-1fr, none)	0
+grid-template-rows	repeat(2.0, minmax(5, max-content))	0
+grid-template-rows	minmax(2.5fr, none) 0 minmax(0, -3px) min-content	0
+grid-template-rows	0fr, 5	0
+grid-template-rows	repeat(0, minmax(0fr, 10px))	0
+grid-template-rows	1.5em, .5FR	0
+grid-template-rows	none minmax(AUTO, 2.5fr) repeat(0, min-content 0)	0
+grid-template-rows	repeat(auto-fit, 5)	0
+grid-template-rows	[a] minmax(-1fr, 5)	0
+grid-template-rows	0, fit-content(20px)	0
+grid-template-rows	minmax(.5FR, auto)	0
+grid-template-rows	repeat(2, minmax(AUTO, 10px) AUTO) repeat(3, 1fr minmax(10px, AUTO)) 1fr minmax(.5FR, 20%)	0
+grid-template-rows	repeat(1, minmax(nonsense, .5FR))	0
+grid-template-rows	[a] minmax(AUTO, nonsense)	0
+grid-template-rows	minmax(0fr, -1fr), 1fr	0
+grid-template-rows	repeat(12, minmax(AUTO, 1.5em) minmax(0fr, 0fr))	0
+grid-template-rows	[a] 10px	1	grid-template-rows: [a] 10px
+grid-template-rows	repeat(2, none)	0
+grid-template-rows	5, none	0
+grid-template-rows	minmax(fit-content(20px), 1.5em) minmax(20%, nonsense)	0
+grid-template-rows	.5FR	1	grid-template-rows: 0.5fr
+grid-template-rows	repeat(2.0, -3px)	0
+grid-template-rows	0 repeat(1, minmax(0fr, 0fr) fit-content(20px))	0
+grid-template-rows	repeat(1.5, 0fr)	0
+grid-template-rows	-3px, 2rem	0
+grid-template-rows	[a] minmax(1fr, auto)	0
+grid-template-rows	repeat(1, 2rem 2rem)	1	grid-template-rows: repeat(1, 32px 32px)
+grid-template-rows	-3px, minmax(fit-content(20px), 0fr)	0
+grid-template-rows	minmax(20%, 2.5fr) 20% repeat(-1, -3px minmax(10px, 2.5fr)) minmax(5, -3px)	0
+grid-template-rows	[a] minmax(2rem, 0fr)	1	grid-template-rows: [a] minmax(32px, 0fr)
+grid-template-rows	nonsense, minmax(AUTO, 5)	0
+grid-template-rows	20%, -3px	0
+grid-template-rows	[a] fit-content(20px)	1	grid-template-rows: [a] fit-content(20px)
+grid-template-rows	[a] 20%	1	grid-template-rows: [a] 20%
+grid-template-rows	[a] minmax(none, fit-content(20px))	0
+grid-template-rows	min-content, 2rem	0
+grid-template-rows	repeat(1, 1fr -3px)	0
+grid-template-rows	auto, minmax(0fr, -3px)	0
+grid-template-rows	minmax(fit-content(20px), 5), nonsense	0
+grid-template-rows	repeat(1, -1fr minmax(20%, fit-content(20px)))	0
+grid-template-rows	minmax(1.5em, max-content) 0fr	1	grid-template-rows: minmax(24px, max-content) 0fr
+grid-template-rows	0fr	1	grid-template-rows: 0fr
+grid-template-rows	minmax(-3px, 1.5em)	0
+grid-template-rows	nonsense	0
+grid-template-rows	[a] minmax(1.5em, nonsense)	0
+grid-template-rows	repeat(3, min-content)	1	grid-template-rows: repeat(3, min-content)
+grid-template-rows	repeat(1.5, minmax(AUTO, 0) max-content)	0
+grid-template-rows	repeat(0, 1fr)	0
+grid-template-rows	0, none	0
+grid-auto-columns	fit-content(20px), minmax(0fr, .5FR)	0
+grid-auto-columns	1fr	1	grid-auto-columns: 1fr
+grid-auto-columns	none	0
+grid-auto-columns	masonry	0
+grid-auto-columns	repeat(1, 2rem auto)	0
+grid-auto-columns	minmax(0, auto), 1.5em	0
+grid-auto-columns	auto	1	grid-auto-columns: auto
+grid-auto-columns	minmax(max-content, 0)	1	grid-auto-columns: minmax(max-content, 0px)
+grid-auto-columns	0fr	1	grid-auto-columns: 0fr
+grid-auto-columns	2.5fr	1	grid-auto-columns: 2.5fr
+grid-auto-columns	-1fr repeat(auto-fit, 10px) -1fr 0	0
+grid-auto-columns	minmax(10px, nonsense)	0
+grid-auto-columns	repeat(1.5, 1.5em minmax(2.5fr, 20%))	0
+grid-auto-columns	1.5em	1	grid-auto-columns: 24px
+grid-auto-columns	[a] minmax(10px, .5FR)	0
+grid-auto-columns	minmax(.5FR, 10px)	0
+grid-auto-columns	[a] minmax(-3px, 1.5em)	0
+grid-auto-columns	repeat(auto-fit, 5 .5FR)	0
+grid-auto-columns	[a] AUTO	0
+grid-auto-columns	repeat(-1, -1fr minmax(nonsense, -3px)) 20% -3px	0
+grid-auto-columns	subgrid	0
+grid-auto-columns	[a] 2.5fr	0
+grid-auto-columns	none, 10px	0
+grid-auto-columns	minmax(auto, min-content), minmax(0fr, -3px)	0
+grid-auto-columns	[a] 1fr	0
+grid-auto-columns	minmax(0, .5FR), minmax(5, nonsense)	0
+grid-auto-columns	2rem, minmax(1.5em, nonsense)	0
+grid-auto-columns	-3px 1fr -1fr repeat(2, minmax(-3px, fit-content(20px)))	0
+grid-auto-columns	fit-content(20px)	1	grid-auto-columns: fit-content(20px)
+grid-auto-columns	repeat(auto-fill, minmax(min-content, none)) none	0
+grid-auto-columns	2rem, minmax(auto, none)	0
+grid-auto-columns	minmax(fit-content(20px), -3px), min-content	0
+grid-auto-columns	nonsense	0
+grid-auto-columns	repeat(-1, minmax(max-content, 2rem) minmax(nonsense, -3px))	0
+grid-auto-columns	[a] 1.5em	0
+grid-auto-columns	repeat(2, 1fr minmax(-1fr, 0))	0
+grid-auto-columns	minmax(nonsense, 0fr), minmax(1fr, 1fr)	0
+grid-auto-columns	minmax(-3px, -3px), minmax(2.5fr, 1.5em)	0
+grid-auto-columns	[a] nonsense	0
+grid-auto-columns	.5FR	1	grid-auto-columns: 0.5fr
+grid-auto-columns	[a] min-content	0
+grid-auto-columns	min-content minmax(AUTO, -1fr) min-content repeat(0, 2.5fr minmax(5, min-content))	0
+grid-auto-columns	min-content nonsense	0
+grid-auto-columns	auto .5FR 1fr minmax(none, AUTO)	0
+grid-auto-columns	minmax(-1fr, -3px), 1fr	0
+grid-auto-columns	minmax(2rem, 10px)	1	grid-auto-columns: minmax(32px, 10px)
+grid-auto-columns	max-content repeat(0, minmax(1fr, 1.5em) none) AUTO minmax(-1fr, .5FR)	0
+grid-auto-columns	.5FR, auto	0
+grid-auto-columns	[a] fit-content(20px)	0
+grid-auto-columns	minmax(-1fr, 1.5em)	0
+grid-auto-columns	minmax(1.5em, AUTO)	1	grid-auto-columns: minmax(24px, auto)
+grid-auto-columns	-3px, fit-content(20px)	0
+grid-auto-columns	repeat(12, -3px minmax(20%, .5FR))	0
+grid-auto-columns	20%, minmax(10px, 10px)	0
+grid-auto-columns	repeat(1, nonsense)	0
+grid-auto-columns	5, nonsense	0
+grid-auto-columns	repeat(2.0, 2.5fr) minmax(-1fr, none) 1fr	0
+grid-auto-columns	1.5em, minmax(auto, 1.5em)	0
+grid-auto-columns	10px, none	0
+grid-auto-columns	repeat(2.0, auto minmax(2.5fr, min-content))	0
+grid-auto-columns	[a] .5FR	0
+grid-auto-columns	minmax(auto, -1fr)	0
+grid-auto-columns	repeat(-1, max-content)	0
+grid-auto-columns	minmax(1fr, 1fr), 1.5em	0
+grid-auto-columns	[a] none	0
+grid-auto-columns	-1fr repeat(12, minmax(none, nonsense) -1fr)	0
+grid-auto-columns	minmax(1fr, 10px), minmax(5, nonsense)	0
+grid-auto-columns	minmax(nonsense, auto)	0
+grid-auto-columns	[a] minmax(0, 2.5fr)	0
+grid-auto-columns	repeat(auto-fill, 2.5fr 5)	0
+grid-auto-columns	10px	1	grid-auto-columns: 10px
+grid-auto-columns	[a] minmax(AUTO, .5FR)	0
+grid-auto-columns	repeat(2.0, nonsense) minmax(none, -3px) minmax(auto, -3px)	0
+grid-auto-columns	[a] minmax(min-content, 0fr)	0
+grid-auto-columns	1.5em, 5	0
+grid-auto-columns	.5FR, 2.5fr	0
+grid-auto-columns	repeat(12, AUTO max-content)	0
+grid-auto-columns	repeat(auto-fill, 1.5em min-content)	0
+grid-auto-columns	repeat(-1, 5) repeat(1.5, minmax(1.5em, min-content))	0
+grid-auto-columns	minmax(auto, 2rem)	1	grid-auto-columns: minmax(auto, 32px)
+grid-auto-columns	20%, 1fr	0
+grid-auto-columns	repeat(3, minmax(0, fit-content(20px)) auto) minmax(1.5em, 0)	0
+grid-auto-columns	minmax(2.5fr, none)	0
+grid-auto-columns	5, minmax(0fr, -3px)	0
+grid-auto-columns	min-content	1	grid-auto-columns: min-content
+grid-auto-columns	repeat(2, 0 minmax(10px, none))	0
+grid-auto-rows	subgrid	0
+grid-auto-rows	0fr	1	grid-auto-rows: 0fr
+grid-auto-rows	repeat(3, minmax(.5FR, none) 1fr)	0
+grid-auto-rows	repeat(2, minmax(nonsense, 20%))	0
+grid-auto-rows	-1fr	0
+grid-auto-rows	-3px	0
+grid-auto-rows	.5FR, minmax(2.5fr, none)	0
+grid-auto-rows	min-content repeat(1.5, -1fr 5)	0
+grid-auto-rows	repeat(2.0, 2.5fr min-content)	0
+grid-auto-rows	repeat(1, 1.5em .5FR)	0
+grid-auto-rows	1fr	1	grid-auto-rows: 1fr
+grid-auto-rows	masonry	0
+grid-auto-rows	[a] minmax(max-content, fit-content(20px))	0
+grid-auto-rows	[a] minmax(fit-content(20px), none)	0
+grid-auto-rows	10px minmax(AUTO, AUTO) repeat(2, minmax(2.5fr, 5))	0
+grid-auto-rows	none	0
+grid-auto-rows	repeat(0, minmax(nonsense, nonsense) none)	0
+grid-auto-rows	repeat(-1, fit-content(20px))	0
+grid-auto-rows	repeat(0, 0 minmax(1fr, AUTO)) 5 max-content minmax(1.5em, 1.5em)	0
+grid-auto-rows	2rem	1	grid-auto-rows: 32px
+grid-auto-rows	[a] min-content	0
+grid-auto-rows	repeat(1.5, 20%)	0
+grid-auto-rows	minmax(1.5em, -3px)	0
+grid-auto-rows	repeat(12, minmax(auto, 0))	0
+grid-auto-rows	minmax(fit-content(20px), 1fr), 2rem	0
+grid-auto-rows	[a] 0fr	0
+grid-auto-rows	[a] 1fr	0
+grid-auto-rows	repeat(3, -3px minmax(0fr, max-content))	0
+grid-auto-rows	minmax(2.5fr, 0fr), -3px	0
+grid-auto-rows	minmax(0, auto), minmax(auto, 2.5fr)	0
+grid-auto-rows	minmax(.5FR, 1fr), minmax(0, 20%)	0
+grid-auto-rows	[a] -1fr	0
+grid-auto-rows	[a] nonsense	0
+grid-auto-rows	nonsense	0
+grid-auto-rows	minmax(0, 0fr)	1	grid-auto-rows: minmax(0px, 0fr)
+grid-auto-rows	repeat(auto-fit, minmax(.5FR, min-content) 20%)	0
+grid-auto-rows	auto, 10px	0
+grid-auto-rows	20%, 1.5em	0
+grid-auto-rows	minmax(.5FR, 5), min-content	0
+grid-auto-rows	[a] auto	0
+grid-auto-rows	-3px, max-content	0
+grid-auto-rows	nonsense, 1fr	0
+grid-auto-rows	minmax(auto, 0) minmax(5, 20%) 10px	0
+grid-auto-rows	repeat(0, minmax(1.5em, 1.5em))	0
+grid-auto-rows	auto, max-content	0
+grid-auto-rows	auto 1fr 20%	1	grid-auto-rows: auto 1fr 20%
+grid-auto-rows	[a] none	0
+grid-auto-rows	.5FR, 1.5em	0
+grid-auto-rows	repeat(12, AUTO) repeat(-1, 1.5em) 2.5fr	0
+grid-auto-rows	-3px, none	0
+grid-auto-rows	[a] -3px	0
+grid-auto-rows	[a] max-content	0
+grid-auto-rows	minmax(1fr, .5FR), minmax(min-content, .5FR)	0
+grid-auto-rows	repeat(1, minmax(.5FR, 5))	0
+grid-auto-rows	minmax(-1fr, 0), minmax(nonsense, max-content)	0
+grid-auto-rows	repeat(0, fit-content(20px))	0
+grid-auto-rows	max-content repeat(0, .5FR) 5	0
+grid-auto-rows	fit-content(20px) 0fr	1	grid-auto-rows: fit-content(20px) 0fr
+grid-auto-rows	auto	1	grid-auto-rows: auto
+grid-auto-rows	repeat(3, minmax(AUTO, max-content))	0
+grid-auto-rows	repeat(auto-fit, 2rem)	0
+grid-auto-rows	minmax(2rem, 0), AUTO	0
+grid-auto-rows	minmax(2rem, 2.5fr)	1	grid-auto-rows: minmax(32px, 2.5fr)
+grid-auto-rows	[a] fit-content(20px)	0
+grid-auto-rows	repeat(3, nonsense 2rem)	0
+grid-auto-rows	0 none 10px 5	0
+grid-auto-rows	repeat(auto-fill, minmax(1fr, 2.5fr))	0
+grid-auto-rows	repeat(1.5, 0)	0
+grid-auto-rows	[a] minmax(-3px, .5FR)	0
+grid-auto-rows	minmax(0, -1fr)	0
+grid-auto-rows	minmax(2rem, 10px)	1	grid-auto-rows: minmax(32px, 10px)
+grid-auto-rows	minmax(min-content, 0) minmax(AUTO, fit-content(20px)) repeat(3, minmax(-1fr, max-content) .5FR) minmax(-3px, 1.5em)	0
+grid-auto-rows	minmax(2.5fr, AUTO) 0 repeat(3, min-content minmax(20%, 0))	0
+grid-auto-rows	[a] minmax(0fr, 2.5fr)	0
+grid-auto-rows	1.5em	1	grid-auto-rows: 24px
+grid-auto-rows	AUTO	1	grid-auto-rows: auto
+grid-auto-rows	minmax(min-content, 1.5em), max-content	0
+grid-auto-rows	min-content	1	grid-auto-rows: min-content
+grid-auto-rows	repeat(1, 0fr)	0
+grid-auto-rows	repeat(2, 20%)	0
+grid-auto-rows	20%, 0fr	0
+grid-auto-rows	repeat(auto-fit, 20%) minmax(fit-content(20px), 2.5fr) repeat(0, -3px) nonsense	0
+grid-auto-rows	fit-content(20px), 2.5fr	0
+grid-auto-rows	10px	1	grid-auto-rows: 10px
+grid-auto-flow	row dense	1	grid-auto-flow: dense
+grid-auto-flow	none	0
+grid-auto-flow	ROW	1	grid-auto-flow: row
+grid-auto-flow	dense	1	grid-auto-flow: dense
+grid-auto-flow	column	1	grid-auto-flow: column
+grid-auto-flow	row	1	grid-auto-flow: row
+grid-column	-1 / span 0 / 2 span	0
+grid-column	1.5 0	0
+grid-column	-2 / 1.5 / a	0
+grid-column	span -1	0
+grid-column	span 0/span 0	0
+grid-column	span 0	0
+grid-column	+2 / span a	1	grid-column-start: 2	grid-column-end: span a
+grid-column	span auto / span a / span	0
+grid-column	2.0 / 3	0
+grid-column	2 span/2 span/a 2	0
+grid-column	auto	1	grid-column-start: auto	grid-column-end: auto
+grid-column	2.0/auto/span a	0
+grid-column	1.5	0
+grid-column	2 / 2 / span 2	0
+grid-column	a 2.0 -2	0
+grid-column	span auto 1 span a	0
+grid-column	1.5 / span 0	0
+grid-column	span 0 0 +2	0
+grid-column	-1	1	grid-column-start: -1	grid-column-end: auto
+grid-column	2 span	1	grid-column-start: span 2	grid-column-end: auto
+grid-column	3	1	grid-column-start: 3	grid-column-end: auto
+grid-column	0 / span 0	0
+grid-column	span -1/-2/-1	0
+grid-column	span a / 1 / SPAN 3	0
+grid-column	span a/a 2	1	grid-column-start: span a	grid-column-end: 2 a
+grid-column	-2 / SPAN 3 / 2.0	0
+grid-column	+2 a	1	grid-column-start: 2 a	grid-column-end: auto
+grid-column	-2 / 2.0	0
+grid-column	-2	1	grid-column-start: -2	grid-column-end: auto
+grid-column	a / -2 / span -1	0
+grid-column	span/1/a	0
+grid-column	-1 / 1 / span 2	0
+grid-column	span 2 -2	0
+grid-column	span auto	0
+grid-column	-2 / +2 / +2	0
+grid-column	span	0
+grid-column	a 2/auto	1	grid-column-start: 2 a	grid-column-end: auto
+grid-column	2	1	grid-column-start: 2	grid-column-end: auto
+grid-column	span 2 / a / 2.0	0
+grid-column	1.5 / a 2 / span 2	0
+grid-column	a/auto	1	grid-column-start: a	grid-column-end: auto
+grid-column	1	1	grid-column-start: 1	grid-column-end: auto
+grid-column	span 0/2.0/SPAN 3	0
+grid-column	span 0/span	0
+grid-column	3/2.0/1.5	0
+grid-column	a	1	grid-column-start: a	grid-column-end: a
+grid-column	2 span / span -1	0
+grid-column	0 / span -1 / span a	0
+grid-column	+2 / 2.0 / 1.5	0
+grid-column	span 2 / -1	1	grid-column-start: span 2	grid-column-end: -1
+grid-column	span 2 / +2	1	grid-column-start: span 2	grid-column-end: 2
+grid-column	a 2	1	grid-column-start: 2 a	grid-column-end: auto
+grid-column	1 +2	0
+grid-column	span 0 SPAN 3 auto	0
+grid-column	2 / span / 2	0
+grid-column	3 / 2 span	1	grid-column-start: 3	grid-column-end: span 2
+grid-column	1.5 / 3	0
+grid-column	span a/span 0	0
+grid-column	0 / 0	0
+grid-column	2 / span 2	1	grid-column-start: 2	grid-column-end: span 2
+grid-column	2.0/2 span	0
+grid-column	1 / a / auto	0
+grid-column	span span auto	0
+grid-column	a 2 / a 2	1	grid-column-start: 2 a	grid-column-end: 2 a
+grid-column	1 / a	1	grid-column-start: 1	grid-column-end: a
+grid-column	-2 / span 0 / span a	0
+grid-column	span 2/span -1/a 2	0
+grid-column	1 / 2 span / a	0
+grid-column	SPAN 3 3	0
+grid-column	a 2 span auto	0
+grid-column	span auto span 2	0
+grid-column	+2/+2	1	grid-column-start: 2	grid-column-end: 2
+grid-column	2.0/-1/span auto	0
+grid-column	SPAN 3/0/-2	0
+grid-column	3/span/-2	0
+grid-column	+2	1	grid-column-start: 2	grid-column-end: auto
+grid-column	span 0 / 2 / span 2	0
+grid-column	span a +2	1	grid-column-start: span 2 a	grid-column-end: auto
+grid-column	span 2/-2/-2	0
+grid-column	1.5/-2/auto	0
+grid-column	span 2 / 1.5 / 2	0
+grid-column	2/0/span	0
+grid-row	auto/2 span	1	grid-row-start: auto	grid-row-end: span 2
+grid-row	2.0 / span 0	0
+grid-row	2 span	1	grid-row-start: span 2	grid-row-end: auto
+grid-row	span a / a 2	1	grid-row-start: span a	grid-row-end: 2 a
+grid-row	0 span	0
+grid-row	1.5	0
+grid-row	a 2 / span	0
+grid-row	0	0
+grid-row	SPAN 3	1	grid-row-start: span 3	grid-row-end: auto
+grid-row	1 / a 2	1	grid-row-start: 1	grid-row-end: 2 a
+grid-row	span 0 / SPAN 3	0
+grid-row	auto	1	grid-row-start: auto	grid-row-end: auto
+grid-row	span 0	0
+grid-row	span -1 -1 SPAN 3	0
+grid-row	span 2 / span 0	0
+grid-row	SPAN 3/span 2/2 span	0
+grid-row	-1	1	grid-row-start: -1	grid-row-end: auto
+grid-row	span 1	1	grid-row-start: span 1	grid-row-end: auto
+grid-row	2 span / span a / -1	0
+grid-row	auto 3	0
+grid-row	span -1 / 1	0
+grid-row	-1/span 0	0
+grid-row	span	0
+grid-row	2 1	0
+grid-row	-1 3 2	0
+grid-row	0 / +2 / -1	0
+grid-row	2 span/2	1	grid-row-start: span 2	grid-row-end: 2
+grid-row	span/span	0
+grid-row	2.0 / 1 / 2 span	0
+grid-row	2 span / span 0 / +2	0
+grid-row	a 2.0	0
+grid-row	3 / span -1 / -2	0
+grid-row	3	1	grid-row-start: 3	grid-row-end: auto
+grid-row	span auto / span auto / SPAN 3	0
+grid-row	a 2 / span auto / span -1	0
+grid-row	0 / span a	0
+grid-row	SPAN 3 3	0
+grid-row	span a / a 2 / a	0
+grid-row	1 / span a / span	0
+grid-row	0 / 2.0	0
+grid-row	span 2	1	grid-row-start: span 2	grid-row-end: auto
+grid-row	+2 / 1	1	grid-row-start: 2	grid-row-end: 1
+grid-row	-1 / 0	0
+grid-row	SPAN 3 span -1 span 0	0
+grid-row	1 / auto / auto	0
+grid-row	span a	1	grid-row-start: span a	grid-row-end: auto
+grid-row	span 2 1.5	0
+grid-row	1.5 / span auto	0
+grid-row	span -1 SPAN 3	0
+grid-row	SPAN 3 / span 0 / span 0	0
+grid-row	+2 / -1	1	grid-row-start: 2	grid-row-end: -1
+grid-row	a 2 / +2	1	grid-row-start: 2 a	grid-row-end: 2
+grid-row	a 2/1.5	0
+grid-row	-2	1	grid-row-start: -2	grid-row-end: auto
+grid-row	2 span / span / span 2	0
+grid-row	span auto/span 2/-1	0
+grid-row	span a 3	1	grid-row-start: span 3 a	grid-row-end: auto
+grid-row	2 span span -1	0
+grid-row	SPAN 3 / span auto	0
+grid-row	3 SPAN 3	0
+grid-row	2.0 / a	0
+grid-row	a / auto / -2	0
+grid-row	span a / +2 / 2 span	0
+grid-row	span -1 / 2 span / -2	0
+grid-row	a/span -1/auto	0
+grid-row	2 span / span 0	0
+grid-row	a 2	1	grid-row-start: 2 a	grid-row-end: auto
+grid-row	1	1	grid-row-start: 1	grid-row-end: auto
+grid-row	span a / span a	1	grid-row-start: span a	grid-row-end: span a
+grid-row	2 / span 2	1	grid-row-start: 2	grid-row-end: span 2
+grid-row	span a / span 0 / 1	0
+grid-row	0/SPAN 3/0	0
+grid-row	1/a/0	0
+grid-row	span 0 / span 2	0
+grid-row	auto / span / 0	0
+grid-row	span auto/span 0	0
+grid-row	span 0 / 2 span / auto	0
+grid-row	-2/1.5/-1	0
+grid-column-start	span auto	0
+grid-column-start	2 span	1	grid-column-start: span 2
+grid-column-start	-2	1	grid-column-start: -2
+grid-column-start	0	0
+grid-column-start	2.0	0
+grid-column-start	a 2	1	grid-column-start: 2 a
+grid-column-start	span -1	0
+grid-column-start	auto	1	grid-column-start: auto
+grid-column-start	2	1	grid-column-start: 2
+grid-column-start	span 0	0
+grid-column-start	SPAN 3	1	grid-column-start: span 3
+grid-column-start	3	1	grid-column-start: 3
+grid-column-start	1	1	grid-column-start: 1
+grid-column-start	a	1	grid-column-start: a
+grid-column-start	span 2	1	grid-column-start: span 2
+grid-column-start	+2	1	grid-column-start: 2
+grid-column-start	-1	1	grid-column-start: -1
+grid-column-start	span a	1	grid-column-start: span a
+grid-column-start	span	0
+grid-row-end	0	0
+grid-row-end	-1	1	grid-row-end: -1
+grid-row-end	auto	1	grid-row-end: auto
+grid-row-end	2	1	grid-row-end: 2
+grid-row-end	span 0	0
+grid-row-end	span auto	0
+grid-row-end	span	0
+grid-row-end	a	1	grid-row-end: a
+grid-row-end	3	1	grid-row-end: 3
+grid-row-end	-2	1	grid-row-end: -2
+grid-row-end	span a	1	grid-row-end: span a
+grid-row-end	2.0	0
+grid-row-end	+2	1	grid-row-end: 2
+grid-row-end	1.5	0
+grid-row-end	2 span	1	grid-row-end: span 2
+grid-row-end	SPAN 3	1	grid-row-end: span 3
+grid-row-end	span 2	1	grid-row-end: span 2
+grid-row-end	span -1	0
+grid-row-end	a 2	1	grid-row-end: 2 a
+grid-row-end	1	1	grid-row-end: 1
+grid-area	2	1	grid-row-start: 2	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	SPAN 3 +2 span auto a	0
+grid-area	span -1 2 span 2 span span 0 +2	0
+grid-area	2 span a 2 +2 0 1.5	0
+grid-area	span auto	0
+grid-area	2.0 / 2 span / span 2 / 1.5	0
+grid-area	span / span / a / span 2	0
+grid-area	span 2	1	grid-row-start: span 2	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	span auto span auto 1 span auto 2 span	0
+grid-area	-1 span +2 -1 a	0
+grid-area	SPAN 3 / span / 3	0
+grid-area	span -1/0/a/3	0
+grid-area	1/span auto	0
+grid-area	a 2 span 2	0
+grid-area	span 2/1.5/-2/a/span auto	0
+grid-area	0	0
+grid-area	+2/0/span 0/0/0	0
+grid-area	SPAN 3 / 2 span / span a	1	grid-row-start: span 3	grid-column-start: span 2	grid-row-end: span a	grid-column-end: auto
+grid-area	1.5 / -1 / 0	0
+grid-area	span a	1	grid-row-start: span a	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	span 0/span a/2/3	0
+grid-area	span 0 2.0 -2 1.5	0
+grid-area	SPAN 3	1	grid-row-start: span 3	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	span a/2 span	1	grid-row-start: span a	grid-column-start: span 2	grid-row-end: auto	grid-column-end: auto
+grid-area	-2	1	grid-row-start: -2	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	-1 / span 0 / span a / a / -1	0
+grid-area	-2 -1	0
+grid-area	span auto/2 span/2 span	0
+grid-area	+2 / 0 / 2 span	0
+grid-area	span 2 / span auto	0
+grid-area	2.0/3/3/span 2	0
+grid-area	span / span -1 / 2.0 / 0	0
+grid-area	+2	1	grid-row-start: 2	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	span auto 2 a 2	0
+grid-area	1.5 SPAN 3 auto	0
+grid-area	1/-2	1	grid-row-start: 1	grid-column-start: -2	grid-row-end: auto	grid-column-end: auto
+grid-area	0/-2	0
+grid-area	auto / span / 1 / 3	0
+grid-area	span a a 1.5	0
+grid-area	span 0 / 2.0 / 2 / 0	0
+grid-area	auto	1	grid-row-start: auto	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	2.0/a/a 2/span/-1	0
+grid-area	0 0 span 0 span 2 span -1	0
+grid-area	+2 / SPAN 3 / 2 span / span -1	0
+grid-area	span 0 3 2 span span span auto	0
+grid-area	span 0 / +2 / span -1	0
+grid-area	-2 / span auto / span -1	0
+grid-area	auto SPAN 3 2 span span 0	0
+grid-area	2.0 span span	0
+grid-area	span -1 / auto	0
+grid-area	a 2	1	grid-row-start: 2 a	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	span 2 / +2 / span 0 / span a	0
+grid-area	0 / 3 / span / -2 / span -1	0
+grid-area	span / auto / -1 / 2	0
+grid-area	2 span / auto	1	grid-row-start: span 2	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	3 / span -1 / span	0
+grid-area	span 2 auto 2.0 a	0
+grid-area	a 2 / -2 / a	1	grid-row-start: 2 a	grid-column-start: -2	grid-row-end: a	grid-column-end: auto
+grid-area	1 / SPAN 3 / 0 / 1	0
+grid-area	-1 / span 0 / 2 / span 0	0
+grid-area	0 SPAN 3 +2 2 span a	0
+grid-area	span 0 0	0
+grid-area	2/3	1	grid-row-start: 2	grid-column-start: 3	grid-row-end: auto	grid-column-end: auto
+grid-area	a 2/span -1/0/span -1	0
+grid-area	1.5 span 2	0
+grid-area	3 / 3 / 2 span / 0 / 1	0
+grid-area	span	0
+grid-area	span 0 / SPAN 3 / 2 / 0 / -2	0
+grid-area	2 span	1	grid-row-start: span 2	grid-column-start: auto	grid-row-end: auto	grid-column-end: auto
+grid-area	0 / span auto / SPAN 3 / 3 / span -1	0
+grid-area	-1 / 2.0 / 2.0 / 2.0 / 2 span	0
+grid-area	span 0	0
+grid-area	2.0/span -1	0
+grid-area	span auto / 0	0
+grid-area	span 2/+2/3/span -1/auto	0
+grid-area	span -1/2 span	0
+grid-area	2.0 / span 0 / span 0	0
+grid-area	2.0/3/-2	0
+grid-area	span auto / a 2 / +2 / auto / +2	0
+grid-area	2.0 span 2 span 0 1.5 SPAN 3	0
+grid-area	span -1/span a/1/2.0/-1	0
+grid-area	2.0 / -1 / span a / 3 / 1.5	0
+justify-items	auto safe center	0
+justify-items	end	1	justify-items: end
+justify-items	flex-end legacy	0
+justify-items	safe center	1	justify-items: safe center
+justify-items	normal	1	justify-items: normal
+justify-items	auto end	0
+justify-items	space-evenly self-start	0
+justify-items	flex-start	1	justify-items: flow-start
+justify-items	self-end	1	justify-items: self-end
+justify-items	Center center	0
+justify-items	left start	0
+justify-items	legacy self-end	0
+justify-items	legacy	1	justify-items: normal
+justify-items	end space-between	0
+justify-items	space-evenly	0
+justify-items	space-between self-start	0
+justify-items	flex-end self-start	0
+justify-items	flex-end	1	justify-items: flow-end
+justify-items	end flex-end	0
+justify-items	right baseline	0
+justify-items	self-start	1	justify-items: self-start
+justify-items	none	0
+justify-items	center start	0
+justify-items	auto self-start	0
+justify-items	space-evenly center	0
+justify-items	end space-around	0
+justify-items	space-between	0
+justify-items	flex-end auto	0
+justify-items	start flex-start	0
+justify-items	flex-start Center	0
+justify-items	self-start safe center	0
+justify-items	Center stretch	0
+justify-items	start	1	justify-items: start
+justify-items	start center	0
+justify-items	none self-start	0
+justify-items	auto space-evenly	0
+justify-items	self-end normal	0
+justify-items	Center flex-end	0
+justify-items	flex-end space-between	0
+justify-items	auto	0
+justify-items	stretch	1	justify-items: stretch
+justify-items	left Center	0
+justify-items	space-between auto	0
+justify-items	legacy center	1	justify-items: legacy center
+justify-items	right	1	justify-items: right
+justify-items	auto space-around	0
+justify-items	self-end safe center	0
+justify-items	auto self-end	0
+justify-items	baseline space-between	0
+justify-items	safe center left	0
+justify-items	Center baseline	0
+justify-items	auto right	0
+justify-items	stretch self-start	0
+justify-items	space-evenly Center	0
+justify-items	Center right	0
+justify-items	Center left	0
+justify-items	auto legacy	0
+justify-items	flex-start space-between	0
+justify-items	auto flex-start	0
+justify-items	flex-start end	0
+justify-items	center	1	justify-items: center
+justify-items	space-evenly flex-start	0
+justify-items	self-end flex-start	0
+justify-items	right space-evenly	0
+justify-items	right Center	0
+justify-self	Center center	0
+justify-self	flex-start space-evenly	0
+justify-self	start stretch	0
+justify-self	space-between self-end	0
+justify-self	left none	0
+justify-self	auto normal	0
+justify-self	baseline start	0
+justify-self	baseline auto	0
+justify-self	right normal	0
+justify-self	self-end legacy	0
+justify-self	flex-start legacy	0
+justify-self	start	1	justify-self: start
+justify-self	left end	0
+justify-self	space-between start	0
+justify-self	self-end	1	justify-self: self-end
+justify-self	space-between end	0
+justify-self	space-evenly self-end	0
+justify-self	safe center	1	justify-self: safe center
+justify-self	flex-end	1	justify-self: flow-end
+justify-self	safe center start	0
+justify-self	end	1	justify-self: end
+justify-self	self-start right	0
+justify-self	flex-end stretch	0
+justify-self	Center	1	justify-self: center
+justify-self	flex-start flex-end	0
+justify-self	left	1	justify-self: left
+justify-self	stretch	1	justify-self: stretch
+justify-self	right self-start	0
+justify-self	Center end	0
+justify-self	normal self-start	0
+justify-self	space-between stretch	0
+justify-self	none	0
+justify-self	none Center	0
+justify-self	auto	1	justify-self: auto
+justify-self	stretch legacy	0
+justify-self	baseline	1	justify-self: baseline
+justify-self	none stretch	0
+justify-self	normal	1	justify-self: normal
+justify-self	space-between	0
+justify-self	right safe center	0
+justify-self	normal start	0
+justify-self	center	1	justify-self: center
+justify-self	space-around stretch	0
+justify-self	normal space-around	0
+justify-self	baseline self-end	0
+justify-self	none space-between	0
+justify-self	stretch space-between	0
+justify-self	legacy self-end	0
+justify-self	space-evenly legacy	0
+justify-self	self-start end	0
+justify-self	stretch self-end	0
+justify-self	space-evenly left	0
+justify-self	left space-around	0
+justify-self	space-around	0
+justify-self	none space-around	0
+justify-self	self-end end	0
+justify-self	Center right	0
+justify-self	flex-start	1	justify-self: flow-start
+justify-self	Center normal	0
+justify-self	legacy start	0
+justify-self	normal self-end	0
+justify-self	self-end space-evenly	0
+justify-self	self-start auto	0
+place-items	stretch right	1	align-items: stretch	justify-items: right
+place-items	right right	0
+place-items	legacy	0
+place-items	none	0
+place-items	end right	1	align-items: end	justify-items: right
+place-items	self-end space-around	0
+place-items	flex-start none	0
+place-items	left space-around	0
+place-items	start	1	align-items: start	justify-items: start
+place-items	flex-start	1	align-items: flow-start	justify-items: flow-start
+place-items	self-start flex-start	1	align-items: self-start	justify-items: flow-start
+place-items	none Center	0
+place-items	safe center	1	align-items: safe center	justify-items: safe center
+place-items	self-start end	1	align-items: self-start	justify-items: end
+place-items	end	1	align-items: end	justify-items: end
+place-items	legacy start	0
+place-items	none safe center	0
+place-items	right baseline	0
+place-items	left	0
+place-items	stretch	1	align-items: stretch	justify-items: stretch
+place-items	space-between space-between	0
+place-items	right	0
+place-items	Center legacy	1	align-items: center	justify-items: normal
+place-items	right space-around	0
+place-items	legacy space-around	0
+place-items	stretch self-start	1	align-items: stretch	justify-items: self-start
+place-items	space-evenly self-start	0
+place-items	right auto	0
+place-items	space-evenly legacy	0
+place-items	space-between self-start	0
+place-items	self-end space-evenly	0
+place-items	safe center self-end	1	align-items: safe center	justify-items: self-end
+place-items	safe center right	1	align-items: safe center	justify-items: right
+place-items	space-between start	0
+place-items	self-end	1	align-items: self-end	justify-items: self-end
+place-items	normal left	1	align-items: normal	justify-items: left
+place-items	flex-start flex-end	1	align-items: flow-start	justify-items: flow-end
+place-items	space-evenly left	0
+place-items	auto	0
+place-items	stretch start	1	align-items: stretch	justify-items: start
+place-items	left self-start	0
+place-items	center self-start	1	align-items: center	justify-items: self-start
+place-items	space-between	0
+place-items	normal normal	1	align-items: normal	justify-items: normal
+place-items	baseline	1	align-items: baseline	justify-items: baseline
+place-items	end space-between	0
+place-items	self-start space-evenly	0
+place-items	space-around safe center	0
+place-items	legacy normal	0
+place-items	flex-end	1	align-items: flow-end	justify-items: flow-end
+place-items	auto stretch	0
+place-items	center	1	align-items: center	justify-items: center
+place-items	Center	1	align-items: center	justify-items: center
+place-items	flex-start self-start	1	align-items: flow-start	justify-items: self-start
+place-items	self-end right	1	align-items: self-end	justify-items: right
+place-items	safe center end	1	align-items: safe center	justify-items: end
+place-items	space-around	0
+place-items	Center space-between	0
+place-items	stretch flex-end	1	align-items: stretch	justify-items: flow-end
+place-items	space-between safe center	0
+place-items	normal	1	align-items: normal	justify-items: normal
+place-items	end start	1	align-items: end	justify-items: start
+place-items	safe center normal	1	align-items: safe center	justify-items: normal
+place-items	flex-end end	1	align-items: flow-end	justify-items: end
+place-self	stretch	1	align-self: stretch	justify-self: stretch
+place-self	center	1	align-self: center	justify-self: center
+place-self	start left	1	align-self: start	justify-self: left
+place-self	space-evenly right	0
+place-self	space-between space-around	0
+place-self	self-end	1	align-self: self-end	justify-self: self-end
+place-self	none space-evenly	0
+place-self	flex-end normal	1	align-self: flow-end	justify-self: normal
+place-self	end baseline	1	align-self: end	justify-self: baseline
+place-self	flex-end	1	align-self: flow-end	justify-self: flow-end
+place-self	space-around auto	0
+place-self	legacy	0
+place-self	left	0
+place-self	start	1	align-self: start	justify-self: start
+place-self	space-evenly center	0
+place-self	center none	0
+place-self	auto start	1	align-self: auto	justify-self: start
+place-self	start space-evenly	0
+place-self	baseline flex-start	1	align-self: baseline	justify-self: flow-start
+place-self	flex-end end	1	align-self: flow-end	justify-self: end
+place-self	space-between baseline	0
+place-self	self-start center	1	align-self: self-start	justify-self: center
+place-self	flex-start	1	align-self: flow-start	justify-self: flow-start
+place-self	self-end start	1	align-self: self-end	justify-self: start
+place-self	none	0
+place-self	space-between	0
+place-self	space-between center	0
+place-self	self-end Center	1	align-self: self-end	justify-self: center
+place-self	baseline	1	align-self: baseline	justify-self: baseline
+place-self	flex-start end	1	align-self: flow-start	justify-self: end
+place-self	auto	1	align-self: auto	justify-self: auto
+place-self	Center center	1	align-self: center	justify-self: center
+place-self	none flex-start	0
+place-self	baseline normal	1	align-self: baseline	justify-self: normal
+place-self	space-around	0
+place-self	auto space-around	0
+place-self	space-around safe center	0
+place-self	auto right	1	align-self: auto	justify-self: right
+place-self	flex-start none	0
+place-self	legacy normal	0
+place-self	right	0
+place-self	space-evenly	0
+place-self	flex-end legacy	0
+place-self	baseline Center	1	align-self: baseline	justify-self: center
+place-self	end space-around	0
+place-self	Center	1	align-self: center	justify-self: center
+place-self	Center baseline	1	align-self: center	justify-self: baseline
+place-self	space-between stretch	0
+place-self	end safe center	1	align-self: end	justify-self: safe center
+place-self	safe center legacy	0
+place-self	space-between self-end	0
+place-self	center Center	1	align-self: center	justify-self: center
+place-self	end	1	align-self: end	justify-self: end
+place-self	auto auto	1	align-self: auto	justify-self: auto
+place-self	flex-end right	1	align-self: flow-end	justify-self: right
+place-self	flex-start self-start	1	align-self: flow-start	justify-self: self-start
+place-self	auto space-evenly	0
+place-self	flex-start legacy	0
+place-self	normal	1	align-self: normal	justify-self: normal
+place-self	legacy legacy	0
+place-self	normal Center	1	align-self: normal	justify-self: center
+place-content	stretch	1	align-content: stretch	justify-content: stretch
+place-content	left center	0
+place-content	center	1	align-content: center	justify-content: center
+place-content	auto flex-start	0
+place-content	left	0
+place-content	center end	1	align-content: center	justify-content: end
+place-content	self-start	0
+place-content	flex-end self-start	0
+place-content	baseline	1	align-content: baseline	justify-content: start
+place-content	space-between normal	1	align-content: space-between	justify-content: normal
+place-content	safe center space-evenly	1	align-content: safe center	justify-content: space-evenly
+place-content	space-around	1	align-content: space-around	justify-content: space-around
+place-content	self-end	0
+place-content	right	0
+place-content	safe center	1	align-content: safe center	justify-content: safe center
+place-content	flex-end Center	1	align-content: flow-end	justify-content: center
+place-content	normal	1	align-content: normal	justify-content: normal
+place-content	auto	0
+place-content	space-between stretch	1	align-content: space-between	justify-content: stretch
+place-content	normal self-start	0
+place-content	baseline space-evenly	1	align-content: baseline	justify-content: space-evenly
+place-content	flex-start	1	align-content: flow-start	justify-content: flow-start
+place-content	start	1	align-content: start	justify-content: start
+place-content	center flex-start	1	align-content: center	justify-content: flow-start
+place-content	space-between flex-end	1	align-content: space-between	justify-content: flow-end
+place-content	legacy flex-end	0
+place-content	space-evenly self-end	0
+place-content	legacy end	0
+place-content	end flex-end	1	align-content: end	justify-content: flow-end
+place-content	legacy	0
+place-content	left space-evenly	0
+place-content	center right	1	align-content: center	justify-content: right
+place-content	space-between flex-start	1	align-content: space-between	justify-content: flow-start
+place-content	legacy safe center	0
+place-content	baseline end	1	align-content: baseline	justify-content: end
+place-content	flex-start auto	0
+place-content	baseline space-around	1	align-content: baseline	justify-content: space-around
+place-content	flex-start space-between	1	align-content: flow-start	justify-content: space-between
+place-content	flex-start self-end	0
+place-content	space-evenly	1	align-content: space-evenly	justify-content: space-evenly
+place-content	space-between self-end	0
+place-content	start self-end	0
+place-content	space-around none	0
+place-content	space-around baseline	0
+place-content	auto right	0
+place-content	Center	1	align-content: center	justify-content: center
+place-content	left space-around	0
+place-content	start stretch	1	align-content: start	justify-content: stretch
+place-content	end	1	align-content: end	justify-content: end
+place-content	flex-start legacy	0
+place-content	baseline self-end	0
+place-content	stretch flex-start	1	align-content: stretch	justify-content: flow-start
+place-content	self-end normal	0
+place-content	flex-start space-around	1	align-content: flow-start	justify-content: space-around
+place-content	none	0
+place-content	space-evenly end	1	align-content: space-evenly	justify-content: end
+place-content	flex-end stretch	1	align-content: flow-end	justify-content: stretch
+place-content	flex-start left	1	align-content: flow-start	justify-content: left
+place-content	left stretch	0
+place-content	baseline flex-start	1	align-content: baseline	justify-content: flow-start
+place-content	self-end stretch	0
+place-content	flex-end normal	1	align-content: flow-end	justify-content: normal
+place-content	space-evenly Center	1	align-content: space-evenly	justify-content: center
+place-content	stretch space-between	1	align-content: stretch	justify-content: space-between
+display	inline-grid	1	display: inline-grid
+display	GRID	1	display: grid
+display	grid	1	display: grid
+display	inline grid	1	display: inline-grid
+display	grid-lanes	0

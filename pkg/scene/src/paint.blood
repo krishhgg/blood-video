@@ -208,7 +208,7 @@ fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || is_group(p.boxes
 /// `z-index`, if it has an effect on this box.
 fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
     let b = p.boxes[at]
-    if b.style.position == .Static && !b.is_flex_item { return .None }
+    if b.style.position == .Static && !b.is_item { return .None }
     b.style.layer
 }
 
@@ -354,7 +354,7 @@ fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
 /// The backgrounds and borders of the blocks in a box.
 fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     // Lines paint their images themselves.
-    if p.boxes[at].content == .Flex || p.boxes[at].content == .Lines { return }
+    if has_items(p.boxes[at].content) || p.boxes[at].content == .Lines { return }
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
         p.look_at_will_change(child)
@@ -363,17 +363,17 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     }
 }
 
-/// Text, images, and flex items, which are painted one after the other.
+/// Text, images, and the items of a flex box or a grid, which are painted one after the other.
 fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
         .Lines => return p.text(images, faces, at, .None),
         _ => {},
     }
-    let is_flex = p.boxes[at].content == .Flex
+    let has_items = has_items(p.boxes[at].content)
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
-        if is_flex { p.atom(images, faces, child) } else { p.contents(images, faces, child) }
+        if has_items { p.atom(images, faces, child) } else { p.contents(images, faces, child) }
     }
 }
 
