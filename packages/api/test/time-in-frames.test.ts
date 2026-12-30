@@ -72,6 +72,7 @@ const SCENES = await scriptOf(`
   };
 `);
 
+const errors = (found: readonly Diagnostic[]) => found.filter(({ severity }) => severity === "error").map(({ code }) => code);
 const FOLLOWS = `globalThis.bloodVideo = { time: "video" };\n`;
 async function engines(t: TestContext) {
   const quickjs = await quickJsRealm();
@@ -248,7 +249,6 @@ test("a component that the frame does not render again keeps its time, and one t
 });
 
 test("motion draws nothing wrong without an error", async () => {
-  const errors = (found: readonly Diagnostic[]) => found.filter(({ severity }) => severity === "error").map(({ code }) => code);
   const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
   for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.ok(errors((await viewer(await open(packages))(scene, 20)).diagnostics).includes("BV3008"), scene);
   const debounced = await viewer(await open(packages))("Debounce", 0);
@@ -303,4 +303,26 @@ test("promise jobs run after each animation frame callback, and React's work aft
     return h("p", null, [n, renders.current, ...seen.current].join(" "));
   } };`);
   assert.equal((await viewer(await open(script))("One", 0)).text, "2 2 a a' b b'");
+});
+
+test("every frame hears resize, whichever frames were asked for, and what timers do is no fault of the listener", async (t) => {
+  const script = await scriptOf(`
+    let heard = 0;
+    const useResize = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+    const useTicks = () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 10); return () => clearInterval(id); }, []); return n; };
+    const scenes = {
+      Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ") + (useCurrentFrame() === 6 ? " heard " + heard : "")); },
+      Counts: () => { const [n, set] = useState(0); useResize(() => set((n) => n + 1)); return h("p", null, useCurrentFrame() + " " + n); },
+    };`);
+  for (const [engine, realm] of await engines(t)) {
+    const alone = await viewer(await load(realm, FOLLOWS + script))("Same", 6);
+    assert.deepEqual([alone.text, errors(alone.diagnostics)], ["6 6 20 heard 14", []], engine);
+  }
+  for (const scene of ["Same", "Counts"]) {
+    const each = viewer(await open(script));
+    let last;
+    for (let frame = 0; frame <= 6; frame++) last = await each(scene, frame);
+    assert.deepEqual(last, await viewer(await open(script))(scene, 6), scene);
+    assert.deepEqual(errors(last!.diagnostics), scene === "Same" ? [] : ["BV3008"]);
+  }
 });
