@@ -341,6 +341,16 @@ Rounding makes drawing faster, because curves become fewer pieces. From the cach
 
 Every read is checked against the length of its table. A composite glyph can be drawn if it nests at most 8 deep and uses at most 512 parts, and at most 1 MB of names is read, so a small file cannot ask for unbounded work or memory.
 
+Chromium does not load a font without `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `OS/2` or `post`, nor one in which one of them is empty or too short. It then uses the next font of the page. `parse` fails with `Malformed` for the same fonts. `needed.blood` has the rules for the tables of which `font` reads little or nothing. `testdata/capture_tables.mjs` records 1,168 fonts in Chromium 161.0.8219.4 on Linux x86-64: one with each table left out, cut to its different lengths, or with another number in its head. 1,004 are refused, and `needed_tests.blood` checks that `parse` gives the same answer for each.
+
+The same script records 1,482 fonts with other whole tables. These are maps of characters, names in other languages, names of glyphs, and fonts with fewer glyphs. Chromium reads every map in `cmap` that it could use, and the one for variation selectors, and refuses the font if any of them is damaged. `parse` does too. 858 are refused, and 591 load with the same width for U+E000. For the other 33, Chromium takes a map for symbols or one of format 13. `parse` fails with `Unsupported` for these.
+
+If a font has several maps, Chromium takes the first of these: symbols (3, 0), Windows with all characters (3, 10), Unicode (0, 4), Unicode (0, 3) in format 12, Windows (3, 1), Unicode (0, 1), (0, 0), and (0, 3) in format 4. `parse` takes the same one. A map can point to a glyph that the font does not have. Chromium then draws nothing, and `glyph_id` fails with `Malformed`.
+
+The tables can be in any order in the file and in its list of tables. Chromium refuses a font if any table, also an unknown one, is empty, ends outside of the file, starts at a place that is no multiple of 4, or shares bytes with another table or with the list. If the same table is there twice at different places, it takes the last one. `directory.tsv` has 143 such lists, and `parse` gives the same answer for each.
+
+This covers the damage that these recordings contain. `parse` may still load a font with other damage that Chromium refuses.
+
 Chromium reads every outline when it loads a font. If one is damaged it refuses the whole file and uses the next font, also when the text never needs that glyph. `parse` does the same and reports `Malformed`, with the place in `loca` or `glyf`. It refuses:
 
 - a glyph that starts after its end, or ends outside of `glyf`. An empty glyph may lie anywhere.
