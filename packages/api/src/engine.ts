@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from "react";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
-import { addNew, type Diagnostic, errorText, problem, Refusal, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, problem, refusalOf, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
 import { tellLoaded } from "./host.ts";
@@ -169,7 +169,7 @@ function poll(): Result {
   if (!settles) return fail(problem("neverSettles", "component", "it changes its own state without end", "Check the effects that set state."));
   if (thrown) {
     const { error } = thrown;
-    if (error instanceof Refusal || wasCancelled()) return fail();
+    if (refusalOf(error) !== null || wasCancelled()) return fail();
     return fail(problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, ""));
   }
   if (wasCancelled()) return fail();

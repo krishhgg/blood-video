@@ -2,7 +2,7 @@
 import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
-import { addNew, type Diagnostic, errorText, note, problem, Refusal, refuse, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -12,10 +12,14 @@ let evaluating = false;
 let loadProblems: Diagnostic[] = [];
 /** From while the project loaded, and about what packages have asked for since then. They hold for every later frame. */
 export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
-/** For what a module does while it is evaluated, which can be in a frame too, but only once. Each problem is there once. */
+/**
+ * For what a module does while it is evaluated, which can be in a frame too, but only once. Each problem is there once.
+ * Without iterators, which the project could use to put in problems of its own.
+ */
 export function keep(found: readonly Diagnostic[]): void {
-  const all = [...loadProblems];
-  for (const one of found) addNew(all, one);
+  const all: Diagnostic[] = [];
+  for (let i = 0; i < loadProblems.length; i++) addNew(all, loadProblems[i]!);
+  for (let i = 0; i < found.length; i++) addNew(all, found[i]!);
   loadProblems = all;
 }
 
@@ -152,6 +156,23 @@ export function dropTimers(): Diagnostic[] {
 
 /** What the project has noted while it loaded holds for every frame, even if it caught the error. */
 export const keepNoted = (): void => keep(takeNoted());
+/**
+ * For a host whose load has failed with this error. `explained`: refusal() made it, so it is one of the diagnostics, and then it is the last.
+ * Project code has run and may have changed Array.prototype, so nothing here goes through an iterator or a setter.
+ */
+export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagnostic[]; explained: boolean } {
+  const noted = takeNoted();
+  const stopped = refusalOf(error);
+  // First here, so that the same problem from before is left out.
+  const all: Diagnostic[] = [];
+  if (stopped !== null) addNew(all, stopped);
+  for (let i = 0; i < loadProblems.length; i++) addNew(all, loadProblems[i]!);
+  for (let i = 0; i < noted.length; i++) addNew(all, noted[i]!);
+  const diagnostics: Diagnostic[] = [];
+  for (let i = stopped === null ? 0 : 1; i < all.length; i++) addNew(diagnostics, all[i]!);
+  if (stopped !== null) addNew(diagnostics, stopped);
+  return { diagnostics, explained: stopped !== null };
+}
 /** For timers that the project set while it loaded. Returns false if there is none left, or if a font has to be settled first. */
 export function fireLoadTimer(): boolean {
   if (evaluating) return false;
@@ -163,8 +184,8 @@ export function fireLoadTimer(): boolean {
   } catch (error) {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
-    // What has thrown a Refusal has recorded why.
-    keep(noted.length > 0 || error instanceof Refusal ? noted : [problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
+    // What has thrown a refusal has recorded why.
+    keep(noted.length > 0 || refusalOf(error) !== null ? noted : [problem("componentFailed", "a timer of the project", `it threw an error while the project loaded: ${errorText(error)}`, "")]);
     return true;
   }
 }
@@ -245,7 +266,8 @@ function clock(feature: string): number {
   return frameTime + now; // A package that waits for a timer must see that time has passed.
 }
 function warnWhileLoading(feature: string, message: string, fix: string) {
-  if (!loadProblems.some((known) => known.feature === feature)) loadProblems = [...loadProblems, { ...problem("notRepeatable", feature, message, fix), severity: "warning" }];
+  for (let i = 0; i < loadProblems.length; i++) if (loadProblems[i]!.feature === feature) return;
+  keep([problem("notRepeatable", feature, message, fix, null, "warning")]);
 }
 
 let randomState = 1;

@@ -55,6 +55,8 @@ typedef struct Host {
     JSValue on_frame;
     JSValue project; /* the object given to bloodVideo.connect */
     JSClassID scene_writer;
+    JSValue on_failed_load;
+    JSValue load_error; /* what the bundle threw, for on_failed_load */
     JSValue frame_result; /* keeps `view` alive until the next call */
     const uint8_t *view;
     uint8_t *owned;
@@ -91,6 +93,9 @@ typedef struct Host {
     bool timers_spin;
     bool compiled; /* so the parser has used memory */
     bool failed; /* a turn failed, so the project's state is unknown */
+    bool load_began; /* so it is too late for bvjs_set_input_props */
+    bool loading; /* so an error is kept for on_failed_load */
+    bool may_explain; /* the load failed in a way after which on_failed_load can run, and it has not run yet */
     uint64_t seed;
     uint64_t random_before; /* Math.random() state when this turn started */
     uint64_t used_inputs;
@@ -311,7 +316,12 @@ static int32_t take_exception(Host *h) {
         JS_FreeCString(ctx, message);
     }
     JS_FreeValue(ctx, stack_value);
-    JS_FreeValue(ctx, exc);
+    if (h->loading && code == BVJS_EXCEPTION && !h->limits.ran_out && !JS_IsUndefined(h->on_failed_load)) {
+        h->load_error = exc;
+        h->may_explain = true;
+    } else {
+        JS_FreeValue(ctx, exc);
+    }
     return code;
 }
 
@@ -705,6 +715,18 @@ static int accept_builtins(Host *h) {
     return -1;
 }
 
+static JSValue js_on_failed_load(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    (void)argc;
+    Host *h = JS_GetContextOpaque(ctx);
+    if (!JS_IsFunction(ctx, argv[0])) {
+        return JS_ThrowTypeError(ctx, "bloodVideo.onFailedLoad needs a function");
+    }
+    JS_FreeValue(ctx, h->on_failed_load);
+    h->on_failed_load = JS_DupValue(ctx, argv[0]);
+    return JS_UNDEFINED;
+}
+
 /* bloodVideo.loaded(), for a bundle that goes on loading after bvjs_load. */
 static JSValue js_loaded(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
@@ -746,6 +768,7 @@ static int install_globals(Host *h) {
     JSValue global = JS_GetGlobalObject(ctx);
     int failed = 0;
     failed |= set_property(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
+    failed |= set_property(ctx, api, "onFailedLoad", JS_NewCFunction(ctx, js_on_failed_load, "onFailedLoad", 1)) < 0;
     failed |= set_property(ctx, api, "connect", JS_NewCFunction(ctx, js_connect, "connect", 1)) < 0;
     failed |= set_property(ctx, api, "loaded", JS_NewCFunction(ctx, js_loaded, "loaded", 0)) < 0;
     failed |= set_property(ctx, api, "takeUndefinedNames", JS_NewCFunction(ctx, js_take_names, "takeUndefinedNames", 0)) < 0;
@@ -1090,6 +1113,8 @@ uint64_t bvjs_open(const BvjsConfig *config) {
     }
     h->on_frame = JS_UNDEFINED;
     h->project = JS_UNDEFINED;
+    h->on_failed_load = JS_UNDEFINED;
+    h->load_error = JS_UNDEFINED;
     h->frame_result = JS_UNDEFINED;
     h->max_stack = config->max_stack_bytes;
     h->random_state = config->random_seed;
@@ -1151,6 +1176,8 @@ void bvjs_close(uint64_t handle) {
     forget_names(h);
     JS_FreeValue(h->ctx, h->on_frame);
     JS_FreeValue(h->ctx, h->project);
+    JS_FreeValue(h->ctx, h->on_failed_load);
+    JS_FreeValue(h->ctx, h->load_error);
     bv_watch_close(h->ctx, h->watch);
     JS_FreeContext(h->ctx);
     JS_FreeRuntime(h->rt);
@@ -1215,7 +1242,28 @@ static int32_t end_load(Host *h, JSValue result) {
     bool failed = JS_IsException(result);
     JS_FreeValue(h->ctx, result);
     int done = failed ? -1 : run_load_timers(h);
-    return end_turn(h, finish(h, done < 0 ? done : accept_builtins(h)));
+    h->loading = true;
+    int32_t rc = finish(h, done < 0 ? done : accept_builtins(h));
+    h->loading = false;
+    return end_turn(h, rc);
+}
+
+int32_t bvjs_set_input_props(uint64_t handle, const uint8_t *props, size_t props_len) {
+    Host *h = host_of(handle);
+    int32_t rc = begin_call(h);
+    if (rc != BVJS_OK) {
+        return rc;
+    }
+    if (h->load_began) {
+        return set_error(h, BVJS_BAD_INPUT, "the input props must be given before the bundle is loaded");
+    }
+    JSContext *ctx = h->ctx;
+    JSValue global = JS_GetGlobalObject(ctx);
+    JSValue api = JS_GetPropertyStr(ctx, global, "bloodVideo"); /* No bundle has run yet, so it is ours. */
+    JS_FreeValue(ctx, global);
+    int done = set_property(ctx, api, "inputProps", JS_NewStringLen(ctx, props_len > 0 ? (const char *)props : "", props_len));
+    JS_FreeValue(ctx, api);
+    return finish(h, done);
 }
 
 int32_t bvjs_load(uint64_t handle, uint64_t id) {
@@ -1228,6 +1276,7 @@ int32_t bvjs_load(uint64_t handle, uint64_t id) {
     if (!cache) {
         return set_error(h, BVJS_BAD_CACHE, "the cache was closed");
     }
+    h->load_began = true;
     /* max_source_bytes bounds the parser, and nothing is parsed here. */
     begin_turn(h, LOAD_TURN, 0);
     JSValue result = read_cache(h, cache);
@@ -1246,6 +1295,7 @@ int32_t bvjs_load_source(uint64_t handle, const uint8_t *name, size_t name_len, 
     if (source_len > h->limits.source) {
         return refuse_source(h, source_len);
     }
+    h->load_began = true;
     begin_turn(h, LOAD_TURN, 0);
     return end_load(h, eval_source(h, name, name_len, source, source_len, 0));
 }
@@ -1712,6 +1762,45 @@ static int32_t compositions(Host *h, const uint8_t *props, size_t props_len) {
     h->view = (const uint8_t *)text;
     h->output_len = len;
     return BVJS_OK;
+}
+
+static int32_t load_problems(Host *h) {
+    JSValue error = h->load_error;
+    h->load_error = JS_UNDEFINED;
+    JSValue result = JS_Call(h->ctx, h->on_failed_load, JS_UNDEFINED, 1, &error);
+    JS_FreeValue(h->ctx, error);
+    if (JS_IsException(result)) {
+        return finish(h, -1);
+    }
+    char *text = NULL;
+    size_t len = 0;
+    int32_t rc = json_text(h, result, "the handler of a failed load must return something that JSON can hold", &text, &len);
+    if (rc == BVJS_OK) {
+        rc = finish(h, 0);
+    }
+    if (rc != BVJS_OK) {
+        js_free(h->ctx, text);
+        return rc;
+    }
+    h->compositions = text;
+    h->view = (const uint8_t *)text;
+    h->output_len = len;
+    return BVJS_OK;
+}
+
+/* Runs no promise job and no timer, because those would be the project's. */
+int32_t bvjs_load_problems(uint64_t handle) {
+    Host *h = host_of(handle);
+    if (!h->may_explain) {
+        clear_output(h);
+        return set_error(h, BVJS_FAILED, "there is no failed load that can be asked about");
+    }
+    h->may_explain = false;
+    (void)begin_call(h); /* It refuses, because the load failed. The state for the next lines is ready. */
+    begin_turn(h, LOAD_TURN, 0);
+    int32_t rc = end_turn(h, load_problems(h));
+    h->failed = true;
+    return rc;
 }
 
 int32_t bvjs_compositions(uint64_t handle, const uint8_t *props, size_t props_len) {

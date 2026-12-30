@@ -577,3 +577,96 @@ test "without memory, a call ends with an error and the process goes on" {
         assert over > 0
     }
 }
+
+/// Loads `source`, which must fail, and gives the kind of the error and the answer to the question.
+priv fn after_failed_load(source: str, config: Config) -> (str, Option<str>) needs { Engine } fails { Error } {
+    let rt = Runtime.open(config)?
+    defer Runtime.close(move rt)
+    let kind = try { rt.load_source("test.js", source)?; "loaded" } catch {
+        Error.Exception { message } => message.split("\n")[0].clone(),
+        Error.OutOfMemory => "memory",
+        Error.RunLimit { .. } => "run limit",
+        Error.WaitLimit { .. } => "wait limit",
+        e => fail e,
+    }
+    let said = rt.load_problems()
+    // Once, and nothing else works after it.
+    assert rt.load_problems().is_none()
+    assert try { rt.render(0, 0.0)?; false } catch { Error.Failed => kind != "loaded", Error.NoFrameHandler => kind == "loaded", e => fail e }
+    if kind != "loaded" {
+        assert try { rt.compositions("{}")?; false } catch { Error.Failed => true, e => fail e }
+        assert try { rt.evaluate("Title", "{}", 0, 0.0)?; false } catch { Error.Failed => true, e => fail e }
+        assert try { rt.load_source("again.js", "")?; false } catch { Error.Failed => true, e => fail e }
+    }
+    (kind, said)
+}
+
+/// As the writing API does it: a list, and whether the error is in it.
+const EXPLAINS: str = r#"
+    const noted = [];
+    const refuse = (text) => { const e = new Error(text); noted.push(e); throw e };
+    bloodVideo.onFailedLoad((e) => ({ diagnostics: noted.map(({ message }) => ({ message })), explained: noted.includes(e) }));
+"#
+
+test "after a failed load the bundle can be asked once what it noted" {
+    provide { Engine } {
+        let plain = Config {}
+        for (code, kind, said) in [
+            ("refuse('a')", "Error: a", r#"{"diagnostics":[{"message":"a"}],"explained":true}"#),
+            ("try { refuse('a') } catch {} throw new TypeError('b')", "TypeError: b", r#"{"diagnostics":[{"message":"a"}],"explained":false}"#),
+            ("let kept; try { refuse('a') } catch (e) { kept = e } throw kept", "Error: a", r#"{"diagnostics":[{"message":"a"}],"explained":true}"#),
+            ("throw undefined", "undefined", r#"{"diagnostics":[],"explained":false}"#),
+            // Not at the top, but still while loading.
+            ("(async () => { await null; refuse('job') })()", "Error: job", r#"{"diagnostics":[{"message":"job"}],"explained":true}"#),
+            ("setTimeout(() => refuse('timer'), 5)", "Error: timer", r#"{"diagnostics":[{"message":"timer"}],"explained":true}"#),
+            // The stack is free again after too deep recursion.
+            ("try { refuse('a') } catch {} (function down() { down() })()", "RangeError: Maximum call stack size exceeded", r#"{"diagnostics":[{"message":"a"}],"explained":false}"#),
+            // The host does not use what a project can change.
+            ("JSON.stringify = () => '[]'; Array.prototype.toJSON = Object.prototype.toJSON = () => []; refuse('a')", "Error: a", r#"{"diagnostics":[{"message":"a"}],"explained":true}"#),
+        ] {
+            let (found, answer) = after_failed_load("$EXPLAINS$code", plain)?
+            assert found == kind
+            assert answer == .Some(said.clone())
+        }
+    }
+}
+
+test "no code of the project runs because of the question" {
+    provide { Engine } {
+        let source = r#"
+            let ran = 0;
+            bloodVideo.onFailedLoad(() => ran);
+            Promise.resolve().then(() => { ran += 1 });
+            setTimeout(() => { ran += 10 }, 0);
+            throw 1"#
+        let (_, answer) = after_failed_load(source, Config {})?
+        assert answer == .Some("0")
+    }
+}
+
+test "after a load that failed in another way there is no answer" {
+    provide { Engine } {
+        let plain = Config {}
+        let little = Config { memory_limit_bytes: 4000000 }
+        for (code, config, kind) in [
+            ("", plain, "loaded"),
+            ("const all = []; for (;;) all.push('x'.repeat(1000) + all.length)", little, "memory"),
+            // The project catches it and throws something else.
+            ("try { const all = []; for (;;) all.push('x'.repeat(1000) + all.length) } catch {} throw 1", little, "memory"),
+            ("for (;;);", Config { run_limit_ms: 50.0 }, "run limit"),
+            ("(function again() { setTimeout(again, 0) })()", plain, "wait limit"),
+        ] {
+            let (found, answer) = after_failed_load("$EXPLAINS$code", config)?
+            assert found == kind || kind == "memory" && found.contains("out of memory")
+            assert answer.is_none()
+        }
+        // A damaged script, one without a handler, and handlers that fail.
+        for source in [
+            "bloodVideo.onFailedLoad(() => 1); syntax error", "throw 1", "bloodVideo.onFailedLoad(() => { throw 2 }); throw 1",
+            "bloodVideo.onFailedLoad(() => undefined); throw 1", "bloodVideo.onFailedLoad(function down() { down() }); throw 1",
+        ] {
+            let (_, answer) = after_failed_load(source, plain)?
+            assert answer.is_none()
+        }
+    }
+}

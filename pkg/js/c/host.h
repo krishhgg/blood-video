@@ -69,12 +69,18 @@ void bvjs_close(uint64_t host);
  * needs one bvjs_cache_close. */
 int32_t bvjs_compile(uint64_t host, const uint8_t *name, size_t name_len,
                      const uint8_t *source, size_t source_len, uint64_t *cache);
+/* Puts the text, which must be UTF-8, into bloodVideo.inputProps. It does not look at it. BVJS_BAD_INPUT after a load has
+ * begun. After any error, what was there before stays, so do not load the bundle then. */
+int32_t bvjs_set_input_props(uint64_t host, const uint8_t *props, size_t props_len);
 /* Runs a bundle from a cache. Several threads may do this with the same cache at once. BVJS_BAD_CACHE if it was closed. */
 int32_t bvjs_load(uint64_t host, uint64_t cache);
 int32_t bvjs_load_source(uint64_t host, const uint8_t *name, size_t name_len,
                          const uint8_t *source, size_t source_len);
 /* Runtimes that have loaded the cache go on. Does nothing for a number that was closed. */
 void bvjs_cache_close(uint64_t cache);
+/* Once after a failed load: what the handler of bloodVideo.onFailedLoad returns, as JSON in the output. An error if there is none,
+ * if the load failed for lack of memory or time, or if the handler fails. Every other call still returns BVJS_FAILED. */
+int32_t bvjs_load_problems(uint64_t host);
 int32_t bvjs_render(uint64_t host, uint32_t frame, double time_ms);
 
 /* The frame handler may return a promise. Rendering then runs timers in virtual time until it settles. */
