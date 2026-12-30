@@ -7,15 +7,15 @@ priv fn rgba_of(field: str) -> bvideo.contract.Color {
 }
 
 /// One colour, or `linear:x1,y1,x2,y2:spread:stops`, or `radial:fx,fy,fr,cx,cy,r:matrix:spread:stops`. Each stop has
-/// its offset, three channels up to 255 and alpha, with a `/` between two stops. If `srgb` stands before the
-/// spread, the colours are mixed as in CSS, and the three numbers go up to 1.
+/// its offset, three channels up to 255 and alpha, with a `/` between two stops. If `srgb`, `oklab` or `plainoklab` stands
+/// before the spread, the three numbers are those of that mix.
 priv fn colours_of(field: str) -> bvideo.contract.Paint {
     let word = field.split(":")
     if word.len() == 1 { return .Solid { color: rgba_of(field) } }
     let v = [n.to_f32() for n in numbers(word[1])]
     let spread = match word[word.len() - 2] { "reflect" => bvideo.contract.Spread.Reflect, "repeat" => bvideo.contract.Spread.Repeat, _ => bvideo.contract.Spread.Pad }
     let stops: Vec<bvideo.contract.PlainStop> = []
-    let (mix, scale) = match word[word.len() - 3] { "srgb" => (bvideo.contract.Mix.Premultiplied, 1.0f64), _ => (bvideo.contract.Mix.Plain, 255.0f64) }
+    let (mix, scale) = match word[word.len() - 3] { "srgb" => (bvideo.contract.Mix.Premultiplied, 1.0f64), "oklab" => (bvideo.contract.Mix.Oklab, 1.0f64), "plainoklab" => (bvideo.contract.Mix.PlainOklab, 1.0f64), _ => (bvideo.contract.Mix.Plain, 255.0f64) }
     for stop in word[word.len() - 1].split("/") {
         let s = numbers(stop)
         stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), x: (s[1] / scale).to_f32(), y: (s[2] / scale).to_f32(), z: (s[3] / scale).to_f32(), a: s[4].to_f32() })
