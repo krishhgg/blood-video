@@ -28,6 +28,8 @@
 #define MIN_JS_STACK (64u * 1024u)
 /* Timers that may wait at once, and that may run in a row while virtual time stands still. */
 #define MAX_TIMERS 10000
+/* Different names that bloodVideo.takeUndefinedNames() can return at once. */
+#define MAX_NAMES 256
 
 typedef struct Timer {
     struct Timer *next;
@@ -59,6 +61,10 @@ typedef struct Host {
     size_t output_len;
     BvLimits limits;
     size_t gc_threshold; /* to go back to after limits.ran_out */
+    JSAtom undefined_names[MAX_NAMES]; /* that code used and nobody defined, in the order of their first use */
+    int undefined_count;
+    bool more_undefined; /* than MAX_NAMES, since the list was last taken */
+    bool names_taken; /* once, so the names from loading are gone */
     BvWatch *watch; /* the built-in objects as they were after loading */
     char text[128]; /* an error that must not need memory */
     /* These three are from QuickJS, so memory_limit_bytes covers them. */
@@ -121,6 +127,26 @@ void bv_note_over_limit(JSRuntime *rt, size_t over, size_t rounding) {
     if (over > h->limits.over) {
         h->limits.over = over;
         h->limits.rounding = rounding;
+    }
+}
+
+void bv_note_undefined(JSContext *ctx, JSAtom name) {
+    Host *h = JS_GetContextOpaque(ctx);
+    for (int i = 0; i < h->undefined_count; i++) {
+        if (h->undefined_names[i] == name) {
+            return;
+        }
+    }
+    if (h->undefined_count < MAX_NAMES) {
+        h->undefined_names[h->undefined_count++] = JS_DupAtom(ctx, name);
+    } else {
+        h->more_undefined = true;
+    }
+}
+
+static void forget_names(Host *h) {
+    while (h->undefined_count > 0) {
+        JS_FreeAtom(h->ctx, h->undefined_names[--h->undefined_count]);
     }
 }
 
@@ -687,6 +713,30 @@ static JSValue js_loaded(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     return accept_builtins(JS_GetContextOpaque(ctx)) < 0 ? JS_EXCEPTION : JS_UNDEFINED;
 }
 
+/* bloodVideo.takeUndefinedNames(), an array of strings. Its `more` says whether names are missing. */
+static JSValue js_take_names(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    (void)argc;
+    (void)argv;
+    Host *h = JS_GetContextOpaque(ctx);
+    JSValue names = JS_NewArray(ctx);
+    for (int i = 0; i < h->undefined_count && !JS_IsException(names); i++) {
+        JSValue name = JS_AtomToString(ctx, h->undefined_names[i]);
+        if (JS_IsException(name) || JS_DefinePropertyValueUint32(ctx, names, (uint32_t)i, name, JS_PROP_C_W_E) < 0) {
+            JS_FreeValue(ctx, names);
+            names = JS_EXCEPTION;
+        }
+    }
+    if (!JS_IsException(names) && JS_DefinePropertyValueStr(ctx, names, "more", JS_NewBool(ctx, h->more_undefined), JS_PROP_C_W_E) < 0) {
+        JS_FreeValue(ctx, names);
+        names = JS_EXCEPTION;
+    }
+    forget_names(h);
+    h->more_undefined = false;
+    h->names_taken = true;
+    return names;
+}
+
 static int install_globals(Host *h) {
     JSContext *ctx = h->ctx;
     JSValue api = JS_NewObject(ctx);
@@ -698,6 +748,7 @@ static int install_globals(Host *h) {
     failed |= set_property(ctx, api, "onFrame", JS_NewCFunction(ctx, js_on_frame, "onFrame", 1)) < 0;
     failed |= set_property(ctx, api, "connect", JS_NewCFunction(ctx, js_connect, "connect", 1)) < 0;
     failed |= set_property(ctx, api, "loaded", JS_NewCFunction(ctx, js_loaded, "loaded", 0)) < 0;
+    failed |= set_property(ctx, api, "takeUndefinedNames", JS_NewCFunction(ctx, js_take_names, "takeUndefinedNames", 0)) < 0;
     failed |= bv_add_scene_writer(ctx, api, &h->scene_writer) < 0;
     failed |= set_property(ctx, global, "bloodVideo", api) < 0;
     failed |= set_property(ctx, global, "setTimeout",
@@ -879,6 +930,9 @@ static void begin_turn(Host *h, uint64_t turn, double time_ms) {
     h->elapsed_ms = 0;
     h->timers_in_a_row = 0;
     h->next_timer_id = (int64_t)(turn << 20);
+    if (h->names_taken) {
+        forget_names(h);
+    }
     restart_random(h, turn);
 }
 
@@ -1094,6 +1148,7 @@ void bvjs_close(uint64_t handle) {
     Host *h = host_of(handle);
     enter(h);
     clear_output(h);
+    forget_names(h);
     JS_FreeValue(h->ctx, h->on_frame);
     JS_FreeValue(h->ctx, h->project);
     bv_watch_close(h->ctx, h->watch);

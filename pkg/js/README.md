@@ -150,6 +150,20 @@ It also reports changes that would do no harm, such as a polyfill that a compone
 
 A change while the compositions are listed is reported by the next frame of the same runtime.
 
+## Names that nobody defined
+
+`try { localStorage.getItem("a") } catch {}` goes one way in a browser and another way here, and the project hides the error. So the host notes each name for which JavaScript throws "x is not defined", whether or not the error is caught.
+
+`bloodVideo.takeUndefinedNames()` returns these names as an array of strings, each once, in the order of their first use, and forgets them. The names from loading stay until the first call. After that, every frame begins with an empty list, so the list of a frame does not depend on the frames before it.
+
+**The list holds at most 256 names.** If there were more, the array has `names.more === true`, otherwise `false`. This stays set until the list is taken, also into later frames, so it is never lost. Report then that the list is not complete.
+
+- **A project may ask only once**, for example if it keeps the answer in a variable. Then the name is in the first frame that each runtime makes, and that depends on the number of runtimes. So report a name without its frame, and once per video.
+- **What is the same in every run:** if every frame takes the list after all its code has run, and none has `more`, all lists together have the same names, whatever the number of runtimes and the order of the frames. This assumes that the code of the project asks for the same names in every order, apart from asking only once.
+- **What is not:** once a list has `more`, a name can be missing from the whole video, and another order of the frames can list it. Whether a list has `more` can depend on the order too.
+- **It is also in the list if a name is misspelled.** Only the caller knows which names a browser has.
+- **Not in the list:** `typeof x`, `"x" in globalThis` and `globalThis.x`, which throw nothing, and variables that are used before their `let`.
+
 ## Waiting
 
 While a frame's promise is pending, the host runs promise jobs, then the next timer, and repeats. It fails the frame when:
