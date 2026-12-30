@@ -13,8 +13,9 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
         "display" => if a.display != b.display || a.display != to.display || a.is_list_item != to.is_list_item { fail BadValue {} },
         "background-image" => {
-            if a.gradient != b.gradient { fail BadValue {} }
+            if a.gradient != b.gradient || a.picture != b.picture { fail BadValue {} }
             to.gradient = a.gradient.clone()
+            to.picture = a.picture.clone()
         },
         "background-size" => to.lie.size = match (a.lie.size, b.lie.size) {
             (.Set { width: aw, height: ah }, .Set { width: bw, height: bh }) if has_between(a.lie.size, b.lie.size) => .Set { width: mix_size(aw, bw, p, true)?, height: mix_size(ah, bh, p, true)? },

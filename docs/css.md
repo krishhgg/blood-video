@@ -89,7 +89,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `align-items`, `align-self` | `normal`, `stretch`, `flex-start`, `flex-end`, `center`, `baseline`, and `auto` for `align-self` |
 | `justify-items`, `justify-self` | the same words, where they change nothing, as in a flex box |
 | `place-content`, `place-items`, `place-self` | one or two of the words for `align-` and `justify-` |
-| `background-color`, `background-image`, `background` | one colour, or one `linear-gradient()` without colour hints |
+| `background-color`, `background-image`, `background` | one colour, and one layer: a `linear-gradient()` without colour hints, or a picture as `url(…)`. For what is drawn, see [Painting](#painting) |
 | `background-size` | `cover`, `contain`, or one or two of length, `%` and `auto` |
 | `background-position`, `-x`, `-y` | one or two values. Chromium also takes three or four, such as `right 10px bottom 20px`. |
 | `background-repeat` | all words. For what is drawn, see [Painting](#painting) |
@@ -246,9 +246,10 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient with a `background-size` that is not the whole box, with a `background-position` that moves it, or with `space` or `round`. In a box between two pixels a share such as `center` moves it too. Without a gradient none of them does anything. | Remove them, or put the gradient on an element of that size. |
+| A picture as a background, `url(…)`, without `background-size: cover`, with `space` or `round`, with a `background-position` that leaves a part of the element free, such as `3px 0`, under a translucent border, in a turned, skewed or mirrored element, or in one whose width or height inside of the border is not a whole number of pixels. Chromium shows a line of the opposite edge of the picture there. | Use `cover` and a whole size, or an `<img>` with `object-fit`. |
 | A background with `background-clip: text` | Remove it, and give the text a `color`. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
-| A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
+| A gradient or a picture as a background, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 

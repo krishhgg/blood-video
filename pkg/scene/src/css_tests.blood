@@ -341,7 +341,7 @@ test "elements start as in the page of a Remotion project" {
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2010"]
     assert refusals("display: grid; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
-    assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("box-shadow: inset 0 0 red; background: url(a), url(b); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without `var()`.
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
     assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ch); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]

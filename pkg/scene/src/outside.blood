@@ -102,7 +102,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     m.page = around[last].clone()
     m.outside = around.clone()
     for at in 0..2 {
-        if around[at].background.a > 0.0 || around[at].gradient.is_some() {
+        if around[at].background.a > 0.0 || around[at].has_layer() {
             let count = report_rules(winners[at], m, { name => name.starts_with("background") || name == "all" }, "the background of `html` or `body` would fill the whole picture, and that is not supported", mut found)
             if count == 0 { found.error("BV2013", "background", "the background of `html` or `body` would fill the whole picture, and that is not supported", .None, BACKGROUND) }
         }

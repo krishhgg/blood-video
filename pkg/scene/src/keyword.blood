@@ -163,7 +163,10 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.background = from.background
             to.background_is_current = from.background_is_current
         },
-        "background-image" => to.gradient = from.gradient.clone(),
+        "background-image" => {
+            to.gradient = from.gradient.clone()
+            to.picture = from.picture.clone()
+        },
         "background-clip" => to.clips_to_text = from.clips_to_text,
         "background-size" => to.lie.size = from.lie.size,
         "background-position-x" => to.lie.x = from.lie.x,
@@ -174,7 +177,7 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         },
         "background" => {
             copy_value("background-color", from, mut to)?
-            to.gradient = from.gradient.clone()
+            copy_value("background-image", from, mut to)?
             to.lie = from.lie.clone()
             to.clips_to_text = from.clips_to_text
         },

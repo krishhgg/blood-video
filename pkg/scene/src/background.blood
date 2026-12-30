@@ -72,6 +72,7 @@ priv fn read_background(mut v: Values, em: f64, current: bvideo.contract.Color, 
     let lie = Lie {}
     let color: Option<bvideo.contract.Color> = .None
     let gradient: Option<Gradient> = .None
+    let picture: Option<str> = .None
     let is_current = false
     let (has_image, has_place, has_repeat, has_scroll) = (false, false, false, false)
     let boxes: Vec<BackgroundBox> = []
@@ -79,6 +80,9 @@ priv fn read_background(mut v: Values, em: f64, current: bvideo.contract.Color, 
     while !v.is_empty() {
         if !has_image && starts_gradient(v) {
             gradient = .Some(read_gradient(mut v, em, current)?)
+            has_image = true
+        } else if !has_image && starts_url(v) {
+            picture = .Some(read_url(mut v)?)
             has_image = true
         } else if !has_image && v.take_word("none") {
             has_image = true
@@ -109,11 +113,37 @@ priv fn read_background(mut v: Values, em: f64, current: bvideo.contract.Color, 
     s.background = color ?? CLEAR
     s.background_is_current = is_current
     s.gradient = move gradient
+    s.picture = move picture
     s.lie = move lie
     s.clips_to_text = is_text
 }
 
 priv fn starts_gradient(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] == .Open("linear-gradient") }
+
+fn starts_url(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Url(_) | .Open("url") }
+
+/// The address in a `url()`, with or without quotes.
+fn read_url(mut v: Values) -> str fails { BadValue } {
+    match v.next()? {
+        .Url(address) => address.clone(),
+        .Open("url") => {
+            let .Text(address) = v.next()? else { fail BadValue {} }
+            v.expect(.Close)?
+            address.clone()
+        },
+        _ => fail BadValue {},
+    }
+}
+
+/// `background-image`: one layer.
+priv fn read_background_image(mut v: Values, em: f64, current: bvideo.contract.Color, mut s: Style) -> () fails { BadValue } {
+    let picture: Option<str> = if starts_url(v) { .Some(read_url(mut v)?) } else { .None }
+    s.gradient = if picture.is_some() || v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) }
+    s.picture = move picture
+}
+
+/// Whether there is anything but a colour.
+fn Style.has_layer(s: Style) -> bool { s.gradient.is_some() || s.picture.is_some() }
 
 priv fn at_number(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Number { .. } | .Percent(_) | .Dimension { .. } | .Open("calc" | "min" | "max" | "clamp") }
 

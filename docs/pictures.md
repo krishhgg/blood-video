@@ -94,6 +94,21 @@ These are the slowest and largest files that we made, not a proven maximum. Time
 | JPEG, 64 scans, 8192 by 8192 | 9 MB | 0.7 s | 480 MB |
 | The same, rotated | 9 MB | 2.2 s | 548 MB |
 
+## A picture as a background
+
+`background-size: cover` is not drawn like an `<img>` with `object-fit: cover`. The `<img>` goes to whole pixels before it is cut. A background keeps its place and size, cut to 1/64 px and counted from the inner edge of the border on whole pixels. In a picture with hard edges the two differ by up to 180 steps of 255.
+
+Chromium cuts out what the box shows first, and then makes that smaller. So the scene sends a DrawImage with a `from`, and not a TileImage, which makes the whole picture smaller. A round box with nothing but a picture in it is the exception: all of the picture is drawn, and the box cuts it off.
+
+| Rule | Where it comes from |
+| --- | --- |
+| `cover`, and where `background-position` counts from | [CSS Backgrounds 3](https://drafts.csswg.org/css-backgrounds-3/#the-background-size) |
+| Size and place are cut to 1/64 px | Our recordings: 26 of 30 boxes on whole pixels fitted a canvas with these numbers, and pictures of plain ramps agreed |
+| Only the part that shows is made smaller | Our recordings: with the whole picture 168 of 240 cells were right, with the part 198 |
+| If all four edges of that part are within 1/64 px of whole pixels of the picture, it goes to those | Our recordings: of the limits 0.004 to 0.1 px this one was right most often, for 383 of 402 cells instead of 377. That browsers do something like this was a vague idea from before, source unknown |
+
+`pkg/scene/testdata/record_backgrounds.mjs` records the cells, and `background_tests.blood` compares them.
+
 ## Opaque pictures and the background behind them
 
 `opaque` says that the file has no way to store alpha: no alpha channel, no `tRNS`. The pixels do not count. An RGBA file whose alpha is 255 everywhere is not opaque, and neither is a palette whose `tRNS` is 255 for every colour. Chrome treats both like that, so the start of the file is enough and nothing has to be decoded.
