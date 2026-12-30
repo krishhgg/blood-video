@@ -20,7 +20,10 @@ priv fn read_clip(mut v: Values, em: f64) -> Vec<ClipShape> fails { BadValue } {
     let shape = match name {
         "inset" => {
             let sides = read_sides(mut v, { mut v => read_length(mut v, em)? })?
-            ClipShape.Inset { sides, corners: if v.take_word("round") { read_corners(mut v, em)? } else { SQUARE } }
+            let corners = if v.take_word("round") { read_corners(mut v, em)? } else { SQUARE }
+            // [[Painter.check_corners]] does not look at these.
+            for c in [corners.a, corners.b, corners.c, corners.d] { if c.x == .Px(std.f64.INFINITY) || c.y == .Px(std.f64.INFINITY) { fail BadValue {} } }
+            ClipShape.Inset { sides, corners }
         },
         "circle" => {
             let reach = if is_at_reach(v) { read_reach(mut v, em)? } else { Reach.Closest }

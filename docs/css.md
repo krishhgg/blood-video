@@ -113,7 +113,7 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/`, and an infinite radius. We draw 10,000,000 px for an infinite one. That is our own number. It does not change the shape if the other corners are infinite too, or 0. Next to any other radius, also a finite one of that size, an infinite one is reported. |
 | `overflow` | `visible`, `hidden` |
-| `clip-path` | `none`, `inset()` also with `round`, `circle()`, `ellipse()`. See [Cutting with a shape](#cutting-with-a-shape). |
+| `clip-path` | `none`, `inset()` also with `round` and finite radii, `circle()`, `ellipse()`. See [Cutting with a shape](#cutting-with-a-shape). |
 | `clip` | `auto`, `rect()` |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
