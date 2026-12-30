@@ -96,7 +96,7 @@ test("with a transition, a value that has changed is an error", async () => {
 test("a <style> in the project, or a host that says nothing of its sheets, is an error", async () => {
   const own = await show(bareRealm(), "", "withStyle");
   assert.ok(own.said.includes("BV3007 getComputedStyle().opacity"));
-  assert.match(own.why, /<style>/);
+  assert.equal(own.why, "the project has an element named style, and what is in it is not known here");
   const silent = await show(bareRealm(), null, "opacity");
   assert.deepEqual(silent.said, ["BV3007 getComputedStyle().opacity"]);
   assert.match(silent.why, /which style sheets it has/);
