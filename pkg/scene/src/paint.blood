@@ -829,6 +829,8 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     if !p.is_seen(at, EVERYWHERE) { return }
     p.check_inline(at, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
+    // Asked once for the box: with every letter in an element of its own, to look for the line of each would grow with the square.
+    let has_line = p.lined[at] || p.boxes[at].paragraph.looks.any({ k => k.style.decoration.underline })
     for item in items {
         if !item.is_text {
             let fragment = p.lines[at].fragments[item.i]
@@ -842,7 +844,7 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         }
         // Glyphs can reach out of their line, so for text the place does not count.
         if item.color.a > 0.0 { p.seen += 1 }
-        p.underline(faces, at, item.i)
+        if has_line { p.underline(faces, at, item.i) }
         let piece = p.lines[at].pieces[item.i].clone()
         let font = p.resource(.Font, faces[piece.face].sha256)
         // The baseline is on a whole pixel before any transform.
