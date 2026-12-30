@@ -102,6 +102,20 @@ export const INTERSECTION = {
     },
     expected: [["a true 0.5 (0 10 50 100)", "-50 10 100 100"], ["a false 0 (0 0 0 0)", "-110 10 100 100"]],
   },
+  "parts of a pixel": {
+    scene: ({ say }) => {
+      const [box] = useWatch(say, ["a", "b"], undefined, ([{ boundingClientRect }]) => say(four(boundingClientRect)));
+      return h("div", null, box("a", [10.5, 20.25, 100.5, 50.75]), box("b", [-20.5, 10, 80, 10.5]));
+    },
+    expected: [["a true 1 (10.5 20.25 100.5 50.75), b true 0.7438 (0 10 59.5 10.5)", "10.5 20.25 100.5 50.75"]],
+  },
+  "a scale, also of the element that cuts off": {
+    scene: ({ say }) => {
+      const [box] = useWatch(say, ["b"], undefined, ([{ boundingClientRect }]) => say(four(boundingClientRect)));
+      return h("div", null, box("a", [100, 100, 100, 100], { overflow: "hidden", transform: "scale(2)", transformOrigin: "0 0" }, box("b", [50, 0, 100, 100])));
+    },
+    expected: [["b true 0.5 (200 100 100 200)", "200 100 200 200"]],
+  },
   "an element that goes away": {
     scene: ({ frame, say }) => {
       const [box] = useWatch(say, ["a"], undefined, ([{ boundingClientRect }]) => say(four(boundingClientRect)));
@@ -152,11 +166,12 @@ export const INTERSECTION = {
       useEffect(() => {
         const of = (options) => { const { root, rootMargin, thresholds } = new IntersectionObserver(() => {}, options); return JSON.stringify([root, rootMargin, thresholds]); };
         say([undefined, { threshold: [1, 0.25], rootMargin: "5px 10%" }, { threshold: [] }, { root: null, rootMargin: "" }].map(of).join(" "));
-        say(JSON.stringify(new IntersectionObserver(() => {}).takeRecords()));
+        const one = new IntersectionObserver(() => {});
+        say(JSON.stringify([one.takeRecords(), one.scrollMargin, one.delay, one.trackVisibility, Object.isFrozen(one.thresholds)]));
       }, []);
       return h("div");
     },
-    expected: [['[null,"0px 0px 0px 0px",[0]] [null,"5px 10% 5px 10%",[0.25,1]] [null,"0px 0px 0px 0px",[0]] [null,"0px 0px 0px 0px",[0]]', "[]"]],
+    expected: [['[null,"0px 0px 0px 0px",[0]] [null,"5px 10% 5px 10%",[0.25,1]] [null,"0px 0px 0px 0px",[0]] [null,"0px 0px 0px 0px",[0]]', '[[],"0px 0px 0px 0px",0,false,true]']],
   },
   "what is not allowed": {
     scene: ({ say }) => {

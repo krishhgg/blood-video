@@ -2,11 +2,12 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { INTERSECTION } from "./intersection.mjs";
 import { RESIZE } from "./resize.mjs";
 
 const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
 const out = [];
-for (const [name, { scene, expected }] of Object.entries(RESIZE)) {
+for (const [name, { scene, expected }] of Object.entries({ ...RESIZE, ...INTERSECTION })) {
   const place = document.body.appendChild(document.createElement("div"));
   const root = createRoot(place);
   const said = [];
@@ -22,4 +23,4 @@ for (const [name, { scene, expected }] of Object.entries(RESIZE)) {
 }
 const pre = document.body.appendChild(document.createElement("pre"));
 pre.id = "out";
-pre.textContent = btoa(JSON.stringify({ browser: navigator.userAgent.match(/\w*Chrome\/[\d.]+/)[0], out }));
+pre.textContent = btoa(JSON.stringify({ browser: navigator.userAgent.match(/\w*Chrome\/[\d.]+/)[0], size: [innerWidth, innerHeight], out }));
