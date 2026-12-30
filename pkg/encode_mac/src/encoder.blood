@@ -220,6 +220,13 @@ priv fn session_error(status: i32) -> bvideo.contract.MediaError {
     if status == NO_ENCODER_FOUND { unsupported(NO_ENCODER) } else if status == NO_ENCODER_FREE { unsupported(BUSY_ENCODER) } else { failed("create session: status $status") }
 }
 
+/// A large picture for which there is no session. The largest that we have seen work has 4096 by 2304 pixels, and 7680 by
+/// 4320 gave status -12903. The limit can differ between Macs, so nothing is refused before the encoder does it.
+priv fn size_error(config: Config, status: i32) -> Option<bvideo.contract.MediaError> {
+    if status == NO_ENCODER_FOUND || status == NO_ENCODER_FREE || config.width.to_u64() * config.height.to_u64() <= 4096 * 2304 { return .None }
+    .Some(unsupported("the H.264 encoder of this Mac does not take ${config.width}x${config.height} pixels (status $status). 4096x2304 is the largest size that was tried and works"))
+}
+
 priv fn specification(mut owned: Vec<Ref>, kind: Kind) -> Ref needs { Apple, std.Unsafe } fails { bvideo.contract.MediaError } {
     if kind is .Software { return dictionary(mut owned, [(constant(Video.enable_hardware()), constant(Foundation.cf_false()))])? }
     dictionary(mut owned, [(constant(Video.require_hardware()), constant(Foundation.cf_true()))])?
@@ -246,7 +253,7 @@ priv fn open_session(mut owned: Vec<Ref>, config: Config, kind: Kind, context: s
         .None, config.width.to_i32(), config.height.to_i32(), H264, wanted, source,
         .None, Video.callback(), std.ffi.MutPtr.from_raw<u8>(context.raw()), mut created,
     )
-    let .Some(session) = created else { fail session_error(status) }
+    let .Some(session) = created else { fail size_error(config, status) ?? session_error(status) }
     errdefer {
         Video.invalidate(session)
         Foundation.release(session)
