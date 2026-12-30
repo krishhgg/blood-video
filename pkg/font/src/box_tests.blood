@@ -1,0 +1,86 @@
+namespace font
+
+test "an emoji that the font lacks is its box, where Chromium puts it" {
+    provide { std.sys.Host } {
+        let names: [str; 5] = ["Box", "BoxEmpty", "BoxClass", "Pop", "PTS"]
+        let fonts: Vec<Font> = []
+        for name in ["box.ttf", "box_empty.ttf", "box_class.ttf"] { fonts.push(parse(testdata(name)?)?) }
+        for i in [0u64, 2] { fonts.push(reference_font(i)?) }
+        let wrong: Vec<str> = []
+        let (checked, refused) = (0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/font/testdata/boxes.tsv")?.lines() {
+            let p = row.split("\t")
+            let which = 0u64
+            while names[which] != p[0] { which += 1 }
+            let spacing = std.num.parse_i64(p[2])? * ONE
+            let options = ShapeOptions { ligatures: spacing == 0, boxes: true }
+            let shaped: Option<Run> = try fonts[which].shape(p[3], page_size(std.num.parse_f64(p[1])? / 100.0), options)
+            let .Some(run) = shaped else {
+                refused += 1
+                // Only Poppins has no Cyrillic letters.
+                if p[0] != "Pop" || !p[3].contains("я") { wrong.push("$row: refused") }
+                continue
+            }
+            let joined = joined_bytes(p[3], scripts_of(p[3])?)
+            let places = p[4].split(" ")
+            assert places.len() == run.glyphs.len() + 1
+            let added = 0i64
+            for i in 0..run.glyphs.len() {
+                let g = run.glyphs[i]
+                // The page gives places in 1/64 px, which are 1024 of ours. 2048 is 1/32 px.
+                if distance(g.x + added, std.num.parse_i64(places[i])? * 1024) > 2048 { wrong.push("$row: $i is at ${(g.x + added) / 1024}") }
+                if !joined[g.at] { added += spacing }
+            }
+            if distance(run.width + added, std.num.parse_i64(places[places.len() - 1])? * 1024) > 2048 { wrong.push("$row: ends at ${(run.width + added) / 1024}") }
+            checked += 1
+        }
+        assert wrong == []
+        assert (checked, refused) == (1471, 87)
+    }
+}
+
+test "only emoji that Chromium sets apart from letters get a box" {
+    provide { std.sys.Host } {
+        let apart = 0u64
+        for row in std.sys.Fs.read_text("pkg/font/testdata/box-kinds.tsv")?.lines() {
+            let p = row.split("\t")
+            let first = std.num.parse_u64_radix(p[0], 16)?.to_u32()
+            let last = std.num.parse_u64_radix(p[1], 16)?.to_u32()
+            for c in first..last + 1 {
+                assert is_emoji(c) == (p[2] == "own")
+                if is_emoji(c) { apart += 1 }
+            }
+        }
+        // Nothing outside the recorded ranges.
+        let all = 0u64
+        for c in 0u32..0x110000 {
+            if is_emoji(c) { all += 1 }
+        }
+        assert all == apart
+        assert apart == 1204
+        let answers: [(str, str); 7] = [
+            ("✔", "Feature.Script 0 "), ("👋🏽", "Feature.Script 4 "), ("🇷🇴", "Feature.Script 0 "),
+            ("👨\u{200D}👩", "Feature.InvisibleCharacter 4 "), ("☔\u{FE0F}", "Feature.InvisibleCharacter 3 "), ("A\u{FE0F}\u{20E3}", "Feature.InvisibleCharacter 1 "), ("👋€", "Feature.MissingGlyph 4 "),
+        ]
+        for (text, answer) in answers {
+            assert width_of(sample(), text, ShapeOptions { boxes: true }) == answer
+        }
+    }
+}
+
+test "without the option an emoji that the font lacks is an error" {
+    assert width_of(sample(), "A👋", ShapeOptions {}) == "Feature.MissingGlyph 1 "
+    // A font that has the emoji: not recorded yet.
+    let f = two_scripts_with(0x6C61, 0x746E, 0x2614)
+    for boxes in [false, true] { assert width_of(f, "☔", ShapeOptions { boxes }) == "Feature.Script 0 " }
+}
+
+test "the box has its outline from the font, which can be empty" {
+    provide { std.sys.Host } {
+        let f = parse(testdata("box.ttf")?)?
+        // "B" has the outline of the box, and in Chromium both give the same picture.
+        assert f.mask(0, px(97.0), 0, 0, Tone.of(0, 0, 0))?.coverage == f.mask(f.glyph_id('B')?, px(97.0), 0, 0, Tone.of(0, 0, 0))?.coverage
+        let empty = parse(testdata("box_empty.ttf")?)?
+        assert empty.mask(0, px(97.0), 0, 0, Tone.of(0, 0, 0))?.coverage.is_empty()
+    }
+}

@@ -93,7 +93,7 @@ test "text this package cannot set is named" {
     assert width_of(f, "A\u{301}", ShapeOptions {}) == "Feature.CombiningMark 1 "
     assert width_of(f, "A\u{200D}", ShapeOptions {}) == "Feature.InvisibleCharacter 1 "
     assert width_of(f, "नमस्ते", ShapeOptions {}) == "Feature.Script 0 "
-    assert width_of(f, "😀", ShapeOptions {}) == "Feature.Script 0 "
+    assert width_of(f, "😀", ShapeOptions {}) == "Feature.MissingGlyph 0 "
 }
 
 test "shared characters join the script around them" {

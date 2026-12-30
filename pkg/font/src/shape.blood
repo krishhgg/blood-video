@@ -16,6 +16,9 @@ pub struct ShapeOptions {
     pub language: Option<Language> = .None
     /// From `Font.weight_at`. It matters only in fonts that cover a range of weights.
     pub weight: Weight = Weight { place: 0 }
+    /// Draws the font's box (glyph 0) for an emoji that the font lacks, as a browser does if no other font has it either. Only the
+    /// caller can know that, so without this the text fails with `MissingGlyph`, like all other characters that the font lacks.
+    pub boxes: bool = false
 }
 
 /// One glyph on the line. Distances are in 1/65536 px, x to the right and y down.
@@ -89,7 +92,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
     let at = 0u64
     for c in text.chars() {
         work.left += CHAR_WORK
-        chars.push(read_char(f, c, at, mut work.left)?)
+        chars.push(read_char(f, c, at, options.boxes, mut work.left)?)
         at += utf8_len(c)
     }
     if scripts.is_empty() {
@@ -98,6 +101,9 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         for c in mut chars {
             if only_script(choices(c).0).is_none() { c.script = scripts[c.at].tag }
         }
+    }
+    for c in mut chars {
+        if is_emoji(c.code) { c.script |= APART }
     }
     for c in chars {
         if !fits(c.code, c.script) { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
@@ -109,9 +115,10 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
     for script in [c.script for c in chars] {
         if lists(done, script) { continue }
         done.push(script)
-        if is_foreign(script) { refuse_rules_for(f, script, chars, mut work.left)? }
+        let rules = script & ~APART
+        if is_foreign(rules) { refuse_rules_for(f, rules, chars, mut work.left)? }
         let (line, starters) = line_of(chars, script)
-        let plan = make_plan(f, if script == COMMON { DFLT } else { script }, options, mut work.left)?
+        let plan = make_plan(f, if rules == COMMON { DFLT } else { rules }, options, mut work.left)?
         if in_doubt(f, line, mut starters, plan, mut work.left)? is .Some(h) { fail refuse(chars[h.glyph], .Language, h.feature) }
         check_fractions(chars, line, plan)?
         for r in plan.substitutions {
@@ -205,13 +212,17 @@ priv fn refuse(c: Char, feature: Feature, tag: u32) -> Unsupported {
     Unsupported { feature, at: c.at, codepoint: c.code, tag: tag_text(tag) }
 }
 
-priv fn read_char(f: Font, code: u32, at: u64, mut work: u64) -> Char fails { Malformed, Unsupported } {
+priv fn read_char(f: Font, code: u32, at: u64, boxes: bool, mut work: u64) -> Char fails { Malformed, Unsupported } {
     let script = match script_of(code) {
         .Ok(s) => s,
         .Err(feature) => { fail Unsupported { feature, at, codepoint: code } }
     }
     let glyph = f.glyph_id(code)?.to_u64()
-    if glyph == 0 { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
+    if is_emoji(code) {
+        // We have not recorded a font that has the emoji.
+        if glyph != 0 { fail Unsupported { feature: .Script, at, codepoint: code } }
+        if !boxes { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
+    } else if glyph == 0 { fail Unsupported { feature: .MissingGlyph, at, codepoint: code } }
     if glyph_kind(f.data, f.gdef, glyph, mut work)? == 3 { fail Unsupported { feature: .CombiningMark, at, codepoint: code } }
     Char { code, at, glyph, script }
 }
@@ -317,11 +328,11 @@ priv fn refuse_rules_for(f: Font, script: u32, chars: [Char], mut work: u64) fai
         let .Some(t) = table else { continue }
         if !has_script(f.data, t, script, mut work)? { continue }
         for c in chars {
-            if c.script == script && choices(c).1 == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+            if (c.script & ~APART) == script && choices(c).1 == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
         }
         // The character that decided is in another part of the paragraph.
         for c in chars {
-            if c.script == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
+            if (c.script & ~APART) == script { fail Unsupported { feature: .Script, at: c.at, codepoint: c.code } }
         }
     }
 }
