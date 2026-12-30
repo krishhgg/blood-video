@@ -47,7 +47,7 @@ for (const name of ["none", "slight"]) {
   info[name].sameBytes = pictures[name].equals(pictures.web);
   info[name].samePixels = off.every((v) => v === 0);
   info[name].above40 = off.filter((v) => v > 40).length;
-  info[name].largest = Math.max(...off);
+  info[name].largest = off.reduce((a, b) => Math.max(a, b), 0);
 }
 writeFileSync(`${out}/hinting.json`, `${JSON.stringify(info, null, 1)}\n`);
 console.log(JSON.stringify({ none: info.none, slight: info.slight }));
