@@ -6,6 +6,7 @@ interface Offered {
   connect?: (project: object) => void;
   loaded?: () => void;
   onFailedLoad?: (explain: (error: unknown) => object) => void;
+  takeUndefinedNames?: () => string[];
   SceneWriter?: typeof ScriptWriter;
 }
 const globals = globalThis as { bloodVideo?: Offered };
@@ -16,6 +17,8 @@ export const connect = typeof offered?.connect === "function" ? offered.connect.
 export const tellLoaded = typeof offered?.loaded === "function" ? offered.loaded.bind(offered) : null;
 /** Takes a function that the host calls if the bundle throws while it loads. */
 export const onFailedLoad = typeof offered?.onFailedLoad === "function" ? offered.onFailedLoad.bind(offered) : null;
+/** The names for which "x is not defined" was thrown since the last call, caught or not. Null for a host that does not know them. */
+export const takeUndefinedNames = typeof offered?.takeUndefinedNames === "function" ? offered.takeUndefinedNames.bind(offered) : null;
 /** Must write the same bytes as the one in wire.ts. It is faster in an interpreter. */
 export const NativeWriter = offered?.SceneWriter;
 delete globals.bloodVideo;

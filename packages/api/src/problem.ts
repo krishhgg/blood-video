@@ -33,6 +33,7 @@ export const CODES = {
   timerLeft: "BV3014",
   motionComponent: "BV3016",
   ownRandom: "BV3017",
+  caughtBrowserGlobal: "BV3018",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",
