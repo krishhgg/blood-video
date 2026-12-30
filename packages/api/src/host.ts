@@ -18,6 +18,8 @@ interface Offered {
    */
   time?: string;
   usesTime?: () => void;
+  /** What calculateMetadata() gave for this render: the `metadata` of a composition in the list. */
+  metadata?: string;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -46,4 +48,8 @@ export function usesTime(): void {
   reported = true;
   report?.();
 }
+const offeredMetadata: unknown = offered?.metadata;
+if (offeredMetadata !== undefined && typeof offeredMetadata !== "string") throw new TypeError("bloodVideo.metadata must be a text from the list of compositions");
+/** Null if the host has none, because the composition has no calculateMetadata(). */
+export const metadataText = offeredMetadata ?? null;
 delete globals.bloodVideo;

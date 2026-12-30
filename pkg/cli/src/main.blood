@@ -99,10 +99,18 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Vec<bvideo.
 priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let project = bvideo.render.open_project(folder)?
     defer bvideo.render.Project.close(move project)
-    let video = project.composition(props, o.composition)?
+    let bvideo.render.Chosen { video, warnings: all } = project.composition(props, o.composition)?
     let (first, end) = o.frames ?? (0, .None)
     let last = end ?? video.duration - 1
     if last >= video.duration || first > last { fail bvideo.render.stopped(bvideo.render.problem("BV3010", "--frames", "the composition ends at frame ${video.duration - 1}", .Some("Give frames that it has."))) }
+    match try write(o, project, move video, props, first, last, stop, overwrite) {
+        .Ok(list) => { bvideo.render.collect(mut all, move list); all }
+        .Err(s) => { bvideo.render.collect(mut all, s.list.clone()); fail bvideo.render.Stopped { list: move all } }
+    }
+}
+
+/// Writes these frames in the form that was asked for.
+priv fn write(o: Options, project: bvideo.render.Project, move video: bvideo.render.Composition, props: str, first: u32, last: u32, stop: bvideo.render.Stop, overwrite: bool) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let workers = o.workers.threads(std.tasks.Tasks.width())
     // Only Linux has the codecs. This form keeps their names out of the program for a Mac, where they could not be linked.
     if std.os.target() is .Linux { if o.kind == .Webm { return save_webm(project, move video, props, first, last, workers, stop, o.output, overwrite)? } }
