@@ -22,7 +22,7 @@ interface Node {
   children: Node[];
 }
 
-const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource" };
+const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 5: "StylesNow", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource" };
 
 /** Reads messages from the pages in docs/contracts, and refuses what they forbid. */
 export class Replayer {
@@ -31,6 +31,8 @@ export class Replayer {
   readonly #root: Node;
   frame = -1;
   ops: string[] = [];
+  /** The tree at each StylesNow of the last message. */
+  moments: ReplayedNode[][] = [];
 
   constructor() {
     this.#root = this.#node("root", null);
@@ -66,11 +68,18 @@ export class Replayer {
     assert.deepEqual([u16(), u16(), u32()], [0, 0, bytes.length]);
     this.frame = u32();
     this.ops = [];
+    this.moments = [];
     for (let count = u32(); count > 0; count--) {
       const op = OPS[u16()];
       const id = u32();
       assert.ok(op, "known operation");
       this.ops.push(op);
+      if (op === "StylesNow") {
+        assert.equal(id, 0, "it changes no node");
+        assert.ok(count > 1, "something comes after it");
+        this.moments.push(this.tree());
+        continue;
+      }
       if (op === "Create" || op === "CreateText") {
         assert.ok(!this.#used.has(id), `id ${id} is new`);
         this.#used.add(id);

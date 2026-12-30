@@ -63,6 +63,7 @@ test "node 0 is only ever a parent" {
         ]
         for op in ops { assert op_verdict(op)? == want }
     }
+    assert op_verdict(.StylesNow)? == "ok"
     assert op_verdict(.Insert { parent: 0, id: 1, before: 0 })? == "ok"
     assert op_verdict(.Insert { parent: 2, id: 0, before: 3 })? == "operation breaks a rule"
 }
@@ -670,7 +671,9 @@ test "unknown numbers, flags and text are refused" {
     // The first operation's number is at 20, its id at 22.
     let remove = raw_scene([.Remove { id: 1 }], [])?
     assert scene_reason(remove) == "ok"
-    assert scene_reason(patched(remove, 20, 5)) == "unknown operation number"
+    assert scene_reason(patched(remove, 20, 6)) == "unknown operation number"
+    // StylesNow has no node.
+    assert scene_reason(patched(remove, 20, 5)) == "operation breaks a rule"
     let text = raw_scene([.CreateText { id: 1, text: "a" }], [])?
     assert scene_reason(text) == "ok"
     assert scene_reason(patched(text, 30, 0xff)) == "string is not UTF-8"

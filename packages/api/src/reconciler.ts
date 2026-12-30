@@ -68,6 +68,20 @@ function refusePortal({ within, by }: Props, fiber: Fiber): never {
   refuse("reactDom", "react-dom: createPortal", `it puts elements into another part of a page, and there is no page here${who}`, "Return the elements from the component itself. For a dialog, a menu or a tooltip of a package, look for a way to show it without a portal.", placeOfPortal(within, fiber.return));
 }
 
+let hasNew = false;
+/** All ways in which React puts something into the page. What it moves has been there. */
+function put(parent: Container, child: HostNode, before: HostNode | null): void {
+  hasNew ||= child.id === 0 && child instanceof HostElement;
+  place(parent, child, before);
+}
+let whenNew: () => void = nothing;
+/**
+ * Called when a new element is in the page and React has done all that it does at once: effects of useLayoutEffect(), the states that they
+ * set, and other effects that these pull forward. This is where a browser computes styles, as recorded with Chrome 161: a later change
+ * starts a transition, also one from useEffect(), and none of the changes before does.
+ */
+export const onNewElements = (run: () => void): void => void (whenNew = run);
+
 const reconciler = createReconciler({
   supportsMutation: true,
   supportsPersistence: false,
@@ -84,10 +98,10 @@ const reconciler = createReconciler({
   // Text that is an only child belongs to its element, which saves React a whole component for it.
   shouldSetTextContent: (_type: string, props: Props) => onlyText(props) !== null,
   resetTextContent: (node: HostElement) => node.clear(),
-  appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
-  appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
-  insertBefore: place,
-  insertInContainerBefore: place,
+  appendChild: (parent: Container, child: HostNode) => put(parent, child, null),
+  appendChildToContainer: (parent: Container, child: HostNode) => put(parent, child, null),
+  insertBefore: put,
+  insertInContainerBefore: put,
   removeChild: take,
   removeChildFromContainer: take,
   clearContainer: (container: Container) => void (container.children = NO_NODES),
@@ -199,7 +213,10 @@ export class Mount {
     return snapshot(this.container.root!.current);
   }
   render(element: ReactNode): void {
-    reconciler.updateContainerSync(element, this.#root, null, null);
+    // As createRoot().render() does it, React then leaves the effects of useEffect() to finishReactWork(). Otherwise it runs them at once, and
+    // nobody could see the page before.
+    if (videoTime !== null) reconciler.updateContainer(element, this.#root, null, null);
+    else reconciler.updateContainerSync(element, this.#root, null, null);
   }
 }
 
@@ -207,6 +224,10 @@ export class Mount {
 export function finishReactWork(): boolean {
   for (let round = 0; round < MOST_ROUNDS; round++) {
     reconciler.flushSyncWork();
+    if (hasNew) {
+      hasNew = false;
+      whenNew();
+    }
     const effects = reconciler.flushPassiveEffects();
     if (!doReactWork() && !effects) return true;
   }

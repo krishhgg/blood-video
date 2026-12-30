@@ -23,6 +23,7 @@ priv fn golden_scene() -> SceneOps {
             .RemoveStyle { id: 1, name: "transform" },
             .RemoveAttribute { id: 4, name: "alt" },
             .Insert { parent: 1, id: 2, before: 4 },
+            .StylesNow,
             .SetSource { id: 2, source: at(11, 7) },
             .Remove { id: 4 },
         ]
@@ -166,7 +167,7 @@ priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
 
 priv fn draw_op(mut t: std.Tape) -> Op {
     let id = draw_id(mut t)
-    match t.pick(11) {
+    match t.pick(12) {
         0 => Op.Create { id, tag: draw_name(mut t), source: draw_source(mut t) },
         1 => Op.CreateText { id, text: t.utf8(40) },
         2 => Op.Insert { parent: if id == 7 { 8 } else { 7 }, id, before: if id == 9 { 0 } else { 9 } },
@@ -177,6 +178,7 @@ priv fn draw_op(mut t: std.Tape) -> Op {
         7 => Op.RemoveStyle { id, name: draw_name(mut t) },
         9 => Op.SetSource { id, source: draw_source(mut t) },
         8 => Op.SetAttribute { id, name: draw_name(mut t), value: t.utf8(12) },
+        10 => Op.StylesNow,
         _ => Op.RemoveAttribute { id, name: draw_name(mut t) },
     }
 }

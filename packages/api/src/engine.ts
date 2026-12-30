@@ -7,7 +7,7 @@ import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, needsPage, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
-import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
+import { commitCount, finishReactWork, Mount, onNewElements } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded, usesTime } from "./host.ts";
@@ -206,6 +206,13 @@ function forget() {
     throw (broken = error as Error);
   }
 }
+
+// Of the frames in between nobody hears anything. Frames that can come in any order have no transitions.
+onNewElements(() => {
+  if (order === null || !mounted || request?.kind !== "frame" || order.frame !== request.frame) return;
+  const [stage] = find(mounted.mount.container, STAGE);
+  if (stage) scene.stylesNow(order.frame, stage);
+});
 
 /** Loading is not over before it has ended its own holds and there is something to render. */
 const fireLoad = (): boolean => fireLoadTimer(openHolds().length > 0 || rootComponent() === null);

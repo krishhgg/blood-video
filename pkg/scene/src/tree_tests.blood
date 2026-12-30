@@ -104,6 +104,7 @@ test "messages that do not fit the tree are refused" {
         ([put(3, 3, 0)], 0, .Cycle),
         ([make(5), put(5, 5, 0)], 1, .Cycle),
         ([make(5)], 1, .LeftOutside),
+        ([make(5), put(0, 5, 0), .StylesNow, .Remove { id: 5 }], 2, .NoStylesNow),
     ]
     for (ops, op, problem) in cases {
         assert problem_of(ops)? == .Some(BadScene { op, problem })

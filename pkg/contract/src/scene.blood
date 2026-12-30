@@ -23,6 +23,8 @@ pub enum Op {
     Insert { parent: u32, id: u32, before: u32 },
     /// Removes `id` and everything under it for good.
     Remove { id: u32 },
+    /// Computes the styles of all elements as they are after the operations before. Changes no node, so its id is 0.
+    StylesNow,
     SetText { id: u32, text: str },
     /// The whole `className` string. Empty means no class.
     SetClass { id: u32, class: str },
@@ -104,6 +106,7 @@ priv fn op_is_valid(op: Op) -> bool {
         .Create { id, tag, source } => id != 0 && !tag.is_empty() && source_is_valid(source),
         .SetSource { id, source } => id != 0 && source_is_valid(source),
         .Insert { parent, id, before } => id != 0 && id != parent && id != before && (before == 0 || before != parent),
+        .StylesNow => true,
         .CreateText { id, .. } | .Remove { id } | .SetText { id, .. } | .SetClass { id, .. } => id != 0,
         .SetStyle { id, name, .. } | .RemoveStyle { id, name } => id != 0 && !name.is_empty(),
         .SetAttribute { id, name, .. } | .RemoveAttribute { id, name } => id != 0 && !name.is_empty(),
@@ -134,6 +137,7 @@ priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
             out.push_u32_le(before)
         },
         .Remove { id } => put_code(mut out, 4, id),
+        .StylesNow => put_code(mut out, 5, 0),
         .SetText { id, text } => {
             put_code(mut out, 32, id)
             put_str(mut out, text)
@@ -206,6 +210,7 @@ priv fn get_op(mut r: std.bytes.Reader) -> Op fails { Error } {
             Op.Insert { parent, id, before }
         },
         4 => Op.Remove { id },
+        5 => if id == 0 { Op.StylesNow } else { fail invalid(at, "operation breaks a rule") },
         32 => Op.SetText { id, text: get_str(mut r)? },
         33 => Op.SetClass { id, class: get_str(mut r)? },
         34 => {

@@ -50,6 +50,7 @@ def scene():
         u16(35) + u32(1) + text("transform"),
         u16(37) + u32(4) + text("alt"),
         insert(2, 1, 4),
+        u16(5) + u32(0),
         u16(38) + u32(2) + u8(1) + text("src/Title.tsx") + u32(11) + u32(7),
         u16(4) + u32(4),
     ]
