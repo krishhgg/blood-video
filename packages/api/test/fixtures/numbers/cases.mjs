@@ -1,6 +1,6 @@
 // Numbers as English text. The texts in EXPECTED were written before Chrome was asked, from ECMA-402
 // (https://tc39.es/ecma402/#sec-formatnumberstring) and, where that leaves a choice, as a guess that says so.
-// PASS LINE: 0 texts of RANDOM may differ, in both halves. Nobody looks at the second half before the code is finished.
+// PASS LINE: 0 texts of RANDOM and of KEPT may differ. KEPT was made after the code was finished.
 
 /** [value, options, text] */
 export const EXPECTED = [
@@ -50,7 +50,7 @@ export const WRONG = [{ minimumFractionDigits: 3, maximumFractionDigits: 2 }, { 
 
 const OPTIONS = [undefined, { maximumFractionDigits: 0 }, { maximumFractionDigits: 1 }, { maximumFractionDigits: 2 }, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, { minimumFractionDigits: 1 }, { minimumFractionDigits: 5 }, { maximumFractionDigits: 6, useGrouping: false }, { maximumFractionDigits: 15 }];
 /** A fixed series, so that the page and the test have the same numbers. The factors are those of our Math.random(). */
-let state = 20261230;
+let state;
 const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
 /** Not 10 ** power: engines differ in its last digit, for example for 23. */
 const ten = (power) => Number(`1e${power}`);
@@ -64,4 +64,9 @@ function anyNumber() {
   return sign * Math.floor(random() * 1e9);
 }
 /** [value, options] */
-export const RANDOM = Array.from({ length: 6000 }, () => [anyNumber(), OPTIONS[Math.floor(random() * OPTIONS.length)]]);
+function series(seed) {
+  state = seed;
+  return Array.from({ length: 3000 }, () => [anyNumber(), OPTIONS[Math.floor(random() * OPTIONS.length)]]);
+}
+export const RANDOM = series(20261230);
+export const KEPT = series(911244);

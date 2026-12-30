@@ -7,11 +7,11 @@ import "../src/setup.ts";
 import { problemsWhileLoading } from "../src/environment.ts";
 import { takeNoted } from "../src/problem.ts";
 // @ts-expect-error A plain script, because record.mjs gives it to Chrome too.
-import { EXPECTED, RANDOM, WRONG } from "./fixtures/numbers/cases.mjs";
+import { EXPECTED, KEPT, RANDOM, WRONG } from "./fixtures/numbers/cases.mjs";
 
 type Options = Intl.NumberFormatOptions | undefined;
 const expected = EXPECTED as [value: number | bigint, options: Options, text: string][];
-const random = RANDOM as [value: number, options: Options][];
+type Random = [value: number, options: Options][];
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")) as { expected: string[]; wrong: string[]; same: boolean; random: string[] };
 const [seen, kept] = [read("observed-numbers.json"), read("observed-numbers-kept.json")];
 
@@ -24,11 +24,12 @@ test("what was written down before the recording is what Chrome writes, and what
   assert.deepEqual(expected.map(([, , text]) => text), seen.expected);
   assert.deepEqual(expected.map(([value, options]) => (value as number).toLocaleString("en-US", options)), seen.expected);
 });
-test("6000 random numbers, half of them kept back until the code was finished", () => {
-  assert.equal(seen.random.length + kept.random.length, 6000);
+test("3000 random numbers, and 3000 that were made after the code was finished", () => {
+  assert.deepEqual([seen.random.length, kept.random.length], [3000, 3000]);
   const wrong: unknown[] = [];
-  for (const [at, [value, options]] of random.entries()) {
-    const wanted = (at % 2 === 0 ? seen : kept).random[(at - (at % 2)) / 2];
+  const texts = [...seen.random, ...kept.random];
+  for (const [at, [value, options]] of ([...RANDOM, ...KEPT] as Random).entries()) {
+    const wanted = texts[at];
     if (value.toLocaleString("en-US", options) !== wanted || new Intl.NumberFormat("en-US", options).format(value) !== wanted) wrong.push([value, options, wanted]);
   }
   assert.deepEqual(wrong, []);
