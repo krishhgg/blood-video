@@ -1,0 +1,34 @@
+namespace bvideo.scene
+
+// Glyphs that are a picture in colour. docs/fonts.md, "Colour pictures of glyphs", has the rules and the numbers.
+
+/// Glyphs of one piece that are drawn at one size.
+@derive(Copy)
+priv struct GlyphRun { from: u64, to: u64, size: i64, has_pictures: bool }
+
+/// Cuts a piece where glyphs with a picture begin and end. Letters are drawn at a size that is cut to 1/64 px, and
+/// pictures are not.
+priv fn runs_of(f: font.Font, piece: Piece) -> Vec<GlyphRun> {
+    if !f.has_pictures() { return [GlyphRun { from: 0, to: piece.glyphs.len(), size: piece.size, has_pictures: false }] }
+    let runs: Vec<GlyphRun> = []
+    for i in 0..piece.glyphs.len() {
+        // What cannot be read was reported when the text was shaped at this size.
+        let found: Option<Option<font.GlyphPicture>> = try f.picture(piece.glyphs[i].id, piece.page_size)
+        let has_pictures = found is .Some(.Some(_))
+        let n = runs.len()
+        if n > 0 && runs[n - 1].has_pictures == has_pictures { runs[n - 1].to = i + 1 } else {
+            runs.push(GlyphRun { from: i, to: i + 1, size: if has_pictures { piece.page_size } else { piece.size }, has_pictures })
+        }
+    }
+    runs
+}
+
+/// Whether pictures of glyphs are drawn as in Chromium under these transforms: scaled evenly, mirrored to the side, and
+/// turned by a multiple of 90 degrees. A transform that only changes the height is not among them, because Chromium
+/// then begins the text at another part of a pixel.
+priv fn keeps_glyph_pictures(m: [f64; 6]) -> bool {
+    let (a, b, c, d) = (single(m[0]), single(m[1]), single(m[2]), single(m[3]))
+    let level = b.abs() < 0.00048828125 && c.abs() < 0.00048828125 && a.abs() == d.abs() && !(a == 1.0 && d == -1.0)
+    let standing = a.abs() < 0.00048828125 && d.abs() < 0.00048828125 && b.abs() == c.abs()
+    level || standing
+}

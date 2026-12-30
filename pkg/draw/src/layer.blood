@@ -42,6 +42,7 @@ priv fn area_of(s: Shape, width: u32) -> Area {
 priv fn area_of_text(t: Text) -> Area {
     let all = NO_AREA
     for s in t.stamps { all = both(all, Area { left: s.left, top: s.top, right: s.left + s.width, bottom: s.top + s.height }) }
+    for b in t.badges { all = both(all, b.area) }
     all
 }
 

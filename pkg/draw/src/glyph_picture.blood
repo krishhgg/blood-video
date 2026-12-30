@@ -1,0 +1,162 @@
+namespace bvideo.draw
+
+// Glyphs that are a picture in colour, from the tables `CBDT` and `CBLC` of a font. The rules are in
+// docs/fonts.md, "Colour pictures of glyphs". Our own recordings on Linux x86-64 decided them
+// (pkg/font/testdata/pictures_rule.py), and most are those of DrawImage in docs/contracts/display-list.md.
+// What differs from an image: the edges are hard, a smaller copy is never stretched, and the level comes
+// from sides that are not rounded.
+
+/// A picture of a font with sides `level` times halved.
+@derive(Copy, Eq, Hash)
+priv struct GlyphKey { font: u32, glyph: u32, ppem: i64, level: u64 }
+
+/// `used` is the last frame that needed it.
+priv struct GlyphCopy { key: GlyphKey, raster: Raster, used: u64 }
+
+/// The pictures of glyphs that an album keeps, and their smaller copies.
+priv struct GlyphCopies { copies: Vec<GlyphCopy>, places: Map<GlyphKey, u64> }
+
+/// A picture on the surface, drawn after the first `after` stamps of its text.
+priv struct Badge {
+    after: u64
+    copy: u64
+    /// The box on the surface, cut at its borders.
+    area: Area
+    view: View
+    /// From the surface to the picture before it was halved. Only for one that is not upright: there a pixel belongs
+    /// to the picture if its centre does.
+    back: Matrix
+    width: f64
+    height: f64
+}
+
+/// Why a picture in a font cannot be drawn.
+priv struct BadPicture { why: str }
+
+/// Steps of a transform. Chromium's letters have them too.
+priv const TURN_STEPS: f64 = 1024.0
+
+/// More halvings than a side of 255 pixels has.
+priv const MAX_LEVEL: u64 = 7
+
+/// The transform in steps of 1/1024, without its move.
+priv fn turn_of(m: Matrix) -> Matrix {
+    let step: fn(f64) -> f64 = { v => (v * TURN_STEPS + 0.5).floor() / TURN_STEPS }
+    Matrix { a: step(m.a), b: step(m.b), c: step(m.c), d: step(m.d), e: 0.0, f: 0.0 }
+}
+
+/// How much a transform enlarges the font size that chooses between the sizes of a font's pictures.
+priv fn height_scale(t: Matrix) -> f64 {
+    let across = (t.a * t.a + t.b * t.b).sqrt()
+    if across == 0.0 { 0.0 } else { (t.a * t.d - t.b * t.c).abs() / across }
+}
+
+/// The picture of a glyph with its origin at `at` on the surface. `t` is from `turn_of`, and `em` the font size
+/// before it. None if nothing of it can be seen.
+priv fn badge_of(mut a: Album, f: font.Font, number: u32, glyph: u32, p: font.GlyphPicture, t: Matrix, em: f64, at: Spot, after: u64, w: u32, h: u32) -> Option<Badge> fails { AlbumFull, BadPicture } {
+    let scale = em / p.ppem.to_f64()
+    let m = Matrix { a: t.a * scale, b: t.b * scale, c: t.c * scale, d: t.d * scale, e: at.x, f: at.y }
+    let det = m.a * m.d - m.b * m.c
+    if det == 0.0 || !(det.abs() <= MAX_MATRIX) { return .None }
+    let (left, top, width, height) = (p.left.to_f64(), p.top.to_f64(), p.width.to_f64(), p.height.to_f64())
+    let corners = [place(m, Spot { x, y }) for (x, y) in [(left, -top), (left + width, -top), (left, height - top), (left + width, height - top)]]
+    let (from, to) = (corners[0], corners[0])
+    for c in corners {
+        from = Spot { x: std.f64.min(from.x, c.x), y: std.f64.min(from.y, c.y) }
+        to = Spot { x: std.f64.max(to.x, c.x), y: std.f64.max(to.y, c.y) }
+    }
+    let upright = is_upright(m)
+    // The box of an upright picture goes to whole pixels, halves up.
+    let edge: fn(f64, u32) -> u64 = { v, side => std.f64.clamp((v + 0.5).floor(), 0.0, side.to_f64()).to_u64() }
+    let around: fn(f64, u32) -> u64 = { v, side => std.f64.clamp(v, 0.0, side.to_f64()).to_u64() }
+    let area = if upright { Area { left: edge(from.x, w), top: edge(from.y, h), right: edge(to.x, w), bottom: edge(to.y, h) } } else {
+        Area { left: around(from.x.floor(), w), top: around(from.y.floor(), h), right: around(to.x.ceil(), w), bottom: around(to.y.ceil(), h) }
+    }
+    if is_empty(area) { return .None }
+    let copy = glyph_copy(mut a, f, p, GlyphKey { font: number, glyph, ppem: p.ppem, level: glyph_level(p, det.abs().sqrt()) })?
+    let part = all_of(a.glyphs.copies[copy].raster)
+    let (sx, sy) = (part.width.to_f64() / width, part.height.to_f64() / height)
+    let i = inverse(m)
+    let back = Matrix { e: i.e - left, f: i.f + top, ..i }
+    let map = if upright {
+        // The places of step 7 of "Scaling images", in `f32`.
+        let (across, down) = (round32(1.0 / m.a), round32(1.0 / m.d))
+        let (x, y) = (m.e + left * m.a, m.f - top * m.d)
+        Matrix { a: round32(across * sx), b: 0.0, c: 0.0, d: round32(down * sy), e: round32(round32(-x * across) * sx), f: round32(round32(-y * down) * sy) }
+    } else {
+        Matrix { a: back.a * sx, b: back.b * sy, c: back.c * sx, d: back.d * sy, e: back.e * sx, f: back.f * sy }
+    }
+    // `glyph_row` reads the copy itself, so the picture of the view does not count.
+    .Some(Badge { after, copy, area, view: View { picture: 0, copy: .None, map, part, across: false, down: false, exact: !upright }, back, width, height })
+}
+
+/// How often the sides are halved. `mean` is how long a pixel of the picture is on the surface. A stretched one has the
+/// mean of both directions.
+priv fn glyph_level(p: font.GlyphPicture, mean: f64) -> u64 {
+    let level = 0u64
+    while level < MAX_LEVEL && halved(p.width, level + 1).to_f64() >= p.width.to_f64() * mean && halved(p.height, level + 1).to_f64() >= p.height.to_f64() * mean { level += 1 }
+    level
+}
+
+/// The pixels for a key, read from the font or made from those of the level below. Those count too, so what a frame may use
+/// does not depend on what was kept from others.
+priv fn glyph_copy(mut a: Album, f: font.Font, p: font.GlyphPicture, key: GlyphKey) -> u64 fails { AlbumFull, BadPicture } {
+    let kept = a.glyphs.places.lookup(key)
+    if kept is .Some(i) && a.glyphs.copies[i].used == a.frame { return i }
+    let below: Option<u64> = if key.level == 0 { .None } else { .Some(glyph_copy(mut a, f, p, GlyphKey { level: key.level - 1, ..key })?) }
+    let bytes = std.num.max(p.width >> key.level, 1) * std.num.max(p.height >> key.level, 1) * 4
+    if a.in_use + bytes > a.most { fail AlbumFull {} }
+    a.in_use += bytes
+    if kept is .Some(i) {
+        a.glyphs.copies[i].used = a.frame
+        return i
+    }
+    let raster = if below is .Some(i) { halve(a.glyphs.copies[i].raster, all_of(a.glyphs.copies[i].raster)) } else { decoded(f, p)? }
+    a.glyphs.copies.push(GlyphCopy { key, raster, used: a.frame })
+    a.glyphs.places.insert(key, a.glyphs.copies.len() - 1)
+    a.glyphs.copies.len() - 1
+}
+
+/// Reads the PNG of a glyph. It has to have the sides that the font says, at most 255 pixels, before anything is
+/// allocated for it.
+priv fn decoded(f: font.Font, p: font.GlyphPicture) -> Raster fails { BadPicture } {
+    let file = f.png(p)
+    if file.is_empty() || file[0] != 0x89 { fail BadPicture { why: "the picture of a glyph is not a PNG file" } }
+    let info = bvideo.picture.image_info(file) catch { e => fail explained(e) }
+    if info.width.to_u64() != p.width || info.height.to_u64() != p.height { fail BadPicture { why: "the picture of a glyph has another size than the font says" } }
+    let picture = bvideo.picture.decode(file) catch { e => fail explained(e) }
+    Raster { width: p.width, height: p.height, pixels: move picture.pixels }
+}
+
+priv fn explained(e: bvideo.picture.Error) -> BadPicture {
+    match e {
+        .Unsupported { feature, .. } => BadPicture { why: "the picture of a glyph has $feature" },
+        _ => BadPicture { why: "the picture of a glyph is damaged" },
+    }
+}
+
+/// The columns of row `y` that the picture covers.
+priv fn columns_of(b: Badge, y: u64) -> (u64, u64) {
+    if !b.view.exact { return (b.area.left, b.area.right) }
+    let (from, to) = (b.area.right, b.area.left)
+    for x in b.area.left..b.area.right {
+        let p = place(b.back, Spot { x: x.to_f64() + 0.5, y: y.to_f64() + 0.5 })
+        if p.x >= 0.0 && p.x < b.width && p.y >= 0.0 && p.y < b.height {
+            from = std.num.min(from, x)
+            to = x + 1
+        }
+    }
+    (std.num.min(from, to), to)
+}
+
+/// Draws the picture on the rows that start at `top`. Of the colour of the text only its alpha counts.
+priv fn draw_badge(a: Album, b: Badge, alpha: u8, width: u64, top: u64, clips: [Mask], base: u64, mut rows: [u8], mut s: Scratch) {
+    for y in std.num.max(b.area.top, top)..std.num.min(b.area.bottom, top + rows.len() / (width * 4)) {
+        let (from, to) = columns_of(b, y)
+        for x in from..to { s.coverage[x] = alpha }
+        let whole = if alpha == 255 { from } else { to }
+        let span = clipped(Span { from, to, full_from: whole, full_to: to }, clips, base, y - top, width, mut s.coverage)
+        read_row(a.glyphs.copies[b.copy].raster, b.view, y, b.area.left, span.from, span.to, mut s.colors)
+        blend_picture(mut rows, (y - top) * width * 4, s.colors, s.coverage, span, !b.view.exact)
+    }
+}

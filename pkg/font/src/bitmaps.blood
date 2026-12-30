@@ -130,6 +130,9 @@ pub fn Font.picture(f: Font, glyph: u32, size: i64) -> Option<GlyphPicture> fail
     found
 }
 
+/// Whether the font has any pictures in colour.
+pub fn Font.has_pictures(f: Font) -> bool { f.pictures.is_some() }
+
 /// The PNG file of a picture that `Font.picture` gave for the same font.
 pub fn Font.png(f: Font, picture: GlyphPicture) -> Vec<u8> {
     let .Some(p) = f.pictures else { return [] }

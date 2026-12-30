@@ -21,8 +21,8 @@ priv struct CopyKey { picture: u64, cut: Cut, level: u64 }
 priv struct Smaller { key: CopyKey, raster: Raster, used: u64 }
 
 /// The pictures of a drawer, and smaller copies of them. `limit` is for what is kept between frames,
-/// and `most` for the copies of one frame, which have `in_use` bytes so far.
-priv struct Album { pictures: Vec<Loaded>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
+/// and `most` for the copies of one frame, which have `in_use` bytes so far. Pictures of glyphs count like copies.
+priv struct Album { glyphs: GlyphCopies, pictures: Vec<Loaded>, copies: Vec<Smaller>, places: Map<CopyKey, u64>, limit: u64, most: u64, in_use: u64, frame: u64 }
 
 /// The copies for one frame take more than `most`.
 @derive(Copy)
@@ -43,7 +43,7 @@ priv const SEAM: f64 = 0.001
 /// A place in a repeated picture this near below a sixteenth is on it, in sixteenths. Our own choice.
 priv const STEP_SLACK: f64 = 0.0001
 
-priv fn new_album(limit: u64) -> Album { Album { pictures: [], copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
+priv fn new_album(limit: u64) -> Album { Album { glyphs: GlyphCopies { copies: [], places: Map.new() }, pictures: [], copies: [], places: Map.new(), limit, most: MAX_COPY_BYTES, in_use: 0, frame: 0 } }
 
 priv fn put_picture(mut a: Album, sha256: [u8; 32], move picture: bvideo.picture.Picture) {
     let (width, height) = (picture.info.width.to_u64(), picture.info.height.to_u64())
@@ -61,6 +61,7 @@ priv fn bytes_of(a: Album) -> u64 {
     let bytes = 0u64
     for p in a.pictures { bytes += p.raster.pixels.len() }
     for c in a.copies { bytes += c.raster.pixels.len() }
+    for c in a.glyphs.copies { bytes += c.raster.pixels.len() }
     bytes
 }
 
@@ -72,9 +73,23 @@ priv fn trim(mut a: Album) {
     if bytes <= a.limit { return }
     let frame = a.frame
     a.copies.sort_by_key { c => frame - c.used }
-    while bytes > a.limit && (try a.copies.pop()) is .Ok(c) { bytes -= c.raster.pixels.len() }
+    a.glyphs.copies.sort_by_key { c => frame - c.used }
+    while bytes > a.limit {
+        let (n, k) = (a.copies.len(), a.glyphs.copies.len())
+        if n == 0 && k == 0 { break }
+        // Of the two last ones, the one that was not used for longer.
+        if k == 0 || (n > 0 && a.copies[n - 1].used <= a.glyphs.copies[k - 1].used) {
+            bytes -= a.copies[n - 1].raster.pixels.len()
+            a.copies.truncate(n - 1)
+        } else {
+            bytes -= a.glyphs.copies[k - 1].raster.pixels.len()
+            a.glyphs.copies.truncate(k - 1)
+        }
+    }
     a.places = Map.new()
     for i in 0..a.copies.len() { a.places.insert(a.copies[i].key, i) }
+    a.glyphs.places = Map.new()
+    for i in 0..a.glyphs.copies.len() { a.glyphs.places.insert(a.glyphs.copies[i].key, i) }
 }
 
 /// Whether `from` lies in the picture. Less than 1/64 px outside is only rounding.

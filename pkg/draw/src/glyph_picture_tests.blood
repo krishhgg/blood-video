@@ -1,0 +1,202 @@
+namespace bvideo.draw
+
+// The font is built here, with the tables of the OpenType specification, so that no font file is needed.
+
+/// A size of the pictures of a font, with the numbers of pkg/font/testdata/pictures_font.py, and the PNG files of
+/// the glyphs 2 and 3.
+priv struct TestStrike { ppem: u8, width: u8, height: u8, left: u8, top: u8, advance: u8, files: [Vec<u8>; 2] }
+
+priv fn push_words(mut out: Vec<u8>, words: [i64]) {
+    for w in words { out.push((w >> 8 & 255).to_u8()); out.push((w & 255).to_u8()) }
+}
+
+priv fn push_long(mut out: Vec<u8>, v: u64) { push_words(mut out, [(v >> 16).to_i64(), (v & 0xFFFF).to_i64()]) }
+
+/// A font of 1000 units with five glyphs and no outlines.
+priv fn font_of_pictures(strikes: [TestStrike]) -> Vec<u8> {
+    let (sizes, lists): (Vec<u8>, Vec<u8>) = ([], [])
+    let data: Vec<u8> = [0, 3, 0, 0]
+    push_long(mut sizes, 0x30000)
+    push_long(mut sizes, strikes.len())
+    for s in strikes {
+        push_long(mut sizes, 8 + strikes.len() * 48 + lists.len())
+        for v in [28u64, 1, 0] { push_long(mut sizes, v) }
+        for _ in 0..24 { sizes.push(0) }
+        push_words(mut sizes, [2, 3])
+        for b in [s.ppem, s.ppem, 32, 1] { sizes.push(b) }
+        push_words(mut lists, [2, 3, 0, 8, 1, 17])
+        let start = data.len()
+        push_long(mut lists, start)
+        push_long(mut lists, 0)
+        for file in s.files {
+            for b in [s.height, s.width, s.left, s.top, s.advance] { data.push(b) }
+            push_long(mut data, file.len())
+            data.push_bytes(file)
+            push_long(mut lists, data.len() - start)
+        }
+    }
+    sizes.append_move(move lists)
+    let tables: [(str, [i64]); 8] = [
+        ("head", [1, 0, 1, 0, 0, 0, 0x5F0F, 0x3CF5, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 700, 0, 8, 2, 1, 0])
+        ("hhea", [1, 0, 800, -200, 90, 600, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1])
+        ("maxp", [0, 0x5000, 5])
+        ("hmtx", [600, 0, 0, 0, 0, 0])
+        ("cmap", [0, 1, 3, 1, 0, 12, 4, 40, 0, 6, 4, 1, 2, 0x20, 0x43, 0xFFFF, 0, 0x20, 0x41, 0xFFFF, 4 - 0x20, 1 - 0x41, 1, 0, 0, 0])
+        ("name", [0, 2, 30, 3, 1, 0x409, 1, 8, 0, 3, 1, 0x409, 2, 8, 8, 0x44, 0x65, 0x6D, 0x6F, 0x54, 0x68, 0x69, 0x6E])
+        ("OS/2", [0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        ("post", [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    ]
+    let parts: Vec<(str, Vec<u8>)> = [("CBLC", sizes), ("CBDT", data)]
+    for (tag, words) in tables {
+        let body: Vec<u8> = []
+        push_words(mut body, words)
+        parts.push((tag.clone(), body))
+    }
+    let (head, body): (Vec<u8>, Vec<u8>) = ([], [])
+    push_words(mut head, [1, 0, parts.len().to_i64(), 0, 0, 0])
+    for (tag, part) in parts {
+        head.push_bytes(std.bytes.of_str(tag))
+        push_long(mut head, 0)
+        push_long(mut head, 12 + parts.len() * 16 + body.len())
+        push_long(mut head, part.len())
+        body.push_bytes(part)
+        while body.len() % 4 != 0 { body.push(0) }
+    }
+    head.append_move(move body)
+    head
+}
+
+/// The strikes of the font "two" of pictures_font.py.
+priv fn two_sizes() -> Vec<TestStrike> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let read: fn(str) -> str = { name => "pkg/draw/testdata/glyph-picture-$name.png" }
+    [
+        TestStrike { ppem: 32, width: 38, height: 36, left: 1, top: 28, advance: 40, files: [std.sys.Fs.read(read("32-noise"))?, std.sys.Fs.read(read("32-face"))?] }
+        TestStrike { ppem: 109, width: 136, height: 128, left: 0, top: 101, advance: 136, files: [std.sys.Fs.read(read("109-noise"))?, std.sys.Fs.read(read("109-face"))?] }
+    ]
+}
+
+priv const FONT: bvideo.contract.Resource = bvideo.contract.Resource { kind: .Font, face: 0, sha256: [7; 32] }
+
+priv fn drawer_with(strikes: [TestStrike], limit: u64) -> Drawer fails { font.Malformed, font.Unsupported } {
+    let d = Drawer.new(0, limit)
+    d.add_font(FONT.sha256, 0, font.parse(font_of_pictures(strikes))?)
+    d
+}
+
+priv fn face_at(size: f32, x: f32, y: f32, color: bvideo.contract.Color) -> bvideo.contract.Command {
+    .DrawGlyphs { font: 0, size, color, glyphs: [bvideo.contract.Glyph { id: 3, x, y }] }
+}
+
+priv fn with_font(width: u32, height: u32, move commands: Vec<bvideo.contract.Command>) -> bvideo.contract.DisplayList {
+    bvideo.contract.DisplayList { width, height, resources: [FONT], commands }
+}
+
+/// The pixels of a list.
+priv fn pixels_of_list(mut d: Drawer, list: bvideo.contract.DisplayList) -> Vec<u8> needs { std.tasks.Tasks } fails { Error } {
+    let f = d.draw(list, [])?
+    f.bytes.clone()
+}
+
+test "pictures of glyphs are as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let d = drawer_with(two_sizes()?, 0)?
+        let sheet = image.decode(std.sys.Fs.read("pkg/draw/testdata/glyph-pictures.png")?, image.Caps.default())?
+        let seen = 0u64
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/glyph-pictures.tsv")?.lines() {
+            if line.starts_with("#") { continue }
+            let v: Vec<f64> = []
+            for word in line.split("\t") { v.push(std.num.parse_f64(word)?) }
+            let (left, top, width, height, row) = (v[10], v[11], v[12].to_u64(), v[13].to_u64(), v[14].to_u64())
+            let f = d.draw(with_font(width.to_u32(), height.to_u32(), [
+                fill(box(0.0, 0.0, 640.0, 640.0), WHITE)
+                turn(v[2], v[3], v[4], v[5], 0.0, 0.0, v[6] - left, v[7] - top)
+                .PushLayer { opacity: v[8].to_f32() }
+                .DrawGlyphs { font: 0, size: v[1].to_f32(), color: hex(0xc8005a, v[9].to_f32()), glyphs: [bvideo.contract.Glyph { id: v[0].to_u32(), x: (v[6] - left).to_f32(), y: (v[7] - top).to_f32() }] }
+                .PopLayer
+                .PopTransform
+            ]), [])?
+            let want = crop(sheet.pixels, sheet.w.to_u64(), [0, row, width, height])
+            // An odd turn and a skew may have single pixels on the other side of an edge.
+            let least = if v[3] == 0.0 && v[4] == 0.0 { 0.997 } else { 0.99 }
+            assert (row, compare(f.bytes, want, width, height).ssim >= least) == (row, true)
+            seen += 1
+        }
+        assert seen == 12
+    }
+}
+
+test "what is kept, the order of frames and the number of threads change no byte of pictures" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let black = hex(0, 1.0)
+        let lists = [with_font(200, 150, [
+            face_at(17.3, 5.3 + i.to_f32(), 40.0, black)
+            face_at(40.0, 30.0, 60.0 + i.to_f32(), hex(0, 0.4))
+            rotate(20.0 + i.to_f64(), 120.0, 80.0)
+            face_at(90.0, 80.0, 120.0, black)
+            .PopTransform
+        ]) for i in 0..3u64]
+        let strikes = two_sizes()?
+        let want: Vec<Vec<u8>> = []
+        for list in lists {
+            let d = drawer_with(strikes, 0)?
+            want.push(pixels_of_list(mut d, list)?)
+        }
+        assert want[0] != want[1] && want[1] != want[2]
+        for limit in [100000000u64, 90000, 0] {
+            let d = drawer_with(strikes, limit)?
+            for i in [2u64, 0, 1, 1, 0, 2] { assert pixels_of_list(mut d, lists[i])? == want[i] }
+        }
+        // The same on every machine. BLOOD_THREADS sets the number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "11c4e70fa3815f35266aed1b15d79b832b37e400069860d870bf74107c20d062"
+    }
+}
+
+test "of the colour of the text only its alpha counts" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let d = drawer_with(two_sizes()?, 0)?
+        let red = pixels_of_list(mut d, with_font(60, 60, [face_at(32.0, 5.0, 45.0, hex(0xff0000, 1.0))]))?
+        assert red == pixels_of_list(mut d, with_font(60, 60, [face_at(32.0, 5.0, 45.0, hex(0x0000ff, 1.0))]))?
+        assert red != Vec.filled<u8>(14400, 0)
+        assert pixels_of_list(mut d, with_font(60, 60, [face_at(32.0, 5.0, 45.0, hex(0xff0000, 0.0))]))? == Vec.filled<u8>(14400, 0)
+    }
+}
+
+test "a picture is cut at the surface and at a clip" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let d = drawer_with(two_sizes()?, 0)?
+        let black = hex(0, 1.0)
+        for degrees in [0.0f64, 30.0] {
+            let whole = pixels_of_list(mut d, with_font(120, 120, [rotate(degrees, 60.0, 60.0), face_at(80.0, 10.0, 90.0, black), .PopTransform]))?
+            // The same picture 40 px further up and to the left.
+            let part = pixels_of_list(mut d, with_font(50, 60, [rotate(degrees, 20.0, 20.0), face_at(80.0, -30.0, 50.0, black), .PopTransform]))?
+            assert part == crop(whole, 120, [40, 40, 50, 60])
+            let cut = pixels_of_list(mut d, with_font(120, 120, [.PushClip { shape: rounded(box(40.0, 40.0, 50.0, 60.0), 0.0, 0.0, 0.0, 0.0) }, rotate(degrees, 60.0, 60.0), face_at(80.0, 10.0, 90.0, black), .PopTransform, .PopClip]))?
+            assert crop(cut, 120, [40, 40, 50, 60]) == part
+            assert crop(cut, 120, [0, 0, 40, 120]) == Vec.filled<u8>(40 * 120 * 4, 0)
+        }
+    }
+}
+
+priv fn one_size(width: u8, file: Vec<u8>) -> TestStrike { TestStrike { ppem: 32, width, height: 36, left: 1, top: 28, advance: 40, files: [file.clone(), file.clone()] } }
+
+test "a picture that cannot be drawn is an error before anything is drawn" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let list = with_font(60, 60, [face_at(32.0, 5.0, 45.0, hex(0, 1.0))])
+        let png = std.sys.Fs.read("pkg/draw/testdata/glyph-picture-32-face.png")?
+        let half = png[0..png.len() / 2].to_vec()
+        for (width, file, expected) in [
+            (38u8, png.clone(), ""), (37, png.clone(), "the picture of a glyph has another size than the font says"), (38, half, "the picture of a glyph is damaged"),
+            (38, [0xFFu8, 0xD8, 0xFF, 0], "the picture of a glyph is not a PNG file"),
+        ] {
+            let d = drawer_with([one_size(width, file)], 0)?
+            let want: Option<Error> = if expected == "" { .None } else { .Some(Error.Glyph { command: 0, why: expected.clone() }) }
+            let checked: Option<Error> = match try d.check(list) { .Ok(_) => .None, .Err(e) => .Some(e) }
+            assert checked == want
+            let drawn: Option<Error> = match try d.draw(list, []) { .Ok(_) => .None, .Err(e) => .Some(e) }
+            assert drawn == want
+        }
+        let d = drawer_with([one_size(38, png)], 0)?
+        d.album.most = 100
+        assert (try d.check(list)).is_err()
+    }
+}

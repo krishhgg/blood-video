@@ -244,9 +244,12 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             },
             .DrawGlyphs { font: resource, size, color, glyphs } => {
                 let number = d.find_font(list.resources, resource.to_u64())?
-                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut ink, size, color, glyphs, matrix, w, h)? } catch {
+                let text = try { stamp(d.fonts[number].font, number.to_u32(), mut d.masks, mut ink, mut d.album, size, color, glyphs, matrix, w, h)? } catch {
                     InkFull { .. } => fail Error.TooMuchText { command: i },
+                    AlbumFull { .. } => fail Error.TooManyCopies { command: i },
+                    BadPicture { why } => fail Error.Glyph { command: i, why },
                     font.Malformed { .. } => fail Error.Glyph { command: i, why: "the font is damaged" },
+                    font.Unsupported { tag, .. } => fail Error.Glyph { command: i, why: "the font has pictures of glyphs that are not read yet ($tag)" },
                     _ => fail Error.Glyph { command: i, why: "the text is too large" },
                 }
                 steps.push(Step.Glyphs { text })
@@ -494,7 +497,13 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
             }
         },
         .Glyphs { text } => {
-            for stamp in text.stamps {
+            let next = 0u64
+            for i in 0..text.stamps.len() {
+                let stamp = text.stamps[i]
+                while next < text.badges.len() && text.badges[next].after == i {
+                    draw_badge(album, text.badges[next], text.color.a, width, top, clips, base, mut rows, mut s)
+                    next += 1
+                }
                 for y in std.num.max(stamp.top, top)..std.num.min(stamp.top + stamp.height, top + count) {
                     let from = stamp.from + (y - stamp.top) * stamp.width
                     for x in 0..stamp.width { s.coverage[stamp.left + x] = plan.ink.bytes[from + x] }
@@ -503,6 +512,7 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, wi
                     blend_solid(mut rows, (y - top) * width * 4, text.color, s.coverage, span)
                 }
             }
+            for badge in text.badges[next..] { draw_badge(album, badge, text.color.a, width, top, clips, base, mut rows, mut s) }
         },
         // `draw_band` does these.
         .PushLayer { .. } | .PopLayer => {},

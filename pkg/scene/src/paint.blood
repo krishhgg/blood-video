@@ -818,7 +818,12 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        for run in runs_of(faces[piece.face].font, piece) {
+            if run.has_pictures && item.color.a > 0.0 && !keeps_glyph_pictures(p.map()) {
+                p.found.warning("BV5013", "font-family", "a character is a picture in colour, and it is turned, skewed or stretched, so the picture may differ. Look at its edge: single pixels can be missing or too many", p.boxes[at].source.clone(), "Turn the element by a multiple of 90 degrees, and scale it by the same factor in both directions.")
+            }
+            p.commands.push(.DrawGlyphs { font, size: f(run.size.to_f64() / 65536.0), color: item.color, glyphs: glyphs[run.from..run.to].to_vec() })
+        }
     }
 }
 

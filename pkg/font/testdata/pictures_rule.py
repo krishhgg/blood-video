@@ -2,6 +2,7 @@
 
   pictures_rule.py ties            writes pictures_ties.tsv, from arithmetic alone
   pictures_rule.py judge FOLDER    compares the recording of capture_pictures.mjs in FOLDER
+  pictures_rule.py sheet FOLDER    writes the files glyph-picture* of pkg/draw/testdata from that recording
 
 Origin of the rule: the numbers of letters in docs/fonts.md (matrix, size, origin) and of images in
 docs/contracts/display-list.md, "Scaling images", and our own recordings for the rest. A first recording on
@@ -230,6 +231,36 @@ def judge(folder):
                 print("  ", r["n"], r["picture"], r["font"], r["size"], r["css"], f"ssim {r['ssim']:.4f} worst {r['worst']:.0f} near {r['near']:.4f} ties {r['tied']:.3f} worst {r['tie_worst']:.0f} above 4: {r['tie_4']:.4f}")
 
 
+# Cases for the test of pkg/draw. The font "two" draws all of them: its larger strike has the face of "one".
+SHEET = [84, 87, 88, 50, 95, 111, 117, 143, 144, 157, 196, 208]
+
+
+def sheet(folder):
+    from PIL import Image
+
+    out = HERE.parent.parent / "draw" / "testdata"
+    for (ppem, *_), images in zip(pictures_font.FONTS["two"], pictures_font.pictures("two")):
+        for kind, rows in images.items():
+            (out / f"glyph-picture-{ppem}-{kind}.png").write_bytes(pictures_font.png(rows))
+    parts, lines, row = [], ["# glyph\tsize\ta\tb\tc\td\tx\ty\topacity\talpha\tleft\ttop\twidth\theight\trow"], 0
+    for n in SHEET:
+        case = CASES[n]
+        down, across = window(draw(case)[2])
+        part = Image.open(f"{folder}/{n}.png").convert("RGB").crop((across.start, down.start, across.stop, down.stop))
+        css, m = case["css"], matrix(case["css"])
+        fine = 1 if "transform:" in css and (m[0, 0] != 1 or m[0, 1] != 0 or m[1, 0] != 0) else 4
+        x = case["x"] if fine == 4 else math.floor(case["x"] + 0.5)
+        numbers = [m[0, 0], m[1, 0], m[0, 1], m[1, 1], x, math.floor(case["y"] + 0.5), 0.6 if "opacity" in css else 1, 0.4 if "rgba" in css else 1]
+        lines.append("\t".join(str(v) for v in [2 if case["picture"] == "noise" else 3, page_size(case["size"]), *map(float, numbers), across.start, down.start, *part.size, row]))
+        parts.append((part, row))
+        row += part.size[1]
+    whole = Image.new("RGB", (max(p.size[0] for p, _ in parts), row), "white")
+    for part, at in parts:
+        whole.paste(part, (0, at))
+    whole.save(out / "glyph-pictures.png", optimize=True)
+    (out / "glyph-pictures.tsv").write_text("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "ties":
         lines = ["case\ttied pixels\tpixels\tcolumns\trows"]
@@ -237,4 +268,4 @@ if __name__ == "__main__":
         (HERE / "pictures_ties.tsv").write_text("\n".join(lines) + "\n")
         print(len(lines) - 1, "cases")
     else:
-        judge(sys.argv[2])
+        {"judge": judge, "sheet": sheet}[sys.argv[1]](sys.argv[2])
