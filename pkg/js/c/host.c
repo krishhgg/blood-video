@@ -744,66 +744,152 @@ static bool may_wait(void *opaque) {
     return on_interrupt(h->ctx, h) == 0;
 }
 
-static const char *const ASK_NAMES[] = {[BVJS_ABOUT_SIZES] = "sizes", [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed",
-                                         [BVJS_ABOUT_SOUND_LENGTH] = "soundLength"};
+static const char *const ASK_NAMES[] = {
+    [BVJS_ABOUT_SIZES] = "sizes",           [BVJS_ABOUT_VISIBLE_PART] = "visiblePart", [BVJS_ABOUT_COMPUTED] = "computed",
+    [BVJS_ABOUT_SOUND_LENGTH] = "soundLength", [BVJS_ABOUT_FETCH] = "fetch",           [BVJS_ABOUT_BODY] = "body",
+};
 
-/* bloodVideo.sizes(ops, node, fonts), bloodVideo.visiblePart(ops, node, fonts) and bloodVideo.computed(ops, node, fonts, name): asks the thread at the desk and waits. `ops` is a Uint8Array, or null if nothing has changed
- * since the last question, and `fonts` is text. bloodVideo.soundLength(asset) has nothing to do with the elements, so the operations wait for
- * the next question or the end of the frame. None of it is looked at. Returns the numbers of the answer, or the text for `computed`. */
+/* A text of a question, which JS_FreeCString must free, or NULL with an exception. */
+static const char *text_of(JSContext *ctx, JSValueConst value, const char *name, const char *what, const uint8_t **text, size_t *len) {
+    if (!JS_IsString(value)) {
+        JS_ThrowTypeError(ctx, "bloodVideo.%s needs %s", name, what);
+        return NULL;
+    }
+    const char *made = JS_ToCStringLen(ctx, len, value);
+    *text = (const uint8_t *)made;
+    return made;
+}
+
+/* The first three arguments of a question about an element. False with an exception if one is wrong. */
+static bool read_element(JSContext *ctx, JSValueConst *argv, const char *name, BvQuestion *question) {
+    if (!JS_IsNull(argv[0])) {
+        if (JS_GetTypedArrayType(argv[0]) != JS_TYPED_ARRAY_UINT8) {
+            JS_ThrowTypeError(ctx, "bloodVideo.%s needs a Uint8Array or null", name);
+            return false;
+        }
+        question->ops = JS_GetUint8Array(ctx, &question->ops_len, argv[0]);
+        if (!question->ops) {
+            if (!JS_HasException(ctx)) {
+                JS_ThrowTypeError(ctx, "bloodVideo.%s got an empty message", name);
+            }
+            return false;
+        }
+    }
+    if (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2])) {
+        JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a node and the fonts as text", name);
+        return false;
+    }
+    JS_ToUint32(ctx, &question->node, argv[1]);
+    return true;
+}
+
+/* Turns bytes into UTF-8 as browsers do: without a BOM at the start, and with U+FFFD for each wrong part, see
+ * https://encoding.spec.whatwg.org/#utf-8-decoder. QuickJS puts one for each wrong byte. Returns the length, and writes only if `to` is given. */
+static size_t web_text(const uint8_t *from, size_t len, uint8_t *to) {
+    size_t made = 0;
+    size_t at = len >= 3 && memcmp(from, "\xef\xbb\xbf", 3) == 0 ? 3 : 0;
+    while (at < len) {
+        uint8_t first = from[at];
+        int missing = first < 0x80 ? 0 : first < 0xc2 ? -1 : first < 0xe0 ? 1 : first < 0xf0 ? 2 : first < 0xf5 ? 3 : -1;
+        uint8_t least = first == 0xe0 ? 0xa0 : first == 0xf0 ? 0x90 : 0x80, most = first == 0xed ? 0x9f : first == 0xf4 ? 0x8f : 0xbf;
+        size_t size = 1;
+        for (; missing > 0 && at + size < len && from[at + size] >= least && from[at + size] <= most; size++, missing--) {
+            least = 0x80;
+            most = 0xbf;
+        }
+        const uint8_t *part = missing == 0 ? from + at : (const uint8_t *)"\xef\xbf\xbd";
+        size_t part_len = missing == 0 ? size : 3;
+        if (to) {
+            memcpy(to + made, part, part_len);
+        }
+        made += part_len;
+        at += size;
+    }
+    return made;
+}
+
+static JSValue new_web_text(JSContext *ctx, const uint8_t *bytes, size_t len) {
+    size_t made_len = web_text(bytes, len, NULL);
+    uint8_t *made = js_malloc(ctx, made_len + 1);
+    if (!made) {
+        return JS_EXCEPTION;
+    }
+    web_text(bytes, len, made);
+    JSValue text = JS_NewStringLen(ctx, (const char *)made, made_len);
+    js_free(ctx, made);
+    return text;
+}
+
+/* Asks the thread at the desk and waits:
+ * - bloodVideo.sizes(ops, node, fonts), bloodVideo.visiblePart(ops, node, fonts) and bloodVideo.computed(ops, node, fonts, name). `ops` is a
+ *   Uint8Array, or null if nothing has changed since the last question, and `fonts` is text. The others have nothing to do with the
+ *   elements, so the operations wait for the next question of this kind or the end of the frame.
+ * - bloodVideo.soundLength(asset)
+ * - bloodVideo.fetch(requests) and bloodVideo.body(number, asText)
+ * None of it is looked at. Returns the numbers of the answer, its text for `computed` and `fetch`, and for `body` an ArrayBuffer or a text. */
 static JSValue js_ask(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int about) {
     (void)this_val;
     (void)argc; /* QuickJS fills up to four */
     Host *h = JS_GetContextOpaque(ctx);
     const char *name = ASK_NAMES[about];
     BvQuestion question = {.about = about, .fonts = (const uint8_t *)"[]", .fonts_len = 2};
-    const bool of_element = about != BVJS_ABOUT_SOUND_LENGTH;
-    if (of_element && !JS_IsNull(argv[0])) {
-        if (JS_GetTypedArrayType(argv[0]) != JS_TYPED_ARRAY_UINT8) {
-            return JS_ThrowTypeError(ctx, "bloodVideo.%s needs a Uint8Array or null", name);
+    const char *fonts = NULL, *asked = NULL;
+    switch (about) {
+    case BVJS_ABOUT_SOUND_LENGTH:
+        asked = text_of(ctx, argv[0], name, "the asset as text", &question.name, &question.name_len);
+        break;
+    case BVJS_ABOUT_FETCH:
+        asked = text_of(ctx, argv[0], name, "the requests as text", &question.name, &question.name_len);
+        break;
+    case BVJS_ABOUT_BODY: {
+        double number = -1;
+        if (JS_IsNumber(argv[0])) {
+            JS_ToFloat64(ctx, &number, argv[0]);
         }
-        question.ops = JS_GetUint8Array(ctx, &question.ops_len, argv[0]);
-        if (!question.ops) {
-            return JS_HasException(ctx) ? JS_EXCEPTION : JS_ThrowTypeError(ctx, "bloodVideo.%s got an empty message", name);
+        if (!(number >= 0 && number <= UINT32_MAX) || number != (uint32_t)number) {
+            return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a body", name);
         }
+        question.node = (uint32_t)number;
+        break;
     }
-    if (of_element && (!JS_IsNumber(argv[1]) || !JS_IsString(argv[2]))) {
-        return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the number of a node and the fonts as text", name);
-    }
-    if (about == BVJS_ABOUT_COMPUTED && !JS_IsString(argv[3])) {
-        return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the name of a property", name);
-    }
-    if (!of_element && !JS_IsString(argv[0])) {
-        return JS_ThrowTypeError(ctx, "bloodVideo.%s needs the asset as text", name);
-    }
-    const char *fonts = NULL;
-    if (of_element) {
-        JS_ToUint32(ctx, &question.node, argv[1]);
-        fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
-        if (!fonts) {
+    default:
+        if (!read_element(ctx, argv, name, &question)) {
             return JS_EXCEPTION;
         }
+        if (about == BVJS_ABOUT_COMPUTED) {
+            asked = text_of(ctx, argv[3], name, "the name of a property", &question.name, &question.name_len);
+            if (!asked) {
+                return JS_EXCEPTION;
+            }
+        }
+        fonts = JS_ToCStringLen(ctx, &question.fonts_len, argv[2]);
         question.fonts = (const uint8_t *)fonts;
     }
-    const char *text_of_question = NULL;
-    if (about == BVJS_ABOUT_COMPUTED || !of_element) {
-        text_of_question = JS_ToCStringLen(ctx, &question.name_len, argv[of_element ? 3 : 0]);
-        if (!text_of_question) {
-            JS_FreeCString(ctx, fonts);
-            return JS_EXCEPTION;
-        }
-        question.name = (const uint8_t *)text_of_question;
+    if (JS_HasException(ctx)) {
+        JS_FreeCString(ctx, asked);
+        return JS_EXCEPTION;
     }
     double numbers[BVJS_MAX_NUMBERS];
     size_t count = 0;
     char *text = NULL;
     size_t text_len = 0;
+    /* Loading from the web has a limit of its own, and it is not the script that takes this time. */
+    const int64_t deadline = h->run_deadline_ns, began = real_ns();
+    if (about == BVJS_ABOUT_FETCH) {
+        h->run_deadline_ns = 0;
+    }
     BvReply reply = bv_desk_ask(h->desk, &question, may_wait, h, numbers, &count, &text, &text_len);
+    if (about == BVJS_ABOUT_FETCH && deadline != 0) {
+        h->run_deadline_ns = deadline + (real_ns() - began);
+    }
     JS_FreeCString(ctx, fonts);
-    JS_FreeCString(ctx, text_of_question);
+    JS_FreeCString(ctx, asked);
     switch (reply) {
     case BV_ANSWERED:
-        if (about == BVJS_ABOUT_COMPUTED) {
-            JSValue answer = JS_NewStringLen(ctx, text ? text : "", text_len);
+        if (text) {
+            JSValue answer = about != BVJS_ABOUT_BODY    ? JS_NewStringLen(ctx, text, text_len)
+                             : JS_ToBool(ctx, argv[1]) ? new_web_text(ctx, (const uint8_t *)text, text_len)
+                                                       : JS_NewArrayBufferCopy(ctx, (const uint8_t *)text, text_len);
             free(text);
             return answer;
         }

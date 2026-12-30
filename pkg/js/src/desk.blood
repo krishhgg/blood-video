@@ -6,6 +6,8 @@ const DESK_QUESTION: i32 = 1
 const ABOUT_VISIBLE_PART: i32 = 1
 const ABOUT_COMPUTED: i32 = 2
 const ABOUT_SOUND_LENGTH: i32 = 3
+const ABOUT_FETCH: i32 = 4
+const ABOUT_BODY: i32 = 5
 
 /// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
 /// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
@@ -28,22 +30,27 @@ pub enum About {
     /// `bloodVideo.soundLength`: how long a sound file is. The asset is in [[Question.name]]. This is not about an element, so there are no operations, the
     /// node is 0 and there are no fonts.
     SoundLength
+    /// `bloodVideo.fetch`: what came of requests to the web or for files of the project. They are in [[Question.name]], as the script gave them. This is not
+    /// about an element either. The script waits as long as it takes: `run_limit_ms` does not count this time.
+    Fetch
+    /// `bloodVideo.body`: the bytes of one answer. Its number is in [[Question.node]].
+    Body
 }
 
 pub struct Question {
     pub about: About
     /// The operations since the last question, as a whole SceneOps message. None if nothing has changed.
     pub ops: Option<Vec<u8>>
-    /// The id of the element in SceneOps.
+    /// The id of the element in SceneOps, or the number for [[About.Body]].
     pub node: u32
-    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], or the asset for [[About.SoundLength]]. Else empty.
+    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], the asset for [[About.SoundLength]], or the requests for [[About.Fetch]]. Else empty.
     pub name: str
     /// All fonts that text may use at this moment, as in [[Evaluation]]. They take the place of those of the last question.
     pub fonts: Vec<FontRequest>
 }
 
 pub enum Next {
-    /// Answer it with [[Desk.answer]], [[Desk.answer_text]] or [[Desk.refuse]]. If you do nothing, the next [[Desk.next]] refuses it.
+    /// Answer it with [[Desk.answer]], [[Desk.answer_text]], [[Desk.answer_bytes]] or [[Desk.refuse]]. If you do nothing, the next [[Desk.next]] refuses it.
     Asked(Question)
     /// A [[Runtime.compositions]] or [[Runtime.evaluate]] has ended, with a result or an error. This comes once for each.
     CallEnded
@@ -96,6 +103,8 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
             ABOUT_VISIBLE_PART => .VisiblePart,
             ABOUT_COMPUTED => .Computed,
             ABOUT_SOUND_LENGTH => .SoundLength,
+            ABOUT_FETCH => .Fetch,
+            ABOUT_BODY => .Body,
             _ => .Sizes,
         }
         let name = Vec.filled<u8>(Engine.desk_name_len(desk.id), 0)
@@ -105,14 +114,19 @@ pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
     .Left
 }
 
-/// At most 32 numbers. The script gets them as they are. For [[About.Computed]] use [[Desk.answer_text]]: an answer of the wrong kind refuses the question.
+/// At most 32 numbers. The script gets them as they are. For [[About.Computed]] and [[About.Fetch]] use [[Desk.answer_text]], and for [[About.Body]] [[Desk.answer_bytes]]: an answer of the wrong kind refuses the question.
 pub fn Desk.answer(mut desk: Desk, numbers: Vec<f64>) needs { Engine } {
     Engine.desk_answer(desk.id, numbers)
 }
 
-/// The answer for [[About.Computed]]. The script gets the text as it is.
+/// The answer for [[About.Computed]] and [[About.Fetch]]. The script gets the text as it is.
 pub fn Desk.answer_text(mut desk: Desk, text: str) needs { Engine } {
     Engine.desk_answer_text(desk.id, std.bytes.of_str(text))
+}
+
+/// The answer for [[About.Body]]. The script gets an `ArrayBuffer`, or the text that a browser makes of it.
+pub fn Desk.answer_bytes(mut desk: Desk, bytes: [u8]) needs { Engine } {
+    Engine.desk_answer_bytes(desk.id, bytes)
 }
 
 /// The script gets an `Error` with this text.

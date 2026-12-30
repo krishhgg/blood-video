@@ -90,6 +90,7 @@ pub shareable extern service Engine {
     fn desk_name_len(desk: u64) -> u64 = "bvjs_desk_name_len"
     fn desk_name_read(desk: u64, mut out: [u8]) -> u64 = "bvjs_desk_name_read"
     fn desk_answer_text(desk: u64, text: [u8]) = "bvjs_desk_answer_text"
+    fn desk_answer_bytes(desk: u64, bytes: [u8]) = "bvjs_desk_answer_bytes"
     fn desk_answer(desk: u64, numbers: [f64]) = "bvjs_desk_answer"
     fn desk_refuse(desk: u64, text: [u8]) = "bvjs_desk_refuse"
     fn uses_time(host: u64) -> i32 = "bvjs_uses_time"
