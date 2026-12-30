@@ -10,6 +10,13 @@ const NONE = {};
 let root = null;
 let lastHold = 0;
 
+// A browser usually paints new elements before a useEffect() that React runs later, but it is a race. Here their styles are always computed
+// when the commit that adds them is over, with all that React does at once: useLayoutEffect() and the states that it sets. An observer is
+// called just then. So a transition that useEffect() starts plays, and one from useLayoutEffect() does not.
+new MutationObserver((changes) => {
+  if (changes.some(({ addedNodes }) => addedNodes.length > 0)) void document.body?.offsetWidth; // Computes the styles of the whole page.
+}).observe(document, { childList: true, subtree: true });
+
 reference.hold(0, "registerRoot()"); // The project may call it late.
 export function registerRoot(component) {
   if (root !== null) throw new Error("registerRoot() was called more than once.");
