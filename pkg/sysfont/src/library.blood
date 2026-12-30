@@ -7,6 +7,11 @@ const OLD_LIBRARY: i32 = 3
 const BAD_CONFIG: i32 = 4
 const OUT_OF_MEMORY: i32 = 5
 
+/// Why a single font cannot be used.
+const NO_FILE: i32 = 1
+const NO_FAMILY: i32 = 2
+const LONG_TEXT: i32 = 3
+
 const NONE: i64 = -1
 
 @repr(C) @derive(Copy)
@@ -17,6 +22,7 @@ pub struct RawFont {
     color: i32 = 0
     variable: i32 = 0
     text_len: u64 = 0
+    problem: i32 = 0
 }
 
 pub shareable extern service Library {

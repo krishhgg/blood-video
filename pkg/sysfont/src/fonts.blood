@@ -19,6 +19,9 @@ pub struct Font {
     pub slant: i32
     pub is_coloured: bool
     pub is_variable: bool
+    /// Why the font cannot be used, if so. Its texts can then be empty. The other fonts are not touched by this, and
+    /// [[Fonts.choose]] is only unsure where this very font could be the one.
+    pub problem: Option<str>
 }
 
 @derive(Eq, Show)
@@ -32,8 +35,8 @@ pub enum Error {
     /// It could not read its settings.
     BadSettings
     OutOfMemory
-    /// It described a font in a way that we cannot use.
-    BadFont { reason: str }
+    /// Its list or an answer is broken as a whole. A single bad font has a `Font.problem` instead.
+    BadList { reason: str }
     /// A font file could not be read.
     BadFile { path: str }
 }
@@ -61,7 +64,7 @@ pub fn Fonts.open_with(settings: str) -> Fonts needs { Library } fails { Error }
             OLD_LIBRARY => fail Error.OldLibrary,
             BAD_CONFIG => fail Error.BadSettings,
             OUT_OF_MEMORY => fail Error.OutOfMemory,
-            _ => fail Error.BadFont { reason: "a font has no file or no family" },
+            _ => fail Error.BadList { reason: "the list of fonts is broken or too long" },
         }
     }
     errdefer Library.close(handle)
@@ -80,40 +83,68 @@ pub fn Fonts.close(move f: Fonts) needs { Library } {
 /// The version of fontconfig, as 21500 for 2.15.0.
 pub fn Fonts.version(f: Fonts) -> i32 needs { Library } { Library.version(f.handle) }
 
-/// Every font. A [[Place]] has a number of this list.
+/// Every font, also those with a `problem`. A [[Place]] has a number of this list.
 pub fn Fonts.all(f: Fonts) -> [Font] { f.fonts.view_of() }
+
+/// How many fonts have a `problem`.
+pub fn Fonts.count_unusable(f: Fonts) -> u64 {
+    let n = 0u64
+    for font in f.fonts { if font.problem is .Some(_) { n += 1 } }
+    n
+}
+
+/// Whether one of them is of this family.
+pub fn Fonts.has_unusable(f: Fonts, family: str) -> bool {
+    f.fonts.any { font => font.problem is .Some(_) && font.families.any({ name => std.text.eq_fold(name, family) }) }
+}
 
 priv fn read_font(handle: u64, i: u32) -> Font needs { Library } fails { Error } {
     let raw = RawFont {}
-    if Library.font(handle, i, mut raw) == 0 || raw.index < 0 { fail Error.BadFont { reason: "a font has no number" } }
+    if Library.font(handle, i, mut raw) == 0 { fail Error.BadList { reason: "a font is missing from the list" } }
     let bytes = Vec.filled<u8>(raw.text_len, 0)
-    if Library.text(handle, i, mut bytes) != raw.text_len { fail Error.BadFont { reason: "the text of a font changed" } }
-    let text = try { std.text.from_utf8_slice(bytes)? } catch {
-        std.Malformed { .. } => fail Error.BadFont { reason: "a name or path is not UTF-8" },
+    if Library.text(handle, i, mut bytes) != raw.text_len { fail Error.BadList { reason: "the text of a font changed" } }
+    let problem: Option<str> = match raw.problem {
+        0 => .None,
+        NO_FILE => .Some("it has no file"),
+        NO_FAMILY => .Some("it has no family name"),
+        LONG_TEXT => .Some("a name or its path is too long"),
+        _ => .Some("fontconfig describes it wrongly"),
     }
+    if raw.index < 0 { problem = .Some("its number in the file is negative") }
     // Each part has a zero byte after it.
-    let parts = text.split("\0")
-    if parts.len() < 5 { fail Error.BadFont { reason: "a font has no family" } }
+    let (parts, from) = (Vec.new<str>(), 0u64)
+    for at in 0..bytes.len() {
+        if bytes[at] != 0 { continue }
+        parts.push(try { std.text.from_utf8_slice(bytes[from..at])? } catch {
+            std.Malformed { .. } => {
+                problem = .Some("a name or its path is not UTF-8")
+                ""
+            },
+        })
+        from = at + 1
+    }
+    if parts.len() < 4 { fail Error.BadList { reason: "the text of a font is cut off" } }
     Font {
-        families: parts.slice(3, parts.len() - 1),
+        families: parts.slice(3, parts.len()).filter({ name => name != "" }),
         name: parts[0].clone(),
         format: parts[1].clone(),
         path: parts[2].clone(),
-        index: raw.index.to_u32(),
+        index: if raw.index < 0 { 0u32 } else { raw.index.to_u32() },
         weight: raw.weight,
         slant: raw.slant,
         is_coloured: raw.color != 0,
         is_variable: raw.variable != 0,
+        problem,
     }
 }
 
 priv fn sorted_for(handle: u64, family: str) -> Vec<u32> needs { Library } fails { Error } {
     let count = Library.sort(handle, std.bytes.of_str(family))
-    if count < 0 { fail Error.BadFont { reason: "the fonts cannot be sorted" } }
+    if count < 0 { fail Error.BadList { reason: "the fonts cannot be sorted" } }
     let out = Vec.new<u32>()
     for i in 0..count.to_u64() {
         let n = Library.sorted(handle, i)
-        if n < 0 { fail Error.BadFont { reason: "the sorted list changed" } }
+        if n < 0 { fail Error.BadList { reason: "the sorted list changed" } }
         out.push(n.to_u32())
     }
     out

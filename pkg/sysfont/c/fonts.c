@@ -65,7 +65,7 @@ static const struct {
 
 /* A computer with every font of a distribution has some thousands. */
 #define MAX_FONTS 100000
-/* A longer name, path or number of families is a fault in a font or in the settings. */
+/* A font with a longer name or path cannot be used. More families than this are not read. */
 #define MAX_TEXT 4096
 #define MAX_FAMILIES 64
 
@@ -101,13 +101,32 @@ static int32_t load_library(void) {
     return BVSF_OK;
 }
 
-/* NULL if the font has no such text, or one that is too long. */
-static const char *text_of(FcPattern *font, const char *property, int n) {
+/* NULL if the font has no such text. It can have any length and any bytes. */
+static const char *raw_text(FcPattern *font, const char *property, int n) {
     unsigned char *text = NULL;
-    if (fc.PatternGetString(font, property, n, &text) != FC_RESULT_MATCH || text == NULL || strnlen((char *)text, MAX_TEXT + 1) > MAX_TEXT) {
-        return NULL;
+    return fc.PatternGetString(font, property, n, &text) == FC_RESULT_MATCH ? (char *)text : NULL;
+}
+
+static bool is_long(const char *text) { return text != NULL && strnlen(text, MAX_TEXT + 1) > MAX_TEXT; }
+
+/* NULL also if it is too long. */
+static const char *text_of(FcPattern *font, const char *property, int n) {
+    const char *text = raw_text(font, property, n);
+    return is_long(text) ? NULL : text;
+}
+
+static int32_t problem_of(FcPattern *font) {
+    if (raw_text(font, "file", 0) == NULL) {
+        return BVSF_NO_FILE;
     }
-    return (char *)text;
+    if (raw_text(font, "family", 0) == NULL) {
+        return BVSF_NO_FAMILY;
+    }
+    bool has_long = is_long(raw_text(font, "file", 0)) || is_long(raw_text(font, "postscriptname", 0)) || is_long(raw_text(font, "fontformat", 0));
+    for (int i = 0; i < MAX_FAMILIES; i++) {
+        has_long = has_long || is_long(raw_text(font, "family", i));
+    }
+    return has_long ? BVSF_LONG_TEXT : 0;
 }
 
 static int32_t number_of(FcPattern *font, const char *property, int32_t otherwise) {
@@ -143,7 +162,7 @@ static bool is_sound(const FcFontSet *fonts) {
         return false;
     }
     for (int i = 0; i < fonts->nfont; i++) {
-        if (fonts->fonts[i] == NULL || text_of(fonts->fonts[i], "file", 0) == NULL || text_of(fonts->fonts[i], "family", 0) == NULL) {
+        if (fonts->fonts[i] == NULL) {
             return false;
         }
     }
@@ -206,7 +225,7 @@ static Fonts *open_fonts(const uint8_t *path, size_t path_len, int32_t *problem)
     } else if ((f->all = list_fonts(f->config)) == NULL) {
         *problem = BVSF_OUT_OF_MEMORY;
     } else if (!is_sound(f->all)) {
-        *problem = BVSF_BAD_FONT;
+        *problem = BVSF_BAD_LIST;
     }
     if (*problem != BVSF_OK) {
         free_fonts(f);
@@ -253,7 +272,7 @@ static uint64_t put_text(FcPattern *font, uint8_t *out, size_t out_len) {
         const char *text = i == 0 ? text_of(font, "postscriptname", 0) : i == 1 ? text_of(font, "fontformat", 0) : i == 2 ? text_of(font, "file", 0) : text_of(font, "family", i - 3);
         if (text == NULL) {
             if (i > 3) {
-                break;
+                continue;
             }
             text = "";
         }
@@ -280,7 +299,7 @@ int32_t bvsf_font(uint64_t handle, uint32_t font, BvsfFont *out) {
         if (fc.PatternGetDouble(p, "weight", 0, &weight) != FC_RESULT_MATCH) {
             weight = number_of(p, "weight", -1);
         }
-        *out = (BvsfFont){weight, number_of(p, "slant", 0), number_of(p, "index", 0), is_set(p, "color"), is_set(p, "variable"), put_text(p, NULL, 0)};
+        *out = (BvsfFont){weight, number_of(p, "slant", 0), number_of(p, "index", 0), is_set(p, "color"), is_set(p, "variable"), put_text(p, NULL, 0), problem_of(p)};
     }
     pthread_mutex_unlock(&lock);
     return found;
@@ -303,12 +322,13 @@ int32_t bvsf_has(uint64_t handle, uint32_t font, uint32_t character) {
     return has;
 }
 
-/* The number of a font that a question returned. BVSF_FAILED if the list does not have it. */
+/* The number of a font that a question returned. BVSF_FAILED if the list does not have it. Fonts without a file count as one: none can be used. */
 static int64_t number_in(const FcFontSet *all, FcPattern *font) {
-    const char *file = text_of(font, "file", 0);
+    const char *file = raw_text(font, "file", 0);
     int32_t index = number_of(font, "index", 0);
-    for (int i = 0; file != NULL && i < all->nfont; i++) {
-        if (number_of(all->fonts[i], "index", 0) == index && strcmp(text_of(all->fonts[i], "file", 0), file) == 0) {
+    for (int i = 0; i < all->nfont; i++) {
+        const char *other = raw_text(all->fonts[i], "file", 0);
+        if (file == NULL || other == NULL ? file == other : number_of(all->fonts[i], "index", 0) == index && strcmp(other, file) == 0) {
             return i;
         }
     }
