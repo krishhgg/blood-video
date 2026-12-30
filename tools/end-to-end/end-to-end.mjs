@@ -7,7 +7,7 @@
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
-//  - A project that asks for the time or for a random number stops, with exactly the error that it always had.
+//  - A project that asks for the time or for a random number stops, with one error that names the call and says what to write instead.
 //  - The name of an MP4 file stops before any work, and so does a wrong argument.
 //  - On Linux, a small film in which every frame clearly moves becomes a WebM file. It passes every line of check-video, also the
 //    order of the pictures. Two films with a wrong order, one with a swapped and one with a doubled frame, do not pass.
@@ -324,8 +324,10 @@ async function inUse() {
 async function time() {
   const at = join(folder, "time");
   mkdirSync(at);
-  const fix = "Calculate the value from useCurrentFrame(), or pass it in as a prop.";
-  const problems = await Promise.all([["Now", "Date.now()", "the time"], ["Random", "Math.random()", "the value"]].map(async ([film, feature, what]) => {
+  const problems = await Promise.all([
+    ["Now", "Date.now()", "the time", "Calculate the time from the frame: frame / fps is the time in seconds, with frame from useCurrentFrame() and fps from useVideoConfig(). Pass a real date in as a prop."],
+    ["Random", "Math.random()", "the value", 'Use random("a name") from remotion, which gives the same number in every render, or pass the value in as a prop.'],
+  ].map(async ([film, feature, what, fix]) => {
     const { status, stdout } = await render(join(root, "tools/end-to-end/clock/index.ts"), film, `${join(at, film)}/`, "--json");
     const wanted = [{ code: "BV3008", severity: "error", feature, message: `${what} differs between runs, so this frame cannot be repeated`, source: null, fix, first_frame: 0, frames: 12 }];
     return status === 1 && isDeepStrictEqual(JSON.parse(stdout).diagnostics, wanted) ? [] : [`${film}: the exit code is ${status}, with ${stdout}`];
