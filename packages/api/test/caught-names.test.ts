@@ -82,11 +82,24 @@ test("too many names give one warning that the list is not complete", async () =
   const incomplete = (found: Diagnostic[]) => short(found).filter((said) => said.includes("BV3032"));
   const show = await runtime();
   assert.deepEqual(incomplete((await show("Names256")).found), []);
+  assert.match((await show("Names257")).found[0]!.message, /which ones can depend on the order of the frames/);
   for (const scene of ["Names257", "Names257", "Storage"]) assert.deepEqual(incomplete((await show(scene)).found), ["warning BV3032 parts of the browser"], `${scene}: it stays, as the other names do`);
   // Not for what a component asks for when it goes away.
   const other = await runtime();
   await other("LeavesMany");
   assert.deepEqual((await other("Typeof")).found, []);
+});
+
+test("with too many names, either the name or the warning that the list is not complete is there, in every order", async () => {
+  // Frame 5 asks for 256 other names first. The module asks for matchMedia only once, in whichever frame comes first.
+  const report = async (...order: number[]) => {
+    const show = await runtime();
+    const found = new Set<string>();
+    for (const frame of order) for (const said of short((await show("ManyAndOnce", frame)).found)) found.add(said);
+    return [...found];
+  };
+  assert.deepEqual(await report(5, 0), ["warning BV3032 parts of the browser"]);
+  assert.deepEqual(await report(0, 5), ["warning BV3018 matchMedia"]);
 });
 
 test("a name from listing the compositions is said with the frames of the same runtime", async () => {

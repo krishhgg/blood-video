@@ -51,8 +51,9 @@ const LeavesMany = () => (useEffect(() => () => void many(300), []), "leaves");
 const LeavesAtOnce = () => <><Leaves /><InBoundary /></>;
 let known;
 const Once = () => (known ??= caught("matchMedia", () => matchMedia("print")));
+const ManyAndOnce = () => [useCurrentFrame() === 5 ? many(256) : "", <Once key="once" />];
 const InOneFrame = () => (useCurrentFrame() === 5 ? caught("sessionStorage", () => sessionStorage.a) : "no");
 const Mixed = () => <><Once /><InOneFrame /><Storage /><Misspelled /></>;
 
-const scenes = { Storage, Twice, Window, Misspelled, Typeof, Uncaught, Both, InBoundary, Rejected, Leaves, LeavesAtOnce, Names256, Names257, LeavesMany, Once, Mixed };
+const scenes = { Storage, Twice, Window, Misspelled, Typeof, Uncaught, Both, InBoundary, Rejected, Leaves, LeavesAtOnce, Names256, Names257, LeavesMany, Once, ManyAndOnce, Mixed };
 registerRoot(() => Object.entries(scenes).map(([id, component]) => <Composition key={id} id={id} component={component} width={6} height={4} fps={30} durationInFrames={24} />));
