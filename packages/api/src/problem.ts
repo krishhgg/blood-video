@@ -38,6 +38,7 @@ export const CODES = {
   listIncomplete: "BV3032",
   timeFollows: "BV3033",
   randomRepeats: "BV3034",
+  tooLate: "BV3035",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",

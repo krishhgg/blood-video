@@ -1,6 +1,6 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
-import { callingPackage, takePackageLines } from "./caller.ts";
+import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
@@ -233,15 +233,18 @@ export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagn
   if (stopped !== null) addNew(diagnostics, stopped);
   return { diagnostics, explained: stopped !== null };
 }
-/** For timers that the project set while it loaded. Returns false if there is none left, or if a font has to be settled first. */
-export function fireLoadTimer(): boolean {
+/**
+ * For timers that the project set while it loaded. If the time follows the video, they run when it gets there, unless loading waits for them.
+ * Returns false if there is none left, or if a font has to be settled first.
+ */
+export function fireLoadTimer(isWaiting: boolean): boolean {
   if (evaluating) return false;
   keepNoted();
-  if (videoTime !== null) return false; // They run when the video gets there.
+  if (videoTime !== null && !isWaiting) return false;
   // As in a frame, fonts take no time. So a timer that is a time limit for a font does not fire before it.
   if (pendingFonts().length > 0) return false;
   try {
-    return fireNextTimer();
+    return videoTime === null ? fireNextTimer() : videoTime.early();
   } catch (error) {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
@@ -254,6 +257,7 @@ export function beginEvaluating(): void {
   if (evaluating) return;
   keepNoted();
   if (videoTime === null) keep(dropTimers());
+  else videoTime.endWait();
   takePackageLines(); // If the host has not run the promise jobs yet.
   reportCaughtNames(loadProblems);
   evaluating = true;
@@ -306,13 +310,14 @@ const RANDOM_FROM_SEED = {
 } as Record<string, string>;
 /** Null if they are errors. */
 export const videoTime = timeFollowsVideo ? new VideoTime() : null;
+const SHOWS_LAST = "A component shows the time at which it was last rendered. If it has to be right in every frame, call useCurrentFrame() in it.";
 /** Whoever looks at the picture has to know that this is not the real time. The first call is told, and also the first that asks for a date. */
 function tellTime(feature: string): void {
-  tellOnce("time", "timeFollows", feature, "the time follows the video, and is the same in every render", "To move something, useCurrentFrame() is safer, because it works in every order of frames.");
+  tellOnce("time", "timeFollows", feature, "the time follows the video, and is the same in every render", SHOWS_LAST);
 }
 function tellDate(feature: string): void {
   told.add("time"); // If this is the first call, one is enough.
-  tellOnce("date", "timeFollows", feature, "the date is that of the video, which starts at 2026-01-01T00:00:00Z, and not today's", "Pass a real date in as a prop.");
+  tellOnce("date", "timeFollows", feature, "the date is that of the video, which starts at 2026-01-01T00:00:00Z, and not today's", `Pass a real date in as a prop. ${SHOWS_LAST}`);
 }
 /** The list of compositions is no part of the video. This forgets the timers and random numbers that it took. */
 export function leaveOut(): () => void {
@@ -332,6 +337,11 @@ function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: 
 
 /** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
+
+/** Also if the time follows the video, because an element does not take yet what such a package writes into it. */
+function refuseMover(name: string | null): void {
+  if (name !== null && MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
+}
 
 /** In milliseconds. */
 let frameTime = 0;
@@ -375,6 +385,7 @@ const ITS_TIME = "Pass a date in as a prop. Set the time of an animation from us
  */
 function clock(feature: string): number {
   if (videoTime !== null) {
+    if (evaluating && hasPackage(MOVES_BY_CLOCK)) refuseMover(callingPackage());
     if (feature === "performance.now()") {
       tellTime(feature);
       return videoTime.now;
@@ -388,7 +399,7 @@ function clock(feature: string): number {
   }
   const name = callingPackage();
   if (name === null) refuse("notRepeatable", feature, "the time differs between runs, so this frame cannot be repeated", TIME_FROM_FRAME);
-  if (MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
+  refuseMover(name);
   answerPackage(`the time in ${name}`, "this package asked for the time, and got the time of the frame, counted from 1970-01-01. If a date is shown, it is in 1970. If the package animates by itself, this picture is wrong", ITS_TIME);
   return frameTime + now; // A package that waits for a timer must see that time has passed.
 }
@@ -429,7 +440,7 @@ export const forgetCaughtNames = (): void => void takeUndefinedNames?.();
 let randomState = 1;
 export { random as randomNow };
 function random(feature: string): number {
-  if (videoTime !== null) tellOnce("random", "randomRepeats", feature, "the numbers are the same in every render", 'Use random("name") from remotion for a number that belongs to one thing.');
+  if (videoTime !== null) tellOnce("random", "randomRepeats", feature, "the numbers are the same in every render", "If one of them has to stay the same when the project changes, write it into the project.");
   else if (evaluating) {
     const name = callingPackage();
     if (name === null) refuse("notRepeatable", feature, "the value differs between runs, so this frame cannot be repeated", RANDOM_FROM_SEED[feature] ?? RANDOM_FROM_SEED["Math.random()"]!);
