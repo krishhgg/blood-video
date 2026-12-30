@@ -279,10 +279,10 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
     const written = use && writtenPath(use);
     const remotion = origins.remotion(file, written);
     if (remotion !== null) {
-      return [problem("remotionNpmPackage", feature, `this leads to the npm package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
+      return [problem("remotionNpmPackage", feature, `this leads to the package "${remotion}", which must not be bundled`, `Import "${remotion}" by its name, not through an alias, a link or a file path.`, at)];
     }
     if (!fromOwn && origins.isReactDom(file)) {
-      return [problem("needsBrowser", feature, `this leads to the npm package "${REACT_DOM}", which needs a browser. Imported by that name, ${ONLY_THESE}`, BROWSER_FIX, at)];
+      return [problem("needsBrowser", feature, `this leads to the package "${REACT_DOM}", which needs a browser. Imported by that name, ${ONLY_THESE}`, BROWSER_FIX, at)];
     }
     return !fromOwn && origins.isOutside(file, written, use && use.importer) ? [outsideRoot(feature, at)] : [];
   };

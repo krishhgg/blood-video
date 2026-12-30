@@ -1,7 +1,6 @@
 // Diagnostics, version 0: docs/contracts/diagnostics.md. It also lists the codes below.
 import { builtinModules } from "node:module";
 import type { Message } from "esbuild";
-import { packageName } from "./not-found.ts";
 import { ONLY_THESE } from "./react-dom.ts";
 
 export interface SourcePosition {
@@ -91,7 +90,7 @@ function explain(message: Message): Explanation {
       message: "this import was not found",
       fix: /^[./]/.test(unresolved)
         ? "Check that the file exists and that the path matches its name, including upper and lower case."
-        : `If it is a package, add ${packageName(unresolved)} to the dependencies of this project and install it. If it is an alias, add it to compilerOptions.paths in tsconfig.json.`,
+        : "Check how the name is written. If it is an alias, add it to compilerOptions.paths in tsconfig.json.",
     };
   }
   const missing = (/^No matching export in "blood-video:.*" for import "(.*)"/.exec(text) ?? /^Import "(.*)" will always be undefined .* in "blood-video:/.exec(text))?.[1];
