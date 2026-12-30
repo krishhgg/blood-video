@@ -16,6 +16,12 @@ const mapOf = (sources: string[], more = {}) => JSON.stringify({ version: 3, sou
 const inline = (map: string) => `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(map).toString("base64")}\n`;
 const ABSOLUTE = mapOf(["/home/someone/private/a.ts"]);
 
+/** The text, and what is percent-encoded in it, also more than once. */
+function decoded(text: string): string {
+  const next = text.replace(/(%[0-9a-f]{2})+/gi, (found) => Buffer.from(found.replaceAll("%", ""), "hex").toString());
+  return next === text ? text : `${text}\n${decoded(next)}`;
+}
+
 /** The bundle folder as one text, with what is base64 in it decoded as well. */
 function everythingIn(folder: string): string {
   const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => statSync(join(folder, name)).isFile());
@@ -76,6 +82,54 @@ test("the source map of the project's own file or of a data: URL brings nothing 
     const { everything } = await build(t, { "src/index.js": USE.replace('"dep"', JSON.stringify(from)), ...files });
     assert.doesNotMatch(everything, SECRETS, from.slice(0, 20));
   }
+});
+
+test("a source map in a data: URL brings nothing in, however it is encoded, and the script still runs", async (t) => {
+  const inner = mapOf(["PRIVATE.ts"], { mappings: "AAAA" });
+  const code = (rest: string) => `${MODULE}\n${rest}`;
+  const js = (text: string) => `data:text/javascript,${encodeURIComponent(text)}`;
+  const base64 = (text: string) => `data:text/javascript;base64,${Buffer.from(text).toString("base64")}`;
+  const urls = {
+    "with #": js(code(`//# sourceMappingURL=data:application/json,${encodeURIComponent(inner)}`)),
+    "with @": js(code(`//@ sourceMappingURL=data:application/json,${encodeURIComponent(inner)}`)),
+    "with a character set": js(code(`//# sourceMappingURL=data:application/json;charset=utf-8,${encodeURIComponent(inner)}`)),
+    "as base64": js(code(inline(inner))),
+    "base64 in base64": base64(code(inline(inner))),
+    "in a data: URL inside": js(`export * from ${JSON.stringify(base64(code(inline(inner))))};`),
+  };
+  for (const [name, url] of Object.entries(urls)) {
+    const written = JSON.stringify(url);
+    const ways: Record<string, Files> = {
+      direct: { "src/index.js": `import { a, b } from ${written};\nout.push(a, b);\n` },
+      "through another file": { "src/index.js": 'import { a, b } from "./dep.js";\nout.push(a, b);\n', "src/dep.js": `export * from ${written};\nout.push();\n` },
+      "with escapes": { "src/index.js": `import { a, b } from ${written.replace("data:", "\\x64ata:")};\nout.push(a, b);\n` },
+      "in a package": { ...dep(`export * from ${written};\nout.push();\n`), "src/index.js": USE },
+    };
+    for (const [way, files] of Object.entries(ways)) {
+      const { everything, script } = await build(t, files);
+      // Text in base64 inside other base64 needs a second look.
+      const again = [...decoded(everything).matchAll(/[\w+/]{16,}={0,2}/g)].map(([found]) => decoded(Buffer.from(found, "base64").toString())).join("\n");
+      assert.doesNotMatch(`${decoded(everything)}\n${again}`, SECRETS, `${name}, ${way}`);
+      assert.equal(await engines.V8("globalThis.out = [];", script, "JSON.stringify(out)"), "[1,2]", `${name}, ${way}`);
+    }
+  }
+});
+
+test("only a comment loses its source map, and the same words in a string or in JSX stay", async (t) => {
+  const url = "data:application/json,";
+  const kept = [
+    `const text = "//# sourceMappingURL=${url}abc"; const more = '/*@ sourceMappingURL=${url}abc */';`,
+    `const regex = /# sourceMappingURL=data:text,a/; const long = \``,
+    `//# sourceMappingURL=${url}abc`,
+    `\`;`,
+    `export const Title = () => <p>//# sourceMappingURL=${url}abc</p>;`,
+  ].join("\n");
+  const secret = encodeURIComponent(ABSOLUTE);
+  const code = `${kept}\nconst both = "//# sourceMappingURL=${url}abc"; //# sourceMappingURL=${url}${secret}*/${secret}\n/*@ sourceMappingURL=${url}${secret} */ out.push(text, more, both);\n//# sourceMappingURL=${url}${secret}\n`;
+  const { everything, map } = await build(t, { "src/index.js": code });
+  assert.doesNotMatch(everything, SECRETS);
+  const cut = `${kept}\nconst both = "//# sourceMappingURL=${url}abc"; //# sourceMappingURL=${url}\n/*@ sourceMappingURL=${url}*/ out.push(text, more, both);\n//# sourceMappingURL=${url}\n`;
+  assert.equal(map.sourcesContent[map.sources.indexOf("src/index.js")]?.replace(/\n\/\/# sourceMappingURL=data:application\/json,(\{\})?$/, ""), cut);
 });
 
 test("the source map of a style sheet brings nothing into the script's map", async (t) => {

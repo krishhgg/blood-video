@@ -12,6 +12,7 @@ import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLoc
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
+import { carriesMap, dataText, withoutInlineMaps } from "./inline-maps.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { keepFiles, leadToLazyFiles } from "./lazy-files.ts";
 import { loaderOf, readable } from "./loader.ts";
@@ -657,16 +658,6 @@ function inputPath(source: string, inputs: esbuild.Metafile["inputs"]): string |
   }
 }
 
-/** The text of a data: URL. */
-function dataText(url: string): string | null {
-  const [, base64, data = ""] = /^data:[^,]*?(;base64)?,(.*)$/s.exec(url) ?? [];
-  try {
-    return base64 ? Buffer.from(decodeURIComponent(data), "base64").toString() : decodeURIComponent(data);
-  } catch {
-    return null;
-  }
-}
-
 /**
  * esbuild follows the source map of a file that readableFiles() has to leave alone, and of a data: URL. Such a map can bring
  * in any path and any text, also under the name of a file that is in the bundle. So the texts are compared as well.
@@ -680,7 +671,11 @@ function withoutForeignSources({ root, assets }: Context, map: string, inputs: e
   const isOwn = (source: string | null, index: number) => {
     const text = sourcesContent[index];
     if (source === null || typeof text !== "string") return false;
-    if (source.startsWith("dataurl:")) return text === dataText(source.slice("dataurl:".length));
+    // The name of such a source is the whole URL. So one that has a source map in it is left out, name and text.
+    if (source.startsWith("dataurl:")) {
+      const url = source.slice("dataurl:".length);
+      return text === dataText(url) && !carriesMap(url);
+    }
     const path = inputPath(source, inputs);
     if (path === null) return false;
     if (path.startsWith(`${OWN}:`) || (text === "" && Object.hasOwn(inputs, `(disabled):${path}`))) return true;
@@ -694,13 +689,6 @@ function withoutForeignSources({ root, assets }: Context, map: string, inputs: e
   const kept = <T>(list: readonly T[]) => list.map((one, index) => (own[index] ? one : null));
   // The list does not say which source a name is from.
   return JSON.stringify({ ...payload, sources: kept(sources), sourcesContent: kept(sourcesContent), names: names.map(() => "") });
-}
-
-/** The source map that a file carries in itself can hold the texts of other files. */
-function withoutInlineMaps(map: string): string {
-  const { sourcesContent, ...rest } = JSON.parse(map) as SourceMapPayload;
-  const cut = (text: string) => text.replace(/([#@]\s*sourceMappingURL=data:[^,\r\n]*;base64,)[\w+/=%-]+/g, "$1").replace(/([#@]\s*sourceMappingURL=data:(?![^,\r\n]*;base64,)[^,\r\n]*,).*?(?=\s*\*\/|$)/gm, "$1");
-  return JSON.stringify({ ...rest, sourcesContent: sourcesContent.map((text) => (typeof text === "string" ? cut(text) : text)) });
 }
 
 const major = (version: string) => version.split(".")[0];
@@ -899,7 +887,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const script = Buffer.from(`${addKeyedPositions(code, map)}Object.defineProperty(globalThis, "__bloodVideoLines", { value: ${JSON.stringify(table)}, configurable: true });\n//# sourceMappingURL=bundle.js.map\n`);
   const invalid = syntaxProblem(script.toString(), map);
   if (invalid) return fail(...diagnostics, invalid);
-  const cleanMap = withoutInlineMaps(map);
+  const cleanMap = await withoutInlineMaps(map, (source) => built.metafile.inputs[inputPath(source, built.metafile.inputs) ?? ""]?.imports ?? []);
   return {
     ...report(diagnostics),
     ok: true,

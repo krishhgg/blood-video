@@ -16,7 +16,7 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | --- | --- |
 | `bundle.json` | List of the files, as in the [Bundle contract](../../docs/contracts/bundle.md) |
 | `bundle.js` | One script with React, react-reconciler, our writing API and the project |
-| `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included, without the source maps in them. A source map in an input file is ignored, so positions point to the installed or generated file. |
+| `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included, without the source maps in them. An imported `data:` URL with a source map in it ends before that map there. A source map in an input file is ignored, so positions point to the installed or generated file. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
 | `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256. If a font from the [font lock file](../../docs/contracts/font-lock.md) is among them, so is its licence text. |
 
