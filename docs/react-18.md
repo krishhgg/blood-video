@@ -23,6 +23,8 @@ Each of these is the warning BV3019 for the component, in the frame that draws i
 
 These throw an error in React 19: refs as text, `React.createFactory`, a component that returns an object with `render`, and elements made by a copy of React 18's own code. An error boundary of the project can hide such an error, as it can hide any other.
 
+**`@react-three/fiber` before version 9 does not run at all.** It takes a part of React that 19 no longer has, while it loads. The bundler stops with BV1015. Version 9 is made for React 19.
+
 ## Not reported
 
 The picture can differ in these cases, and only the warning BV1015 points at them.

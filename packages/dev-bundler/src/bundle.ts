@@ -22,6 +22,7 @@ import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
+import { oldFiber } from "./old-fiber.ts";
 import { oldReactIs } from "./old-react-is.ts";
 import { packageLines } from "./package-lines.ts";
 import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
@@ -1041,6 +1042,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     })),
     ...(await browserProblems(root, inputNames, first)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
+    ...oldFiber(root, built.metafile.inputs, first.sizes, start.sourcefile),
     ...settings,
   ];
 

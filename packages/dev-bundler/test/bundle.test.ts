@@ -1561,6 +1561,20 @@ test("a react-is older than React 19 is a warning if it is in the bundle", async
   assert.deepEqual(await found({ ...use("types"), ...npmPackage("types", { "index.js": development }), ...reactIs("react-is", "16.13.1") }), []);
 });
 
+test("a @react-three/fiber made for an older React is an error if the project loads it", async (t) => {
+  const fiber = (version: string) => npmPackage("@react-three/fiber", { "index.js": "export const Canvas = () => null;\n" }, { type: "module", version });
+  const film = 'import { Canvas } from "@react-three/fiber";\nconsole.log(Canvas);\n';
+  const found = async (files: Files) => (await run(installSample(tempFolder(t), files))).diagnostics.map((one) => [one.code, one.severity, one.feature]);
+  for (const version of ["8.18.0", "7.0.29"]) assert.deepEqual(await found({ "src/index.ts": film, ...fiber(version) }), [["BV1015", "error", `@react-three/fiber ${version}`]]);
+  // Through another package, as with @react-three/drei.
+  const drei = npmPackage("drei", { "index.js": 'const { Canvas } = require("@react-three/fiber");\nexports.Stage = Canvas;\n' });
+  assert.deepEqual(await found({ "src/index.ts": 'import { Stage } from "drei";\nconsole.log(Stage);\n', ...drei, ...fiber("8.0.0") }), [["BV1015", "error", "@react-three/fiber 8.0.0"]]);
+  assert.deepEqual(await found({ "src/index.ts": film, ...fiber("9.8.2") }), []);
+  // Installed, but not in the film, or perhaps never loaded.
+  assert.deepEqual(await found(fiber("8.18.0")), []);
+  assert.deepEqual(await found({ "src/index.ts": 'export const later = () => import("@react-three/fiber");\nconsole.log(later);\n', ...fiber("8.18.0") }), []);
+});
+
 test("wrong entries and roots are errors", async (t) => {
   const root = installSample(tempFolder(t));
   for (const options of [{ root: join(root, "public") }, { root: join(root, "gone") }, { entry: join(root, "src") }, { entry: join(root, "gone.ts") }]) {
