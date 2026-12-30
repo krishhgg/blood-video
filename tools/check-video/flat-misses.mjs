@@ -12,12 +12,17 @@ function distances(pixels, width, height) {
     for (let y = from; y !== to; y += step) {
       for (let x = step > 0 ? 0 : width - 1; x >= 0 && x < width; x += step) {
         const at = y * width + x;
-        for (const [dx, dy] of [[-step, 0], [-1, -step], [0, -step], [1, -step]]) {
-          if (x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue;
-          const other = at + dy * width + dx;
+        const look = (other) => {
           if (pixels[other] !== pixels[at]) out[at] = out[other] = 1;
-          else out[at] = Math.min(out[at], out[other] + 1);
-        }
+          else if (out[other] + 1 < out[at]) out[at] = out[other] + 1;
+        };
+        // The one before it in this row, and the three in the row before.
+        if (x - step >= 0 && x - step < width) look(at - step);
+        if (y === from) continue;
+        const before = at - step * width;
+        if (x > 0) look(before - 1);
+        look(before);
+        if (x < width - 1) look(before + 1);
       }
     }
   };
@@ -41,19 +46,26 @@ export function flatMisses(rgba, i420, width, height, line) {
   const over = new Uint8Array(size);
   const groups = DISTANCES.map((upTo) => ({ upTo, flat: 0, over: 0 }));
   const total = { flat: 0, over: 0, error: 0 };
+  // Neighbours are mostly alike, so the last colours and their error are kept.
+  let [lastColour, lastCode, error] = [-1, -1, 0];
   for (let at = 0; at < size; at++) {
     if (!flat[at]) continue;
     const x = at % width;
     const chroma = size + (((at - x) / width) >> 1) * (width / 2) + (x >> 1);
-    const found = toRgb(i420[at], i420[chroma], i420[chroma + size / 4]);
-    const error = Math.max(...found.map((value, channel) => Math.abs(value - rgba[at * 4 + channel])));
-    over[at] = error > line ? 1 : 0;
-    const group = groups.find(({ upTo }) => (far[at] || Infinity) <= upTo);
-    for (const counted of [total, group]) {
-      counted.flat++;
-      counted.over += over[at];
+    const [a, b, c] = [i420[at], i420[chroma], i420[chroma + size / 4]];
+    const code = (a << 16) | (b << 8) | c;
+    if (code !== lastCode || pixels[at] !== lastColour) {
+      [lastCode, lastColour] = [code, pixels[at]];
+      error = Math.max(...toRgb(a, b, c).map((value, channel) => Math.abs(value - rgba[at * 4 + channel])));
+      total.error = Math.max(total.error, error);
     }
-    total.error = Math.max(total.error, error);
+    over[at] = error > line ? 1 : 0;
+    let group = 0;
+    while ((far[at] || Infinity) > groups[group].upTo) group++;
+    groups[group].flat++;
+    groups[group].over += over[at];
+    total.flat++;
+    total.over += over[at];
   }
 
   const areas = [];
