@@ -300,3 +300,18 @@ test("the capture stops if the browser does not answer, and gives no picture", a
   await assert.rejects(page.next(), /^Error: frame 1: the browser did not answer in 1 seconds \(Runtime.evaluate\)$/);
   await page.close();
 });
+
+test("an <animate> of an SVG begins in the frame that shows it", async () => {
+  const picture = '<svg id="a" width="600" height="20" style="display: block"><rect height="20" fill="#f00"><animate attributeName="width" from="0" to="600" dur="1s" fill="freeze"/></rect></svg>';
+  for (const first of [0, 3]) {
+    const page = await open("", `reference.show = (n) => { if (n === ${first}) document.body.innerHTML = ${JSON.stringify(picture)}; };`);
+    near(await bars(page, 12), Array.from({ length: 12 }, (_, n) => Math.max(n - first, 0) * 20));
+  }
+});
+
+test("a video that plays is named, because it goes by the real clock", async () => {
+  const page = await open("", `reference.show = (n) => { if (n === 0) { const canvas = document.createElement("canvas"); canvas.getContext("2d"); const video = document.createElement("video"); video.muted = true; video.srcObject = canvas.captureStream(); video.play().catch(() => {}); document.body.append(video); } };`);
+  await page.next({ keep: false });
+  assert.deepEqual(await page.asked(), [{ what: "a playing <video>", frame: 0, followed: false }]);
+  await page.close();
+});

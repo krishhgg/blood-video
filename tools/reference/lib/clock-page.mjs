@@ -35,7 +35,7 @@ export async function clockPages({ entry, publicFolder }) {
     start: `import "blood-video-tools"; import "remotion"; import "hand-over"; import ${JSON.stringify(resolve(entry))}; import { show } from "blood-video-tools"; show(new URLSearchParams(location.search).get("composition"));`,
     "hand-over": "window.reference.handOver();",
     // What our components make of a feature that is not supported yet. Nothing may be drawn without it, so the capture stops.
-    problems: "export function PROBLEM({ problem }) { window.reference.fail(`${problem.feature}: ${problem.message}`); return null; }",
+    problems: "export function PROBLEM({ problem }) { if (problem.severity === 'error') window.reference.fail(`${problem.feature}: ${problem.message}`); return null; }",
   };
   const own = {
     name: "reference-page",

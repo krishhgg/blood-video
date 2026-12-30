@@ -8,6 +8,7 @@ import { clockPages } from "../lib/clock-page.mjs";
 import { decode } from "../lib/compare.mjs";
 import { REPO } from "../lib/files.mjs";
 import { launchDriven } from "../lib/driven-page.mjs";
+import { serve } from "../lib/page-server.mjs";
 
 let browser;
 const servers = [];
@@ -143,6 +144,18 @@ test("motion moves with the frames", async () => {
   const begin = found.findLastIndex(([opacity]) => opacity < 0.002);
   assert.ok(begin <= 2, JSON.stringify(found));
   for (const [n, pair] of found.entries()) for (const one of pair) assert.ok(Math.abs(one - Math.min(Math.max(n - begin, 0) / 12, 1)) < 0.05, JSON.stringify(found));
+});
+
+test("a picture from another server is shown, and there is no worker", async () => {
+  const other = await serve(() => '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#0f0"/></svg>');
+  try {
+    const page = await open(`const Main = () => <><img src="${other.url}/a.svg" style={{ display: "block" }} /><p>{typeof Worker}</p></>;`);
+    const { data } = decode(await page.next());
+    assert.deepEqual([...data.subarray(0, 4)], [0, 255, 0, 255]);
+    assert.equal(await page.evaluate("document.body.innerText.trim()"), "undefined");
+  } finally {
+    await other.close();
+  }
 });
 
 const stops = (name, component, message, options) =>

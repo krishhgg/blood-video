@@ -38,6 +38,7 @@ export function installClock(page, { fps, start, timeline = 0 }) {
   const asked = new Map();
   const errors = [];
   const decoded = new WeakMap(); // The address by picture.
+  const drawings = new WeakMap(); // When each SVG with animations of its own came into the page.
 
   const note = (what, isOurs = true) => {
     if (!asked.has(what)) asked.set(what, { what, frame, followed: isOurs });
@@ -129,6 +130,19 @@ export function installClock(page, { fps, start, timeline = 0 }) {
     while (document.fonts.status === "loading") await document.fonts.ready;
     const fresh = [...document.images].filter((image) => image.loading !== "lazy" && decoded.get(image) !== image.src);
     for (const image of fresh) decoded.set(image, image.src);
+    // The browser does not move <animate> and its like with the frames that we ask for. So each drawing gets its time by hand.
+    for (const inside of document.querySelectorAll("animate, animateMotion, animateTransform, set")) {
+      let drawing = inside.ownerSVGElement;
+      while (drawing?.ownerSVGElement) drawing = drawing.ownerSVGElement;
+      if (!drawing) continue;
+      if (!drawings.has(drawing)) {
+        drawings.set(drawing, now);
+        drawing.pauseAnimations();
+      }
+      drawing.setCurrentTime((now - drawings.get(drawing)) / 1000);
+    }
+    // A video goes on by the real clock.
+    for (const { paused, localName } of document.querySelectorAll("video, audio")) if (!paused) note(`a playing <${localName}>`, false);
     await Promise.all(fresh.map((image) => image.decode().catch(() => {}))); // The capture reports a file that does not load.
     await rest();
   }
@@ -191,6 +205,9 @@ export function installClock(page, { fps, start, timeline = 0 }) {
       waiting.delete(id);
       running.delete(id);
     });
+
+    // They would run by the real clock. Our renderer has none either, and libraries then do the work in the page.
+    for (const name of ["Worker", "SharedWorker"]) delete page[name];
 
     const date = (what) => (note(what), start + time());
     class VideoDate extends RealDate {
@@ -263,7 +280,7 @@ export function installClock(page, { fps, start, timeline = 0 }) {
       else Object.defineProperty(owner, name, { ...before, value: new Proxy(before.value, { apply: (f, self, args) => (note(what, false), Reflect.apply(f, self, args)), construct: (f, args, target) => (note(what, false), Reflect.construct(f, args, target)) }) });
     };
     watch(page, "requestIdleCallback", "requestIdleCallback()");
-    for (const name of ["Worker", "SharedWorker", "AudioContext"]) watch(page, name, name);
+    watch(page, "AudioContext", "AudioContext");
     for (const name of ["postTask", "yield"]) watch(page.Scheduler?.prototype, name, `scheduler.${name}()`);
     for (const name of Object.getOwnPropertyNames(page.Temporal?.Now ?? {})) watch(page.Temporal.Now, name, `Temporal.Now.${name}()`);
     const { DateTimeFormat } = page.Intl;

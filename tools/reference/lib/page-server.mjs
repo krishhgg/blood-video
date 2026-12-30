@@ -12,7 +12,8 @@ export async function serve(find) {
   const server = createServer((request, response) => {
     // With these two, the browser tells the page its time in steps of 0.005 ms and not of 0.1 ms. CSS animations run by the same steps.
     response.setHeader("cross-origin-opener-policy", "same-origin");
-    response.setHeader("cross-origin-embedder-policy", "require-corp");
+    // "credentialless" still lets a project show a picture from another server.
+    response.setHeader("cross-origin-embedder-policy", "credentialless");
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
     const body = find(path);
     response.statusCode = body === null ? 404 : 200;
