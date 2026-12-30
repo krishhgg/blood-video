@@ -115,10 +115,11 @@ same opus/COPYING opus/COPYING
 
 # No path of this machine is given to configure, because libvpx keeps its options in the library.
 # VP9 only, encoder and decoder, without the programs, the tests and the foreign code that those need.
+# --size-limit is for the decoder, and the same as in src/vp9_read.blood.
 # -fwrapv: Give signed overflow a defined result.
 mkdir "$work/vpx-build"
 cd "$work/vpx-build"
-step "Configuring libvpx $VPX_VERSION" ../vpx/configure --target="$target" --enable-pic \
+step "Configuring libvpx $VPX_VERSION" ../vpx/configure --target="$target" --enable-pic --size-limit=8192x8192 \
   --disable-vp8 --disable-examples --disable-tools --disable-docs --disable-unit-tests \
   --disable-webm-io --disable-libyuv --extra-cflags="-g0 -fwrapv"
 step "Building libvpx" make -j"$jobs"

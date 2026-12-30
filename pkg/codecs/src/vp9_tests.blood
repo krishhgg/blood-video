@@ -148,6 +148,8 @@ test "wrong settings are refused" {
             assert open_error(config) == range
         }
         for config in [Vp9Config { quality: 0, ..SMALL }, Vp9Config { quality: 63, speed: 5, key_interval: 1, threads: 64, ..SMALL }] { assert open_error(config) == "" }
+        assert open_error(Vp9Config { width: 8194, ..SMALL }) == "unsupported: a video of 8194x180 pixels. On Linux a side can have up to 8192"
+        assert open_error(Vp9Config { height: 8194, ..SMALL }) == "unsupported: a video of 320x8194 pixels. On Linux a side can have up to 8192"
         assert open_error(Vp9Config { width: 321, ..SMALL }) == "invalid: this pixel format needs an even width and height"
         let rates = "unsupported: libvpx takes from 1 to 1000000000 pictures in a second"
         assert open_error(Vp9Config { rate: timeline.Timebase.new(1, 2)?, ..SMALL }) == rates

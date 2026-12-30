@@ -10,13 +10,23 @@ priv struct ReaderHandle { priv raw: u64 }
 /// The functions of `c/vp9_read.c`.
 pub extern service VpxRead {
     priv fn reason(status: i32) -> std.ffi.CStr = "bvvp9_reason"
-    priv fn open(width: u32, height: u32, threads: u32, mut status: i32) -> Option<ReaderHandle> = "bvvp9_read_open"
-    priv fn close(d: ReaderHandle) = "bvvp9_read_close"
-    priv fn read(d: ReaderHandle, @ptr data: [u8], size: u32, shown: u32, @ptr mut out: [u8], room: u64) -> i32 = "bvvp9_read"
+    priv fn open(width: u32, height: u32, threads: u32, buffers: u32, most: u64, mut status: i32) -> Option<ReaderHandle> = "bvvp9_read_open"
+    priv fn close(d: ReaderHandle) -> u32 = "bvvp9_read_close"
+    priv fn read(d: ReaderHandle, @ptr data: [u8], size: u32, shown: u32, again: u32, @ptr mut out: [u8], room: u64) -> i32 = "bvvp9_read"
 }
 
-/// The most pixels of a picture: 8192x4352, the largest that a VP9 level names.
-pub const MAX_READ_PIXELS: u64 = 35_651_584
+/// The longest side of a picture, for this decoder and for `Vp9Encoder`. `build.sh` gives libvpx the same limit.
+pub const MAX_SIDE: u32 = 8192
+/// So many pictures libvpx may hold at a time: 8 for later frames and 8 that it works on, says its `vpx_frame_buffer.h`.
+priv const MOST_BUFFERS: u64 = 16
+/// The most memory for the pictures of one clip. It is enough for 8192x4352, the largest size of the VP9 levels.
+pub const MAX_READ_MEMORY: u64 = 900_000_000
+
+/// The most bytes that libvpx gets for one picture. It wants a border around each, which is less than 64 pixels wide here.
+priv fn buffer_size(width: u32, height: u32) -> u64 { (width.to_u64() + 128) * (height.to_u64() + 128) * 3 / 2 }
+
+/// The most memory that the pictures of a clip of this size can take while it is decoded.
+pub fn read_memory(width: u32, height: u32) -> u64 { MOST_BUFFERS * buffer_size(width, height) }
 
 /// Needs `defer d.close()` right after `open`.
 pub linear struct Vp9Reader {
@@ -31,18 +41,18 @@ pub linear struct Vp9Reader {
 
 /// The pictures do not depend on the number of threads.
 pub fn Vp9Reader.open(width: u32, height: u32, threads: u32) -> Vp9Reader needs { VpxRead } fails { bvideo.contract.MediaError } {
-    if width == 0 || height == 0 || width > 65536 || height > 65536 || width.to_u64() * height.to_u64() > MAX_READ_PIXELS {
-        fail unsupported("a clip of ${width}x$height pixels is too large, or has none")
-    }
+    if width == 0 || height == 0 { fail invalid("a clip without pixels") }
+    if width > MAX_SIDE || height > MAX_SIDE { fail unsupported("a clip of ${width}x$height pixels. A side can have up to $MAX_SIDE") }
+    if read_memory(width, height) > MAX_READ_MEMORY { fail unsupported("a clip of ${width}x$height pixels, which needs more than $MAX_READ_MEMORY bytes of memory") }
     if threads == 0 || threads > 64 { fail invalid("the number of threads is out of range") }
     let status = 0i32
-    let .Some(handle) = VpxRead.open(width, height, threads, mut status) else { fail read_failed(status) }
+    let .Some(handle) = VpxRead.open(width, height, threads, MOST_BUFFERS.to_u32(), buffer_size(width, height), mut status) else { fail read_failed(status) }
     Vp9Reader { handle, width, height, colours: .None, has_failed: false }
 }
 
 pub fn Vp9Reader.close(move d: Vp9Reader) needs { VpxRead } {
     let Vp9Reader { handle, .. } = move d
-    VpxRead.close(handle)
+    let _ = VpxRead.close(handle)
 }
 
 /// How many bytes a picture has: every pixel of Y, then Cb and Cr at half size, rounded up.
@@ -65,9 +75,9 @@ pub fn Vp9Reader.read(mut d: Vp9Reader, packet: [u8], mut out: [u8]) -> () needs
             if d.colours is .Some(first) && first != now { fail unsupported("the colours change within the clip") }
             d.colours = .Some(now)
         }
-        // libvpx gets every frame alone, so it cannot find other frames than we did.
-        let data = packet[f.from..f.to]
-        let status = VpxRead.read(d.handle, data, data.len().to_u32(), if f.is_shown { 1 } else { 0 }, mut out, room)
+        // A frame that is shown again ends after its first byte. For all others the C code finds a next frame behind the end.
+        let data = packet[f.from..if f.is_again { f.from + 1 } else { f.to }]
+        let status = VpxRead.read(d.handle, data, data.len().to_u32(), if f.is_shown { 1 } else { 0 }, if f.is_again { 1 } else { 0 }, mut out, room)
         if status != 0 { fail read_failed(status) }
     }
     d.has_failed = false
@@ -86,6 +96,8 @@ priv fn read_failed(status: i32) -> bvideo.contract.MediaError needs { VpxRead }
         -2 => bvideo.contract.MediaError.Failed { why: "libvpx gave more pictures than a packet has" },
         -3 => bvideo.contract.MediaError.Failed { why: "libvpx gave a picture of another size or kind" },
         -4 => bvideo.contract.MediaError.Failed { why: "a picture of the clip is damaged" },
+        -5 => invalid("more bytes follow after the end of a frame"),
+        -6 => bvideo.contract.MediaError.Failed { why: "libvpx asked for more memory than a clip of this size needs" },
         _ => {
             let reason = VpxRead.reason(status).to_str() ?? "no readable reason"
             bvideo.contract.MediaError.Failed { why: "libvpx cannot decode the clip: $reason" }
