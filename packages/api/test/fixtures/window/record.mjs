@@ -56,7 +56,7 @@ function inOpenPage(questions) {
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   document.body.textContent = btoa(JSON.stringify({ isSecure: isSecureContext, parts, answers }));
 }
-/** In a third page. Each question has 100 ms, one after the other, ten times. */
+/** In a third page. Each question has 60 ms, one after the other, ten times. */
 async function inMessagePage(questions) {
   const ask = (code) =>
     new Promise((answer) => {
@@ -65,19 +65,24 @@ async function inMessagePage(questions) {
       const run = (0, eval)(`"use strict"; (a, b, channel, log) => { ${code} }`);
       requestAnimationFrame(() => {
         run(channel.port1, channel.port2, channel, (...values) => void logged.push(...values));
-        setTimeout(() => answer(logged), 100);
+        setTimeout(() => answer(logged), 60);
       });
     });
   const all = [];
   for (const [code] of questions) all.push([]);
   for (let round = 0; round < 10; round++) for (const [at, [code]] of questions.entries()) all[at].push(await ask(code));
-  document.body.textContent = btoa(JSON.stringify(all));
+  await fetch("/answer", { method: "POST", body: JSON.stringify(all) });
 }
 const messageHtml = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inMessagePage})(${JSON.stringify(asked.MESSAGES)})</script>`;
 const html = `<!doctype html><meta charset="utf-8"><style>body { margin: 0; height: 100vh; overflow: hidden }</style><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)}, ${JSON.stringify(LOADING)})</script>`;
 // From a server on this machine, as in a render, because a file has fewer names: https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
 const openHtml = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inOpenPage})(${JSON.stringify(asked.NAVIGATOR)})</script>`;
-const server = createServer(({ url }, response) => response.setHeader("content-type", "text/html").end(url === "/open" ? openHtml : url === "/messages" ? messageHtml : html)).listen(0, "127.0.0.1");
+let told;
+const server = createServer((request, response) => {
+  const { url } = request;
+  if (url === "/answer") return void request.setEncoding("utf8").toArray().then((parts) => told(parts.join("")));
+  response.setHeader("content-type", "text/html").end(url === "/open" ? openHtml : url === "/messages" ? messageHtml : html);
+}).listen(0, "127.0.0.1");
 await new Promise((resolve) => server.on("listening", resolve));
 const profile = mkdtempSync(join(tmpdir(), "blood-video-window-"));
 /** `more` are flags of the browser. */
@@ -85,11 +90,23 @@ async function look(address, ...more) {
   const { stdout } = await promisify(execFile)(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${profile}`, ...more, "--dump-dom", address], { maxBuffer: 1 << 26 });
   return JSON.parse(Buffer.from(/<body>([\w+/=]+)<\/body>/.exec(stdout)[1], "base64").toString());
 }
+/** For a page that needs animation frames, and sends its answers when it is done. */
+async function watch(address) {
+  const answer = new Promise((resolve) => (told = resolve));
+  const running = execFile(chrome, ["--headless", "--no-sandbox", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`, address]);
+  const ended = new Promise((resolve) => running.on("exit", resolve));
+  try {
+    return JSON.parse(await Promise.race([answer, ended.then(() => "null")]));
+  } finally {
+    running.kill();
+    await ended;
+  }
+}
 try {
   const { port } = server.address();
   const facts = await look(`http://127.0.0.1:${port}/`);
   const open = await look(`http://page.test:${port}/open`, "--host-resolver-rules=MAP page.test 127.0.0.1");
-  const messages = await look(`http://127.0.0.1:${port}/messages`, "--timeout=40000");
+  const messages = await watch(`http://127.0.0.1:${port}/messages`);
   if (!facts.isSecure || open.isSecure) throw new Error("The first page is not a secure context, or the second one is");
   const wrong = QUESTIONS.flatMap(([code, expected], at) => (JSON.stringify(facts.answers[at]) === JSON.stringify(expected) ? [] : [`${code}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(facts.answers[at])}`]));
   asked.NAVIGATOR.forEach(([code, expected], at) => {

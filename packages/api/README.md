@@ -324,6 +324,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `x instanceof` such a class | `false` if we did not make `x`, otherwise BV3007. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `scrollX`, `scrollY`, `pageXOffset`, `pageYOffset`, and `scrollTop` and `scrollLeft` of `document.scrollingElement` | 0, because nobody scrolls the page. How far it could be scrolled depends on the layout, so `scrollHeight` is an error, and so is scrolling |
 | `AbortController`, `AbortSignal` | As in a browser, also as the option `signal` of `addEventListener()`. `AbortSignal.timeout()` and `AbortSignal.any()` are errors |
+| `MessageChannel`, `MessagePort` | As in a browser. A message takes no time of the video. It comes after the promise jobs, in its order among the timers that are due, and before the next animation frame. What can be sent is what `structuredClone()` copies. The event `close` and a list of what to transfer are errors, and so are more than 2,000 messages, timers and animation frames together in one frame |
 | `ResizeObserver`, `IntersectionObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as its `appendChild()` |
 | `document.defaultView` | The `window` |

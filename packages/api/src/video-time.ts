@@ -11,7 +11,9 @@ interface Timer {
   depth: number;
   /** Counts from the clock of a wait, and not from that of the video. */
   waits: boolean;
-  run: () => void;
+  isTask: boolean;
+  /** True if it is a task that has not ended. Then it goes on after the promise jobs, before everything else. */
+  run: () => unknown;
 }
 
 /** 1 January 2026, 00:00:00 UTC. Our own choice, taken from nowhere. Fixed, so that a video does not change with the day of its render. */
@@ -63,8 +65,12 @@ export class VideoTime {
     const asked = Number(delay);
     // HTML standard: the wait is a signed number of 32 bits. A larger one is 0, as in browsers.
     const wait = this.#atLeast(asked > 0 && asked < 2147483648 ? asked : 0, this.#depth);
-    this.#timers.set(++this.#last, { due: (this.#wait?.now ?? this.now) + wait, every: repeat ? wait : null, depth: this.#depth + 1, waits: this.#wait !== null, run: () => (run as Callback)(...args) });
+    this.#timers.set(++this.#last, { due: (this.#wait?.now ?? this.now) + wait, every: repeat ? wait : null, depth: this.#depth + 1, waits: this.#wait !== null, isTask: false, run: () => void (run as Callback)(...args) });
     return this.#last;
+  }
+  /** A task that takes no time. It has its place among the timers that are due, but is no timer: no 4 ms after many in a row. */
+  startTask(run: () => boolean): void {
+    this.#timers.set(++this.#last, { due: this.#wait?.now ?? this.now, every: null, depth: 0, waits: this.#wait !== null, isTask: true, run });
   }
   stopTimer(id: unknown): void {
     const timer = this.#timers.get(id as number);
@@ -189,19 +195,21 @@ export class VideoTime {
     this.#calls++;
     if (this.#wait !== null) this.now = this.#wait.now = Math.max(this.#wait.now, timer.due);
     else this.now = Math.max(this.now, Math.min(timer.due, this.#to));
-    if (timer.every === null) this.#timers.delete(id);
-    else {
+    if (timer.every !== null) {
       // At the end again, so that it does not come before others of the same time for ever.
       this.#timers.delete(id);
       this.#timers.set(id, timer);
       timer.waits = this.#wait !== null;
       timer.due += this.#atLeast(timer.every, timer.depth);
-    }
+    } else if (!timer.isTask) this.#timers.delete(id);
     this.#depth = timer.every === null ? timer.depth : timer.depth++;
+    let goesOn = false;
     try {
-      timer.run();
+      goesOn = timer.run() === true && timer.isTask;
     } finally {
       this.#depth = 0;
+      // One that goes on keeps its place.
+      if (timer.isTask && !goesOn) this.#timers.delete(id);
     }
     return true;
   }

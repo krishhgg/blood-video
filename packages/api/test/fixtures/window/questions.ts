@@ -155,7 +155,7 @@ export const NAVIGATOR: [code: string, answer: unknown][] = [
 
 /**
  * Messages between the two ports of a MessageChannel, and in which order they come with promise jobs, timers and animation frames.
- * The code runs in an animation frame, with `a` and `b` for the ports. What it gives to log() by the end of the next 100 ms is the answer.
+ * The code runs in an animation frame, with `a` and `b` for the ports. What it gives to log() by the end of the next 60 ms is the answer.
  * https://html.spec.whatwg.org/multipage/web-messaging.html#message-ports. It leaves open which of two kinds of tasks comes first. Where
  * that matters, the answer is what we expect of Chrome: the order in which they were asked for.
  */
