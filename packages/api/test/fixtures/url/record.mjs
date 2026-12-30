@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual, promisify } from "node:util";
-import { answerTo, CASES, mixed, PROGRAMS } from "./cases.mjs";
+import { answerTo, CASES, mixed, names, PROGRAMS } from "./cases.mjs";
 
 const target = join(import.meta.dirname, "../../observed-url.json");
 const [chrome, check, seed = "2"] = process.argv.slice(2);
@@ -27,7 +27,7 @@ if (chrome === undefined) {
   process.exit();
 }
 /** More than are written down. */
-const more = [...mixed(Number(seed)).take(60_000)];
+const more = [...mixed(Number(seed)).take(60_000), ...names(Number(seed)).take(20_000)];
 const inPage = (cases, programs) => {
   const text = JSON.stringify({ answers: cases.map((one) => answerTo(one, window.URL)), said: programs.map((code) => (0, eval)(code)) });
   document.body.textContent = btoa(text.replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`));

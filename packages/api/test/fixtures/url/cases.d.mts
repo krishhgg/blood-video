@@ -4,3 +4,4 @@ export const CASES: Case[];
 export const PROGRAMS: [code: string, answer: unknown][];
 export function mixed(seed: number): Generator<Case>;
 export function answerTo(one: Case, URL: unknown): string;
+export function names(seed: number): Generator<Case>;

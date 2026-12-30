@@ -44,7 +44,17 @@ export function* mixed(seed) {
     yield next(3) > 0 ? one : [...one, PARTS[next(PARTS.length)], text()];
   }
 }
-export const CASES = [...CHOSEN, ...mixed(1).take(600)];
+/** Names in other scripts, on their own. More than PLAIN_LETTERS in src/address.ts has. */
+const LETTERS = ["a", "z", "0", "-", ".", "É", "\u00e0", "\u00f6", "\u00ff", "\u00f8", "\u0430", "\u044f", "\u0451", "\u045f", "\u0416", "\u3042", "\u3096", "\u30a1", "\u30fc", "\u4e00", "\u6f22", "\u9fff", "\uac00", "\ud7a3", "xn--", "\u00df", "\u03c2", "\u0301", "\u3002"];
+export function* names(seed) {
+  const next = (below) => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0), Math.floor((seed / 2 ** 32) * below));
+  for (;;) yield [`https://${Array.from({ length: 1 + next(9) }, () => LETTERS[next(next(3) ? LETTERS.length - 5 : LETTERS.length)]).join("")}/`, null];
+}
+const NAMED = [
+  "\u0442\u0435\u0441\u0442", "\u0422\u0415\u0421\u0422.ru", "b\u00fccher.example", "B\u00dcCHER.example", "%D1%82%D0%B5%D1%81%D1%82", "\u65e5\u672c\u8a9e.jp", "\ud55c\uad6d.kr", "a\u00e9b\u00e8", "\u00e9-", "-\u00e9", "\u00e9..a", "\u00e9.", "\u00e9 a", "\u00e9*", "\u00e9.1", "1.\u00e9", "ab--\u00e9",
+  "xn--e1aybc", "XN--E1AYBC", "xn--bcher-kva.example", "xn--wgv71a119e", "xn--", "xn--a", "xn--a-", "xn--abc-", "xn--e1aybc.xn--", "xn--zzzzzz", "xn--99999999", "xn--ls8h", "xn--BCHER-KVA", "a.xn--\u00e9", "\u00e9".repeat(70), "a".repeat(70), "stra\u00dfe", "\ud83d\ude00", "e\u0301",
+].map((name) => [`https://${name}/a`, null]);
+export const CASES = [...CHOSEN, ...mixed(1).take(600), ...NAMED, ...names(1).take(100)];
 
 /** What all parts say, in a line. An error is its name. Runs in the page too, so it uses nothing from around it. */
 export function answerTo([address, base, part, value], URL) {

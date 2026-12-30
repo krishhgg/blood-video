@@ -1,6 +1,6 @@
 // Reads and writes addresses, for URL and URLSearchParams: https://url.spec.whatwg.org/. The states and their order are those of its section 4.4,
-// but a part that no character can end early is taken in one step. A host with letters outside of ASCII is an error with its name, because
-// it needs the tables of UTS 46.
+// but a part that no character can end early is taken in one step. A host with letters outside of ASCII is an error with its name if it
+// needs the tables of UTS 46.
 import { refuse } from "./problem.ts";
 import { TextDecoder, TextEncoder } from "./text-coding.ts";
 
@@ -155,13 +155,95 @@ function writeIpv6(address: readonly number[]): string {
 const unsure = (text: string, how: string): never => refuse("browserGlobal", `URL of ${JSON.stringify(text.slice(0, 80))}`, `it is not certain what a browser makes of it ${how}`, "Write the whole address.");
 const NO_HOST_CHARACTER = /[\0\t\n\r #/:<>?@[\\\]^|]/;
 const NO_DOMAIN_CHARACTER = /[\0-\x1f#%/:<>?@[\\\]^|\x7f]/;
+/**
+ * Letters that https://www.unicode.org/reports/tr46/ takes as they are, and that no letter beside them changes: small ones of Western Europe
+ * and of Cyrillic, Hiragana, Katakana, Chinese and Korean ones. All others need the tables of that standard.
+ */
+const PLAIN_LETTERS = /^[\0-\x7f\xe0-\xf6\xf8-\xff\u0430-\u045f\u3041-\u3096\u30a1-\u30fa\u30fc\u4e00-\u9fff\uac00-\ud7a3]*$/;
+/** A part of a name as it is written in an address. Null if that is not certain. */
+function labelOf(label: string): string | null {
+  if (label.startsWith("xn--")) {
+    const read = fromPunycode(label.slice(4));
+    return read !== null && /[^\0-\x7f]/.test(read) && labelOf(read) === label ? label : null;
+  }
+  if (!/[^\0-\x7f]/.test(label)) return label;
+  const written = PLAIN_LETTERS.test(label) ? `xn--${toPunycode(label)}` : "";
+  return written === "" || written.length > 63 ? null : written;
+}
+// https://www.rfc-editor.org/rfc/rfc3492, sections 5 and 6.
+const [BASE, T_MIN, T_MAX, SKEW, DAMP, FIRST_BIAS, FIRST] = [36, 1, 26, 38, 700, 72, 128];
+const DIGITS = "abcdefghijklmnopqrstuvwxyz0123456789";
+function biasAfter(delta: number, count: number, isFirst: boolean): number {
+  let left = Math.floor(delta / (isFirst ? DAMP : 2));
+  left += Math.floor(left / count);
+  let k = 0;
+  for (; left > ((BASE - T_MIN) * T_MAX) / 2; k += BASE) left = Math.floor(left / (BASE - T_MIN));
+  return k + Math.floor(((BASE - T_MIN + 1) * left) / (left + SKEW));
+}
+const threshold = (k: number, bias: number) => Math.min(Math.max(k - bias, T_MIN), T_MAX);
+function toPunycode(label: string): string {
+  const codes = [...label].map((one) => one.codePointAt(0)!);
+  const plain = codes.filter((code) => code < FIRST);
+  let written = String.fromCodePoint(...plain) + (plain.length > 0 ? "-" : "");
+  let [done, bias, delta, last] = [plain.length, FIRST_BIAS, 0, FIRST];
+  for (; done < codes.length; delta++, last++) {
+    const next = Math.min(...codes.filter((code) => code >= last));
+    delta += (next - last) * (done + 1);
+    last = next;
+    for (const code of codes) {
+      if (code < last) delta++;
+      if (code !== last) continue;
+      let left = delta;
+      for (let k = BASE; ; k += BASE) {
+        const t = threshold(k, bias);
+        if (left < t) break;
+        written += DIGITS[t + ((left - t) % (BASE - t))];
+        left = Math.floor((left - t) / (BASE - t));
+      }
+      written += DIGITS[left];
+      bias = biasAfter(delta, done + 1, done === plain.length);
+      delta = 0;
+      done++;
+    }
+  }
+  return written;
+}
+/** Null for a failure. */
+function fromPunycode(text: string): string | null {
+  const cut = Math.max(text.lastIndexOf("-"), 0);
+  const codes = [...text.slice(0, cut)].map((one) => one.codePointAt(0)!);
+  let [at, bias, sum, last] = [cut > 0 ? cut + 1 : 0, FIRST_BIAS, 0, FIRST];
+  while (at < text.length) {
+    const before = sum;
+    for (let [k, weight] = [BASE, 1]; ; k += BASE) {
+      const digit = at < text.length ? DIGITS.indexOf(text[at++]!) : -1;
+      if (digit < 0) return null;
+      sum += digit * weight;
+      const t = threshold(k, bias);
+      if (digit < t) break;
+      weight *= BASE - t;
+    }
+    if (sum > 2 ** 31) return null;
+    bias = biasAfter(sum - before, codes.length + 1, before === 0);
+    last += Math.floor(sum / (codes.length + 1));
+    sum %= codes.length + 1;
+    if (last > 0x10ffff) return null;
+    codes.splice(sum++, 0, last);
+  }
+  return String.fromCodePoint(...codes);
+}
+
 /** #concept-host-parser. Null for a failure. */
 function hostOf(text: string, isOpaque: boolean): string | null {
   if (text.startsWith("[")) return text.endsWith("]") ? ipv6(text.slice(1, -1)) : null;
   if (isOpaque) return NO_HOST_CHARACTER.test(text) ? null : encode(text, CONTROLS);
-  const domain = decode(text).toLowerCase();
+  let domain = decode(text).toLowerCase();
   if (domain.includes("\ufffd")) return null; // UTS 46 forbids it.
-  if (/[^\0-\x7f]/.test(domain)) refuse("browserGlobal", `URL with the host ${JSON.stringify(text)}`, "a name with letters outside of ASCII is not supported", 'Write it as a browser shows it in the address, with "xn--".');
+  if (/[^\0-\x7f]|(^|\.)xn--/.test(domain)) {
+    const written = domain.split(".").map(labelOf);
+    if (written.includes(null)) refuse("browserGlobal", `URL with the host ${JSON.stringify(text)}`, "a name with these letters is not supported", "Use a name with letters from a to z, or with Cyrillic, Japanese, Chinese or Korean letters or those of Western Europe.");
+    domain = written.join(".");
+  }
   if (domain === "" || NO_DOMAIN_CHARACTER.test(domain)) return null;
   return endsInNumber(domain) ? ipv4(domain) : domain.replaceAll(" ", "%20").replaceAll("*", "%2A");
 }
