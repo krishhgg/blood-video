@@ -66,6 +66,17 @@ globalThis.out = [make().is, size, loose, old];
   assert.deepEqual(drawn?.children.map(({ source }) => source ?? null), [{ fileName: "src/index.js", lineNumber: 5, columnNumber: 23 }, null]);
 });
 
+test("a file in loose mode that comes back only with the files that lead to later ones is still in loose mode", async (t) => {
+  const mode = "(function () { return this !== undefined; })()";
+  await check(t, {
+    // The first build drops side/index.js. It leads to a later file only through the module that node-imports.ts puts between.
+    ...pkg("side", { "index.js": 'import "only";\nimport * as all from "loose";\nexport const later = [all, () => import("loose")];\n' }),
+    ...pkg("only", { "index.js": `globalThis.only = ${mode};\n` }, { type: "commonjs" }),
+    ...pkg("loose", { "index.js": `module.exports = ${mode};\n` }, { type: "commonjs" }),
+    "src/index.js": 'import "side";\nimport loose from "loose";\nglobalThis.out = [loose, globalThis.only];\n',
+  }, [true, true]);
+});
+
 test("an import from an address that only a later build has is found too", async (t) => {
   const address = "https://host.example/a.js";
   const found = async (files: Files) => {

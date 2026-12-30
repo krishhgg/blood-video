@@ -893,6 +893,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     sourcefile: `${OWN}:entry`,
   };
   let built: Built;
+  // What the checks below ask. Every later build has the plugins in `always` too, so it keeps the same files.
   let first: Output;
   let always: esbuild.Plugin[] = [];
   try {
@@ -900,9 +901,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     first = outputOf(built);
     const { nameOf, placeOf } = inputNamesOf(context);
     const inputs = withNodeImports(built.metafile.inputs, placeOf);
-    const kept = new Set([...leadToLazyFiles(inputs)].filter(isOnDisk));
+    const leading = leadToLazyFiles(inputs);
+    const kept = new Set([...leading].filter(isOnDisk));
     always = [nodeImports(inputs, nameOf), keepFiles(kept, inputs, nameOf, placeOf)];
-    if (leadToLazyFiles(built.metafile.inputs).size > 0) {
+    if (leading.size > 0) {
       const second = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), always);
       const unknown = Object.keys(second.metafile.inputs).filter((input) => !isNodeImport(input) && !Object.hasOwn(built.metafile.inputs, input));
       if (unknown.length > 0) return fail(fault(`the builds have different files: ${unknown.join(", ")}`));
