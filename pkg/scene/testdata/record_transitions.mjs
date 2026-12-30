@@ -29,6 +29,8 @@ const LONG = {
   "flex-grow": ["0", "1", "2.5"], "flex-shrink": ["1", "0", "2"], "flex-basis": ["auto", ...EXTENTS], "flex-direction": ["row", "column"], "flex-wrap": ["nowrap", "wrap"], "row-gap": ["normal", "0", "6px", "10%"], "column-gap": ["normal", "0", "6px"],
   "justify-content": SPREADS, "align-content": SPREADS, "align-items": ["normal", "center", "flex-end"], "align-self": ["auto", "center", "stretch"],
   overflow: ["visible", "hidden"], opacity: ["1", "0.5", "0"], "background-color": COLORS, "background-image": ["none", "linear-gradient(red, blue)", "linear-gradient(blue, red)", "linear-gradient(90deg, #111, #222 30%)"],
+  "aspect-ratio": ["auto", "1", "2 / 2", "16 / 9", "0 / 1"],
+  "-webkit-text-fill-color": ["red", "#0f06", "currentcolor", "lime"], "background-clip": ["border-box", "text"],
   "background-size": ["auto", "20px", "20px 10%", "auto 10%", "50% auto", "0", "cover", "contain", "calc(10% + 3px) 4px"], "background-position-x": ["0%", "10px", "right", "calc(10% + 3px)", "0px"], "background-position-y": ["0%", "10px", "bottom", "-20%"], "background-repeat": ["repeat", "no-repeat", "repeat-x"],
   "box-shadow": ["none", "1px 2px 3px red", "0 0 4px", "1px 2px 3px red, 5px 5px blue"], transform: ["none", "scale(2)", "translate(10%, 2px)", "translate(0)", "rotate(30deg)", "scale(2) rotate(30deg)", "scale(1)"], "transform-origin": ["50% 50%", "0 0", "left"],
 };

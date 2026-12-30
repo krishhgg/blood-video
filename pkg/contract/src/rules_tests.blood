@@ -1146,8 +1146,12 @@ test "layers of which one repeats need a group in a round box, and a warning if 
                 assert needs_of_tiles(square, [flat(0.0), layer_of(a, one), layer_of(b, two)]) == .Nothing
                 for alpha in [0.5f32, 1.0] { assert needs_of_tiles(square, [flat(alpha), layer_of(a, one), layer_of(b, two)]) == (if pale || faint { TileNeeds.Warning } else { TileNeeds.Nothing }) }
             }
-            // Without tiles each pixel has its own colour.
+            // Without tiles each pixel has its own colour, and only the number of layers counts.
+            let many = if pale || faint { TileNeeds.Warning } else { TileNeeds.Nothing }
             assert needs_of_tiles(round, [layer_of(false, one), layer_of(false, two)]) == .Nothing
+            assert needs_of_tiles(square, [layer_of(false, one), layer_of(false, two)]) == .Nothing
+            assert needs_of_tiles(round, [flat(1.0), layer_of(false, one), layer_of(false, two)]) == many
+            assert needs_of_tiles(square, [flat(1.0), layer_of(false, one), layer_of(false, two)]) == many
         }
         // A colour under one layer. One that cannot be seen does not count.
         assert needs_of_tiles(round, [flat(0.0), layer_of(true, one)]) == .Nothing

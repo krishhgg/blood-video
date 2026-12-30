@@ -1,5 +1,5 @@
 /// CSS text split into tokens, as in the CSS Syntax specification. Only what the supported
-/// properties need: no escapes, braces or URLs.
+/// properties need: no escapes or braces.
 namespace bvideo.scene
 
 /// Longest value that is read, in bytes. The browser has no such limit.
@@ -19,6 +19,8 @@ pub enum Token {
     /// Without the `#`.
     Hash(str),
     Text(str),
+    /// The address in a `url()` without quotes. With quotes it is `Open`, `Text` and `Close`.
+    Url(str),
     /// A name and its opening parenthesis. The name is empty for a parenthesis alone.
     Open(str),
     Close,
@@ -37,6 +39,9 @@ pub struct BadValue {}
 
 /// The tokens of one value, read from left to right.
 pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv units: Units }
+
+/// Whether one of the units counts from the size of a container.
+fn Values.asks_container(v: Values) -> bool { v.tokens.any({ t => t is .Dimension { unit, .. } && unit.starts_with("cq") }) }
 
 priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 priv fn is_name_start(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b >= 0x80 }
@@ -99,6 +104,20 @@ priv fn without_zero(bytes: [u8]) -> str {
     out.into_str_lossy()
 }
 
+/// The address from `from` to the closing parenthesis, and the place after that.
+priv fn read_plain_url(b: [u8], from: u64) -> (str, u64) fails { BadValue } {
+    let end = from
+    while end < b.len() && !is_space(b[end]) && b[end] != ')' {
+        // CSS Syntax 3, 4.3.6: a quote, an opening parenthesis or a control character makes it a bad one.
+        if b[end] == '"' || b[end] == '\'' || b[end] == '(' || b[end] == '\\' || (b[end] < 32 && b[end] != 0) || b[end] == 127 { fail BadValue {} }
+        end += 1
+    }
+    let stop = end
+    while is_space(peek_byte(b, stop)) { stop += 1 }
+    if peek_byte(b, stop) != ')' { fail BadValue {} }
+    (without_zero(b[from..end]), stop + 1)
+}
+
 fn Values.read(text: str) -> Values fails { BadValue } {
     if text.len() > MAX_VALUE { fail BadValue {} }
     let b: [u8] = text
@@ -130,8 +149,16 @@ fn Values.read(text: str) -> Values fails { BadValue } {
             let end = name_end(b, i)
             let name = lower(b[i..end])
             if peek_byte(b, end) == '(' {
-                tokens.push(.Open(move name))
-                i = end + 1
+                let next = end + 1
+                while is_space(peek_byte(b, next)) { next += 1 }
+                if name == "url" && peek_byte(b, next) != '"' && peek_byte(b, next) != '\'' {
+                    let (url, stop) = read_plain_url(b, next)?
+                    tokens.push(.Url(url))
+                    i = stop
+                } else {
+                    tokens.push(.Open(move name))
+                    i = end + 1
+                }
             } else {
                 tokens.push(.Word { name, source: text[i..end].clone() })
                 i = end

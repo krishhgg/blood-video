@@ -78,11 +78,25 @@ priv fn paint_of(c: bvideo.contract.Command) -> Option<bvideo.contract.Paint> {
     match c {
         .FillPaint { paint, .. } => .Some(paint.clone()),
         .FillLinearGradient { start, end, stops, .. } => {
-            let plain: Vec<bvideo.contract.PlainStop> = [bvideo.contract.PlainStop { offset: s.offset, x: s.color.r, y: s.color.g, z: s.color.b, a: s.color.a } for s in stops]
+            let plain: Vec<bvideo.contract.PlainStop> = [plain_stop(s) for s in stops]
             .Some(.Linear { start, end, spread: .Pad, mix: .Premultiplied, stops: plain })
         },
         _ => .None,
     }
+}
+
+/// A `Color` is already multiplied by its alpha, and a `PlainStop` is not.
+priv fn plain_stop(s: bvideo.contract.Stop) -> bvideo.contract.PlainStop {
+    let c = s.color
+    if c.a <= 0.0 { return bvideo.contract.PlainStop { offset: s.offset, x: 0.0, y: 0.0, z: 0.0, a: 0.0 } }
+    bvideo.contract.PlainStop { offset: s.offset, x: c.r / c.a, y: c.g / c.a, z: c.b / c.a, a: c.a }
+}
+
+test "a stop of a tile is not multiplied by its alpha" {
+    let half = plain_stop(bvideo.contract.Stop { offset: 0.25, color: bvideo.contract.Color { r: 0.5, g: 0.25, b: 0.0, a: 0.5 } })
+    assert "${half.offset} ${half.x} ${half.y} ${half.z} ${half.a}" == "0.25 1.0 0.5 0.0 0.5"
+    let clear = plain_stop(bvideo.contract.Stop { offset: 1.0, color: bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 } })
+    assert "${clear.x} ${clear.a}" == "0.0 0.0"
 }
 
 test "a copy counts from the first one that reaches the box" {

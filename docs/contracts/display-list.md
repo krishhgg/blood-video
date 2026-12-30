@@ -223,9 +223,9 @@ Chromium applies the round corners of an element once to all layers of its backg
 
 | Answer | When | What the writer sends |
 |---|---|---|
-| `Nothing` | no layer repeats, or none of the rows below fits. Single pixels can still be up to 3 steps away, and [drawing.md](../drawing.md#repeated-gradients) lists that | each layer by itself, in the PushClip for the box if one is needed |
-| `Warning` | a square box, three or more layers, and a translucent gradient among them | the same, and it warns |
-| `Group` | a round box and two or more layers | PushClip, PushGroup, all layers with square shapes, PopLayer, PopClip |
+| `Nothing` | none of the rows below fits. Single pixels can still be up to 3 steps away, and [drawing.md](../drawing.md#repeated-gradients) lists that | each layer by itself, in the PushClip for the box if one is needed |
+| `Warning` | three or more layers with a translucent gradient among them, in a square box or if no layer repeats | the same, and it warns |
+| `Group` | a round box and two or more layers, of which one repeats | PushClip, PushGroup, all layers with square shapes, PopLayer, PopClip |
 | `GroupAndWarning` | the same, with a translucent gradient among the layers | the same group, and it warns |
 
 The warning says that single pixels where the layers cross can differ by a few steps of 255. Fewer layers or opaque colours avoid it, and in a box with two layers also no `border-radius`.

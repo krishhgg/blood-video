@@ -1,6 +1,6 @@
 namespace bvideo.contract
 
-/// What a writer has to do for the layers of a background if one of them is a repeated gradient.
+/// What a writer has to do for the layers of a background with gradients.
 @derive(Copy, Eq, Show)
 pub enum TileNeeds {
     /// Each layer is drawn by itself, in the PushClip for the box if it has one.
@@ -20,7 +20,7 @@ pub enum TileNeeds {
 pub fn needs_of_tiles(shape: RoundedRect, layers: Vec<Command>) -> TileNeeds {
     let r = shape.radii
     let is_round = [r.top_left, r.top_right, r.bottom_right, r.bottom_left].any { p => p.x > 0.0 && p.y > 0.0 }
-    if !(layers.any { l => l is .FillTiles { .. } }) { return .Nothing }
+    let repeats = layers.any { l => l is .FillTiles { .. } }
     // Those that can be seen, and whether a gradient among them is translucent.
     let (seen, faint) = (0u64, false)
     for layer in layers {
@@ -37,8 +37,8 @@ pub fn needs_of_tiles(shape: RoundedRect, layers: Vec<Command>) -> TileNeeds {
             _ => {},
         }
     }
-    if is_round && seen > 1 { return if faint { .GroupAndWarning } else { .Group } }
-    // Two layers in a square box were never more than 3 steps away.
+    if repeats && is_round && seen > 1 { return if faint { .GroupAndWarning } else { .Group } }
+    // Two layers in a square box are hardly ever more than 3 steps away, with repeats or without.
     if faint && seen > 2 { .Warning } else { .Nothing }
 }
 

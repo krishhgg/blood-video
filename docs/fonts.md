@@ -75,6 +75,7 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
+- [Tabular numbers](#tabular-numbers), with `tabular_numbers: true`.
 
 ## Reported as unsupported
 
@@ -91,6 +92,19 @@ In text:
 Both checks use one list of default features, because a font may put any feature in GSUB or in GPOS: abvm, blwm, calt, ccmp, chws, clig, curs, dist, kern, liga, locl, ltra, ltrm, mark, mkmk, rand, rclt, rlig and rvrn, and HarfBuzz's test features Harf, HARF, Buzz and BUZZ. It was measured in Chromium 161.0.8219.4 with a small font for each feature and table (`testdata/feature_fonts.py` and `testdata/capture_features.mjs` in `pkg/font`). HarfBuzz 15.0.0 has the same list without chws.
 
 Some reports are stricter than needed. Fonts with only one of the numr and dnom features are reported at fractions. So are other positioning rules that happen to move nothing, and marks in lookups that pass over bases or ligatures.
+
+### Tabular numbers
+
+`ShapeOptions.tabular_numbers` is `font-variant-numeric: tabular-nums`. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-variant-numeric-prop) says that it turns on the font's feature `tnum`, which gives digits of one width.
+
+- **A font without `tnum` keeps its digits,** also if they have different widths. Chromium changes nothing then: 72 texts in our four fonts, at 13.5, 48 and 300 px, start every character at the same place with and without it. Poppins and PT Serif have no `tnum`. The digits of PT Serif all have one width, those of Poppins do not, so numbers in Poppins move while they count.
+- **A rule that gives one glyph for one is applied.** Width and kerning are those of the new glyph.
+- **All lookups go in the order of the font's list,** as the [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/gsub) says, whatever feature they belong to. So a default feature after `tnum` sees the new digits.
+- **`tnum` counts only if the rules for the script and the language list it.** Those of DFLT do not help a script with rules of its own.
+- **Reported, not drawn:** `tnum` with any other kind of rule, or with single positions in GPOS, and a new glyph that is a mark. So is a default feature that replaces one of the digits, as above.
+- **Text next to text without it is set apart,** so there is no kerning between them, even if no glyph differs.
+
+`tabular_fonts.py` makes 40 fonts for this, and `capture_tabular.mjs` records them on Linux x86-64. A Chromium on Linux arm64 gives the same file. `tabular_tests.blood` compares every place with ours: 42 of the 57 lines with these fonts are the same within 1/64 px, and 15 are refused.
 
 ### Languages
 

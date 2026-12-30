@@ -2211,6 +2211,401 @@ background-size	1.25px auto calc(10% - 3px), 0 2em	0
 background-size	1px 12px calc(10% - 3px), cover	0	
 background-size	0, 2em auto 0.0px	0	
 background-size	calc(10% - 3px), calc(10% - 3px) calc(10% - 3px)	1	
+transform	skewX(calc(250turn + 0deg))	1	
+transform	skewX(calc(12 * -1))	0	
+transform	rotate(calc(7e1 * 0))	0	
+transform	skewY(calc(1.25 * -1))	0	
+transform	skewX(calc(-1 * -1))	0	
+transform	skewX(calc(0.0 * -1))	0	
+transform	rotate(calc(12 * -1))	0	
+transform	skewY(calc(.5deg * 0))	1	
+transform	skewX(calc(7e1 * 0))	0	
+transform	skewX(calc(.5 * -1))	0	
+transform	skewY(calc(2 * -1))	0	
+transform	skewY(calc(0.0deg))	1	
+transform	skewY(calc(100turn - (0deg / 4)))	1	
+transform	skewX(calc(250 * -1turn))	1	
+transform	rotate(calc(250 * 0))	0	
+transform	skewY(calc(250rad * -1))	1	
+transform	rotate(calc(1rad / 2))	1	
+transform	rotate(calc(+3deg - (0rad / 4)))	1	
+transform	skewX(calc(0turn * 2))	1	
+transform	rotate(calc(-0.75 * 1rad))	1	
+transform	skewY(calc(-1turn + 0.0deg))	1	
+transform	rotate(calc(1.25))	0	
+transform	rotate(calc(-1 * -1))	0	
+transform	rotate(calc(2grad / 2))	1	
+transform	skewY(calc(7e1grad * .5))	1	
+transform	skewX(calc(0 * -1))	0	
+transform	skewY(calc(12rad))	1	
+transform	skewX(calc(+3deg))	1	
+transform	skewX(calc(250deg))	1	
+transform	skewY(calc(.5 + 7e1turn))	0	
+transform	skewY(calc(-0.75 * -1))	0	
+transform	rotate(calc(100grad))	1	
+transform	skewY(calc(1deg))	1	
+transform	skewY(calc(-1))	0	
+transform	rotate(calc(0.0 * 12grad))	1	
+transform	skewY(calc(100grad * 0.0))	1	
+transform	rotate(calc(7e1turn / 100turn))	0	
+transform	scale(calc(2 - (+3 / 4)))	1	
+transform	scale(calc(+3 * -1))	1	
+transform	scale(calc(100 * 100%))	1	
+transform	scale(calc(100% + 50%))	1	
+transform	scale(calc(.5 * -0.75))	1	
+transform	scale(calc(250 * -1))	1	
+transform	scale(calc(100 * 120%))	1	
+transform	scale(calc(7e1 * 0))	1	
+transform	scale(calc(1.25 * -1))	1	
+transform	scale(calc(87.5% - (0% / 4)))	1	
+transform	scale(calc(-0.75 + 1))	1	
+transform	scale(calc(87.5% / 2))	1	
+transform	scale(calc(-0.75 - (250 / 4)))	1	
+transform	scale(calc(0%))	1	
+transform	scale(calc(.5 * -1))	1	
+transform	scale(calc(.5 / 2))	1	
+transform	scale(calc(-1 * 12))	1	
+transform	scale(calc(1 * -1))	1	
+transform	scale(calc(12 * -1))	1	
+transform	scale(calc(+3 * 1.25))	1	
+transform	scale(calc(-0.75 * -1))	1	
+transform	scale(calc(0.0 - (100 / 4)))	1	
+transform	scale(calc(-1 * 100%))	1	
+transform	scale(calc(0 * 1.25))	1	
+transform	scale(calc(0% * -0.75))	1	
+transform	scale(calc(0 * -5%))	1	
+transform	scale(calc(10%))	1	
+transform	scale(calc(.5 - (0 / 4)))	1	
+transform	scale(calc(87.5% - (10% / 4)))	1	
+transform	scale(calc(12 * 1.25))	1	
+transform	scale(calc(-5% - (33.3% / 4)))	1	
+transform	scale(calc(2 * 1.25))	1	
+transform	scale(calc(1.25 * 2))	1	
+transform	scale(calc(-5% / 0.5))	1	
+transform	scale(calc(100 * -1))	1	
+transform	scale(calc(-1 * 1))	1	
+transform	scale(calc(87.5% * 0))	1	
+transform	scale(calc(2 + -1))	1	
+background-image	linear-gradient(calc(-0.75 * 1rad), red, blue)	1	
+background-image	linear-gradient(calc(-1 * 12deg), red, blue)	1	
+background-image	linear-gradient(calc(-1 - (2grad / 4)), red, blue)	0	
+background-image	linear-gradient(calc(1rad + 250grad), red, blue)	1	
+background-image	linear-gradient(calc(+3 * -1), red, blue)	0	
+background-image	linear-gradient(calc(0.0grad), red, blue)	1	
+background-image	linear-gradient(calc(1turn / 0.5), red, blue)	1	
+background-image	linear-gradient(calc(0 * 1.25turn), red, blue)	1	
+background-image	linear-gradient(calc(+3deg / 0.5), red, blue)	1	
+background-image	linear-gradient(calc(0 * -1), red, blue)	0	
+background-image	linear-gradient(calc(100 * -1), red, blue)	0	
+background-image	linear-gradient(calc(0 / 2turn), red, blue)	0	
+background-image	linear-gradient(calc(-1rad + 7e1grad), red, blue)	1	
+background-image	linear-gradient(calc(1.25 * 1.25), red, blue)	0	
+background-image	linear-gradient(calc(0 * 100), red, blue)	0	
+background-image	linear-gradient(calc(7e1turn + 7e1deg), red, blue)	1	
+background-image	linear-gradient(calc(.5 * 0), red, blue)	0	
+background-image	linear-gradient(calc(1 * -1), red, blue)	0	
+background-image	linear-gradient(calc(.5rad - (0turn / 4)), red, blue)	1	
+background-image	linear-gradient(calc(12 * 1deg), red, blue)	1	
+background-image	linear-gradient(calc(12rad * 0.0), red, blue)	1	
+background-image	linear-gradient(calc(12turn / 2), red, blue)	1	
+background-image	linear-gradient(calc(250 * 0), red, blue)	0	
+background-image	linear-gradient(calc(12deg / 2), red, blue)	1	
+background-image	linear-gradient(calc(0 - (0.0deg / 4)), red, blue)	0	
+background-image	linear-gradient(calc(100grad * .5), red, blue)	1	
+background-image	linear-gradient(calc(+3turn), red, blue)	1	
+background-image	linear-gradient(calc(0 - (0 / 4)), red, blue)	0	
+background-image	linear-gradient(calc(0.0deg), red, blue)	1	
+background-image	linear-gradient(calc(0 * 100deg), red, blue)	1	
+background-image	linear-gradient(calc(2 * -1), red, blue)	0	
+background-image	linear-gradient(calc(100grad), red, blue)	1	
+background-image	linear-gradient(calc(1turn + 0.0rad), red, blue)	1	
+background-image	linear-gradient(calc(0.0rad / 2), red, blue)	1	
+background-image	linear-gradient(calc(0), red, blue)	0	
+background-image	linear-gradient(calc(7e1 * 7e1deg), red, blue)	1	
+background-image	linear-gradient(calc(+3deg / 2), red, blue)	1	
+background-image	linear-gradient(calc(-0.75 * -1), red, blue)	0	
+background-image	linear-gradient(calc(250grad * -0.75), red, blue)	1	
+background-image	linear-gradient(calc(0.0 * -1), red, blue)	0	
+z-index	calc(7e1)	1	
+z-index	calc(.5 * 12)	1	
+z-index	calc(100 / 0.5)	1	
+z-index	calc(250 * 0.0)	1	
+z-index	calc(7e1 + -0.75)	1	
+z-index	calc(1 * -1)	1	
+z-index	calc(2 * 0.0)	1	
+z-index	calc(-0.75 * -1)	1	
+z-index	calc(.5 - (+3 / 4))	1	
+z-index	calc(100 * -1)	1	
+z-index	calc(0 * 1)	1	
+z-index	calc(1.25)	1	
+z-index	calc(12 - (2 / 4))	1	
+z-index	calc(-1 + 100)	1	
+z-index	calc(.5 * -1)	1	
+z-index	calc(0.0)	1	
+z-index	calc(0.0 * .5)	1	
+z-index	calc(0 * 100)	1	
+z-index	calc(+3 * 1.25)	1	
+z-index	calc(-0.75 - (-0.75 / 4))	1	
+z-index	calc(7e1 * 1)	1	
+z-index	calc(+3 * 2)	1	
+z-index	calc(+3 * -1)	1	
+z-index	calc(1 - (-0.75 / 4))	1	
+z-index	calc(-1 - (1 / 4))	1	
+z-index	calc(+3 * 12)	1	
+z-index	calc(250 / 0.0)	1	
+z-index	calc(2)	1	
+z-index	calc(-0.75 * -0.75)	1	
+z-index	calc(1.25 * +3)	1	
+z-index	calc(100 * -0.75)	1	
+z-index	calc(100)	1	
+z-index	calc(0 * 250)	1	
+z-index	calc(100 + 2)	1	
+z-index	calc(+3 * +3)	1	
+z-index	calc(2 * -0.75)	1	
+z-index	calc(0.0 * -1)	1	
+opacity	calc(0 * -5%)	1	
+opacity	calc(+3 + -0.75)	1	
+opacity	calc(.5 / 2)	1	
+opacity	calc(33.3% + 100%)	1	
+opacity	calc(50% / -5%)	1	
+opacity	calc(50% / 2)	1	
+opacity	calc(-0.75 * 50%)	1	
+opacity	calc(7e1 * -1)	1	
+opacity	calc(50% + 33.3%)	1	
+opacity	calc(1 * -1)	1	
+opacity	calc(87.5% / 2)	1	
+opacity	calc(10% / 2)	1	
+opacity	calc(1)	1	
+opacity	calc(1 / 2)	1	
+opacity	calc(1.25 * 87.5%)	1	
+opacity	calc(+3 * 10%)	1	
+opacity	calc(-5%)	1	
+opacity	calc(0% - (10% / 4))	1	
+opacity	calc(100 + 250)	1	
+opacity	calc(50% * 1)	1	
+opacity	calc(120% + -5%)	1	
+opacity	calc(10%)	1	
+opacity	calc(+3 * .5)	1	
+opacity	calc(87.5% * -1)	1	
+opacity	calc(+3 * 0.0)	1	
+opacity	calc(33.3% + 87.5%)	1	
+opacity	calc(120% / 2)	1	
+opacity	calc(1 * 0%)	1	
+opacity	calc(50% * 12)	1	
+opacity	calc(10% + 120%)	1	
+opacity	calc(0 * 7e1)	1	
+opacity	calc(0.0 * -0.75)	1	
+opacity	calc(0 * -1)	1	
+opacity	calc(-5% - (0% / 4))	1	
+opacity	calc(100%)	1	
+opacity	calc(-5% + 0%)	1	
+opacity	calc(0% - (0% / 4))	1	
+opacity	calc(50% * +3)	1	
+flex-grow	calc(100 + 1)	1	
+flex-grow	calc(0.0)	1	
+flex-grow	calc(12 * -1)	1	
+flex-grow	calc(0 * 12)	1	
+flex-grow	calc(.5 * 1)	1	
+flex-grow	calc(100 * 12)	1	
+flex-grow	calc(2 + 2)	1	
+flex-grow	calc(0.0 + 1.25)	1	
+flex-grow	calc(-0.75)	1	
+flex-grow	calc(100 * .5)	1	
+flex-grow	calc(2 / 1.25)	1	
+flex-grow	calc(-0.75 * -1)	1	
+flex-grow	calc(-1 * -1)	1	
+flex-grow	calc(+3 * -1)	1	
+flex-grow	calc(0.0 + 1)	1	
+flex-grow	calc(.5 - (-1 / 4))	1	
+flex-grow	calc(-0.75 + 1.25)	1	
+flex-grow	calc(.5 * -1)	1	
+flex-grow	calc(1 * -0.75)	1	
+flex-grow	calc(0.0 * -1)	1	
+flex-grow	calc(.5)	1	
+flex-grow	calc(12)	1	
+flex-grow	calc(100 * -1)	1	
+flex-grow	calc(1.25 / 2)	1	
+flex-grow	calc(7e1 * -1)	1	
+flex-grow	calc(12 - (+3 / 4))	1	
+flex-grow	calc(-0.75 / 0.5)	1	
+flex-grow	calc(1 + 0)	1	
+flex-grow	calc(12 - (250 / 4))	1	
+flex-grow	calc(1.25 * 1)	1	
+flex-grow	calc(0.0 / 2)	1	
+flex-grow	calc(-1 - (12 / 4))	1	
+flex-grow	calc(+3 + 100)	1	
+flex-grow	calc(1.25 * -1)	1	
+flex-grow	calc(2 - (-1 / 4))	1	
+flex-grow	calc(0 - (0.0 / 4))	1	
+flex-grow	calc(.5 * 1.25)	1	
+flex-shrink	calc(0.0 * -1)	1	
+flex-shrink	calc(2 * -1)	1	
+flex-shrink	calc(100 + -1)	1	
+flex-shrink	calc(250 * -1)	1	
+flex-shrink	calc(0.0 * 1.25)	1	
+flex-shrink	calc(0)	1	
+flex-shrink	calc(.5 / 0.5)	1	
+flex-shrink	calc(7e1 - (-0.75 / 4))	1	
+flex-shrink	calc(-0.75 - (1.25 / 4))	1	
+flex-shrink	calc(7e1 * 1.25)	1	
+flex-shrink	calc(-1 - (.5 / 4))	1	
+flex-shrink	calc(1.25)	1	
+flex-shrink	calc(-0.75)	1	
+flex-shrink	calc(250 * -0.75)	1	
+flex-shrink	calc(250 - (2 / 4))	1	
+flex-shrink	calc(12 * 1)	1	
+flex-shrink	calc(1.25 - (.5 / 4))	1	
+flex-shrink	calc(1.25 / 0.5)	1	
+flex-shrink	calc(0 * 2)	1	
+flex-shrink	calc(2 + .5)	1	
+flex-shrink	calc(100 - (1 / 4))	1	
+flex-shrink	calc(-0.75 * 7e1)	1	
+flex-shrink	calc(12 / 2)	1	
+flex-shrink	calc(100 + 1.25)	1	
+flex-shrink	calc(100)	1	
+flex-shrink	calc(1.25 * 1)	1	
+flex-shrink	calc(-0.75 * 2)	1	
+flex-shrink	calc(-1 - (2 / 4))	1	
+flex-shrink	calc(0 / 0.5)	1	
+flex-shrink	calc(-0.75 * -1)	1	
+flex-shrink	calc(7e1)	1	
+flex-shrink	calc(-0.75 + .5)	1	
+flex-shrink	calc(0.0 / -1)	1	
+flex-shrink	calc(250 + 0.0)	1	
+flex-shrink	calc(1)	1	
+flex-shrink	calc(+3 * 1)	1	
+animation-iteration-count	calc(-0.75 * 12)	1	
+animation-iteration-count	calc(250 * -1)	1	
+animation-iteration-count	calc(-0.75)	1	
+animation-iteration-count	calc(2 + 1)	1	
+animation-iteration-count	calc(0.0 - (-0.75 / 4))	1	
+animation-iteration-count	calc(-0.75 * 0.0)	1	
+animation-iteration-count	calc(250 - (250 / 4))	1	
+animation-iteration-count	calc(7e1 * 0.0)	1	
+animation-iteration-count	calc(+3 + 12)	1	
+animation-iteration-count	calc(2 * -1)	1	
+animation-iteration-count	calc(1.25 + 7e1)	1	
+animation-iteration-count	calc(1.25 * 7e1)	1	
+animation-iteration-count	calc(2 + -1)	1	
+animation-iteration-count	calc(1.25 - (250 / 4))	1	
+animation-iteration-count	calc(1 * 0.0)	1	
+animation-iteration-count	calc(100 / 2)	1	
+animation-iteration-count	calc(12 + 1)	1	
+animation-iteration-count	calc(100 * -1)	1	
+animation-iteration-count	calc(7e1)	1	
+animation-iteration-count	calc(.5 * -1)	1	
+animation-iteration-count	calc(.5 - (.5 / 4))	1	
+animation-iteration-count	calc(0.0 * 1)	1	
+animation-iteration-count	calc(12 / 2)	1	
+animation-iteration-count	calc(0 * -1)	1	
+animation-iteration-count	calc(12 - (-0.75 / 4))	1	
+animation-iteration-count	calc(.5 + 0)	1	
+animation-iteration-count	calc(0 * 250)	1	
+animation-iteration-count	calc(-0.75 - (7e1 / 4))	1	
+animation-iteration-count	calc(1.25 - (12 / 4))	1	
+animation-iteration-count	calc(+3 - (100 / 4))	1	
+animation-iteration-count	calc(-0.75 * -1)	1	
+animation-iteration-count	calc(250 - (1 / 4))	1	
+animation-iteration-count	calc(-0.75 / 1)	1	
+animation-iteration-count	calc(12)	1	
+animation-iteration-count	calc(1)	1	
+animation-iteration-count	calc(0 + -0.75)	1	
+animation-iteration-count	calc(7e1 * 100)	1	
+animation-iteration-count	calc(-1)	1	
+background	text linear-gradient(red, blue)	1	
+background	text darkslategrey	1	
+background	text linear-gradient(red, blue) tan	1	
+background	text content-box grayish	0	
+background	text round repeat-y	0	
+background	none text	1	
+background	text tan linear-gradient(red, blue)	1	
+background	text	1	
+background	text padding-box	1	
+background	no-repeat text	1	
+background	repeat-y repeat-x content-box linear-gradient(red, blue) text	0	
+background	padding-box darkslategrey text	1	
+background	text padding-box round	1	
+background	rebeccapurple linear-gradient(red, blue) text round	1	
+background	transparent text text linear-gradient(red, blue) repeat-y space	0	
+background	padding-box space text	1	
+background	text currentcolor linear-gradient(red, blue)	1	
+background	text repeat-x repeat-y	0	
+background	repeat text rebeccapurple	1	
+background	text grayish border-box linear-gradient(red, blue)	0	
+background	text text	0	
+background	red text padding-box round round	1	
+background	border-box no-repeat no-repeat text linear-gradient(red, blue)	1	
+background	content-box text	1	
+background	padding-box repeat-y repeat-x text tan	0	
+background	linear-gradient(red, blue) text tan	1	
+background	text round border-box	1	
+background	content-box text linear-gradient(red, blue)	1	
+background	rebeccapurple text	1	
+background	padding-box repeat repeat-x text	0	
+background	repeat-y rebeccapurple text	1	
+background-clip	nonsense	0	
+background-clip	TEXT text	0	
+background-clip	padding-box, border	0	
+background-clip	border	0	
+background-clip	TEXT border	0	
+background-clip	TEXT	1	
+background-clip	TEXT, border-box	1	
+background-clip	text padding-box	0	
+background-clip	text	1	
+background-clip	text, border-box	1	
+background-clip	text text	0	
+background-clip	TEXT, padding-box	1	
+background-clip	text, text	1	
+background-clip	border-box	1	
+background-clip	padding-box	1	
+background-clip	padding-box, nonsense	0	
+background-clip	padding-box, TEXT	1	
+background-clip	TEXT, text	1	
+background-clip	border-box nonsense	0	
+background-clip	border-box border-box	0	
+background-clip	TEXT, nonsense	0	
+background-clip	border-box border	0	
+background-clip	text TEXT	0	
+background-clip	border-box, border	0	
+background-clip	nonsense, nonsense	0	
+background-clip	TEXT TEXT	0	
+background-clip	padding-box, padding-box	1	
+-webkit-text-fill-color	tan	1	
+-webkit-text-fill-color	hsla(2rad -5% 33.3%)	1	
+-webkit-text-fill-color	hsl(400 1 50% / 1.5)	1	
+-webkit-text-fill-color	rgb(87.5%, 10%, 0%)	1	
+-webkit-text-fill-color	rgb(33.3% 87.5% 255)	1	
+-webkit-text-fill-color	hsl(200.5, 10%, 33.3%, 1)	1	
+-webkit-text-fill-color	Tomato	1	
+-webkit-text-fill-color	red	1	
+-webkit-text-fill-color	#67a	1	
+-webkit-text-fill-color	hsl(90 -5% 87.5%)	1	
+-webkit-text-fill-color	rgb(0% 87.5% 50% / 0)	1	
+-webkit-text-fill-color	hsl(400 0% 100% / 0.25)	1	
+-webkit-text-fill-color	hsl(90 12.5 87.5% / 0)	1	
+-webkit-text-fill-color	hsl(120deg 50% 0% / .5)	1	
+-webkit-text-fill-color	rgb(33.3%, -5%, 100%)	1	
+-webkit-text-fill-color	rgb(87.5%, 87.5%, 50%)	1	
+-webkit-text-fill-color	hsl(400 50% 87.5%)	1	
+-webkit-text-fill-color	hsl(400, 77, 10%, 55%)	0	
+-webkit-text-fill-color	hsla(359, 120%, 50%, 1)	1	
+-webkit-text-fill-color	#18d9baFb	1	
+-webkit-text-fill-color	currentcolor	1	
+-webkit-text-fill-color	rgba(255, 0, 12.5, 1)	1	
+-webkit-text-fill-color	#Add97bd	0	
+-webkit-text-fill-color	#Ff4dee	1	
+-webkit-text-fill-color	darkslategrey	1	
+-webkit-text-fill-color	rgb(255, 255, 128)	1	
+-webkit-text-fill-color	grayish	0	
+-webkit-text-fill-color	hsla(200.5, 10%, -5%, 0.25)	1	
+-webkit-text-fill-color	#e5ecAd2	0	
+-webkit-text-fill-color	#876b17be	1	
+-webkit-text-fill-color	rgba(0 254.5 300)	1	
+-webkit-text-fill-color	#ed8b4	0	
+-webkit-text-fill-color	rgb(50% 33.3% 100%)	1	
+-webkit-text-fill-color	rgb(10% 87.5% -5%)	1	
+-webkit-text-fill-color	hsl(120deg, 254.5, 50%)	0	
+-webkit-text-fill-color	RGB(127.49 127.49 255)	1	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)
@@ -2355,3 +2750,695 @@ color	white	1	rgb(255, 255, 255)
 color	whitesmoke	1	rgb(245, 245, 245)
 color	yellow	1	rgb(255, 255, 0)
 color	yellowgreen	1	rgb(154, 205, 50)
+aspect-ratio	auto	1	
+aspect-ratio	1	1	
+aspect-ratio	16/9	1	
+aspect-ratio	16 / 9	1	
+aspect-ratio	0.4	1	
+aspect-ratio	1.5/2.5	1	
+aspect-ratio	0	1	
+aspect-ratio	0/1	1	
+aspect-ratio	1/0	1	
+aspect-ratio	-1	0	
+aspect-ratio	1/-1	0	
+aspect-ratio	1/	0	
+aspect-ratio	/1	0	
+aspect-ratio	1 1	0	
+aspect-ratio	1/2/3	0	
+aspect-ratio	1px	0	
+aspect-ratio	50%	0	
+aspect-ratio	none	0	
+aspect-ratio	auto 1	1	
+aspect-ratio	1 auto	1	
+aspect-ratio	auto 2/3	1	
+aspect-ratio	2/3 auto	1	
+aspect-ratio	auto auto	0	
+aspect-ratio	1 / auto	0	
+aspect-ratio	calc(1 + 1)	1	
+aspect-ratio	calc(16 / 9)	1	
+aspect-ratio	calc(2 * 8)/calc(3 * 3)	1	
+aspect-ratio	calc(-1)	1	
+aspect-ratio	calc(-1)/2	1	
+aspect-ratio	max(1, 2)/3	1	
+aspect-ratio	1e3/1e-3	1	
+aspect-ratio	calc(1px)	0	
+aspect-ratio	calc(10px / 2px)	1	
+aspect-ratio	+2/3	1	
+aspect-ratio	.5	1	
+aspect-ratio	2/3 1	0	
+container-type	normal	1	
+container-type	inline-size	1	
+container-type	size	1	
+container-type	INLINE-SIZE	1	
+container-type	block-size	0	
+container-type	none	0	
+container-type	auto	0	
+container-type	scroll-state	1	
+container-type	size scroll-state	1	
+container-type	inline-size scroll-state	1	
+container-type	size inline-size	0	
+container-type	inline-size, size	0	
+container-type		0	
+container-name	none	1	
+container-name	a	1	
+container-name	card-header	1	
+container-name	a b	1	
+container-name	a a	1	
+container-name	none a	0	
+container-name	a none	0	
+container-name	a, b	0	
+container-name	and	0	
+container-name	or	0	
+container-name	not	0	
+container-name	NOT	0	
+container-name	a or	0	
+container-name	default	0	
+container-name	auto	1	
+container-name	normal	1	
+container-name	size	1	
+container-name	'a'	0	
+container-name	1a	0	
+container-name	--a	1	
+container-name	\31 a	1	
+container-name	revert-layer	1	
+container	none	1	
+container	a	1	
+container	card-header	1	
+container	a b	1	
+container	a a	1	
+container	none a	0	
+container	a none	0	
+container	a, b	0	
+container	and	0	
+container	or	0	
+container	not	0	
+container	NOT	0	
+container	a or	0	
+container	default	0	
+container	auto	1	
+container	normal	1	
+container	size	1	
+container	'a'	0	
+container	1a	0	
+container	--a	1	
+container	\31 a	1	
+container	revert-layer	1	
+container	none / normal	1	
+container	none / inline-size	1	
+container	none / size	1	
+container	none / INLINE-SIZE	1	
+container	none / block-size	0	
+container	none / none	0	
+container	none / auto	0	
+container	none / scroll-state	1	
+container	a / normal	1	
+container	a / inline-size	1	
+container	a / size	1	
+container	a / INLINE-SIZE	1	
+container	a / block-size	0	
+container	a / none	0	
+container	a / auto	0	
+container	a / scroll-state	1	
+container	card-header / normal	1	
+container	card-header / inline-size	1	
+container	card-header / size	1	
+container	card-header / INLINE-SIZE	1	
+container	card-header / block-size	0	
+container	card-header / none	0	
+container	card-header / auto	0	
+container	card-header / scroll-state	1	
+container	a b / normal	1	
+container	a b / inline-size	1	
+container	a b / size	1	
+container	a b / INLINE-SIZE	1	
+container	a b / block-size	0	
+container	a b / none	0	
+container	a b / auto	0	
+container	a b / scroll-state	1	
+container	a a / normal	1	
+container	a a / inline-size	1	
+container	a a / size	1	
+container	a a / INLINE-SIZE	1	
+container	a a / block-size	0	
+container	a a / none	0	
+container	a a / auto	0	
+container	a a / scroll-state	1	
+container	none a / normal	0	
+container	none a / inline-size	0	
+container	none a / size	0	
+container	none a / INLINE-SIZE	0	
+container	none a / block-size	0	
+container	none a / none	0	
+container	none a / auto	0	
+container	none a / scroll-state	0	
+container	a none / normal	0	
+container	a none / inline-size	0	
+container	a none / size	0	
+container	a none / INLINE-SIZE	0	
+container	a none / block-size	0	
+container	a none / none	0	
+container	a none / auto	0	
+container	a none / scroll-state	0	
+container	a, b / normal	0	
+container	a, b / inline-size	0	
+container	a, b / size	0	
+container	a, b / INLINE-SIZE	0	
+container	a, b / block-size	0	
+container	a, b / none	0	
+container	a, b / auto	0	
+container	a, b / scroll-state	0	
+container	and / normal	0	
+container	and / inline-size	0	
+container	and / size	0	
+container	and / INLINE-SIZE	0	
+container	and / block-size	0	
+container	and / none	0	
+container	and / auto	0	
+container	and / scroll-state	0	
+container	or / normal	0	
+container	or / inline-size	0	
+container	or / size	0	
+container	or / INLINE-SIZE	0	
+container	or / block-size	0	
+container	or / none	0	
+container	or / auto	0	
+container	or / scroll-state	0	
+container	not / normal	0	
+container	not / inline-size	0	
+container	not / size	0	
+container	not / INLINE-SIZE	0	
+container	not / block-size	0	
+container	not / none	0	
+container	not / auto	0	
+container	not / scroll-state	0	
+container	NOT / normal	0	
+container	NOT / inline-size	0	
+container	NOT / size	0	
+container	NOT / INLINE-SIZE	0	
+container	NOT / block-size	0	
+container	NOT / none	0	
+container	NOT / auto	0	
+container	NOT / scroll-state	0	
+container	a or / normal	0	
+container	a or / inline-size	0	
+container	a or / size	0	
+container	a or / INLINE-SIZE	0	
+container	a or / block-size	0	
+container	a or / none	0	
+container	a or / auto	0	
+container	a or / scroll-state	0	
+container	default / normal	0	
+container	default / inline-size	0	
+container	default / size	0	
+container	default / INLINE-SIZE	0	
+container	default / block-size	0	
+container	default / none	0	
+container	default / auto	0	
+container	default / scroll-state	0	
+container	auto / normal	1	
+container	auto / inline-size	1	
+container	auto / size	1	
+container	auto / INLINE-SIZE	1	
+container	auto / block-size	0	
+container	auto / none	0	
+container	auto / auto	0	
+container	auto / scroll-state	1	
+container	normal / normal	1	
+container	normal / inline-size	1	
+container	normal / size	1	
+container	normal / INLINE-SIZE	1	
+container	normal / block-size	0	
+container	normal / none	0	
+container	normal / auto	0	
+container	normal / scroll-state	1	
+container	size / normal	1	
+container	size / inline-size	1	
+container	size / size	1	
+container	size / INLINE-SIZE	1	
+container	size / block-size	0	
+container	size / none	0	
+container	size / auto	0	
+container	size / scroll-state	1	
+container	'a' / normal	0	
+container	'a' / inline-size	0	
+container	'a' / size	0	
+container	'a' / INLINE-SIZE	0	
+container	'a' / block-size	0	
+container	'a' / none	0	
+container	'a' / auto	0	
+container	'a' / scroll-state	0	
+container	1a / normal	0	
+container	1a / inline-size	0	
+container	1a / size	0	
+container	1a / INLINE-SIZE	0	
+container	1a / block-size	0	
+container	1a / none	0	
+container	1a / auto	0	
+container	1a / scroll-state	0	
+container	--a / normal	1	
+container	--a / inline-size	1	
+container	--a / size	1	
+container	--a / INLINE-SIZE	1	
+container	--a / block-size	0	
+container	--a / none	0	
+container	--a / auto	0	
+container	--a / scroll-state	1	
+container	\31 a / normal	1	
+container	\31 a / inline-size	1	
+container	\31 a / size	1	
+container	\31 a / INLINE-SIZE	1	
+container	\31 a / block-size	0	
+container	\31 a / none	0	
+container	\31 a / auto	0	
+container	\31 a / scroll-state	1	
+container	revert-layer / normal	0	
+container	revert-layer / inline-size	0	
+container	revert-layer / size	0	
+container	revert-layer / INLINE-SIZE	0	
+container	revert-layer / block-size	0	
+container	revert-layer / none	0	
+container	revert-layer / auto	0	
+container	revert-layer / scroll-state	0	
+container	/ size	0	
+container	a /	0	
+container	a/size	1	
+container	a / size / size	0	
+container	size / a	0	
+clip-path	inset(0 7e1 100rem 7e1 round 1.25%)	0	
+clip-path	inset(7e1% 7e1% 0 0)	1	
+clip-path	inset(.5px 1px round normal normal / normal +3px 250 2%)	0	
+clip-path	inset(-0.75deg)	0	
+clip-path	inset(normal 0 auto round none 0 1.25deg)	0	
+clip-path	inset(2deg 1px round -0.75px 7e1%)	0	
+clip-path	inset(-1deg 1.25 round 1.25px 2px auto 12px)	0	
+clip-path	inset(2%)	1	
+clip-path	inset(none +3% 0.0rem +3em)	0	
+clip-path	inset(-1px none round 0 1rem 100rem normal)	0	
+clip-path	inset(0.0rem none -0.75px -0.75px 250% round 250rem +3em / 100rem auto)	0	
+clip-path	inset(0 7e1 -0.75rem -0.75 none round .5px)	0	
+clip-path	inset(auto 1em normal 250px -1)	0	
+clip-path	inset(100px normal 100px)	0	
+clip-path	inset(normal normal 7e1 7e1deg round .5px +3 0.0px 0.0rem)	0	
+clip-path	inset(auto auto 100px auto 0.0 round 1% / 0 0px 0em)	0	
+clip-path	inset(0px normal -0.75rem -1deg round -1deg)	0	
+clip-path	inset(0)	1	
+clip-path	inset(0 -0.75px -0.75deg round normal 100px .5px normal)	0	
+clip-path	inset(12deg)	0	
+clip-path	inset(+3rem auto round 1rem normal 1.25% 2deg)	0	
+clip-path	inset(1rem 2px normal round +3 12)	0	
+clip-path	inset(normal 0.0px round 12px none)	0	
+clip-path	inset(0 round 1px / +3% normal 2px -1)	0	
+clip-path	inset(.5 0 1.25% auto round 12deg 0.0px 0em / 100 normal auto)	0	
+clip-path	inset(auto)	0	
+clip-path	inset(1.25px none 12 7e1deg 0 round 0 12deg -0.75)	0	
+clip-path	inset(normal round .5% 250px / 100deg 1rem 0 1deg)	0	
+clip-path	inset(+3% 250 round normal +3deg none / normal normal)	0	
+clip-path	inset(100em auto round none normal 0)	0	
+clip-path	inset(1 normal round 12% 100px / -1px -1px)	0	
+clip-path	inset(normal -0.75rem 2rem)	0	
+clip-path	inset(normal none auto 100px)	0	
+clip-path	inset(250 -0.75 0 round 0 0)	0	
+clip-path	inset(7e1rem 2px round 0 .5em)	1	
+clip-path	inset(auto 0.0)	0	
+clip-path	inset(7e1px)	1	
+clip-path	inset(2em auto 12px +3em none round 0.0deg / 2px +3)	0	
+clip-path	inset(0.0 -1rem 1em 250%)	1	
+clip-path	inset(none)	0	
+clip-path	inset(-0.75deg none 12deg normal 0 round 0 0 0%)	0	
+clip-path	inset(.5 .5em none normal auto round 0)	0	
+clip-path	inset(0 normal round normal / none none 7e1em 1.25deg)	0	
+clip-path	inset(100rem .5 auto round 250em auto auto 7e1px)	0	
+clip-path	inset(1.25 0 250 2% none round 7e1deg .5px 7e1 -1px)	0	
+clip-path	inset(250px 2px)	1	
+clip-path	inset(12px 0)	1	
+clip-path	inset(normal 250 1.25deg round 0 / 7e1% 7e1deg)	0	
+clip-path	inset(250em 100px -1em .5rem normal round +3em 7e1em / 100 none 0.0 0)	0	
+clip-path	inset(-0.75rem)	1	
+clip-path	inset(0 none round 0px auto)	0	
+clip-path	inset(1.25deg 250 0.0em 1.25px 1.25px)	0	
+clip-path	inset(auto 100em 250% 7e1 round none .5deg normal / auto)	0	
+clip-path	inset(auto 1rem 7e1em)	0	
+clip-path	inset(+3em 0deg 0 round normal none)	0	
+clip-path	inset(+3% -1rem 1rem +3deg round -0.75px 100% 2deg +3deg)	0	
+clip-path	inset(auto round 0.0em -0.75em -0.75deg)	0	
+clip-path	inset(1.25em round -0.75em 7e1%)	0	
+clip-path	inset(0.0deg auto -1em round none 1.25px)	0	
+clip-path	inset(normal round auto none 1.25%)	0	
+clip-path	inset(-0.75deg 0px -1% 2px round 12em)	0	
+clip-path	inset(normal -0.75em 0% .5px round -1px 1.25px none)	0	
+clip-path	inset(auto .5px round +3em / .5rem auto .5rem)	0	
+clip-path	inset(0 100px round auto 7e1 -0.75px / 7e1em 7e1rem 100deg 0)	0	
+clip-path	inset(auto .5rem +3px round -0.75deg none / auto 0)	0	
+clip-path	inset(0% +3 round 0)	0	
+clip-path	inset(1deg auto)	0	
+clip-path	inset(-1px +3px auto round 1em 0 1em)	0	
+clip-path	inset(normal 12px normal round none normal -1rem .5deg / +3deg)	0	
+clip-path	inset(100deg)	0	
+clip-path	inset(0 round 0 100px -1)	0	
+clip-path	inset(0 2px 0rem 0.0deg)	0	
+clip-path	inset(100 0.0deg -0.75% 100em 100px round 1.25rem / 1.25deg)	0	
+clip-path	inset(0 none .5)	0	
+clip-path	inset(250px -0.75deg round 100 -1deg 0.0)	0	
+clip-path	inset(none 250em 250 normal 0 round 1.25em / 0.0em)	0	
+clip-path	inset(1rem 100% .5deg)	0	
+clip-path	inset(12 auto 0 0)	0	
+clip-path	inset(+3px 1.25rem normal 12rem round .5%)	0	
+clip-path	inset(none 250 100% -1deg round 100 auto none)	0	
+clip-path	inset(1.25px round .5% / none)	0	
+clip-path	inset(auto 250% 0 1.25rem round 0 auto 1em 0 / -0.75rem)	0	
+clip-path	inset(250px 0 none round 7e1deg 1% normal none)	0	
+clip-path	inset(normal auto 0.0rem 12px 250px)	0	
+clip-path	inset(-0.75px normal +3deg 0% 0.0 round -0.75deg normal +3px / 12 .5rem)	0	
+clip-path	inset(7e1rem round 12px normal / 2px 0 1px)	0	
+clip-path	inset(0 2rem -0.75rem)	1	
+clip-path	inset(normal +3px none -1em 2px round 0.0 0% 0 7e1em)	0	
+clip-path	inset(0 -0.75% .5em auto auto)	0	
+clip-path	inset(none -1% 100px round 0)	0	
+clip-path	inset(normal round normal / auto auto 250rem)	0	
+clip-path	inset(1.25px 100% 100%)	1	
+clip-path	inset(0 1rem 100% normal)	0	
+clip-path	inset(1rem 12px 1.25px none)	0	
+clip-path	inset(.5deg)	0	
+clip-path	inset(7e1px normal 250deg round auto)	0	
+clip-path	inset(normal normal 12px normal round 7e1deg .5rem / -0.75px)	0	
+clip-path	inset(12deg 12 round 0px / 12px)	0	
+clip-path	inset(1.25% none 0.0rem round 1 normal)	0	
+clip-path	inset(100% .5deg 250% 0)	0	
+clip-path	inset(2px -1deg 12 7e1rem round 1.25 auto)	0	
+clip-path	inset(none normal 1.25deg 12% auto round 250% 1.25px / 2rem .5%)	0	
+clip-path	inset(.5deg 1.25rem round 12px 0 1.25deg)	0	
+clip-path	inset(.5deg round 1px)	0	
+clip-path	inset(-0.75% 0.0px 1em round +3% / -1em)	0	
+clip-path	inset(0 none round 0px 0 250 / 0rem -0.75px 0)	0	
+clip-path	inset(-1em -0.75em round 12em / 100deg 100%)	0	
+clip-path	inset(auto 7e1rem none -1deg round normal none 0px 0rem / 0.0px none 100%)	0	
+clip-path	inset(2em normal .5px 2px 0px round 0px 0 auto none / 100)	0	
+clip-path	inset(-1 auto 250 round 7e1deg 12px none auto)	0	
+clip-path	inset(none 0.0em round 0px auto / .5rem)	0	
+clip-path	inset(normal 100deg 250 none normal round 250% none +3 12%)	0	
+clip-path	inset(normal 12em round auto)	0	
+clip-path	inset(auto round 0.0deg 0 .5em / none auto -0.75px)	0	
+clip-path	inset(100em .5deg none round +3px 0 none / 250rem)	0	
+clip-path	inset(250px normal round 12px auto 250deg 1px / +3rem)	0	
+clip-path	inset(auto -0.75px 0)	0	
+clip-path	inset(2rem 100deg)	0	
+clip-path	circle(farthest-side)	1	
+clip-path	circle(auto)	0	
+clip-path	circle(0)	1	
+clip-path	circle(farthest-side at center bottom)	1	
+clip-path	circle( at right 100% left)	0	
+clip-path	circle()	1	
+clip-path	circle( at top center bottom)	0	
+clip-path	circle(none at right bottom 1.25%)	0	
+clip-path	circle( at top top)	0	
+clip-path	circle(closest-side)	1	
+clip-path	circle( at bottom)	1	
+clip-path	circle(1.25rem)	1	
+clip-path	circle( at top)	1	
+clip-path	circle(1px)	1	
+clip-path	circle(closest-corner at bottom +3em center)	0	
+clip-path	circle(1deg)	0	
+clip-path	circle(farthest-side at left left)	0	
+clip-path	circle( at left right)	0	
+clip-path	circle(closest-corner)	0	
+clip-path	circle(normal at top center right)	0	
+clip-path	circle(closest-corner at right)	0	
+clip-path	circle(7e1em)	1	
+clip-path	circle(none)	0	
+clip-path	circle(none at top top right)	0	
+clip-path	circle(0em at bottom)	1	
+clip-path	circle(auto at bottom)	0	
+clip-path	circle(0.0px)	1	
+clip-path	circle( at bottom top left)	0	
+clip-path	circle( at 2px left normal)	0	
+clip-path	circle( at left)	1	
+clip-path	circle(100em)	1	
+clip-path	circle(.5px at bottom center 1%)	0	
+clip-path	circle(-1% at bottom right)	0	
+clip-path	circle(closest-side at bottom top right)	0	
+clip-path	circle( at right bottom none)	0	
+clip-path	circle(7e1)	0	
+clip-path	circle(7e1%)	1	
+clip-path	circle(closest-corner at top)	0	
+clip-path	circle(farthest-side at center left)	1	
+clip-path	circle( at none auto)	0	
+clip-path	circle( at right bottom 0deg)	0	
+clip-path	circle( at top left right)	0	
+clip-path	circle(12rem)	1	
+clip-path	circle( at normal normal bottom)	0	
+clip-path	circle(closest-corner at right top center)	0	
+clip-path	circle(1.25rem at bottom)	1	
+clip-path	circle(-1px at 250px top 0.0px)	0	
+clip-path	circle(-0.75deg)	0	
+clip-path	circle(1.25em)	1	
+clip-path	circle( at left bottom)	1	
+clip-path	circle(12px)	1	
+clip-path	circle( at top right left)	0	
+clip-path	circle(-0.75rem)	0	
+clip-path	ellipse(closest-side farthest-side 0 at left normal)	0	
+clip-path	ellipse(closest-side at center normal right)	0	
+clip-path	ellipse()	1	
+clip-path	ellipse(closest-side at left top)	0	
+clip-path	ellipse( at center)	1	
+clip-path	ellipse(1.25% closest-corner)	0	
+clip-path	ellipse(closest-side)	0	
+clip-path	ellipse(1em)	0	
+clip-path	ellipse(.5% closest-corner closest-side)	0	
+clip-path	ellipse( at bottom right)	1	
+clip-path	ellipse(closest-side 0px)	1	
+clip-path	ellipse(farthest-side 0)	1	
+clip-path	ellipse(2rem closest-side)	1	
+clip-path	ellipse(-0.75px closest-side closest-side at center)	0	
+clip-path	ellipse(.5)	0	
+clip-path	ellipse(2px auto farthest-side at left)	0	
+clip-path	ellipse( at top center)	1	
+clip-path	ellipse(closest-corner closest-side)	0	
+clip-path	ellipse(closest-corner farthest-side)	0	
+clip-path	ellipse(farthest-side)	0	
+clip-path	ellipse(100deg closest-side)	0	
+clip-path	ellipse(0)	0	
+clip-path	ellipse(-0.75rem closest-side closest-side)	0	
+clip-path	ellipse(none farthest-side closest-side)	0	
+clip-path	ellipse(7e1px .5px farthest-side at bottom 1px center)	0	
+clip-path	ellipse(closest-side 0 at top 250rem bottom)	0	
+clip-path	ellipse(12 at center)	0	
+clip-path	ellipse( at top center center)	0	
+clip-path	ellipse( at bottom)	1	
+clip-path	ellipse(closest-side closest-side closest-side)	0	
+clip-path	ellipse( at bottom bottom)	0	
+clip-path	ellipse( at auto top)	0	
+clip-path	ellipse(2% 100rem at center top)	1	
+clip-path	ellipse(farthest-side at bottom top auto)	0	
+clip-path	ellipse(auto)	0	
+clip-path	ellipse( at top)	1	
+clip-path	ellipse( at top right)	1	
+clip-path	ellipse(closest-corner)	0	
+clip-path	ellipse(farthest-side farthest-side .5deg)	0	
+clip-path	ellipse(closest-corner 1.25% 2em)	0	
+clip-path	ellipse(farthest-side closest-corner +3em at right)	0	
+clip-path	ellipse(closest-side 1deg farthest-side at 12em)	0	
+clip-path	ellipse(farthest-side farthest-side closest-corner at left bottom center)	0	
+clip-path	ellipse(normal .5rem at right)	0	
+clip-path	ellipse( at bottom left right)	0	
+clip-path	ellipse( at left)	1	
+clip-path	ellipse(closest-corner at left)	0	
+clip-path	ellipse( at center 2px right)	0	
+clip-path	ellipse( at right right right)	0	
+clip-path	ellipse( at -0.75 top)	0	
+clip-path	ellipse( at .5px left)	0	
+clip-path	ellipse(0% closest-side auto)	0	
+clip-path	ellipse(closest-corner 7e1px at top right)	0	
+clip-path	ellipse( at bottom auto)	0	
+clip-path	ellipse(farthest-side normal at right top bottom)	0	
+clip-path	ellipse(farthest-side farthest-side)	1	
+clip-path	ellipse( at right bottom left)	0	
+clip-path	ellipse(+3em)	0	
+clip-path	ellipse(none at left right 0.0px)	0	
+clip-path	ellipse(closest-corner closest-corner at auto right 100)	0	
+clip-path	none	1	
+clip-path	INSET(5PX)	1	
+clip-path	inset(50%)	1	
+clip-path	inset()	0	
+clip-path	inset(1px, 2px)	0	
+clip-path	inset(1px round)	0	
+clip-path	inset(round 1px)	0	
+clip-path	inset(1px round 2px round 3px)	0	
+clip-path	inset(0) border-box	1	
+clip-path	inset(0) content-box	1	
+clip-path	border-box	1	
+clip-path	content-box	1	
+clip-path	circle(at)	0	
+clip-path	circle(5px at left 5px top 6px)	1	
+clip-path	circle(5px) circle(5px)	0	
+clip-path	circle(5px	1	
+clip-path	polygon(0 0, 5px 5px, 0 5px)	1	
+clip-path	path("M0 0")	1	
+clip-path	url(#a)	1	
+clip-path	rect(0 5px 5px 0)	1	
+clip-path	xywh(0 0 5px 5px)	1	
+clip-path	auto	0	
+clip-path	none none	0	
+clip-path	5px	0	
+clip	rect(-0.75rem, auto, 10%, 250px)	0	
+clip	rect(1em 10% 0.0em 0)	0	
+clip	rect(-0.75rem 1 12px 1)	0	
+clip	rect(0, 1, 1, 0)	0	
+clip	rect(1em, 10%, 0, 0px)	0	
+clip	rect(0, 10%, 1, 0, -0.75%)	0	
+clip	rect(none, 10%, 0, auto)	0	
+clip	rect(none 10% 1em none)	0	
+clip	rect(1, none, 10%, auto)	0	
+clip	rect(10%, 12em, 1em, -1px, 1em)	0	
+clip	rect(10%, 0, 0rem, 0)	0	
+clip	rect(1, 1, 1em, 10%)	0	
+clip	rect(0 auto 0em 0)	1	
+clip	rect(1.25px, 1, 10%, auto)	0	
+clip	rect(-0.75, 1, 0, 10%)	0	
+clip	rect(0, 0, 0%, 1px)	0	
+clip	rect(0, -1px, 0, 10%)	0	
+clip	rect(1em, 10%, auto, 0)	0	
+clip	rect(1em 0 auto 0)	1	
+clip	rect(0, 10%, 1em, 0)	0	
+clip	rect(1em, 10%, 1, 0)	0	
+clip	rect(10%, 1em, auto, 1)	0	
+clip	rect(1 1 auto auto)	0	
+clip	rect(1em 1 10% 7e1%)	0	
+clip	rect(10%, 10%, auto, 0, 2rem)	0	
+clip	rect(0, auto, 7e1deg, 10%)	0	
+clip	rect(.5px, 250%, 1)	0	
+clip	rect(1em, normal, 0, 1em)	0	
+clip	rect(0, 1em, 1em, 10%)	0	
+clip	rect(1, 10%, auto, normal)	0	
+clip	rect(10%, 10%, 10%)	0	
+clip	rect(1em, 1, 1em, +3deg)	0	
+clip	rect(0 auto 10% 0)	0	
+clip	rect(1em, auto, 10%, 0)	0	
+clip	rect(1 0 250deg 1)	0	
+clip	rect(10%, +3px, 1deg, 10%)	0	
+clip	rect(0.0rem, auto, 0)	0	
+clip	rect(2deg, 10%, auto)	0	
+clip	rect(1em, auto, auto, normal)	0	
+clip	rect(10%, 1em, normal, 10%, 7e1)	0	
+clip	rect(1, 1, 10%, 1em)	0	
+clip	rect(1, 1em, 0, 0)	0	
+clip	rect(1, auto, 1em, 0%)	0	
+clip	rect(1, none, 0, none)	0	
+clip	rect(1em 0 10% 1em)	0	
+clip	rect(1, 1em, none, 1em)	0	
+clip	rect(10%, 0, 1, -1deg)	0	
+clip	rect(none, 1.25em, 0.0deg, 1em)	0	
+clip	rect(10%, auto, normal, normal, 0)	0	
+clip	rect(2px 10% 1em)	0	
+clip	rect(1em 0 1em 0)	1	
+clip	rect(1 auto 0 10%)	0	
+clip	rect(2%, auto, auto, 0.0px)	0	
+clip	rect(1 10% 1 1em 1em)	0	
+clip	rect(1rem, 1em, 1, 10%, 1)	0	
+clip	rect(10%, 1.25, 7e1px, 0)	0	
+clip	rect(10%, 100em, auto, normal)	0	
+clip	rect(0px auto 250 10%)	0	
+clip	rect(1, 0, 1em, 1em, 10%)	0	
+clip	rect(0, 10%, 1, 0)	0	
+clip	rect(-0.75em, normal, 1em, 1em)	0	
+clip	rect(auto, 1em, 10%, 1)	0	
+clip	rect(none, 10%, 10%, auto)	0	
+clip	rect(0, 0, 10%, 10%)	0	
+clip	rect(normal, 0, 0, 1em, 1)	0	
+clip	rect(0.0px, .5rem, 1, 0, 100px)	0	
+clip	rect(7e1 10% 0)	0	
+clip	rect(250px, none, none)	0	
+clip	rect(1em, 1, 1, 0)	0	
+clip	rect(1, 1em, 0, auto, 10%)	0	
+clip	rect(1, 10%, 0)	0	
+clip	rect(0 0deg 10% 1)	0	
+clip	rect(10%, 10%, 1em, 1em, 0)	0	
+clip	rect(auto, auto, 1em)	0	
+clip	rect(1 1 normal auto)	0	
+clip	rect(10%, 12, 7e1px, 10%)	0	
+clip	rect(1, auto, auto, 1)	0	
+clip	rect(auto, auto, 10%, none)	0	
+clip	rect(0, 10%, 10%, 100rem)	0	
+clip	rect(1 100% 1 1)	0	
+clip	rect(10%, 0, 0, 1, 1em)	0	
+clip	rect(0.0, auto, auto, 0.0)	1	
+clip	rect(10% 1 1em 250)	0	
+clip	rect(auto, auto, 1em, 0, 1em)	0	
+clip	rect(1, 12deg, none, 1)	0	
+clip	rect(auto 0 -1 0em)	0	
+clip	rect(0, 1, 0, auto, 10%)	0	
+clip	rect(0, 10%, auto, 1)	0	
+clip	rect(auto, normal, 1em, 0em)	0	
+clip	rect(0, auto, 0, 0)	1	
+clip	rect(0, 1em, -0.75deg, 1em)	0	
+clip	rect(1em, 1, 0, 1em)	0	
+clip	rect(auto, 1.25%, 1, +3)	0	
+clip	rect(10%, 10%, 0, 0%)	0	
+clip	rect(0, 12%, 0, 12rem)	0	
+clip	rect(auto, 0, 12px, 0)	1	
+clip	rect(1em, 0.0px, 0)	0	
+clip	rect(0, normal, 1em, 10%)	0	
+clip	rect(normal, +3px, 1em)	0	
+clip	rect(+3rem, 0, 0, 10%)	0	
+clip	rect(1%, 1, 0, 0)	0	
+clip	rect(2% 1 1 100)	0	
+clip	rect(2%, 1, 1, 1em)	0	
+clip	rect(1.25px, 0px, 10%)	0	
+clip	rect(1, none, 10%, 1, 1)	0	
+clip	rect(10%, 250%, auto, 1em)	0	
+clip	rect(10%, 0, 2, 0)	0	
+clip	rect(1em 1em 100px auto)	1	
+clip	rect(auto, 0, auto, 2em)	1	
+clip	rect(10% 100rem auto 0)	0	
+clip	rect(1 7e1em 1em 10%)	0	
+clip	rect(1, 1, .5rem, 0)	0	
+clip	rect(auto, auto, 1em, 1)	0	
+clip	rect(10%, auto, auto, 0)	0	
+clip	rect(0, 10%, 1.25deg)	0	
+clip	rect(1em -1deg auto 0)	0	
+clip	rect(7e1px 0 none auto)	0	
+clip	rect(1em, 1, -1px)	0	
+clip	rect(1 10% 0)	0	
+clip	rect(none auto normal 10% +3)	0	
+clip	rect(auto 1 1 none)	0	
+clip	rect(10%, 1, auto, none)	0	
+clip	rect(1, 10%, auto, 1)	0	
+clip	rect(auto 10% 1.25deg 0.0rem)	0	
+clip	rect(1 10% auto 0)	0	
+clip	rect(1, 0, 10%)	0	
+clip	rect(10%, 0, auto, auto)	0	
+clip	rect(0, 0, normal, 0)	0	
+clip	rect(0, 0rem, 0, 1.25rem, -0.75%)	0	
+clip	rect(10% auto normal 7e1%)	0	
+clip	rect(1em, 10%, 2%, 1em)	0	
+clip	rect(auto 0 0)	0	
+clip	rect(1, 1em, auto, 2px)	0	
+clip	rect(.5rem, auto, none, .5px)	0	
+clip	rect(1.25em 10% 1)	0	
+clip	rect(auto 10% 0.0deg 1)	0	
+clip	rect(auto, 0, auto, auto)	1	
+clip	rect(auto auto +3px 1)	0	
+clip	rect(1, auto, 1em)	0	
+clip	rect(1em, 1em, auto, 1em)	1	
+clip	rect(10%, 0, -1, auto)	0	
+clip	rect(12px 0.0 1 1em 10%)	0	
+clip	rect(0, 1em, 0px)	0	
+clip	rect(1, 0px, 0, 1)	0	
+clip	rect(10%, auto, none, 10%)	0	
+clip	rect(0, 0, 1, auto, auto)	0	
+clip	rect(10%, 7e1px, 1, 0)	0	
+clip	rect(1, 0, 1, 10%)	0	
+clip	rect(auto 0 0rem 10%)	0	
+clip	auto	1	
+clip	none	0	
+clip	rect(0, 0, 0, 0)	1	
+clip	RECT(0 0 0 0)	1	
+clip	rect(1px, 1px, 1px, 1px)	1	
+clip	rect(1px 2px, 3px 4px)	0	
+clip	rect(1px, 2px 3px, 4px)	0	
+clip	rect(1px, 2px, 3px, 4px,)	0	
+clip	rect()	0	
+clip	rect(0, 0, 0, 0) auto	0	
+clip	auto auto	0	
+clip	inset(0)	0	
+clip	rect(calc(1px + 2px), 0, 0, 0)	1	
+clip	rect(calc(1px + 1%), 0, 0, 0)	0	

@@ -20,6 +20,8 @@ priv struct Matches {
     if_above: Findings = Findings { list: [] }
     /// What `rem` and `vw` count from.
     units: Units
+    /// For each place in the tree, the containers around it as in `Units`, once a layout has given their sizes.
+    containers: Vec<(Option<i64>, Option<i64>)> = []
     /// The `@keyframes`, one for each name, and whether there may be an `@starting-style`.
     keyframes: Vec<bvideo.css.Keyframes> = []
     has_starting_style: bool = false
@@ -33,6 +35,13 @@ priv struct Matches {
     with_parts: Option<Tree> = .None
     /// For each place that only this tree has: the element that the part belongs to, and whether it is an `::after`.
     part_owners: Vec<(u64, bool)> = []
+}
+
+/// What lengths at a place count from.
+priv fn units_at(m: Matches, place: u64) -> Units {
+    if place >= m.containers.len() { return m.units }
+    let (container_width, container_height) = m.containers[place]
+    Units { container_width, container_height, ..m.units }
 }
 
 priv fn no_winners() -> bvideo.css.Winners { bvideo.css.Winners { wins: [], doubts: [] } }

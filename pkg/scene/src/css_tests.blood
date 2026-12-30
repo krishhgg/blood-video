@@ -54,20 +54,29 @@ test "values are read as Chromium reads them" {
             if !taken && p[2] == "1" { missed.push(line.clone()) }
         }
         assert wrong == []
-        // The only gaps, and each of them is reported.
-        let gaps = [0u64, 0, 0, 0, 0, 0, 0]
+        // The only gaps, and each of them is reported. The last one is for what is in none of the others.
+        let gaps = [0u64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         for line in missed {
-            if line.contains("hsl") { gaps[0] += 1 }
-            if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
-            if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
-            if line.starts_with("font-family\t") && line.lower().contains("monospace") { gaps[3] += 1 }
-            // A place that counts from an edge, another box or `fixed`, and a list of sizes.
-            if line.starts_with("background-position\t") && line.split(" ").len() == 3 { gaps[4] += 1 }
-            if line.starts_with("background\t") && (line.contains("fixed") || (line.contains("border-box") && !line.contains("padding-box border-box"))) { gaps[5] += 1 }
-            if line.starts_with("background-size\t") && line.contains(",") { gaps[6] += 1 }
+            let is_place = line.starts_with("background-position\t") && line.split(" ").len() == 3
+            let has_other_box = line.starts_with("background\t") && (line.contains("fixed") || line.contains("content-box") || (line.contains("border-box") && !line.contains("padding-box border-box")))
+            let kinds = [
+                line.contains("hsl"), line.starts_with("letter-spacing\t") && line.contains("%"), line.starts_with("font-weight\t1.25\t"), line.starts_with("font-family\t") && line.lower().contains("monospace")
+                // A place that counts from an edge, and another box or `fixed`.
+                is_place, has_other_box
+                // A sum that divides a share or a length by its like, or that divides by 0.
+                line.contains(" / -5%)") || line.contains("(10px / 2px)") || line.contains(" / 0.0)")
+                line.starts_with("background-clip\t")
+                // `auto` beside a ratio.
+                line.starts_with("aspect-ratio\t") && line.contains("auto")
+                // Containers for questions about scrolling, and a name with `\\`.
+                line.contains("scroll-state") || (line.starts_with("container") && line.contains("\\"))
+                // Other shapes, boxes, a middle that counts from an edge, and no end.
+                line.starts_with("clip-path\t") && (line.contains("-box") || line.contains("at left 5px top") || line.contains("circle(5px\t") || ["polygon(", "path(", "url(", "rect(", "xywh("].any({ k => line.contains(k) }))
+            ]
+            assert "$line ${kinds.any({ k => k })}" == "$line true"
+            for i in 0..kinds.len() { if kinds[i] { gaps[i] += 1 } }
         }
-        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] + gaps[5] + gaps[6] == missed.len()
-        assert gaps == [40, 4, 1, 3, 2, 28, 35]
+        assert std.text.join(["$n" for n in gaps], " ") == "41 4 1 3 2 32 3 8 4 19 11"
     }
 }
 
@@ -95,7 +104,7 @@ priv fn numbers(s: Style) -> Vec<f64> {
     for b in [s.border.a, s.border.b, s.border.c, s.border.d] { out.push(b.width.to_f64()) }
     for h in s.shadows { for n in [h.x, h.y, h.blur, h.spread] { out.push(n) } }
     for t in s.transform { if t is .Translate { x, y } { for l in [x, y] { push_length(mut out, l) } } }
-    if s.gradient is .Some(g) { for stop in g.stops { if stop.at is .Some(at) { push_length(mut out, at) } } }
+    if s.gradient() is .Some(g) { for stop in g.stops { if stop.at is .Some(at) { push_length(mut out, at) } } }
     out
 }
 
@@ -168,10 +177,10 @@ test "font and the units of the view have the values that Chromium computes" {
     provide { std.sys.Host } {
         let (wrong, missed) = compare_views("pkg/scene/testdata/views.tsv")?
         assert std.text.join(wrong, "\n") == ""
-        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "cqw", "calc(300)", "650.5"]
+        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "calc(300)", "650.5"]
         let others = [text.clone() for text in missed if !known.any({ word => text.contains(word) })]
         // Each of them is reported.
-        assert std.text.join(others, "\n") == "" && missed.len() == 27
+        assert std.text.join(others, "\n") == "" && missed.len() == 22
     }
 }
 
@@ -194,9 +203,9 @@ test "a later declaration wins, and a shorthand resets every part" {
     assert styled("padding: 8px 26px").padding == Four { a: .Px(8.0), b: .Px(26.0), c: .Px(8.0), d: .Px(26.0) }
     assert styled("inset: 1px 2% auto").inset == Four { a: px(1.0), b: .Set(.Percent(2.0)), c: .Auto, d: .Set(.Percent(2.0)) }
     let s = styled("background-image: linear-gradient(red, blue); background: red")
-    assert s.gradient.is_none() && s.background == color(255, 0, 0)
+    assert s.gradient().is_none() && s.background == color(255, 0, 0)
     let s = styled("background-color: red; background: linear-gradient(red, blue)")
-    assert s.gradient.is_some() && s.background == CLEAR
+    assert s.gradient().is_some() && s.background == CLEAR
     assert styled("background: red; background: none").background == CLEAR
     assert styled("gap: 1px 2px").row_gap == .Px(1.0) && styled("gap: 1px 2px").column_gap == .Px(2.0)
     assert styled("gap: 3px").column_gap == .Px(3.0)
@@ -268,7 +277,7 @@ test "flex has its own defaults" {
 }
 
 priv fn gradient(arguments: str) -> Gradient {
-    styled("background-image: linear-gradient($arguments)").gradient ?? Gradient { towards: .Angle(-1.0), stops: [] }
+    styled("background-image: linear-gradient($arguments)").gradient() ?? Gradient { towards: .Angle(-1.0), stops: [] }
 }
 
 priv fn line(text: str) -> Towards { gradient("$text, red, blue").towards }
@@ -317,6 +326,8 @@ test "shadows, transforms and origins" {
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
+    // A word that ends the sides of `inset()`, but nothing here.
+    assert styled("font-family: Foo round, round").text.families == ["Foo round", "round"]
     assert styled("font-weight: bold").text.weight == 700 && styled("font-weight: 350").text.weight == 350
     assert styled("opacity: 50%").opacity == 0.5 && styled("opacity: 7").opacity == 1.0 && styled("opacity: -1").opacity == 0.0
     assert styled("z-index: 99999999999").layer.is_none() && styled("z-index: 9999999999").layer == .Some(2147483647)
@@ -330,7 +341,7 @@ test "elements start as in the page of a Remotion project" {
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2010"]
     assert refusals("display: grid; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
-    assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("box-shadow: inset 0 0 red; background: red, url(b); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without `var()`.
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
     assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ch); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]

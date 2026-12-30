@@ -1,0 +1,88 @@
+namespace font
+
+// `tabular-nums` against Chromium, with the fonts of testdata/tabular_fonts.py and with our four real ones.
+
+priv fn bytes_of_hex(text: str) -> Vec<u8> {
+    let digits = std.bytes.of_str(text)
+    let value: fn(u8) -> u8 = { c => if c < 58 { c - 48 } else { c - 87 } }
+    [value(digits[i * 2]) * 16 + value(digits[i * 2 + 1]) for i in 0..digits.len() / 2]
+}
+
+/// Whether each character starts where it does in Chromium. None if the text is refused.
+priv fn is_same(f: Font, row: Vec<str>, tabular_numbers: bool) -> Option<bool> fails { Malformed, OutOfRange, std.Malformed } {
+    let size = (std.num.parse_f64(row[1])? * 65536.0).to_i64()
+    let spacing = (std.num.parse_f64(row[2])? * 65536.0).to_i64()
+    let run = try { f.shape(row[4], size, ShapeOptions { ligatures: spacing == 0, language: .Some(Language.of(row[3])), tabular_numbers })? } catch {
+        Unsupported { .. } => return .None,
+        _ => ?,
+    }
+    let wanted = numbers(row[if tabular_numbers { 6 } else { 5 }])
+    if wanted.len() != run.glyphs.len() + 1 { return .Some(false) }
+    for i in 0..wanted.len() {
+        let x = if i < run.glyphs.len() { run.glyphs[i].x } else { run.width }
+        if distance(x + spacing * i.to_i64(), wanted[i] * STEP) > STEP { return .Some(false) }
+    }
+    .Some(true)
+}
+
+test "tabular numbers are those of Chromium or refused" {
+    provide { std.sys.Host } {
+        let (refused, wrong): (Vec<str>, Vec<str>) = ([], [])
+        let (made, real) = (0u64, 0u64)
+        let f = reference_font(0)?
+        let last = ""
+        for line in std.sys.Fs.read_text("pkg/font/testdata/tabular.tsv")?.lines() {
+            let row = [w.clone() for w in line.split("\t")]
+            // Two elements: that is for the layout.
+            if row[0] == "border" { continue }
+            if row[0] != last {
+                f = parse(if row[0].ends_with(".ttf") { std.sys.Fs.read(row[0])? } else { bytes_of_hex(row[7]) })?
+                last = row[0].clone()
+            }
+            if row[0].ends_with(".ttf") {
+                // They have no `tnum`, and Chromium changes nothing.
+                assert row[5] == row[6] && is_same(f, row, false)? == .Some(true) && is_same(f, row, true)? == .Some(true)
+                real += 1
+                continue
+            }
+            made += 1
+            if is_same(f, row, false)? == .Some(false) { wrong.push("${row[0]}: ${row[4]} (without)") }
+            match is_same(f, row, true)? {
+                .Some(same) => { if !same { wrong.push("${row[0]}: ${row[4]}") } },
+                .None => refused.push("${row[0]}: ${row[4]}"),
+            }
+        }
+        // As text, so that a failure names the fonts.
+        assert std.text.join(wrong, "; ") == ""
+        assert made == 57 && real == 72
+        // Other rules that a browser follows by default, and rules in `tnum` that do not give one glyph for one.
+        assert refused == [
+            "before calt of the new: a12 3b", "after calt of the old: a12 3b", "before ccmp of the new: a12 3b", "after ccmp of the old: a12 3b",
+            "before rlig of the new: a12 3b", "after rlig of the old: a12 3b", "before locl of the new: a12 3b", "after locl of the old: a12 3b",
+            "shared with calt: a12 3b", "in GPOS: a12 3b", "two for one: a12 3b", "one for two: a12 3b", "a choice: a12 3b", "in a context: a12 3b", "a mark: a12 3b",
+        ]
+    }
+}
+
+test "a damaged font with tabular numbers does no harm" {
+    provide { std.sys.Host } {
+        let whole: Vec<u8> = []
+        for line in std.sys.Fs.read_text("pkg/font/testdata/tabular.tsv")?.lines() {
+            let row = [w.clone() for w in line.split("\t")]
+            if row[0] == "by a list" && !row[7].is_empty() { whole = bytes_of_hex(row[7]) }
+        }
+        assert !whole.is_empty()
+        let read = 0u64
+        for i in 0..whole.len() {
+            for wrong in [0u8, 1, 0xFF] {
+                let bytes = whole.clone()
+                bytes[i] = bytes[i] ^ wrong
+                let f = parse(move bytes) catch { Malformed { .. } | Unsupported { .. } => continue }
+                let run = f.shape("a12 3b", 16 * ONE, ShapeOptions { tabular_numbers: true }) catch { Malformed { .. } | Unsupported { .. } | OutOfRange.Size | OutOfRange.Offset | OutOfRange.Position | OutOfRange.Mask => continue }
+                assert run.glyphs.len() == 6
+                read += 1
+            }
+        }
+        assert read > 0
+    }
+}

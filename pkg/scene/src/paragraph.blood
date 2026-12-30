@@ -91,7 +91,7 @@ priv struct Paragraph {
 /// Whether an element has a background, a border or a shadow, also if it is invisible. Only a
 /// background colour has to be visible, and an outline, for example, does not count.
 priv fn is_decorated(s: Style) -> bool {
-    (s.background.a * 255.0).round() > 0.0 || s.gradient.is_some() || !s.shadows.is_empty() || s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0
+    (s.background.a * 255.0).round() > 0.0 || s.has_layer() || !s.shadows.is_empty() || s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0
 }
 
 /// Whether the place of an absolute box depends on what is around it.
@@ -166,6 +166,9 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     }
     if made[0].style.position != .Static || made[0].style.margin != ZERO_SIZES || made[0].style.padding != ZERO_LENGTHS || made[0].style.border != NO_BORDERS {
         b.found.error("BV5001", "margin, padding, border or position of inline ${shown_name(n)}", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
+    }
+    if !made[0].style.clip.is_empty() {
+        b.found.error("BV5001", "clip-path", "it is not supported on an element in a line of text", n.source, "Make the element a flex item, or put it on an element around it.")
     }
     if made[0].style.text.wraps != p.looks[0].style.text.wraps {
         b.found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
@@ -333,7 +336,7 @@ priv struct Shaped { part: u64, from: u64, to: u64, glyphs: Vec<font.Glyph>, wid
 priv fn is_same_font(a: Look, b: Look) -> bool {
     let s = a.style.text
     let t = b.style.text
-    a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.size == t.size && s.weight == t.weight && s.italic == t.italic && s.kerning == t.kerning && s.language == t.language
+    a.size == b.size && a.spacing == b.spacing && s.families == t.families && s.size == t.size && s.weight == t.weight && s.italic == t.italic && s.kerning == t.kerning && s.tabular_numbers == t.tabular_numbers && s.language == t.language
 }
 
 /// Where a line ends, without the space at its end, and where the next one starts.
@@ -526,7 +529,7 @@ priv fn set_text(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) ->
 }
 
 priv fn options_of(k: Look) -> font.ShapeOptions {
-    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
+    font.ShapeOptions { kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, tabular_numbers: k.style.text.tabular_numbers, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
 }
 
 /// Shapes text of one font, and gives the glyphs to the nodes from `first` on.

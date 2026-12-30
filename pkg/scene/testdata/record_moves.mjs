@@ -39,6 +39,22 @@ add(`${slide} div { left: 5px }`, "position: absolute; left: 9px; animation: a 2
 // Values with `var()`, `em` and keywords.
 add("@keyframes a { from { left: var(--from) } to { left: calc(var(--to, 3px) * 2) } }", "--from: 10px; position: absolute; animation: a var(--time, 2s) linear", "left");
 add("@keyframes a { to { left: var(--none) } }", "position: absolute; left: 10px; animation: a 2s linear", "left");
+// Without the variable the property counts as not set: some take the value of the parent then, and others start anew.
+for (const property of ["color", "letter-spacing", "opacity", "width"]) {
+  const value = { color: "#f00", opacity: "0.5" }[property] ?? "5px";
+  add(`@keyframes a { from { ${property}: var(--none) } to { ${property}: ${value} } }`, `${property}: ${value}; animation: a 2s linear`, property);
+  add(`div { ${property}: ${value} } div { ${property}: var(--none) }`, "", property, [0]);
+}
+add("div { opacity: 0.5; opacity: calc(var(--none) * 2) }", "", "opacity", [0]);
+// What sums of numbers and angles give.
+for (const [property, sums] of Object.entries({
+  "z-index": ["1.5", "-1.5", "-0.5", "0.49", "2.5", "10 * -1", "5 / 2", "7 / 3 - 1"],
+  opacity: ["1 / 3", "50% / 2", "20% + 15%", "0.2 - 0.7", "3 * 0.5", "(1 - 0.25) * 0.5"],
+  "flex-grow": ["1 / 3", "2 - 5", "2 * 1.5"], "flex-shrink": ["1 / 3", "2 - 5", "2 * 1.5"],
+})) for (const sum of sums) add(`div { ${property}: calc(${sum}) }`, "", property, [0]);
+for (const sum of ["45deg * 3", "0.25turn + 10deg", "-1 * 30deg", "(360deg / 7) * 2", "1rad - 20grad", "2 * (10deg + 5deg) / 4", "1turn / 3"]) for (const name of ["rotate", "skewX", "skewY"]) add(`div { transform: ${name}(calc(${sum})) }`, "", "transform", [0]);
+for (const list of ["scale(calc(1 / 3), calc(50% + 10%))", "scale(max(0.5, 2), min(1, 3))", "rotate(calc(var(--angle) * 1deg)) translateY(calc(var(--angle) * 1px)) rotate(calc(var(--angle) * -1deg))", "matrix(calc(1 / 2), 0, 0, 1, calc(2 * 3), 0)"]) add(`div { --angle: 35; transform: ${list} }`, "", "transform", [0]);
+add("@keyframes a { from { transform: rotate(calc(var(--angle) * 1deg)) translateY(20px) rotate(calc(var(--angle) * -1deg)) } to { transform: rotate(calc(var(--angle) * 1deg + 360deg)) translateY(20px) rotate(calc((var(--angle) * -1deg) - 360deg)) } }", "--angle: 35; animation: a 2s linear", "transform");
 add("@keyframes a { from { left: 1em } to { left: 10vw } }", "position: absolute; font-size: 20px; animation: a 2s linear", "left");
 add("@keyframes a { from { left: initial } to { left: 10px } }", "position: absolute; left: 4px; animation: a 2s linear", "right");
 add(slide, "position: absolute; animation: a calc(20 * 0.1s) linear", "left");
@@ -53,6 +69,8 @@ const pairs = {
   transform: ["none", "translateX(50px)", "translate(-100%, 20px)", "translateX(calc(-50% - 10px))", "translateY(10%)", "scale(2)", "scale(1, 0.5)", "scaleX(0)", "rotate(90deg)", "rotate(-1turn)", "translate(10px) rotate(30deg)", "translate(-50%, -50%) scale(0.9)", "skewX(20deg)", "matrix(1, 0, 0, 1, 10, 20)"],
   "transform-origin": ["center", "0px 0px", "100% 20px"], "box-shadow": ["none", "0 0 10px #f00", "5px 6px 7px 8px #00f8", "0 0 0 2px #0f0, 1px 1px 3px #000", "0 0 4px currentcolor"], "text-align": ["left", "right"], "flex-direction": ["row", "column"], overflow: ["visible", "hidden"],
   "background-image": ["none", "linear-gradient(#f00, #00f)"],
+  "aspect-ratio": ["auto", "1", "16 / 9", "0.4", "3 / 2"],
+  "-webkit-text-fill-color": ["#f00", "#00f8", "currentcolor"], "background-clip": ["border-box", "text"],
   "background-position": ["0% 0%", "10px 20px", "right", "calc(-100% - 30px) 0", "200% -5px"], "background-size": ["auto", "20px", "20px 10%", "auto 10%", "50% auto", "calc(10% + 5px) 0px", "cover"], "background-repeat": ["repeat", "no-repeat"],
 };
 for (const [property, values] of Object.entries(pairs)) for (const a of values) for (const b of values) {
@@ -62,7 +80,7 @@ for (const [property, values] of Object.entries(pairs)) for (const a of values) 
   if (values.indexOf(a) < 2) add(`@keyframes a { to { ${property}: ${b} } }`, `${rest}; ${property}: ${a}; animation: a 2s cubic-bezier(0.5, -1, 0.5, 2)`, property, short);
 }
 // The text colour is part of other values.
-for (const property of ["background-color: currentcolor", "border-top: 2px solid", "box-shadow: 0 0 4px"]) add("@keyframes a { from { color: #f00 } to { color: #00f } }", `${property}; animation: a 2s linear`, property.split(":")[0] === "border-top" ? "border-top-color" : property.split(":")[0], short);
+for (const property of ["-webkit-text-fill-color: currentcolor", "-webkit-text-fill-color: #0f0", "background-color: currentcolor", "border-top: 2px solid", "box-shadow: 0 0 4px"]) add("@keyframes a { from { color: #f00 } to { color: #00f } }", `${property}; animation: a 2s linear`, property.split(":")[0] === "border-top" ? "border-top-color" : property.split(":")[0], short);
 
 const browser = await launch();
 const page = await browser.newPage();

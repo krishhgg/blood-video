@@ -98,9 +98,10 @@ priv fn at_word<T: std.Copy>(v: Values, choices: [(str, T)]) -> bool {
 
 priv fn read_count(mut v: Values) -> f64 fails { BadValue } {
     if v.take_word("infinite") { return std.f64.INFINITY }
-    let .Number { value, .. } = v.next()? else { fail BadValue {} }
-    if value < 0.0 { fail BadValue {} }
-    value
+    let is_cut = v.is_at_sum()
+    let value = read_number(mut v)?
+    if value < 0.0 && !is_cut { fail BadValue {} }
+    std.f64.max(value, 0.0)
 }
 
 priv fn read_list<T>(mut v: Values, read: (mut Values) -> T fails E) -> Vec<T> fails E {
@@ -113,48 +114,12 @@ priv fn read_list<T>(mut v: Values, read: (mut Values) -> T fails E) -> Vec<T> f
 }
 
 priv fn read_seconds(mut v: Values) -> f64 fails { BadValue } {
-    let (time, is_time) = read_time(mut v, 0)?
+    let (time, is_time) = read_quantity(mut v, false, 0)?
     if !is_time { fail BadValue {} }
     time
 }
 
-/// A time in seconds, or a number, and which of both it is. With the sums and products of `calc()`: CSS Values and Units
-/// Level 4, section 10.
-priv fn read_time(mut v: Values, depth: u64) -> (f64, bool) fails { BadValue } {
-    match v.next()? {
-        .Dimension { number, unit: "s" } => (number, true),
-        .Dimension { number, unit: "ms" } => (number / 1000.0, true),
-        .Number { value, .. } if depth > 0 => (value, false),
-        .Open(name) if (name == "calc" || (name == "" && depth > 0)) && depth < MAX_BRACKETS => {
-            let sum = time_product(mut v, depth + 1)?
-            while !v.take(.Close) {
-                let sign = if v.take(.Plus) { 1.0 } else if v.take(.Minus) { -1.0 } else { fail BadValue {} }
-                let next = time_product(mut v, depth + 1)?
-                if next.1 != sum.1 { fail BadValue {} }
-                sum.0 += sign * next.0
-            }
-            if !sum.0.is_finite() { fail BadValue {} }
-            sum
-        },
-        _ => fail BadValue {},
-    }
-}
-
-priv fn time_product(mut v: Values, depth: u64) -> (f64, bool) fails { BadValue } {
-    let out = read_time(mut v, depth)?
-    while true {
-        if v.take(.Star) {
-            let next = read_time(mut v, depth)?
-            if out.1 && next.1 { fail BadValue {} }
-            out = (out.0 * next.0, out.1 || next.1)
-        } else if v.take(.Slash) {
-            let next = read_time(mut v, depth)?
-            if next.1 || next.0 == 0.0 { fail BadValue {} }
-            out.0 /= next.0
-        } else { return out }
-    }
-    out
-}
+priv fn seconds(number: f64, unit: str) -> f64 fails { BadValue } { match unit { "s" => number, "ms" => number / 1000.0, _ => fail BadValue {} } }
 
 priv fn read_duration(mut v: Values) -> f64 fails { BadValue } {
     let time = read_seconds(mut v)?
@@ -314,6 +279,7 @@ priv fn is_between(a: Size, b: Size) -> bool { a != b && a != .Auto && b != .Aut
 priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     let out: Vec<str> = []
     if a.text.color != b.text.color { out.push("color") }
+    if a.text.text_fill != b.text.text_fill { out.push("-webkit-text-fill-color") }
     if a.text.size != b.text.size { out.push("font-size") }
     if a.text.weight != b.text.weight { out.push("font-weight") }
     if a.text.letter_spacing != b.text.letter_spacing { out.push("letter-spacing") }
@@ -334,16 +300,19 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
         if x.color != y.color { out.push("$name-color") }
     }
     for (name, x, y) in [("top-left", a.corners.a, b.corners.a), ("top-right", a.corners.b, b.corners.b), ("bottom-right", a.corners.c, b.corners.c), ("bottom-left", a.corners.d, b.corners.d)] { if x != y { out.push("border-$name-radius") } }
+    if a.ratio is .Some((aw, ah)) && b.ratio is .Some((bw, bh)) && (aw, ah) != (bw, bh) { out.push("aspect-ratio") }
     if a.grow != b.grow { out.push("flex-grow") }
     if a.shrink != b.shrink { out.push("flex-shrink") }
     if a.has_row_gap && b.has_row_gap && a.row_gap != b.row_gap { out.push("row-gap") }
     if a.has_column_gap && b.has_column_gap && a.column_gap != b.column_gap { out.push("column-gap") }
+    if a.clip != b.clip && can_mix_clips(a.clip, b.clip) { out.push("clip-path") }
+    if a.rect != b.rect && can_mix_rects(a.rect, b.rect) { out.push("clip") }
     if a.opacity != b.opacity { out.push("opacity") }
     // Chromium keeps the word, also where both are the same colour.
     if a.background_is_current != b.background_is_current || (!a.background_is_current && a.background != b.background) { out.push("background-color") }
-    if a.lie.x != b.lie.x { out.push("background-position-x") }
-    if a.lie.y != b.lie.y { out.push("background-position-y") }
-    if a.lie.size != b.lie.size && has_between(a.lie.size, b.lie.size) { out.push("background-size") }
+    if a.back.places_x != b.back.places_x { out.push("background-position-x") }
+    if a.back.places_y != b.back.places_y { out.push("background-position-y") }
+    if a.back.sizes != b.back.sizes && (a.back.sizes.len() > 1 || b.back.sizes.len() > 1 || has_between(a.back.size(), b.back.size())) { out.push("background-size") }
     if shadows_differ(a.shadows, b.shadows) { out.push("box-shadow") }
     if a.transform != b.transform { out.push("transform") }
     if a.origin_x != b.origin_x || a.origin_y != b.origin_y { out.push("transform-origin") }

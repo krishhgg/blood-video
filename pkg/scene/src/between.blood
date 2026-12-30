@@ -13,16 +13,37 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
         "display" => if a.display != b.display || a.display != to.display || a.is_list_item != to.is_list_item { fail BadValue {} },
         "background-image" => {
-            if a.gradient != b.gradient { fail BadValue {} }
-            to.gradient = a.gradient.clone()
+            if a.back.images != b.back.images { fail BadValue {} }
+            to.back.images = a.back.images.clone()
         },
-        "background-size" => to.lie.size = match (a.lie.size, b.lie.size) {
-            (.Set { width: aw, height: ah }, .Set { width: bw, height: bh }) if has_between(a.lie.size, b.lie.size) => .Set { width: mix_size(aw, bw, p, true)?, height: mix_size(ah, bh, p, true)? },
-            (x, y) => if p < 0.5 { x } else { y },
+        // How a browser mixes lists is not recorded, so only equal ones and single values are.
+        "background-size" => {
+            if a.back.sizes == b.back.sizes { to.back.sizes = a.back.sizes.clone(); return }
+            if a.back.sizes.len() > 1 || b.back.sizes.len() > 1 { fail BadValue {} }
+            to.back.sizes = [match (a.back.size(), b.back.size()) {
+                (.Set { width: aw, height: ah }, .Set { width: bw, height: bh }) if has_between(a.back.size(), b.back.size()) => .Set { width: mix_size(aw, bw, p, true)?, height: mix_size(ah, bh, p, true)? },
+                (x, y) => if p < 0.5 { x } else { y },
+            }]
+            to.back.shorten()
         },
-        "background-position-x" => to.lie.x = mix_length(a.lie.x, b.lie.x, p, false)?,
-        "background-position-y" => to.lie.y = mix_length(a.lie.y, b.lie.y, p, false)?,
+        "background-position-x" => {
+            if a.back.places_x == b.back.places_x { to.back.places_x = a.back.places_x.clone(); return }
+            if a.back.places_x.len() > 1 || b.back.places_x.len() > 1 { fail BadValue {} }
+            to.back.places_x = [mix_length(a.back.x(), b.back.x(), p, false)?]
+            to.back.shorten()
+        },
+        "background-position-y" => {
+            if a.back.places_y == b.back.places_y { to.back.places_y = a.back.places_y.clone(); return }
+            if a.back.places_y.len() > 1 || b.back.places_y.len() > 1 { fail BadValue {} }
+            to.back.places_y = [mix_length(a.back.y(), b.back.y(), p, false)?]
+            to.back.shorten()
+        },
         "color" => to.text.color = mix_color(a.text.color, b.text.color, p),
+        "-webkit-text-fill-color" => {
+            let (x, y) = (a.text.text_fill, b.text.text_fill)
+            if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
+            to.text.text_fill = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
+        },
         "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
         "letter-spacing" => to.text.letter_spacing = mix(a.text.letter_spacing, b.text.letter_spacing, p),
         "line-height" => to.text.line_height = match (a.text.line_height, b.text.line_height) {
@@ -38,6 +59,14 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "height" => to.height = mix_size(a.height, b.height, p, true)?,
         "min-width" => to.min_width = mix_size(a.min_width, b.min_width, p, true)?,
         "min-height" => to.min_height = mix_size(a.min_height, b.min_height, p, true)?,
+        // They cannot be animated, so a keyframe may only say what is there anyway.
+        "container-type" => if a.contained != to.contained || b.contained != to.contained { fail BadValue {} },
+        "container-name" => fail BadValue {},
+        "aspect-ratio" => to.ratio = match (a.ratio, b.ratio) {
+            // CSS Box Sizing 4, section 5.1: by the logarithm, so that 1/2 and 2 meet at 1.
+            (.Some((aw, ah)), .Some((bw, bh))) => .Some((aw / ah * std.f64.pow(bw / bh / (aw / ah), p), 1.0)),
+            (x, y) => if p < 0.5 { x } else { y },
+        },
         "max-width" => to.max_width = mix_size(a.max_width, b.max_width, p, true)?,
         "max-height" => to.max_height = mix_size(a.max_height, b.max_height, p, true)?,
         "flex-basis" => to.basis = mix_size(a.basis, b.basis, p, true)?,
@@ -63,6 +92,8 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         } else { copy_value(name, (if p < 0.5 { a } else { b }), mut to)? },
         "flex-grow" => to.grow = std.f64.max(mix(a.grow, b.grow, p), 0.0),
         "flex-shrink" => to.shrink = std.f64.max(mix(a.shrink, b.shrink, p), 0.0),
+        "clip-path" => to.clip = mix_clips(a.clip, b.clip, p)?,
+        "clip" => to.rect = mix_rects(a.rect, b.rect, p),
         "opacity" => to.opacity = std.f64.clamp(mix(a.opacity, b.opacity, p), 0.0, 1.0),
         "background-color" => {
             to.background_is_current = a.background_is_current && b.background_is_current
@@ -144,10 +175,12 @@ priv fn mix_corner(a: Corner, b: Corner, p: f64) -> Corner fails { BadValue } { 
 /// Our colours are multiplied already. Chromium has whole channels again after it: recorded.
 priv fn mix_color(a: bvideo.contract.Color, b: bvideo.contract.Color, p: f64) -> bvideo.contract.Color {
     if a == b { return a }
-    let alpha = std.f64.clamp(mix(a.a.to_f64(), b.a.to_f64(), p), 0.0, 1.0)
+    // Recorded: a sixth of the way from black to red is 43, and not 42. So the way has 32 bits.
+    let way = in_32(p)
+    let alpha = std.f64.clamp(mix(a.a.to_f64(), b.a.to_f64(), way), 0.0, 1.0)
     if alpha == 0.0 { return CLEAR }
     let whole: fn(f32, f32, f64, f64) -> u8 = { x, y, p, alpha => channel(mix(x.to_f64(), y.to_f64(), p) / alpha * 255.0) }
-    bvideo.contract.Color.from_srgb8(whole(a.r, b.r, p, alpha), whole(a.g, b.g, p, alpha), whole(a.b, b.b, p, alpha), alpha.to_f32())
+    bvideo.contract.Color.from_srgb8(whole(a.r, b.r, way, alpha), whole(a.g, b.g, way, alpha), whole(a.b, b.b, way, alpha), alpha.to_f32())
 }
 
 priv fn mix_side(a: Side, b: Side, current: bvideo.contract.Color, name: str, p: f64, colors_move: bool, to: Side) -> Side fails { BadValue } {

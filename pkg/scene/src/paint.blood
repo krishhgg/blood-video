@@ -124,7 +124,7 @@ priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.holds_children }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() || s.is_lifted }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || s.is_lifted }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -171,15 +171,38 @@ fn Painter.is_raised(p: Painter, at: u64) -> bool { p.boxes[at].style.position !
 /// The raised boxes in a box that belong to its context, with their z-index, in document order.
 fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, u64)>) {
     for child in p.boxes[at].children {
+        // Boxes in it that belong to this context are cut away too.
+        if p.rect_leaves(child) is .Some(false) { continue }
         if p.is_raised(child) { out.push((p.layer(child) ?? 0, child)) }
         if !p.is_context(child) { p.raised(child, mut out) }
     }
+}
+
+/// Whether `clip` leaves something of a box. None if it has none, or if it does nothing there.
+fn Painter.rect_leaves(p: Painter, at: u64) -> Option<bool> {
+    let s = p.boxes[at].style
+    if s.rect.is_empty() || s.position != .Absolute { return .None }
+    let (x, y, w, h) = p.edges(at)
+    let left = left_by_rect(s.rect[0], x, y, w, h)
+    .Some(left.width > 0.0 && left.height > 0.0)
+}
+
+fn Painter.check_rect(mut p: Painter, at: u64) {
+    if p.rect_leaves(at) is .Some(true) { p.refuse(at, "clip", "a rectangle that leaves something of the element is not supported", "Remove it, or cut the element with `overflow: hidden`.") }
 }
 
 /// A stacking context.
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
+    if !p.boxes[at].style.clip.is_empty() {
+        let (x, y, w, h) = p.edges(at)
+        let left = p.boxes[at].style.clip[0].outline(x, y, w, h).rect
+        if left.width == 0.0 || left.height == 0.0 { return }
+        p.refuse(at, "clip-path", "a shape that leaves something of the element is not supported", "Remove it, or cut the element with `overflow: hidden` and `border-radius`.")
+    }
+    if p.rect_leaves(at) is .Some(false) { return }
+    p.check_rect(at)
     let outer = p.enter(at)
     p.decorate(images, at)
     let raised: Vec<(i64, u64)> = []
@@ -194,6 +217,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
 
 fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     let before = p.seen
+    if !p.is_context(at) { p.check_rect(at) }
     if p.is_context(at) { p.context(images, faces, at) } else { p.atom(images, faces, at) }
     if p.seen > before { for source in p.boxes[at].faded_by.clone() { p.refuse_inline_opacity(source) } }
 }
@@ -434,7 +458,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let has_border = s.border != NO_BORDERS
     let is_empty = w <= 0.0 || h <= 0.0
     // A shadow can be larger than its box, and is there if the box has no size.
-    if s.shadows.is_empty() && (is_empty || (s.background.a == 0.0 && s.gradient.is_none() && !has_border)) { return }
+    if s.shadows.is_empty() && (is_empty || (s.background.a == 0.0 && !s.has_layer() && !has_border)) { return }
     p.clip_to(p.sites[at].clips.clone(), at)
     let has_background = s.background.a > 0.0 && !p.is_covered(images, at)
     if !p.is_decoration_seen(at, has_background) { return }
@@ -449,36 +473,54 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
         p.commands.push(.BoxShadow { shape, offset: bvideo.contract.Point { x: f(c.x), y: f(c.y) }, blur: f(c.blur), spread: f(c.spread), color: c.color, opaque_box: is_opaque(s.background) })
     }
     if is_empty { return }
-    let has_gradient = s.gradient.is_some() && !p.is_covered(images, at)
+    let has_layer = s.has_layer() && !p.is_covered(images, at)
+    if s.clips_to_text && (has_background || has_layer) && p.is_box_on_page(at) {
+        p.refuse(at, "background-clip", "a background that only the letters show is not supported", "Remove `background-clip: text`, and give the text a `color`.")
+    }
     let is_round = shape.radii != SQUARE_RADII
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.
-    let is_image = p.boxes[at].content is .Image && (s.background.a > 0.0 || s.gradient.is_some())
-    let copies = if has_gradient { p.copies(at) } else { Copies.Nowhere }
-    let is_cut = (is_image && !(is_round && has_border)) || (is_round && ((has_background && (has_gradient || has_border)) || copies is .One { .. } | .Many { .. }) && !(has_border && has_solid_border(s)))
+    let is_image = p.boxes[at].content is .Image && (s.background.a > 0.0 || s.has_layer())
+    let layers: Vec<BackLayer> = if has_layer { s.back_layers() } else { [] }
+    if layers.len() > 1 && p.is_box_on_page(at) {
+        if layers.any({ l => l.image is .Picture(_) }) { p.refuse(at, "background-image", "a picture together with another image in one background is not supported", "Put one of them on an element inside.") } else if is_round { p.refuse(at, "background-image", "several gradients in a box with round corners are not supported", "Put them on an element inside, and `overflow: hidden` on this one.") }
+    }
+    let has_gradient = layers.any({ l => l.image is .Gradient(_) })
+    // It ends at an opaque border. Under another one its colours would start again.
+    if has_gradient && !has_solid_border(s) && p.is_box_on_page(at) { p.refuse(at, "background-image", "a gradient under a translucent border is not supported", "Make the border opaque, or put the gradient on an element inside.") }
+    let copies: Vec<Copies> = []
+    for l in layers { copies.push(if l.image is .Gradient(_) { p.copies(at, l.lie) } else { .Whole }) }
+    let is_part = copies.any({ c => c is .One { .. } | .Many { .. } })
+    let is_cut = (is_image && !(is_round && has_border)) || (is_round && ((has_background && (has_layer || has_border)) || is_part) && !(has_border && has_solid_border(s)))
     if is_cut { p.push_clip(at, "background", shape) }
     let filled = if is_cut { square(shape) } else { p.under_border(at, shape) }
     // Under an opaque gradient the colour shows at round corners only if it is not cut there as well.
-    let is_under = is_cut && is_round && copies == .Whole && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
+    let is_under = is_cut && is_round && layers.len() == 1 && copies[0] == .Whole && (if layers[0].image is .Gradient(g) { is_opaque_gradient(g) } else { false })
     let colour: Option<bvideo.contract.Command> = if has_background && !is_under { .Some(if filled.radii != SQUARE_RADII { .FillRoundedRect { shape: filled, color: s.background } } else { .FillRect { rect: filled.rect, color: s.background } }) } else { .None }
-    let layer: Option<bvideo.contract.Command> = if has_gradient && s.gradient is .Some(g) { p.gradient(at, filled, g, copies) } else { .None }
+    let below = filled.rect
+    // The lowest first.
+    let drawn: Vec<bvideo.contract.Command> = []
+    for i in 0..layers.len() { if layers[i].image is .Gradient(g) { if p.gradient(at, filled, g, copies[i]) is .Some(c) { drawn.push(c) } } }
     // The corners cover all layers once then. Those of a border count here as well: they cut the same layers.
-    let needs = if layer is .Some(l) { bvideo.contract.needs_of_tiles(shape, [.FillRect { rect: filled.rect, color: if has_background { s.background } else { CLEAR } }, l.clone()]) } else { bvideo.contract.TileNeeds.Nothing }
+    let all: Vec<bvideo.contract.Command> = [.FillRect { rect: below, color: if has_background { s.background } else { CLEAR } }]
+    for c in drawn { all.push(c.clone()) }
+    let needs = bvideo.contract.needs_of_tiles(shape, all)
     let is_group = needs is .Group | .GroupAndWarning
     if is_group && !is_cut && p.is_box_on_page(at) { p.refuse(at, "background-image", "a repeated gradient over a `background-color` is not supported in a box with round corners and a border", "Remove the `background-color` or the border, or put the gradient on an element inside.") }
     if (needs is .Warning | .GroupAndWarning) && p.is_box_on_page(at) {
-        p.found.warning("BV5013", "background-image", "a repeated gradient crosses another layer of the background, and one of them is translucent, so the picture may differ: single pixels where they cross can be a few steps lighter or darker", p.boxes[at].source.clone(), "Use opaque colours, or remove the `background-color`.")
+        p.found.warning("BV5013", "background-image", "several layers of the background lie over each other, and one of them is a translucent gradient, so the picture may differ: single pixels can be lighter or darker, with four layers by up to 5 steps of 255", p.boxes[at].source.clone(), "Use opaque colours, or fewer layers.")
     }
     if is_group { p.commands.push(.PushGroup) }
     if colour is .Some(c) { p.commands.push(c) }
-    if layer is .Some(l) {
+    for l in drawn {
         // What is cut already has square corners here.
-        let shows_corners = filled.radii != SQUARE_RADII && (has_border || copies != .Whole)
+        let shows_corners = filled.radii != SQUARE_RADII && (has_border || is_part)
         if shows_corners { p.push_clip(at, "background-image", filled) }
-        p.commands.push(l)
+        p.commands.push(l.clone())
         if shows_corners { p.commands.push(.PopClip) }
     }
     if is_group { p.commands.push(.PopLayer) }
+    for l in layers { if l.image is .Picture(url) { p.picture(images, at, filled, url, l.lie, layers.len() == 1) } }
     if has_border { p.border(at, shape, is_cut && is_round) }
     if is_cut { p.commands.push(.PopClip) }
 }
@@ -499,10 +541,10 @@ fn Painter.padding_units(p: Painter, at: u64) -> (i64, i64, i64, i64) {
 }
 
 /// How the gradient of a box repeats. What cannot be drawn is reported.
-fn Painter.copies(mut p: Painter, at: u64) -> Copies {
+fn Painter.copies(mut p: Painter, at: u64, lie: Lie) -> Copies {
     let raw = p.padding_units(at)
     let on_pixels = raw.0 % PX == 0 && raw.1 % PX == 0 && raw.2 % PX == 0 && raw.3 % PX == 0
-    let found = copies_of(p.boxes[at].style.lie, raw.2, raw.3, on_pixels) catch {
+    let found = copies_of(lie, raw.2, raw.3, on_pixels) catch {
         NoTiles { feature, why, fix } => {
             if p.is_box_on_page(at) { p.refuse(at, feature, why, fix) }
             return .Nowhere
@@ -527,8 +569,6 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
     let s = p.boxes[at].style
     let b = s.border
     let has_border = b != NO_BORDERS
-    // It ends at an opaque border. Under another one its colours would start again.
-    if !has_solid_border(s) && p.is_box_on_page(at) { p.refuse(at, "background-image", "a gradient under a translucent border is not supported", "Make the border opaque, or put the gradient on an element inside.") }
     let (x, y, w, h) = p.edges(at)
     let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
     if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return .None }
@@ -550,6 +590,95 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
             .Some(.FillTiles { rect: bvideo.contract.Rect { x: f(left), y: f(top), width: f(across), height: f(down) }, tile, repeat_x: true, repeat_y: true, paint })
         },
     }
+}
+
+/// A picture as a background. Only `cover` is drawn, which leaves no gap. The rules are recorded, see docs/drawing.md:
+/// size and place count from the padding box, and are cut to 1/64 px. An `<img>` goes to whole pixels instead.
+fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, filled: bvideo.contract.RoundedRect, url: str, lie: Lie, is_only: bool) {
+    let s = p.boxes[at].style
+    let b = s.border
+    let (_, _, raw_w, raw_h) = p.padding_units(at)
+    let (x, y, w, h) = p.edges(at)
+    let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
+    if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return }
+    if p.is_box_on_page(at) {
+        let repeats: fn(Repeat) -> bool = { r => r == .Always || r == .Never }
+        if lie.size != .Cover || !repeats(lie.repeat_x) || !repeats(lie.repeat_y) {
+            p.refuse(at, "background-image", "a picture as a background is only supported with `background-size: cover`, and without `space` and `round`", "Add `background-size: cover`, or use an <img> with the size and place that you need.")
+        } else if !has_solid_border(s) {
+            p.refuse(at, "background-image", "a picture under a translucent border is not supported", "Make the border opaque, or put the picture on an element inside.")
+        } else if raw_w % PX != 0 || raw_h % PX != 0 {
+            p.refuse(at, "background-image", "a picture as a background is only supported if the element has a whole number of pixels as its width and height", "Give the element such a size, or use an <img> with `object-fit: cover`.")
+        } else if !stays_upright(p.map()) {
+            p.refuse(at, "background-image", "a picture as a background is not supported in an element that is turned, skewed or mirrored", "Remove the turn, or use an <img> with `object-fit: cover`.")
+        }
+    }
+    let .Some(image) = image_at(images, url) else {
+        p.found.error("BV5003", "background-image: url(${shortened(url)})", "the image is not among the loaded files", p.boxes[at].source.clone(), "Check the path, and that the file is in the public folder.")
+        return
+    }
+    let (own_w, own_h) = (images[image].width.to_i64(), images[image].height.to_i64())
+    if own_w == 0 || own_h == 0 { return }
+    let (room_w, room_h) = ((across * 64.0).to_i64(), (down * 64.0).to_i64())
+    let by_height = (room_h.to_f64() * own_w.to_f64() / own_h.to_f64()).to_i64()
+    let by_width = (room_w.to_f64() * own_h.to_f64() / own_w.to_f64()).to_i64()
+    let (tile_w, tile_h) = if by_height >= room_w { (by_height, room_h) } else { (room_w, by_width) }
+    let place: fn(Length, i64) -> i64 = { at, left => (part_of(at, left.to_f64() / 64.0) * 64.0).to_i64() }
+    let (left, top) = (x + b.d.width.to_f64(), y + b.a.width.to_f64())
+    let over = Span { start: place(lie.x, room_w - tile_w), size: tile_w }
+    let down_there = Span { start: place(lie.y, room_h - tile_h), size: tile_h }
+    if over.start > 0 || down_there.start > 0 || over.start + tile_w < room_w || down_there.start + tile_h < room_h {
+        if p.is_box_on_page(at) { p.refuse(at, "background-position", "a picture as a background that does not cover all of its element is not supported", "Use a share from 0% to 100%, or a word such as `center`.") }
+        return
+    }
+    let is_cut = filled.radii != SQUARE_RADII
+    if is_cut { p.push_clip(at, "background-image", filled) }
+    let number = p.resource(.Image, images[image].sha256)
+    if !p.shown.any({ s => s.image == image }) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
+    // With nothing but this picture on a round box, Chromium draws all of it, and the box cuts it off.
+    let is_alone = is_only && s.corners != SQUARE && s.border == NO_BORDERS && s.background.a == 0.0
+    let (r, u, part) = if is_alone { (tile_w.to_f64() / 64.0, tile_h.to_f64() / 64.0, (0.0f64, 0.0f64, own_w.to_f64(), own_h.to_f64())) } else {
+        // A copy that does not repeat goes on under the border behind the box.
+        let (end_x, end_y) = (std.num.min(over.start + tile_w, room_w + (if lie.repeat_x == .Never { b.b.width.to_i64() * PX } else { 0 })), std.num.min(down_there.start + tile_h, room_h + (if lie.repeat_y == .Never { b.c.width.to_i64() * PX } else { 0 })))
+        (snap(end_x).to_f64(), snap(end_y).to_f64(), on_pixels((over.at(-over.start, own_w), down_there.at(-down_there.start, own_h), over.at(end_x - over.start, own_w), down_there.at(end_y - down_there.start, own_h))))
+    }
+    let (l, t) = if is_alone { (over.start.to_f64() / 64.0, down_there.start.to_f64() / 64.0) } else { (0.0f64, 0.0f64) }
+    p.commands.push(.DrawImage {
+        image: number
+        from: bvideo.contract.Rect { x: f(part.0), y: f(part.1), width: f(part.2 - part.0), height: f(part.3 - part.1) }
+        to: bvideo.contract.Rect { x: f(left + l), y: f(top + t), width: f(r), height: f(u) }
+    })
+    if is_cut { p.commands.push(.PopClip) }
+}
+
+/// One direction of a picture that covers its box, in 1/64 px from the start of the box. It starts there or before.
+@derive(Copy)
+priv struct Span { start: i64, size: i64 }
+
+/// The place in a picture with `side` pixels that is `units` behind the start of the copy. Where a place falls between two
+/// weights of the filter, the last digit decides. Of five orders of these steps none was right more often than this one.
+priv fn Span.at(c: Span, units: i64, side: i64) -> f64 {
+    let scale = f(c.size.to_f64() / 64.0 / side.to_f64()).to_f64()
+    std.f64.min(f(units.to_f64() / 64.0 / scale).to_f64(), side.to_f64())
+}
+
+/// The part of a picture that a box shows, as left, top, right and bottom. If all four are next to whole pixels, Chromium takes
+/// those. Of the limits from 0.004 to 0.1 px that we tried on 402 recorded boxes, 1/64 px was right most often.
+priv fn on_pixels(part: (f64, f64, f64, f64)) -> (f64, f64, f64, f64) {
+    let whole = (part.0.round(), part.1.round(), part.2.round(), part.3.round())
+    let is_near: fn(f64, f64) -> bool = { a, b => (a - b).abs() <= 1.0 / 64.0 }
+    if is_near(part.0, whole.0) && is_near(part.1, whole.1) && is_near(part.2, whole.2) && is_near(part.3, whole.3) { whole } else { part }
+}
+
+/// Which of the loaded files a `url()` of a style means. The bundler leaves a `?…` or `#…` behind the name of a file, and the list
+/// of files has the name without it. In a picture made of pixels neither changes anything.
+priv fn image_at(images: Vec<ImageFacts>, url: str) -> Option<u64> {
+    let end = url.find("?") ?? url.len()
+    end = std.num.min(end, url.find("#") ?? url.len())
+    for name in [url.clone(), url[0..end].clone()] {
+        for i in 0..images.len() { if images[i].url == name { return .Some(i) } }
+    }
+    .None
 }
 
 priv fn square(s: bvideo.contract.RoundedRect) -> bvideo.contract.RoundedRect { bvideo.contract.RoundedRect { rect: s.rect, radii: SQUARE_RADII } }
@@ -686,7 +815,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         let s = p.boxes[child].style
         if p.is_raised(child) || s.clips { continue }
         if s.corners == SQUARE {
-            let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) && s.lie == Lie {} } else { false })
+            let is_filled = !s.clips_to_text && (is_opaque(s.background) || s.has_full_gradient())
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
             if p.boxes[child].content is .Image { image, .. } { if images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }
@@ -797,7 +926,7 @@ fn Painter.is_decoration_seen(mut p: Painter, at: u64, has_background: bool) -> 
     let sides = [s.border.a, s.border.b, s.border.c, s.border.d]
     let wide = [i for i in 0..4u64 if sides[i].width > 0]
     let has_border = sides.any { side => side.width > 0 && side.color.a > 0.0 }
-    if s.shadows.is_empty() && s.gradient.is_none() {
+    if s.shadows.is_empty() && !s.has_layer() {
         let fill = if !has_border { if has_background { whole } else { return false } } else if has_background || wide.len() > 1 { EVERYWHERE } else {
             let width = sides[wide[0]].width.to_f64()
             match wide[0] {
@@ -855,7 +984,7 @@ priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: b
 /// The lines of a box. In each line, an inline element paints its background and then what is in it.
 fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     let items = p.items(at)
-    if items.is_empty() && !p.boxes[at].paragraph.looks.any({ k => k.style.gradient.is_some() || !k.style.shadows.is_empty() }) { return }
+    if items.is_empty() && !p.boxes[at].paragraph.looks.any({ k => k.style.has_layer() || !k.style.shadows.is_empty() }) { return }
     // Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
     let clips = p.sites[at].clips.clone()
     if p.boxes[at].style.clips { clips.push(at) }
@@ -918,7 +1047,8 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
             let place = p.place_of(at, fragment)
             let has_size = fragment.width > 0 && fragment.height > 0
             if has_size && p.is_on_page(place) {
-                if s.gradient.is_some() { p.found.error("BV5010", "background-image", "it is not supported on an inline element", source, "Use `background-color`, or make the element a flex item.") }
+                if s.has_layer() { p.found.error("BV5010", "background-image", "it is not supported on an inline element", source, "Use `background-color`, or make the element a flex item.") }
+                if s.clips_to_text && (s.background.a > 0.0 || s.has_layer()) { p.found.error("BV5010", "background-clip", "a background that only the letters show is not supported", source, "Remove `background-clip: text`, and give the text a `color`.") }
                 if s.corners != SQUARE && s.background.a > 0.0 { p.found.error("BV5010", "border-radius", "it is not supported on an inline element", source, "Make the element a flex item.") }
             }
             // A shadow of nothing is nothing, unless it is larger.
