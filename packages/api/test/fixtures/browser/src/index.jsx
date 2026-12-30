@@ -23,7 +23,7 @@ const cases = {
   Looks: gives(looks),
   Catches: gives(catches),
   Caught: () => <Boundary><Agent /></Boundary>,
-  Own: gives(() => window.innerWidth),
+  Own: gives(() => window.outerWidth),
   OwnClass: gives(() => class extends HTMLElement {}),
   OwnWrites: gives(() => (localStorage = 1)),
   OwnMisspelled: gives(() => widnow.innerWidth),
@@ -62,7 +62,8 @@ const cases = {
     });
     return <p ref={ref}>{text + useCurrentFrame() + typeof window + typeof addEventListener}</p>;
   },
-  Resize: inEffect(() => window.addEventListener("resize", () => {})),
+  Prints: inEffect(() => window.addEventListener("beforeprint", () => {})),
+  DocumentResize: inEffect(() => document.addEventListener("resize", () => {})),
   Transition: inEffect((element) => element.addEventListener("transitionend", () => {})),
   ImageLoad: inEffect((element) => element.addEventListener("load", () => {})),
   DocumentUnknown: inEffect(() => document.addEventListener("made-up", () => {})),
@@ -92,18 +93,18 @@ const cases = {
     return <p>{typeof globalThis[name] + typeof globalThis.addEventListener}</p>;
   },
   HtmlLoad: inEffect(() => document.documentElement.addEventListener("load", () => {})),
-  HtmlClass: inEffect(() => document.documentElement.classList),
+  HtmlStyle: inEffect(() => document.documentElement.style),
   ObservesRef: inEffect((element) => new MutationObserver(() => {}).observe(element, { attributes: true })),
   ObservesTree: inEffect((element) => new MutationObserver(() => {}).observe(document.documentElement, { attributes: true, subtree: true })),
   Replaces: inEffect(() => { window.addEventListener = () => {}; }),
   WritesOn: inEffect(() => { "use strict"; window.addEventListener.mine = 1; }),
-  Hidden: inEffect(() => { try { window.addEventListener("resize", () => {}); } catch {} }),
+  Hidden: inEffect(() => { try { window.addEventListener("beforeprint", () => {}); } catch {} }),
   OwnWindow: () => {
     const window = { addEventListener: (name) => name };
     return <p>{window.addEventListener("resize")}</p>;
   },
   PackageListens: inEffect(() => listens("keydown")),
-  PackageResizes: inEffect(() => listens("resize")),
+  PackagePrints: inEffect(() => listens("beforeprint")),
   OwnEffect: () => (useEffect(() => void fetch("a.json")), null),
   OwnThrows: gives(() => {
     throw new TypeError("navigator is not defined");

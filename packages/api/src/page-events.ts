@@ -1,0 +1,51 @@
+// Events of the page that do come in Remotion. 4.0.550 sends `resize` in every frame although the size stays the same. It does so after the
+// effects and before the picture: recorded in 60 frames on Linux x64 and macOS, with one and four tabs, also for listeners from the top of a
+// module. What the listener set was in the picture in every frame that was checked.
+import { startNextFrameFresh, undoAfterFrame } from "./environment.ts";
+
+interface Listener {
+  /** What it was added to. The same function counts once for each target, type and phase, as in a browser. */
+  target: object;
+  type: string;
+  run: unknown;
+  capture: boolean;
+  once: boolean;
+  /** Whether Remotion was seen to send this event in every frame. */
+  isCertain: boolean;
+  event: () => object;
+}
+let listeners: readonly Listener[] = [];
+/** One from the top of a module stays for all frames. */
+function change(next: readonly Listener[]): void {
+  const before = listeners;
+  listeners = next;
+  undoAfterFrame(() => void (listeners = before));
+}
+const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
+const findListener = (target: object, type: string, run: unknown, options: unknown) => listeners.find((one) => one.target === target && one.type === type && one.run === run && one.capture === captures(options));
+
+export function addPageListener(target: object, type: string, run: unknown, options: unknown, isCertain: boolean, event: () => object): void {
+  if (run === null || run === undefined || findListener(target, type, run, options)) return;
+  if (Object(run) !== run) throw new TypeError("addEventListener() needs a function or an object");
+  const once = Boolean((Object(options) as { once?: unknown }).once);
+  change([...listeners, { target, type, run, capture: captures(options), once, isCertain, event }]);
+}
+export function removePageListener(target: object, type: string, run: unknown, options: unknown): void {
+  const found = findListener(target, type, run, options);
+  if (found) change(listeners.filter((one) => one !== found));
+}
+
+/** The names of the events that somebody listens to. */
+export const pageEvents = (onlyCertain: boolean): string[] => [...new Set(listeners.filter(({ isCertain }) => isCertain || !onlyCertain).map(({ type }) => type))];
+
+/** Calls them once. The next frame starts from a fresh tree, because it would be called there again. */
+export function callPageListeners(onlyCertain: boolean): void {
+  startNextFrameFresh();
+  for (const one of listeners.filter(({ isCertain }) => isCertain || !onlyCertain)) {
+    if (!listeners.includes(one)) continue; // Taken away by one before it.
+    if (one.once) change(listeners.filter((other) => other !== one));
+    const { run, target } = one;
+    if (typeof run === "function") Reflect.apply(run, target, [one.event()]);
+    else (run as { handleEvent?: (event: object) => void }).handleEvent?.(one.event());
+  }
+}

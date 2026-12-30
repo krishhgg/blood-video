@@ -3,10 +3,12 @@ import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
-import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
+import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
+import { callPageListeners, pageEvents } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
+import { isSameSnapshot } from "./snapshot.ts";
 import { tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
 
@@ -51,7 +53,43 @@ let loaded = false;
 let leaving = false;
 /** The host has been given fonts, and has not settled any of them yet. */
 let unanswered = false;
+/** How often the listeners for events of the page were called in this frame. */
+let calls = 0;
+/** Before the last call. */
+let remembered: unknown[] | null = null;
+/** The events of that call. */
+let heard: string[] = [];
 
+/**
+ * Calls the listeners for `resize`, as Remotion does once in every frame. Then it calls all of them again, which must not change anything:
+ * a component in Remotion hears the event as often as its tab has rendered frames, and only one that does the same each time gives the same
+ * picture. Returns false when there is nothing left to do.
+ */
+function sendPageEvents(mount: Mount): boolean {
+  if (calls === 0 && pageEvents(true).length > 0) {
+    calls = 1;
+    callPageListeners(true);
+    return true;
+  }
+  if (calls < 2) {
+    const names = pageEvents(false);
+    calls = 2;
+    if (names.length === 0) return false;
+    heard = names;
+    remembered = mount.snapshot();
+    callPageListeners(false);
+    return true;
+  }
+  if (heard.length > 0 && !isSameSnapshot(remembered, mount.snapshot())) {
+    const name = `a listener for ${heard.map((event) => `"${event}"`).join(" or ")}`;
+    const isLarge = remembered === null;
+    const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
+    diagnostics.push(problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig()."));
+  }
+  heard = [];
+  remembered = null;
+  return false;
+}
 function unmount() {
   if (!mounted) return;
   mounted.mount.render(null);
@@ -84,6 +122,9 @@ function start(next: Request): void {
   diagnostics = [];
   thrown = null;
   unanswered = false;
+  calls = 0;
+  heard = [];
+  remembered = null;
   stillLoading ||= !loaded && pendingFonts().length > 0;
   if (mounted && mounted.key !== keyOf(next)) unmount();
   if (stillLoading || leaving) finished = false;
@@ -106,6 +147,7 @@ function begin(next: Request): void {
   finished = false;
   if (!mounted) {
     resetHolds();
+    setPageSize(null);
     mounted = { key: keyOf(next), mount: new Mount((error) => (thrown ??= { error })), commits: commitCount() };
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
@@ -211,6 +253,13 @@ function poll(): Result {
   if (tops.length > 1) return fail(problem("badComposition", named, "more than one composition has this id", "Give each one its own id."));
   const { durationInFrames } = stage.props["info"] as CompositionInfo;
   if (!(Number.isInteger(frame) && frame >= 0 && frame < durationInFrames)) return fail(problem("badComposition", named, `it has no frame ${frame}`, `Use a frame from 0 to ${durationInFrames - 1}.`));
+
+  try {
+    if (sendPageEvents(mounted.mount)) return waiting([], []);
+  } catch (error) {
+    thrown = { error };
+    return poll();
+  }
 
   const { bytes, problems } = scene.message(frame, stage);
   if (bytes === null) {

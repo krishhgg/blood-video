@@ -7,6 +7,7 @@ import { sourceOf } from "./sources.ts";
 /** What we read of the internal node that React has for each element. react-reconciler is pinned to one version. */
 export interface Fiber {
   tag: number;
+  key: string | null;
   elementType: unknown;
   memoizedProps: Record<string, unknown>;
   subtreeFlags: number;
