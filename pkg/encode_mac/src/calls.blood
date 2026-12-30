@@ -1,0 +1,105 @@
+/// Since when a call into Apple's encoder is running. Such a call has no time limit and cannot be cancelled, so only
+/// another thread can see that it is stuck, and only the end of the process ends it.
+namespace bvideo.encode_mac
+
+/// How long one call may take. A 2160p picture takes about 14 ms.
+pub const STUCK_MS: u64 = 60000
+
+/// In the place of the picture's number, for a call that is about no picture.
+priv const NO_PICTURE: u64 = 4294967295
+priv const LOW: u64 = 4294967295
+
+/// A call that takes too long.
+@derive(Copy, Eq, Show)
+pub struct StuckCall {
+    pub ms: u64
+    /// The picture that the encoder has not answered, from 0 on. None while the encoder is opened.
+    pub picture: Option<u64>
+}
+
+/// One for each video. The thread that encodes writes it, and any other can read it. End it with [[CallTime.close]].
+///
+/// It holds 0, or the picture's number plus one in the upper half and the time of the start in the lower half.
+pub linear struct CallTime { priv running: std.sync.Shared<std.sync.Atomic<u64>> }
+
+pub fn CallTime.new() -> CallTime { CallTime { running: std.sync.Shared.new_atomic(0u64) } }
+
+/// For a `fork`, which can share only this type: `CallTime.of(flag.share())`. Release it.
+pub fn CallTime.flag(c: CallTime) -> std.sync.Shared<std.sync.Atomic<u64>> { c.running.share() }
+
+pub fn CallTime.of(move flag: std.sync.Shared<std.sync.Atomic<u64>>) -> CallTime { CallTime { running: move flag } }
+
+pub fn CallTime.close(move c: CallTime) {
+    let CallTime { running } = move c
+    std.sync.Shared.release_atomic(move running)
+}
+
+/// The call that has been running for at least [[STUCK_MS]] at the time `now`, which comes from [[awake_ms]].
+pub fn CallTime.stuck(c: CallTime, now: u64) -> Option<StuckCall> {
+    let held = c.running.with({ a => a.load(.SeqCst) })
+    if held == 0 { return .None }
+    // Only the lower half of the time is kept. It starts again after 49 days, which the difference does not notice.
+    let ms = now.wrapping_sub(held & LOW) & LOW
+    // The other thread can have begun a call after `now` was read. That is no long call.
+    if ms < STUCK_MS || ms > LOW / 2 { return .None }
+    let picture = (held >> 32) - 1
+    .Some(StuckCall { ms, picture: if picture == NO_PICTURE - 1 { .None } else { .Some(picture) } })
+}
+
+fn CallTime.begin(c: CallTime, picture: Option<u64>, now: u64) {
+    let number = std.num.min(picture ?? NO_PICTURE, NO_PICTURE - 1)
+    c.running.with({ a => a.store((number + 1) << 32 | now & LOW, .SeqCst) })
+}
+
+fn CallTime.end(c: CallTime) { c.running.with({ a => a.store(0, .SeqCst) }) }
+
+/// Milliseconds on a clock that stands still while the Mac sleeps, so a closed laptop does not make a call long. Only for
+/// [[CallTime.stuck]]. Other systems have no such calls, and get 0.
+pub fn awake_ms() -> u64 needs { System } {
+    // 1 is a Mac. CLOCK_UPTIME_RAW: "does not increment while the system is asleep", says clock_gettime(3).
+    if std.os.target_os() == 1 { System.nanoseconds(8) / 1000000 } else { 0 }
+}
+
+test "only one call that takes a minute is stuck" {
+    let c = CallTime.new()
+    defer c.close()
+    assert c.stuck(1000000).is_none()
+    c.begin(.Some(7), 5000)
+    // The clock stands still while the Mac sleeps, so the same time comes again and again.
+    for now in [5000u64, 5000, 64999] { assert c.stuck(now).is_none() }
+    assert c.stuck(65000) == .Some(StuckCall { ms: 60000, picture: .Some(7) })
+    c.end()
+    assert c.stuck(65000).is_none()
+    // Many short calls never add up.
+    for n in 0u64..100 {
+        c.begin(.Some(n), 5000 + n * 59000)
+        assert c.stuck(5000 + n * 59000 + 58999).is_none()
+        c.end()
+    }
+}
+
+test "a call without a picture, and one that began after the look at the clock" {
+    let c = CallTime.new()
+    defer c.close()
+    c.begin(.None, 0)
+    assert c.stuck(59999).is_none() && c.stuck(60001) == .Some(StuckCall { ms: 60001, picture: .None })
+    c.begin(.Some(0), 100)
+    assert c.stuck(99).is_none() && c.stuck(60100) == .Some(StuckCall { ms: 60000, picture: .Some(0) })
+}
+
+test "the clock may pass the end of its lower half" {
+    let c = CallTime.new()
+    defer c.close()
+    let start = 3 * (LOW + 1) - 10
+    c.begin(.Some(3), start)
+    assert c.stuck(start + 59999).is_none() && c.stuck(start + 60000) == .Some(StuckCall { ms: 60000, picture: .Some(3) })
+}
+
+test "another thread sees the call" {
+    let c = CallTime.new()
+    defer c.close()
+    let other = CallTime.of(c.flag())
+    defer other.close()
+    c.begin(.Some(1), 0)
+    assert other.stuck(60000).is_some()
+}

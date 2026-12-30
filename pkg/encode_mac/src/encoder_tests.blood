@@ -22,7 +22,9 @@ priv fn code_of(e: bvideo.contract.MediaError) -> str {
 
 /// Opens an encoder. Returns nothing, after marking the test as skipped, if the machine has none.
 priv fn open_or_skip(config: Config, kind: Kind) -> Option<Encoder> needs { Apple, std.Unsafe, std.test.Asserts } fails { bvideo.contract.MediaError } {
-    let e = open_with(config, kind) catch {
+    let calls = CallTime.new()
+    defer calls.close()
+    let e = open_with(config, kind, calls) catch {
         bvideo.contract.MediaError.Unsupported { why } => { std.test.skip("SKIPPED: $why"); return .None }
         e => fail e
     }
@@ -106,24 +108,46 @@ priv fn expected_nv12(c: Config, f: bvideo.contract.CpuFrame) -> Vec<u8> {
 }
 
 @target(os: "macos")
-@tag("hardware")
-test "every CPU format becomes exactly the NV12 of the contract" {
+test "every CPU format becomes exactly the NV12 of the contract, without a GPU" {
     provide { Apple, std.Unsafe, Memory } {
-        let .Some(e) = open_or_skip(SMALL, .Absent)? else { return }
+        let .Some(e) = open_or_skip(CPU, .Absent)? else { return }
         defer e.close()
-        let uploaded: u64 = 0
-        for (format, bytes) in [
-            (bvideo.contract.PixelFormat.Rgba8, 320u64 * 240 * 4), (.Bgra8, 320u64 * 240 * 4),
-            (.Nv12, 320u64 * 240 * 3 / 2), (.I420, 320u64 * 240 * 3 / 2),
-        ] {
-            let frame = cpu_frame(SMALL, format, 3)
+        assert e.gpu.is_none()
+        // Twice, because the second picture of a format uses the memory of the first.
+        let formats = [bvideo.contract.PixelFormat.Rgba8, .Bgra8, .Nv12, .I420, .Rgba8, .I420]
+        for n in 0u64..6 {
+            let frame = cpu_frame(SMALL, formats[n], 3 + n)
             let .Cpu { frame: cpu } = frame else { return }
             let surface = encodable_surface(mut e, frame)?
             defer Foundation.release(surface)
             assert read_nv12(SMALL, surface)? == expected_nv12(SMALL, cpu)
-            uploaded += bytes
-            assert e.uploaded == uploaded
+            assert e.uploaded == (n + 1) * 320 * 240 * 3 / 2
         }
+    }
+}
+
+@target(os: "macos")
+@tag("hardware")
+test "the GPU gives the same bytes as the CPU" {
+    provide { Apple, std.Unsafe, Memory } {
+        let .Some(e) = open_or_skip(SMALL, .Absent)? else { return }
+        defer e.close()
+        let .Cpu { frame: cpu } = cpu_frame(SMALL, .Bgra8, 3) else { return }
+        let .Surface { frame: drawn } = e.acquire(0)? else { assert false; return }
+        let source = Ref { raw: drawn.handle }
+        check("lock", CoreVideo.lock(source, 0))?
+        let all: [u8] = cpu.bytes
+        for y in 0u64..240 {
+            let from = cpu.planes[0].offset + y * cpu.planes[0].stride
+            let row = CoreVideo.base(source).add(y * CoreVideo.stride(source).to_u64())
+            let _ = System.copy_in(row, all[from..from + 320 * 4], std.ffi.CSize.from_u64(320 * 4))
+        }
+        let _ = CoreVideo.unlock(source, 0)
+        let surface = encodable_surface(mut e, .Gpu { frame: drawn })?
+        defer Foundation.release(surface)
+        assert read_nv12(SMALL, surface)? == expected_nv12(SMALL, cpu)
+        assert e.uploaded == 0
+        e.release(drawn)?
     }
 }
 
@@ -153,6 +177,8 @@ priv fn check_stream(config: Config, count: u64) -> Option<Vec<bvideo.contract.P
         e.encode(frame, n.to_i64() * config.frame_duration.to_i64(), config.frame_duration, mut out)?
     }
     let report = e.finish(mut out)?
+    // Every call has ended.
+    assert e.calls.running.with({ a => a.load(.SeqCst) }) == 0
     assert report.hardware && !report.encoder.is_empty() && report.readback_bytes == 0
     assert report.frames == count && report.packets == count && out.len() == count
     assert report.uploaded_bytes == (if config.cpu_frames { count * 320 * 240 * 3 / 2 } else { 0 })
@@ -243,7 +269,7 @@ test "the encoder is set to High profile and requires hardware" {
         let profile = some(value, "profile")?
         defer Foundation.release(profile)
         assert Foundation.equal(profile, constant(Video.profile_high())) != 0
-        assert (try { (open_with(SMALL, .Software)?).close(); "none" } catch { e => code_of(e) }) == "failed"
+        assert (try { (open_with(SMALL, .Software, e.calls)?).close(); "none" } catch { e => code_of(e) }) == "failed"
         let owned: Vec<Ref> = []
         defer release_all(owned)
         let wanted = specification(mut owned, .Hardware)?
@@ -464,9 +490,9 @@ test "waiting for the GPU has a limit" {
         let pool = Foundation.pool_push()
         defer Foundation.pool_pop(pool)
         // Work that waits for an event stays unfinished until the test sets the event.
-        let gate = some(Metal.new_event(e.device), "event")?
+        let gate = some(Metal.new_event(some_gpu(e)?.device), "event")?
         defer Foundation.release(gate)
-        let stuck = some(Metal.command_buffer(e.queue), "command buffer")?
+        let stuck = some(Metal.command_buffer(some_gpu(e)?.queue), "command buffer")?
         Events.wait_on_gpu(stuck, gate, 1)
         let began = System.nanoseconds(8)
         assert (try { run_gpu_within(stuck, 50)?; "none" } catch { e => code_of(e) }) == "failed"
@@ -474,7 +500,7 @@ test "waiting for the GPU has a limit" {
         Events.set(gate, 1)
         Metal.wait(stuck)
         assert waited >= 50 && waited < 2000 && Metal.status(stuck) == 4
-        run_gpu(some(Metal.command_buffer(e.queue), "command buffer")?)?
+        run_gpu(some(Metal.command_buffer(some_gpu(e)?.queue), "command buffer")?)?
     }
 }
 

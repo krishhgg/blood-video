@@ -410,3 +410,18 @@ test "a disk without second names still gets a finished video" {
     assert spoiled(true, false, whole)? + 1 == spoiled(false, false, whole)?
     assert spoiled(true, true, whole)? == 39
 }
+
+test "a thread that ends the process can remove its temporary files, and no other file" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out/bvideo-0-9.parts")?
+        // This process has the number 0 here.
+        let others = ["a.mp4", "bvideo-0-7.txt", "bvideo-01-7.media", "bvideo-1-7.part"]
+        for name in others { std.sys.Fs.write("/out/$name", [1u8])? }
+        for name in ["bvideo-0-7.media", "bvideo-0-7.part", "bvideo-0-8.media"] { std.sys.Fs.write("/out/$name", [1u8])? }
+        remove_temporary_files("/out/a.mp4")
+        let left = [e.name.clone() for e in std.sys.Fs.list("/out")?]
+        left.sort()
+        assert left == ["a.mp4", "bvideo-0-7.txt", "bvideo-0-9.parts", "bvideo-01-7.media", "bvideo-1-7.part"]
+        remove_temporary_files("/nowhere/a.mp4")
+    }
+}

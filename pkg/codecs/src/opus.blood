@@ -59,7 +59,8 @@ pub fn OpusEncoder.open(config: OpusConfig) -> OpusEncoder needs { OpusLib } fai
 
 pub fn OpusEncoder.close(move e: OpusEncoder) needs { OpusLib } {
     let OpusEncoder { handle, .. } = move e
-    OpusLib.close(handle)
+    // A Mac has no library to call, and this must still compile there for `pkg/video_file`.
+    if std.os.target_os() != 1 { OpusLib.close(handle) }
 }
 
 /// The track is known at once, because its header depends only on the settings.
