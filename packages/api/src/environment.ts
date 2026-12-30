@@ -191,16 +191,15 @@ export function fireShortTimer(): boolean {
 }
 /**
  * Returns what to say about the timers that are dropped. In Remotion they fire at some time while the video is made, so the picture there
- * may show what they do. A project can change its own code. In lodash and gsap it was a clean-up or a time limit, and the picture was right
- * without it.
+ * may show what they do. It is a warning and no error, because many of them do nothing that can be seen: in lodash and gsap it was a clean-up
+ * or a time limit, and the picture was right without it. The text is always the same, so a video says it once.
  */
 export function dropTimers(): Diagnostic[] {
   const left: Diagnostic[] = [];
   for (const { every, by } of timers.values()) {
     const name = `${every === null ? "setTimeout()" : "setInterval()"}${by === null ? "" : ` in ${by}`}`;
-    const isOwn = by === null && evaluating;
-    const what = "it had not fired when everything else was done, so it was stopped. It goes by real time and not by the frame";
-    addNew(left, isOwn ? problem("timerLeft", name, what, TIMER_FIX) : problem("timerLeft", name, `${what}, so the picture may differ`, "Compare the picture. If it is wrong, look for an option of the package that works without a timer.", null, "warning"));
+    const fix = by === null && evaluating ? TIMER_FIX : "Compare the picture. If it is wrong, look for an option of the package that works without a timer.";
+    addNew(left, problem("timerLeft", name, "it had not fired when everything else was done, so it was stopped. It goes by real time and not by the frame, so the picture may differ", fix, null, "warning"));
   }
   timers.clear();
   frameStillWaits();
