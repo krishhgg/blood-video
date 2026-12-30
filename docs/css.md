@@ -227,7 +227,7 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 
 | | Supported |
 |---|---|
-| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). If its width or height is 0, only the box of the `<svg>` is painted. With `position: absolute` a size can also be a percentage. Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
+| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). If its width or height is 0, only the box of the `<svg>` is painted. A size can also be a percentage. If one is missing, it follows as in [the size of an `<svg>`](#the-size-of-an-svg). |
 | Shapes that are drawn | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, filled and with a `stroke`, each in one colour or with a gradient. `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray` and `stroke-dashoffset` count. |
 | Read, but reported as soon as something of it would show (BV5010) | A `stroke` that is 1 px wide or thinner on the page, if a transform makes it wider in one direction than in the other. See [thin lines](drawing.md#thin-lines). A `<pattern>` as the `fill` of anything but a `<rect>` with square corners. |
 | `<pattern>` | `fill="url(#id)"` on a `<rect>`, with `patternUnits="userSpaceOnUse"` and a size on the `<pattern>`. See [patterns](drawing.md#patterns). |
@@ -240,6 +240,19 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | Percentages on a `<rect>` | `x`, `y`, `width` and `height`, without `rx` and `ry`. They are parts of the `<svg>`, or of what its `viewBox` shows. On other shapes they are reported (BV3021). |
 | Around shapes | `<g>`, and an `<svg>` with `overflow: visible` and at most `x` and `y`, which moves what is in it. Without `overflow: visible` it is reported (BV3020), since it would be cut off. With a `width`, `height` or `viewBox` it is reported too (BV3021). What is in `<defs>`, `<pattern>`, `<linearGradient>`, `<radialGradient>`, `<filter>`, `<clipPath>`, `<title>`, `<desc>` and `<metadata>` draws nothing by itself. |
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
+
+### The size of an `<svg>`
+
+From SVG 2, section 8.12, and CSS 2.2, sections 10.3.2 and 10.6.2. What they leave open is recorded from Chromium on Linux x86-64, see `testdata/svg-sizes.txt`.
+
+| What is given | What a side is that no style sets |
+|---|---|
+| `width` and `height` as lengths | That length. If the style sets one side and says `auto` for the other, the other follows by the ratio of the two attributes, also if `viewBox` has another one. |
+| One of them, and a `viewBox` | The other one follows by the ratio of `viewBox`. |
+| Only a `viewBox` | The width is that of the space around it, also as the start of a flex item, and the height follows. In a box that is as wide as its contents it asks for no width. |
+| No `viewBox` | 300 px wide or 150 px high, without a ratio. |
+
+`pointer-events` has no effect on the picture, on any element in an `<svg>`, as attribute or in `style`.
 
 - An attribute loses against `style`. `fill` and the like are taken over from every element around the shape, those of HTML included, and `currentcolor` is taken over as the word.
 - Animations (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) are not played. They are reported with BV3020 inside of shapes and groups, also with `display: none`. In `<defs>` that is so for a `<style>` and for animations that name another element with `href`. Compositions get their movement from the frame number.

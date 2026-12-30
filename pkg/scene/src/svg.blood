@@ -121,6 +121,7 @@ priv fn presentation(n: Node) -> Vec<(str, str)> {
         if (a.name == "font-size" || a.name == "letter-spacing") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) } else if holds(PRESENTATION, a.name) || (n.text == "stop" && is_of_stop(a.name)) { out.push((a.name.clone(), a.value.clone())) }
         // SVG 2, 7.2: both are properties of an `<svg>`. A number alone is in pixels.
         if n.text == "svg" && (a.name == "width" || a.name == "height") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) }
+        if n.text == "svg" && (a.name == "width" || a.name == "height") && (attribute_part(a.value) ?? -1.0) >= 0.0 { out.push((a.name.clone(), a.value.clone())) }
     }
     out
 }
@@ -225,7 +226,7 @@ priv fn refuse_attribute(a: Named, n: Node, mut found: Findings) {
 /// Whether an attribute of an `<svg>` is one that `drawing_of` or `presentation` follows.
 priv fn is_known_on_svg(a: Named) -> bool {
     match a.name {
-        "width" | "height" => if attribute_length(a.value) is .Some(px) { px >= 0.0 } else { false },
+        "width" | "height" => (attribute_length(a.value) ?? (attribute_part(a.value) ?? -1.0)) >= 0.0,
         "viewBox" => view_box(a.value).is_some(),
         "preserveAspectRatio" => a.value == "xMidYMid" || a.value == "xMidYMid meet",
         name => holds(PRESENTATION, name) || is_silent_in_svg(name),
@@ -255,7 +256,8 @@ priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     for s in n.style {
         // The other properties can mean something in an `<svg>`, but not the same as on a box. Those of a `<stop>` do nothing on another element.
         let is_of_text = (n.text == "text" || n.text == "tspan") && holds(["font-kerning", "line-height", "text-align"], s.name)
-        if is_of_text || holds(PRESENTATION, s.name) || is_of_stop(s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
+        if is_of_text || holds(PRESENTATION, s.name) || is_of_stop(s.name) || s.name.starts_with("--") || (n.text == "svg" && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" && s.name != "pointer-events" {
+            // `pointer-events` only says what the pointer of a mouse can hit: SVG 2, 15.6.
             found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
     }
@@ -458,21 +460,19 @@ priv fn box_of(n: Node) -> Option<bvideo.contract.Rect> {
     .Some(bvideo.contract.Rect { x: side(n, "x"), y: side(n, "y"), width: side(n, "width"), height: side(n, "height") })
 }
 
-/// The natural size of an `<svg>`, and whether layout can use it. A side that has no attribute must be set by a style, in
-/// pixels, or as a percentage on an absolute box, because the box around that one always has a size. A ratio in `viewBox`
-/// that is not that of the attributes counts only if one side follows the other.
-priv fn svg_size(n: Node, s: Style, d: Drawing, mut found: Findings) -> (i64, i64) {
+/// The natural size of an `<svg>`, or only its ratio: SVG 2, 8.12. If both attributes are lengths, they give the ratio, also if
+/// a style replaces them, and else `viewBox` does. A side without anything is 300 by 150 px: CSS 2.2, 10.3.2 and 10.6.2.
+/// All of it is recorded in `testdata/svg-sizes.txt`.
+priv fn svg_size(n: Node, d: Drawing) -> (i64, i64, Sides) {
     let (width, height) = (number_in(n, "width"), number_in(n, "height"))
-    let is_set: fn(Size, bool) -> bool = { side, is_absolute => side is .Set(.Px(_)) || (is_absolute && side is .Set(.Percent(_))) }
-    let is_fixed = is_set(s.width, s.position == .Absolute) && is_set(s.height, s.position == .Absolute)
-    if !is_fixed {
-        if width.is_none() || height.is_none() {
-            found.error("BV5001", "<svg> without a size", "its size would follow from the space around it, which is not supported yet", n.source, "Give it `width` and `height`, as attributes or in `style`, in pixels.")
-        } else if d.view is .Some(v) && ((width ?? 0.0) * v[3] - (height ?? 0.0) * v[2]).abs() > 0.000001 * v[2] * v[3] {
-            found.error("BV5001", "<svg> with two ratios", "`width` and `height` have another ratio than `viewBox`, and the style leaves a side open", n.source, "Set `width` and `height` in `style`, in pixels.")
-        }
-    }
-    (units(width ?? 0.0), units(height ?? 0.0))
+    if width is .Some(w) && height is .Some(h) { return (units(w), units(h), .Sized) }
+    let Option.Some(v) = d.view else { return (units(width ?? 300.0), units(height ?? 150.0), .Loose) }
+    // Only the ratio of these two counts, so they are made large enough to keep it.
+    let scale = 10000000.0 / std.f64.max(v[2], v[3])
+    let (across, down) = (units(v[2] * scale), units(v[3] * scale))
+    if width is .Some(w) { return (units(w), units(w * v[3] / v[2]), .Ratio { width: across, height: down }) }
+    if height is .Some(h) { return (units(h * v[2] / v[3]), units(h), .Ratio { width: across, height: down }) }
+    (across, down, .Open)
 }
 
 /// The path and the box of a shape in an `<svg>` of this size, in units of the drawing. Nothing if it has no size.

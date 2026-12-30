@@ -25,13 +25,29 @@ priv enum Content {
     /// The natural size of the image, and its place in the list of images.
     Image { width: i64, height: i64, image: u64 },
     /// An `<svg>`, and its natural size.
-    Drawing { width: i64, height: i64 },
+    Drawing { width: i64, height: i64, sides: Sides },
 }
+
+/// How the sides of an image or a drawing depend on each other.
+@derive(Copy, Eq, Show)
+priv enum Sides {
+    /// It has a size, and its ratio is that of this size.
+    Sized,
+    /// It has a size and no ratio: an `<svg>` without `viewBox` that names only one side, or none.
+    Loose,
+    /// It has a size, and this ratio, which is not rounded as the size is: an `<svg>` with `viewBox` that names one side.
+    Ratio { width: i64, height: i64 },
+    /// It has a ratio and no size: an `<svg>` with nothing but a `viewBox`. It is as wide as the space around it.
+    Open,
+}
+
+/// How the sides of what is in this box depend on each other.
+priv fn sides_of(c: Content) -> Sides { if c is .Drawing { sides, .. } { sides } else { .Sized } }
 
 /// The natural size of an image or a drawing. Their boxes have the same rules.
 priv fn natural_size(c: Content) -> Option<(i64, i64)> {
     match c {
-        .Image { width, height, .. } | .Drawing { width, height } => .Some((width, height)),
+        .Image { width, height, .. } | .Drawing { width, height, .. } => .Some((width, height)),
         _ => .None,
     }
 }
@@ -170,8 +186,8 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     }
     let drawing = if n.text == "svg" { drawing_of(t, place, style, mut b.links, mut b.found) } else { Drawing {} }
     let content = if n.text == "img" { image_content(n, images, mut b.found) } else if n.text == "svg" {
-        let (width, height) = svg_size(n, style, drawing, mut b.found)
-        Content.Drawing { width, height }
+        let (width, height, sides) = svg_size(n, drawing)
+        Content.Drawing { width, height, sides }
     } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
