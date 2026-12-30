@@ -174,16 +174,21 @@ test "a list needs `list-style: none`, and one in it needs it again" {
     }
 }
 
-test "italic text takes the italic file, and is refused without one" { provide { std.sys.Host } {
+test "italic text takes the italic file, and is slanted without one" { provide { std.sys.Host } {
     let fonts = faces()?
     let bold = font.parse(std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-Bold.ttf")?)?
-    let refused = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\"><em>a</em></div>", 640, 360)?.1.found.list
-    assert refused.len() == 1 && refused[0].code == "BV4005" && refused[0].feature == "font-style: italic"
+    let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\">a<em>a</em><em style=\"font-weight: 700\">a</em></div>", 640, 360)?
+    assert laid.found.list.is_empty()
+    assert [(p.face, p.slanted) for p in laid.lines[laid.lines.len() - 1].pieces] == [(0u64, false), (0, true), (1, true)]
+    // The bold file is needed as before.
+    let regular = [f.clone() for f in fonts if f.weight == 400]
+    let refused = lay_out_page(regular, "<div style=\"font-family: 'Poppins'; font-weight: 700\"><em>a</em></div>", 640, 360)?.1.found.list
+    assert refused.len() == 1 && refused[0].code == "BV4005" && refused[0].feature == "font-weight: 700"
     fonts.push(Face { family: "Poppins", weight: 700, italic: true, sha256: [0u8; 32], font: move bold })
     // An italic file of another weight comes before an upright one.
     for (style, wanted) in [("font-style: italic", 4u64), ("font-style: italic; font-weight: 700", 4), ("font-weight: 700", 1), ("", 0)] {
         let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'; $style\">a</div>", 640, 360)?
-        assert laid.found.list.is_empty() && laid.lines[laid.lines.len() - 1].pieces[0].face == wanted
+        assert laid.found.list.is_empty() && laid.lines[laid.lines.len() - 1].pieces[0].face == wanted && !laid.lines[laid.lines.len() - 1].pieces[0].slanted
     }
 } }
 

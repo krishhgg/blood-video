@@ -89,7 +89,8 @@ In random layouts all others are at most 1/32 px off, except for a few flex layo
 Text goes into lines as in Chromium: breaks, kerning, line height, letter spacing and alignment, over any number of inline elements inside each other. The font must be loaded. The browser's own fonts are never used, because they differ between computers.
 
 - **BV4004:** the first name in `font-family` is not a loaded font, or the text has no `font-family`. A browser takes such a font from the computer if it is there, so the same video could look different elsewhere. This also holds for names such as `serif` and `system-ui`. Names after it matter only for characters that it does not have. It is also reported if no loaded file is for the space, which gives lines their height.
-- **BV4005:** the bold or the italic file is missing. Artificial bold and slanted text are not supported.
+- **BV4005:** the bold file is missing. Artificial bold is not supported.
+- **Italic text without an italic file** is slanted, as in a browser: the letters of the upright file lean to the right by 1 px for each 4 px above the baseline. Their widths stay the same. See [slanted letters](fonts.md#slanted-letters). A loaded italic file always comes first.
 - **BV4006:** no font that is certain has a character, or the text needs a font feature that is not supported.
 
 A family can have several files with a `unicode-range`, as Google Fonts makes them. The file is chosen for each character, in this order. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-style-matching), 4.5 and 5.2, says so, and Chromium 161 does the same in our recordings:
@@ -197,7 +198,7 @@ These have the styles that a browser gives them, from the [HTML standard, "Rende
 
 - **The project's own styles win,** for example `margin: 0` or `fontWeight: 400`. The `em` of a margin counts from the element's own size, and the `em` of a size from that of its parent.
 - **A bold font file is needed** for headings, `strong` and `b`. Without it there is BV4005.
-- **An italic font file is needed** for `em`, `i` and the like. Without it there is BV4005. `font-style: normal` needs none.
+- **Without an italic font file** the letters of `em`, `i` and the like are slanted, see [Text](#text).
 - **Bullets and numbers** are not drawn. A list needs `list-style: none`, as the reset sheets of Tailwind and others have it. A list in a list starts with a marker again.
 - **Lines under and through text** are not drawn. They are reported with BV2001, unless there is `text-decoration: none`.
 - **`monospace`** is a font of the computer, so text in `code` or `pre` needs a `font-family` of its own. `pre` also needs another `white-space`.

@@ -47,7 +47,8 @@ priv struct Gap { feature: str, message: str, fix: str }
 
 /// The files of a family in the wanted style, or else the other one, and in the weight that is nearest to the
 /// wanted one, the last loaded first, as it comes before the others. Files of another style or weight are not
-/// used, not even for characters that these do not have. The second value is why they cannot be used.
+/// used, not even for characters that these do not have. The second value is why they cannot be used. Upright files
+/// for italic text can: their letters are slanted.
 priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, Option<Gap>) {
     let files: Vec<u64> = []
     // These stand for a font of the computer, even if a loaded font has such a name.
@@ -64,9 +65,7 @@ priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, 
     }
     if files.is_empty() { return (files, .None) }
     let face = faces[files[0]]
-    let gap: Option<Gap> = if style.italic && !face.italic {
-        .Some(Gap { feature: "font-style: italic", message: "is loaded without an italic file, and artificially slanted text is not supported", fix: "Load the italic file, or use `fontStyle: \"normal\"`." })
-    } else if style.weight >= 600 && face.weight < 600 {
+    let gap: Option<Gap> = if style.weight >= 600 && face.weight < 600 {
         .Some(Gap { feature: "font-weight: ${style.weight}", message: "is loaded only up to weight ${face.weight}, and artificial bold is not supported", fix: "Load the bold file, or use a lower weight." })
     } else { .None }
     (files, gap)

@@ -10,6 +10,8 @@ pub struct Piece {
     pub color: bvideo.contract.Color
     /// Place in the list of faces.
     pub face: u64
+    /// The text is italic, and the file is not.
+    pub slanted: bool
     /// In 1/65536 px, like the glyphs.
     pub size: i64
     /// Where the text of the node starts on this line, also if other files set the first part of it.
@@ -457,7 +459,7 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
             last += 1
         }
         let glyphs = [font.Glyph { at: s.from + g.at - from, ..g } for g in s.glyphs[first..last]]
-        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.color, face, size: k.size, x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.color, face, slanted: k.style.text.italic && !faces[face].italic, size: k.size, x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
         if face != k.face && k.style.text.line_height == .Normal { reach_file(faces[face], k, mut row) }
         from = to
         first = last

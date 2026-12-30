@@ -322,6 +322,36 @@ One letter got a worse single pixel in a check with other fonts, on a local Chro
 
 `curve_tests.blood` checks these two and 251 more curves, 40 of them also turned. `testdata/curves_font.py` builds them and `testdata/capture_curves.mjs` records them on Linux x86-64.
 
+#### Slanted letters
+
+Italic text without an italic file is drawn with the upright one, and each letter leans to the right by a quarter of its height above the baseline: x' = x + height / 4. Points on the baseline stay, and parts below it move to the left. The widths, the kerning and the line height are those of the upright font. If a character comes from another family of `font-family`, it is slanted only if that family has no italic file.
+
+[CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-synthesis-intro) allows this and leaves the angle open. The quarter is general knowledge of 2D libraries, source unknown. We compared it with other angles before we used it. 48 texts of 11 to 300 px in our four fonts were drawn twice in a Chromium on Linux arm64: slanted by the browser, and upright under `matrix(1, 0, -k, 1, 0, 0)` around the baseline.
+
+| k | Where the number comes from | Pictures that are equal in every pixel |
+| --- | --- | --- |
+| **1/4** | general knowledge, source unknown | **48 of 48** |
+| tan 14° = 0.2493 | the angle of `oblique` in CSS Fonts 4 | 0 |
+| tan 20° = 0.3640 | general knowledge, source unknown | 0 |
+| 1/5 | a round value | 0 |
+| tan 12° = 0.2126 | a round value | 0 |
+
+The width of the text was the same in all 48. So a renderer needs no new way to draw: the letters go through step 1 like any others under a transform.
+
+Our letters against Chromium's on Linux x86-64, in two random sets that were not used for anything else, on light and on dark. Words also have letter spacing, starts between two pixels and transforms. The same letters upright are the control. The lines to pass are an SSIM of 0.95 over the box of a letter or word and 5% of its ink:
+
+| | Pictures of each | Lowest SSIM, slanted | upright | Most ink off, slanted | upright | Largest difference of a pixel, slanted | upright |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Letters, 9 to 14 px | 600 | 0.9994 | 0.9996 | 2.6% | 1.9% | 11 | 9 |
+| Letters, 14 to 22 px | 480 | 0.9993 | 0.9998 | 1.6% | 1.2% | 11 | 10 |
+| Letters, 24 to 48 px | 144 | 0.9998 | 0.9955 | 0.8% | 0.7% | 32 | 37 |
+| Letters, 60 to 120 px | 48 | 0.9996 | 0.9997 | 0.2% | 0.1% | 54 | 14 |
+| Letters, 150 to 250 px | 24 | 0.9998 | 0.9998 | 0.1% | 0.1% | 24 | 32 |
+| Words, 14 to 22 px | 96 | 0.9951 | 0.9998 | 0.8% | 0.5% | 61 | 35 |
+| Words, 24 to 48 px | 48 | 0.9986 | 0.9997 | 0.3% | 0.3% | 64 | 38 |
+| Words, 60 to 120 px | 24 | 0.9990 | 0.9998 | 0.2% | 0.1% | 90 | 46 |
+None misses a line, small sizes included, so there is no warning. Single pixels are further off in slanted words than in upright ones, by up to 90 of 255 steps. We did not look for the cause. `oblique` with an angle is not supported. `text-slanted.html` is the test page.
+
 ### What a renderer does
 
 Every backend must do the same, on the CPU, and only upload the masks:
