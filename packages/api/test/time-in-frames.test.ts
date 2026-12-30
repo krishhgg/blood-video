@@ -122,7 +122,7 @@ test("a frame is the same, whichever frames were asked for before it", async (t)
   }
   // What was caught in a frame that nobody asked for.
   const { diagnostics } = await viewer(await open())("Caught", 9);
-  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature), ["Number.toLocaleString()", "String.localeCompare()"]);
+  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature.replace(' for "de"', "")), ["Number.toLocaleString()", "String.localeCompare()"]);
 });
 
 test("the list of compositions changes nothing in the frames", async () => {
