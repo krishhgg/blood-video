@@ -18,6 +18,7 @@ const PAGE = `
     expected: EXPECTED.map(textOf),
     wrong: WRONG.map((options) => { try { return textOf([1, options]); } catch (error) { return error.name; } }),
     same: RANDOM.every(([value, options]) => new Intl.NumberFormat("en-US", options).format(value) === textOf([value, options])),
+    values: RANDOM.map(([value]) => String(value)),
     random: RANDOM.map(textOf),
   };
   const pre = document.createElement("pre");
@@ -33,12 +34,13 @@ try {
   const out = execFileSync(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(folder, "profile")}`, "--dump-dom", `file://${page}`], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
   const [, encoded] = /<pre id="out">(.*?)<\/pre>/s.exec(out) ?? [];
   if (encoded === undefined) throw new Error("The page has not finished");
-  const { browser, random, ...rest } = JSON.parse(Buffer.from(encoded, "base64").toString());
+  const { browser, random, values, ...rest } = JSON.parse(Buffer.from(encoded, "base64").toString());
+  const { EXPECTED, RANDOM } = await import("./cases.mjs");
+  if (RANDOM.some(([value], at) => String(value) !== values[at])) throw new Error("Chrome has made other numbers than this Node");
   const what = `${browser} on ${process.platform} ${process.arch}`;
   const write = (name, value) => writeFileSync(join(here, "../..", name), `${JSON.stringify(value, null, 1)}\n`);
   write("observed-numbers.json", { what, ...rest, random: random.filter((_, at) => at % 2 === 0) });
   write("observed-numbers-kept.json", { what, random: random.filter((_, at) => at % 2 === 1) });
-  const { EXPECTED } = await import("./cases.mjs");
   console.log(what, JSON.stringify({ wrong: rest.wrong, same: rest.same }));
   for (const [at, [value, options, text]] of EXPECTED.entries()) if (rest.expected[at] !== text) console.log(`${value} ${JSON.stringify(options)}: expected ${text}, Chrome says ${rest.expected[at]}`);
 } finally {

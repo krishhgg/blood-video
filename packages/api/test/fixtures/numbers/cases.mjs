@@ -52,13 +52,15 @@ const OPTIONS = [undefined, { maximumFractionDigits: 0 }, { maximumFractionDigit
 /** A fixed series, so that the page and the test have the same numbers. The factors are those of our Math.random(). */
 let state = 20261230;
 const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+/** Not 10 ** power: engines differ in its last digit, for example for 23. */
+const ten = (power) => Number(`1e${power}`);
 function anyNumber() {
   const sign = random() < 0.25 ? -1 : 1;
   const kind = random();
-  if (kind < 0.3) return sign * Math.floor(random() * 1e8) / 10 ** Math.floor(random() * 8); // Few digits, so it often ends in a 5.
-  if (kind < 0.5) return sign * (Math.floor(random() * 1e5) * 10 + 5) / 10 ** Math.floor(1 + random() * 4); // Always half of a place.
-  if (kind < 0.7) return sign * random() * 10 ** Math.floor(random() * 12);
-  if (kind < 0.85) return sign * random() * 10 ** Math.floor(random() * 40 - 15);
+  if (kind < 0.3) return sign * Math.floor(random() * 1e8) / ten(Math.floor(random() * 8)); // Few digits, so it often ends in a 5.
+  if (kind < 0.5) return sign * (Math.floor(random() * 1e5) * 10 + 5) / ten(Math.floor(1 + random() * 4)); // Always half of a place.
+  if (kind < 0.7) return sign * random() * ten(Math.floor(random() * 12));
+  if (kind < 0.85) return sign * random() * ten(Math.floor(random() * 40 - 15));
   return sign * Math.floor(random() * 1e9);
 }
 /** [value, options] */
