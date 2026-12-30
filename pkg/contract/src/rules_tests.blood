@@ -199,6 +199,30 @@ test "resources are listed once, in order of first use" {
     assert list_verdict([Resource { face: 1, ..a }], [draw_image(0)])? == "image has a font face"
 }
 
+priv fn tiles(tile: Rect, to: Rect, across: bool, down: bool) -> Command { Command.TileImage { image: 0, tile, to, repeat_x: across, repeat_y: down } }
+
+priv fn tiles_verdict(c: Command) -> str fails { Error } { list_verdict([image("a")], [c.clone()])? }
+
+test "a repeated image has a size, a direction and not too many copies" {
+    let r: fn(f32, f32, f32, f32) -> Rect = { x, y, width, height => Rect { x, y, width, height } }
+    assert tiles_verdict(tiles(r(-7.5, 3.0, 5.0, 4.0), r(0.0, 0.0, 90.0, 40.0), true, true))? == "ok"
+    assert list_verdict([], [tiles(unit(), unit(), true, true)])? != "ok"
+    assert tiles_verdict(tiles(unit(), unit(), false, false))? == "a repeated image does not repeat"
+    for bad in [r(0.0, 0.0, 0.0, 1.0), r(0.0, 0.0, 1.0, 0.0)] { assert tiles_verdict(tiles(bad, unit(), true, true))? == "a repeated image has no size" }
+    for bad in [r(0.0, 0.0, -1.0, 1.0), r(0.0, 0.0, 1.0, -1.0)] {
+        assert tiles_verdict(tiles(bad, unit(), true, true))? == "size is negative, or radii are negative or overlap"
+        assert tiles_verdict(tiles(unit(), bad, true, true))? == "size is negative, or radii are negative or overlap"
+    }
+    // Copies are counted from the tile to both sides, in each direction that repeats.
+    let many = "a repeated image has too many copies"
+    for (to, down) in [(r(0.0, 0.0, 1048576.0, 1.0), false), (r(-1048576.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048576.0), true), (r(0.0, -1048576.0, 1.0, 1.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "ok" }
+    for (to, down) in [(r(0.0, 0.0, 1048577.0, 1.0), false), (r(-1048577.0, 0.0, 1.0, 1.0), false), (r(0.0, 0.0, 1.0, 1048577.0), true), (r(0.0, -1048577.0, 1.0, 1.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == many }
+    assert tiles_verdict(tiles(r(0.0, 0.0, 0.001, 1.0), r(0.0, 0.0, 1100.0, 1.0), true, false))? == many
+    // The other direction has one copy. Up to 1/64 px outside is rounding.
+    for (to, down) in [(r(0.0, -0.015625, 9.0, 1.0), false), (r(0.0, 0.015625, 9.0, 1.0), false)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "ok" }
+    for (to, down) in [(r(0.0, -0.02, 9.0, 1.0), false), (r(0.0, 0.02, 9.0, 1.0), false), (r(0.02, 0.0, 1.0, 9.0), true)] { assert tiles_verdict(tiles(unit(), to, !down, down))? == "a repeated image reaches out of its row or column" }
+}
+
 test "sizes are not negative" {
     let why = "size is negative, or radii are negative or overlap"
     assert list_verdict([], [.FillRect { rect: Rect { width: 0.0, height: 0.0, ..unit() }, color: black() }])? == "ok"
