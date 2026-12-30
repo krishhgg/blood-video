@@ -185,8 +185,8 @@ pub fn Runtime.load_source(mut rt: Runtime, name: str, source: str) needs { Engi
 }
 
 /// What the bundle has to say about a load that failed, as JSON. Ask once, after [[Runtime.load]] or [[Runtime.load_source]] failed.
-/// From the writing API it is `{ "diagnostics": [], "explained": true }`. `explained` says whether the error of the load is one of
-/// the diagnostics, and it is then the last one. If not, report that error too.
+/// From the writing API it is `{ "diagnostics": [], "explained": false }`, with what was noted in the list. `explained` says whether the
+/// error of the load is one of the diagnostics, and it is then the last one. If not, report that error too.
 ///
 /// Nothing if the bundle cannot be asked: the load ran out of memory or time, the script does not parse, it does not use
 /// the writing API, or the answer failed. Then there is only the error of the load. The runtime still refuses every other call.

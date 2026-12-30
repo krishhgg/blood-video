@@ -14,9 +14,10 @@ const ASK = `{
   globalThis.__ask = (code) => {
     try { (0, eval)(code); return "loaded" } catch (error) {
       const { diagnostics, explained } = __explain(error);
+      const { ran } = globalThis;
       let all = "";
       for (let i = 0; i < diagnostics.length; i++) { const { code, severity, feature } = diagnostics[i]; all += stringify({ __proto__: null, code, severity, feature }) + "\\n"; }
-      return stringify({ __proto__: null, all, explained, error: String(error) });
+      return stringify({ __proto__: null, all, explained, ran, error: String(error) });
     }
   };
 }`;
@@ -24,6 +25,8 @@ const ASK = `{
 interface Said {
   explained: boolean;
   error: string;
+  /** How often functions of the project ran, if it counts them, until the answer was there. */
+  ran: number | undefined;
   found: Pick<Diagnostic, "code" | "severity" | "feature">[];
 }
 
@@ -38,8 +41,8 @@ async function failing(early: string): Promise<Said[]> {
     const script = await bundled(join(folder, "index.ts"));
     return [bareRealm(), quickjs].map((realm) => {
       realm.run(`${HOST}${ASK}""`);
-      const { all, explained, error } = JSON.parse(realm.run(`__ask(${JSON.stringify(script)})`)) as { all: string; explained: boolean; error: string };
-      return { explained, error, found: all.split("\n").filter(Boolean).map((line) => JSON.parse(line) as Diagnostic) };
+      const { all, explained, error, ran } = JSON.parse(realm.run(`__ask(${JSON.stringify(script)})`)) as { all: string; explained: boolean; error: string; ran?: number };
+      return { explained, error, ran, found: all.split("\n").filter(Boolean).map((line) => JSON.parse(line) as Diagnostic) };
     });
   } finally {
     quickjs.dispose();
@@ -74,11 +77,59 @@ test("a refusal that is caught and thrown again later is explained, and it is th
 });
 
 test("changed built-in objects and an imitated refusal do not change the answer", async () => {
-  const changes = `Object.defineProperty(Array.prototype, "0", { set() {}, configurable: true }); Array.prototype.toJSON = () => []; JSON.stringify = () => "";`;
-  // Without this iterator, refuse() itself throws another error. So it goes away only after the refusal.
-  for (const said of await failing(`${changes} let kept; try { ${COLLATOR} } catch (e) { kept = e } Array.prototype[Symbol.iterator] = function* () {}; throw kept;`)) {
+  const changes = `Object.defineProperty(Array.prototype, "0", { set() {}, configurable: true }); Array.prototype.toJSON = () => []; JSON.stringify = () => ""; Array.prototype[Symbol.iterator] = function* () {};`;
+  for (const said of await failing(`${changes} let kept; try { ${COLLATOR} } catch (e) { kept = e } throw kept;`)) {
     assert.equal(said.explained, true);
     assert.deepEqual(features(said), ["Intl.Collator"]);
   }
   for (const said of await failing(`let kept; try { ${COLLATOR} } catch (e) { kept = e } throw Object.create(kept);`)) assert.equal(said.explained, false);
+});
+
+test("an error that the project makes with the class of a refusal is its own", async () => {
+  const made = `{ code: "X", severity: "error", feature: "other", message: "m", fix: "", source: null }`;
+  for (const said of await failing(`try { ${COLLATOR} } catch (e) { throw new e.constructor(${made}); }`)) {
+    assert.equal(said.explained, false);
+    assert.deepEqual(said.found, [{ code: "BV3007", severity: "error", feature: "Intl.Collator" }]);
+  }
+});
+
+test("nothing that can be reached from a refusal decides the answer", async () => {
+  // Every function on the way up from the error, and the class, get a replacement that would find nothing.
+  const replace = `globalThis.ran = 0;
+    const instead = () => { ran++; return null };
+    let kept; try { ${COLLATOR} } catch (e) { kept = e }
+    kept.constructor.found = instead;
+    Object.defineProperty(kept.constructor, Symbol.hasInstance, { value: instead });
+    for (const name of ["get", "set", "has"]) WeakMap.prototype[name] = instead;
+    Function.prototype.call = Function.prototype.apply = Reflect.apply = instead;`;
+  for (const said of await failing(`${replace} throw kept;`)) {
+    assert.equal(said.explained, true);
+    assert.deepEqual(features(said), ["Intl.Collator"]);
+    assert.equal(said.ran, 0);
+  }
+});
+
+test("functions of arrays, objects and strings that the project has replaced are not used for the answer", async () => {
+  const replace = `globalThis.ran = 0;
+    const instead = function () { ran++; return [{ code: "X", severity: "error", feature: "other", message: "m", fix: "", source: null }] };
+    for (const name of ["push", "concat", "map", "filter", "find", "some", "every", "slice", "includes", "indexOf", "forEach", "values"]) Array.prototype[name] = instead;
+    for (const name of ["replace", "toWellFormed"]) String.prototype[name] = instead;
+    Object.defineProperty = Object.assign = instead;
+    Array.prototype.toJSON = Object.prototype.toJSON = String.prototype.toJSON = instead;
+    Array.prototype[Symbol.iterator] = function* () { ran++; yield* { [Symbol.iterator]: () => ({ next: () => ({ done: true }) }) } };
+    WeakMap.prototype.set = WeakMap.prototype.get = instead;`;
+  // Before the warning and the refusal are made, so that making and keeping them is covered too.
+  for (const said of await failing(`${replace} Date.now(); Math.random(); ${COLLATOR}`)) {
+    assert.equal(said.explained, true);
+    assert.deepEqual(features(said), ["Date.now()", "Math.random()", "Intl.Collator"]);
+    assert.equal(said.ran, 0);
+  }
+});
+
+test("a loadFont() that is refused at the top of a module is explained too", async () => {
+  for (const said of await failing(`import { loadFont } from "@remotion/google-fonts/TitanOne"; loadFont();`)) {
+    assert.equal(said.explained, true);
+    assert.equal(features(said).at(-1), "loadFont() of @remotion/google-fonts/TitanOne");
+    assert.match(said.error, /^Refusal: loadFont\(\)/);
+  }
 });

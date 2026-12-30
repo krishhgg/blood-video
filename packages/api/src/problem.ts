@@ -40,7 +40,10 @@ export const CODES = {
 } as const;
 
 // Diagnostics quote the project's text, and the contract has no place for half of a surrogate pair.
-const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, "\uFFFD");
+// The function is taken here, before the project can put its own on String.prototype.
+const { toWellFormed } = String.prototype as unknown as { toWellFormed(this: string): string };
+const { apply } = Reflect;
+const wellFormed = (text: string): string => apply(toWellFormed, text, []);
 
 export function problem(code: keyof typeof CODES, feature: string, message: string, fix: string, source: SourcePosition | null = null, severity: Diagnostic["severity"] = "error"): Diagnostic {
   return { code: CODES[code], severity, feature: wellFormed(feature), message: wellFormed(message), source, fix: wellFormed(fix) };
@@ -74,24 +77,26 @@ export function takeNoted(): Diagnostic[] {
 
 export const errorText = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error));
 
-/** Thrown after its diagnostic has been noted. */
-export class Refusal extends Error {
-  override name = "Refusal";
-  readonly #found: Diagnostic;
-  constructor(found: Diagnostic) {
-    super(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
-    this.#found = found;
-  }
-  /** What was noted for this error, or null for any other value. A project cannot make one of these with another diagnostic. */
-  static found(error: unknown): Diagnostic | null {
-    return typeof error === "object" && error !== null && #found in error ? error.#found : null;
-  }
+// Which problem an error of ours stands for. A project gets hold of the error and of everything that can be reached from it, so
+// nothing there says it. Only refusal() writes here, and the map has its own get and set, which a project cannot reach either.
+const refusals = new WeakMap<object, Diagnostic>();
+defineProperty(refusals, "get", { value: refusals.get });
+defineProperty(refusals, "set", { value: refusals.set });
+const PlainError = Error;
+
+/** The error to throw for a problem that has been noted or kept. */
+export function refusal(found: Diagnostic): Error {
+  const error = new PlainError(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+  defineProperty(error, "name", { __proto__: null, value: "Refusal", writable: true, enumerable: true, configurable: true } as PropertyDescriptor);
+  refusals.set(error, found);
+  return error;
 }
+/** The problem that this error of refusal() stands for, or null for every other value. */
+export const refusalOf = (thrown: unknown): Diagnostic | null => refusals.get(thrown as object) ?? null;
 
-export const refusal = (found: Diagnostic): Refusal => new Refusal(found);
-
-export function refuse(...details: Parameters<typeof problem>): never {
-  const found = problem(...details);
+// The parameters have names because passing on a rest parameter would call the iterator of Array.prototype.
+export function refuse(code: keyof typeof CODES, feature: string, message: string, fix: string, source: SourcePosition | null = null): never {
+  const found = problem(code, feature, message, fix, source);
   note(found);
   throw refusal(found);
 }
