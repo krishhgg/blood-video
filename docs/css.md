@@ -290,7 +290,24 @@ Reported with BV5010, because we have not recorded them, or because they need mo
 - Text with Chinese, Japanese or Korean letters.
 - Turned, skewed, mirrored and stretched elements. Moving and scaling them is fine.
 
-The numbers of the comparison with Chromium follow.
+**How close it is.** 1,200 texts were recorded with Chromium 161 on Linux x86-64 and judged once, with our own pictures. The line was written down before: 99 of 100 gaps begin and end at the right pixel, and texts with visible letters have an SSIM of at least 0.985. Both held.
+
+| Texts | Right in every pixel, to 2 steps of 255 |
+|---|---|
+| Letters that make no gap | 120 of 120 |
+| With gaps | 236 of 240 |
+| With an element of another weight inside | 117 of 120 |
+| On several lines | 115 of 120 |
+| On several lines, centred | 117 of 120 |
+| Scaled by 0.5 to 1.5 | 117 of 120 |
+| Moved by parts of a pixel | 119 of 120 |
+| One line in another | 118 of 120 |
+| Letters visible, a link in the text | 120 of 120 by SSIM, the lowest 0.9992 |
+
+- **Gaps:** 5,271 of 5,291 are right, 99.6%. In 16 of the 20 others one end is off by one pixel.
+- **Three gaps under an "@"** in PT Serif, at 12, 15 and 20 px, are 3, 5 and 6 pixels too long. We do not know why. The other 15 texts with that sign in that font are right.
+- **One gap** at the end of a line was not counted, because the last pixel behind it differs by 11 steps.
+- **Texts:** 21 of the 1,080 with letters that cannot be seen have a wrong pixel, 1 to 12 of them.
 
 ## Tags
 

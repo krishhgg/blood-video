@@ -156,3 +156,12 @@ test "a line under text is behind it, and its parts do not lie on each other" { 
     let (fills, _) = lines_of(fonts, "<u style=\"color: #ff0000\"><span style=\"color: #0000ff\">xx</span></u><u style=\"color: #ff0000; -webkit-text-fill-color: #0000ff\">xx</u>")?
     assert [k.1.r for k in fills] == [1.0f32, 0.0]
 } }
+
+/// The first ten pages of the set on x86-64, and four with a miss. In three of these the gap of an "@" in PT Serif is 3 to 6 pixels too long, and we
+/// do not know why. In the other one it is a single pixel. docs/css.md has the numbers of the whole set.
+test "lines under text are those of Chromium, but for known pixels" { provide { std.sys.Host, std.tasks.PoolTasks } {
+    let t = compare_underlines("pkg/scene/testdata/underlines")?
+    let kinds = std.text.join(["$kind $right of $of" for (kind, right, of) in t.kinds], "\n")
+    let missed = [line.clone() for line in t.off if !line.contains("SSIM") && !line.contains(" gaps [")]
+    assert "$kinds\n${t.gaps - t.exact} gaps\n${std.text.join(missed, "\n")}" == "plain 3 of 3\ngap 7 of 7\nnested 5 of 6\nwrapped 5 of 7\ncenter 5 of 6\nscaled 4 of 4\nmoved 3 of 3\ntwice 3 of 3\nseen 3 of 3\n4 gaps\n11\tnested\t0 over 12 most 171\n104\twrapped\t2 over 15 most 255\n241\twrapped\t1 over 15 most 239\n248\tcenter\t1 over 36 most 255"
+} }
