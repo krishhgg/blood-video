@@ -79,6 +79,8 @@ function openWindow(): object {
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
   const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle] as const]);
+  // Nobody scrolls the page.
+  for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset"]) ours.set(name, () => 0);
   for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
   for (const [name, get] of ours) {
     const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });

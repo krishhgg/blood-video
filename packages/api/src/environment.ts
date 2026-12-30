@@ -730,7 +730,12 @@ const missingMethods = (): object =>
 const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
-const html = only("document.documentElement", { className: "", classList, lang: "en", ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
+// Nobody scrolls the page, so it stays at 0. How far it could be scrolled depends on the layout: content that is larger than the composition
+// makes the page longer. So scrollHeight and the like stay errors.
+const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
+const html = only("document.documentElement", { className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
+/** The standards mode, see compatMode: https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
+const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", {}, NO_BROWSER, USE_ELEMENTS) } : {};
 const VISIBLE = { hidden: false, visibilityState: "visible" };
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
@@ -803,7 +808,7 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling }, NO_BROWSER, USE_ELEMENTS),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,

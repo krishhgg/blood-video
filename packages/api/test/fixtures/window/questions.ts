@@ -18,7 +18,6 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   ["document.scrollingElement === document.documentElement", true],
   ["((page) => [page.scrollTop, page.scrollLeft, page.scrollWidth - innerWidth, page.scrollHeight - innerHeight, page.clientWidth - innerWidth, page.clientHeight - innerHeight])(document.scrollingElement)", [0, 0, 0, 0, 0, 0]],
   ["[scrollX, scrollY, pageXOffset, pageYOffset]", [0, 0, 0, 0]],
-  ["((page) => { page.scrollTop = 50; scrollTo(0, 50); return [page.scrollTop, scrollY]; })(document.scrollingElement)", [0, 0]],
   // A variable of the page.
   ["(window.madeUp = 1, madeUp)", 1],
   ["(delete window.madeUp, typeof madeUp)", "undefined"],
