@@ -1,0 +1,67 @@
+namespace bvideo.yuv
+
+priv const LOOKS: [(str, Matrix, bool); 4] = [("lim601", .Bt601, false), ("lim709", .Bt709, false), ("full601", .Bt601, true), ("full709", .Bt709, true)]
+
+priv fn plane(offset: u64, stride: u64) -> bvideo.contract.Plane { bvideo.contract.Plane { offset, stride } }
+
+/// One pixel with these three numbers.
+priv fn one(y: u8, u: u8, v: u8, look: Look) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    clip_to_rgba([y, u, v], ClipPicture { width: 1, height: 1, light: plane(0, 1), blue: plane(1, 1), red: plane(2, 1) }, look, [])?
+}
+
+/// 4,854 recorded colours for each matrix and range: every value of each of the three numbers, the ends of the range,
+/// and 2,048 at random. Each record is Y, Cb, Cr, then RGB of `OffthreadVideo`, then RGB of `Video`.
+test "every recorded colour is exact" {
+    provide { std.sys.Host } {
+        for (name, matrix, full_range) in LOOKS {
+            let all = std.sys.Fs.read("pkg/yuv/testdata/$name.bin")?
+            assert all.len() == 4854 * 9
+            for i in 0..all.len() / 9 {
+                let r: [u8] = all[i * 9..i * 9 + 9]
+                for (element, from) in [(Element.OffthreadVideo, 3u64), (Element.Video, 6)] {
+                    let got = one(r[0], r[1], r[2], Look { element, matrix, full_range })?
+                    assert got[0..3] == r[from..from + 3] && got[3] == 255
+                }
+            }
+        }
+    }
+}
+
+/// 32 x 18 pixels of a clip with noise: Y, Cb and Cr, then both pictures as RGB.
+test "a recorded picture is exact, so colour samples are doubled and not mixed" {
+    provide { std.sys.Host } {
+        let all = std.sys.Fs.read("pkg/yuv/testdata/noise.bin")?
+        let picture = ClipPicture { width: 32, height: 18, light: plane(0, 32), blue: plane(576, 16), red: plane(720, 16) }
+        for (element, from) in [(Element.OffthreadVideo, 864u64), (Element.Video, 2592)] {
+            let got = clip_to_rgba(all[0..864], picture, Look { element, matrix: .Bt709, full_range: false }, [])?
+            assert got.len() == 576 * 4
+            for i in 0..576u64 { assert got[i * 4..i * 4 + 3] == all[from + i * 3..from + i * 3 + 3] }
+        }
+    }
+}
+
+test "an odd size takes the last colour sample alone, and padding is left out" {
+    // 3 x 3 in rows of 5. The padding is white and must not be seen.
+    let bytes: Vec<u8> = [50, 50, 50, 255, 255, 50, 50, 50, 255, 255, 50, 50, 50, 128, 128, 255, 128, 128, 128, 128, 255, 128, 200]
+    let look = Look { element: .Video, matrix: .Bt709, full_range: true }
+    let got = clip_to_rgba(bytes, ClipPicture { width: 3, height: 3, light: plane(0, 5), blue: plane(13, 3), red: plane(18, 3) }, look, [])?
+    let grey = one(50, 128, 128, look)?
+    for i in 0..8u64 { assert got[i * 4..i * 4 + 4] == grey[0..4] }
+    assert got[32..36] == one(50, 128, 200, look)?[0..4]
+}
+
+test "planes outside of the bytes are refused" {
+    let look = Look { element: .Video, matrix: .Bt709, full_range: false }
+    let bytes: Vec<u8> = Vec.filled<u8>(6, 128)
+    let good = ClipPicture { width: 2, height: 2, light: plane(0, 2), blue: plane(4, 1), red: plane(5, 1) }
+    assert clip_to_rgba(bytes, good, look, [])?.len() == 16
+    for bad in [
+        ClipPicture { red: plane(6, 1), ..good },
+        ClipPicture { light: plane(0, 1), ..good },
+        ClipPicture { light: plane(3, 2), ..good },
+        ClipPicture { blue: plane(0xffff_ffff_ffff_ffff, 1), ..good },
+        ClipPicture { light: plane(0, 0xffff_ffff_ffff_ffff), ..good },
+        ClipPicture { width: 0, ..good },
+        ClipPicture { height: 100_000, ..good },
+    ] { assert (try clip_to_rgba(bytes, bad, look, [])).is_err() }
+}

@@ -1,0 +1,116 @@
+/// Pictures of a clip, H.264 or VP9 in 4:2:0, to RGB. docs/clip-colours.md has the recordings.
+///
+/// The result must be what the original shows, not the best RGB. `OffthreadVideo` and `Video` differ, and neither
+/// rounds as ITU-R BT.601 and BT.709 would. So every factor here was found in recordings of our own, from the numbers
+/// that go in and come out. The two matrices and ranges themselves are those of the standards.
+namespace bvideo.yuv
+
+@derive(Copy, Eq, Show)
+pub enum Element {
+    OffthreadVideo,
+    /// `Video` of `@remotion/media`, and also `Html5Video`: both gave the same in every recorded pixel.
+    Video,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Matrix { Bt601, Bt709 }
+
+@derive(Copy, Eq, Show)
+pub struct Look { pub element: Element, pub matrix: Matrix, pub full_range: bool }
+
+/// Where the three planes of a picture are. A plane of colour has half the width and half the height, rounded up.
+@derive(Copy)
+pub struct ClipPicture {
+    pub width: u32
+    pub height: u32
+    pub light: bvideo.contract.Plane
+    pub blue: bvideo.contract.Plane
+    pub red: bvideo.contract.Plane
+}
+
+/// What each value adds to a channel, in steps of `1 / 2^shift`.
+priv struct Steps { light: Vec<i32>, red_v: Vec<i32>, green_u: Vec<i32>, green_v: Vec<i32>, blue_u: Vec<i32>, shift: i32 }
+
+/// `n / d` rounded down. `d` is above 0.
+priv fn floor_of(n: i64, d: i64) -> i32 {
+    let q = n / d
+    if q * d > n { (q - 1).to_i32() } else { q.to_i32() }
+}
+
+/// `factor * (value - 128) / over`, rounded down, for each value.
+priv fn steps_of(factor: i64, over: i64) -> Vec<i32> { [floor_of(factor * (v - 128), over) for v in 0i64..256] }
+
+priv fn steps(look: Look) -> Steps {
+    match look.element {
+        // Whole numbers: each of the terms is rounded down by itself, and then they are added. The factors are those
+        // of the matrix, in 100,000ths, but two differ in the last digits: green from Cb in BT.601 limited (0.39176)
+        // and red in BT.709 full (1.57480). With the exact ones the values 97 and 127 away from 128 would be 1 off.
+        .OffthreadVideo => {
+            let (rv, gu, gv, bu): (i64, i64, i64, i64) = match (look.matrix, look.full_range) {
+                (.Bt601, false) => (159_603, 39_170, 81_297, 201_723),
+                (.Bt709, false) => (179_274, 21_325, 53_291, 211_240),
+                (.Bt601, true) => (140_200, 34_414, 71_414, 177_200),
+                (.Bt709, true) => (157_490, 18_732, 46_812, 185_560),
+            }
+            let light: Vec<i32> = [if look.full_range { y.to_i32() } else { floor_of((y - 16) * 255, 219) } for y in 0i64..256]
+            Steps { light, red_v: steps_of(rv, 100_000), green_u: steps_of(-gu, 100_000), green_v: steps_of(-gv, 100_000), blue_u: steps_of(bu, 100_000), shift: 0 }
+        },
+        // 64ths, half up. Blue in limited range should be 129 and 135, but both are 128, so blue is up to 15 off.
+        .Video => {
+            let (rv, gu, gv, bu): (i64, i64, i64, i64) = match (look.matrix, look.full_range) {
+                (.Bt601, false) => (102, 25, 52, 128),
+                (.Bt709, false) => (115, 14, 34, 128),
+                (.Bt601, true) => (90, 22, 46, 113),
+                (.Bt709, true) => (101, 12, 30, 119),
+            }
+            // 74.4969 is from the recordings, which allow 74.49686 to 74.49692. In full range every value but 0 is 1/64 below the exact one.
+            let light: Vec<i32> = [if look.full_range { floor_of(y * 63_999, 1000) + 32 } else { floor_of(y * 744_969, 10_000) - 1160 } for y in 0i64..256]
+            Steps { light, red_v: steps_of(rv, 1), green_u: steps_of(-gu, 1), green_v: steps_of(-gv, 1), blue_u: steps_of(bu, 1), shift: 6 }
+        },
+    }
+}
+
+@inline
+priv fn channel(v: i32, shift: i32) -> u8 {
+    if v < 0 { return 0 }
+    let whole = v >> shift
+    if whole > 255 { 255 } else { whole.to_u8() }
+}
+
+/// Opaque RGBA without padding. A colour sample counts for its four pixels as it is: nothing is mixed between them.
+/// `into` gives its memory to the result.
+pub fn clip_to_rgba(bytes: [u8], picture: ClipPicture, look: Look, move into: Vec<u8>) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    let w = picture.width.to_u64()
+    let h = picture.height.to_u64()
+    if w == 0 || h == 0 || w > 16_384 || h > 16_384 { fail bvideo.contract.MediaError.Invalid { why: "a picture of $w x $h" } }
+    let half = (w + 1) / 2
+    for (plane, wide, high) in [(picture.light, w, h), (picture.blue, half, (h + 1) / 2), (picture.red, half, (h + 1) / 2)] {
+        // Compared without a product or a sum that could be too large.
+        let is_inside = plane.stride >= wide && plane.offset <= bytes.len() && wide <= bytes.len() - plane.offset
+            && (high - 1) <= (bytes.len() - plane.offset - wide) / plane.stride
+        if !is_inside { fail bvideo.contract.MediaError.Invalid { why: "a plane of the picture lies outside of its bytes" } }
+    }
+    let s = steps(look)
+    let out = move into
+    if out.len() != w * h * 4 { out = Vec.filled<u8>(w * h * 4, 255) }
+    for y in 0..h {
+        let at = picture.light.offset + y * picture.light.stride
+        let blue = picture.blue.offset + y / 2 * picture.blue.stride
+        let red = picture.red.offset + y / 2 * picture.red.stride
+        row(bytes[at..at + w], bytes[blue..blue + half], bytes[red..red + half], s, mut out, y * w * 4)
+    }
+    out
+}
+
+priv fn row(light: [u8], blue: [u8], red: [u8], s: Steps, mut out: Vec<u8>, to: u64) {
+    for x in 0..light.len() {
+        let l = s.light[light[x].to_u64()]
+        let u = blue[x / 2].to_u64()
+        let v = red[x / 2].to_u64()
+        let at = to + x * 4
+        out[at] = channel(l + s.red_v[v], s.shift)
+        out[at + 1] = channel(l + s.green_u[u] + s.green_v[v], s.shift)
+        out[at + 2] = channel(l + s.blue_u[u], s.shift)
+        out[at + 3] = 255
+    }
+}
