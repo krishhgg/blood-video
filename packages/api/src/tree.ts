@@ -2,7 +2,7 @@
 //
 // Changes are found by comparing the two trees once per frame, not by recording what React did. React may build elements that it
 // throws away, or commit several times before a frame is complete, and none of that may reach the message.
-import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
+import { addNew, type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
@@ -188,6 +188,8 @@ function setParent(child: HostNode, parent: Container | null): void {
   child.isAtTop = parent !== null && child.parent === null;
 }
 
+/** What was in the last message and React has put into another place since then, if the time follows the video. */
+export const moved = new Set<HostNode>();
 export function place(parent: Container, child: HostNode, before: HostNode | null): void {
   if (parent instanceof HostElement) parent.childrenChange();
   setParent(child, parent);
@@ -338,18 +340,40 @@ export class Scene {
   #sentChildren: readonly HostNode[] = NO_NODES;
   /** The ids of nodes at the top that the next message has to remove. */
   #gone: number[] = [];
-  #writer = new SceneWriter(0);
+  /** The message that is not finished yet. */
+  #writer: SceneWriter | null = null;
+  /** The frame in which the styles count as they are now, if anything still changes in it. */
+  #momentIn = -1;
   #problems: Diagnostic[] = [];
   #idNames = new Map<string, string>();
 
   message(frame: number, stage: Container): { bytes: Uint8Array | null; problems: Diagnostic[] } {
-    this.#writer = new SceneWriter(frame);
+    this.#write(frame, stage);
+    const [bytes, problems] = [this.#writer!.finish(), this.#problems];
+    this.#writer = null;
     this.#problems = [];
+    return { bytes, problems };
+  }
+  /** A browser would compute the styles now, so what changes later in this frame can start a transition. Says so only before such a change. */
+  stylesNow(frame: number, stage: Container): void {
+    this.#write(frame, stage);
+    this.#momentIn = frame;
+  }
+  #write(frame: number, stage: Container): void {
+    if (this.#momentIn !== frame) this.#momentIn = -1; // Nothing came after it.
+    this.#writer ??= new SceneWriter(frame);
     this.#idNames.clear();
-    for (const id of this.#gone) this.#writer.remove(id);
+    for (const id of this.#gone) this.#to.remove(id);
     this.#gone = [];
     this.#sentChildren = this.#children(0, stage.children, this.#sentChildren);
-    return { bytes: this.#writer.finish(), problems: this.#problems };
+    moved.clear();
+  }
+  get #to(): SceneWriter {
+    if (this.#momentIn !== -1) {
+      this.#momentIn = -1;
+      this.#writer!.stylesNow();
+    }
+    return this.#writer!;
   }
 
   /** To be called when React has dropped the tree. Keeps only the ids, so that the old elements are not in memory beside the new ones. */
@@ -359,7 +383,7 @@ export class Scene {
   }
 
   #children(parent: number, rendered: readonly HostNode[], sent: readonly HostNode[]): readonly HostNode[] {
-    if (sameNodes(rendered, sent)) {
+    if (sameNodes(rendered, sent) && (moved.size === 0 || !rendered.some((child) => moved.has(child)))) {
       for (const child of sent) this.#node(child);
       return sent;
     }
@@ -368,24 +392,25 @@ export class Scene {
       if (child instanceof HostElement && child.tag === PROBLEM) {
         const { problem, check } = child.props as { problem?: Diagnostic; check?: (nodes: readonly HostNode[]) => Diagnostic | null };
         const found = check ? check(rendered) : problem!;
-        if (found !== null) this.#problems.push(found);
+        if (found !== null) addNew(this.#problems, found);
       } else wanted.push(child);
     }
     const isWanted = new Set(wanted);
     const left = sent.filter((child) => {
-      if (!isWanted.has(child)) this.#writer.remove(child.id);
+      if (!isWanted.has(child)) this.#to.remove(child.id);
       return isWanted.has(child);
     });
-    // `left` is the order on the other side. Whatever is not next there is put in front of what is.
+    // `left` is the order on the other side. Whatever is not next there is put in front of what is. What React has moved is put there in any
+    // case, and nothing else is: the renderer has to know what a browser has taken out for a moment.
     const placed = new Set<HostNode>();
     let next = 0;
     for (const child of wanted) {
-      while (next < left.length && placed.has(left[next]!)) next++;
+      while (next < left.length && (placed.has(left[next]!) || moved.has(left[next]!))) next++;
       const isNew = child.id === 0;
       this.#node(child);
-      if (!isNew && child === left[next]) next++;
+      if (!isNew && child === left[next]) next++; // Not a moved one, because `next` is behind those.
       else {
-        this.#writer.insert(child.id, parent, left[next]?.id ?? 0);
+        this.#to.insert(child.id, parent, left[next]?.id ?? 0);
         placed.add(child);
       }
     }
@@ -401,23 +426,23 @@ export class Scene {
     const text = node.hidden ? "" : stableText(node.text, this.#idNames);
     if (node.id === 0) {
       node.id = ++this.#lastId;
-      this.#writer.createText(node.id, text);
-    } else if (node.sent !== text) this.#writer.setText(node.id, text);
+      this.#to.createText(node.id, text);
+    } else if (node.sent !== text) this.#to.setText(node.id, text);
     node.sent = text;
   }
 
   #element(node: HostElement) {
     const { source, sent } = node;
     const content = stableContent(node.content, this.#idNames);
-    if (content.problems.length > 0) this.#problems.push(...content.problems);
+    for (const found of content.problems) addNew(this.#problems, found);
     if (sent === null) {
       node.id = ++this.#lastId;
-      this.#writer.create(node.id, node.tag, source);
+      this.#to.create(node.id, node.tag, source);
       this.#content(node.id, content, NO_CONTENT);
       node.sent = { content, source, children: this.#children(node.id, node.shownChildren, NO_NODES) };
       return;
     }
-    if (!samePosition(sent.source, source)) this.#writer.setSource(node.id, source);
+    if (!samePosition(sent.source, source)) this.#to.setSource(node.id, source);
     if (sent.content !== content) this.#content(node.id, content, sent.content);
     sent.source = source;
     sent.content = content;
@@ -425,7 +450,7 @@ export class Scene {
   }
 
   #content(id: number, content: Content, sent: Content) {
-    if (sent.className !== content.className) this.#writer.setClass(id, content.className);
+    if (sent.className !== content.className) this.#to.setClass(id, content.className);
     if (sent.style !== content.style) this.#style(id, content.style, sent.style);
     if (sent.attributes !== content.attributes) this.#attributes(id, content.attributes, sent.attributes);
   }
@@ -439,17 +464,17 @@ export class Scene {
       for (let i = 0; i < sent.names.length; i++) {
         const name = sent.names[i]!;
         if (kept.length < names.length && name === names[kept.length]) kept.push(sent.values[i]!);
-        else this.#writer.removeStyle(id, name);
+        else this.#to.removeStyle(id, name);
       }
       before = kept;
     }
     // A value is never undefined, so a name beyond `before` is always set.
-    for (let i = 0; i < names.length; i++) if (values[i] !== before[i]) this.#writer.setStyle(id, names[i]!, values[i]!);
+    for (let i = 0; i < names.length; i++) if (values[i] !== before[i]) this.#to.setStyle(id, names[i]!, values[i]!);
   }
 
   #attributes(id: number, attributes: ReadonlyMap<string, string>, sent: ReadonlyMap<string, string>) {
-    for (const name of sent.keys()) if (!attributes.has(name)) this.#writer.removeAttribute(id, name);
-    for (const [name, value] of attributes) if (sent.get(name) !== value) this.#writer.setAttribute(id, name, value);
+    for (const name of sent.keys()) if (!attributes.has(name)) this.#to.removeAttribute(id, name);
+    for (const [name, value] of attributes) if (sent.get(name) !== value) this.#to.setAttribute(id, name, value);
   }
 }
 

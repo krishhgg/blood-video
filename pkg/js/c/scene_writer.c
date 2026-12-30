@@ -12,7 +12,7 @@
 #define HEADER 20 /* magic, version, reserved, length, frame, operation count */
 #define AUDIO_LIST 4 /* the length of the list at the end, always 0 */
 
-enum { CREATE = 1, CREATE_TEXT = 2, INSERT = 3, REMOVE = 4, SET_TEXT = 32, SET_CLASS = 33, SET_STYLE = 34,
+enum { CREATE = 1, CREATE_TEXT = 2, INSERT = 3, REMOVE = 4, STYLES_NOW = 5, SET_TEXT = 32, SET_CLASS = 33, SET_STYLE = 34,
        REMOVE_STYLE = 35, SET_ATTRIBUTE = 36, REMOVE_ATTRIBUTE = 37, SET_SOURCE = 38 };
 
 typedef struct Writer {
@@ -225,6 +225,12 @@ static JSValue js_remove(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     return write_op(ctx, this_val, REMOVE, id, NULL, NO_TEXT, NO_LEN, NULL);
 }
 
+static JSValue js_styles_now(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)argc;
+    (void)argv;
+    return write_op(ctx, this_val, STYLES_NOW, 0, NULL, NO_TEXT, NO_LEN, NULL);
+}
+
 /* id and one text, which only names must fill. */
 static JSValue js_one_text(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int code) {
     (void)argc;
@@ -396,6 +402,7 @@ int bv_add_scene_writer(JSContext *ctx, JSValueConst api, JSClassID *class_id) {
         JS_CFUNC_MAGIC_DEF("createText", 2, js_one_text, CREATE_TEXT),
         JS_CFUNC_DEF("insert", 3, js_insert),
         JS_CFUNC_DEF("remove", 1, js_remove),
+        JS_CFUNC_DEF("stylesNow", 0, js_styles_now),
         JS_CFUNC_MAGIC_DEF("setText", 2, js_one_text, SET_TEXT),
         JS_CFUNC_MAGIC_DEF("setClass", 2, js_one_text, SET_CLASS),
         JS_CFUNC_MAGIC_DEF("setStyle", 3, js_two_texts, SET_STYLE),
