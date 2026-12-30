@@ -10,7 +10,7 @@ import * as esbuild from "esbuild";
 import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
-import { ignoredSettings } from "./bundler-settings.ts";
+import { readConfig } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, withoutInlineMaps } from "./inline-maps.ts";
@@ -128,6 +128,8 @@ interface Context {
   root: string;
   entry: string;
   publicFolder: string;
+  /** Whether the config leaves the public folder at public/, as far as that can be told. */
+  usualPublicFolder: boolean;
   api: ApiPackage;
   own: OwnFiles;
   /** By absolute path. */
@@ -146,7 +148,19 @@ const TAILWIND = {
   fix: "Compile the stylesheet, import the result instead, and do it again after each change. Tailwind 4, with the package @tailwindcss/cli installed: npx @tailwindcss/cli -i style.css -o style.out.css. Tailwind 3: npx tailwindcss -i style.css -o style.out.css, with --postcss if the project has a postcss.config file. Put the result into the same folder, so that url() still finds its files.",
 } as const;
 
-function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, loaded }: Context): esbuild.Plugin {
+/**
+ * The file a/b.png of the project, if `/a/b.png` in a stylesheet can only mean that one: not a file in public/, and none outside,
+ * also through a link. It is not recorded what `%20` in such a path means.
+ */
+function projectFile({ root, publicFolder, usualPublicFolder }: Context, name: string): string | null {
+  const isFile = (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  const file = join(root, name);
+  if (!usualPublicFolder || name.includes("%") || name.split(/[\\/]/).includes("..") || !isFile(file) || isFile(join(publicFolder, name))) return null;
+  return isInside(realPath(root), realPath(file)) ? realPath(file) : null;
+}
+
+function redirects(context: Context): esbuild.Plugin {
+  const { root, publicFolder, api, own, assets, styleAssets, fonts, loaded } = context;
   const useOwn = (file: string) => ({ path: own.name(file), namespace: OWN });
   const useAsset = (path: string): Asset => {
     const file = realPath(path);
@@ -221,11 +235,14 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, l
       );
 
       // A url() in CSS keeps the text it is given, so it is pointed at the asset's URL.
-      build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, resolveDir, pluginData }) => {
+      build.onResolve({ filter: /.*/ }, async ({ path, kind, importer, namespace, resolveDir, pluginData }) => {
         if (kind !== "url-token" || pluginData === RESOLVING || /^(#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(path)) return undefined;
-        if (path.startsWith("/")) {
+        // Recorded with Remotion 4.0.550: a path like this starts at the project's folder. A web server would start at public/.
+        const [, name = "", ending = ""] = /^([^?#]*)(.*)$/s.exec(path) ?? [];
+        const inProject = path.startsWith("/") && namespace === "file" ? projectFile(context, name) : null;
+        if (path.startsWith("/") && inProject === null) {
           // Only a path that leads to a file is worth copying.
-          const file = [publicFolder, root].map((folder) => join(folder, path.replace(/[?#].*$/, ""))).find((one) => statSync(one, { throwIfNoEntry: false })?.isFile());
+          const file = [publicFolder, root].map((folder) => join(folder, name)).find((one) => statSync(one, { throwIfNoEntry: false })?.isFile());
           const part = /#.*$/.exec(path)?.[0] ?? "";
           const example = file === undefined ? "" : `, such as "${toPosix(relative(dirname(importer), file)).replace(/^(?!\.\.\/)/, "./")}${part}"`;
           return failure({
@@ -235,7 +252,8 @@ function redirects({ root, publicFolder, api, own, assets, styleAssets, fonts, l
             fix: `Use a path relative to this stylesheet${example}.`,
           });
         }
-        const found = await build.resolve(path, { kind, importer, resolveDir, pluginData: RESOLVING });
+        // esbuild would take a file named "a.svg#b" before the file a.svg.
+        const found = inProject === null ? await build.resolve(path, { kind, importer, resolveDir, pluginData: RESOLVING }) : { errors: [], path: inProject, suffix: ending };
         if (found.errors.length > 0) return { errors: found.errors };
         styleAssets.push({ file: realPath(found.path), importer: realPath(importer), specifier: path });
         if (!isImportableAsset(found.path)) {
@@ -717,9 +735,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
+  const { ignored, usualPublicFolder } = await readConfig(root);
   const lock = readFontLock(root);
-  const context: Context = { root, entry, publicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
-  const settings = [...(options.ignoreBundlerSettings ? [] : await ignoredSettings(root)), ...lock.problems];
+  const context: Context = { root, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
+  const settings = [...(options.ignoreBundlerSettings ? [] : ignored), ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));

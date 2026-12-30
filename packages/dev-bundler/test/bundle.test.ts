@@ -929,7 +929,6 @@ test("the advice for a CSS url from the root names a path only if the file is th
   const reset = { "src/styles/reset.css": "a { background: url(/a/mark.svg?x) }" };
   for (const [file, advice] of [
     ["public/a/mark.svg", ', such as "../../public/a/mark.svg".'],
-    ["a/mark.svg", ', such as "../../a/mark.svg".'],
     ["src/mark.svg", "."],
     ["public/a/mark.svg/inner", "."],
   ] as const) {
@@ -939,13 +938,64 @@ test("the advice for a CSS url from the root names a path only if the file is th
   for (const [url, advice] of [
     ["/src", "."],
     ["/", "."],
-    ["/icons", ', such as "../icons".'],
-    ["/src/a.svg#symbol", ', such as "./a.svg#symbol".'],
-    ["/src/.a.svg", ', such as "./.a.svg".'],
+    ["/src/../src/a.svg#symbol", ', such as "./a.svg#symbol".'],
+    ["/src/../src/.a.svg", ', such as "./.a.svg".'],
   ] as const) {
     const [error] = await errorsFor(t, { "src/Title.tsx": 'import "./x.css";\nexport const Title = () => null;\n', "src/x.css": `a { background: url(${url}) }`, "src/a.svg": "<svg/>", "src/.a.svg": "<svg/>", "public/icons/a.svg": "<svg/>", icons: "x" });
     assert.equal(error?.fix, `Use a path relative to this stylesheet${advice}`, url);
   }
+});
+
+test("a CSS url from the root is the file of the project, if it can be no other", async (t) => {
+  const css = (url: string) => ({ "src/styles/reset.css": `a { background: url(${url}) }` });
+  const styles = async (files: Files) => text(succeeded(await run(installSample(tempFolder(t), files))).files["styles.css"]);
+  const file = { "src/art/a.svg": "<svg/>" };
+  const relative = await styles({ ...file, ...css("../art/a.svg?x#y") });
+  assert.match(relative, /url\(\S*a\.svg\?x#y\)/);
+  assert.equal(await styles({ ...file, ...css("/src/art/a.svg?x#y") }), relative);
+  // The path ends at ? or #, also if a file has a name that goes on.
+  for (const ending of ["#b.svg", "?b.svg"]) {
+    const both = { "src/art/a.svg": "<svg/>", [`src/art/a.svg${ending}`]: "<svg><g/></svg>" };
+    assert.equal(await styles({ ...both, ...css(`"/src/art/a.svg${ending}"`) }), relative.replace("?x#y", ending));
+  }
+  // A folder in public/ is no other file.
+  const icons = { "icons.svg": "<svg/>", "public/icons.svg/a.svg": "<svg/>" };
+  assert.equal(await styles({ ...icons, ...css("/icons.svg") }), await styles({ ...icons, ...css("../../icons.svg") }));
+  // With its folder, a file in public/ has a path from the project's folder too.
+  assert.equal(await styles(css("/public/mark.svg")), await styles(css("../../public/mark.svg")));
+
+  // This one is found too, but no file without an ending is supported.
+  assert.deepEqual((await errorsFor(t, { icons: "x", "public/icons/a.svg": "<svg/>", ...css("/icons") })).map(({ code }) => code), ["BV1007"]);
+
+  const refused = async (files: Files, links: [to: string, from: string][] = []) => {
+    const root = installSample(join(tempFolder(t), "project"), files);
+    write(dirname(root), { "outside/a.svg": "<svg/>" });
+    for (const [to, from] of links) symlinkSync(to, join(root, from));
+    const { ok, diagnostics } = await run(root);
+    assert.equal(ok, false);
+    return diagnostics.map(({ code }) => code);
+  };
+  assert.deepEqual(await refused({ ...file, "public/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014"]);
+  assert.deepEqual(await refused(css("/src/art/a.svg")), ["BV1014"]);
+  assert.deepEqual(await refused(css("/src")), ["BV1014"]);
+  assert.deepEqual(await refused(css("/../outside/a.svg")), ["BV1014"]);
+  assert.deepEqual(await refused({ ...file, ...css("/src/../src/art/a.svg") }), ["BV1014"]);
+  assert.deepEqual(await refused(css("/src/a.svg"), [["../../outside/a.svg", "src/a.svg"]]), ["BV1014"]);
+  assert.deepEqual(await refused(css("/src/out/a.svg"), [["../../outside", "src/out"]]), ["BV1014"]);
+  assert.deepEqual(await refused({ ...file, "src/styles/reset.css": '@import "data:text/css,b{background:url(/src/art/a.svg)}";' }), ["BV1014"]);
+  assert.deepEqual(await refused({ "src/a b.svg": "<svg/>", "src/a%20b.svg": "<svg/>", ...css("/src/a%20b.svg") }), ["BV1014"]);
+  // Another public folder could have the same path.
+  const config = 'import { Config } from "@remotion/cli/config";\nConfig.setPublicDir("static");\n';
+  for (const files of [{ "remotion.config.ts": config }, { "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": config }, { "remotion.config.ts": 'import "some-tool";' }, { "remotion.config.js": 'const { createRequire } = require("node:module");\ncreateRequire(__filename)("./apply.js");\n', "apply.js": config }]) {
+    assert.deepEqual(await refused({ ...file, ...files, "static/src/art/a.svg": "<svg/>", ...css("/src/art/a.svg") }), ["BV1014"]);
+  }
+  assert.equal(await styles({ ...file, "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.setOverwriteOutput(true);\n', ...css("/src/art/a.svg?x#y") }), relative);
+  // A link that stays in the project is fine, also if the project itself is reached through one.
+  const root = installSample(join(tempFolder(t), "project"), { ...file, ...css("/src/link/a.svg") });
+  symlinkSync("art", join(root, "src/link"));
+  symlinkSync("project", join(dirname(root), "linked"));
+  succeeded(await run(root));
+  succeeded(await run(join(dirname(root), "linked")));
 });
 
 test("an output folder inside public/ is refused, also through a link", async (t) => {
