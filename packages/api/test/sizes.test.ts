@@ -196,3 +196,43 @@ test("a font that is ready asks the layout again, with all fonts that are ready"
   assert.deepEqual(errors, []);
   assert.deepEqual(questions.map(({ changes, fonts }) => [changes !== null, (JSON.parse(fonts) as { family: string }[]).map(({ family }) => family)]), [[true, []], [false, ["Own"]]]);
 });
+
+test("the page says how far it reaches, as the layout answers", async () => {
+  const script = await scriptOf(`
+    const Asks = (read) => () => {
+      const ref = useRef(null);
+      const [said, setSaid] = useState("nothing");
+      useLayoutEffect(() => setSaid(JSON.stringify(read(ref.current))), []);
+      return h("p", { ref }, said);
+    };
+    const page = document.documentElement;
+    const scenes = {
+      Both: Asks(() => [page.scrollWidth, page.scrollHeight, document.scrollingElement.scrollHeight, page.clientHeight]),
+      Changed: Asks((node) => { const before = page.scrollHeight; node.style.width = "3px"; return [before, page.scrollHeight, page.scrollWidth]; }),
+      WithSize: Asks((node) => [node.offsetWidth, page.scrollHeight]),
+      Often: Asks((node) => { for (let i = 0; i < 101; i++) { node.style.width = i + "px"; page.scrollHeight; } }),
+      Writes: Asks(() => { page.scrollHeight = 5; return page.scrollHeight; }),
+      InBody: Asks(() => { document.body.appendChild(document.createElement("div")); return page.scrollHeight; }),
+      Narrow: Asks(() => page.scrollWidth),
+    };`);
+  const host = (answer: string): string => `${LAYOUT}
+    const pageScroll = (changes, fonts) => {
+      questions.push({ changes: changes && [...changes], node: -1, fonts });
+      return ${answer};
+    };
+    globalThis.bloodVideo = { time: "video", sizes, pageScroll };\n`;
+  const one = async (name: string, answer = "[60, 40 + questions.length]") => (await open(script, host(answer)))(name, 0);
+  assert.equal((await one("Both")).text, "[60,41,41,4]");
+  const changed = await one("Changed");
+  assert.deepEqual([changed.text, changed.questions.length], ["[41,42,60]", 2]);
+  const withSize = await one("WithSize");
+  assert.deepEqual([withSize.text, withSize.questions.map(({ changes }) => changes === null)], ["[7,42]", [false, true]]);
+  assert.deepEqual((await one("Often")).errors, ["BV3007 document.documentElement.scrollHeight"]);
+  assert.deepEqual((await one("Writes")).errors, ["BV3007 document.documentElement.scrollHeight"]);
+  assert.deepEqual((await one("InBody")).errors, ["BV3007 document.documentElement.scrollHeight"]);
+  // It knows the height, and not the width.
+  assert.equal((await one("Changed", "[-1, 9]")).errors[0], "BV3007 document.documentElement.scrollWidth");
+  assert.deepEqual((await one("Narrow", "[-1, 9]")).errors, ["BV3007 document.documentElement.scrollWidth"]);
+  assert.deepEqual((await one("Narrow", "[6]")).errors, ["BV3007 document.documentElement.scrollWidth"]);
+  assert.deepEqual((await (await open(script))("Narrow", 0)).errors, ["BV3007 document.documentElement.scrollWidth"]);
+});

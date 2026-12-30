@@ -12,6 +12,7 @@ import { missingFunction } from "./missing-function.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { TextDecoder, TextEncoder } from "./text-coding.ts";
 import { listKey } from "./text.ts";
+import { pageReach } from "./sizes.ts";
 import { START, VideoTime } from "./video-time.ts";
 import { DOCUMENT_METHODS, DOCUMENT_VALUES } from "./window-names.ts";
 
@@ -761,8 +762,7 @@ const missingMethods = (): object =>
 const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
-// Nobody scrolls the page, so it stays at 0. How far it could be scrolled depends on the layout: content that is larger than the composition
-// makes the page longer. So scrollHeight and the like stay errors.
+// Nobody scrolls the page, so it stays at 0.
 const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
 /**
  * The size of the viewport without scroll bars: https://drafts.csswg.org/cssom-view/#dom-element-clientwidth. Remotion's browser hides scroll
@@ -771,6 +771,9 @@ const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
 const PAGE_SIZES: PropertyDescriptorMap = {
   clientWidth: { get: () => pageSize("document.documentElement.clientWidth").width },
   clientHeight: { get: () => pageSize("document.documentElement.clientHeight").height },
+  // Content that is larger than the composition makes the page longer, so only the layout knows them.
+  scrollWidth: { get: () => pageReach("scrollWidth") },
+  scrollHeight: { get: () => pageReach("scrollHeight") },
 };
 const htmlParts = Object.defineProperties({ className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, timeFollowsVideo ? PAGE_SIZES : {});
 const html = only("document.documentElement", htmlParts, NO_BROWSER, USE_ELEMENTS);
