@@ -42,6 +42,31 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   ["[document, {}, null, undefined, 'M0 0'].map((value) => { try { return typeof new Path2D().addPath(value); } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError", "TypeError"]],
   ["[typeof new Path2D().addPath(new Path2D()), new Path2D() instanceof Path2D, document instanceof Path2D]", ["undefined", true, false]],
 ];
+/** https://dom.spec.whatwg.org/#aborting-ongoing-activities. Asked in the test of the writing API too. */
+export const ABORTING: [code: string, answer: unknown][] = [
+  ["(() => { const c = new AbortController(); return [c.signal.aborted, typeof c.signal.reason, c.signal === c.signal, c.signal instanceof AbortSignal, c.signal.onabort, String(c), String(c.signal)]; })()", [false, "undefined", true, true, null, "[object AbortController]", "[object AbortSignal]"]],
+  ["(() => { const c = new AbortController(); const said = c.abort(); return [typeof said, c.signal.aborted, c.signal.reason.name, c.signal.reason.code]; })()", ["undefined", true, "AbortError", 20]],
+  ["(() => { const c = new AbortController(); c.abort('why'); c.abort('again'); return c.signal.reason; })()", "why"],
+  ["(() => { const c = new AbortController(); c.abort('why'); try { c.signal.throwIfAborted(); } catch (error) { return error; } })()", "why"],
+  // In the order in which they were added, each one once, and onabort where it was set first.
+  [`(() => {
+    const c = new AbortController(); const heard = []; const twice = () => heard.push("twice"); const gone = () => heard.push("gone");
+    c.signal.addEventListener("abort", twice); c.signal.addEventListener("abort", twice); c.signal.addEventListener("abort", gone); c.signal.removeEventListener("abort", gone);
+    c.signal.onabort = (event) => heard.push([event.type, event.target === c.signal, event.currentTarget === c.signal, c.signal.aborted].join());
+    c.signal.addEventListener("abort", { handleEvent() { heard.push("object"); } }); c.signal.addEventListener("other", () => heard.push("other")); c.signal.addEventListener("abort", null);
+    c.abort(); c.abort(); return heard;
+  })()`, ["twice", "abort,true,true,true", "object"]],
+  // A listener goes away with the signal that it was added with. That happens before the event.
+  [`(() => {
+    const [a, b] = [new AbortController(), new AbortController()]; const heard = [];
+    a.signal.addEventListener("abort", () => heard.push("own"), { signal: a.signal }); a.signal.addEventListener("abort", () => heard.push("other"), { signal: b.signal });
+    a.signal.addEventListener("abort", () => b.abort()); a.signal.addEventListener("abort", () => heard.push("late"), { signal: b.signal }); a.abort();
+    const c = new AbortController(); c.signal.addEventListener("abort", () => heard.push("never"), { signal: a.signal }); c.abort(); return heard;
+  })()`, ["other"]],
+  ["(() => { const s = AbortSignal.abort(5); return [s.aborted, s.reason]; })()", [true, 5]],
+  ["['new AbortSignal()', 'AbortController()'].map((code) => { try { return (0, eval)(code); } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
+  ["(() => { const c = new AbortController(); try { window.addEventListener('resize', () => {}, { signal: 1 }); } catch (error) { return error.name; } })()", "TypeError"],
+];
 
 /**
  * A script of the page adds a listener for each of these three events to the window and to the document. What they hear, in order, as
