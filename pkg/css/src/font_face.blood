@@ -1,0 +1,85 @@
+/// `@font-face` rules. CSS Fonts 4, chapter 4.
+namespace bvideo.css
+
+/// One rule as it is written. What its descriptors mean is up to the caller.
+@derive(Eq, Show)
+pub struct FontRule {
+    /// Names in lower case. A name can be there twice.
+    pub descriptors: Vec<(str, str)>
+    /// Rules in different layers have an order of their own.
+    pub layer: u32
+    /// What is around the rule, if it is not known whether it holds.
+    pub condition: Option<str>
+    pub sheet: str
+    pub line: u64
+}
+
+/// One entry of `src`.
+@derive(Eq, Show)
+pub enum FontSource {
+    /// `format` is in lower case, and empty without one.
+    Url { address: str, format: str }
+    /// A font of the computer.
+    Local
+    /// Anything else, as written.
+    Other(str)
+}
+
+fn Styles.font_rule(mut s: Styles, rule: Rule, around: Around, condition: Option<str>) {
+    let descriptors: Vec<(str, str)> = []
+    for item in rule.body {
+        let .Declaration(d) = item else { continue }
+        if d.name == "font-family" { s.note(.FontFace, d.value, rule, around.sheet) }
+        descriptors.push((d.name.clone(), d.value.clone()))
+    }
+    s.font_rules.push(FontRule { descriptors, layer: around.layer, condition: condition.clone(), sheet: s.sheets[around.sheet].clone(), line: rule.line })
+}
+
+/// The entries of a `src` descriptor.
+pub fn font_sources(value: str) -> Vec<FontSource> {
+    let Tokens { text, list } = tokens_of(value) catch { SheetError.TooLarge | SheetError.TooDeep { .. } | SheetError.TooManyRules { .. } => return [FontSource.Other(value.clone())] }
+    let out: Vec<FontSource> = []
+    let (from, i) = (0u64, 0u64)
+    while i <= list.len() {
+        if i == list.len() || list[i].kind == .Comma {
+            out.push(font_source(text, list[from..i].to_vec()))
+            from = i + 1
+        } else if list[i].kind == .Function || list[i].kind == .Open {
+            i = list[i].pair
+        }
+        i += 1
+    }
+    out
+}
+
+priv fn font_source(text: str, all: Vec<Token>) -> FontSource {
+    let b: [u8] = text
+    let list = [t for t in all if t.kind != .Space && t.kind != .Comment]
+    if list.is_empty() { return .Other("") }
+    let written = text[list[0].start..list[list.len() - 1].end].clone()
+    let first = list[0]
+    let name = if first.kind == .Function { ascii_lower(name_of(b[first.start..first.end - 1])) } else { "" }
+    if name == "local" { return .Local }
+    let (address, next) = if first.kind == .Url {
+        // From after `url(` to before `)`.
+        (address_in(name_of(b[first.start..first.end - 1])), 1u64)
+    } else if name == "url" && list.len() >= 3 && list[1].kind == .Text && list[2].kind == .Close {
+        (text_of(b[list[1].start + 1..list[1].end - 1]), 3u64)
+    } else { return .Other(written) }
+    if next == list.len() { return .Url { address, format: "" } }
+    if list.len() != next + 3 || list[next].kind != .Function || list[next + 2].kind != .Close { return .Other(written) }
+    let value = list[next + 1]
+    if ascii_lower(name_of(b[list[next].start..list[next].end - 1])) != "format" { return .Other(written) }
+    let format = match value.kind {
+        .Text => text_of(b[value.start + 1..value.end - 1]),
+        .Word => name_of(b[value.start..value.end]),
+        _ => return .Other(written),
+    }
+    .Url { address, format: ascii_lower(format) }
+}
+
+/// The address in `url(a.ttf`, without white space around it.
+priv fn address_in(text: str) -> str {
+    let at = text.find("(") ?? return text.clone()
+    text[at + 1..].clone().trim()
+}

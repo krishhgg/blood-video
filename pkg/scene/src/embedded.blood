@@ -7,7 +7,7 @@ namespace bvideo.scene
 priv fn with_embedded(t: Tree, sheets: Sheets, faces: Vec<Face>, width: u32, height: u32, mut found: Findings) -> Option<bvideo.css.Styles> {
     if !t.has_style() { return .None }
     let styles = if sheets is .Rules(known) | .SomeRules(known) { known.clone() } else { bvideo.css.Styles.new(width, height) }
-    let before = styles.notes.len()
+    let (before, rules) = (styles.notes.len(), styles.font_rules.len())
     let count = 0u64
     let open = [ROOT].to_vec()
     while open.try_pop() is .Some(place) {
@@ -23,9 +23,11 @@ priv fn with_embedded(t: Tree, sheets: Sheets, faces: Vec<Face>, width: u32, hei
         count += 1
         styles.add(if count == 1 { "<style>" } else { "<style> $count" }, css)
     }
-    // Without a font of that name the text is reported. With one, a browser could take either.
+    // Without a font of that name the text is reported. With one, a browser could take either. Those of the project's style
+    // sheets count too, whether they are loaded yet or not.
+    let own = [family for r in styles.font_rules[..rules] if family_of(r) is .Some(family)]
     for n in styles.notes[before..] {
-        if n.kind != .FontFace || !faces.any({ f => names_family(n.text, f.family) }) { continue }
+        if n.kind != .FontFace || !(faces.any({ f => names_family(n.text, f.family) }) || own.any({ f => names_family(n.text, f) })) { continue }
         found.error("BV4001", "@font-face ${shortened(n.text)} (${n.sheet}:${n.line})", "a font of a <style> is not loaded, and the project has another one with this name", .None, "Move the @font-face into a style sheet that the project imports, or load the font with `loadFont`.")
     }
     .Some(styles)

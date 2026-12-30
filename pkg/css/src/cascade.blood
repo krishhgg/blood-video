@@ -29,6 +29,8 @@ pub struct Styles {
     pub notes: Vec<Note>
     /// In the order of the style sheets.
     priv keyframes: Vec<Keyframes>
+    /// All `@font-face` rules that may count, in their order.
+    pub font_rules: Vec<FontRule>
     /// Whether there may be an `@starting-style`.
     pub has_starting_style: bool
 }
@@ -149,7 +151,7 @@ priv fn Names.new() -> Names {
 ///
 /// The size is that of the composition, which is the window of the page, whatever the scale of the output. That counts only for `resolution` in `@media`.
 pub fn Styles.new(width: u32, height: u32, scale: f64 = 1.0) -> Styles {
-    let s = Styles { selectors: Selectors.new(), index: Index.new(), blocks: [], declarations: [], rules: [], sheets: [], names: Names.new(), custom: CustomNames { places: Map.new() }, templates: Templates { list: [] }, registered: Map.new(), registrations: [], layers: Layers.new(), window: Window { width, height, scale }, classes: Set.new(), notes: [], keyframes: [], has_starting_style: false }
+    let s = Styles { selectors: Selectors.new(), index: Index.new(), blocks: [], declarations: [], rules: [], sheets: [], names: Names.new(), custom: CustomNames { places: Map.new() }, templates: Templates { list: [] }, registered: Map.new(), registrations: [], layers: Layers.new(), window: Window { width, height, scale }, classes: Set.new(), notes: [], font_rules: [], keyframes: [], has_starting_style: false }
     s.add("page", ":where(*) { box-sizing: border-box } :where(body) { margin: 0 }")
     s
 }
@@ -255,7 +257,7 @@ pub fn Styles.typed_names(s: Styles) -> Vec<str> {
     [name.clone() for (name, number) in s.custom.places.entries() if s.registered.lookup(number) is .Some(one) && one.syntax != "*"]
 }
 
-priv fn Styles.note(mut s: Styles, kind: NoteKind, text: str, rule: Rule, sheet: u64) {
+fn Styles.note(mut s: Styles, kind: NoteKind, text: str, rule: Rule, sheet: u64) {
     s.notes.push(Note { kind, text: text.clone(), sheet: s.sheets[sheet].clone(), line: rule.line })
 }
 
@@ -282,7 +284,7 @@ priv fn Styles.rule(mut s: Styles, rule: Rule, around: Around, condition: Option
             if condition.is_some() { return s.note(.Unread, "@property $name", rule, around.sheet) }
             s.registrations.push((number_of(mut s.custom, name), around.layer, one))
         },
-        .FontFace => for item in rule.body { if item is .Declaration(d) && d.name == "font-family" { s.note(.FontFace, d.value, rule, around.sheet) } },
+        .FontFace => s.font_rule(rule, around, condition),
         .Keyframes { name, is_prefixed } => s.add_keyframes(name, is_prefixed, rule, around, condition),
         .Import => s.note(.Import, "@import ${rule.prelude}", rule, around.sheet),
         .Unread { name, text } => {

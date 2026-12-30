@@ -41,3 +41,58 @@ test "a frame gets only its own fonts, and a file is read once" {
         }
     }
 }
+
+test "a text gets the font files of the style sheets, whichever worker lays it out" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let regular = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        // In each frame the text has another family.
+        let build = "${element(1, "div", [], [])}writer.createText(2, 'a'); writer.insert(2, 1, 0)"
+        let code = "writer.setStyle(1, 'font-family', ['A', 'B', 'C', 'D', 'Unknown'][frame % 5])"
+        let css = "@font-face { font-family: a; src: url(/f/regular.ttf) }\n@font-face { font-family: B; src: url(https://x.y/b.ttf) }\n@font-face { font-family: C; src: url(bad.ttf) }\n@font-face { font-family: C; src: url(/f/regular.ttf); font-weight: 700 }\n@font-face { font-family: Never; src: url(none.ttf) }"
+        write_bundle(dir.path(), std.bytes.of_str(scripted(build, code)), [("/f/regular.ttf", move regular), ("bad.ttf", std.bytes.of_str("no font"))], [std.bytes.of_str(css)])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        let video = film(20)?
+        for workers in [1u64, 2, 3, 8] {
+            assert short(looked(p, video, 0, 19, workers)?) == [
+                "BV4002 @font-face B (styles/0.css:2) 1/4", "BV4004 font-family: B 1/4", "BV4002 @font-face C (styles/0.css:3) 2/4", "BV4004 font-family: C 2/4", "BV4004 font-family: D 3/4", "BV4004 font-family: Unknown 4/4"
+            ]
+        }
+    }
+}
+
+test "a later family of a text is loaded only if a character needs it, whichever worker lays it out" {
+    let rules: Vec<str> = [
+        "@font-face { font-family: Small; src: url(/f/regular.ttf); unicode-range: U+20, U+61 }", "@font-face { font-family: All; src: url(/f/regular.ttf) }"
+        "@font-face { font-family: Spaceless; src: url(/f/regular.ttf); unicode-range: U+61-7A }", "@font-face { font-family: Far; src: url(https://x.y/far.ttf) }"
+    ]
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let regular = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        // The families of the text "ab", one after the other in the frames, and what is reported.
+        for (families, wanted) in [
+            // The worker that has the second frame may not have seen the first one, and the other way round.
+            ("'All', 'Small, All'", ""), ("'Small, All', 'All'", ""), ("'Small, All'", "")
+            // Only the second family has the space.
+            ("'Spaceless, All'", ""), ("'All', 'Spaceless, All'", "")
+            // The second one needs a third one.
+            ("'Small, Spaceless, All'", ""), ("'Spaceless, Small, All'", "")
+            // Nobody asks for a file that is not needed. If it is, it is reported.
+            ("'All, Far'", ""), ("'All, Nowhere'", ""), ("'Spaceless, All, Far'", "")
+            ("'Small, Far, All'", "BV4002 @font-face Far (styles/0.css:4) 0/12; BV4006 text \"ab\" 0/12")
+            ("'Spaceless, Far'", "BV4002 @font-face Far (styles/0.css:4) 0/12; BV4004 font-family: Spaceless, Far 0/12")
+            ("'Small, Nowhere'", "BV4006 text \"ab\" 0/12"), ("'Small, sans-serif'", "BV4006 text \"ab\" 0/12")
+        ] {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let build = "${element(1, "div", [], [])}writer.createText(2, 'ab'); writer.insert(2, 1, 0)"
+            let code = "const all = [$families]; writer.setStyle(1, 'font-family', all[frame % all.length])"
+            write_bundle(dir.path(), std.bytes.of_str(scripted(build, code)), [("/f/regular.ttf", regular.clone())], [std.bytes.of_str(std.text.join(rules, "\n"))])?
+            let p = open_project(dir.path())?
+            defer Project.close(move p)
+            let video = film(12)?
+            for workers in [1u64, 2, 3, 8] { assert "$families, $workers: ${std.text.join(short(looked(p, video, 0, 11, workers)?), "; ")}" == "$families, $workers: $wanted" }
+        }
+    }
+}

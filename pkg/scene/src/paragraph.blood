@@ -34,6 +34,8 @@ priv struct Look {
     files: Vec<u64> = []
     /// Why no other file can follow.
     stop: str = ""
+    /// The family that it stops at, if that one is not loaded.
+    next: Option<str> = .None
     /// In 1/65536 px, as `font` has it, and so is the spacing.
     size: i64 = 0
     spacing: i64 = 0
@@ -250,6 +252,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     let (files, gap) = files_of(faces, family, s)
     if files.is_empty() {
         if is_kind { report_kind(feature, family, look.source, mut found) } else {
+            if !found.families.contains(family) { found.families.push(family.clone()) }
             found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, "Load a font file with this name, or put a loaded font first.")
         }
         return false
@@ -264,6 +267,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
         if first.is_none() && is_for(faces[i], 0x20) { first = .Some(i) }
     }
     let .Some(at) = first else {
+        ask_next(mut found, look)
         found.error("BV4004", feature, "no loaded file is for the space, which gives lines their height, and ${look.stop}", look.source, "Load the file of \"$family\" whose `unicode-range` has U+0020.")
         return false
     }

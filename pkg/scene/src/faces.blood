@@ -81,6 +81,7 @@ priv fn add_files(faces: Vec<Face>, mut look: Look) {
         let (files, gap) = files_of(faces, family, look.style.text)
         if files.is_empty() || gap.is_some() {
             look.stop = "\"$family\" ${if gap is .Some(g) { g.message.clone() } else { "is not loaded" }}"
+            if files.is_empty() && !holds(FONT_KINDS, family.lower()) { look.next = .Some(family.clone()) }
             return
         }
         for i in files { look.files.push(i) }
@@ -99,6 +100,12 @@ priv struct Choices {
 }
 
 priv fn choice_key(list: u64, c: u32) -> u64 { (list << 21) | c.to_u64() }
+
+/// Names the family at which the list of files stops, if it is not loaded: a style sheet can have it. Only for what no file of
+/// the list is for, as in a browser. Otherwise a rule could stop a text that never needs its file.
+priv fn ask_next(mut found: Findings, k: Look) {
+    if k.next is .Some(family) && !found.families.contains(family) { found.families.push(family.clone()) }
+}
 
 /// Finds the file for every character of the text. False if there is none, which is reported.
 priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut found: Findings) -> bool {
@@ -127,7 +134,8 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
                     choices.files.insert(key, file)
                     for i in at..end { p.files[i] = file.to_u32() }
                 },
-                .Err(why) => {
+                .Err(NoFile { why, is_last }) => {
+                    if is_last { ask_next(mut found, k) }
                     found.error("BV4006", "text \"${p.text[from..to].trim()}\"", "$why (at byte ${at - from}, U+${hex(code(char))})", k.source, "Load a font file with this character and name it in `fontFamily`, or change the text.")
                     return false
                 },
@@ -138,16 +146,19 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
     true
 }
 
+/// Why no file sets a character. `is_last` if a family after those of the list still could.
+priv struct NoFile { why: str, is_last: bool = false }
+
 /// A file is used if its range and its glyphs have the character. The space must come from the file
 /// that gives the line its height, because we have not measured other lines.
-priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Result<u64, str> {
+priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Result<u64, NoFile> {
     choices.searches += 1
     for i in k.files {
         if sets(faces[i], c) { return .Ok(i) }
-        if c == 0x20 && is_for(faces[i], c) { return .Err("the file of \"${faces[i].family}\" for the space has no glyph for it") }
-        if may_replace(faces[i], c) { return .Err("a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it") }
+        if c == 0x20 && is_for(faces[i], c) { return .Err(NoFile { why: "the file of \"${faces[i].family}\" for the space has no glyph for it" }) }
+        if may_replace(faces[i], c) { return .Err(NoFile { why: "a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it" }) }
     }
-    .Err("\"${k.style.text.families[0]}\" has no file with it, and ${k.stop}")
+    .Err(NoFile { why: "\"${k.style.text.families[0]}\" has no file with it, and ${k.stop}", is_last: true })
 }
 
 priv fn has_glyph(face: Face, c: u32) -> bool {
