@@ -22,6 +22,7 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
             .PushTransform { matrix, .. } => open.push(matrix),
             .PopTransform => open.truncate(open.len() - 1),
             .PushLayer { opacity } => fades.push(opacity > 0.0),
+            .PushGroup => fades.push(true),
             .PopLayer => fades.truncate(fades.len() - 1),
             .PushClip { shape } => {
                 let by = cut_by[next]

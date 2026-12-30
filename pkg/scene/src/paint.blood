@@ -356,7 +356,7 @@ fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
         at -= 1
         match commands[at] {
             .PopLayer | .PopFilter | .PopMask | .PopClipPath | .PopBackdrop => inner += 1,
-            .PushLayer { .. } | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushClipOutline { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
+            .PushLayer { .. } | .PushGroup | .PushFilter { .. } | .PushMask | .PushClipPath { .. } | .PushClipOutline { .. } | .PushBackdrop { .. } => { if inner == 0 { return .Some(at + 1) }; inner -= 1 },
             _ => {},
         }
     }
@@ -370,7 +370,7 @@ fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64) -> bool {
         match commands[i] {
             .DrawImage { from, to, .. } => { images += 1; scaled = scaled || from.width != to.width || from.height != to.height },
             .PushTransform { matrix, .. } => scaled = scaled || matrix.a != 1.0 || matrix.d != 1.0,
-            .PopTransform | .PushLayer { .. } | .PopLayer => {},
+            .PopTransform | .PushLayer { .. } | .PushGroup | .PopLayer => {},
             // Also a clip or a mask: the image is not alone then.
             _ => return false,
         }

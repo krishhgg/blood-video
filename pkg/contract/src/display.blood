@@ -77,6 +77,11 @@ pub enum Filter {
     DropShadow { offset: Point, deviation: f32, color: Color },
 }
 
+/// Why an element is a picture of its own. `Filter` is a running animation of `filter`. `Still` is one of `transform`, `translate`, `rotate` or
+/// `scale` whose own transform scales or turns, but moves nothing now. `Layer` is any other. docs/contracts/display-list.md has the rule.
+@derive(Copy, Eq, Show)
+pub enum PictureKind { Layer, Filter, Still }
+
 /// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
 @derive(Eq, Show)
 pub enum Command {
@@ -92,6 +97,10 @@ pub enum Command {
     PushClipOutline { path: Vec<Segment>, rule: FillRule },
     /// Ends a `PushClipPath` or a `PushClipOutline`.
     PopClipPath,
+    /// The contents of an element that Chromium draws as a finished picture and then moves, scales or turns, such as one with a running
+    /// animation. `box` is its border box. Nothing is cut at it.
+    PushPicture { box: Rect, kind: PictureKind },
+    PopPicture,
     /// Draws the contents to a clear surface, then composites it once with `opacity`.
     PushLayer { opacity: f32 },
     /// Ends a `PushLayer` or a `PushGroup`.
@@ -208,7 +217,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, ClipPath, Layer, Filter, Mask, Masked, Backdrop }
+priv enum Scope { Transform, Clip, ClipPath, Picture, Layer, Filter, Mask, Masked, Backdrop }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
 priv struct Rules { open: Vec<Scope>, used: u64 }
@@ -239,6 +248,11 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopClipPath => s.pop(.ClipPath, at)?,
+        .PushPicture { box, .. } => {
+            if !rect_is_valid(box) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+            s.push(.Picture, at)?
+        },
+        .PopPicture => s.pop(.Picture, at)?,
         .PopLayer => s.pop(.Layer, at)?,
         .PushFilter { functions } => {
             if functions.is_empty() { fail invalid(at, "a filter has no function") }
@@ -587,6 +601,12 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_path(mut out, path)?
             out.push_byte(rule_code(rule))
         },
+        .PushPicture { box, kind } => {
+            out.push_u16_le(11)
+            put_rect(mut out, box)?
+            out.push_byte(match kind { .Layer => 1, .Filter => 2, .Still => 3 })
+        },
+        .PopPicture => out.push_u16_le(12),
         .PushLayer { opacity } => {
             out.push_u16_le(5)
             put_f32(mut out, opacity)?
@@ -764,6 +784,17 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let rule = get_rule(mut r)?
             Command.PushClipOutline { path, rule }
         },
+        11 => {
+            let box = get_rect(mut r)?
+            let kind = match get_u8(mut r)? {
+                1 => PictureKind.Layer,
+                2 => PictureKind.Filter,
+                3 => PictureKind.Still,
+                _ => fail invalid(at, "unknown kind of picture"),
+            }
+            Command.PushPicture { box, kind }
+        },
+        12 => Command.PopPicture,
         5 => Command.PushLayer { opacity: get_f32(mut r)? },
         6 => Command.PopLayer,
         8 => Command.PushGroup,

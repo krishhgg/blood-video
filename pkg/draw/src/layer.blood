@@ -196,7 +196,7 @@ priv struct Fence {
 priv enum Use { No, Alone, WithAll }
 
 /// A box in the current space.
-@derive(Copy)
+@derive(Copy, Eq)
 priv struct Bounds { from: Spot, to: Spot }
 
 priv const EMPTY: Bounds = Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: 0.0, y: 0.0 } }

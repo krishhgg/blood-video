@@ -1,0 +1,224 @@
+namespace bvideo.draw
+
+// The contents of an element that is a finished picture of its own in Chromium, such as one with a running animation. They are
+// drawn like the contents of a backdrop. docs/contracts/display-list.md has the steps, "Pictures".
+
+/// Why such an element cannot be drawn like in Chromium here. `inside` says that it is on a picture for a filter, a backdrop or another one of these.
+priv fn reason_against_picture(m: Matrix, inside: bool) -> Option<str> {
+    let least = ALIKE * growth_of(m)
+    if (m.a - m.d).abs() > least || (m.b + m.c).abs() > least { return .Some("a picture of its own is not supported for an element that is skewed, mirrored, or scaled more in one direction than in the other") }
+    if inside { return .Some("a picture of its own is not supported inside of another one, of `blur()` or `drop-shadow()`, or of a `backdrop-filter` that lies between two pixels") }
+    .None
+}
+
+/// Whether the transform only moves and scales.
+priv fn stands_upright(m: Matrix) -> bool { m.b == 0.0 && m.c == 0.0 && m.a > 0.0 }
+
+/// How long 1 px is on the surface, for a transform without a skew. A list has 32 bits for each number of a matrix, so the seventh decimal of a turned
+/// one is not that of the element: 1.08 comes back as 1.0799999, and 25 px would have a pixel less.
+priv fn growth_of(m: Matrix) -> f64 { if m.b == 0.0 { m.a.abs() } else { ((m.a * m.a + m.b * m.b).sqrt() * 1.0e6).round() / 1.0e6 } }
+
+/// Where the pixels of an upright picture of `all` lie on the surface, if `m` turns it.
+priv fn place_of_picture(all: Bounds, m: Matrix) -> Matrix {
+    let (k, from) = (growth_of(m), place(m, all.from))
+    Matrix { a: m.a / k, b: m.b / k, c: m.c / k, d: m.d / k, e: from.x, f: from.y }
+}
+
+/// Reads a picture through `map` for each pixel of `area`, which is a part of the surface around it. `centres` leaves out those whose centre is not in it.
+priv fn turned_picture(picture: Raster, map: Matrix, centres: bool, area: Area) -> Vec<u8> needs { std.tasks.Tasks } {
+    let out = Vec.filled<u8>(area_bytes(area), 0)
+    let (left, top) = (area.left.to_f64(), area.top.to_f64())
+    // Counted from the corner of `area`.
+    // After a half turn the weights go down to sixteenths, as for an upright one, and what is a whole one has to stay it. All others are exact.
+    let exact = !is_upright(map)
+    let slack = if exact { 0.0f64 } else { STEP_SLACK / 16.0 }
+    let near = Matrix { e: map.e + map.a * left + map.c * top + slack, f: map.f + map.b * left + map.d * top + slack, ..map }
+    let view = View { picture: 0, copy: .None, map: near, part: all_of(picture), across: false, down: false, exact }
+    let stride = wide(area) * 4
+    std.tasks.par_for_chunks_mut(mut out, stride * BAND) { chunk, mut rows => {
+        let line = Vec.filled<u8>(stride, 0)
+        for y in 0..rows.len() / stride {
+            read_row(picture, view, chunk * BAND + y, 0, 0, stride / 4, mut line)
+            for x in 0..stride / 4 {
+                if centres {
+                    let p = place(map, Spot { x: left + x.to_f64() + 0.5, y: top + (chunk * BAND + y).to_f64() + 0.5 })
+                    if p.x < 0.0 || p.y < 0.0 || p.x >= picture.width.to_f64() || p.y >= picture.height.to_f64() { continue }
+                }
+                for k in x * 4..x * 4 + 4 { rows[y * stride + k] = line[k] }
+            }
+        }
+    } }
+    out
+}
+
+/// What Chromium knows about the contents of a picture.
+priv struct Ground {
+    /// The colour that its last pixels have under everything else, if the contents are opaque.
+    under: Option<bvideo.contract.Color>,
+    /// The command and the colour of a box that covers all of them, if nothing is drawn after it, and no text before it. Then only that box counts.
+    alone: Option<(u64, bvideo.contract.Color)>,
+    /// The command that draws an image, if nothing else can be seen, and it is as it is.
+    image: Option<u64>,
+    /// Whether something sticks out of the `box` that should have counted for it.
+    sticks_out: bool,
+}
+
+/// What is open around a drawing. `whole` says that it is drawn as it is, not for a mask or a filter, and not in a round or a turned clip.
+priv struct Around { matrix: Matrix, cut: Option<Bounds>, opacity: f32, whole: bool }
+
+/// Looks through what is drawn in the PushPicture `at` with this `box`. `all` is what the picture covers.
+priv fn ground_of(list: bvideo.contract.DisplayList, at: u64, box: Bounds, all: Bounds) -> Ground {
+    let near = Bounds { from: Spot { x: box.from.x - 1.0, y: box.from.y - 1.0 }, to: Spot { x: box.to.x + 1.0, y: box.to.y + 1.0 } }
+    let within: fn(Bounds, Bounds) -> bool = { b, c => b.from.x >= c.from.x && b.from.y >= c.from.y && b.to.x <= c.to.x && b.to.y <= c.to.y }
+    let open: Vec<Around> = [Around { matrix: IDENTITY, cut: .None, opacity: 1.0, whole: true }]
+    let opaque_parts: Vec<Bounds> = []
+    let under: Option<bvideo.contract.Color> = .None
+    let alone: Option<(u64, bvideo.contract.Color)> = .None
+    let image: Option<u64> = .None
+    let (seen, texts, sticks_out) = (0u64, false, false)
+    for i in at + 1..list.commands.len() {
+        let here = open[open.len() - 1]
+        let m = here.matrix
+        let kept: fn(Option<Bounds>, Bounds) -> Bounds = { cut, b => if cut is .Some(c) { shared(c, b) } else { b } }
+        let next: Option<Around> = match list.commands[i] {
+            .PushTransform { matrix, .. } => .Some(Around { matrix: combine(m, matrix) ?? m, ..here }),
+            .PushClip { shape } | .PushClipPath { shape } => .Some(Around { cut: .Some(kept(here.cut, moved(bounds_of(shape.rect), m))), whole: here.whole && is_box(shape.radii) && is_axial(m), ..here }),
+            .PushClipOutline { path, .. } => .Some(Around { cut: .Some(kept(here.cut, moved(bounds_of_path(path, IDENTITY), m))), whole: false, ..here }),
+            .PushLayer { opacity } => .Some(Around { opacity: here.opacity * opacity, ..here }),
+            .PushGroup => .Some(Around { ..here }),
+            .PushFilter { .. } | .PushBackdrop { .. } | .PushMask | .PushPicture { .. } => .Some(Around { whole: false, ..here }),
+            _ => .None,
+        }
+        if next is .Some(n) {
+            open.push(n)
+            continue
+        }
+        if list.commands[i] is .PopTransform || list.commands[i] is .PopClip || list.commands[i] is .PopClipPath || list.commands[i] is .PopLayer || list.commands[i] is .PopFilter || list.commands[i] is .PopBackdrop || list.commands[i] is .PopMask || list.commands[i] is .PopPicture {
+            if open.len() == 1 { break }
+            open.truncate(open.len() - 1)
+            continue
+        }
+        if list.commands[i] is .UseMask { continue }
+        // The writer of the list counts a box with all that it draws in it, and a text with its font box.
+        if list.commands[i] is .DrawGlyphs { glyphs, .. } {
+            if glyphs.len() > 0 {
+                let p = place(m, Spot { x: glyphs[0].x.to_f64(), y: glyphs[0].y.to_f64() })
+                if here.cut is .None && !within(Bounds { from: p, to: p }, near) { sticks_out = true }
+            }
+        } else if !(list.commands[i] is .BoxShadow { .. }) && bounds_of_drawing(list.commands[i], Step.Nothing, m) is .Some(own) {
+            let b = kept(here.cut, moved(own, m))
+            if has_area(b) && !within(b, near) { sticks_out = true }
+        }
+        if is_clear(list.commands[i]) || here.opacity == 0.0 { continue }
+        seen += 1
+        if list.commands[i] is .DrawGlyphs { .. } { texts = true }
+        alone = .None
+        image = if seen == 1 && here.whole && here.opacity == 1.0 && here.cut is .None && list.commands[i] is .DrawImage { .. } { .Some(i) } else { .None }
+        if !here.whole { continue }
+        let found: Option<(bvideo.contract.RoundedRect, Option<bvideo.contract.Color>, bool)> = match list.commands[i] {
+            .FillRect { rect, color } => .Some((bvideo.contract.RoundedRect { rect, radii: SQUARE }, .Some(color), color.a == 1.0)),
+            .FillRoundedRect { shape, color } => .Some((shape, .Some(color), color.a == 1.0)),
+            .FillLinearGradient { shape, stops, .. } => .Some((shape, .None, stops.all({ s => s.color.a == 1.0 }))),
+            _ => .None,
+        }
+        let .Some((shape, color, opaque)) = found else { continue }
+        let b = kept(here.cut, moved(bounds_of(shape.rect), m))
+        let square = is_box(shape.radii) && is_axial(m)
+        let covers = square && within(all, b)
+        let full = opaque && here.opacity == 1.0
+        if square && full && has_area(b) { opaque_parts.push(b) }
+        let .Some(c) = color else { continue }
+        if covers && !texts && (full || seen == 1 && here.opacity == 1.0) { alone = .Some((i, c)) }
+        // Half of the picture is enough, also with round corners or turned a little.
+        let grown = (m.a * m.d - m.b * m.c).abs()
+        let size = std.f64.min(shape.rect.width.to_f64() * shape.rect.height.to_f64() * grown, (b.to.x - b.from.x) * (b.to.y - b.from.y))
+        if has_area(b) && size * 2.0 >= (all.to.x - all.from.x) * (all.to.y - all.from.y) * (1.0 - NEAR) {
+            let last = under ?? bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 }
+            let left = 1.0 - c.a * here.opacity
+            under = .Some(bvideo.contract.Color { r: c.r * here.opacity + last.r * left, g: c.g * here.opacity + last.g * left, b: c.b * here.opacity + last.b * left, a: c.a * here.opacity + last.a * left })
+        }
+    }
+    Ground { under: if under is .Some(_) && are_covering(opaque_parts, all) { under } else { .None }, alone, image, sticks_out }
+}
+
+/// Whether an image is drawn whole, and as large in one direction as in the other. Chromium draws one that is alone in its element straight from the
+/// file then. We did not find how it draws the others.
+priv fn is_even(a: Album, list: bvideo.contract.DisplayList, at: u64) -> bool {
+    if list.commands[at] is .DrawImage { image, from, to } {
+        let .Some(number) = find_picture(a, list.resources[image.to_u64()].sha256) else { return false }
+        let (x, y) = (to.width.to_f64() * from.height.to_f64(), to.height.to_f64() * from.width.to_f64())
+        return is_whole(a, number, from) && (x - y).abs() <= ALIKE * std.f64.max(x, y)
+    }
+    false
+}
+
+/// Most boxes that are looked at together.
+priv const MOST_PARTS: u64 = 32
+
+/// Whether these boxes leave nothing of `all` free. Of very many only the last ones count.
+priv fn are_covering(parts: Vec<Bounds>, all: Bounds) -> bool {
+    let last = parts[parts.len() - std.num.min(parts.len(), MOST_PARTS)..].to_vec()
+    // A free place has one whose left and upper neighbours are not free, so it begins at one of these sides.
+    let (xs, ys): (Vec<f64>, Vec<f64>) = ([all.from.x], [all.from.y])
+    for b in last {
+        if b.to.x > all.from.x && b.to.x < all.to.x - NEAR { xs.push(b.to.x) }
+        if b.to.y > all.from.y && b.to.y < all.to.y - NEAR { ys.push(b.to.y) }
+    }
+    ys.all({ y => xs.all({ x => last.any({ b => b.from.x <= x + NEAR && x + NEAR < b.to.x && b.from.y <= y + NEAR && y + NEAR < b.to.y }) }) })
+}
+
+priv fn rect_of(b: Bounds) -> bvideo.contract.Rect { bvideo.contract.Rect { x: b.from.x.to_f32(), y: b.from.y.to_f32(), width: (b.to.x - b.from.x).to_f32(), height: (b.to.y - b.from.y).to_f32() } }
+
+/// How many pixels a side of a picture has. Chromium counts with 32 bits, so 25 px in a scale of 1.2 have 31 of them.
+priv fn length_in_pixels(side: f64, scale: f64) -> f64 { (side.to_f32() * scale.to_f32()).to_f64().ceil() }
+
+/// Where an upright picture lies on the surface. None if it has no size.
+priv fn pane_of_picture(all: Bounds, m: Matrix) -> Option<Pane> {
+    let .Some(pane) = pane_of(all, m) else { return .None }
+    let (width, height) = (length_in_pixels(all.to.x - all.from.x, m.a), length_in_pixels(all.to.y - all.from.y, m.d))
+    .Some(Pane { width: std.f64.min(width, 1.0e9).to_i64(), height: std.f64.min(height, 1.0e9).to_i64(), ..pane })
+}
+
+/// The end of the PushPicture `at`.
+priv fn pop_of(list: bvideo.contract.DisplayList, at: u64) -> u64 {
+    let open = 0u64
+    for i in at + 1..list.commands.len() {
+        if list.commands[i] is .PushPicture { .. } { open += 1 }
+        if list.commands[i] is .PopPicture { if open == 0 { return i } else { open -= 1 } }
+    }
+    list.commands.len()
+}
+
+/// Whether not all of a turned picture is needed for `room`. `around` is its box on the surface, and `map` leads from there to the picture.
+/// Recordings show that Chromium keeps 2 px more on each side, and then a box in the picture around them. Then only pixels whose centres are in the picture count.
+priv fn is_partly_needed(around: Bounds, room: Area, map: Matrix, width: f64, height: f64) -> bool {
+    let from = Spot { x: std.f64.max(around.from.x.floor(), room.left.to_f64()) - 2.0, y: std.f64.max(around.from.y.floor(), room.top.to_f64()) - 2.0 }
+    let to = Spot { x: std.f64.min(around.to.x.ceil(), room.right.to_f64()) + 2.0, y: std.f64.min(around.to.y.ceil(), room.bottom.to_f64()) + 2.0 }
+    let b = moved(Bounds { from, to }, map)
+    b.from.x > NEAR || b.from.y > NEAR || b.to.x < width - NEAR || b.to.y < height - NEAR
+}
+
+/// Whether `room` leaves out a whole column or row of something with the box `b`. Then after a quarter or a half turn the same holds.
+priv fn is_cut_off(b: Bounds, room: Area) -> bool { room.left.to_f64() - b.from.x >= 1.0 || room.top.to_f64() - b.from.y >= 1.0 || b.to.x - room.right.to_f64() >= 1.0 || b.to.y - room.bottom.to_f64() >= 1.0 }
+
+/// The pixels whose centres are in `b`.
+priv fn box_by_centres(b: Bounds) -> bvideo.contract.Rect {
+    let first: fn(f64) -> f64 = { v => (v - 0.5).ceil() }
+    let (x, y) = (first(b.from.x), first(b.from.y))
+    bvideo.contract.Rect { x: x.to_f32(), y: y.to_f32(), width: (first(b.to.x) - x).to_f32(), height: (first(b.to.y) - y).to_f32() }
+}
+
+/// Where a picture ends on the surface. It has whole pixels, so its last ones can lie outside of the exact box.
+priv fn end_of_picture(pane: Pane) -> Spot { Spot { x: pane.left.to_f64() + pane.rest.x + pane.width.to_f64(), y: pane.top.to_f64() + pane.rest.y + pane.height.to_f64() } }
+
+/// `box` with its right and lower side at `end` on the surface.
+priv fn box_to(box: bvideo.contract.Rect, end: Spot, m: Matrix) -> bvideo.contract.Rect {
+    let from = place(m, bounds_of(box).from)
+    bvideo.contract.Rect { width: std.f64.max((end.x - from.x) / m.a, 0.0).to_f32(), height: std.f64.max((end.y - from.y) / m.d, 0.0).to_f32(), ..box }
+}
+
+/// The ground of a picture that begins at a whole pixel and has nothing else in it ends at the nearest whole pixels.
+priv fn nearest_end(all: Bounds, m: Matrix) -> Spot {
+    let to = place(m, all.to)
+    Spot { x: (to.x + 0.5).floor(), y: (to.y + 0.5).floor() }
+}
