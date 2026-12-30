@@ -15,6 +15,7 @@ export type { InterpolateColorsOptions } from "./colors.ts";
 export { cancelRender, continueRender, delayRender, useDelayRender } from "./delay.ts";
 export { Easing } from "./easing.ts";
 export type { EasingFunction } from "./easing.ts";
+export { getInputProps } from "./input-props.ts";
 export { interpolate } from "./interpolate.ts";
 export type { ExtrapolateType, InterpolateOptions } from "./interpolate.ts";
 export { random } from "./random.ts";
