@@ -16,12 +16,15 @@ const target = join(import.meta.dirname, "../../../src/window-names.ts");
 
 function inPage(questions) {
   // Before the questions, because they change something. Without the names that every object has.
-  const kinds = { values: [], attributes: [] };
+  const kinds = { values: [], attributes: [], readOnly: [] };
   for (let from = window; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
-    for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor") kinds["value" in Object.getOwnPropertyDescriptor(from, name) ? "values" : "attributes"].push(name);
+    for (const name of Object.getOwnPropertyNames(from)) {
+      const property = Object.getOwnPropertyDescriptor(from, name);
+      if (name !== "constructor") kinds["value" in property ? "values" : property.set ? "attributes" : "readOnly"].push(name);
+    }
   }
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
-  const facts = { browser: navigator.userAgent, isSecure: isSecureContext, answers, values: kinds.values.sort(), attributes: kinds.attributes.sort() };
+  const facts = { browser: navigator.userAgent, isSecure: isSecureContext, answers, values: kinds.values.sort(), attributes: kinds.attributes.sort(), readOnly: kinds.readOnly.sort() };
   document.body.textContent = btoa(JSON.stringify(facts));
 }
 const html = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)})</script>`;
@@ -46,6 +49,9 @@ ${lines(facts.values)}\`;
 /** The browser reads and writes these itself. */
 export const WINDOW_ATTRIBUTES = \`
 ${lines(facts.attributes)}\`;
+/** Writing to these is an error in strict code, and does nothing in other code. */
+export const WINDOW_READ_ONLY = \`
+${lines(facts.readOnly)}\`;
 `;
   if (check === "--check") {
     const names = (source) => new Set(source.replace(/^\/\/.*$|\/\*\*.*$/gm, "").match(/[\w$]+/g));

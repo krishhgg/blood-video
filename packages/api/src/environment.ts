@@ -284,6 +284,7 @@ export function handOverToProject(): void {
     const time = videoTime;
     const start = (repeat: boolean) => (run: unknown, delay?: unknown, ...args: unknown[]) => (tellTime(repeat ? "setInterval()" : "setTimeout()"), time.startTimer(repeat, run, delay, args));
     const stop = (id?: unknown) => time.stopTimer(id);
+    const planJob = globals["queueMicrotask"] as (run: () => void) => void;
     Object.assign(globals, {
       setTimeout: start(false),
       clearTimeout: stop,
@@ -291,6 +292,17 @@ export function handOverToProject(): void {
       clearInterval: stop,
       requestAnimationFrame: (run: unknown) => (tellTime("requestAnimationFrame()"), time.requestFrame(run)),
       cancelAnimationFrame: (id?: unknown) => time.cancelFrame(id),
+      // A refusal is noted when it is made, and stops the frame. The host would say no more than its text.
+      queueMicrotask(run: unknown): void {
+        if (typeof run !== "function") throw new TypeError("queueMicrotask() needs a function");
+        planJob(() => {
+          try {
+            (run as () => void)();
+          } catch (error) {
+            if (refusalOf(error) === null) throw error;
+          }
+        });
+      },
       performance: { now: () => clock("performance.now()"), timeOrigin: START },
     });
     return;

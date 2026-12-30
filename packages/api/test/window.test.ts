@@ -1,0 +1,132 @@
+// The window that there is if the time follows the video. What Chrome answers is in fixtures/window/questions.mjs, and recorded there.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { WINDOW_ATTRIBUTES, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
+import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
+
+const FOLLOWS = 'globalThis.bloodVideo = { time: "video" };\n';
+/** Asks in a component, in strict code. A project's file is a module, so it is strict too. */
+const ASKS: Record<string, [code: string, answer: unknown]> = {
+  isThere: ["[typeof window, typeof self, typeof window.window, 'window' in globalThis]", ["object", "object", "object", true]],
+  isOne: ["window.window === window && self === window && window.frames === window && window.parent === window && window.top === window", true],
+  tag: ["Object.prototype.toString.call(window)", "[object Window]"],
+  nobodyHas: ["['MotionCheckAppearSync', 'MotionHandoffAnimation', 'MotionCancelOptimisedAnimation', 'global', 'setImmediate', 'importScripts', 'jQuery'].filter((name) => name in window || window[name] !== undefined)", []],
+  sizes: ["[window.innerWidth, innerHeight, window['devicePixelRatio'], (({ innerWidth }) => innerWidth)(window)]", [6, 4, 1, 6]],
+  queries: ["[window.matchMedia('(min-width: 6px)').matches, matchMedia('(min-width: 7px)').matches]", [true, false]],
+  language: ["[window.Array === Array, window.document === document, window.Math.max(1, 2)]", [true, true, 2]],
+  asks: ["['IntersectionObserver' in window, 'localStorage' in window, 'ontouchstart' in window, 'onresize' in window]", [true, true, false, true]],
+  keeps: ["(window.madeUp = 1, madeUp)", 1],
+  removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
+  replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
+  replacesMethod: ["(window.matchMedia = () => 'own', [matchMedia(), window.matchMedia()])", ["own", "own"]],
+  brings: ["(window.IntersectionObserver = class {}, typeof new IntersectionObserver())", "object"],
+  readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
+};
+const REFUSED: Record<string, [code: string, feature: string]> = {
+  value: ["window.fetch", "window.fetch"],
+  attribute: ["window.localStorage", "window.localStorage"],
+  chosen: ["window['resize' + 'To']", "window.resizeTo"],
+  typeOf: ["typeof window.IntersectionObserver", "window.IntersectionObserver"],
+  caught: ["(() => { try { return window.localStorage; } catch { return 1; } })()", "window.localStorage"],
+  handler: ["(window.onresize = () => {}, 1)", "window.onresize ="],
+  moves: ["(window.location = '/', 1)", "window.location ="],
+  list: ["Object.keys(window)", "the list of what is in window"],
+  freezes: ["(Object.freeze(window), 1)", "Object.freeze(), Object.seal() or Object.preventExtensions() on window"],
+  described: ["Object.getOwnPropertyDescriptor(window, 'fetch')", "window.fetch"],
+  bare: ["fetch", "fetch"],
+  event: ["(window.addEventListener('devicemotion', () => {}), 1)", 'window.addEventListener("devicemotion")'],
+};
+const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+const script = await (async () => {
+  try {
+    const answer = ([name, [code]]: [string, [string, unknown]]) => `${name}: () => h("p", null, JSON.stringify(${code}))`;
+    // An npm package gets the same window as the project.
+    const inPackage = join(folder, "node_modules/asks-window");
+    mkdirSync(inPackage, { recursive: true });
+    writeFileSync(join(inPackage, "package.json"), '{ "name": "asks-window", "main": "index.js" }');
+    writeFileSync(join(inPackage, "index.js"), 'exports.loaded = typeof window; exports.same = (w) => { const mine = window; return mine === w && typeof mine.addEventListener === "function" && mine.innerWidth; };');
+    writeFileSync(join(folder, "package.json"), "{}");
+    writeFileSync(join(folder, "index.jsx"), `
+      import { createElement as h, useEffect, useState } from "react";
+      import { Composition, registerRoot, useCurrentFrame } from "remotion";
+      import { loaded, same } from "asks-window";
+      const early = typeof window;
+      const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
+        inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
+        /** What a frame writes is there in every later one. */
+        counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
+        inJob: () => { useEffect(() => { const fetchLater = () => window.fetch; queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
+        hears: () => {
+          const [heard, setHeard] = useState("");
+          useEffect(() => { const w = window; const run = (event) => setHeard([event.type, event.target === window, w.innerWidth].join()); w.addEventListener("resize", run); return () => w.removeEventListener("resize", run); }, []);
+          return h("p", null, heard);
+        },
+      };
+      const Root = () => Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 60 }));
+      registerRoot(Root);
+    `);
+    return await bundled(join(folder, "index.jsx"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+})();
+
+const textOf = (node: ReplayedNode): string => (node.text ?? "") + (node.children ?? []).map(textOf).join("");
+async function viewer(realm = bareRealm(), before = FOLLOWS) {
+  const host = await load(realm, before + script);
+  const replayer = new Replayer();
+  return async (composition: string, frame = 0) => {
+    const result = await ask(host, { kind: "frame", composition, props: "{}", frame });
+    const text = result.status === "frame" ? replayer.apply(result.bytes).tree().map(textOf).join("") : null;
+    return { text, said: result.diagnostics.filter(({ severity }) => severity === "error").map(({ code, feature }) => `${code} ${feature}`) };
+  };
+}
+/** A new runtime for each scene, because some write to the window. */
+async function inBoth(run: (show: Awaited<ReturnType<typeof viewer>>) => Promise<void>): Promise<void> {
+  await run(await viewer());
+  const quickjs = await quickJsRealm();
+  try {
+    await run(await viewer(quickjs));
+  } finally {
+    quickjs.dispose();
+  }
+}
+
+test("window answers as a browser does", async () => {
+  for (const [scene, [, answer]] of Object.entries(ASKS)) await inBoth(async (show) => assert.deepEqual(await show(scene), { text: JSON.stringify(answer), said: [] }, scene));
+});
+test("what a browser has and we do not is an error with its name, also if it is caught", async () => {
+  for (const [scene, [, feature]] of Object.entries(REFUSED)) await inBoth(async (show) => assert.deepEqual((await show(scene)).said, [`BV3007 ${feature}`], scene));
+});
+test("a package has the same window, also while it loads", () => inBoth(async (show) => assert.deepEqual(await show("inPackage"), { text: '["object","object",6]', said: [] })));
+test("a listener that was added through a variable is called", () => inBoth(async (show) => assert.deepEqual(await show("hears"), { text: "resize,true,6", said: [] })));
+
+test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 window.fetch"])));
+
+test("1, 4 and 8 workers give the same frames, also the last one alone", async () => {
+  const sum = (frame: number) => (frame * (frame + 1)) / 2;
+  assert.equal((await (await viewer())("counts", 23)).text, String(sum(23)));
+  // Each worker has some of the frames, and goes through them in order.
+  const jobs = Array.from({ length: 24 }, (_, at) => at);
+  for (const count of [1, 4, 8]) {
+    const workers = await Promise.all(Array.from({ length: count }, () => viewer()));
+    const own = workers.map((_, worker) => shuffled(jobs, count).filter((_, at) => at % count === worker).toSorted((a, b) => a - b));
+    for (const [worker, show] of workers.entries()) for (const frame of own[worker]!) assert.equal((await show("counts", frame)).text, String(sum(frame)), `frame ${frame}, ${count} workers`);
+  }
+});
+
+test("without the time of the video there is no window, as before", async () => {
+  const show = await viewer(bareRealm(), "");
+  assert.deepEqual(await show("inPackage"), { text: null, said: ["BV3007 window"] });
+  assert.deepEqual((await show("tag")).said, ["BV3007 window"]);
+});
+
+test("the recorded names are in one list each", () => {
+  const lists = [WINDOW_VALUES, WINDOW_ATTRIBUTES, WINDOW_READ_ONLY].map((list) => list.trim().split(/\s+/));
+  assert.equal(new Set(lists.flat()).size, lists.flat().length);
+  assert.ok(lists[0]!.includes("matchMedia") && lists[1]!.includes("innerWidth") && lists[2]!.includes("document"));
+});
