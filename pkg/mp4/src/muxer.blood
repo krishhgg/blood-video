@@ -299,6 +299,8 @@ priv fn check_config(track: bvideo.contract.Track) -> u64 fails { bvideo.contrac
     let config: [u8] = match track.format {
         .H264 { config, .. } => config,
         .Aac { config, .. } => config,
+        // They have a place in MP4, but this muxer does not write it.
+        .Vp9 { .. } | .Opus { .. } => fail too_much("this MP4 writer takes only H.264 and AAC"),
     }
     if config.len() > 65535 { fail too_much("decoder configuration is too long") }
     if track.format is .H264 { .. } {

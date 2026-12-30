@@ -1,0 +1,401 @@
+namespace bvideo.webm
+
+/// Profile 0, level 4, 8 bits, chroma between two rows.
+priv const FEATURES: [u8; 12] = [1, 1, 0, 2, 1, 40, 3, 1, 8, 4, 1, 0]
+
+priv fn features() -> Vec<u8> { std.slice.to_vec(FEATURES) }
+
+priv fn video(timescale: u32) -> bvideo.contract.Track {
+    bvideo.contract.Track { timescale, format: .Vp9 { width: 1920, height: 1080, color: .Bt709Limited, config: features() } }
+}
+
+/// 312 samples that the decoder drops, and a rate of 44100 before.
+priv fn opus_head(channels: u8) -> Vec<u8> {
+    let c: Vec<u8> = []
+    c.push_str("OpusHead")
+    c.push_bytes([1, channels, 0x38, 1, 0x44, 0xAC, 0, 0, 0, 0, 0])
+    c
+}
+
+priv fn sound_with(move config: Vec<u8>, channels: u16) -> bvideo.contract.Track {
+    bvideo.contract.Track { timescale: 48000, format: .Opus { channels, config } }
+}
+
+priv fn sound() -> bvideo.contract.Track { sound_with(opus_head(2), 2) }
+
+priv fn picture(pts: i64, duration: u64, key: bool, size: u64, fill: u8) -> bvideo.contract.Packet {
+    let data: Vec<u8> = [if key { 0x82 } else { 0x86 }]
+    for _ in 1..size { data.push(fill) }
+    bvideo.contract.Packet { pts, dts: pts, duration, key, data }
+}
+
+/// One Opus packet of 20 ms, of which `duration` samples are to be played.
+priv fn tone(pts: i64, duration: u64, fill: u8) -> bvideo.contract.Packet {
+    bvideo.contract.Packet { pts, dts: pts, duration, key: true, data: [0xFC, fill, fill] }
+}
+
+priv fn join(media: std.bytes.Bytes, pieces: Vec<bvideo.contract.Piece>) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for p in pieces {
+        match p {
+            .Bytes { bytes } => out.push_bytes(bytes),
+            .Media { at, len } => out.push_bytes(media.view_of()[at..at + len]),
+        }
+    }
+    out
+}
+
+/// Muxes packets, each with its track number, in the given order.
+priv fn mux(move tracks: Vec<bvideo.contract.Track>, packets: Vec<(u32, bvideo.contract.Packet)>) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    let m = Muxer.new()
+    let media = std.bytes.Bytes.new()
+    for t in move tracks { let _ = m.add_track(move t)? }
+    for (track, p) in packets { m.write(track, p, mut media)? }
+    let pieces: Vec<bvideo.contract.Piece> = []
+    m.finish(mut media, mut pieces)?
+    join(media, pieces)
+}
+
+priv fn why(text: str) -> Option<bvideo.contract.MediaError> { .Some(bvideo.contract.MediaError.Invalid { why: text.clone() }) }
+
+priv fn limit(text: str) -> Option<bvideo.contract.MediaError> { .Some(bvideo.contract.MediaError.Unsupported { why: text.clone() }) }
+
+priv fn mux_error(move tracks: Vec<bvideo.contract.Track>, packets: Vec<(u32, bvideo.contract.Packet)>) -> Option<bvideo.contract.MediaError> {
+    let made = try mux(move tracks, packets)
+    (move made).err()
+}
+
+/// The blocks of a file as (track, time), cluster by cluster.
+priv fn times(file: Vec<u8>) -> Vec<Vec<(u64, u64)>> { [[(b.track, b.time) for b in c] for c in read_clusters(file)] }
+
+test "the parts are in order, and every place in the index is right" {
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i, 1, i % 3 == 0, 200, i.to_u8())) for i in 0i64..9i64]
+    let file = mux([video(30)], packets)?
+    let s = segment(file)
+    let parts = children(file, s.from, s.to)
+    assert [p.id for p in parts] == [0x114D9B74, 0x1549A966, 0x1654AE6B, 0x1C53BB6B, 0x1F43B675, 0x1F43B675, 0x1F43B675]
+    // Each entry of the seek head leads to the first byte of an element with the ID that it names.
+    let seeks = all(file, parts[0], 0x4DBB)
+    assert [number(file, e, [0x53AB]) for e in seeks] == [0x1549A966, 0x1654AE6B, 0x1C53BB6B]
+    for e in seeks {
+        let at = s.from + number(file, e, [0x53AC])
+        assert be(file, at, at + 4) == number(file, e, [0x53AB])
+    }
+    let places = cluster_places(file)
+    assert read_cues(file) == [(0, 1, places[0]), (100, 1, places[1]), (200, 1, places[2])]
+}
+
+test "the first bytes say that this is WebM" {
+    let file = mux([video(30)], [(0, picture(0, 1, true, 9, 1))])?
+    let h = children(file, 0, file.len())[0]
+    assert text(file, h, [0x4282]) == "webm"
+    assert [number(file, h, [id]) for id in [0x4286u64, 0x42F7, 0x42F2, 0x42F3, 0x4287, 0x4285]] == [1, 1, 4, 8, 4, 2]
+}
+
+test "the tracks say what they hold" {
+    // 29.97 pictures in a second, and sound that ends a little later than the pictures.
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(0, 1001, true, 9, 1)), (0, picture(1001, 1001, false, 9, 1))]
+    for i in 0i64..4i64 { packets.push((1, tone(i * 960 - 312, 960, 1))) }
+    let file = mux([video(30000), sound()], packets)?
+    let v = track_entry_of(file, 0)
+    assert [number(file, v, [id]) for id in [0xD7u64, 0x73C5, 0x83, 0x9C, 0x23E383]] == [1, 1, 1, 0, 33366667]
+    assert text(file, v, [0x86]) == "V_VP9" && text(file, v, [0x22B59C]) == "und"
+    assert content(file, v, [0x63A2]) == features()
+    assert number(file, v, [0xE0, 0xB0]) == 1920 && number(file, v, [0xE0, 0xBA]) == 1080
+    assert [number(file, v, [0xE0, 0x55B0, id]) for id in [0x55B1u64, 0x55B2, 0x55B7, 0x55B8, 0x55B9, 0x55BA, 0x55BB]] == [1, 8, 1, 2, 1, 1, 1]
+    let a = track_entry_of(file, 1)
+    // 312 samples are 6.5 ms.
+    assert [number(file, a, [id]) for id in [0xD7u64, 0x73C5, 0x83, 0x9C, 0x56AA, 0x56BB]] == [2, 2, 2, 0, 6500000, 80000000]
+    assert text(file, a, [0x86]) == "A_OPUS" && text(file, a, [0x22B59C]) == "und"
+    assert content(file, a, [0x63A2]) == opus_head(2)
+    assert float(file, a, [0xE1, 0xB5]) == 44100.0 && number(file, a, [0xE1, 0x9F]) == 2
+    let s = segment(file)
+    assert number(file, s, [0x1549A966, 0x2AD7B1]) == 1000000
+    // The sound ends at 4 x 960 - 312 samples.
+    assert float(file, s, [0x1549A966, 0x4489]) == 73.5
+    assert text(file, s, [0x1549A966, 0x4D80]) == "blood-video" && text(file, s, [0x1549A966, 0x5741]) == "blood-video"
+}
+
+test "times are the nearest ms, sound counts from its first sample and comes before the picture" {
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i * 1001, 1001, i == 0, 9, 1)) for i in 0i64..4i64]
+    for i in 0i64..4i64 { packets.push((1, tone(i * 960 - 312, 960, 1))) }
+    // 0, 33.37, 66.73 and 100.1 ms, and sound every 20 ms.
+    assert times(mux([video(30000), sound()], packets)?) == [[(2, 0), (1, 0), (2, 20), (1, 33), (2, 40), (2, 60), (1, 67), (1, 100)]]
+}
+
+test "a key picture starts a cluster and takes the sound along that is heard then" {
+    // A key picture at 0, 100 and 200 ms. The sound at 80 ms ends at 100 ms, so it stays.
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i, 1, i % 2 == 0, 9, 1)) for i in 0i64..6i64]
+    for i in 0i64..12i64 { packets.push((1, tone(i * 960 - 312, 960, 1))) }
+    let got = times(mux([video(20), sound()], packets)?)
+    assert got.len() == 3
+    assert got[0] == [(2, 0), (1, 0), (2, 20), (2, 40), (1, 50), (2, 60), (2, 80)]
+    assert got[1] == [(2, 100), (1, 100), (2, 120), (2, 140), (1, 150), (2, 160), (2, 180)]
+    // With 90 ms for a picture, the sound at 80 ms is still heard at 90 ms, and that at 160 ms at 180 ms is not.
+    let slow: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i * 9, 9, true, 9, 1)) for i in 0i64..3i64]
+    for i in 0i64..10i64 { slow.push((1, tone(i * 960 - 312, 960, 1))) }
+    let file = mux([video(100), sound()], slow)?
+    assert times(file) == [[(2, 0), (1, 0), (2, 20), (2, 40), (2, 60)], [(2, 80), (1, 90), (2, 100), (2, 120), (2, 140), (2, 160)], [(2, 180), (1, 180)]]
+    // The index has the time of the picture and not that of the cluster.
+    let places = cluster_places(file)
+    assert read_cues(file) == [(0, 1, places[0]), (90, 1, places[1]), (180, 1, places[2])]
+}
+
+test "sound before the picture before a key picture stays where it is" {
+    // Two sounds of 60 ms, pictures every 25 ms, and a key picture at 100 ms. The sound at 60 ms is
+    // heard then, but the picture at 75 ms is between them, and times must not go back.
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i, 1, i % 4 == 0, 9, 1)) for i in 0i64..5i64]
+    for i in 0i64..2i64 { packets.push((1, bvideo.contract.Packet { pts: i * 2880 - 312, dts: i * 2880 - 312, duration: 2880, key: true, data: [0x18, 1] })) }
+    assert times(mux([video(40), sound()], packets)?) == [[(2, 0), (1, 0), (1, 25), (1, 50), (2, 60), (1, 75)], [(1, 100)]]
+}
+
+test "a cluster ends before five seconds and before five megabytes" {
+    let long: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i, 1, i == 0, 9, 1)) for i in 0i64..12i64]
+    let file = mux([video(1)], long)?
+    assert [[t / 1000 for (_, t) in c] for c in times(file)] == [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11]]
+    // Only the key picture is in the index.
+    assert read_cues(file) == [(0, 1, cluster_places(file)[0])]
+    // The head of such a block has 9 bytes: ID, 4 of size, track, 2 of time, flags.
+    for (size, clusters) in [(2500000u64 - 9, 1u64), (2500001 - 9, 2)] {
+        assert times(mux([video(30)], [(0, picture(0, 1, true, 2500000 - 9, 1)), (0, picture(1, 1, false, size, 1))])?).len() == clusters
+    }
+    // One picture may be larger, and has a cluster of its own.
+    assert times(mux([video(30)], [(0, picture(0, 1, true, 9, 1)), (0, picture(1, 1, false, 5000001, 1)), (0, picture(2, 1, false, 9, 1))])?) == [[(1, 0)], [(1, 33)], [(1, 67)]]
+}
+
+test "without pictures every cluster is in the index" {
+    let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, tone(i * 960 - 312, 960, 1)) for i in 0i64..501i64]
+    let file = mux([sound()], packets)?
+    let places = cluster_places(file)
+    assert read_cues(file) == [(0, 1, places[0]), (5000, 1, places[1]), (10000, 1, places[2])]
+}
+
+test "only the last sound may be cut, and the file says by how much" {
+    let file = mux([sound()], [(0, tone(-312, 960, 1)), (0, tone(648, 100, 2))])?
+    let blocks = read_clusters(file)
+    // 860 samples are 17.916667 ms.
+    assert blocks == [[Block { track: 1, time: 0, key: true, silence: 0, data: [0xFC, 1, 1] }, Block { track: 1, time: 20, key: true, silence: 17916667, data: [0xFC, 2, 2] }]]
+    assert float(file, segment(file), [0x1549A966, 0x4489]) == 748.0 / 48.0
+    assert mux_error([sound()], [(0, tone(-312, 100, 1)), (0, tone(-212, 960, 1))]) == limit("track 0 has an Opus packet before its last one that is shorter than its sound")
+    assert mux_error([sound()], [(0, tone(-312, 961, 1))]) == why("Opus packet is shorter than its duration")
+}
+
+test "the length of an Opus packet comes from its first two bytes" {
+    // Every line of table 2 in RFC 6716: the first number of a mode, and its lengths in samples.
+    let modes: [(u64, Vec<u64>)] = [
+        (0, [480, 960, 1920, 2880]), (4, [480, 960, 1920, 2880]), (8, [480, 960, 1920, 2880]), (12, [480, 960]), (14, [480, 960]),
+        (16, [120, 240, 480, 960]), (20, [120, 240, 480, 960]), (24, [120, 240, 480, 960]), (28, [120, 240, 480, 960]),
+    ]
+    let seen: u64 = 0
+    for (first, lengths) in modes {
+        for i in 0..lengths.len() {
+            let toc = ((first + i) << 3).to_u8()
+            assert opus_samples([toc])? == lengths[i]
+            assert opus_samples([toc | 5])? == lengths[i] * 2 && opus_samples([toc | 2])? == lengths[i] * 2
+            // Code 3 has the number in the second byte, below two flags.
+            assert opus_samples([toc | 3, 0xC2])? == lengths[i] * 2
+            seen += 1
+        }
+    }
+    assert seen == 32
+    // 48 times 2.5 ms are 120 ms.
+    assert opus_samples([0x83, 48])? == 5760
+    let broken_ones: Vec<Vec<u8>> = [[0x83, 49], [0x83, 0], [0x83], [0x1B, 3]]
+    for broken in broken_ones {
+        let read = try opus_samples(broken)
+        assert (move read).err() == why("Opus packet is damaged")
+    }
+}
+
+test "what WebM or this writer cannot hold is refused" {
+    let h264 = bvideo.contract.Track { timescale: 30, format: .H264 { width: 16, height: 16, color: .Bt709Limited, config: [1] } }
+    let aac = bvideo.contract.Track { timescale: 48000, format: .Aac { sample_rate: 48000, channels: 2, config: [0x11, 0x90] } }
+    assert mux_error([move h264], []) == limit("this WebM writer takes only VP9 and Opus")
+    assert mux_error([move aac], []) == limit("this WebM writer takes only VP9 and Opus")
+    assert mux_error([video(30), video(30)], []) == limit("this WebM writer takes only one video track")
+    assert mux_error([sound() for _ in 0..127], []) == limit("this WebM writer takes at most 126 tracks")
+    let later = picture(1, 1, true, 9, 1)
+    later.dts = 0
+    assert mux_error([video(30)], [(0, move later)]) == limit("a WebM block has no decode time, so it has to be the show time")
+    let start = picture(0, 2, true, 9, 1)
+    assert mux_error([video(30)], [(0, start.clone()), (0, picture(3, 2, false, 9, 1))]) == limit("track 0 has a gap at tick 2, with 30 ticks in a second")
+    assert mux_error([video(30)], [(0, start.clone()), (0, picture(1, 2, false, 9, 1))]) == limit("track 0 has an overlap at tick 1, with 30 ticks in a second")
+    assert mux_error([video(30)], [(0, move start), (0, picture(2, 1, false, 9, 1))]) == limit("this WebM writer takes only pictures of one length")
+    assert mux_error([video(30)], [(0, picture(-1, 5, true, 9, 1))]) == limit("a picture starts before time zero")
+    assert mux_error([sound()], [(0, tone(-313, 960, 1))]) == limit("sound starts earlier than the samples that the decoder drops")
+    assert mux_error([video(1001)], [(0, picture(0, 1, true, 9, 1))]) == limit("a picture is shorter than 1 ms")
+    assert mux_error([video(1000)], [(0, picture(0, 1, true, 9, 1))]) == .None
+}
+
+test "a time that players cannot count is refused" {
+    let late = limit("the video is too long for WebM")
+    assert mux_error([video(1000)], [(0, picture(9223372036853, 1, true, 9, 1))]) == .None
+    assert mux_error([video(1000)], [(0, picture(9223372036854, 1, true, 9, 1))]) == move late
+    assert mux_error([video(1)], [(0, picture(std.i64.MAX - 1, 1, true, 9, 1))]) == limit("the video is too long for WebM")
+    assert mux_error([video(1)], [(0, picture(std.i64.MAX, 1, true, 9, 1))]) == why("packet time is out of range")
+    assert mux_error([sound()], [(0, tone(std.i64.MAX - 960, 960, 1))]) == why("packet time is out of range")
+}
+
+test "a file needs tracks, packets and something to show" {
+    assert mux_error([], []) == why("file has no tracks")
+    assert mux_error([video(30), sound()], [(0, picture(0, 1, true, 9, 1))]) == why("track has no packets")
+    let early = bvideo.contract.Packet { pts: -312, dts: -312, duration: 120, key: true, data: [0x80] }
+    assert mux_error([sound()], [(0, move early)]) == why("track ends before time zero")
+}
+
+priv fn config_error(move config: Vec<u8>) -> Option<bvideo.contract.MediaError> {
+    mux_error([bvideo.contract.Track { timescale: 30, format: .Vp9 { width: 16, height: 16, color: .Bt709Limited, config } }], [(0, picture(0, 1, true, 9, 1))])
+}
+
+test "a wrong VP9 configuration is refused" {
+    assert config_error(features()) == .None
+    // The order of the features does not matter.
+    assert config_error([4, 1, 0, 3, 1, 8, 2, 1, 62, 1, 1, 0]) == .None
+    for (at, value, error) in [
+        (0u64, 5u8, "VP9 configuration is damaged"), (0, 0, "VP9 configuration is damaged"), (1, 2, "VP9 configuration is damaged"), (3, 1, "VP9 configuration is damaged"), (5, 42, "VP9 has no such level"), (8, 10, "VP9 profile 0 has 8 bits"),
+        (11, 1, "the chroma position of the VP9 configuration is not that of the track"),
+    ] {
+        let config = features()
+        config[at] = value
+        assert config_error(move config) == why(error)
+    }
+    let profile = features()
+    profile[2] = 1
+    assert config_error(move profile) == limit("this WebM writer takes only VP9 profile 0")
+    assert config_error([1, 1, 0, 3, 1, 8, 4, 1, 0]) == .None
+    let missing = "VP9 configuration does not say its profile, bits and chroma position"
+    for part in [[1u8, 1, 0, 3, 1, 8], [1, 1, 0, 4, 1, 0], [3, 1, 8, 4, 1, 0]] { assert config_error(std.slice.to_vec(part)) == why(missing) }
+    assert config_error([1, 1, 0, 3, 1, 8, 4, 1]) == why("VP9 configuration is damaged")
+}
+
+/// What the muxer says to a second picture with this data.
+priv fn second(move data: Vec<u8>, key: bool) -> Option<bvideo.contract.MediaError> {
+    mux_error([video(30)], [(0, picture(0, 1, true, 9, 1)), (0, bvideo.contract.Packet { pts: 1, dts: 1, duration: 1, key, data })])
+}
+
+test "a packet that is not what it says is refused" {
+    assert second([0x86], false) == .None && second([0x82], true) == .None
+    // "Show a frame again" needs an earlier frame.
+    assert second([0x88], false) == .None
+    let not_key = why("VP9 packet is called a key packet and is none")
+    assert second([0x88], true) == not_key && second([0x86], true) == not_key
+    assert second([0x82], false) == why("VP9 packet is a key packet and is not called one")
+    for other in [0x42u8, 0x02, 0xC2] { assert second([other], true) == why("packet is not a VP9 frame") }
+    for other in [0xA2u8, 0x92] { assert second([other], true) == why("packet is not VP9 profile 0") }
+    let silent = tone(-312, 960, 1)
+    silent.key = false
+    assert mux_error([sound()], [(0, tone(-312, 960, 1)), (0, bvideo.contract.Packet { pts: 648, dts: 648, ..move silent })]) == why("every Opus packet is a key packet")
+}
+
+test "a wrong Opus header is refused" {
+    for (at, value, error) in [
+        (0u64, 0x6Fu8, "Opus header is damaged"), (8, 0, "Opus header has an unknown version"), (8, 16, "Opus header has an unknown version"),
+        (9, 1, "Opus header has another number of channels than the track"),
+    ] {
+        let config = opus_head(2)
+        config[at] = value
+        assert mux_error([sound_with(move config, 2)], []) == why(error)
+    }
+    let rate = opus_head(2)
+    rate[12] = 0
+    rate[13] = 0
+    assert mux_error([sound_with(move rate, 2)], []) == why("Opus header has no sample rate")
+    let family = opus_head(2)
+    family[18] = 1
+    assert mux_error([sound_with(move family, 2)], []) == limit("this WebM writer takes only mono and stereo Opus")
+    assert mux_error([sound_with(opus_head(3), 3)], []) == why("Opus header is damaged")
+    assert mux_error([sound_with(opus_head(2)[0..18].to_vec(), 2)], []) == why("Opus header is damaged")
+    let long = opus_head(2)
+    long.push(0)
+    assert mux_error([sound_with(move long, 2)], []) == why("Opus header is damaged")
+    assert mux_error([sound_with(opus_head(1), 1)], [(0, tone(-312, 960, 1))]) == .None
+}
+
+test "after an error the muxer refuses everything" {
+    let stopped = why("the muxer has failed or finished")
+    let media = std.bytes.Bytes.new()
+    let file: Vec<bvideo.contract.Piece> = []
+    // An error of this muxer, and not of the shared rules, in each of the two calls.
+    let m = Muxer.new()
+    let _ = m.add_track(video(30))?
+    let written = try m.write(0, picture(-1, 1, true, 9, 1), mut media)
+    assert (move written).err() == limit("a picture starts before time zero")
+    let again = try m.write(0, picture(0, 1, true, 9, 1), mut media)
+    assert (move again).err() == stopped
+    let ended = try m.finish(mut media, mut file)
+    assert (move ended).err() == stopped
+    let n = Muxer.new()
+    let _ = n.add_track(video(30))?
+    let added = try n.add_track(video(30))
+    assert (move added).is_err()
+    let after = try n.write(0, picture(0, 1, true, 9, 1), mut media)
+    assert (move after).err() == stopped
+    assert media.is_empty() && file.is_empty()
+}
+
+test "sizes take the shortest form that does not mean unknown" {
+    for (size, want) in [(0u64, "80"), (126, "fe"), (127, "407f"), (16382, "7ffe"), (16383, "203fff"), (2097151, "101fffff"), (72057594037927934, "01fffffffffffffe")] {
+        let b: Vec<u8> = []
+        push_size(mut b, size)
+        assert std.enc.hex_str(b) == want
+    }
+    for (value, want) in [(0u64, "d78100"), (255, "d781ff"), (256, "d7820100"), (std.u64.MAX, "d788ffffffffffffffff")] {
+        let b: Vec<u8> = []
+        push_uint(mut b, 0xD7, value)
+        assert std.enc.hex_str(b) == want
+    }
+}
+
+test "random packets come back with their times, keys and bytes" {
+    verify.property(seed: 47, trials: 300) { mut t =>
+        let scales = [24u32, 30, 60, 30000, 24000]
+        let scale = scales[t.pick(5)]
+        let step: u64 = if scale > 1000 { 1001 } else { 1 }
+        let start = t.pick(40).to_i64()
+        let pictures: Vec<bvideo.contract.Packet> = [picture((start + i) * step.to_i64(), step, i == 0 || t.pick(9) == 0, 1 + t.pick(300), i.to_u8()) for i in 0i64..1i64 + t.pick(300).to_i64()]
+        let count = 1 + t.pick(300)
+        let sounds: Vec<bvideo.contract.Packet> = [tone(i * 960 - 312, if i.to_u64() + 1 == count { 313 + t.pick(647) } else { 960 }, i.to_u8()) for i in 0i64..count.to_i64()]
+        // The tracks arrive in any mixture, which must not change the file.
+        let mixed: Vec<(u32, bvideo.contract.Packet)> = []
+        let (v, a) = (0u64, 0u64)
+        while v < pictures.len() || a < sounds.len() {
+            if a == sounds.len() || (v < pictures.len() && t.bool()) {
+                mixed.push((0, pictures[v].clone()))
+                v += 1
+            } else {
+                mixed.push((1, sounds[a].clone()))
+                a += 1
+            }
+        }
+        let made = try mux([video(scale), sound()], mixed)
+        let .Some(file) = (move made).ok() else { return false }
+        let plain: Vec<(u32, bvideo.contract.Packet)> = [(0, p.clone()) for p in pictures]
+        for p in sounds { plain.push((1, p.clone())) }
+        let other = try mux([video(scale), sound()], plain)
+        if (move other).ok() != .Some(file.clone()) { return false }
+
+        let got: Vec<Vec<Block>> = [[], []]
+        let clusters = read_clusters(file)
+        for c in clusters {
+            for b in c { got[b.track - 1].push(b.clone()) }
+            // A key picture can only have sound before it.
+            let before = true
+            for b in c {
+                if b.track == 1 && b.key && !before { return false }
+                if b.track == 1 { before = false }
+            }
+        }
+        if got[0].len() != pictures.len() || got[1].len() != sounds.len() { return false }
+        let same = true
+        for i in 0..got[0].len() {
+            let (g, p) = (got[0][i].clone(), pictures[i].clone())
+            let far = (g.time * scale.to_u64()).to_i64() - p.pts * 1000
+            if far * 2 > scale.to_i64() || far * 2 <= -scale.to_i64() || g.key != p.key || g.data != p.data || g.silence != 0 { same = false }
+        }
+        for i in 0..got[1].len() {
+            let (g, p) = (got[1][i].clone(), sounds[i].clone())
+            if g.time.to_i64() * 48 != p.pts + 312 || g.data != p.data || g.silence != ((960 - p.duration) * 125000 + 3) / 6 { same = false }
+        }
+        same
+    }
+}

@@ -1,0 +1,193 @@
+/// The elements of a WebM file, from RFC 8794 (EBML) and RFC 9559 (Matroska).
+/// The WebM container guidelines say which of them WebM has.
+namespace bvideo.webm
+
+priv const SEEK_HEAD: u32 = 0x114D9B74
+priv const INFO: u32 = 0x1549A966
+priv const TRACKS: u32 = 0x1654AE6B
+priv const CUES: u32 = 0x1C53BB6B
+priv const CLUSTER: u32 = 0x1F43B675
+/// Bytes of an element whose ID has 4 bytes and whose size has 8, before its content.
+priv const LONG_HEAD: u64 = 12
+
+/// An ID already has its length in its first bits, so its bytes are written as they are.
+priv fn push_id(mut b: Vec<u8>, id: u32) {
+    for shift in [24u32, 16, 8, 0] {
+        let rest = id >> shift
+        if rest > 0 { b.push((rest & 255).to_u8()) }
+    }
+}
+
+/// The shortest form. The value with all bits set means "not known", so it takes the next length.
+priv fn push_size(mut b: Vec<u8>, size: u64) {
+    let length: u64 = 1
+    while length < 8 && size >= (1u64 << (7 * length)) - 1 { length += 1 }
+    push_size_in(mut b, size, length)
+}
+
+priv fn push_size_in(mut b: Vec<u8>, size: u64, length: u64) {
+    let marked = size | 1u64 << (7 * length)
+    for i in 0..length { b.push((marked >> (8 * (length - 1 - i)) & 255).to_u8()) }
+}
+
+priv fn push_bytes(mut b: Vec<u8>, id: u32, data: [u8]) {
+    push_id(mut b, id)
+    push_size(mut b, data.len())
+    b.push_bytes(data)
+}
+
+priv fn push_text(mut b: Vec<u8>, id: u32, text: str) { push_bytes(mut b, id, std.bytes.of_str(text)) }
+
+/// The start of an element with a size of 8 bytes, so that its length never depends on its content.
+priv fn push_long_head(mut b: Vec<u8>, id: u32, size: u64) {
+    push_id(mut b, id)
+    push_size_in(mut b, size, 8)
+}
+
+priv fn push_uint(mut b: Vec<u8>, id: u32, value: u64) {
+    let length: u64 = 1
+    while length < 8 && value >> (8 * length) > 0 { length += 1 }
+    push_id(mut b, id)
+    push_size(mut b, length)
+    for i in 0..length { b.push((value >> (8 * (length - 1 - i)) & 255).to_u8()) }
+}
+
+/// A place in the file. Always 8 bytes, because the length of what comes before it must not depend on it.
+priv fn push_place(mut b: Vec<u8>, id: u32, value: u64) {
+    push_id(mut b, id)
+    push_size(mut b, 8)
+    b.push_u64_be(value)
+}
+
+priv fn push_float(mut b: Vec<u8>, id: u32, value: f64) { push_place(mut b, id, value.to_bits()) }
+
+priv fn ebml_header() -> Vec<u8> {
+    let c: Vec<u8> = []
+    push_uint(mut c, 0x4286, 1)
+    push_uint(mut c, 0x42F7, 1)
+    push_uint(mut c, 0x42F2, 4)
+    push_uint(mut c, 0x42F3, 8)
+    push_text(mut c, 0x4282, "webm")
+    // Version 4 has `DiscardPadding` and `CodecDelay`. A reader of version 2 can still play the file.
+    push_uint(mut c, 0x4287, 4)
+    push_uint(mut c, 0x4285, 2)
+    let b: Vec<u8> = []
+    push_bytes(mut b, 0x1A45DFA3, c)
+    b
+}
+
+/// Where the parts are, counted from the first byte inside the segment.
+priv fn seek_head(places: [(u32, u64)]) -> Vec<u8> {
+    let c: Vec<u8> = []
+    for (id, at) in places {
+        let name: Vec<u8> = []
+        push_id(mut name, id)
+        let seek: Vec<u8> = []
+        push_bytes(mut seek, 0x53AB, name)
+        push_place(mut seek, 0x53AC, at)
+        push_bytes(mut c, 0x4DBB, seek)
+    }
+    let b: Vec<u8> = []
+    push_bytes(mut b, SEEK_HEAD, c)
+    b
+}
+
+priv fn info(duration_ms: f64) -> Vec<u8> {
+    let c: Vec<u8> = []
+    // One tick of the file is a million nanoseconds, so 1 ms.
+    push_uint(mut c, 0x2AD7B1, 1000000)
+    push_float(mut c, 0x4489, duration_ms)
+    push_text(mut c, 0x4D80, "blood-video")
+    push_text(mut c, 0x5741, "blood-video")
+    let b: Vec<u8> = []
+    push_bytes(mut b, INFO, c)
+    b
+}
+
+/// `frame_ns` is how long each picture lasts. It is not used for sound.
+priv fn track_entry(number: u64, track: bvideo.contract.Track, frame_ns: u64) -> Vec<u8> {
+    let c: Vec<u8> = []
+    push_uint(mut c, 0xD7, number)
+    // It only has to be different for each track of the file. A random one would change the bytes each time.
+    push_uint(mut c, 0x73C5, number)
+    push_uint(mut c, 0x83, if track.format is .Vp9 { .. } { 1 } else { 2 })
+    push_uint(mut c, 0x9C, 0)
+    // Without this the language would be English.
+    push_text(mut c, 0x22B59C, "und")
+    match track.format {
+        .Vp9 { width, height, config, .. } => {
+            push_text(mut c, 0x86, "V_VP9")
+            push_bytes(mut c, 0x63A2, config)
+            push_uint(mut c, 0x23E383, frame_ns)
+            let color: Vec<u8> = []
+            // BT.709 matrix, 8 bits, chroma at the left and between two rows, limited range,
+            // BT.709 transfer and primaries.
+            for (id, value) in [(0x55B1u32, 1u64), (0x55B2, 8), (0x55B7, 1), (0x55B8, 2), (0x55B9, 1), (0x55BA, 1), (0x55BB, 1)] {
+                push_uint(mut color, id, value)
+            }
+            let video: Vec<u8> = []
+            push_uint(mut video, 0xB0, width.to_u64())
+            push_uint(mut video, 0xBA, height.to_u64())
+            push_bytes(mut video, 0x55B0, color)
+            push_bytes(mut c, 0xE0, video)
+        },
+        .Opus { channels, config } => {
+            push_text(mut c, 0x86, "A_OPUS")
+            push_bytes(mut c, 0x63A2, config)
+            push_uint(mut c, 0x56AA, samples_ns(pre_skip(config).to_u64()))
+            // A decoder needs 80 ms before the place it jumps to.
+            push_uint(mut c, 0x56BB, 80000000)
+            let audio: Vec<u8> = []
+            push_float(mut audio, 0xB5, input_rate(config).to_f64())
+            push_uint(mut audio, 0x9F, channels.to_u64())
+            push_bytes(mut c, 0xE1, audio)
+        },
+        // `add_track` refuses them.
+        .H264 { .. } | .Aac { .. } => {},
+    }
+    let b: Vec<u8> = []
+    push_bytes(mut b, 0xAE, c)
+    b
+}
+
+priv fn cue(time: u64, track: u64, cluster_at: u64) -> Vec<u8> {
+    let place: Vec<u8> = []
+    push_uint(mut place, 0xF7, track)
+    push_place(mut place, 0xF1, cluster_at)
+    let c: Vec<u8> = []
+    push_uint(mut c, 0xB3, time)
+    push_bytes(mut c, 0xB7, place)
+    let b: Vec<u8> = []
+    push_bytes(mut b, 0xBB, c)
+    b
+}
+
+/// Everything of a block before its data. `later` is the time since the start of the cluster, and
+/// `silence_ns` is how much sound at the end is not to be played.
+priv fn block_head(number: u64, later: u64, key: bool, size: u64, silence_ns: u64) -> Vec<u8> {
+    let b: Vec<u8> = []
+    let tail: Vec<u8> = []
+    if silence_ns > 0 {
+        // Only a block in a group can say this. It comes before the block, so that the data is last.
+        push_id(mut tail, 0x75A2)
+        push_size(mut tail, 8)
+        tail.push_u64_be(silence_ns)
+    }
+    let own: Vec<u8> = []
+    push_id(mut own, if silence_ns > 0 { 0xA1 } else { 0xA3 })
+    push_size(mut own, size + 4)
+    push_size(mut own, number)
+    own.push_u16_be(later.to_u16())
+    // The top bit says "key" in a simple block. In a group, a block that refers to no other is one.
+    own.push(if key && silence_ns == 0 { 0x80 } else { 0 })
+    if silence_ns > 0 {
+        push_id(mut b, 0xA0)
+        push_size(mut b, tail.len() + own.len() + size)
+        b.push_bytes(tail)
+    }
+    b.push_bytes(own)
+    b
+}
+
+/// 48000 samples in a second, so 62500/3 ns each.
+priv fn samples_ns(samples: u64) -> u64 { (samples * 62500 * 2 + 3) / 6 }
