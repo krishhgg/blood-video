@@ -126,6 +126,8 @@ pub enum Other {
     Has { font: Font, doubt: Option<str> }
     /// No font has it, and Chromium draws a box.
     Box
+    /// No font has it, and there is none for the list either, so nothing is known about what Chromium draws.
+    NoFont
 }
 
 /// The fonts for characters that neither a font of the list nor the browser's own has, nor all their parts: [[Fonts.choose]] in one
@@ -138,7 +140,9 @@ pub fn look_beyond(settings: str, families: Vec<Listed>, weight: f64, is_slanted
         out.push(match f.choose(Question { families: families.clone(), weight, is_slanted, character, made_of: [] })? {
             .Has { place: .Computer { font } } => .Has { font: f.fonts[font.to_u64()].clone(), doubt: .None },
             .Unsure { font: .Computer { font }, why } => .Has { font: f.fonts[font.to_u64()].clone(), doubt: .Some(why) },
-            _ => .Box,
+            .Box { .. } => .Box,
+            // A font of the project cannot be the answer, because none has the character.
+            _ => .NoFont,
         })
     }
     out

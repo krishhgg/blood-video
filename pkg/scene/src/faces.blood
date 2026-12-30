@@ -121,7 +121,7 @@ priv fn in_style(family: str) -> str { "\"$family\" is in an `@font-face` of a <
 priv const NO_MORE: str = "no other font is named after it"
 
 /// Why no font of the computer can set a character that the list has not, if they were asked.
-priv fn lack_of(faces: Vec<Face>, s: TextStyle, c: u32) -> Option<str> {
+priv fn lack_of(faces: Vec<Face>, s: TextStyle, c: u32) -> Option<Lack> {
     for f in faces {
         if answers(f, s) is .None { continue }
         let .Some(a) = f.answer else { continue }
@@ -235,7 +235,12 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
                 .Err(NoFile { why, is_last }) => {
                     let (text, c) = (k.style.text.clone(), code(char))
                     let known = lack_of(faces, text, c)
-                    if is_whole { found.error("BV4006", "text \"${p.text[from..to].trim()}\"", "${known ?? why} (at byte ${at - from}, U+${hex(c)})", k.source, "Load a font file with this character and name it in `fontFamily`, or change the text.") }
+                    let reason = match known {
+                        .Some(.Nowhere) => "no font of the project or of the computer has it. A browser draws a box, which is not supported",
+                        .Some(.Unknown { why }) => why.clone(),
+                        .None => why.clone(),
+                    }
+                    if is_whole { found.error("BV4006", "text \"${p.text[from..to].trim()}\"", "$reason (at byte ${at - from}, U+${hex(c)})", k.source, "Load a font file with this character and name it in `fontFamily`, or change the text.") }
                     is_whole = false
                     if is_last {
                         ask_next(mut found, k)

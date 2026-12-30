@@ -18,7 +18,16 @@ pub struct Answer {
     /// Families of the list that the style sheets have. Nothing after one of them counts before its files are loaded.
     pub sheets: Vec<str> = []
     /// Characters that no font of the list has and no other font of the computer can set, and why.
-    pub lacks: Vec<(u32, str)> = []
+    pub lacks: Vec<(u32, Lack)> = []
+}
+
+/// Why no font of the computer sets a character.
+@derive(Eq, Show)
+pub enum Lack {
+    /// It is certain that no font of the project or of the computer has it. A browser draws a box.
+    Nowhere
+    /// A font may have it, but cannot be used, or could not be asked for, or it is not certain which one a browser takes.
+    Unknown { why: str }
 }
 
 /// A character that no font of a list has, although the fonts of the computer are known for it.

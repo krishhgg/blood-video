@@ -27,9 +27,9 @@ priv struct Known {
     others: Vec<OtherFont> = []
 }
 
-/// The font for such a character. None if it cannot be used or there is none, and `why` says it.
+/// The font for such a character, or why there is none.
 @derive(Eq, Show)
-priv struct OtherFont { character: u32, font: Option<InstalledFont>, why: str }
+priv struct OtherFont { character: u32, font: Result<InstalledFont, bvideo.scene.Lack> }
 
 @derive(Eq, Show)
 struct Installed {
@@ -124,14 +124,15 @@ priv fn installed_font(nth: u64, doubt: Option<str>, font: bvideo.sysfont.Font) 
 priv fn Worker.ask_beyond(w: Worker, settings: str, wish: bvideo.scene.FontWish, characters: Vec<u32>) -> Vec<OtherFont> needs { bvideo.sysfont.Library, std.sys.Fs } {
     // The layout has seen that no font of the project has the character, nor all its parts.
     let families = [if w.faces.any({ f => f.answer is .None && f.family.lower() == name.lower() }) { bvideo.sysfont.Listed.Project { has: false, has_parts: false } } else { listed(name) } for name in wish.families]
-    let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, characters.clone()) catch { e => return [OtherFont { character: c, font: .None, why: "the fonts of this computer cannot be used: ${reason(e)}" } for c in characters] }
+    let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, characters.clone()) catch { e => return [OtherFont { character: c, font: .Err(.Unknown { why: "the fonts of this computer cannot be used: ${reason(e)}" }) } for c in characters] }
     let out: Vec<OtherFont> = []
     for i in 0..characters.len() {
-        let (font, why): (Option<InstalledFont>, str) = match found[i] {
-            .Has { font, doubt } => match installed_font(wish.families.len() + 1, doubt, font) { .Ok(f) => (.Some(f), ""), .Err(why) => (.None, why) },
-            .Box => (.None, "no font of the project or of the computer has it. A browser draws a box, which is not supported"),
+        let font: Result<InstalledFont, bvideo.scene.Lack> = match found[i] {
+            .Has { font, doubt } => match installed_font(wish.families.len() + 1, doubt, font) { .Ok(f) => .Ok(f), .Err(why) => .Err(.Unknown { why }) },
+            .Box => .Err(.Nowhere),
+            .NoFont => .Err(.Unknown { why: "no font of the project or of the computer has it, and the computer has no font for this list" }),
         }
-        out.push(OtherFont { character: characters[i], font, why })
+        out.push(OtherFont { character: characters[i], font })
     }
     out
 }
@@ -152,12 +153,12 @@ fn Worker.ask_for_missing(mut w: Worker, missing: Vec<bvideo.scene.Missing>) -> 
         for c in characters {
             let .Some(o) = w.installed.known[at].others.find_index({ o => o.character == c }) else { continue }
             let other = w.installed.known[at].others[o].clone()
-            let loaded: Result<bvideo.scene.Face, str> = match other.font {
-                .Some(f) => match try w.installed_at(f) {
+            let loaded: Result<bvideo.scene.Face, bvideo.scene.Lack> = match other.font {
+                .Ok(f) => match try w.installed_at(f) {
                     .Ok(n) => .Ok(bvideo.scene.Face { family: f.family.clone(), weight: f.weight, italic: f.italic, sha256: f.sha256, font: w.fonts[n].font.clone(), ranges: [(c, c)], answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: f.nth }) }),
-                    .Err(NotLoaded { why }) => .Err("the computer's font \"${f.family}\" (${f.path}) cannot be used: $why"),
+                    .Err(NotLoaded { why }) => .Err(.Unknown { why: "the computer's font \"${f.family}\" (${f.path}) cannot be used: $why" }),
                 },
-                .None => .Err(other.why.clone()),
+                .Err(why) => .Err(why.clone()),
             }
             if give_character(mut w.faces, wish, c, loaded) { has_new = true }
             // They stay for all later frames.
@@ -169,7 +170,7 @@ fn Worker.ask_for_missing(mut w: Worker, missing: Vec<bvideo.scene.Missing>) -> 
 
 /// Gives the character to the face of the same font that is only for such characters, or adds the face. An error goes to the first
 /// face of the list. False if nothing changes.
-priv fn give_character(mut faces: Vec<bvideo.scene.Face>, wish: bvideo.scene.FontWish, c: u32, loaded: Result<bvideo.scene.Face, str>) -> bool {
+priv fn give_character(mut faces: Vec<bvideo.scene.Face>, wish: bvideo.scene.FontWish, c: u32, loaded: Result<bvideo.scene.Face, bvideo.scene.Lack>) -> bool {
     match loaded {
         .Ok(face) => {
             for i in 0..faces.len() {

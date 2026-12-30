@@ -182,7 +182,7 @@ test "a character that the fonts of a list lack comes from another font of the c
         let fonts = SystemFonts.Computer { settings: path }
         for workers in [1u64, 4, 8] {
             let told = told_with(dir, "x$workers", film_of("Poppins"), fonts, workers)?
-            assert std.text.join(told, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: Poppins`, \"Poppins\" for `font-family: Poppins`. Another computer can draw the text differently"
+            assert std.text.join(told, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: Poppins`, \"Poppins\" for `font-family: Poppins`. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels"
             for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("x$workers-out")?, n))? == std.sys.Fs.read(png_name(dir.join("x1-out")?, n))? }
         }
         // The same picture as with that font in the list.
