@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { WINDOW_ATTRIBUTES, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
+import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "../src/window-names.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode, shuffled } from "./engine-host.ts";
 
@@ -19,6 +19,8 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   queries: ["[window.matchMedia('(min-width: 6px)').matches, matchMedia('(min-width: 7px)').matches]", [true, false]],
   language: ["[window.Array === Array, window.document === document, window.Math.max(1, 2)]", [true, true, 2]],
   asks: ["['IntersectionObserver' in window, 'localStorage' in window, 'ontouchstart' in window, 'onresize' in window]", [true, true, false, true]],
+  looks: ["[typeof window.fetch, typeof IntersectionObserver, typeof window.document.createElement, !!window.Worker, fetch === window.fetch, typeof window.fetch.bind(window)]", ["function", "function", "function", true, true, "function"]],
+  isNone: ["[[], {}, null, () => {}].some((value) => value instanceof NodeList || value instanceof Worker || value instanceof Event)", false],
   keeps: ["(window.madeUp = 1, madeUp)", 1],
   removes: ["(delete window.madeUp, [typeof madeUp, 'madeUp' in window])", ["undefined", false]],
   replaces: ["(window.innerWidth = 5, [innerWidth, window.innerWidth, globalThis.innerWidth])", [5, 5, 5]],
@@ -27,17 +29,24 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
 };
 const REFUSED: Record<string, [code: string, feature: string]> = {
-  value: ["window.fetch", "window.fetch"],
+  value: ["window.CSS", "window.CSS"],
+  call: ["window.fetch('a')", "fetch()"],
+  bound: ["window.requestIdleCallback.bind(window)(() => {})", "requestIdleCallback()"],
+  called: ["window.scrollTo.call(window, 0, 0)", "scrollTo()"],
+  made: ["new IntersectionObserver(() => {})", "new IntersectionObserver()"],
+  extended: ["class extends window.Worker {}", "Worker.prototype"],
+  part: ["window.Notification.permission", "Notification.permission"],
+  mayBeOne: ["window.document instanceof Document", "instanceof Document"],
+  element: ["window.document.createElement('div')", "document.createElement()"],
   attribute: ["window.localStorage", "window.localStorage"],
-  chosen: ["window['resize' + 'To']", "window.resizeTo"],
-  typeOf: ["typeof window.IntersectionObserver", "window.IntersectionObserver"],
+  chosen: ["window['resize' + 'To'](1, 1)", "resizeTo()"],
   caught: ["(() => { try { return window.localStorage; } catch { return 1; } })()", "window.localStorage"],
   handler: ["(window.onresize = () => {}, 1)", "window.onresize ="],
   moves: ["(window.location = '/', 1)", "window.location ="],
   list: ["Object.keys(window)", "the list of what is in window"],
   freezes: ["(Object.freeze(window), 1)", "Object.freeze(), Object.seal() or Object.preventExtensions() on window"],
   described: ["Object.getOwnPropertyDescriptor(window, 'fetch')", "window.fetch"],
-  bare: ["fetch", "fetch"],
+  bare: ["navigator", "navigator"],
   event: ["(window.addEventListener('devicemotion', () => {}), 1)", 'window.addEventListener("devicemotion")'],
 };
 const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
@@ -59,7 +68,7 @@ const script = await (async () => {
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
-        inJob: () => { useEffect(() => { const fetchLater = () => window.fetch; queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
+        inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
         hears: () => {
           const [heard, setHeard] = useState("");
           useEffect(() => { const w = window; const run = (event) => setHeard([event.type, event.target === window, w.innerWidth].join()); w.addEventListener("resize", run); return () => w.removeEventListener("resize", run); }, []);
@@ -105,7 +114,7 @@ test("what a browser has and we do not is an error with its name, also if it is 
 test("a package has the same window, also while it loads", () => inBoth(async (show) => assert.deepEqual(await show("inPackage"), { text: '["object","object",6]', said: [] })));
 test("a listener that was added through a variable is called", () => inBoth(async (show) => assert.deepEqual(await show("hears"), { text: "resize,true,6", said: [] })));
 
-test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 window.fetch"])));
+test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 fetch()"])));
 
 test("1, 4 and 8 workers give the same frames, also the last one alone", async () => {
   const sum = (frame: number) => (frame * (frame + 1)) / 2;
@@ -126,7 +135,7 @@ test("without the time of the video there is no window, as before", async () => 
 });
 
 test("the recorded names are in one list each", () => {
-  const lists = [WINDOW_VALUES, WINDOW_ATTRIBUTES, WINDOW_READ_ONLY].map((list) => list.trim().split(/\s+/));
+  const lists = [WINDOW_FUNCTIONS, WINDOW_ATTRIBUTES, WINDOW_READ_ONLY, WINDOW_VALUES].map((list) => list.trim().split(/\s+/));
   assert.equal(new Set(lists.flat()).size, lists.flat().length);
   assert.ok(lists[0]!.includes("matchMedia") && lists[1]!.includes("innerWidth") && lists[2]!.includes("document"));
 });

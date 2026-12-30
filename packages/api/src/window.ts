@@ -5,9 +5,10 @@
 import { isEvaluating, only, pageSize, videoTime } from "./environment.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
+import { isStandIn, missingFunction } from "./missing-function.ts";
 import { addPageListener, removePageListener } from "./page-events.ts";
 import { refuse } from "./problem.ts";
-import { WINDOW_ATTRIBUTES, WINDOW_READ_ONLY, WINDOW_VALUES } from "./window-names.ts";
+import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "./window-names.ts";
 
 const quiet = quietListeners((part, why) => refuse("browserGlobal", `window.${part}`, why, LISTENER_FIX), isEvaluating);
 const eventOf = (type: string, target: object, more: object = {}) => only(`the "${type}" event`, { type, target, currentTarget: target, ...more }, "this part of the event is not supported", "Read the size from useVideoConfig().");
@@ -71,7 +72,9 @@ function openWindow(): object {
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
-  for (const [name, get] of Object.entries(PARTS)) {
+  const ours = new Map(Object.entries(PARTS));
+  for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
+  for (const [name, get] of ours) {
     const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });
     Object.defineProperty(globalThis, name, { get, set, enumerable: true, configurable: true });
   }
@@ -90,7 +93,8 @@ function openWindow(): object {
       if (isMissing(name) && attributes.has(name)) report(`${name} =`, "a browser would do something with this value, and nothing would happen here", "Remove it.");
       return Reflect.set(target, name, value);
     },
-    getOwnPropertyDescriptor: (target, name) => (isMissing(name) ? report(name) : Reflect.getOwnPropertyDescriptor(target, name)),
+    // For what stands in for a function it would show our getter, which a browser does not have there.
+    getOwnPropertyDescriptor: (target, name) => (isMissing(name) || isStandIn(Reflect.get(target, name)) ? report(String(name)) : Reflect.getOwnPropertyDescriptor(target, name)),
     ownKeys: () => refuse("browserGlobal", "the list of what is in window", "it would differ from that of a browser", PASS_IN),
     setPrototypeOf: () => refuse("browserGlobal", "Object.setPrototypeOf() on window", "a project cannot change the window like this", "Remove it."),
     preventExtensions: () => refuse("browserGlobal", "Object.freeze(), Object.seal() or Object.preventExtensions() on window", "a project cannot change the window like this", "Remove it."),
