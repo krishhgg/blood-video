@@ -1,12 +1,13 @@
 // The 2D context of a <canvas>, if the time follows the video. It keeps what is drawn as a list of shapes and has no pixels: only the renderer
 // can draw them. So it knows whole rectangles, circles and ellipses and shapes with four corners, and everything else is an error with its name.
 // Sections are those of https://html.spec.whatwg.org/multipage/canvas.html.
+import { patternOf } from "./offscreen-canvas.ts";
 import { refuse } from "./problem.ts";
 import type { HostElement } from "./tree.ts";
 
 /** Our own choices. A canvas that is never cleared would grow with every frame. */
 export const MOST_SHAPES = 100_000;
-const LARGEST = 16_384;
+export const LARGEST = 16_384;
 
 /** An ellipse and a quadrilateral need more than four numbers, so each has a second entry with the kind after its own. */
 export const [RECTANGLE, CIRCLE, ELLIPSE, QUADRILATERAL] = [0, 1, 2, 4];
@@ -14,9 +15,12 @@ export const [RECTANGLE, CIRCLE, ELLIPSE, QUADRILATERAL] = [0, 1, 2, 4];
 export const WORDS = 5;
 const OPAQUE = 255;
 
+/** An element, or an OffscreenCanvas. */
+export interface Surface { readonly writable: { readonly attributes: ReadonlyMap<string, string> }; readonly source: HostElement["source"] }
+
 /** What is on a canvas, in the pixels of the canvas. */
 export class Drawing {
-  readonly #node: HostElement;
+  readonly #node: Surface;
   /** Another number whenever something was drawn or cleared. */
   version = 0;
   count = 0;
@@ -27,8 +31,13 @@ export class Drawing {
   #places = new Map<number, number>();
   context: Context | null = null;
 
-  constructor(node: HostElement) {
+  constructor(node: Surface) {
     this.#node = node;
+  }
+  /** The context as the project sees it. `canvas` is what it gives for its own canvas. */
+  open(canvas: object): object {
+    this.context ??= new Context(this.#node, this);
+    return show(this.context, canvas);
   }
   get width(): number { return sizeIn(this.#node, "width"); }
   get height(): number { return sizeIn(this.#node, "height"); }
@@ -83,7 +92,7 @@ const MOST_WHOLE = 2_147_483_647;
 export type Side = keyof typeof FIRST;
 export const isSide = (name: string): name is Side => name === "width" || name === "height";
 export const isCanvas = (node: HostElement): boolean => node.tag === "canvas" && !node.isSvg;
-export function sizeIn(node: HostElement, side: Side): number {
+export function sizeIn(node: Surface, side: Side): number {
   const [, digits] = /^[\t\n\f\r ]*\+?(\d+)/.exec(node.writable.attributes.get(side) ?? "") ?? [];
   return digits === undefined || Number(digits) > MOST_WHOLE ? FIRST[side] : Number(digits);
 }
@@ -133,7 +142,7 @@ interface Scaled { x: number; y: number; left: number; top: number }
 interface Part { kind: number; numbers: number[]; isClosed?: boolean }
 
 class Context {
-  readonly #node: HostElement;
+  readonly #node: Surface;
   readonly #drawing: Drawing;
   #color = NAMES["black"]!;
   #scaled: Scaled = { x: 1, y: 1, left: 0, top: 0 };
@@ -142,7 +151,7 @@ class Context {
   /** A project often sets the same colours again. */
   readonly #known = new Map<string, number>();
 
-  constructor(node: HostElement, drawing: Drawing) {
+  constructor(node: Surface, drawing: Drawing) {
     this.#node = node;
     this.#drawing = drawing;
   }
@@ -292,6 +301,11 @@ class Context {
     if (b !== 0 || c !== 0) this.stop("setTransform()", "turned and slanted shapes are not supported");
     this.#scaled = { x, y, left, top };
   }
+  /** Only packages that try whether there is one get it. Nothing can be filled with it. */
+  createPattern(...given: unknown[]): object {
+    if (given.length < 2) throw new TypeError("createPattern() needs a picture and a text");
+    return patternOf(given[0], given[1]) ?? this.stop("createPattern()", "only the picture of an OffscreenCanvas can become a pattern, and nothing can be filled with it");
+  }
   /** #dom-context-2d-getimagedata. Projects draw one pixel and read it, to get the numbers of a colour. */
   getImageData(...given: unknown[]): object {
     const { width, height, onlyColor } = this.#drawing;
@@ -302,7 +316,7 @@ class Context {
   }
 }
 
-const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "ellipse", "moveTo", "lineTo", "closePath", "fill", "scale", "translate", "setTransform", "getImageData"] as const;
+const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "ellipse", "moveTo", "lineTo", "closePath", "fill", "scale", "translate", "setTransform", "getImageData", "createPattern"] as const;
 /** So that a component which keeps it can be compared, as an instance of a class. */
 class CanvasRenderingContext2D {}
 
@@ -333,7 +347,6 @@ export function contextMaker(node: HostElement, element: () => object): (kind: u
     }
     if (sizeIn(node, "width") > LARGEST || sizeIn(node, "height") > LARGEST) return stop('"2d"', `the canvas is larger than ${LARGEST} pixels`, "Use a smaller one.");
     const drawing = (node.drawing ??= new Drawing(node));
-    drawing.context ??= new Context(node, drawing);
-    return (shown ??= show(drawing.context, element()));
+    return (shown ??= drawing.open(element()));
   };
 }
