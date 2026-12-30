@@ -64,7 +64,7 @@ priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs 
             let up = one.nodes[i].parent
             let style = style_of(t.nodes[i + 1], i + 1, m, (if up is .Some(p) { got[p] } else { m.page }), true, mut found)
             let list = declarations(one.values[i])
-            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex" } } }
+            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" } } }
             unknown[i] = !found.list.is_empty() || (up is .Some(p) && unknown[p])
             if unknown[i] {
                 let code = if found.list.is_empty() { "below" } else { found.list[0].code }

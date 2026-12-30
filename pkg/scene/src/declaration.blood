@@ -62,6 +62,11 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
                     (text.name.clone(), (win.value ?? text.value).clone(), .Some(i))
                 },
             }
+            if win.from is .Browser(_) && value == "outset" {
+                // Nobody wrote it, so the report says where it comes from.
+                found.error("BV2002", "border-style: outset", "the border that a browser gives a <button> is not supported", source, "Give it a `border`, for example `border: none`. Without one, a browser draws a look of its own.")
+                continue
+            }
             if holds(IN_LINES, name) {
                 apply_declaration(mut c, name, value, m, sheet, win.kept, first, parent, mut lines, source)
             } else {
@@ -174,9 +179,13 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
 
+        // It changes only form controls, and of those only a button is supported. Its own look has a border that is
+        // refused, and that look is gone as soon as a project sets the border or the background. `none` is the same
+        // then: CSS Basic User Interface 4, section 7.2.
+        "appearance" => pick(mut v, [("none", ()), ("auto", ()), ("button", ())])?,
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
-            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])? }
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
         },
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
