@@ -96,3 +96,26 @@ test "a page with an <svg> is painted with the warnings about clips" {
     assert painted_reports([], nested(scales, "$sure${svg("2px")}"))? == []
     assert painted_reports([], nested(scales, "$sure${svg("1px")}$sure"))? == ["BV5013 <svg>"]
 }
+
+test "an element that could change a drawing is reported wherever it is" {
+    let animation = "<animate attributeName=\"r\" values=\"1;20\" dur=\"1.4s\"></animate>"
+    let linked: fn(str) -> str = { name => "<animate $name=\"#a\" attributeName=\"r\"></animate>" }
+    let circle = "<circle r=\"9\"></circle>"
+    // In each kind of shape, in a group, and in the <svg> itself.
+    for around in ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "g"] {
+        for inner in ["animate", "animateTransform", "animateMotion", "set", "text", "rect"] {
+            if around == "g" && inner == "rect" { continue }
+            assert drawn("<$around fill=\"none\"><$inner></$inner></$around>")?.1 == ["BV3020 <$inner> in an <svg>"]
+        }
+        assert drawn("<$around fill=\"none\"><title>a</title><desc>b</desc><metadata></metadata>c</$around>")?.1 == []
+    }
+    let wanted = ["BV3020 <animate> in an <svg>"]
+    assert drawn(animation)?.1 == wanted
+    // Where nothing is drawn, only what can reach something else.
+    for name in ["href", "xlink:href"] { assert drawn("<defs>${linked(name)}</defs>$circle")?.1 == wanted && drawn("<defs><g>${linked(name)}</g></defs>")?.1 == wanted }
+    assert drawn("<defs>$animation<circle r=\"9\">$animation</circle><text>animate</text></defs>$circle")?.1 == []
+    assert drawn("<defs><style>circle { fill: red }</style></defs>$circle")?.1 == ["BV3020 <style> in an <svg>"]
+    // An animation can show again what is hidden.
+    assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
+    assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
+}

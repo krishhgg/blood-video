@@ -46,6 +46,10 @@ priv struct Drawing {
 /// These draw nothing by themselves. SVG 2, 5.4 and 5.8. A reference to what is in `<defs>` is reported where it stands.
 priv const SILENT: [str; 4] = ["defs", "title", "desc", "metadata"]
 
+/// They change another element while time goes on. SVG Animations 2, https://svgwg.org/specs/animations/, 2.5: the one that `href`
+/// names, or else the one around them.
+priv const ANIMATIONS: [str; 4] = ["animate", "animateMotion", "animateTransform", "set"]
+
 /// The attributes that count as declarations with the lowest rank, in this list for an `<svg>` and all shapes. SVG 2, 6.6.
 priv const PRESENTATION: [str; 14] = [
     "color", "display", "fill", "fill-opacity", "fill-rule", "opacity", "stroke", "stroke-dasharray", "stroke-dashoffset",
@@ -144,9 +148,13 @@ priv fn drawing_of(t: Tree, place: u64, style: Style, mut found: Findings) -> Dr
 priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut found: Findings) {
     let n = t.node(place)
     // Text that is not in a `<text>` is not drawn.
-    if n.kind == .Text || holds(SILENT, n.text) { return }
+    if n.kind == .Text { return }
+    if holds(SILENT, n.text) {
+        refuse_effects(t, place, false, mut found)
+        return
+    }
     let .Some(places) = places_of(n.text) else {
-        found.error("BV3020", "<${n.text}> in an <svg>", "this element is not supported", n.source, "Remove it, or use a picture of it in an <img>.")
+        refuse_element(n, mut found)
         return
     }
     if !n.class.trim_view().is_empty() {
@@ -165,9 +173,20 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut fo
         }
     }
     let s = read_style(presentation(n), declarations, Style { text: parent.clone() }, mut found, n.source)
-    if s.display == .None { return }
+    if s.display == .None {
+        // An animation in it could show it again.
+        refuse_effects(t, place, true, mut found)
+        return
+    }
     let is_group = s.opacity < 1.0
     if is_group { d.marks.push(.Open(s.opacity)) }
+    if n.text != "g" {
+        for child in t.children(place) {
+            let inner = t.node(child)
+            if inner.kind == .Text { continue }
+            if holds(SILENT, inner.text) { refuse_effects(t, child, false, mut found) } else { refuse_element(inner, mut found) }
+        }
+    }
     if n.text == "g" {
         for child in t.children(place) { add_marks(t, child, s.text, mut d, mut found) }
     } else if outline_of(n, mut found) is .Some(outline) {
@@ -175,6 +194,22 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut fo
         d.marks.push(.Shape { tag: n.text.clone(), outline, fill, stroke: if s.text.shape.stroke_width > 0.0 { stroke } else { CLEAR }, stroke_width: s.text.shape.stroke_width, has_dashes: s.text.shape.has_dashes, source: n.source.clone() })
     }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
+}
+
+priv fn refuse_element(n: Node, mut found: Findings) {
+    found.error("BV3020", "<${n.text}> in an <svg>", "this element is not supported", n.source, "Remove it, or use a picture of it in an <img>.")
+}
+
+/// Reports what is in an element that draws nothing, but can change what is drawn elsewhere: a style sheet and animations.
+/// Without `all`, only animations that name another element.
+priv fn refuse_effects(t: Tree, place: u64, all: bool, mut found: Findings) {
+    for child in t.children(place) {
+        let n = t.node(child)
+        if n.kind == .Text { continue }
+        let is_linked = n.attributes.any({ a => a.name == "href" || a.name == "xlink:href" })
+        if n.text == "style" || (holds(ANIMATIONS, n.text) && (all || is_linked)) { refuse_element(n, mut found) }
+        refuse_effects(t, child, all, mut found)
+    }
 }
 
 /// The colour of a paint. Its alpha is multiplied with `fill-opacity` or `stroke-opacity`.
