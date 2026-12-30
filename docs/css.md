@@ -19,7 +19,7 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 | Angles | `deg`, `turn`, `rad`, `grad` and `0` |
 | Colours | names, `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()`, `color-mix()`, relative colours such as `oklch(from red l c h)`, `transparent`, `currentcolor`. See [Colours](#colours) |
 
-Not supported anywhere: `var()`, `revert-layer`, `revert-rule`, `!important`, escapes and comments. `hsl()` with a saturation or lightness above 100% is refused, because Chromium limits it in some forms and not in others. A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
+Not supported anywhere: `var()`, `revert-layer`, `revert-rule`, `!important`, escapes and comments. For `hsl()` with a saturation or lightness above 100% see [Colours](#colours). A few other `hsl()` colours differ from Chromium by 1 of 255 in a channel, where the exact value lies halfway between two.
 
 Sums follow CSS Values and Units 4, section 10: `+` and `-` need a space on both sides, one factor of `*` and the right side of `/` must be a number, and sums can be inside each other, up to 32 levels. A result below 0 counts as 0 where no negative length is allowed. Where no `%` is allowed, as in `border` and `box-shadow`, a sum with one is wrong, also `max(0%, 12px)`. The last 1/64 px is as in Chromium, which rounds a `%` alone, a `%` with a length, and `line-height` each in its own way. `testdata/sums.txt` and `testdata/values.tsv` have the recordings.
 
@@ -55,7 +55,7 @@ These are reported:
 | A grey of `a98-rgb` in `oklch` | From 0.7 on it has a hue in Chromium, which turns the mix. |
 | A colour that is nearly a grey, as a part of a mix in `lch` or `oklch` or taken apart there: a chroma above 0.0015 and below 0.25 in `lch`, above 0.000004 and below 0.001 in `oklch` | Up to the lower limits [the sample code of CSS Color 4](https://www.w3.org/TR/css-color-4/#color-conversion-code) calls it a grey, which has no hue. The upper limits are our own. Between them we do not know what Chromium does. No colour with whole channels from 0 to 255 lies there. |
 | `color-mix()` without `in` and a space, or with more or less than two colours, and `light-dark()`, `contrast-color()`, system colours | Not built. |
-| `hsl()` and `hwb()` with a share above 100% | Chromium limits it in some forms and not in others. |
+| `hwb()` with a share above 100% | We have not recorded where Chromium limits it. |
 | `inherit` for a background, border or shadow with `currentcolor` inside of another colour, if the text colours differ | It would be another colour in the child. |
 
 Where the standard leaves something open, or Chromium 161 does something else, we follow the recording. These cases are at the end of `testdata/colors.tsv`, recorded on Linux x86-64:
@@ -67,6 +67,8 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 | `rgb()` keeps its fractions inside of another colour and in `currentcolor` | `calc(r * 2.5)` of 100.4 is painted as 251, twice, and one mix | rounding to whole numbers first, which gives 250 |
 | The lightness of a mix is cut to 100% before the division by alpha | two mixes that are half or nearly clear | cutting it at the end |
 | A mix in `hsl` or `hwb` keeps its hue for the next mix, also if it is a grey or clear | three mixes of mixes, and a black with a hue as the text colour | going through sRGB, where the hue gets lost |
+| A share above 100% in `hsl()` counts as it is, and only the channels are cut. With commas it is limited to 100% first, but not if one of the two shares has `min()`, `max()` or `clamp()` | 1,013 colours in `hsl.tsv` | one rule for all forms |
+| Without commas it is limited too if a script sets the colour as the whole value of one property, as React does with an inline style, and it is written plainly: `hsl` in small letters, two percentages, no `+`, exponent, sum or comment, and an alpha without `%` and without white space after it. Not in a style sheet, a shorthand, a gradient or behind `var()` | the same colours, each in both ways, and 39 properties in `hsl-properties.tsv` | the same colour for `hsl(90 150% 40%)` in a style sheet and in an inline style |
 | An alpha that is missing on both sides stays missing if the percentages are less than 100% together | one mix of mixes | an alpha of 0 |
 
 **Errors that can be seen.** For the spaces above we take the error that Chromium's own numbers can have, make the colour with both ends of it, and report it if one of the results differs from ours by more than 1 of 255. The size of the error is the largest one seen, not a proven bound. `record_hues.mjs` recorded what Chromium itself finds in `oklch`, `lch`, `srgb` and `a98-rgb` for 13,000 colours. All of it fits if X, Y and Z are off by up to 0.0001 of the largest of them, or 0.00025 for a colour from `a98-rgb`, with small amounts more for the curves. Checked afterwards with 9,800 other colours: all were within these limits. `hues.tsv` has 1,226 colours.

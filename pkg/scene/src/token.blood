@@ -38,7 +38,8 @@ pub struct BadValue {}
 /// The tokens of one value, read from left to right.
 ///
 /// `mixes_current` says that a colour was made from `currentcolor`, so that it is another one in a child.
-pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv mixes_current: bool, priv bend: Bend }
+/// `limits_hsl` is what the function of that name says about the whole value.
+pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv mixes_current: bool, priv bend: Bend, priv limits_hsl: bool = false }
 
 priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 priv fn is_name_start(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' || b >= 0x80 }

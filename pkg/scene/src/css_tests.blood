@@ -50,7 +50,7 @@ test "values are read as Chromium reads them" {
             if line.starts_with("font-family\t") { gaps[3] += 1 }
         }
         assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
-        assert gaps == [40, 4, 1, 4]
+        assert gaps == [0, 4, 1, 4]
     }
 }
 
