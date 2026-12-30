@@ -195,7 +195,7 @@ test("no script touches a folder that has something in it", (t) => {
   for (const script of scripts) {
     // The names that the scripts themselves use, too.
     const dir = folder(t, { "notes.txt": "keep", "run-1/a": "keep", SHA256SUMS: "keep" });
-    const needed = script === "capture-project.mjs" ? ["--project", "harbour-notes", "--composition", "Small"] : [];
+    const needed = { "capture-project.mjs": ["--project", "harbour-notes", "--composition", "Small"], "capture-clock.mjs": ["--entry", "index.ts", "--composition", "Small"] }[script] ?? [];
     const { status, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "..", script), ...needed, "--out", "."], { cwd: dir, encoding: "utf8" });
     assert.equal(status, 1, script);
     assert.match(stderr, /already exists and is not an empty folder/, script);

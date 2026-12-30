@@ -16,7 +16,7 @@ export const FLAGS = [
   "--enable-automation", // lets us read back the full command line
 ];
 
-export const launch = () => chromium.launch({ headless: true, args: FLAGS });
+export const launch = (more = []) => chromium.launch({ headless: true, args: [...FLAGS, ...more] });
 
 /** Everything about the machine and the browser that could change a pixel. No machine names or paths. */
 export async function environment(browser) {

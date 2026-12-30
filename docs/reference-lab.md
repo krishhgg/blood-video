@@ -274,6 +274,38 @@ It has the same browser and settings as the title card. Git holds the hashes of 
 
 The last two boxes have the frame as their `key`, so each frame has a new box. Without the keys the capture fails on frame 30, because motion goes to a new `animate` value by real time and reads `initial` only once.
 
+## Time that follows the video
+
+Some projects ask for the time or for random numbers, or use CSS animations and timers. Remotion draws those by the real clock, so two of its renders differ and neither can be a reference. `capture-clock.mjs` draws such a project in plain Chrome, with a clock that follows the frames as in our renderer:
+
+```sh
+npm ci
+npm --prefix tools/reference ci
+node tools/reference/capture-clock.mjs --entry src/index.ts --composition Name --public public --frames 0,20,45
+```
+
+**What the pictures show, and what not.** The page uses our own `packages/api` in place of Remotion, and our own rules for time. So a picture can show that our renderer draws the page and keeps its state as Chrome and React DOM do. It says nothing about `interpolate()`, `spring()` or `Sequence`, which have [recordings](#observed-values) of their own, and nothing about whether the rules for time are the right ones. The script says so each time. The pictures are not for `judge.mjs`, which needs the places of the text.
+
+It works on Linux only. The first picture that counts is one from Linux x64, as [everywhere here](#other-machines).
+
+The rules:
+
+- Frame n is at n × 1000 / fps milliseconds. `Date` starts at 1 January 2026, 00:00 UTC, and the time zone is UTC. All frames from 0 on are made in order in one page, also those that are not kept.
+- Between two frames, timers run at their own times and there are `max(1, round(60 / fps))` animation frames. Timers come before an animation frame of the same time. A timer that is nested more than 5 deep waits at least 4 ms, as the HTML standard says.
+- A component sees the time of its frame. A timer sees its own time, and so do its promise jobs.
+- While `delayRender()` holds a frame, the time of the video stands still and timers run early, up to 30 seconds ahead. Those that started meanwhile are moved back at the end.
+- `Math.random()` and `crypto` give the same series in every page.
+- Loading fonts and pictures takes no time of the video.
+- **CSS animations, transitions and observers are Chrome's own.** The browser draws only when the script asks, at the time that it gives (`HeadlessExperimental.beginFrame` in the DevTools protocol). An animation starts at the first frame that shows it. The browser counts time in steps of 0.005 ms, so each frame is put on the nearest step. The picture is one step later than the start of an animation in the same frame, so that an animation is over in the frame of its end. One case is left: a transition that turns around halfway gets a shorter duration, which need not be a whole number of steps. If it ends exactly at a frame, it can end one frame late.
+
+Every picture is taken until two in a row are the same. Each one is 0.001 ms later than the one before, because the browser does not paint the same time twice. So without an animation the first two must be the same. While one runs, up to 16 of 255 are allowed between them, and there are five tries. An edge that has just begun to move can therefore already show one pixel more, if it moves fast. The capture stops if the browser does not answer for a minute, at an error in the page, a file that is missing, or a feature that `packages/api` does not support. It does not follow workers, `requestIdleCallback()`, `Temporal.Now`, `AudioContext` and `scheduler`. If a project uses one, the script says so, because another run can then give other pictures. `asked.json` lists everything that the project asked for.
+
+React and our API load before the project gets the clock, so they use up no random number and no timer of it.
+
+**For a page that `capture-layout.mjs` can draw, its picture stays the reference.** A test compares both ways on the layout pages. `covered.html` is left out of it, because there they differ, by up to 23 of 255 on Linux arm64. That page shows one picture in many sizes, and what the browser makes of the small ones depends on the order in which it draws them. `capture-layout.mjs` draws each one on its own first, so its result does not depend on chance. `capture-clock.mjs` cannot do that in the middle of a video. If a frame shows a picture in several sizes, the script names the picture, and its pixels are not certain. A picture is always decoded before its box is painted, for the reason under [Backgrounds under images](#backgrounds-under-images).
+
+`lib/page-clock.mjs` is a second implementation of the rules, beside the one of the renderer. It was not written blind: its author had read the other one. So the evidence is what Chrome does with the page, and not that the two agree.
+
 ## Baseline
 
 ```sh
