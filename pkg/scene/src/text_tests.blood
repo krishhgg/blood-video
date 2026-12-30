@@ -427,7 +427,7 @@ test "a page searches the file of a character only once for each list of fonts" 
         let html = "<div style=\"font-family: 'PT Serif'\">$text<div>$text</div><div style=\"font-family: Poppins, 'PT Serif'\">$text</div></div>"
         let t = Tree.new()
         t.apply(operations(html))?
-        let b = build(t, [], fonts, page_style(), Findings { list: [] })
+        let b = build(t, [], fonts, false, page_style(), Findings { list: [] })
         assert b.found.list.is_empty()
         // Five letters and the space, for two lists.
         assert b.choices.searches == 12

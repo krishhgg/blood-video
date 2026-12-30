@@ -20,6 +20,12 @@ const at = (type: ComponentType<never> | string, props: object, line: number) =>
 /** What a component is like that only fails while it renders. */
 const using = (run: () => unknown) => () => h("p", null, String(run()));
 
+/** What a library does that makes its style sheet while the page runs. Without a document it would leave its rules out in silence. */
+const madeClass = (rule: string) => {
+  if (typeof document !== "undefined") document.head.appendChild(document.createElement("style")).sheet!.insertRule(`.made { ${rule} }`);
+  return "made";
+};
+
 const Waits = ({ finish }: { finish: (handle: number) => void }) => {
   const [handle] = useState(() => delayRender("my data"));
   useEffect(() => finish(handle), [finish, handle]);
@@ -133,6 +139,7 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   FixedDate: { show: using(() => new Date(Date.UTC(2020, 1, 3)).toISOString()), status: "frame", text: "2020-02-03T00:00:00.000Z", expected: [] },
   Performance: { show: using(() => performance.now()), expected: [["BV3008", "error", "performance.now()"]] },
   Document: { show: using(() => document.createElement("canvas")), expected: [["BV3007", "error", "document.createElement"]] },
+  StyleSheet: { show: () => h("p", { className: madeClass("color: red") }, "text"), expected: [["BV3007", "error", "document.head"]] },
   Title: { show: using(() => (document.title = "x")), expected: [["BV3007", "error", "document.title"]] },
   Throws: { show: using(() => { throw new TypeError("half \ud83d pair"); }), expected: [["BV3001", "error", "component"]] },
   Cancels: { show: using(() => cancelRender("no data")), expected: [["BV3002", "error", "cancelRender()"]] },

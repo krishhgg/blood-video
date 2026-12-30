@@ -87,6 +87,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV2001 | CSS property not supported |
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element, while style sheets are not applied |
+| BV2004 | Classes in a project where no style sheet has a rule, so they have no effect. A warning. |
 | BV3001 | A component threw an error |
 | BV3002 | The project called `cancelRender()` |
 | BV3003 | Part of an API function not supported |
