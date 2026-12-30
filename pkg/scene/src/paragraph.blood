@@ -117,9 +117,9 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, m
 
 /// The parent of loose text is not its own box, but the element around that.
 priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut b: Builder) -> Vec<Made> {
-    if look > 0 { return [Made { place, style: style_of(n, p.looks[look].style, true, b.allows_classes, mut b.found) }] }
+    if look > 0 { return [Made { place, style: style_of(n, place, b.matches, p.looks[look].style, b.allows_classes, mut b.found) }] }
     let owner = b.boxes[at].owner
-    [Made { place, style: style_of(n, b.boxes[owner].style, b.boxes[at].place != ROOT, b.allows_classes, mut b.found) }]
+    [Made { place, style: style_of(n, place, b.matches, b.boxes[owner].style, b.allows_classes, mut b.found) }]
 }
 
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
@@ -161,7 +161,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         return
     }
     if n.text == "img" || made[0].style.display != .Inline {
-        b.found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own, or give the image `display: block`.")
+        b.found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Give it `display: block` or `display: flex`, and put the text beside it in an element of its own.")
         return
     }
     if made[0].style.position != .Static || made[0].style.margin != ZERO_SIZES || made[0].style.padding != ZERO_LENGTHS || made[0].style.border != NO_BORDERS {

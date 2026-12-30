@@ -115,7 +115,7 @@ priv fn spots_of(t: Tree, laid: Laid) -> Vec<Vec<Spot>> {
 }
 
 /// The recorded pages stand in a `<body>` or a block of the size of the frame, not in the page of a video.
-priv fn lay_out_in_block(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, Style { display: .Block, position: .Relative }) }
+priv fn lay_out_in_block(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, .MayHaveRules, true) }
 
 priv fn lay_out_page(faces: Vec<Face>, html: str, width: u32, height: u32, in_video: bool = false) -> (Tree, Laid) fails { BadScene } {
     let t = Tree.new()
@@ -456,6 +456,9 @@ test "a class is an error only if a style sheet could have a rule for it" {
     assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2003", "BV2003", "BV2003"]
     assert codes_of(lay_out(t, [], [], 640, 360, .MayHaveRules)) == ["BV2003", "BV2003", "BV2003"]
     assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+
+    // A package can make rules, but what is known applies.
+    assert codes_of(lay_out(t, [], [], 640, 360, Sheets.read([("a.css", ".card { width: 1px }")], true, 640, 360))) == []
 
     // A later frame brings a style sheet, where nothing is displayed.
     let base = 10u32

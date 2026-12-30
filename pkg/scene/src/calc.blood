@@ -58,8 +58,8 @@ priv fn sum_value(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } 
             amount: match unit {
                 "px" => number,
                 "em" => number * em,
-                "rem" => number * ROOT_SIZE,
-                _ => fail BadValue {},
+                "rem" => number * v.units.rem,
+                _ => v.units.in_view(number, unit)?,
             }
             has_px: true
         },

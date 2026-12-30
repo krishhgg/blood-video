@@ -25,6 +25,30 @@ priv fn resolve_in(length: Length, base: Option<i64>) -> Option<i64> {
     base.map({ move whole => resolve(length, whole) })
 }
 
+/// What lengths in CSS text count from, apart from the font size.
+@derive(Copy, Eq, Show)
+pub struct Units {
+    /// The font size of the page.
+    rem: f64 = ROOT_SIZE
+    /// The size of the view. In a Remotion project it is the size of the composition, whatever `scale` says. Recorded
+    /// from the output of an installed copy, version 4.0.550, on Linux x64 with Chromium 158.
+    width: f64 = 0.0
+    height: f64 = 0.0
+}
+
+/// CSS Values and Units 4, section 5.1.2. Lines go from left to right, so `vi` is `vw`. The small, the large and the
+/// dynamic view are the same without the bars of a phone. All of them recorded.
+fn Units.in_view(u: Units, number: f64, unit: str) -> f64 fails { BadValue } {
+    let whole = match unit {
+        "vw" | "svw" | "lvw" | "dvw" | "vi" | "svi" | "lvi" | "dvi" => u.width,
+        "vh" | "svh" | "lvh" | "dvh" | "vb" | "svb" | "lvb" | "dvb" => u.height,
+        "vmin" | "svmin" | "lvmin" | "dvmin" => std.f64.min(u.width, u.height),
+        "vmax" | "svmax" | "lvmax" | "dvmax" => std.f64.max(u.width, u.height),
+        _ => fail BadValue {},
+    }
+    number * whole / 100.0
+}
+
 /// Distances on the four sides of a box.
 @derive(Copy, Eq, Show)
 pub struct Edges { pub top: i64 = 0, pub right: i64 = 0, pub bottom: i64 = 0, pub left: i64 = 0 }
