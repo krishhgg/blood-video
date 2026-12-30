@@ -274,9 +274,9 @@ test "spaces and line feeds that white-space keeps are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 62, 54) }
 }
 
-/// 4 of them have something that is reported.
+/// 5 of them have something that is reported.
 test "sizes that follow from the contents are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("content-sizes.txt")? == (400, 4, 0) }
+    provide { std.sys.Host } { assert compare_texts("content-sizes.txt")? == (460, 5, 0) }
 }
 
 test "borders, padding and margins in lines of text are as in Chromium" {

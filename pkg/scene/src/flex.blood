@@ -159,7 +159,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
     } else if !column {
         let (a, b) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
         narrow = a
-        wide = if s.basis == .Auto && s.width is .Content(fit) { by_contents(fit, (a, b), inside.width - margin.left - margin.right) } else { b }
+        wide = if s.width is .Content(fit) { by_contents(fit, (a, b), inside.width - margin.left - margin.right) } else { b }
     }
     item.base = std.num.max(from_basis ?? wide, frame)
     if is_loose {
