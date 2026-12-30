@@ -91,6 +91,8 @@ priv fn read_ending(mut v: Values, em: f64) -> Option<GradientKind> fails { BadV
             while sizes.len() < 2 && is_length_next(v) { sizes.push(read_extent(mut v, em)?) }
         } else { break }
     }
+    // Chromium 161 takes no sum of a length and a share here: `testdata/gradient-words.tsv`.
+    if sizes.any({ s => s is .Mixed { .. } }) { fail BadValue {} }
     // One size is a circle, and two are an ellipse. A circle has no share of the box.
     if sizes.len() == 1 && (shape == .Some(false) || !(sizes[0] is .Px(_))) { fail BadValue {} }
     if sizes.len() == 2 && shape == .Some(true) { fail BadValue {} }

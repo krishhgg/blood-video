@@ -1,0 +1,335 @@
+linear-gradient(in to top, red, blue)	0
+radial-gradient(in 1.5em at, red, blue)	0
+radial-gradient(circle, red, blue)	1
+linear-gradient(to bottom right in, red, blue)	0
+repeating-radial-gradient(closest-corner at 45deg, red, blue)	0
+radial-gradient(ellipse calc(20%) calc(10px * 2) at 1px 2px 3px, red, blue)	0
+linear-gradient(in oklab, red, blue)	1
+repeating-radial-gradient(0px 30% circle, red, blue)	0
+radial-gradient(at top right, red, blue)	1
+linear-gradient(45, red, blue)	0
+radial-gradient(closest-corner circle, red, blue)	1
+linear-gradient(red, blue)	1
+repeating-radial-gradient(farthest-side at center, red, blue)	1
+radial-gradient(in oklab at 45deg, red, blue)	0
+linear-gradient(to left top, red, blue)	1
+radial-gradient(in 1.5em, red, blue)	0
+radial-gradient(calc(10px + 5%) -5px in srgb in srgb, red, blue)	0
+linear-gradient(in srgb, red, blue)	1
+radial-gradient(red, blue)	1
+radial-gradient(farthest-corner, red, blue)	1
+repeating-linear-gradient(left, red, blue)	0
+radial-gradient(ellipse, red, blue)	1
+linear-gradient(to center, red, blue)	0
+repeating-radial-gradient(circle, red, blue)	1
+repeating-linear-gradient(0, red, blue)	1
+radial-gradient(circle at top right in, red, blue)	0
+repeating-radial-gradient(30% 1.5em 1.5em, red, blue)	0
+repeating-linear-gradient(to top in red, red, blue)	0
+radial-gradient(in srgb in srgb, red, blue)	0
+radial-gradient(ellipse calc(5) in srgb in srgb, red, blue)	0
+linear-gradient(calc(1turn - 90deg) in srgb, red, blue)	1
+radial-gradient(20px calc(20%) 30%, red, blue)	0
+radial-gradient(ellipse at 0 0, red, blue)	1
+linear-gradient(calc(45deg * 2) in srgb, red, blue)	1
+radial-gradient(30% 1.5em ellipse at 1px 2px 3px, red, blue)	0
+radial-gradient(0 calc(10px * 2), red, blue)	1
+linear-gradient(in red, red, blue)	0
+radial-gradient(at top 20px circle farthest-side 1.5em 1.5em, red, blue)	0
+repeating-radial-gradient(closest-corner, red, blue)	1
+repeating-linear-gradient(1rad, red, blue)	1
+radial-gradient(ellipse farthest-side at -10% calc(50% - 5px), red, blue)	1
+repeating-radial-gradient(ellipse at left left, red, blue)	0
+repeating-linear-gradient(in, red, blue)	0
+repeating-radial-gradient(in srgb, red, blue)	1
+radial-gradient(circle closest-side at left, red, blue)	1
+repeating-radial-gradient(at top right circle, red, blue)	0
+linear-gradient(in srgb to left top, red, blue)	1
+radial-gradient(ellipse farthest-side at 0 0 in red, red, blue)	0
+linear-gradient(to bottom right, red, blue)	1
+repeating-radial-gradient(at -10% calc(50% - 5px) farthest-corner calc(5) 30%, red, blue)	0
+repeating-radial-gradient(closest-side calc(5), red, blue)	0
+linear-gradient(to left right in, red, blue)	0
+repeating-radial-gradient(at 20px 30% ellipse farthest-corner, red, blue)	0
+repeating-linear-gradient(in srgb, red, blue)	1
+radial-gradient(ellipse farthest-side at 20px 30%, red, blue)	1
+repeating-linear-gradient(in red 100grad, red, blue)	0
+radial-gradient(at, red, blue)	0
+repeating-radial-gradient(circle in, red, blue)	0
+radial-gradient(at 20px 30%, red, blue)	1
+linear-gradient(to top in oklab, red, blue)	1
+repeating-radial-gradient(in oklab at top 20px, red, blue)	0
+radial-gradient(20px calc(20%) at right top, red, blue)	1
+linear-gradient(left in srgb in srgb, red, blue)	0
+radial-gradient(at 0 0, red, blue)	1
+linear-gradient(45 in srgb, red, blue)	0
+repeating-radial-gradient(0 in srgb in srgb, red, blue)	0
+radial-gradient(calc(5) 30% circle closest-side, red, blue)	0
+linear-gradient(in 45deg, red, blue)	0
+radial-gradient(closest-side at 1px 2px 3px, red, blue)	0
+radial-gradient(in srgb circle, red, blue)	1
+repeating-linear-gradient(calc(45deg * 2) in red, red, blue)	0
+radial-gradient(farthest-side, red, blue)	1
+repeating-radial-gradient(closest-corner at 20px top in red, red, blue)	0
+repeating-radial-gradient(red, blue)	1
+linear-gradient(calc(1turn - 90deg) in red, red, blue)	0
+radial-gradient(calc(3px - 9px) -5px in, red, blue)	0
+radial-gradient(circle at left, red, blue)	1
+repeating-linear-gradient(red, blue)	1
+radial-gradient(circle at top right, red, blue)	1
+radial-gradient(ellipse at center, red, blue)	1
+repeating-linear-gradient(0 in oklab, red, blue)	1
+radial-gradient(ellipse calc(10px + 5px) calc(10px + 5px) at top right, red, blue)	1
+repeating-radial-gradient(at left calc(10px * 2), red, blue)	1
+linear-gradient(-90deg, red, blue)	1
+repeating-radial-gradient(ellipse 20px at left in red, red, blue)	0
+radial-gradient(at 1px 2px 3px ellipse farthest-corner, red, blue)	0
+radial-gradient(circle farthest-corner 20px at 20px 30% in srgb, red, blue)	0
+repeating-radial-gradient(farthest-side, red, blue)	1
+linear-gradient(45deg, red, blue)	1
+repeating-radial-gradient(ellipse at in srgb, red, blue)	0
+repeating-linear-gradient(45, red, blue)	0
+radial-gradient(at 45deg, red, blue)	0
+radial-gradient(ellipse 30% calc(5) 30%, red, blue)	0
+radial-gradient(circle 20px, red, blue)	1
+radial-gradient(closest-corner at 0 0, red, blue)	1
+linear-gradient(in srgb to center, red, blue)	0
+radial-gradient(in red closest-corner, red, blue)	0
+radial-gradient(at 0 0 30%, red, blue)	0
+linear-gradient(calc(45deg * 2) in srgb in srgb, red, blue)	0
+repeating-radial-gradient(farthest-side ellipse at 20px top, red, blue)	1
+linear-gradient(in red calc(45), red, blue)	0
+radial-gradient(calc(5) in red, red, blue)	0
+radial-gradient(at center, red, blue)	1
+radial-gradient(circle calc(10px + 5%) -5px at 1px 2px 3px, red, blue)	0
+linear-gradient(0 in srgb, red, blue)	1
+radial-gradient(calc(3px - 9px), red, blue)	1
+radial-gradient(ellipse closest-corner at, red, blue)	0
+repeating-radial-gradient(20px calc(10px + 5%) closest-corner, red, blue)	0
+radial-gradient(farthest-side calc(3px - 9px), red, blue)	0
+linear-gradient(in oklab to top top, red, blue)	0
+radial-gradient(circle farthest-side in, red, blue)	0
+radial-gradient(at 20px top, red, blue)	1
+repeating-linear-gradient(in srgb in srgb to left top, red, blue)	0
+radial-gradient(at right top, red, blue)	1
+radial-gradient(calc(10px + 5%) circle at 1px 2px 3px, red, blue)	0
+linear-gradient(in, red, blue)	0
+radial-gradient(at top right circle, red, blue)	0
+radial-gradient(at left, red, blue)	1
+linear-gradient(left in srgb, red, blue)	0
+repeating-radial-gradient(calc(10px + 5%) -5px at 1px 2px 3px, red, blue)	0
+radial-gradient(in red farthest-side, red, blue)	0
+radial-gradient(circle at center in oklab, red, blue)	1
+repeating-radial-gradient(calc(10px + 5px) at center, red, blue)	1
+repeating-linear-gradient(to, red, blue)	0
+radial-gradient(circle at 20px 30%, red, blue)	1
+radial-gradient(ellipse calc(10px + 5px) calc(10px + 5px) at center, red, blue)	1
+linear-gradient(100grad in srgb in srgb, red, blue)	0
+radial-gradient(circle closest-side in srgb in srgb, red, blue)	0
+radial-gradient(ellipse closest-side, red, blue)	1
+repeating-radial-gradient(circle -5px, red, blue)	0
+repeating-radial-gradient(calc(3px - 9px) -5px, red, blue)	0
+radial-gradient(at top 20px ellipse, red, blue)	0
+repeating-radial-gradient(circle 1.5em at, red, blue)	0
+repeating-radial-gradient(circle calc(10px + 5%) -5px at 1px 2px 3px, red, blue)	0
+linear-gradient(in srgb calc(45), red, blue)	0
+radial-gradient(circle farthest-corner 20px calc(20%) at left left in, red, blue)	0
+radial-gradient(-5px calc(20%) closest-corner at 20px 30%, red, blue)	0
+linear-gradient(calc(45deg * 2), red, blue)	1
+repeating-radial-gradient(calc(10px + 5%) 20px calc(20%), red, blue)	0
+radial-gradient(calc(10px + 5%) at 0 0, red, blue)	0
+repeating-linear-gradient(to left top in oklab, red, blue)	1
+radial-gradient(1.5em 1.5em circle at 45deg, red, blue)	0
+radial-gradient(at left left circle closest-side, red, blue)	0
+linear-gradient(to left right, red, blue)	0
+repeating-radial-gradient(at right top, red, blue)	1
+radial-gradient(circle calc(10px + 5px), red, blue)	1
+repeating-radial-gradient(closest-corner 1.5em at in red, red, blue)	0
+radial-gradient(at -10% calc(50% - 5px) 0px 30%, red, blue)	0
+radial-gradient(calc(20%) ellipse farthest-side, red, blue)	0
+linear-gradient(in oklab to left right, red, blue)	0
+repeating-radial-gradient(circle at right top in red, red, blue)	0
+radial-gradient(-5px at 1px 2px 3px, red, blue)	0
+repeating-linear-gradient(in srgb in srgb, red, blue)	0
+radial-gradient(ellipse 0, red, blue)	0
+repeating-radial-gradient(circle at 0 0, red, blue)	1
+linear-gradient(100grad, red, blue)	1
+repeating-radial-gradient(calc(10px + 5%) -5px, red, blue)	0
+repeating-radial-gradient(in srgb in srgb farthest-corner, red, blue)	0
+radial-gradient(1.5em 1.5em, red, blue)	1
+repeating-radial-gradient(calc(5) at right top in red, red, blue)	0
+linear-gradient(in srgb in srgb, red, blue)	0
+radial-gradient(ellipse at left left, red, blue)	0
+radial-gradient(0px 30% at 20px 30%, red, blue)	1
+repeating-linear-gradient(in oklab 100grad, red, blue)	1
+radial-gradient(calc(20%) circle closest-corner, red, blue)	0
+repeating-radial-gradient(ellipse 0px, red, blue)	0
+repeating-linear-gradient(1rad in, red, blue)	0
+repeating-radial-gradient(circle at 0 0 in red, red, blue)	0
+repeating-radial-gradient(in, red, blue)	0
+linear-gradient(-90deg in, red, blue)	0
+radial-gradient(ellipse at -10% calc(50% - 5px), red, blue)	1
+linear-gradient(to top top, red, blue)	0
+radial-gradient(ellipse at 20px top, red, blue)	1
+repeating-linear-gradient(0.25turn in srgb, red, blue)	1
+radial-gradient(in srgb closest-corner 0, red, blue)	0
+radial-gradient(closest-side in oklab, red, blue)	1
+repeating-linear-gradient(calc(45deg * 2) in oklab, red, blue)	1
+repeating-radial-gradient(ellipse, red, blue)	1
+radial-gradient(closest-side ellipse, red, blue)	1
+linear-gradient(left in, red, blue)	0
+repeating-radial-gradient(in srgb at 45deg, red, blue)	0
+radial-gradient(calc(10px + 5%), red, blue)	0
+repeating-linear-gradient(in red, red, blue)	0
+radial-gradient(farthest-corner 20px in srgb in srgb, red, blue)	0
+radial-gradient(circle 20px calc(10px + 5%), red, blue)	0
+linear-gradient(to left right in srgb, red, blue)	0
+radial-gradient(calc(10px * 2) calc(10px + 5px) farthest-corner, red, blue)	0
+radial-gradient(farthest-side -5px, red, blue)	0
+repeating-radial-gradient(circle 0px at left left, red, blue)	0
+repeating-linear-gradient(to top, red, blue)	1
+radial-gradient(in oklab, red, blue)	1
+radial-gradient(circle calc(10px * 2) calc(10px + 5%) -5px at 45deg in srgb, red, blue)	0
+linear-gradient(in srgb to, red, blue)	0
+radial-gradient(ellipse -5px calc(20%) at center in red, red, blue)	0
+radial-gradient(closest-corner calc(20%), red, blue)	0
+repeating-linear-gradient(in srgb to center, red, blue)	0
+radial-gradient(circle at 45deg in, red, blue)	0
+repeating-radial-gradient(calc(10px * 2) calc(10px + 5px) ellipse in srgb, red, blue)	1
+repeating-linear-gradient(in red 0, red, blue)	0
+radial-gradient(ellipse closest-corner at -10% calc(50% - 5px), red, blue)	1
+radial-gradient(farthest-side at left left, red, blue)	0
+radial-gradient(closest-side 0px 30% at 20px 30% in srgb, red, blue)	0
+radial-gradient(calc(20%) circle, red, blue)	0
+radial-gradient(ellipse 20px at 45deg, red, blue)	0
+linear-gradient(to, red, blue)	0
+repeating-radial-gradient(in ellipse farthest-side calc(3px - 9px) -5px at, red, blue)	0
+radial-gradient(ellipse closest-corner, red, blue)	1
+radial-gradient(closest-corner calc(5) 0px 30% in oklab, red, blue)	0
+radial-gradient(at 1px 2px 3px, red, blue)	0
+repeating-radial-gradient(at 1px 2px 3px -5px calc(20%), red, blue)	0
+radial-gradient(ellipse farthest-side in red, red, blue)	0
+linear-gradient(in red -90deg, red, blue)	0
+radial-gradient(ellipse calc(20%), red, blue)	0
+radial-gradient(circle -5px at 1px 2px 3px, red, blue)	0
+radial-gradient(calc(10px + 5px) calc(10px + 5px) ellipse at right top, red, blue)	1
+repeating-radial-gradient(in red closest-corner calc(3px - 9px) -5px, red, blue)	0
+radial-gradient(circle calc(5) -5px calc(20%), red, blue)	0
+radial-gradient(30% ellipse at left left, red, blue)	0
+radial-gradient(circle closest-corner calc(10px * 2) calc(10px + 5px) at -10% calc(50% - 5px) in, red, blue)	0
+repeating-radial-gradient(ellipse 30% 1.5em, red, blue)	1
+radial-gradient(20px calc(10px * 2) calc(10px + 5px), red, blue)	0
+radial-gradient(closest-side at 20px 30%, red, blue)	1
+repeating-linear-gradient(in srgb in srgb to bottom right, red, blue)	0
+radial-gradient(circle calc(20%) 20px calc(20%) in red, red, blue)	0
+repeating-radial-gradient(circle 20px calc(20%) at top 20px, red, blue)	0
+radial-gradient(ellipse in oklab, red, blue)	1
+radial-gradient(ellipse at -10% calc(50% - 5px) in oklab, red, blue)	1
+linear-gradient(0, red, blue)	1
+radial-gradient(in srgb in srgb ellipse, red, blue)	0
+linear-gradient(in oklab calc(45deg * 2), red, blue)	1
+repeating-radial-gradient(circle calc(10px * 2) calc(10px + 5px), red, blue)	0
+radial-gradient(closest-corner, red, blue)	1
+radial-gradient(calc(3px - 9px) ellipse at 20px top in red, red, blue)	0
+repeating-linear-gradient(in oklab calc(1turn - 90deg), red, blue)	1
+repeating-radial-gradient(calc(20%) at 45deg, red, blue)	0
+radial-gradient(in red, red, blue)	0
+linear-gradient(in srgb in srgb calc(1turn - 90deg), red, blue)	0
+radial-gradient(ellipse at right top, red, blue)	1
+radial-gradient(farthest-side calc(10px * 2), red, blue)	0
+linear-gradient(45deg in oklab, red, blue)	1
+radial-gradient(circle 20px calc(20%), red, blue)	0
+repeating-radial-gradient(at left ellipse in srgb, red, blue)	0
+radial-gradient(ellipse at top right, red, blue)	1
+repeating-radial-gradient(20px at 1px 2px 3px, red, blue)	0
+repeating-linear-gradient(in red 45, red, blue)	0
+radial-gradient(at ellipse, red, blue)	0
+repeating-radial-gradient(ellipse at right top, red, blue)	1
+radial-gradient(in srgb in srgb at, red, blue)	0
+radial-gradient(at top 20px, red, blue)	0
+radial-gradient(0px at 1px 2px 3px, red, blue)	0
+radial-gradient(circle closest-side 30% at 0 0 in srgb in srgb, red, blue)	0
+linear-gradient(calc(1turn - 90deg) in srgb in srgb, red, blue)	0
+repeating-radial-gradient(20px, red, blue)	1
+radial-gradient(in srgb in srgb farthest-corner at left left, red, blue)	0
+linear-gradient(calc(45) in oklab, red, blue)	0
+repeating-radial-gradient(in oklab, red, blue)	1
+radial-gradient(20px calc(20%) at 20px 30% in srgb in srgb, red, blue)	0
+radial-gradient(30% 1.5em at 45deg, red, blue)	0
+radial-gradient(circle calc(3px - 9px) 20px calc(20%) at 20px top in red, red, blue)	0
+radial-gradient(calc(10px * 2) at top right, red, blue)	1
+radial-gradient(0px circle, red, blue)	1
+linear-gradient(in left, red, blue)	0
+radial-gradient(-5px calc(20%), red, blue)	0
+radial-gradient(calc(3px - 9px) -5px in red, red, blue)	0
+linear-gradient(-90deg in oklab, red, blue)	1
+radial-gradient(at 45deg ellipse, red, blue)	0
+linear-gradient(red)	1
+radial-gradient(red)	1
+repeating-radial-gradient(red)	1
+linear-gradient()	0
+radial-gradient()	0
+repeating-radial-gradient()	0
+linear-gradient(,)	0
+radial-gradient(,)	0
+repeating-radial-gradient(,)	0
+linear-gradient(red,)	0
+radial-gradient(red,)	0
+repeating-radial-gradient(red,)	0
+linear-gradient(, red)	0
+radial-gradient(, red)	0
+repeating-radial-gradient(, red)	0
+linear-gradient(red blue)	0
+radial-gradient(red blue)	0
+repeating-radial-gradient(red blue)	0
+linear-gradient(red 10%)	1
+radial-gradient(red 10%)	1
+repeating-radial-gradient(red 10%)	1
+linear-gradient(red 10% 20%)	1
+radial-gradient(red 10% 20%)	1
+repeating-radial-gradient(red 10% 20%)	1
+linear-gradient(red 10% 20% 30%)	0
+radial-gradient(red 10% 20% 30%)	0
+repeating-radial-gradient(red 10% 20% 30%)	0
+linear-gradient(10% red)	0
+radial-gradient(10% red)	0
+repeating-radial-gradient(10% red)	0
+linear-gradient(10% 20% red)	0
+radial-gradient(10% 20% red)	0
+repeating-radial-gradient(10% 20% red)	0
+linear-gradient(red 45deg)	0
+radial-gradient(red 45deg)	0
+repeating-radial-gradient(red 45deg)	0
+linear-gradient(red 5)	0
+radial-gradient(red 5)	0
+repeating-radial-gradient(red 5)	0
+linear-gradient(red 0)	1
+radial-gradient(red 0)	1
+repeating-radial-gradient(red 0)	1
+linear-gradient(red 1px, blue 0 9px)	1
+radial-gradient(red 1px, blue 0 9px)	1
+repeating-radial-gradient(red 1px, blue 0 9px)	1
+linear-gradient(red calc(10% + 3px), blue)	1
+radial-gradient(red calc(10% + 3px), blue)	1
+repeating-radial-gradient(red calc(10% + 3px), blue)	1
+linear-gradient(red calc(3), blue)	0
+radial-gradient(red calc(3), blue)	0
+repeating-radial-gradient(red calc(3), blue)	0
+linear-gradient(red, blue, )	0
+radial-gradient(red, blue, )	0
+repeating-radial-gradient(red, blue, )	0
+linear-gradient(red,, blue)	0
+radial-gradient(red,, blue)	0
+repeating-radial-gradient(red,, blue)	0
+linear-gradient(red none)	0
+radial-gradient(red none)	0
+repeating-radial-gradient(red none)	0
+linear-gradient(none, red)	0
+radial-gradient(none, red)	0
+repeating-radial-gradient(none, red)	0
+linear-gradient(oklch(0.7 0.1 none), red)	1
+radial-gradient(oklch(0.7 0.1 none), red)	1
+repeating-radial-gradient(oklch(0.7 0.1 none), red)	1
+linear-gradient(currentcolor, red)	1
+radial-gradient(currentcolor, red)	1
+repeating-radial-gradient(currentcolor, red)	1

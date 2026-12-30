@@ -353,6 +353,18 @@ test "a repeating gradient" {
     }
 }
 
+test "gradients are taken and refused as in Chromium" {
+    provide { std.sys.Host } {
+        let (seen, wrong): (u64, Vec<str>) = (0, [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-words.tsv")?.lines() {
+            let p = line.split("\t")
+            if refusals("background-image: ${p[0]}").is_empty() != (p[1] == "1") { wrong.push(line.clone()) }
+            seen += 1
+        }
+        assert std.text.join(wrong, "\n") == "" && seen == 335
+    }
+}
+
 test "sums in a gradient" {
     // CSS Values 4, section 10: a sum is allowed wherever an angle or a length is.
     assert gradient("calc(45deg * 2), red, blue").kind == .Linear(.Angle(90.0)) && gradient("calc(1turn - 90deg), red, blue").kind == .Linear(.Angle(270.0))

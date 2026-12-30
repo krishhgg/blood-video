@@ -100,6 +100,8 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 
 **The space of the mix.** Without a named space, one colour in a new form is enough for the whole gradient to be mixed in Oklab, also one that `currentcolor` stands for. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours.
 
+**What a browser takes.** `gradient-words.tsv` has 335 random gradients, with directions, sizes, places and spaces that are right and wrong, and whether Chromium 161 takes them. We take the same ones. One of its answers is not in the text of the standard: a size of a radial gradient cannot be a sum of a length and a `%`, as in `calc(10px + 5%) 20px`. A place can.
+
 These are reported:
 
 | What | Why |
