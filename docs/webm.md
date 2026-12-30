@@ -19,6 +19,7 @@ The format comes from these public documents:
 | Times | Whole milliseconds, as the WebM guidelines ask. Each time is the nearest millisecond to the exact one |
 | Frame rate | `DefaultDuration`, in nanoseconds. All pictures of a file have the same length |
 | Colour | BT.709 primaries, transfer and matrix, limited range, 8 bits, chroma at the left and between two rows |
+| VP9 level | Only if the encoder gives one. It depends on the size of every picture, so it may be known only at the end, when the track already exists |
 | Clusters | A new one at each key picture, and otherwise after 5 seconds or 5,000,000 bytes, whichever comes first. One larger picture has a cluster of its own |
 | Index (`Cues`) | Every key picture. In a file without pictures, every cluster |
 | Sizes | All known, none left open |
