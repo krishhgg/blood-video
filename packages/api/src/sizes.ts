@@ -20,10 +20,13 @@ export interface Size {
   content: Box;
   /** borderBoxSize of a ResizeObserver. */
   borderBox: readonly [width: number, height: number];
+  /** scrollWidth and scrollHeight, in whole pixels. Null if the layout does not know it. https://drafts.csswg.org/cssom-view/#dom-element-scrollwidth */
+  scroll: readonly [width: number | null, height: number | null];
 }
+/** Without the last two, which a host may leave out. */
 const COUNT = 19;
 /** Of an element that is not in the page, as in a browser. https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect */
-const NOTHING: Size = { rect: [0, 0, 0, 0], offset: [0, 0, 0, 0], offsetParent: -1, client: [0, 0, 0, 0], content: [0, 0, 0, 0], borderBox: [0, 0] };
+const NOTHING: Size = { rect: [0, 0, 0, 0], offset: [0, 0, 0, 0], offsetParent: -1, client: [0, 0, 0, 0], content: [0, 0, 0, 0], borderBox: [0, 0], scroll: [0, 0] };
 
 /** What the engine knows of the frame that is being made. */
 export interface Measured {
@@ -129,9 +132,11 @@ export function backgroundColorOf(node: HostElement, feature: string, fix: strin
 }
 /** In the order of the fields of Size. */
 function sizeFrom(all: readonly number[]): Size | null {
-  if (all.length !== COUNT) return null;
+  if (all.length !== COUNT && all.length !== COUNT + 2) return null;
+  const [width = -1, height = -1] = all.slice(COUNT);
+  for (const one of [width, height]) if (!Number.isInteger(one) || one < -1) return null;
   const box = (at: number): Box => [all[at]!, all[at + 1]!, all[at + 2]!, all[at + 3]!];
-  return { rect: box(0), offset: box(4), offsetParent: all[8]!, client: box(9), content: box(13), borderBox: [all[17]!, all[18]!] };
+  return { rect: box(0), offset: box(4), offsetParent: all[8]!, client: box(9), content: box(13), borderBox: [all[17]!, all[18]!], scroll: [width < 0 ? null : width, height < 0 ? null : height] };
 }
 
 /** https://drafts.fxtf.org/geometry/#domrect. As in a browser it has no parts of its own, so `{ ...rect }` is empty. */
@@ -168,6 +173,7 @@ export class FixedRect extends Rect {
 
 const OFFSET = ["offsetLeft", "offsetTop", "offsetWidth", "offsetHeight"];
 const CLIENT = ["clientLeft", "clientTop", "clientWidth", "clientHeight"];
+const SCROLL = ["scrollWidth", "scrollHeight"];
 /** A part of an element that says where it is or how large. Null for every other name, and if the host does not know sizes. */
 export function layoutPart(node: HostElement, name: string): { value: unknown } | null {
   if (sizes === null) return null;
@@ -176,5 +182,9 @@ export function layoutPart(node: HostElement, name: string): { value: unknown } 
   if (node.isSvg) return null;
   if (OFFSET.includes(name)) return { value: sizeOf(node, name).offset[OFFSET.indexOf(name)] };
   if (CLIENT.includes(name)) return { value: sizeOf(node, name).client[CLIENT.indexOf(name)] };
+  if (SCROLL.includes(name)) {
+    const value = sizeOf(node, name).scroll[SCROLL.indexOf(name)] ?? null;
+    return value === null ? null : { value };
+  }
   return null;
 }
