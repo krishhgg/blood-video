@@ -29,6 +29,10 @@ export const CASES = [
   // ---- Taking away.
   { name: "an empty text takes the style away", steps: [[styled({ opacity: 0.4 }), { style: "opacity: 0.4" }], [assign("opacity", ""), { style: "" }], [styled({ opacity: 0.4 }), {}], [styled({ opacity: 0.3 }), { style: "opacity: 0.3" }]] },
   { name: "null takes the style away", steps: [[styled({ opacity: 0.4 }), { style: "opacity: 0.4" }], [assign("opacity", null), { style: "" }]] },
+  { name: "setProperty() with an empty text or null takes the style away", steps: [[styled({ opacity: 0.4, color: "red", "--a": 1 }), { style: "opacity: 0.4; color: red; --a: 1" }], [setProperty("opacity", ""), { style: "color: red; --a: 1" }], [setProperty("color", null), { style: "--a: 1" }], [setProperty("--a", ""), { style: "" }], [setProperty("width", ""), {}]] },
+  { name: "taking away what is not there", steps: [[styled({ color: "red" }), { style: "color: red" }], [assign("transform", ""), {}], [assign("opacity", null), {}], [removeProperty("--a"), {}]] },
+  { name: "undefined is no value, so the style stays", steps: [[styled({ opacity: 0.4, width: 20, transform: "scale(2)" }), { style: "opacity: 0.4; width: 20px; transform: scale(2)" }], [assign("opacity", undefined), {}], [assign("width", undefined), {}], [assign("transform", undefined), {}], [setProperty("opacity", undefined), {}]] },
+  { name: "clearing the parts of a margin that the project has set one by one", steps: [[styled({}), { style: "" }], [assign("marginTop", "5px"), { style: "margin-top: 5px" }], [assign("marginLeft", "6px"), { style: "margin-top: 5px; margin-left: 6px" }], [assign("marginTop", ""), { style: "margin-left: 6px" }], [assign("margin", ""), { style: "" }]] },
   { name: "removeProperty()", steps: [[styled({ backgroundColor: "red", width: 10 }), { style: "background-color: red; width: 10px" }], [removeProperty("background-color"), { style: "width: 10px" }], [removeProperty("height"), {}]] },
   { name: "removeProperty() does not know camel case", steps: [[styled({ backgroundColor: "red" }), { style: "background-color: red" }], [removeProperty("backgroundColor"), {}]] },
 
@@ -72,6 +76,7 @@ export const CASES = [
   // ---- Text.
   { name: "text stays when React renders the same", steps: [[render({ children: "0" }), { text: "0" }], [text("5"), { text: "5" }], [render({ children: "0" }), {}], [render({ children: "1" }), { text: "1" }]] },
   { name: "text in an element that is empty for React", steps: [[render({}), { text: "" }], [text(12), { text: "12" }], [render({ title: "x" }), { attributes: { title: "x" } }], [text(null), { text: "" }]] },
+  { name: "undefined and an empty text take the text away", steps: [[render({ children: "a" }), { text: "a" }], [text(undefined), { text: "" }], [render({ children: "a" }), {}], [text("b"), { text: "b" }], [text(""), { text: "" }], [render({ children: "c" }), { text: "c" }]] },
   { name: "React writes text into an element that was empty", steps: [[render({}), { text: "" }], [text("a"), { text: "a" }], [render({ children: "b" }), { text: "b" }], [render({}), { text: "" }]] },
   { name: "text in an element with two texts of React", steps: [[render({ children: ["a", "b"] }), { text: "ab" }], [text("c"), { text: "c" }], [render({ children: ["a", "d"] }), {}]] },
   { name: "text in an element with an element of React", steps: [[render({ children: { tag: "b", children: "x" } }), { text: "x" }], [text("c"), { text: "c" }], [render({ children: { tag: "b", children: "y" } }), {}]] },
