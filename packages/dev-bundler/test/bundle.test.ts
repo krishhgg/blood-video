@@ -10,6 +10,7 @@ import { createContext, runInContext } from "node:vm";
 import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSSyncVariant } from "quickjs-emscripten-core";
 import { CODES } from "../src/diagnostics.ts";
+import { readConfig } from "../src/bundler-settings.ts";
 import type { HostNode } from "./api-double/src/renderer.ts";
 import { type BundleOptions, type BundleResult, bundle, type Diagnostic, formatDiagnostic, writeBundle } from "../src/bundle.ts";
 import { engines } from "./run-bundle.ts";
@@ -913,14 +914,13 @@ test("another public folder in the config is never passed over in silence", asyn
   const line = (text: string) => ({ "remotion.config.ts": `import { Config } from "@remotion/cli/config";\n${text}\n` });
   const both = { "public/a.txt": "public", "static/a.txt": "static" };
   const found = async (files: Files, options = {}) => (await run(installSample(tempFolder(t), { ...both, ...files }), options)).diagnostics.map((one) => [one.severity, one.code, one.feature, one.source?.file, one.source?.line, one.source?.column]);
-  const at = (severity: string, file = "remotion.config.ts", row = 2, column = 8) => [[severity, "BV1016", "setPublicDir", file, row, column]];
+  const at = (severity: string, file = "remotion.config.ts", row = 2, column = 1) => [[severity, "BV1016", "setPublicDir", file, row, column]];
   for (const path of ['"static"', "'./static/'", "`static`,", '"../public"', '"/public"']) {
     assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("error"), path);
     assert.deepEqual(await found(line(`Config.setPublicDir(${path});`), { ignoreBundlerSettings: true }), at("warning"), path);
   }
-  for (const path of ["process.env.DIR", '"sta" + "tic"', "`${dir}`", '"\\x70ublic"']) assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("warning"), path);
-  assert.deepEqual(await found({ "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": '\uFEFF// setPublicDir\nConfig.setPublicDir("static");' }), at("error", "tools/a.ts"));
-  assert.deepEqual(await found(line('Config["setPublicDir"]("static");')), at("warning", "remotion.config.ts", 2, 9));
+  for (const path of ["process.env.DIR", "`${dir}`", '"static" + dir', 'process.env.DIR ?? "static"', ""]) assert.deepEqual(await found(line(`Config.setPublicDir(${path});`)), at("warning"), path);
+  assert.deepEqual(await found({ "remotion.config.ts": 'import "./tools/a";', "tools/a.ts": '\uFEFFimport { Config } from "@remotion/cli/config"; // setPublicDir\nConfig.setPublicDir("static");' }), at("error", "tools/a.ts", 2, 1));
   // The usual folder, comments and types are no other folder.
   for (const text of ['Config.setPublicDir("public");', "Config.setPublicDir('./public/');", '// Config.setPublicDir("static");', '/*! Config.setPublicDir("static"); */', "type A = { setPublicDir: string };"]) {
     assert.deepEqual(await found(line(text)), [], text);
@@ -930,6 +930,77 @@ test("another public folder in the config is never passed over in silence", asyn
   renameSync(join(root, "public"), join(root, "static/old"));
   symlinkSync("static", join(root, "public"));
   assert.ok(succeeded(await run(root)).assets.some(({ url }) => url === "/public/linked.txt"));
+});
+
+test("the public folder in the config is found however Config is used, and only there", async (t) => {
+  const config = '"@remotion/cli/config"';
+  const direct = `import { Config } from ${config};\n`;
+  const tools = { "tools/again.ts": `export * from ${config};\n`, "tools/default.ts": `${direct}export default Config;\n`, "tools/set.ts": `${direct}Config.setPublicDir("static");\nexport const a = 1;\n` };
+  const found = async (text: string) => {
+    const root = tempFolder(t);
+    write(root, { ...tools, "remotion.config.ts": text });
+    const { publicFolders, usualPublicFolder } = await readConfig(root);
+    // A folder that is not said to be public/ always comes with its message here.
+    assert.equal(usualPublicFolder, publicFolders.length === 0, text);
+    return publicFolders.map(({ severity, message, source }) => [severity, /^("[^"]*"|the folder that is set here) is not used/.exec(message)?.[1] ?? "?", `${source?.file === "remotion.config.ts" ? "" : `${source?.file}:`}${source?.line}:${source?.column}`]);
+  };
+  const is = async (text: string, ...expected: string[][]) => assert.deepEqual(await found(text), expected, text);
+  const folder = (place: string, name = '"static"') => ["error", name, place];
+  const maybe = (place: string) => ["warning", "?", place];
+  // Only a call counts, not a text, a comment or a type.
+  for (const text of [
+    `console.log('Config.setPublicDir("static")');`,
+    '// Config.setPublicDir("static")',
+    'type A = { setPublicDir: string }; Config.setCodec("h264" as unknown as A);',
+    'Config.setCodec("h264"); Config.overrideWebpackConfig((c) => c);',
+    'Config.setPublicDir("public");',
+    'Config.setPublicDir("\\x70ublic");',
+  ]) await is(direct + text);
+  // Every way to write the name and the folder.
+  for (const text of [
+    'Config.setPublicDir("static");',
+    'Config.setPublicDir(/*folder*/"static");',
+    'Config . /* a */ setPublicDir (\n  // the folder\n  "static", /* b */\n);',
+    'Config["setPublicDir"]("static");',
+    'Config["set"+"PublicDir"]("static");',
+    'Config.setPublicDir("sta" + "tic");',
+    "Config.setPublicDir(`static`);",
+    'Config?.setPublicDir("static");',
+    'Config?.setPublicDir?.("static");',
+    'Config!.setPublicDir!("static" as string);',
+    'Config.setPublicDir("static", "b");',
+  ]) await is(direct + text, folder("2:1"));
+  await is(`${direct}(Config as any).setPublicDir("static");`, folder("2:2"));
+  await is(`${direct}if (process.env.CI) Config.setPublicDir("a"); else Config.setPublicDir("b");`, folder("2:21", '"a"'), folder("2:52", '"b"'));
+  // Only a plain path is shown.
+  for (const path of ["https://example.invalid/SECRET", "/home/SECRET", "a b", "a\\nb"]) await is(`${direct}Config.setPublicDir("${path}");`, folder("2:1", "the folder that is set here"));
+  await is(`${direct}Config.setPublicDir('./a "b"');`, folder("2:1", "the folder that is set here"));
+  // Here it cannot be told.
+  for (const [text, column] of [
+    ["Config.setPublicDir(process.env.DIR);", 1],
+    ['const d = "static"; Config.setPublicDir(d);', 21],
+    ['const n = process.env.X; Config[n]("static");', 26],
+    ['const s = "setPublicDir"; Config[s]("static");', 27],
+    ['const { setPublicDir } = Config; setPublicDir("static");', 26],
+    ['const c = Config; c.setPublicDir("static");', 11],
+    ['const f = Config.setPublicDir; f("static");', 11],
+    ['Config.setPublicDir.call(null, "static");', 1],
+    ['const set = (c: any) => c.setPublicDir("static"); set(Config);', 55],
+  ] as const) await is(direct + text, maybe(`2:${column}`));
+  // Other ways to import it.
+  await is(`import { Config as C } from ${config};\nC.setPublicDir("static");`, folder("2:1"));
+  await is(`import * as all from ${config};\nall.Config.setPublicDir("static");`, folder("2:5"));
+  await is('import * as cli from "@remotion/cli";\ncli.Config.setPublicDir("static");', folder("2:5"));
+  await is('import * as cli from "@remotion/cli";\ncli[process.env.X].setPublicDir("static");', maybe("1:1"));
+  await is(`const { Config } = require(${config});\nConfig.setPublicDir("static");`, maybe("1:28"));
+  await is(`const { Config } = await import(${config});\nConfig.setPublicDir("static");`, maybe("1:33"));
+  await is(`export { Config } from ${config};`);
+  await is('import { Config } from "./tools/again";\nConfig.setPublicDir("static");', folder("2:1"));
+  await is('import { Config } from "./tools/again";\nConfig.setCodec("h264");');
+  await is('import Config from "./tools/default";\nConfig.setPublicDir("static");', maybe("tools/default.ts:2:16"));
+  // One message for a file that is loaded in two ways, and one if the config has an error.
+  await is('import { a } from "./tools/set";\nconsole.log(a, require("./tools/set"));', folder("tools/set.ts:2:1"));
+  await is(`${direct}Config.setPublicDir("static"`, maybe("2:8"));
 });
 
 test("a computed import in a dependency is a warning, because it may never run", async (t) => {
