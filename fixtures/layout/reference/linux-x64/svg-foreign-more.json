@@ -525,9 +525,37 @@
       "path": "root.0.8.0.0",
       "tag": "div",
       "display": "block",
-      "box": { "x": 395, "y": 135, "width": 90, "height": 80 },
+      "box": { "x": 395, "y": 135, "width": 60, "height": 31.1875 },
       "padding": [0, 0, 0, 0],
-      "border": [0, 0, 0, 0]
+      "border": [0, 0, 0, 0],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "Poppins", "weight": "400", "size": 26, "lineHeight": 31.2, "letterSpacing": 0, "kerning": "auto", "ascent": 27, "descent": 9 },
+          "lines": [
+            {
+              "x": 395,
+              "y": 132,
+              "width": 133.265625,
+              "height": 36,
+              "baseline": 159,
+              "text": "Magic 9:41",
+              "glyphs": [
+                { "index": 0, "text": "M", "x": 395, "width": 22.390625 },
+                { "index": 1, "text": "a", "x": 417.375, "width": 17.59375 },
+                { "index": 2, "text": "g", "x": 434.953125, "width": 17.59375 },
+                { "index": 3, "text": "i", "x": 452.53125, "width": 6.40625 },
+                { "index": 4, "text": "c", "x": 458.921875, "width": 15.796875 },
+                { "index": 5, "text": " ", "x": 474.703125, "width": 6.96875 },
+                { "index": 6, "text": "9", "x": 481.65625, "width": 16.390625 },
+                { "index": 7, "text": ":", "x": 498.03125, "width": 5.546875 },
+                { "index": 8, "text": "4", "x": 503.5625, "width": 16.375 },
+                { "index": 9, "text": "1", "x": 519.921875, "width": 8.34375 }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "path": "root.0.9",
@@ -549,37 +577,9 @@
       "path": "root.0.9.0.0",
       "tag": "div",
       "display": "block",
-      "box": { "x": 520, "y": 135, "width": 60, "height": 31.1875 },
+      "box": { "x": 520, "y": 135, "width": 90, "height": 80 },
       "padding": [0, 0, 0, 0],
-      "border": [0, 0, 0, 0],
-      "text": [
-        {
-          "node": 0,
-          "font": { "family": "Poppins", "weight": "400", "size": 26, "lineHeight": 31.2, "letterSpacing": 0, "kerning": "auto", "ascent": 27, "descent": 9 },
-          "lines": [
-            {
-              "x": 520,
-              "y": 132,
-              "width": 133.265625,
-              "height": 36,
-              "baseline": 159,
-              "text": "Magic 9:41",
-              "glyphs": [
-                { "index": 0, "text": "M", "x": 520, "width": 22.390625 },
-                { "index": 1, "text": "a", "x": 542.375, "width": 17.59375 },
-                { "index": 2, "text": "g", "x": 559.953125, "width": 17.59375 },
-                { "index": 3, "text": "i", "x": 577.53125, "width": 6.40625 },
-                { "index": 4, "text": "c", "x": 583.921875, "width": 15.796875 },
-                { "index": 5, "text": " ", "x": 599.703125, "width": 6.96875 },
-                { "index": 6, "text": "9", "x": 606.65625, "width": 16.390625 },
-                { "index": 7, "text": ":", "x": 623.03125, "width": 5.546875 },
-                { "index": 8, "text": "4", "x": 628.5625, "width": 16.375 },
-                { "index": 9, "text": "1", "x": 644.921875, "width": 8.34375 }
-              ]
-            }
-          ]
-        }
-      ]
+      "border": [0, 0, 0, 0]
     },
     {
       "path": "root.0.10",

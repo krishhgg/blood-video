@@ -56,6 +56,7 @@ The film `android` is judged by the same line at frames 0, 20 and 45.
 
 **Result:** all 30 cells hold the line, on Linux x86-64, and so do the texts in them (SSIM at least 0.95 for each line). 87 boxes in the drawings are those of Chromium within the line. The recording of the boxes leaves out the transforms of CSS and of a `<g>`, so those are judged by the pictures alone. The cells whose HTML is over the edge count, because rule 1 is recorded.
 Before this result the test of the pictures failed once: a clip around the `<svg>` was taken for one that the HTML leaves. The code was changed, and neither the cells nor the line.
+Later two cells of `svg-foreign-more` changed places, because the text of one ran past the edge of the page, and that page was recorded again. The cells themselves and the line are the same.
 
 `android`: SSIM 0.9995 and no difference in flat areas at frames 0, 20 and 45, against Chrome on Linux arm64. The film is a still picture, so these are three times the same comparison.
 
