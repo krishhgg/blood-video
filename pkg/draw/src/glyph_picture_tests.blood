@@ -147,7 +147,7 @@ test "what is kept, the order of frames and the number of threads change no byte
             for i in [2u64, 0, 1, 1, 0, 2] { assert pixels_of_list(mut d, lists[i])? == want[i] }
         }
         // The same on every machine. BLOOD_THREADS sets the number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "11c4e70fa3815f35266aed1b15d79b832b37e400069860d870bf74107c20d062"
+        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "1f1d91ff878c6dd362e402be84d99ecc76cf31e2fcda3e294ee0c99cd17a8ed1"
     }
 }
 

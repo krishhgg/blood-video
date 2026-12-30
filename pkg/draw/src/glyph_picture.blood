@@ -51,11 +51,23 @@ priv fn height_scale(t: Matrix) -> f64 {
     if across == 0.0 { 0.0 } else { (t.a * t.d - t.b * t.c).abs() / across }
 }
 
+/// Where the origin of a picture goes. `at` is its place on the surface, already rounded to quarters. Chromium sends what is
+/// left of it below a whole pixel through the transform again, without the part that only scales the text. A turned
+/// picture is therefore up to a pixel away from where letters would be.
+priv fn origin_of(t: Matrix, at: Spot) -> Spot {
+    let up = height_scale(t)
+    if up == 0.0 || (is_upright(t) && t.a == t.d && t.a > 0.0) { return at }
+    let whole = Spot { x: at.x.floor(), y: at.y.floor() }
+    let (x, y) = (at.x - whole.x, at.y - whole.y)
+    Spot { x: whole.x + (t.a * x + t.c * y) / up, y: whole.y + (t.b * x + t.d * y) / up }
+}
+
 /// The picture of a glyph with its origin at `at` on the surface. `t` is from `turn_of`, and `em` the font size
 /// before it. None if nothing of it can be seen.
 priv fn badge_of(mut a: Album, f: font.Font, number: u32, glyph: u32, p: font.GlyphPicture, t: Matrix, em: f64, at: Spot, after: u64, w: u32, h: u32) -> Option<Badge> fails { AlbumFull, BadPicture } {
     let scale = em / p.ppem.to_f64()
-    let m = Matrix { a: t.a * scale, b: t.b * scale, c: t.c * scale, d: t.d * scale, e: at.x, f: at.y }
+    let origin = origin_of(t, at)
+    let m = Matrix { a: t.a * scale, b: t.b * scale, c: t.c * scale, d: t.d * scale, e: origin.x, f: origin.y }
     let det = m.a * m.d - m.b * m.c
     if det == 0.0 || !(det.abs() <= MAX_MATRIX) { return .None }
     let (left, top, width, height) = (p.left.to_f64(), p.top.to_f64(), p.width.to_f64(), p.height.to_f64())
