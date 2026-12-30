@@ -1,0 +1,426 @@
+/// A script that asks for sizes on one thread, and the answers from another. Fixed numbers, no layout.
+namespace bvideo.js
+
+/// Frame n asks for node n, first with a message and then without one. `ops` of the frame is the text of what it got.
+priv const ASKS: str = r#"
+    const { sizes } = bloodVideo;
+    const FONTS = JSON.stringify([{ id: 1, family: "Inter", url: "public/i.woff2", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" }]);
+    const text = (value) => Uint8Array.from(JSON.stringify(value), (c) => c.charCodeAt(0));
+    const done = (value) => ({ made: true, ops: text(value), diagnostics: [], fonts: [], stack: null });
+    bloodVideo.connect({
+        waitingFor: () => [],
+        compositions: () => [typeof sizes],
+        evaluate({ composition, frame }) {
+            if (composition === "Fonts") return done(sizes(null, frame, "no list"));
+            const ask = () => [sizes(new Uint8Array([frame, 7]), frame, FONTS), sizes(null, frame, "[]")];
+            if (composition === "Catches") { try { return done(ask()); } catch (error) { return done(error.message); } }
+            if (composition === "Handles") return Promise.resolve().then(ask).catch((error) => error.message).then(done);
+            return done(ask());
+        },
+    })"#
+
+priv struct Script { desk: DeskKey, composition: str, first: u32, step: u32, count: u32, run_limit_ms: f64 }
+
+/// What one thread with a runtime gets, one text for each frame. An error ends it.
+priv fn run_script(s: Script) -> Vec<str> needs { Engine } {
+    let out: Vec<str> = []
+    try {
+        let rt = Runtime.open_at(Config { run_limit_ms: s.run_limit_ms }, s.desk)?
+        defer Runtime.close(move rt)
+        rt.load_source("test.js", ASKS)?
+        for k in 0..s.count {
+            let n = s.first + k * s.step
+            out.push(decode_text(rt.evaluate(s.composition, "{}", n, 0.0)?.ops))
+        }
+    } catch { e => out.push("$e") }
+    out
+}
+
+priv fn start_script(s: Script) -> std.sys.Thread<Vec<str>> needs { Engine, std.sys.Threads } fails { Error } {
+    match std.sys.Thread.spawn(s.clone(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move s => run_script(s) }) {
+        .Ok(t) => t,
+        .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+    }
+}
+
+/// Answers until nobody asks any more. Gives how many calls have ended.
+priv fn answer_all(mut desk: Desk) -> u32 needs { Engine } {
+    let ended = 0u32
+    while true {
+        match desk.next() {
+            .Asked(q) => {
+                let ops = match q.ops { .Some(bytes) => bytes.len().to_f64() + bytes[0].to_f64() / 256.0, .None => -1.0 }
+                desk.answer([q.node.to_f64() * 0.1, ops, q.fonts.len().to_f64()])
+            },
+            .CallEnded => ended += 1,
+            .Left => return ended,
+        }
+    }
+    ended
+}
+
+test "a script gets the numbers of another thread, for each question of each frame" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "A", first: 1, step: 2, count: 2, run_limit_ms: 60000.0 })?
+        let ended = answer_all(mut desk)
+        assert std.sys.Thread.join(move script) == ["[[0.1,2.00390625,1],[0.1,-1,0]]", "[[0.30000000000000004,2.01171875,1],[0.30000000000000004,-1,0]]"]
+        assert ended == 2
+    }
+}
+
+/// Answers for one worker on a thread of its own, as the renderer will.
+priv fn run_worker(s: Script) -> Vec<str> needs { Engine, std.sys.Threads } {
+    try {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), ..s.clone() })?
+        let _ = answer_all(mut desk)
+        std.sys.Thread.join(move script)
+    } catch { e => ["$e"] }
+}
+
+/// All frames in their order, from this many workers at once.
+priv fn with_workers(workers: u32, frames: u32) -> Vec<str> needs { Engine, std.sys.Threads } fails { Error } {
+    let none = Desk.open()?
+    let nobody = none.key()
+    Desk.close(move none)
+    let threads: Vec<std.sys.Thread<Vec<str>>> = []
+    let no_thread = ""
+    for k in 0..workers {
+        let s = Script { desk: nobody, composition: "A", first: k, step: workers, count: frames / workers, run_limit_ms: 60000.0 }
+        match std.sys.Thread.spawn(s.clone(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move s => run_worker(s) }) {
+            .Ok(t) => threads.push(move t),
+            .Err(e) => no_thread = e.error.kind.message(),
+        }
+    }
+    let parts: Vec<Vec<str>> = []
+    for t in move threads { parts.push(std.sys.Thread.join(move t)) }
+    if no_thread != "" { fail Error.BadInput { reason: "no thread: $no_thread" } }
+    let out: Vec<str> = []
+    for n in 0..frames {
+        let part = parts[(n % workers).to_u64()]
+        out.push(part.get((n / workers).to_u64()) ?? "missing: $part")
+    }
+    out
+}
+
+priv const ASKS_BOTH: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [typeof bloodVideo.visiblePart], evaluate() {
+    const { sizes, visiblePart } = bloodVideo, got = [];
+    for (const args of [[new Uint8Array([1]), 4, "[]"], [null, 5, "[]"], [new Uint8Array(0), 6, "[]"]]) got.push(sizes(...args), visiblePart(...args));
+    for (const args of [[[1], 4, "[]"], [null, "4", "[]"]]) try { visiblePart(...args); } catch (error) { got.push(error.message); }
+    return { made: true, ops: Uint8Array.from(JSON.stringify(got), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+priv fn ask_once(desk: DeskKey, source: str) -> str needs { Engine } {
+    try {
+        let rt = Runtime.open_at(Config {}, desk)?
+        defer Runtime.close(move rt)
+        rt.load_source("test.js", source)?
+        decode_text(rt.evaluate("A", "{}", 0, 0.0)?.ops)
+    } catch { e => "$e" }
+}
+
+test "a question for the visible part says so, and shares the operations with those for sizes" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_BOTH) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${if q.about == .VisiblePart { "part" } else { "sizes" }} ${q.node} ${if q.ops is .Some(b) { "${b.len()}" } else { "-" }}")
+            desk.answer(if q.about == .VisiblePart { [0.0, 1.5, -1.0, -1.0] } else { [7.0] })
+        }
+        assert std.text.join(asked, ", ") == "sizes 4 1, part 4 1, sizes 5 -, part 5 -, sizes 6 0, part 6 0"
+        assert std.sys.Thread.join(move script) == "[[7],[0,1.5,-1,-1],[7],[0,1.5,-1,-1],[7],[0,1.5,-1,-1],\"bloodVideo.visiblePart needs a Uint8Array or null\",\"bloodVideo.visiblePart needs the number of a node and the fonts as text\"]"
+    }
+}
+
+priv const ASKS_COMPUTED: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const { sizes, computed } = bloodVideo, got = [];
+    for (const [ops, node, name] of [[new Uint8Array([1]), 1, "background-color"], [null, 2, "größe"], [null, 3, "display"], [null, 4, "color"], [null, 5, ""]]) try { got.push(computed(ops, node, "[]", name)); } catch (error) { got.push([error.message]); }
+    for (const node of [6, 7]) try { got.push(sizes(null, node, "[]")); } catch (error) { got.push([error.message]); }
+    for (const args of [[null, 8, "[]"], [null, 8, "[]", 8], [[1], 8, "[]", "color"]]) try { computed(...args); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(unescape(encodeURIComponent(JSON.stringify(got))), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a question for a computed value has a name and gets a text" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_COMPUTED) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${q.about == .Computed} ${q.node} ${q.name} ${q.ops.is_some()}")
+            match q.node {
+                1 => desk.answer_text("rgb(1, 2, 3)"),
+                2 => desk.answer_text("ä€"),
+                3 => desk.refuse("it is not known"),
+                4 => desk.answer([1.0]),
+                5 => desk.answer_text(""),
+                6 => desk.answer_text("7"),
+                _ => desk.answer([7.0]),
+            }
+        }
+        assert std.text.join(asked, ", ") == "true 1 background-color true, true 2 größe false, true 3 display false, true 4 color false, true 5  false, false 6  false, false 7  false"
+        let wrong = "[\"the renderer gave an answer of the wrong kind\"]"
+        assert std.sys.Thread.join(move script) == "[\"rgb(1, 2, 3)\",\"ä€\",[\"it is not known\"],$wrong,\"\",$wrong,[7],[\"bloodVideo.computed needs the name of a property\"],[\"bloodVideo.computed needs the name of a property\"],[\"bloodVideo.computed needs a Uint8Array or null\"]]"
+    }
+}
+
+priv const ASKS_SOUND: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const { sizes, soundLength } = bloodVideo, got = [];
+    for (const asset of ["a.wav", "größe \0.mp3", "broken.wav", "text.wav", ""]) try { got.push(soundLength(asset)); } catch (error) { got.push([error.message]); }
+    got.push(sizes(new Uint8Array([1, 2]), 9, "[]"), soundLength("a.wav", 5, 6));
+    for (const args of [[], [7], [null, 1, "[]"]]) try { soundLength(...args); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(unescape(encodeURIComponent(JSON.stringify(got))), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a question for the length of a sound has the asset and nothing of the elements" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_SOUND) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${q.about == .SoundLength} ${q.node} ${q.name.len()} ${q.ops.is_some()} ${q.fonts.len()}")
+            match q.name {
+                "a.wav" => desk.answer([1234567.0, 44100.0]),
+                "größe \u{0}.mp3" => desk.answer([0.0, 48000.0]),
+                "broken.wav" => desk.refuse("{\"code\":\"BV1\"}"),
+                "text.wav" => desk.answer_text("7"),
+                _ => desk.answer([7.0]),
+            }
+        }
+        assert std.text.join(asked, ", ") == "true 0 5 false 0, true 0 13 false 0, true 0 10 false 0, true 0 8 false 0, true 0 0 false 0, false 9 0 true 0, true 0 5 false 0"
+        let wrong = "[\"bloodVideo.soundLength needs the asset as text\"]"
+        assert std.sys.Thread.join(move script) == "[[1234567,44100],[0,48000],[\"{\\\"code\\\":\\\"BV1\\\"}\"],[\"the renderer gave an answer of the wrong kind\"],[7],[7],[1234567,44100],$wrong,$wrong,$wrong]"
+    }
+}
+
+/// The first request comes while the bundle loads.
+priv const FETCHES: str = r#"const { fetch, body } = bloodVideo, early = [fetch("early"), body(1, true)];
+bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const got = [...early], codes = (text) => Array.from(text, (c) => c.codePointAt(0).toString(16)).join(" ");
+    got.push(fetch("[\"größe\"]"), Array.from(new Uint8Array(body(2, false))), body(3).byteLength, codes(body(2, true)), body(3, true), body(4294967295) instanceof ArrayBuffer);
+    for (const run of [() => fetch("refuse"), () => fetch("number"), () => body(5), () => fetch(), () => body("1"), () => body(-1), () => body(1.5), () => body(NaN), () => body(4294967296)]) try { got.push(run()); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(unescape(encodeURIComponent(JSON.stringify(got))), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a script gets files from the web, as a text about them and as bytes" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, FETCHES) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        // A BOM, a letter, then wrong bytes: part of a longer character, one that cannot begin a character, half of a surrogate pair, and an end too early.
+        let mixed: Vec<u8> = [0xef, 0xbb, 0xbf, 0xc3, 0xa4, 0xe2, 0x82, 0x61, 0xff, 0xed, 0xa0, 0x80, 0xf0, 0x9f, 0x98, 0x80, 0x00, 0xef, 0xbb, 0xbf, 0xf0, 0x9f]
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${if q.about == .Fetch { "fetch" } else { "body" }} ${q.node} ${q.name} ${q.ops.is_some() || q.fonts.len() > 0}")
+            match (q.about, q.name, q.node) {
+                (.Fetch, "refuse", _) => desk.refuse("no network"),
+                (.Fetch, "number", _) => desk.answer([1.0]),
+                (.Fetch, name, _) => desk.answer_text("ä $name"),
+                (_, _, 2) => desk.answer_bytes(mixed),
+                (_, _, 3) => desk.answer_bytes([]),
+                (_, _, 5) => desk.answer_text("7"),
+                _ => desk.answer_bytes([0x61]),
+            }
+        }
+        assert std.text.join(asked, ", ") == "fetch 0 early false, body 1  false, fetch 0 [\"größe\"] false, body 2  false, body 3  false, body 2  false, body 3  false, body 4294967295  false, fetch 0 refuse false, fetch 0 number false, body 5  false"
+        let wrong = "[\"the renderer gave an answer of the wrong kind\"]"
+        let number = "[\"bloodVideo.body needs the number of a body\"]"
+        assert std.sys.Thread.join(move script) == "[\"ä early\",\"a\",\"ä [\\\"größe\\\"]\",[239,187,191,195,164,226,130,97,255,237,160,128,240,159,152,128,0,239,187,191,240,159],0,\"e4 fffd 61 fffd fffd fffd fffd 1f600 0 feff fffd\",\"\",true,[\"no network\"],$wrong,$wrong,[\"bloodVideo.fetch needs the requests as text\"],$number,$number,$number,$number,$number]"
+    }
+}
+
+priv const ASKS_SAMPLES: str = r#"bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const { soundLength, soundRange, soundSamples } = bloodVideo, got = [];
+    got.push(soundLength("a.wav"), soundRange("a.wav", 1), Array.from(new Float32Array(soundSamples("a.wav", 1, 9007199254740991, 3))), soundSamples("b.wav", 0, 0, 0).byteLength);
+    for (const args of [["refuse", 0, 0, 1], ["numbers", 0, 0, 1], [1, 0, 0, 1], ["a", -1, 0, 1], ["a", 0, 0.5, 1], ["a", 0, 9007199254740992, 1], ["a", 0, 0, 4294967296], ["a", 0, 0]]) try { got.push(soundSamples(...args)); } catch (error) { got.push(error.message); }
+    for (const args of [["a"], [null, 0]]) try { got.push(soundRange(...args)); } catch (error) { got.push(error.message); }
+    return { made: true, ops: Uint8Array.from(JSON.stringify(got), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a script gets the range of a channel and samples of it" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_SAMPLES) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${q.name} ${q.node} ${q.start} ${q.count}")
+            match (q.about, q.name) {
+                (.SoundLength, _) => desk.answer([1000.0, 44100.0, 2.0]),
+                (.SoundRange, _) => desk.answer([-0.5, 0.25]),
+                (_, "refuse") => desk.refuse("no such file"),
+                (_, "numbers") => desk.answer([1.0]),
+                (_, "b.wav") => desk.answer_bytes([]),
+                // 1, -0.5 and 0.25 as floats of 32 bits, the lowest byte first.
+                _ => desk.answer_bytes([0, 0, 0x80, 0x3f, 0, 0, 0, 0xbf, 0, 0, 0x80, 0x3e]),
+            }
+        }
+        assert std.text.join(asked, ", ") == "a.wav 0 0 0, a.wav 1 0 0, a.wav 1 9007199254740991 3, b.wav 0 0 0, refuse 0 0 1, numbers 0 0 1"
+        let needs = "\"bloodVideo.soundSamples needs"
+        assert std.sys.Thread.join(move script) == "[[1000,44100,2],[-0.5,0.25],[1,-0.5,0.25],0,\"no such file\",\"the renderer gave an answer of the wrong kind\",$needs the asset as text\",$needs the number of a channel\",$needs the first sample\",$needs the first sample\",$needs how many samples\",$needs how many samples\",\"bloodVideo.soundRange needs the number of a channel\",\"bloodVideo.soundRange needs the asset as text\"]"
+    }
+}
+
+priv const ASKS_RULES: str = r#"const { rule } = bloodVideo, early = rule(".a { color: red }");
+bloodVideo.connect({ waitingFor: () => [], compositions: () => [], evaluate() {
+    const got = [early];
+    for (const args of [["größe"], [""], ["refuse"], ["number"], [], [{}]]) try { got.push(rule(...args)); } catch (error) { got.push([error.message]); }
+    return { made: true, ops: Uint8Array.from(JSON.stringify(got), (c) => c.charCodeAt(0)), diagnostics: [], fonts: [], stack: null };
+} })"#
+
+test "a script asks whether a rule is taken, also while it loads" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = match std.sys.Thread.spawn(desk.key(), std.sys.Thread.Options { stack_bytes: .Some(8_388_608) }, { move key => ask_once(key, ASKS_RULES) }) {
+            .Ok(t) => t,
+            .Err(e) => fail Error.BadInput { reason: "no thread: ${e.error.kind.message()}" },
+        }
+        let asked: Vec<str> = []
+        while desk.next() is .Asked(q) {
+            asked.push("${q.about == .Rule} ${q.name} ${q.node} ${q.ops.is_some()}")
+            match q.name {
+                "refuse" => desk.refuse("no"),
+                "number" => desk.answer([1.0]),
+                "" => desk.answer_text("refused"),
+                _ => desk.answer_text("taken"),
+            }
+        }
+        assert std.text.join(asked, ", ") == "true .a { color: red } 0 false, true größe 0 false, true  0 false, true refuse 0 false, true number 0 false"
+        let needs = "[\"bloodVideo.rule needs the rule as text\"]"
+        assert std.sys.Thread.join(move script) == "[\"taken\",\"taken\",\"refused\",[\"no\"],[\"the renderer gave an answer of the wrong kind\"],$needs,$needs]"
+    }
+}
+
+test "1, 4 and 8 workers get the same answers" {
+    provide { Engine, std.sys.Threads.Live } {
+        let alone = with_workers(1, 64)?
+        assert alone.len() == 64 && alone[63].starts_with("[[6.3") && alone[63].ends_with(",-1,0]]")
+        for _ in 0..5 {
+            assert with_workers(4, 64)? == alone
+            assert with_workers(8, 64)? == alone
+        }
+    }
+}
+
+test "if the thread that answers is gone, a script that waits stops with an error, also if it catches it" {
+    provide { Engine, std.sys.Threads.Live } {
+        for composition in ["A", "Catches", "Handles"] {
+            for questions in 0u32..2 {
+                let desk = Desk.open()?
+                let script = start_script(Script { desk: desk.key(), composition: composition.clone(), first: 1, step: 1, count: 2, run_limit_ms: 60000.0 }) catch { e => {
+                    Desk.close(move desk)
+                    fail e
+                } }
+                // It is gone while the first or the second question waits.
+                for k in 0..questions + 1 {
+                    let asked = match desk.next() { .Asked(_) => true, _ => false }
+                    assert asked
+                    if k < questions { desk.answer([1.0]) }
+                }
+                Desk.close(move desk)
+                let out = std.sys.Thread.join(move script)
+                assert out.len() == 1
+                assert out[0].contains("Exception") && out[0].contains("the renderer has stopped answering questions")
+            }
+        }
+    }
+}
+
+test "a size that the renderer refuses is an error in the script with the reason, and the next call goes on" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "Catches", first: 0, step: 1, count: 3, run_limit_ms: 60000.0 })?
+        let ended = 0u32
+        while true {
+            match desk.next() {
+                // Frame 1 gets no answer, and frame 2 more numbers than there can be.
+                .Asked(q) => match q.node {
+                    0 => desk.refuse("float is not supported"),
+                    1 => (),
+                    _ => desk.answer(Vec.filled<f64>(33, 0.0)),
+                },
+                .CallEnded => ended += 1,
+                .Left => break,
+            }
+        }
+        assert std.sys.Thread.join(move script) == ["\"float is not supported\"", "\"the renderer gave no answer\"", "\"the renderer answered with too many numbers\""]
+        assert ended == 3
+    }
+}
+
+test "a renderer that never answers meets the time limit of the call" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "Catches", first: 0, step: 1, count: 1, run_limit_ms: 300.0 })?
+        let asked = match desk.next() { .Asked(_) => true, _ => false }
+        assert asked
+        let out = std.sys.Thread.join(move script)
+        assert out.len() == 1 && out[0].contains("RunLimit")
+        desk.answer([1.0]) // Too late, and it does nothing.
+        let ended = match desk.next() { .CallEnded => true, _ => false }
+        let left = match desk.next() { .Left => true, _ => false }
+        assert ended && left
+    }
+}
+
+test "a bad list of fonts is refused before the renderer sees the question" {
+    provide { Engine, std.sys.Threads.Live } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        let script = start_script(Script { desk: desk.key(), composition: "Fonts", first: 0, step: 1, count: 1, run_limit_ms: 60000.0 })?
+        assert answer_all(mut desk) == 1
+        assert std.sys.Thread.join(move script)[0].contains("the bundle did not say which fonts there are")
+    }
+}
+
+test "nobody waits for a runtime that does not come" {
+    provide { Engine } {
+        let desk = Desk.open()?
+        defer Desk.close(move desk)
+        assert try { Runtime.close(Runtime.open_at(Config { epoch_ms: 1e300 }, desk.key())?); false } catch { Error.BadInput { .. } => true, e => fail e }
+        let left = match desk.next() { .Left => true, _ => false }
+        assert left
+        // A thread that ends before it opens one.
+        let other = Desk.open()?
+        defer Desk.close(move other)
+        other.key().leave()
+        let left_too = match other.next() { .Left => true, _ => false }
+        assert left_too
+    }
+}
+
+test "without a desk there is no question, and a desk that is closed is refused" {
+    provide { Engine } {
+        let rt = open_with(ASKS)?
+        defer Runtime.close(move rt)
+        assert rt.compositions("{}")? == "[\"undefined\"]"
+        let desk = Desk.open()?
+        let key = desk.key()
+        Desk.close(move desk)
+        assert try { Runtime.close(Runtime.open_at(Config {}, key)?); false } catch { Error.BadInput { .. } => true, e => fail e }
+    }
+}

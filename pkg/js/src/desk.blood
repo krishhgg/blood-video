@@ -1,0 +1,151 @@
+/// How a script asks the renderer for the layout while it runs, and waits for the answer.
+namespace bvideo.js
+
+const DESK_CALL_ENDED: i32 = 0
+const DESK_QUESTION: i32 = 1
+const ABOUT_VISIBLE_PART: i32 = 1
+const ABOUT_COMPUTED: i32 = 2
+const ABOUT_SOUND_LENGTH: i32 = 3
+const ABOUT_FETCH: i32 = 4
+const ABOUT_BODY: i32 = 5
+const ABOUT_SOUND_RANGE: i32 = 6
+const ABOUT_SOUND_SAMPLES: i32 = 7
+const ABOUT_RULE: i32 = 8
+
+/// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
+/// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
+/// a thread that is gone.
+pub linear struct Desk { priv id: u64 }
+
+/// The number of a [[Desk]], for the thread that has the runtime. It keeps nothing alive, and is never used twice.
+@derive(Copy, Eq, Show)
+pub struct DeskKey { priv id: u64 }
+
+/// What a script wants to know. The host does not look at the numbers, so the renderer and the writing API agree on them.
+@derive(Copy, Eq, Show)
+pub enum About {
+    /// `bloodVideo.sizes`
+    Sizes
+    /// `bloodVideo.visiblePart`: what the elements around it leave of its border box.
+    VisiblePart
+    /// `bloodVideo.computed`: the text that a browser gives for a property of the computed style. The name is in [[Question.name]].
+    Computed
+    /// `bloodVideo.soundLength`: how long a sound file is. The asset is in [[Question.name]]. This is not about an element, so there are no operations, the
+    /// node is 0 and there are no fonts.
+    SoundLength
+    /// `bloodVideo.fetch`: what came of requests to the web or for files of the project. They are in [[Question.name]], as the script gave them. This is not
+    /// about an element either. The script waits as long as it takes: `run_limit_ms` does not count this time.
+    Fetch
+    /// `bloodVideo.body`: the bytes of one answer. Its number is in [[Question.node]].
+    Body
+    /// `bloodVideo.soundRange`: the lowest and the highest sample of a channel. The asset is in [[Question.name]] and the channel in [[Question.node]].
+    SoundRange
+    /// `bloodVideo.soundSamples`: a piece of a channel. The asset and the channel are where `SoundRange` has them, and [[Question.start]] and [[Question.count]] say which
+    /// samples. The answer is bytes.
+    SoundSamples
+    /// `bloodVideo.rule`: whether a browser takes a CSS rule. The rule is in [[Question.name]], and the answer is a text. It depends on nothing else.
+    Rule
+}
+
+pub struct Question {
+    pub about: About
+    /// The operations since the last question, as a whole SceneOps message. None if nothing has changed.
+    pub ops: Option<Vec<u8>>
+    /// The id of the element in SceneOps, the number for [[About.Body]], or the channel of a sound.
+    pub node: u32
+    /// The CSS name of a property, such as `background-color`, for [[About.Computed]], the asset of a sound, the requests for [[About.Fetch]], or the rule for [[About.Rule]]. Else empty.
+    pub name: str
+    /// The first sample and how many, for [[About.SoundSamples]]. Else 0.
+    pub start: u64
+    pub count: u32
+    /// All fonts that text may use at this moment, as in [[Evaluation]]. They take the place of those of the last question.
+    pub fonts: Vec<FontRequest>
+}
+
+pub enum Next {
+    /// Answer it with [[Desk.answer]], [[Desk.answer_text]], [[Desk.answer_bytes]] or [[Desk.refuse]]. If you do nothing, the next [[Desk.next]] refuses it.
+    Asked(Question)
+    /// A [[Runtime.compositions]] or [[Runtime.evaluate]] has ended, with a result or an error. This comes once for each.
+    CallEnded
+    /// The runtime is closed or could not be opened. Nobody will ask any more.
+    Left
+}
+
+/// Fails with `OutOfMemory`.
+pub fn Desk.open() -> Desk needs { Engine } fails { Error } {
+    let id = Engine.desk_open()
+    if id == 0 { fail Error.OutOfMemory }
+    Desk { id }
+}
+
+pub fn Desk.close(move desk: Desk) needs { Engine } {
+    let Desk { id } = move desk
+    Engine.desk_close(id)
+}
+
+pub fn Desk.key(desk: Desk) -> DeskKey { DeskKey { id: desk.id } }
+
+/// For a thread that got the key and ends without a runtime. [[Runtime.close]] and a failed [[Runtime.open_at]] do the same.
+pub fn DeskKey.leave(key: DeskKey) needs { Engine } {
+    Engine.desk_leave(key.id)
+}
+
+/// Waits for what comes next.
+pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
+    while true {
+        match Engine.desk_next(desk.id) {
+            DESK_CALL_ENDED => return .CallEnded,
+            DESK_QUESTION => (),
+            _ => return .Left,
+        }
+        let text = Vec.filled<u8>(Engine.desk_fonts_len(desk.id), 0)
+        let _ = Engine.desk_fonts_read(desk.id, mut text)
+        let fonts = try { std.json.decode<Vec<FontRequest>>(decode_text(text))? } catch {
+            std.json.Bad { .. } => {
+                desk.refuse("the bundle did not say which fonts there are")
+                continue
+            },
+        }
+        let ops: Option<Vec<u8>> = .None
+        if Engine.desk_has_ops(desk.id) {
+            let bytes = Vec.filled<u8>(Engine.desk_ops_len(desk.id), 0)
+            let _ = Engine.desk_ops_read(desk.id, mut bytes)
+            ops = .Some(bytes)
+        }
+        let about: About = match Engine.desk_about(desk.id) {
+            ABOUT_VISIBLE_PART => .VisiblePart,
+            ABOUT_COMPUTED => .Computed,
+            ABOUT_SOUND_LENGTH => .SoundLength,
+            ABOUT_FETCH => .Fetch,
+            ABOUT_BODY => .Body,
+            ABOUT_SOUND_RANGE => .SoundRange,
+            ABOUT_SOUND_SAMPLES => .SoundSamples,
+            ABOUT_RULE => .Rule,
+            _ => .Sizes,
+        }
+        let name = Vec.filled<u8>(Engine.desk_name_len(desk.id), 0)
+        let _ = Engine.desk_name_read(desk.id, mut name)
+        return .Asked(Question { about, ops, node: Engine.desk_node(desk.id), name: decode_text(name), start: Engine.desk_start(desk.id), count: Engine.desk_count(desk.id), fonts })
+    }
+    .Left
+}
+
+/// At most 32 numbers. The script gets them as they are. For [[About.Computed]], [[About.Fetch]] and [[About.Rule]] use [[Desk.answer_text]], and for [[About.Body]] and [[About.SoundSamples]] [[Desk.answer_bytes]]: an answer of the wrong kind refuses the question.
+pub fn Desk.answer(mut desk: Desk, numbers: Vec<f64>) needs { Engine } {
+    Engine.desk_answer(desk.id, numbers)
+}
+
+/// The answer for [[About.Computed]], [[About.Fetch]] and [[About.Rule]]. The script gets the text as it is.
+pub fn Desk.answer_text(mut desk: Desk, text: str) needs { Engine } {
+    Engine.desk_answer_text(desk.id, std.bytes.of_str(text))
+}
+
+/// The answer for [[About.Body]] and [[About.SoundSamples]]. The script gets an `ArrayBuffer`, or for `Body` the text that a browser makes of it if it wants that.
+pub fn Desk.answer_bytes(mut desk: Desk, bytes: [u8]) needs { Engine } {
+    Engine.desk_answer_bytes(desk.id, bytes)
+}
+
+/// The script gets an `Error` with this text.
+pub fn Desk.refuse(mut desk: Desk, why: str) needs { Engine } {
+    Engine.desk_refuse(desk.id, std.bytes.of_str(why))
+}
