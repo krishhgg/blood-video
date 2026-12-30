@@ -209,7 +209,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 2836
+        assert letters == 3268
     }
 }
 
