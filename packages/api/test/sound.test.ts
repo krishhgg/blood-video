@@ -2,7 +2,7 @@
 import { runJobs } from "./plain-engine.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type ComponentType, createElement as h, Fragment, type ReactNode } from "react";
+import { Activity, type ComponentType, createElement as h, Fragment, type ReactNode } from "react";
 import type { ReplayedSound } from "./engine-host.ts";
 
 const { frame, Replayer } = await import("./engine-host.ts");
@@ -32,6 +32,7 @@ async function heard(show: Show, at = 0): Promise<{ sounds: ReplayedSound[]; sto
 }
 const H = (props: object = {}) => h(Html5Audio as ComponentType<object>, { src: "/public/a.wav", ...props } as object);
 const M = (props: object = {}) => h(MediaAudio as ComponentType<object>, { src: "/public/a.wav", ...props } as object);
+const act = (mode: "hidden" | "visible", children: ReactNode) => h(Activity, { mode, children });
 const both = [["Html5Audio", H], ["@remotion/media", M]] as const;
 const plain = { source: null, asset: "/public/a.wav", localFrame: 0, volume: 1, monoVolume: 1, playbackRate: 1, looped: false, trimStart: 0, trimEnd: null };
 
@@ -100,6 +101,41 @@ for (const [name, A] of both) {
     assert.deepEqual(await volume({ volume: ramp, loop: true, loopVolumeCurveBehavior: "extend" }, 3), [0.3]);
     assert.deepEqual(await volume({ volume: 0.5, loop: true }, 3), [0.5]);
     assert.deepEqual(await volume({ loop: true, loopVolumeCurveBehavior: "other" }), [1, "loopBehavior"]);
+  });
+
+  test(`${name}: a volume function counts from the first frame that is heard`, async () => {
+    /** The frame that the function gets, useCurrentFrame() beside it, and the frame of the sound. */
+    const at = async (n: number, props: object, ...inner: object[]) => {
+      const got: number[] = [];
+      const Both = () => [h("i", { key: 0 }, got.push(useCurrentFrame()) && null), h(Fragment, { key: 1 }, A({ volume: (frame: number) => (got.push(frame), 1) }))];
+      const { sounds, stops } = await heard(() => [props, ...inner].reduceRight<ReactNode>((child, around) => h(Sequence, around, child), h(Both)), n);
+      assert.deepEqual([stops, sounds.length], [[], 1]);
+      return [got.at(-1), got.at(-2), sounds[0]!.localFrame];
+    };
+    // Recorded, all of them.
+    assert.deepEqual([await at(10, { from: 10, trimBefore: 5 }), await at(12, { from: 10, trimBefore: 5 })], [[0, 5, 5], [2, 7, 7]]);
+    assert.deepEqual([await at(0, { from: -5 }), await at(3, { from: -5 })], [[0, 5, 5], [3, 8, 8]]);
+    assert.deepEqual(await at(10, { from: 10 }, { from: -5 }), [0, 5, 5]);
+    assert.deepEqual(await at(10, { from: 10, trimBefore: 5 }, { from: 0 }), [0, 5, 5]);
+    assert.deepEqual(await at(13, { from: 10, trimBefore: 5 }, { from: 8 }), [0, 0, 0]);
+  });
+
+  test(`${name}: a sound in a hidden <Activity> is silent`, async () => {
+    // Recorded: from the start, and from the first hidden frame on.
+    const within = (isHidden: (n: number) => boolean, child: ReactNode): Show => (n) => act(isHidden(n) ? "hidden" : "visible", child);
+    const none = { sounds: [], stops: [] };
+    for (const child of [A(), h("div", null, h("p", null, A()))]) {
+      const always = within(() => true, child);
+      for (const n of [0, 1, 20]) assert.deepEqual(await heard(always, n), none);
+      // In any order, because a worker takes the frames that are left.
+      const later = within((n) => n >= 15, child);
+      for (const n of [14, 15, 16, 3, 40, 0]) assert.equal((await heard(later, n)).sounds.length, n < 15 ? 1 : 0, `frame ${n}`);
+    }
+    const beside = await heard(() => h(Fragment, null, act("hidden", A()), A({ src: "/public/b.wav" })));
+    assert.deepEqual(beside.sounds.map(({ asset }) => asset), ["/public/b.wav"]);
+    // Of two equal sounds one is heard, and that is not the hidden one.
+    const pair = await heard(() => h(Fragment, null, A({ volume: 0.1 }), act("hidden", A({ volume: 0.2 })), act("visible", A({ volume: 0.3 })), act("hidden", A({ volume: 0.4 }))));
+    assert.deepEqual(pair.sounds.map(({ volume }) => volume), [A === H ? 0.1 : 0.3]);
   });
 
   // The sound itself stays listed, so that the render command can also say that its file is missing.

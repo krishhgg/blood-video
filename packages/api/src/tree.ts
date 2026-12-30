@@ -110,8 +110,8 @@ export function take(parent: Container, child: HostNode): void {
   children.splice(children.indexOf(child), 1);
 }
 
-export function find(parent: Container, tag: string): HostElement[] {
-  return parent.children.flatMap((child) => (child instanceof HostText ? [] : child.tag === tag ? [child] : find(child, tag)));
+export function find(parent: Container, tag: string, onlyShown = false): HostElement[] {
+  return parent.children.flatMap((child) => (child instanceof HostText || (onlyShown && child.hidden) ? [] : child.tag === tag ? [child] : find(child, tag, onlyShown)));
 }
 
 const plain = (text: string) => text.toLowerCase().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
@@ -177,7 +177,7 @@ export class Scene {
     const bytes = this.#writer.finish();
     // Only then, because it walks through the whole tree once more. #children() does not meet the sounds in the order of the tree.
     if (!this.#hasSound || bytes === null) return { bytes, problems: this.#problems };
-    return { bytes: withSounds(bytes, soundsHeard(find(stage, SOUND).map(({ props }) => props["heard"] as Heard))), problems: this.#problems };
+    return { bytes: withSounds(bytes, soundsHeard(find(stage, SOUND, true).map(({ props }) => props["heard"] as Heard))), problems: this.#problems };
   }
 
   /** To be called when React has dropped the tree. Keeps only the ids, so that the old elements are not in memory beside the new ones. */
