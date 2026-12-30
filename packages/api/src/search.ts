@@ -4,7 +4,7 @@
 // ones there are, is an error, and so is every other selector. An empty list always means that there is nothing.
 import { boxesInBody } from "./body.ts";
 import { inPage } from "./sizes.ts";
-import { type HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { type HostElement, type HostNode, HostText, PROBLEM, STAGE } from "./tree.ts";
 
 interface Attribute {
   name: string;
@@ -107,6 +107,8 @@ function fits(node: HostElement, one: Compound, refuse: Refuse): boolean {
 }
 
 const elementsIn = (nodes: readonly HostNode[]): HostElement[] => nodes.filter((node): node is HostElement => !(node instanceof HostText) && node.tag !== PROBLEM);
+/** Null at the top of what the project renders. Our own element around it is not in a page. */
+const parentOf = ({ parent }: HostElement): HostElement | null => (parent === null || parent.tag === STAGE ? null : parent);
 /** Whether the selector up to its part `at` matches this element. */
 function matches(node: HostElement, chain: readonly Compound[], at: number, refuse: Refuse): boolean {
   const one = chain[at]!;
@@ -114,7 +116,7 @@ function matches(node: HostElement, chain: readonly Compound[], at: number, refu
   if (at === 0) return true;
   const before = chain[at - 1]!;
   if (one.joint === " " || one.joint === ">") {
-    for (let up = node.parent; up !== null; up = up.parent) {
+    for (let up = parentOf(node); up !== null; up = parentOf(up)) {
       if (matches(up, chain, at - 1, refuse)) return true;
       if (one.joint === ">") return false;
     }
@@ -124,13 +126,14 @@ function matches(node: HostElement, chain: readonly Compound[], at: number, refu
     if (at === 1 && isBare && (one.joint === " " ? before.tag === "html" || before.tag === "body" : before.tag === "body" && node.isInBody)) return true;
     return refuse("it asks for an element around those of the project, and which ones there are is not known here");
   }
-  const siblings = elementsIn(node.parent !== null ? node.parent.shownChildren : node.isInPage ? (node.isInBody ? [] : inPage()) : [node]);
+  const parent = parentOf(node);
+  const siblings = elementsIn(parent !== null ? parent.shownChildren : node.isInPage ? (node.isInBody ? [] : inPage()) : [node]);
   const place = siblings.indexOf(node);
   for (let i = place - 1; i >= 0; i--) {
     if (matches(siblings[i]!, chain, at - 1, refuse)) return true;
     if (one.joint === "+") return false;
   }
-  if (node.parent !== null || !node.isInPage || isOfTheProject(before)) return false;
+  if (parent !== null || !node.isInPage || isOfTheProject(before)) return false;
   return refuse("it asks for an element beside those of the project, and which ones there are is not known here");
 }
 

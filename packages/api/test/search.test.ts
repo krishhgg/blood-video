@@ -83,15 +83,12 @@ test("random searches find the same as in Chrome", async () => {
 });
 
 test("a search that could find something around the project is an error with its text", async () => {
-  for (const search of ["div", "*", "body", "body > .a", "div div", "[lang]", "em, div", "p:first-child", "::before", ".a:not(.b)", ":root", "", ".1", "a >", ", a", "[style]", "a|b", "[data-a=b s]"]) {
+  for (const search of ["div", "*", "body", "body > .a", "div > .a", "div + .a", "div ~ .a", "div .a", "html > body .a", "div div", "[lang]", "em, div", "p:first-child", "::before", ".a:not(.b)", ":root", "", ".1", "a >", ", a", "[style]", "a|b", "[data-a=b s]"]) {
     assert.deepEqual((await (await viewer())("Alone", { search })).errors, [`BV3007 document.querySelectorAll(${JSON.stringify(search)})`], search);
   }
-  await inBoth(async (show) => {
-    for (const [search, count] of [["div > em", "1"], ["body > em", "0"], [".a div", "2"], [".a > div", "1"], ["div.a", "1"], ["style[data-styled]", "0"], [".b > div", "0"]] as const) assert.deepEqual(await show("Alone", { search }), { text: count, errors: [] }, search);
-    assert.deepEqual(await show("Alone", { search: "div", from: true }), { text: "1", errors: [] });
-    assert.deepEqual((await show("Alone", { search: "section div", from: true })), { text: "0", errors: [] });
-    assert.deepEqual((await show("Alone", { search: ":scope > div", from: true })).errors, ['BV3006 div ref: querySelectorAll(":scope > div")']);
-  });
+  for (const [search, count] of [["div > em", "1"], ["body > em", "0"], ["body .a", "1"], ["em ~ .b", "0"], ["p > .a", "0"], ["p + .a", "0"], [".a div", "2"], [".a > div", "1"], ["div.a", "1"], ["style[data-styled]", "0"], [".b > div", "0"]] as const) assert.deepEqual(await (await viewer())("Alone", { search }), { text: count, errors: [] }, search);
+  for (const [search, count] of [["div", "1"], ["section div", "0"]] as const) await inBoth(async (show) => assert.deepEqual(await show("Alone", { search, from: true }), { text: count, errors: [] }, search));
+  await inBoth(async (show) => assert.deepEqual((await show("Alone", { search: ":scope > div", from: true })).errors, ['BV3006 div ref: querySelectorAll(":scope > div")']));
 });
 
 test("before the first frame there is nothing", () => inBoth(async (show) => assert.deepEqual(await show("Early"), { text: "[null,0]", errors: [] })));
