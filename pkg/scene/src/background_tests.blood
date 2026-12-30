@@ -33,3 +33,32 @@ test "the place of a background can be inherited or reset" {
     assert child_of("", "$outside; background: initial", mut found).lie == Lie {} && child_of("", "$outside; background-position: unset", mut found).lie.y == .Percent(0.0)
     assert found.list == []
 }
+
+test "gradients with a size, a place and copies of their own look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/scene/testdata/placed_gradients.png")?, image.Caps.default())?
+        let (cell, refused) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/placed_gradients.tsv")?.lines() {
+            let field = line.split("\t")
+            let (left, top) = (cell % 10 * 160, cell / 10 * 120)
+            cell += 1
+            let t = Tree.new()
+            t.apply(operations(field[1]))?
+            let laid = lay_out_in_block(t, [], [], 160, 120)
+            assert laid.found.list.is_empty()
+            let Painted { list, found, .. } = paint(move laid, [], [], 160, 120)
+            if found.list.any({ d => d.severity == .Error }) { refused += 1; continue }
+            // The paper of the page.
+            list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 160.0, height: 120.0 }, color: color(255, 255, 255) })?
+            let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+            let ours = drawer.draw(list, [])?.bytes
+            let theirs: Vec<u8> = []
+            for y in top..top + 120 { theirs.push_bytes(want.pixels[(y * 1600 + left) * 4..(y * 1600 + left + 160) * 4]) }
+            // Round corners differ by some steps more, as those of all boxes do.
+            let far = 0u64
+            for i in 0..ours.len() { if std.num.max(ours[i], theirs[i]) - std.num.min(ours[i], theirs[i]) > 2 { far += 1 } }
+            assert "$cell ${field[0] == "round" || far == 0} ${ssim(ours, theirs, 160, (0, 0, 160, 120)) >= 0.985}" == "$cell true true"
+        }
+        assert (cell, refused) == (140, 7)
+    }
+}

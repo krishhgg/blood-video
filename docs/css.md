@@ -181,6 +181,8 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 A background is left out if something opaque in the box covers it: an image, a colour or a gradient, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
 
+A gradient with a `background-size`, `-position` or `-repeat` of its own is drawn as one copy or as many. `pkg/scene/src/tiles.blood` has the rules for its place, and [Repeated gradients](contracts/display-list.md#repeated-gradients) has those for the copies. `capture_placed_gradients.mjs` records random boxes with a linear gradient: one copy, many, sizes above 100%, over a colour, in a border, under a transform and in round corners. The limits were set before 700 of them were compared (`SEED=7301`, Linux x86-64). In 25 the gradient is refused. Of the 675 others 2 have pixels that are more than 2 steps of 255 off. One is a round corner, by 5 steps. In the other a hard edge lies exactly in the middle of a column of pixels, and all of the column has the other colour, see the table below. The lowest SSIM is 0.995.
+
 An element with a transform has coordinates of its own, from the whole pixel on which it starts. If the transform only moves it, the fraction of a pixel counts too. If it scales in one direction, the fraction counts in the other one, but after a turn or a skew in none. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
 
 **Known miss.** Near half a pixel, a scaled line can still be 1 px off for a frame, see "Lines between two rows" in [drawing.md](drawing.md#known-differences).
@@ -191,6 +193,7 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 |---|---|
 | The edges of turned and skewed boxes | 43 |
 | A diagonal gradient with two colours at the same place, if the centres of pixels lie exactly on the border between them. The last digit then decides which colour such a pixel has. Whether there are such pixels depends on the size of the box and on the angle, not on the percentage alone. In 108 gradients from black to white it was 146 pixels in 14 of them. In boxes of 100x100 and 120x80 it was up to 66 pixels. | as far as the two colours |
+| One copy of a gradient straight to a side, with two colours at the same place, if that place lies exactly in the middle of a column or row of pixels: `linear-gradient(270deg, #713fd9 4px, #33de80 4px)` with a size of 18.5 px. All of the column can have the other colour, and nothing is reported. It was 1 of 100 random copies with a size of their own. | the other colour |
 | Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 45 |
 | A round corner that `overflow: hidden` cuts through. A box that is 3 off without the cut was 32 off with it. | 38 |
 | Round borders of 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 100 |
@@ -205,7 +208,11 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Sides of a border with different colours, together with round corners, translucent colours, or a rotation, scale or skew of the element or of one around it | Use one colour. |
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
-| A gradient with a `background-size` that is not the whole box, with a `background-position` that moves it, or with `space` or `round`. In a box between two pixels a share such as `center` moves it too. Without a gradient none of them does anything. | Remove them, or put the gradient on an element of that size. |
+| A gradient with a `background-size`, `background-position` or `background-repeat` of its own on an element that starts or ends between two pixels. A share such as `center` moves it there too. | Give the element a place and a size in whole pixels. |
+| `space` and `round`, a gradient that repeats in one direction only, one that is up to half a pixel larger or smaller than its box, and one below 1 px | Use `repeat` or `no-repeat`, and another size. |
+| A gradient that repeats in an element that is turned, skewed or mirrored | Remove the turn, or let the gradient fill the element. |
+| One copy with a size between whole pixels, in an element that a transform scales or turns | Use a size in whole pixels. |
+| A gradient that repeats over a `background-color`, in a box with round corners and a border | Remove the colour or the border, or put the gradient on an element inside. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity or a `z-index` on an inline element. The opacity also if only an absolute box is in the element. | Make the element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |

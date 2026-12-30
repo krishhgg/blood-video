@@ -1,0 +1,117 @@
+/// Where the copies of a gradient lie behind a box: `background-size`, `background-position` and `background-repeat`.
+/// CSS Backgrounds 3, sections 3.4 to 3.9. The rounding is from recordings: docs/drawing.md, "Repeated gradients".
+namespace bvideo.scene
+
+/// One direction of the copy that everything counts from, in layout units: where it starts from the start of the box, and its
+/// size. `repeats` if a second copy can be seen.
+@derive(Copy, Eq, Show)
+struct CopyAt { start: i64, size: i64, repeats: bool }
+
+/// Why a gradient cannot be drawn: the property and what is missing, with a fix.
+priv struct NoTiles { feature: str, why: str, fix: str }
+
+@derive(Copy, Eq, Show)
+priv enum Copies {
+    /// It fills the box as with the initial values.
+    Whole,
+    /// Nothing of it can be seen.
+    Nowhere,
+    /// One copy, and what can be seen of it is no more than the box.
+    One { x: CopyAt, y: CopyAt },
+    Many { x: CopyAt, y: CopyAt },
+}
+
+/// `side` is that of the padding box, on whole pixels.
+priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: i64) -> Option<CopyAt> fails { NoTiles } {
+    // A gradient has no size of its own, so `auto` is all of the box.
+    let own = if size is .Set(length) { resolve(length, side) } else { side }
+    if own <= 0 { return .None }
+    // Chromium makes such a copy as large as the box, and stretches the gradient.
+    if own != side && (own - side).abs() * 2 <= PX { fail NoTiles { feature: "background-size", why: "a gradient that is up to half a pixel larger or smaller than its box is not supported", fix: "Use `100%`, or another size." } }
+    if own < PX { fail NoTiles { feature: "background-size", why: "a gradient smaller than one pixel is not supported", fix: "Use a larger size." } }
+    let start = resolve(place, side - own)
+    match repeat {
+        .Never => if start >= side || start + own <= 0 { .None } else { .Some(CopyAt { start, size: own, repeats: false }) },
+        .Always => {
+            // The last copy that starts before the box, or with it.
+            let first = start % own
+            if first > 0 { first -= own }
+            .Some(CopyAt { start: first, size: own, repeats: first + own < side })
+        },
+        .Space | .Round => fail NoTiles { feature: "background-repeat", why: "`space` and `round` are not supported for a gradient", fix: "Use `repeat`, with a size that fits." },
+    }
+}
+
+/// `width` and `height` are those of the padding box. `on_pixels` if it starts and ends on whole pixels.
+priv fn copies_of(l: Lie, width: i64, height: i64, on_pixels: bool) -> Copies fails { NoTiles } {
+    if l.is_whole_box(on_pixels) { return .Whole }
+    if !on_pixels { fail NoTiles { feature: "background-size", why: "a gradient with a size or a place of its own is not supported on an element that starts or ends between two pixels", fix: "Give the element a place and a size in whole pixels." } }
+    let (wide, high) = match l.size { .Contain | .Cover => (Size.Auto, Size.Auto), .Set { width: w, height: h } => (w, h) }
+    let .Some(x) = copy_at(wide, l.x, l.repeat_x, width)? else { return .Nowhere }
+    let .Some(y) = copy_at(high, l.y, l.repeat_y, height)? else { return .Nowhere }
+    if !x.repeats && !y.repeats { return if x.start == 0 && y.start == 0 && x.size == width && y.size == height { .Whole } else { .One { x, y } } }
+    if (l.repeat_x == .Never && !x.covers(width)) || (l.repeat_y == .Never && !y.covers(height)) {
+        fail NoTiles { feature: "background-repeat", why: "a gradient that repeats in one direction only is not supported", fix: "Use `repeat` or `no-repeat`, and put it on an element of that size." }
+    }
+    .Many { x, y }
+}
+
+fn CopyAt.covers(c: CopyAt, side: i64) -> bool { c.start <= 0 && c.start + c.size >= side }
+
+/// What can be seen of one copy in a box with this side, from its start, in px. A copy that starts in the box starts on a whole
+/// pixel. Its last pixel is there only if the copy covers at least half of it.
+fn CopyAt.seen(c: CopyAt, side: i64) -> (f64, f64) {
+    let start = c.shown()
+    let end = start + c.size.to_f64() / 64.0
+    if end - end.floor() < 0.5 { end = end.floor() }
+    (std.f64.max(start, 0.0), std.f64.min(end, side.to_f64() / 64.0))
+}
+
+/// Whether it ends in the box, and not between whole pixels only by where it starts.
+fn CopyAt.has_part(c: CopyAt, side: i64) -> bool { c.size % PX != 0 && c.shown() + c.size.to_f64() / 64.0 < side.to_f64() / 64.0 }
+
+/// Where the copy starts in px, from the start of the box.
+fn CopyAt.shown(c: CopyAt) -> f64 { if c.start > 0 { snap(c.start).to_f64() } else { c.start.to_f64() / 64.0 } }
+
+/// The paint of a command that [[gradient_command]] made.
+priv fn paint_of(c: bvideo.contract.Command) -> Option<bvideo.contract.Paint> {
+    match c {
+        .FillPaint { paint, .. } => .Some(paint.clone()),
+        .FillLinearGradient { start, end, stops, .. } => {
+            let plain: Vec<bvideo.contract.PlainStop> = [bvideo.contract.PlainStop { offset: s.offset, x: s.color.r, y: s.color.g, z: s.color.b, a: s.color.a } for s in stops]
+            .Some(.Linear { start, end, spread: .Pad, mix: .Premultiplied, stops: plain })
+        },
+        _ => .None,
+    }
+}
+
+test "a copy counts from the first one that reaches the box" {
+    let at: fn(Length, i64) -> str = { place, size => if (try copy_at(.Set(.Px(size.to_f64())), place, .Always, 100 * PX)) is .Ok(.Some(c)) { "${c.start.to_f64() / 64.0} ${c.repeats}" } else { "none" } }
+    for (place, size, wanted) in [
+        (Length.Px(0.0), 20i64, "0.0 true"), (.Px(5.0), 20, "-15.0 true"), (.Px(-45.5), 20, "-5.5 true"), (.Px(40.0), 20, "0.0 true")
+        // Half of what is left: (100 - 300) / 2.
+        (.Percent(50.0), 300, "-100.0 false"), (.Percent(100.0), 300, "-200.0 false")
+        // Three times as wide as the box, and moved by three boxes to the left: it starts again.
+        (.Percent(300.0), 300, "0.0 false"), (.Percent(120.0), 300, "-240.0 true"), (.Px(1.0), 100, "-99.0 true")
+    ] { assert "$place $size ${at(place, size)}" == "$place $size $wanted" }
+}
+
+test "copies are one, many, none or an error" {
+    let words: fn(Lie) -> str = { l => match try copies_of(l, 100 * PX, 50 * PX, true) { .Ok(.Whole) => "whole", .Ok(.Nowhere) => "none", .Ok(.One { .. }) => "one", .Ok(.Many { .. }) => "many", .Err(e) => e.feature.clone() } }
+    let px: fn(f64, f64) -> PictureSize = { w, h => PictureSize.Set { width: .Set(.Px(w)), height: .Set(.Px(h)) } }
+    let never = Lie { repeat_x: .Never, repeat_y: .Never }
+    for (lie, wanted) in [
+        (Lie {}, "whole"), (Lie { size: .Cover }, "whole"), (Lie { size: px(20.0, 20.0) }, "many"), (Lie { size: px(200.0, 50.0) }, "one"), (Lie { size: px(200.0, 20.0) }, "many")
+        (Lie { size: px(20.0, 20.0), ..never }, "one"), (Lie { size: px(20.0, 20.0), x: .Px(100.0), ..never }, "none"), (Lie { size: px(0.0, 20.0) }, "none"), (Lie { x: .Px(3.0), ..never }, "one")
+        (Lie { size: px(20.0, 20.0), repeat_y: .Never }, "background-repeat"), (Lie { size: px(20.0, 50.0), repeat_y: .Never }, "many"), (Lie { repeat_x: .Round }, "background-repeat")
+        (Lie { size: px(99.75, 50.0) }, "background-size"), (Lie { size: px(0.5, 50.0) }, "background-size")
+    ] { assert "$lie ${words(lie)}" == "$lie $wanted" }
+}
+
+test "the last pixel of one copy is there if half of it is covered" {
+    let seen: fn(f64, f64) -> str = { start, size => "${CopyAt { start: (start * 64.0).to_i64(), size: (size * 64.0).to_i64(), repeats: false }.seen(100 * PX)}" }
+    let cases: Vec<(f64, f64, (f64, f64))> = [(12.0, 54.25, (12.0, 66.0)), (12.0, 54.5, (12.0, 66.5)), (12.0, 54.0, (12.0, 66.0)), (20.75, 10.75, (21.0, 31.75)), (-5.25, 20.5, (0.0, 15.0)), (90.0, 20.25, (90.0, 100.0))]
+    for (start, size, wanted) in cases {
+        assert "$start $size ${seen(start, size)}" == "$start $size $wanted"
+    }
+}
