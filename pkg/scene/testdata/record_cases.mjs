@@ -5,9 +5,9 @@
 //
 // Arguments are the seed and the number of random texts and pages. A line has the value of the property, a text, and
 // the text that is shown (`innerText`). All letters whose case we know are there, each between other letters, with
-// every sign we know between letters and after a space, and random texts. Lines with `page` have elements, all with
-// `capitalize`, and the lines of text that are shown, in alphabetical order. The last line has the languages that
-// change the letters in another way, of all names with two letters and a few longer ones.
+// every sign we know between letters and after a space, and random texts. Lines with `page` have elements around which
+// the property has this value, and the lines of text that are shown, in alphabetical order. The last line has the
+// languages that change the letters in another way, of all names with two letters and a few longer ones.
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 
 let state = Number(process.argv[2] ?? 1) >>> 0;
@@ -46,15 +46,16 @@ for (let n = 0; n < count; n++) {
 // Elements inside each other, with letters and signs that join them.
 const absolute = "position: absolute; left: 0; top: 0";
 const styles = [["span", ""], ["span", ""], ["span", "text-transform: none"], ["span", "text-transform: uppercase"], ["span", "padding: 0 1px"], ["div", absolute], ["div", absolute], ["div", `${absolute}; display: flex`], ["div", ""], ["div", "display: flex"], ["span", "display: none"]];
-const inside = (depth) => {
+const latinPieces = ["a", "b", "xy", "c d", " ", " e", "f ", "'", "’g", "h'", "1", "2k", "-", "_", "m.n", "ß", "é"];
+const inside = (depth, pieces = latinPieces) => {
   let html = "";
   for (let k = 1 + Math.floor(next() * 3); k > 0; k--) {
     const kind = next();
     if (depth > 0 && kind < 0.5) {
       const [tag, style] = pick(depth > 2 ? styles : styles.filter(([tag, style]) => tag === "span" || style.startsWith(absolute)));
-      html += `<${tag} style="${style}">${inside(depth - 1)}</${tag}>`;
+      html += `<${tag} style="${style}">${inside(depth - 1, pieces)}</${tag}>`;
     } else if (kind < 0.55) html += pick(["<br />", '<img src="lantern.png" style="width: 9px; height: 9px" />', `<img src="lantern.png" style="${absolute}; width: 9px" />`]);
-    else html += pick(["a", "b", "xy", "c d", " ", " e", "f ", "'", "’g", "h'", "1", "2k", "-", "_", "m.n", "ß", "é"]);
+    else html += pick(pieces);
   }
   return html;
 };
@@ -65,6 +66,14 @@ const pieces = [`<div style="${absolute}">a</div>`, `<div style="${absolute}"><s
 for (const a of pieces) for (const b of pieces) for (const c of pieces) pages.push(a + b + c);
 for (const a of pieces) for (const b of pieces) for (const c of pieces) pages.push(a + b + pieces[0] + c + pieces[1]);
 for (let n = 0; n < count; n++) pages.push(Array.from({ length: 4 + Math.floor(next() * 4) }, () => pick(pieces)).join(""));
+// The other values, each with words in two texts, all that can be between those, and random elements.
+const others = [];
+const between = ["", "<!---->", '<span style=""></span>', `<div style="${absolute}"></div>`, `<div style="${absolute}">Α</div>`, '<img src="lantern.png" style="width: 9px; height: 9px" />', "<br />", '<span style="text-transform: none">Α</span>', "<span style=\"\">'</span>"];
+const words = [["Ο", "Σ"], ["ΟΣ", "Α"], ["ΟΣ", ""], ["", "Σ"], ["Ο", "ΣΑ"], ["ΟΣ'", "Α"], ["Ο'", "Σ"], ["ΟΣ", "'Α"], ["Ο", "'Σ"], ["ΟΣ", " Α"], ["Ο ", "Σ"], ["ß", "a"], ["a", "ß"], ["ß", "ß"], ["ŉ", "é"], ["É", "ά"]];
+for (const value of ["lowercase", "uppercase"]) {
+  for (const middle of between) for (const [a, b] of words) others.push([value, `${a}${middle}<span style="">${b}</span>`], [value, `<span style="">${a}</span>${middle}${b}`]);
+  for (let n = 0; n < count / 3; n++) others.push([value, inside(3, ["Ο", "ΟΣ", "ΟΣ", "Σ", "Σ", "Α", "ΣΑ ", " Σ", "'", "Σ'", "’Σ", "1", "-", "ß", "É", "ŉ"])]);
+}
 
 const browser = await launch();
 const page = await browser.newPage();
@@ -84,10 +93,12 @@ const shown = (list) => page.evaluate((list) => {
   });
 }, list);
 for (const [i, text] of (await shown(cases.map(([value, text]) => ["en", value, text]))).entries()) console.log(`${cases[i].join("\t")}\t${text}`);
-for (const [i, text] of (await shown(pages.map((html) => ["en", "page", `<div style="text-transform: capitalize">${html}</div>`]))).entries()) {
+const allPages = [...pages.map((html) => ["capitalize", html]), ...others];
+for (const [i, text] of (await shown(allPages.map(([value, html]) => ["en", "page", `<div style="text-transform: ${value}">${html}</div>`]))).entries()) {
   const lines = text.split("\n").map((line) => line.replace(/^ +| +$/g, "")).filter(Boolean);
+  const [value, html] = allPages[i];
   // Bytes in UTF-8 have the order of the characters.
-  console.log(`page\t${pages[i]}\t${lines.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))).join("|")}`);
+  console.log(`page ${value}\t${html}\t${lines.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))).join("|")}`);
 }
 const names = ["tur", "aze", "ell", "gre", "lit", "nld", "dut", "crh", "und", "en-GB", "tr-TR", "TR", "el-GR", "nl-BE", "en-tr"];
 for (let a = 97; a < 123; a++) for (let b = 97; b < 123; b++) names.push(String.fromCharCode(a, b));

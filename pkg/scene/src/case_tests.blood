@@ -2,17 +2,17 @@ namespace bvideo.scene
 
 /// The lines of text of a page, without spaces around them, in alphabetical order. Absolute boxes and images in a
 /// text have lines of their own, or none.
-priv fn shown_lines(b: Builder) -> str {
+priv fn shown_lines(paragraphs: Vec<Paragraph>) -> str {
     let lines: Vec<str> = []
-    for box in b.boxes {
+    for p in paragraphs {
         let from = 0u64
-        for part in box.paragraph.parts {
+        for part in p.parts {
             if part is .Box { at, .. } {
-                lines.push(box.paragraph.text[from..at].clone())
+                lines.push(p.text[from..at].clone())
                 from = at
             }
         }
-        lines.push(box.paragraph.text[from..].clone())
+        lines.push(p.text[from..].clone())
     }
     let all: Vec<str> = []
     for text in lines {
@@ -22,6 +22,19 @@ priv fn shown_lines(b: Builder) -> str {
     }
     all.sort()
     std.text.join(all, "|")
+}
+
+/// The texts of all boxes, collected once more. The first time, a text is dropped if the fonts have no letters for it, and
+/// those of the tests have no Greek ones. With `capitalize` a text also depends on the box around it, so this is not
+/// for that.
+priv fn texts_again(t: Tree, images: Vec<ImageFacts>, fonts: Vec<Face>, mut b: Builder) -> Vec<Paragraph> {
+    let out: Vec<Paragraph> = []
+    for at in 0..b.boxes.len() {
+        let p = start_paragraph(b.boxes[at])
+        for place in b.boxes[at].inline.clone() { collect(t, images, fonts, at, place, 0, mut p, mut b) }
+        out.push(p)
+    }
+    out
 }
 
 test "letters change as in Chromium" {
@@ -46,11 +59,12 @@ test "letters change as in Chromium" {
                 assert std.text.join(own, " ") == part[1]
                 continue
             }
-            if part[0] == "page" {
+            if part[0].starts_with("page ") {
                 let t = Tree.new()
-                t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: capitalize\">${part[1]}</div>"))?
+                t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0][5..]}\">${part[1]}</div>"))?
                 let b = build(t, images, fonts, Style { display: .Block, position: .Relative }, Findings { list: [] })
-                if shown_lines(b) != part[2] { wrong.push("$line: ${shown_lines(b)}") }
+                let own = shown_lines(if part[0] == "page capitalize" { [box.paragraph.clone() for box in b.boxes] } else { texts_again(t, images, fonts, mut b) })
+                if own != part[2] { wrong.push("$line: $own") }
                 pages += 1
                 continue
             }
@@ -61,6 +75,6 @@ test "letters change as in Chromium" {
         }
         wrong.truncate(12)
         assert std.text.join(wrong, "\n") == ""
-        assert (texts, pages) == (1978, 4458)
+        assert (texts, pages) == (1978, 6034)
     }
 }

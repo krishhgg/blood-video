@@ -310,50 +310,83 @@
             {
               "x": 323,
               "y": 4,
-              "width": 40.109375,
+              "width": 59.015625,
               "height": 22,
               "baseline": 21,
-              "text": "Über",
+              "text": "Große",
               "glyphs": [
-                { "index": 0, "text": "Ü", "x": 323, "width": 10.765625 },
-                { "index": 1, "text": "b", "x": 333.75, "width": 9.84375 },
-                { "index": 2, "text": "e", "x": 343.578125, "width": 9.328125 },
-                { "index": 3, "text": "r", "x": 352.890625, "width": 10.21875 }
+                { "index": 0, "text": "G", "x": 323, "width": 11.015625 },
+                { "index": 1, "text": "r", "x": 334, "width": 9.71875 },
+                { "index": 2, "text": "o", "x": 343.703125, "width": 11.84375 },
+                { "index": 3, "text": "ß", "x": 355.53125, "width": 17.171875 },
+                { "index": 4, "text": "e", "x": 372.6875, "width": 9.328125 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "node": 2,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 16, "lineHeight": "normal", "letterSpacing": 0, "kerning": "auto", "ascent": 17, "descent": 5 },
+          "lines": [
             {
-              "x": 323,
+              "x": 364.578125,
               "y": 26,
-              "width": 100.8125,
+              "width": 33.546875,
               "height": 22,
               "baseline": 43,
-              "text": "Österreich,",
+              "text": " für",
               "glyphs": [
-                { "index": 5, "text": "Ö", "x": 323, "width": 11.84375 },
-                { "index": 6, "text": "s", "x": 334.828125, "width": 8.59375 },
-                { "index": 7, "text": "t", "x": 343.40625, "width": 9.921875 },
-                { "index": 8, "text": "e", "x": 353.3125, "width": 9.328125 },
-                { "index": 9, "text": "r", "x": 362.625, "width": 10.203125 },
-                { "index": 10, "text": "r", "x": 372.8125, "width": 10.21875 },
-                { "index": 11, "text": "e", "x": 383.015625, "width": 9.3125 },
-                { "index": 12, "text": "i", "x": 392.328125, "width": 5.640625 },
-                { "index": 13, "text": "c", "x": 397.953125, "width": 10.3125 },
-                { "index": 14, "text": "h", "x": 408.25, "width": 11.671875 },
-                { "index": 15, "text": ",", "x": 419.90625, "width": 3.90625 }
+                { "index": 0, "text": " ", "x": 364.578125, "width": 3.890625 },
+                { "index": 1, "text": "f", "x": 368.453125, "width": 8.71875 },
+                { "index": 2, "text": "ü", "x": 377.15625, "width": 10.78125 },
+                { "index": 3, "text": "r", "x": 387.921875, "width": 10.203125 }
               ]
             },
             {
               "x": 323,
               "y": 48,
-              "width": 43.671875,
+              "width": 37.8125,
               "height": 22,
               "baseline": 65,
-              "text": "grün",
+              "text": "alle",
               "glyphs": [
-                { "index": 17, "text": "g", "x": 323, "width": 11.015625 },
-                { "index": 18, "text": "r", "x": 334, "width": 10.203125 },
-                { "index": 19, "text": "ü", "x": 344.1875, "width": 10.765625 },
-                { "index": 20, "text": "n", "x": 354.9375, "width": 11.734375 }
+                { "index": 5, "text": "a", "x": 323, "width": 10.9375 },
+                { "index": 6, "text": "l", "x": 333.921875, "width": 8.796875 },
+                { "index": 7, "text": "l", "x": 342.703125, "width": 8.796875 },
+                { "index": 8, "text": "e", "x": 351.484375, "width": 9.328125 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "root.3.0.0",
+      "tag": "span",
+      "display": "inline",
+      "box": { "x": 323, "y": 26, "width": 41.578125, "height": 22 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "fragments": [
+        { "x": 323, "y": 26, "width": 41.578125, "height": 22 }
+      ],
+      "text": [
+        {
+          "node": 0,
+          "font": { "family": "\"PT Serif\"", "weight": "400", "size": 16, "lineHeight": "normal", "letterSpacing": 0, "kerning": "auto", "ascent": 17, "descent": 5 },
+          "lines": [
+            {
+              "x": 323,
+              "y": 26,
+              "width": 41.578125,
+              "height": 22,
+              "baseline": 43,
+              "text": "Öfen",
+              "glyphs": [
+                { "index": 0, "text": "Ö", "x": 323, "width": 11.84375 },
+                { "index": 1, "text": "f", "x": 334.828125, "width": 8.71875 },
+                { "index": 2, "text": "e", "x": 343.53125, "width": 9.328125 },
+                { "index": 3, "text": "n", "x": 352.84375, "width": 11.734375 }
               ]
             }
           ]

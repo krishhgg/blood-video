@@ -174,6 +174,25 @@ priv fn written(text: str, x: i64, y: i64, width: i64, height: i64, baseline: i6
 
 priv fn units_of(px: f64) -> i64 { (px * 64.0).round().to_i64() }
 
+/// Stands for the place of a letter that a browser does not give.
+priv const UNKNOWN: f64 = -1.0
+
+/// The text of a line in small letters, with two for each `ß`, as in capital letters. A browser gives the place of the
+/// first of them.
+priv fn lower_line(mut l: TextLine) {
+    l.text = lowered(l.text).replace("ß", "ss")
+    let letters: Vec<Letter> = []
+    for g in std.mem.take(mut l.glyphs) {
+        if g.text == "ß" {
+            letters.push(Letter { text: "s", x: g.x })
+            letters.push(Letter { text: "s", x: UNKNOWN })
+        } else {
+            letters.push(g.clone())
+        }
+    }
+    l.glyphs = letters
+}
+
 test "the layout pages are as in Chromium" {
     provide { std.sys.Host } {
         let refused: Vec<str> = []
@@ -201,7 +220,7 @@ test "the layout pages are as in Chromium" {
                 for node in e.text { for l in node.lines { lines.push(l.clone()) } }
                 // A browser gives the text as it is in the page. The place of every letter still tells which one is drawn.
                 let has_case = name == "letter-case"
-                if has_case { for l in mut lines { l.text = lowered(l.text) } }
+                if has_case { for l in mut lines { lower_line(mut l) } }
                 assert [written(if has_case { lowered(s.piece.text) } else { s.piece.text.clone() }, s.x, s.baseline - s.piece.ascent, s.piece.width, s.piece.ascent + s.piece.descent, s.baseline) for s in mine] == [written(l.text, units_of(l.x), units_of(l.y), units_of(l.width), units_of(l.height), units_of(l.baseline)) for l in lines]
                 for n in 0..lines.len() {
                     let glyphs = mine[n].piece.glyphs
@@ -212,14 +231,14 @@ test "the layout pages are as in Chromium" {
                         at += lines[n].glyphs[k].text.len()
                         // The reference rounds left edges down to 1/64 px.
                         let past = mine[n].x.to_f64() + glyphs[k].x.to_f64() / 1024.0 - lines[n].glyphs[k].x * 64.0
-                        assert past > -0.01 && past < 1.0
+                        assert (past > -0.01 && past < 1.0) || (has_case && lines[n].glyphs[k].x == UNKNOWN)
                         letters += 1
                     }
                 }
             }
         }
         assert refused == []
-        assert letters == 4741
+        assert letters == 4740
     }
 }
 
