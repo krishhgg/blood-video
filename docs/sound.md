@@ -102,6 +102,16 @@ Four films with one MP3 file each, at normal speed and full volume, against the 
 
 The two filters treat the first samples of a sound that starts at once in different ways.
 
+**A sound that stops at once rings a little** if its file has another rate than 48,000. That is a file or a trim that ends in the middle of a loud sound. Our filter takes everything after the end as silence, so the sound swings for about a millisecond before and after it. The 20 ms with such an end, without any Opus, against the exact sound:
+
+| File | Ours is off by | ffmpeg's resampler | Loudest after the end, ours and ffmpeg |
+|---|---|---|---|
+| 24,000, WAV | 10.9 % | 0.6 % | 0.073 and 0 |
+| 24,000, MP3 as ffmpeg reads it | 13.2 % | 6.2 % | 0.060 and 0 |
+| 44,100, WAV | 10.7 % | 19.4 % | 0.25 and 0.51 |
+
+In the last file the end lies between two samples of the film. In all other parts of the WAV files both are off by less than half a percent. What Remotion does in this millisecond is not recorded.
+
 Eight films with a tone at 1.4 times full level, at volume 1 and 0.5, against `Html5Audio` as well:
 
 | File | Difference, of 32,768 | In the first 50 samples |
