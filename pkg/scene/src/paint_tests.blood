@@ -168,7 +168,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
         // under `scale(0.9)` and other scales below 1. One has a scaled card with `backdrop-filter`. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "svg-dashes" || name == "svg-transforms" { "BV5013 stroke-dasharray" } else if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name == "svg-borders" || name.starts_with("border-widths") { "BV5013 border" } else if name == "backdrops" { "BV5013 backdrop-filter" } else { "" })? {
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "svg-dashes" || name == "svg-transforms" { "BV5013 stroke-dasharray" } else if name == "svg-patterns" { "BV5013 <rect> with a pattern" } else if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name == "svg-borders" || name.starts_with("border-widths") { "BV5013 border" } else if name == "backdrops" { "BV5013 backdrop-filter" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }

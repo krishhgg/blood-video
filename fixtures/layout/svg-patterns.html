@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>svg-patterns</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; left: 20px; top: 40px; width: 600px; display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 60px">
+        <svg width="120" height="100"><defs><pattern id="grid" patternUnits="userSpaceOnUse" x="-1" y="-1" width="20" height="20"><path d="M20 0H0V20" fill="none" stroke="#1b4d5c"></path></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"></rect></svg>
+        <svg width="120" height="100"><defs><pattern id="fine" patternUnits="userSpaceOnUse" width="11.4" height="11.4"><path d="M11.4 0H0V11.4" fill="none" stroke="#1b4d5c" stroke-width="1.5"></path></pattern></defs><rect width="100%" height="100%" fill="url(#fine)"></rect></svg>
+        <svg width="120" height="100"><defs><pattern id="dots" patternUnits="userSpaceOnUse" width="14" height="14"><circle cx="7" cy="7" r="2.5" fill="#a63d40"></circle></pattern></defs><rect width="100%" height="100%" fill="url(#dots)" fill-opacity="0.6"></rect></svg>
+        <svg width="120" height="100"><defs><pattern id="stripes" patternUnits="userSpaceOnUse" width="10" height="10"><path d="M-2 2l4-4M0 10L10 0M8 12l4-4" stroke="#1b4d5c" stroke-width="2"></path></pattern></defs><rect x="4" y="6" width="112" height="88" fill="url(#stripes)" stroke="#a63d40" stroke-width="2"></rect></svg>
+        <svg width="120" height="100"><defs><pattern id="hexagons" patternUnits="userSpaceOnUse" width="24" height="41.57"><path d="M12 0l12 6.93v13.86l-12 6.93-12-6.93V6.93z" fill="none" stroke="#a63d40"></path><g transform="translate(12 20.785)"><path d="M12 0l12 6.93v13.86l-12 6.93-12-6.93V6.93z" fill="none" stroke="#a63d40"></path></g><g transform="translate(-12 20.785)"><path d="M12 0l12 6.93v13.86l-12 6.93-12-6.93V6.93z" fill="none" stroke="#a63d40"></path></g></pattern></defs><rect width="100%" height="100%" fill="url(#hexagons)"></rect></svg>
+        <svg width="120" height="100" style="transform: skewY(-12deg)"><defs><pattern id="tilted" patternUnits="userSpaceOnUse" width="16" height="16"><path d="M16 0H0V16" fill="none" stroke="#1b4d5c"></path><rect x="5" y="5" width="6" height="6" fill="#d9a441"></rect></pattern></defs><rect width="100%" height="100%" fill="url(#tilted)"></rect></svg>
+        <svg width="120" height="100" viewBox="0 0 24 20"><defs><pattern id="large" patternUnits="userSpaceOnUse" width="4" height="3"><path d="M0 0h2v1.5h-2z" fill="#1b4d5c"></path><path d="M2 1.5h2V3h-2z" fill="#d9a441"></path></pattern></defs><rect x="1" y="1" width="22" height="18" fill="url(#large)"></rect></svg>
+        <svg width="120" height="100"><defs><pattern id="turned" patternUnits="userSpaceOnUse" width="18" height="12"><rect width="9" height="12" fill="#1b4d5c" opacity="0.4"></rect><path d="M0 6h18" stroke="#a63d40" stroke-width="2"></path></pattern></defs><g transform="rotate(20 60 50)"><rect x="20" y="20" width="80" height="60" fill="url(#turned)"></rect></g></svg>
+      </div>
+    </div>
+  </body>
+</html>

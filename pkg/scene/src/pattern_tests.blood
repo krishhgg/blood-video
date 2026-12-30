@@ -64,3 +64,51 @@ test "an animation that could change a pattern is reported" {
         if !reports.contains(wanted) { assert std.text.join(reports, "; ") == wanted }
     }
 }
+
+test "a pattern is drawn as one copy that is repeated in the shape" {
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    // The contents begin at the corner of the copy, which `x` and `y` move.
+    assert drawn(with_pattern("$PLAIN x=\"1\" y=\"-1\"", inner))?.0 == "move(1 0 0) clip(40 40) move(1 0 0) pattern(1 -1 4 4 in 0 0 9 9) move(1 1 -1) rect(0 0 2 2 a1) back filled back end back"
+    // An opacity of the paint is that of all copies together. The line around the shape lies above them.
+    let square = "<rect width=\"9\" height=\"9\" fill=\"url(#p)\" stroke=\"#000\" fill-opacity=\"0.5\"></rect>"
+    let words = drawn("<defs><pattern id=\"p\" $PLAIN>$inner</pattern></defs>$square")?.0
+    assert words.contains("layer(0.5) pattern(0 0 4 4 in 0 0 9 9)") && words.contains("filled flat ring(")
+    assert drawn("<defs><pattern id=\"p\" $PLAIN>$inner</pattern></defs><rect width=\"9\" height=\"9\" fill=\"url(#p)\" fill-opacity=\"0\"></rect>")? == ("move(1 0 0) clip(40 40) move(1 0 0) back end back", [])
+}
+
+test "what cannot be filled with a pattern is reported" {
+    let pattern: fn(str, str) -> str = { size, shape => "<defs><pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"$size\" height=\"4\"><path d=\"M0 0h2v2\"></path></pattern></defs>$shape" }
+    for (size, shape, wanted) in [
+        ("4", "<circle r=\"9\" fill=\"url(#p)\"></circle>", "BV5010 <circle> with a pattern")
+        ("4", "<rect width=\"9\" height=\"9\" rx=\"2\" fill=\"url(#p)\"></rect>", "BV5010 <rect> with a pattern")
+        ("0.000001", "<rect width=\"9\" height=\"9\" fill=\"url(#p)\"></rect>", "BV3021 <rect> with a pattern")
+        ("4", "<rect x=\"5000000\" width=\"9\" height=\"9\" fill=\"url(#p)\"></rect>", "BV3021 <rect> with a pattern")
+    ] {
+        assert drawn(pattern(size, shape))?.1 == [wanted.clone()]
+    }
+}
+
+test "lines in a pattern are as wide as on its upright picture" {
+    // 1 px is too thin for a transform that stretches, but the picture of a skewed pattern is only larger.
+    let line = "<path d=\"M0 0h4\" stroke=\"#000\" fill=\"none\"></path>"
+    assert drawn("<g transform=\"skewY(12)\">${with_pattern(PLAIN, line)}</g>")?.1 == []
+    // Half a pixel is thin in the picture too, and there one side of the copy is stretched more than the other one.
+    let thin = "<path d=\"M0 0h4\" stroke=\"#000\" stroke-width=\"0.5\" fill=\"none\"></path>"
+    assert drawn("<g transform=\"skewY(12)\">${with_pattern(PLAIN, thin)}</g>")?.1 == ["BV5010 <path>"]
+}
+
+test "a scaled pattern with a line between two pixels gives a warning" {
+    let square: fn(str) -> str = { scale => "<g transform=\"scale($scale)\"><rect width=\"40\" height=\"40\" fill=\"url(#p)\"></rect></g>" }
+    let small = "<defs><pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"4\" height=\"4\"><path d=\"M0 0h2v2z\"></path></pattern></defs>"
+    // 4 px at 0.65 are 2.6, drawn as 3 pixels, and the pixel 6 lies on one of them. At 1 and at 0.5 the picture is as large as the pattern.
+    assert drawn("$small${square("0.65")}")?.1 == ["BV5013 <rect> with a pattern"]
+    for scale in ["1", "0.5"] { assert drawn("$small${square(scale)}")?.1 == [] }
+}
+
+test "a pattern gives a warning if the last digit of its scale decides how large its picture is" {
+    let square: fn(str, str) -> str = { side, scale => "<defs><pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"$side\" height=\"$side\"><rect width=\"9\" height=\"9\"></rect></pattern></defs><g transform=\"scale($scale)\"><rect width=\"9\" height=\"9\" fill=\"url(#p)\"></rect></g>" }
+    for (side, scale, wanted) in [("30", "0.9", true), ("20", "0.9", true), ("20", "1.5", false), ("30", "2", false), ("30", "1", false), ("31", "0.9", false)] {
+        let (_, reports) = drawn(square(side, scale))?
+        assert "$side $scale ${std.text.join(reports, "; ")}" == "$side $scale ${if wanted { "BV5013 <rect> with a pattern" } else { "" }}"
+    }
+}

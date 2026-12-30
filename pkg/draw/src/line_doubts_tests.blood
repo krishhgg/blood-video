@@ -29,6 +29,23 @@ test "a dash that ends along a curve is found" {
     assert !has_dash_end_on_curve(segments_of(curve.split(" ")), [15.62, 40.0], 0.0, .Butt, HALF) && has_dash_end_on_curve(segments_of(curve.split(" ")), [15.62, 40.0], 0.0, .Butt, AS_IS)
 }
 
+test "a pattern with a line between two pixels of its picture is found" {
+    let at: fn(f32, f32, f32, f32, f32, f32) -> bvideo.contract.Transform = { a, b, c, d, e, f => bvideo.contract.Transform { a, b, c, d, e, f } }
+    let (all, card) = (box(-3000.0, -3000.0, 6000.0, 6000.0), box(0.0, 0.0, 40.0, 40.0))
+    for (tile, to, transform, wanted) in [
+        // The recorded one with a broken line in Chromium.
+        (box(7.35, -9.88, 5.33, 33.66), all, at(0.38, 0.0, 0.0, 0.38, 7.26, 1.45), true)
+        // At its own size, also between two pixels, and with a scale that makes whole numbers.
+        (card, all, at(1.0, 0.0, 0.0, 1.0, 0.0, 0.0), false), (card, all, at(1.0, 0.0, 0.0, 1.0, 0.3, 0.5), false), (box(0.0, 0.0, 50.0, 50.0), all, at(1.1, 0.0, 0.0, 1.1, 7.0, 7.0), false)
+        // 41.2 px are drawn as 42, and the pixel 51 lies on one of them. A smaller shape does not reach it.
+        (card, all, at(1.03, 0.0, 0.0, 1.03, 0.0, 0.0), true), (card, card, at(1.03, 0.0, 0.0, 1.03, 0.0, 0.0), false), (card, all, at(0.0, 1.03, -1.03, 0.0, 0.0, 0.0), true)
+        // Turned ones are not looked at.
+        (card, all, at(1.0, 0.1, -0.1, 1.0, 0.0, 0.0), false)
+    ] {
+        assert "$tile $transform ${has_unsure_lines(tile, to, transform, 320, 240)}" == "$tile $transform $wanted"
+    }
+}
+
 test "a thin line that is refused is found before" {
     provide { std.tasks.PoolTasks } {
         let wide = bvideo.contract.Transform { a: 2.0, b: 0.0, c: 0.0, d: 0.5, e: 0.0, f: 0.0 }

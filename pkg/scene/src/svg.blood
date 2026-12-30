@@ -477,7 +477,17 @@ fn Painter.drawing(mut p: Painter, at: u64) {
         p.layers += 1
         p.check_depth(at, "border-radius")
     }
-    for mark in d.marks {
+    p.marks(at, d.marks, d.tiles, m, page, (whole_width, whole_height), is_on_page)
+    p.layers = before
+    if is_double { p.commands.push(.PopClip) }
+    p.commands.push(.PopClip)
+    p.commands.push(.PopTransform)
+}
+
+/// Paints these marks. `m` is the transform between them and what is around them, and `page` the one from there to the surface that they
+/// are drawn on. Percentages refer to `whole`. Reports only what can be seen, which is what `is_on_page` says.
+fn Painter.marks(mut p: Painter, at: u64, marks: Vec<Mark>, tiles: Vec<Tile>, m: [f64; 6], page: [f64; 6], whole: (f64, f64), is_on_page: bool) {
+    for mark in marks {
         match mark {
             .Open(opacity) => {
                 p.commands.push(.PushLayer { opacity: f(opacity) })
@@ -489,12 +499,12 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 p.layers -= 1
             },
             .Shape { path: written, rect: fixed, parts, matrix, fill, tile, stroke, style: s, tag, source } => {
-                let (path, rect) = placed(written, fixed, parts, whole_width, whole_height)
+                let (path, rect) = placed(written, fixed, parts, whole.0, whole.1)
                 if path.is_empty() { continue }
                 let own = times(m, matrix)
                 p.commands.push(.PushTransform { matrix: matrix_of(own), pure_scale: false })
                 let map = matrix_of(times(page, own))
-                if tile.is_some() && is_on_page { p.found.error("BV5010", "<$tag> with a pattern", "patterns are not drawn yet", source, "Repeat the shapes yourself, or use an image.") }
+                if tile is .Some(i) { p.pattern(at, tiles, i, rect, s.fill_opacity, map, whole, is_on_page, tag, source) }
                 if fill.a > 0.0 {
                     p.commands.push(if rect is .Some(rect) { .FillRect { rect, color: fill } } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint: .Solid { color: fill } } })
                 }
@@ -519,10 +529,48 @@ fn Painter.drawing(mut p: Painter, at: u64) {
             },
         }
     }
-    p.layers = before
-    if is_double { p.commands.push(.PopClip) }
-    p.commands.push(.PopClip)
-    p.commands.push(.PopTransform)
+}
+
+/// Fills a shape with copies of the pattern `i`. The space of the shape is open, and `map` leads from it to the surface.
+fn Painter.pattern(mut p: Painter, at: u64, tiles: Vec<Tile>, i: u64, rect: Option<bvideo.contract.Rect>, opacity: f64, map: bvideo.contract.Transform, whole: (f64, f64), is_on_page: bool, tag: str, source: Option<bvideo.contract.SourcePos>) {
+    let t = tiles[i]
+    if opacity <= 0.0 { return }
+    let .Some(to) = rect else {
+        if is_on_page { p.found.error("BV5010", "<$tag> with a pattern", "only a <rect> with square corners can be filled with a pattern so far", source, "Fill a <rect> and cut it with CSS, or use an image.") }
+        return
+    }
+    let tile = bvideo.contract.Rect { x: f(t.x), y: f(t.y), width: f(t.width), height: f(t.height) }
+    if !(tile.width > 0.0 && tile.height > 0.0) || has_too_many(tile.x, tile.width, to.x, to.width) || has_too_many(tile.y, tile.height, to.y, to.height) {
+        if is_on_page { p.found.error("BV3021", "<$tag> with a pattern", "the pattern is too small for this shape, or too far away from it", source, "Use a larger pattern, or one that begins closer to the shape.") }
+        return
+    }
+    if is_on_page && bvideo.draw.has_unsure_lines(tile, to, map, p.page.right.to_u32(), p.page.bottom.to_u32()) {
+        p.found.warning("BV5013", "<$tag> with a pattern", "a column or row of pixels lies exactly on one of the small picture that is repeated, and a browser can take the pixels beside it there", source, "Compare this frame with a browser. If you see a broken line, change the scale or the place a little.")
+    } else if is_on_page && bvideo.draw.has_unsure_size(tile, map) {
+        p.found.warning("BV5013", "<$tag> with a pattern", "a side of the pattern is a whole number of pixels under this scale, and a browser can repeat a picture that is one pixel larger", source, "Compare this frame with a browser. If the edges in the pattern differ, change the scale or the size of the pattern a little.")
+    }
+    let is_faint = opacity < 1.0
+    if is_faint {
+        p.commands.push(.PushLayer { opacity: f(opacity) })
+        p.layers += 1
+        p.check_depth(at, "fill-opacity")
+    }
+    p.commands.push(.PushPattern { tile, to })
+    let inner = bvideo.draw.transform_in_pattern(tile, map)
+    let picture = [inner.a.to_f64(), 0.0, 0.0, inner.d.to_f64(), inner.e.to_f64(), inner.f.to_f64()]
+    // The contents begin at the corner of the copy. No pattern is in another one, so they need no list of them.
+    p.marks(at, t.marks, [], [1.0f64, 0.0, 0.0, 1.0, t.x, t.y], picture, whole, is_on_page)
+    p.commands.push(.PopPattern)
+    if is_faint {
+        p.commands.push(.PopLayer)
+        p.layers -= 1
+    }
+}
+
+/// Whether a display list cannot have so many copies in one direction.
+priv fn has_too_many(tile: f32, size: f32, to: f32, length: f32) -> bool {
+    let (before, most) = (to.to_f64() - tile.to_f64(), bvideo.contract.MAX_TILES * size.to_f64())
+    before.abs() > most || (before + length.to_f64()).abs() > most
 }
 
 /// The curve of the border box, moved inward by border and padding, as seen from the start of the drawing.

@@ -18,6 +18,8 @@ priv fn drawn(inside: str, attributes: str = "", around: str = "") -> (str, Vec<
             .PopClip => "end",
             .PushLayer { opacity } => "layer($opacity)",
             .PopLayer => "flat",
+            .PushPattern { tile: t, to: r } => "pattern(${t.x} ${t.y} ${t.width} ${t.height} in ${r.x} ${r.y} ${r.width} ${r.height})",
+            .PopPattern => "filled",
             .FillRect { rect: r, color } => "rect(${r.x} ${r.y} ${r.width} ${r.height} a${color.a})",
             .FillRing { outer: o, inner: i, color } => "ring(${o.rect.x} ${o.rect.y} ${o.rect.width} ${o.rect.height} to ${i.rect.x} ${i.rect.y} ${i.rect.width} ${i.rect.height} a${color.a})",
             .FillPath { path, rule, paint: .Solid { color }, .. } => "fill(${size_of(path)} $rule a${color.a})",
