@@ -7,13 +7,14 @@
   },
   "workspaces": [
     "title-card",
+    "motion",
     "refusals/audio-and-blur",
     "refusals/late-audio",
     "api-values"
   ],
   "scripts": {
     "test": "node --test scripts/*.test.mjs",
-    "typecheck": "tsc --noEmit -p title-card && tsc --noEmit -p refusals/audio-and-blur && tsc --noEmit -p refusals/late-audio && tsc --noEmit -p api-values",
+    "typecheck": "tsc --noEmit -p title-card && tsc --noEmit -p motion && tsc --noEmit -p refusals/audio-and-blur && tsc --noEmit -p refusals/late-audio && tsc --noEmit -p api-values",
     "media": "node scripts/make-media.mjs"
   },
   "devDependencies": {
