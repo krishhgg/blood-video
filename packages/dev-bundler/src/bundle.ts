@@ -508,8 +508,9 @@ function withMetaErrors(linesOf: Lines, error: unknown): unknown {
   return error;
 }
 
-const envWarning = (name: string, { source }: Diagnostic): Diagnostic => ({
-  ...problem("importMeta", "import.meta.env", `the package "${name}" reads this, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", source),
+/** One warning for a package, at the first of the `places` that read it. */
+const envWarning = (name: string, places: readonly SourcePosition[]): Diagnostic => ({
+  ...problem("importMeta", "import.meta.env", `the package "${name}" reads this${places.length > 1 ? ` in ${places.length} places` : ""}, and here it is undefined, so the package may fail or take another way`, "Check what the package draws. If it is wrong, use a version of this package that does not need it, or import another of its files.", [...places].sort((a, b) => byText(a.file, b.file) || a.line - b.line || a.column - b.column)[0] ?? null),
   severity: "warning",
 });
 
@@ -831,10 +832,13 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   // The parts of react-dom are made up here.
   const inputNames = Object.keys(built.metafile.inputs).filter((path) => !path.startsWith(`${OWN}:`) || !isPartOfReactDom(path.slice(OWN.length + 1))).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
+  const readers = new Map<string, SourcePosition[]>();
   const messages = built.warnings.flatMap((message) => {
     if (message.id === "empty-import-meta") {
       const [name, found] = [readsEnv(linesOf, message), fromEsbuild(withoutMark(root, message), "error", true)];
-      return name === null ? found : envWarning(name, found);
+      if (name === null || found.source === null) return found;
+      readers.set(name, [...(readers.get(name) ?? []), found.source]);
+      return [];
     }
     const diagnostic = fromEsbuild(withoutMark(root, message), "warning", isAboutCode(context, message));
     // Dependencies often look whether another package has some function.
@@ -852,6 +856,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     ...messages,
     ...publicProblems,
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
+    ...[...readers].sort(([a], [b]) => byText(a, b)).map(([name, places]) => envWarning(name, places)),
     ...(await silentProblems(root, built.metafile.inputs)),
     ...(await pageProblems(root, OWN, { inputs: built.metafile.inputs, sizes: first.sizes }, async (plugin) => {
       const apart = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), [plugin]);

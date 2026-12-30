@@ -69,7 +69,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1007 | File type that cannot be imported |
 | BV1008 | Import suffix, such as `?raw` |
 | BV1009 | `import()` or `require()` with a computed path. If the bundler cannot tell which files it loads, this is a warning in a dependency, where it may never run. If it finds an ES module that a CommonJS file cannot load this way, it is always an error. |
-| BV1010 | `import.meta`. Only `import.meta.env` in a file below `node_modules` is a warning instead: it is `undefined`. A workspace package that is linked into `node_modules` has its files elsewhere, so there it is an error. |
+| BV1010 | `import.meta`. Only `import.meta.env` in a file below `node_modules` is a warning instead: it is `undefined`. There is one for each package, at the first place. A workspace package that is linked into `node_modules` has its files elsewhere, so there it is an error. |
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
 | BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
