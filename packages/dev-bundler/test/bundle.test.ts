@@ -723,6 +723,7 @@ test("a package that was not found: the advice fits the reason", async (t) => {
     ["two files, both gone", "broken", npmPackage("broken", {}, { exports: both }), some, "Install broken again. If the file is still missing, use another version."],
     ["two files, one gone", "broken", npmPackage("broken", { "server.js": "" }, { exports: both }), some, "Install broken again. If the file is still missing, use another version."],
     ["file of a package", "@repo/ui/gone", own({}), "this package is installed, but its file ./gone does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["file of a package with a sign in its name", "broken/some@thing", npmPackage("broken", { "index.js": "" }, { main: "index.js" }), "this package is installed, but its file ./some@thing does not exist", "Install broken again. If the file is still missing, use another version."],
     ["not offered", "@repo/ui/inner", own({ exports: { ".": "./src/index.ts" } }), "this package is installed, but it does not offer this import", 'See "exports" and "main" in packages/ui/package.json for what it offers.'],
     ["broken npm package", "broken", npmPackage("broken", {}, { main: "./gone.js" }), "this package is installed, but its file ./gone.js does not exist", "Install broken again. If the file is still missing, use another version."],
   ];
@@ -736,18 +737,93 @@ test("a package that was not found: the advice fits the reason", async (t) => {
     });
   }
   await t.test("a package that another one asks for", async (t) => {
-    for (const [name, key, value] of [["peer", "peerDependencies", "1"], ["internal-ui", "devDependencies", "file:../ui"], ["odd", "dependencies", { a: 1 }]] as const) {
+    const plain = ["1", "^1.2.3", "~1.2", ">=1 <3 || 4.x", ">= 1.0.0 - 2", "*", "=1.2.3-beta.1", "workspace:*", "workspace:^", "workspace:^1.2.3", "npm:@me/ui@^1.2.0", "npm:ui@1"];
+    const other = ["file:../ui", "", "latest", { a: "SECRET" }, "git@host:me/ui.git", " https://host/SECRET/a.tgz", "git+ssh://git@host:SECRET/a.git", "https://me:SECRET@host/a.tgz", "me/ui#SECRET", "npm:ui@https://host/SECRET", "1.0.0-SECRET", "workspace:SECRET", "1\nSECRET"];
+    for (const [value, isPlain] of [...plain.map((one) => [one, true] as const), ...other.map((one) => [one, false] as const)]) {
+      const [name, key] = isPlain ? ["peer", "peerDependencies"] : ["private-ui", "dependencies"];
       const root = installSample(tempFolder(t), { ...title("lib"), ...npmPackage("lib", { "index.js": `export { default } from "${name}";\n` }, { [key]: { [name]: value } }) });
       // The name alone may be that of a stranger's package, so there is no advice to install it.
-      const fix = `lib asks for it. Look at how it does: "${key}" in node_modules/lib/package.json has "${name}":${JSON.stringify(value)}.`;
+      const fix = `lib asks for it. Look at how it does: "${key}" in node_modules/lib/package.json has "${name}"${isPlain ? `: "${value}"` : ". It is not a plain version, and is not shown here because it could hold a password"}.`;
       assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [["this package is in node_modules/lib/package.json, but it is not installed", fix]]);
     }
+  });
+  await t.test("a file that is not a plain path is not shown", async (t) => {
+    for (const [field, value, own] of [["main", "https://me:SECRET@host/a.js", false], ["module", "SECRET?a", true], ["exports", "./a.js#SECRET", false]] as const) {
+      const manifest = { [field]: value };
+      const root = installSample(tempFolder(t), { ...title("ui"), ...(own ? { "packages/ui/package.json": JSON.stringify({ name: "ui", ...manifest }) } : npmPackage("ui", {}, manifest)) });
+      if (own) symlinkSync("../packages/ui", join(root, "node_modules/ui"));
+      const file = own ? "packages/ui/package.json" : "node_modules/ui/package.json";
+      assert.deepEqual((await run(root)).diagnostics.map((d) => d.message), [`this package is installed, but the file that "${field}" in ${file} names does not exist`]);
+    }
+  });
+  await t.test("what a package outside the root asks for", async (t) => {
+    const folder = tempFolder(t);
+    const root = installSample(join(folder, "app"), title("lib"));
+    write(folder, npmPackage("lib", { "index.js": 'export { default } from "peer";\n' }, { peerDependencies: { peer: "1" } }));
+    const [found] = (await run(root)).diagnostics;
+    assert.equal(found?.fix, 'lib asks for it. Look at how it does: "peerDependencies" in ../node_modules/lib/package.json has "peer": "1".');
   });
   await t.test("a pnpm-workspace.yaml that cannot be read", async (t) => {
     const root = installSample(tempFolder(t), title("gone"));
     mkdirSync(join(root, "pnpm-workspace.yaml"));
     assert.deepEqual((await run(root)).diagnostics.map((d) => [d.message, d.fix]), [[NOT_FOUND, UNKNOWN]]);
   });
+});
+
+test("no message shows a value that could be a secret from a package.json or a file of settings", async (t) => {
+  const address = "https://me:SECRET@host/SECRET/a.tgz?t=SECRET#SECRET";
+  const quoted = JSON.stringify(address);
+  const values = [quoted, `[${quoted}]`, `{ ".": ${quoted}, "./x": ${quoted}, "#x": ${quoted}, "import": ${quoted}, "dep": ${quoted}, "*": [${quoted}], ${quoted}: ${quoted} }`];
+  const broken = [`{ "a": "b" ${quoted} }`, `{ "a": { ${quoted}: 1, ${quoted}: 2 } }`, `{ "a": ${address} }`, `{ "a": ${quoted}`, `{ 'a': '${address}' }`, `{ "a": "${address}`, `{ "a": ${quoted} } ${quoted}`, `{ /* ${address} */ "a": 1, }`];
+  const cases: [specifier: string, files: Files][] = [["@repo/kit", { "package.json": `{ "workspaces": [${quoted}, "packages/*"] }`, "packages/kit/package.json": `{ "name": "@repo/kit", "version": ${quoted} }` }]];
+  const lib = (manifest: string): Files => ({ "node_modules/lib/package.json": manifest, "node_modules/lib/index.js": 'import "dep";\nexport default Math.random();\n' });
+  for (const field of ["name", "version", "main", "module", "browser", "exports", "imports", "type", "sideEffects", "types", "dependencies", "peerDependencies", "workspaces"]) {
+    for (const value of values) for (const specifier of ["lib", "lib/x", "#x"]) cases.push([specifier, specifier === "#x" ? { "package.json": `{ "${field}": ${value} }` } : lib(`{ "name": "lib", "${field}": ${value} }`)]);
+  }
+  for (const field of ["target", "jsx", "jsxFactory", "jsxFragmentFactory", "jsxImportSource", "baseUrl", "paths", "module"]) for (const value of values) cases.push(["./x", { "tsconfig.json": `{ "compilerOptions": { "${field}": ${value} } }` }]);
+  // JSX needs an import that is not in the code. With a key after a spread, it is another one.
+  for (const source of [address, "me:SECRET@host/a", "remotion/SECRET", "@remotion/SECRET", "react/SECRET", "react-dom/SECRET", "SECRET", "./SECRET", "/SECRET", "node:SECRET", "#SECRET"]) {
+    for (const jsx of ["<div />", '<div {...{}} key="a" />', "<></>"]) cases.push(["./y", { "tsconfig.json": JSON.stringify({ compilerOptions: { jsxImportSource: source } }), "src/y.tsx": `export default ${jsx};\n` }]);
+  }
+  for (const value of values) cases.push(["./x", { "tsconfig.json": `{ "extends": ${value} }` }]);
+  for (const text of broken) {
+    cases.push(["lib", lib(text)], ["./data.json", { "src/data.json": text }], ["./x", { "tsconfig.json": '{ "extends": "./base" }', "base.json": text }]);
+    for (const file of ["settings.js", "settings.css", "settings"]) cases.push(["./x", { "tsconfig.json": `{ "extends": "./${file}" }`, [file]: text }]);
+    for (const file of ["package.json", "tsconfig.json", "node_modules/react/package.json", ".npmrc", "package-lock.json"]) cases.push(["./x", { [file]: text }]);
+  }
+  for (const file of ["settings.js", "settings.ts"]) cases.push(["./x", { "tsconfig.json": `{ "extends": "./${file}" }`, [file]: `{ "compilerOptions": { "target": ${quoted}, "jsxFactory": ${quoted} } }` }]);
+  for (const version of [address, `19.${address}`, `19 ${address}`]) cases.push(["./x", { "node_modules/react/package.json": JSON.stringify({ name: "react", version }) }]);
+
+  const codes = new Set<string>();
+  const check = async ([specifier, files]: (typeof cases)[number]) => {
+    const root = tempFolder(t);
+    write(root, { "package.json": "{}", "src/index.ts": `import x from "${specifier}";\nconsole.log(x);\n`, "src/x.ts": "export default 1;\n", ...files });
+    const result = await run(root);
+    for (const { code } of result.diagnostics) codes.add(code);
+    // The project may have such data in its video. Then the script has it too. And esbuild leaves an import from an address in it.
+    const written = result.ok && !Object.hasOwn(files, "src/data.json") && !files["src/y.tsx"]?.includes("key=") ? Object.values(result.files).map(text) : [];
+    const shown = [JSON.stringify({ ...result, files: null }), ...result.diagnostics.map(formatDiagnostic), ...written].join("\n");
+    assert.ok(!shown.includes("SECRET"), `${JSON.stringify(files)}\n${result.diagnostics.map(formatDiagnostic).join("\n")}`);
+  };
+  const next = cases.values();
+  await Promise.all(Array.from({ length: 4 }, async () => { for (const one of next) await check(one); }));
+  assert.deepEqual([...codes].sort(), ["BV1004", "BV1012", "BV1015", "BV1017", "BV1019"]);
+});
+
+test("a message about a setting names it, once, and JSX for another runtime is told by its place", async (t) => {
+  const said = async (files: Files) => (await run(installSample(tempFolder(t), files))).diagnostics.map(formatDiagnostic);
+  const settings = '{\n  "compilerOptions": {\n    "target": "es-new",\n    "paths": { "@/*": ["./src/*"] }\n  }\n}\n';
+  const message = (file: string, feature: string) => `${file}:3:15: warning[BV1019]: ${feature}: this setting cannot be used as it is written\n  fix: Look at this position in the file.`;
+  assert.deepEqual(await said({ "tsconfig.json": settings }), [message("tsconfig.json", "target")]);
+  assert.deepEqual(await said({ "tsconfig.json": '{ "extends": "./settings.js" }', "settings.js": settings }), [message("settings.js", "target")]);
+  // The same words in code are about code.
+  const [code] = await said({ "src/Title.tsx": 'export const Title = () => null;\nconsole.log({ "target": 1, "target": 2 });\n' });
+  assert.match(code ?? "", /BV1019\]: target: Duplicate key "target" in object literal/);
+  const title = (text: string) => ({ "src/Title.tsx": `${text}\nexport const Title = () => <b />;\n` });
+  const feature = async (files: Files) => (await run(installSample(tempFolder(t), files))).diagnostics.filter(({ source }) => source?.file === "src/Title.tsx").map((one) => [one.code, one.feature]);
+  assert.deepEqual(await feature({ ...title(""), "tsconfig.json": '{ "compilerOptions": { "jsxImportSource": "preact", "paths": { "@/*": ["./src/*"] } } }' }), [["BV1012", "the JSX runtime"]]);
+  assert.deepEqual(await feature(title("/** @jsxImportSource preact */")), [["BV1012", "the JSX runtime"]]);
+  assert.deepEqual(await feature(title('import "preact/jsx-dev-runtime";')), [["BV1012", "preact/jsx-dev-runtime"]]);
 });
 
 test("settings for other bundlers are errors until the user accepts that they are not applied", async (t) => {

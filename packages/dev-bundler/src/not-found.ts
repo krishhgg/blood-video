@@ -72,10 +72,22 @@ function inWorkspace(name: string, from: string): string | null {
   return null;
 }
 
-/** Where the nearest package.json lists the package, for an import in `from`. Above the root, only that of a workspace counts. */
+const inInstalled = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)$/;
+
+// A value from a package.json can be an address with a password or a token in it, and a message ends up in logs. So a message
+// names the file and the field, and shows only values of these forms.
+const PART = /(?:\d{1,9}|[x*])/.source;
+const VERSION = `(?:[~^=]|[<>]=?)? ?v?${PART}(?:\\.${PART}){0,2}(?:-[a-z]{1,10}(?:\\.\\d{1,9})*)?`;
+const RANGE = `${VERSION}(?:(?: | - | ?\\|\\| ?)${VERSION})*`;
+const PLAIN_VERSION = new RegExp(`^(?:(?:workspace:|npm:(?:@[\\w.-]+/)?[\\w.-]+@)?${RANGE}|workspace:[~^])$`);
+const PLAIN_PATH = /^(?:[\w.-]+\/)*[\w.-]+$/;
+
+export const isPlainVersion = (value: unknown): value is string => typeof value === "string" && value.length <= 100 && PLAIN_VERSION.test(value);
+
+/** Where the nearest package.json lists the package, for an import in `from`. Above the root, only that of a workspace or of an installed package counts. */
 function listedIn(name: string, from: string, root: string): { folder: string; key: string; value: unknown } | null {
   for (const folder of above(from)) {
-    if (!isInside(root, folder) && workspacePatterns(folder).length === 0) continue;
+    if (!isInside(root, folder) && !inInstalled.test(toPosix(folder)) && workspacePatterns(folder).length === 0) continue;
     for (const key of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
       const list = manifestIn(folder)?.[key];
       if (isObject(list) && Object.hasOwn(list, name)) return { folder, key, value: list[name] };
@@ -91,28 +103,32 @@ function filesIn(value: unknown): string[] {
   return Object.entries(value).flatMap(([key, inner]) => (key.startsWith("types") ? [] : filesIn(inner)));
 }
 
-/** The files that package.json names for this import, under any condition. */
-function targets(manifest: Manifest, subpath: string): string[] {
+/** The files that package.json names for this import, under any condition, and the field that does. Without "exports", an import can name a file itself. */
+function targets(manifest: Manifest, subpath: string): { file: string; field: string | null }[] {
   const { exports, main, module } = manifest;
-  if (exports === undefined || exports === null) return subpath === "." ? filesIn([module, main]) : [subpath];
+  const named = (field: string, value: unknown) => filesIn(value).map((file) => ({ file, field }));
+  if (exports === undefined || exports === null) return subpath === "." ? [...named("module", module), ...named("main", main)] : [{ file: subpath, field: null }];
   const bySubpath = typeof exports === "object" && Object.keys(exports).some((key) => key.startsWith("."));
-  return filesIn(bySubpath ? (exports as Manifest)[subpath] : subpath === "." ? exports : undefined);
+  return named("exports", bySubpath ? (exports as Manifest)[subpath] : subpath === "." ? exports : undefined);
 }
 
 function explainInstalled(diagnostic: Diagnostic, name: string, folder: string, root: string): Diagnostic {
   const shown = toPosix(relative(root, join(folder, "package.json")));
   const manifest = manifestIn(folder);
   if (manifest === null) return { ...diagnostic, message: "this package is installed, but its package.json cannot be read", fix: `Correct ${shown}.` };
-  const named = [...new Set(targets(manifest, `.${diagnostic.feature.slice(name.length)}`))];
-  const gone = named.filter((file) => !existsSync(join(folder, file)));
-  if (gone.length === 0) {
+  const named = [...new Map(targets(manifest, `.${diagnostic.feature.slice(name.length)}`).map((one) => [one.file, one])).values()];
+  const gone = named.filter(({ file }) => !existsSync(join(folder, file)));
+  const [first] = gone;
+  if (first === undefined) {
     return { ...diagnostic, message: "this package is installed, but it does not offer this import", fix: `See "exports" and "main" in ${shown} for what it offers.` };
   }
   const own = !toPosix(folder).includes("/node_modules/");
+  const { file, field } = first;
+  const missing = field === null || PLAIN_PATH.test(file) ? `its file ${file}` : `the file that "${field}" in ${shown} names`;
   return {
     ...diagnostic,
     // With more than one file, only esbuild knows which of them it wanted.
-    message: named.length === 1 ? `this package is installed, but its file ${gone[0]} does not exist` : `this package is installed, but not all files that its package.json names for this import exist`,
+    message: named.length === 1 ? `this package is installed, but ${missing} does not exist` : `this package is installed, but not all files that its package.json names for this import exist`,
     fix: own ? `Build ${name} first, or correct the path in ${shown}.` : `Install ${name} again. If the file is still missing, use another version.`,
   };
 }
@@ -136,10 +152,11 @@ export function explainMissing(root: string, diagnostic: Diagnostic): Diagnostic
   }
   const listed = listedIn(name, from, root);
   if (listed === null) return diagnostic;
-  const inPackage = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)$/.exec(toPosix(listed.folder))?.[1];
+  const inPackage = inInstalled.exec(toPosix(listed.folder))?.[1];
+  const value = isPlainVersion(listed.value) ? `: ${JSON.stringify(listed.value)}` : ". It is not a plain version, and is not shown here because it could hold a password";
   return {
     ...diagnostic,
     message: `this package is in ${shown(listed.folder)}, but it is not installed`,
-    fix: inPackage === undefined ? "Install the dependencies of this project." : `${inPackage} asks for it. Look at how it does: "${listed.key}" in ${shown(listed.folder)} has ${JSON.stringify({ [name]: listed.value }).slice(1, -1)}.`,
+    fix: inPackage === undefined ? "Install the dependencies of this project." : `${inPackage} asks for it. Look at how it does: "${listed.key}" in ${shown(listed.folder)} has ${JSON.stringify(name)}${value}.`,
   };
 }

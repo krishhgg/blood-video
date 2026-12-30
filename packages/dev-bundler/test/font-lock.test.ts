@@ -183,17 +183,19 @@ test("reports every fault of the lock file at once", (t) => {
 
 test("refuses a lock file that is no JSON, no UTF-8, no file or not an object", (t) => {
   const { root } = project(t);
-  for (const [contents, start] of [
-    ["<<<<<<< HEAD\n{}", "is not JSON: "],
-    ["", "is not JSON: "],
+  for (const [contents, message] of [
+    ["<<<<<<< HEAD\n{}", "is not JSON"],
+    ["", "is not JSON"],
+    // An address may hold a password, so nothing of the file is quoted.
+    [`{ "source": "https://SECRET" "SECRET" }`, "is not JSON at position 29"],
+    [`{ "a": SECRET }`, "is not JSON"],
     [Buffer.from([0x22, 0xff, 0x22]), "is not UTF-8"],
     ["[]", "must be an object"],
     ["null", "must be an object"],
   ] as const) {
     writeFileSync(join(root, FONT_LOCK), contents);
     const problems = said(root);
-    assert.equal(problems.length, 1);
-    assert.ok(problems[0]!.startsWith(`BV4009 ${FONT_LOCK}: ${start}`), problems[0]);
+    assert.deepEqual(problems, [`BV4009 ${FONT_LOCK}: ${message}`]);
   }
   rmSync(join(root, FONT_LOCK));
   mkdirSync(join(root, FONT_LOCK));

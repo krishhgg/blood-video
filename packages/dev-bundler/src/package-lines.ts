@@ -23,7 +23,8 @@ export function packageOf(file: string, entry: string): string | null | undefine
   } catch {
     // Missing, or not JSON. The folder has a name too.
   }
-  const text: string = typeof name === "string" && name !== "" ? name : folder.slice(folder.lastIndexOf("/node_modules/") + "/node_modules/".length);
+  // The name comes up in messages, so it has to be one.
+  const text: string = typeof name === "string" && /^(@[\w.~-]+\/)?[\w.~-]+$/.test(name) ? name : folder.slice(folder.lastIndexOf("/node_modules/") + "/node_modules/".length);
   return CALLERS.has(text) ? null : text;
 }
 
