@@ -85,7 +85,7 @@ Each is BV6023, and none shows its value.
 
 Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture.
 
-**Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. So at most, pictures take about 1 GiB plus 256 MiB for each worker, and their smaller copies up to 256 MiB more, but only if a frame needs that much. The number of workers is not chosen by the free memory.
+**Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. All of this is for each worker: at most 1.5 GiB, which are 1 GiB for the pictures of its frame, 256 MiB kept from earlier frames and 256 MiB for new smaller copies. It is that much only if a frame needs it. The number of workers is not chosen by the free memory.
 
 ### See-through places in a video
 
