@@ -222,8 +222,8 @@ test("a host hears that a project needs the page, and the errors of the second t
       Name: () => { try { localStorage; } catch {} return h("p", null, "here"); },
       Unused: Ref(() => {}),
       // Errors that the time does not change.
-      Locale: () => h("p", null, (1).toLocaleString()),
-      Intl: () => h("p", null, new Intl.NumberFormat("en").format(1)),
+      Locale: () => h("p", null, (1).toLocaleString("de")),
+      Intl: () => h("p", null, new Intl.NumberFormat("de").format(1)),
       Day: () => h("p", null, new Date("tomorrow at noon").getTime()),
       Throws: () => { throw new Error("own"); },
     };`);
@@ -266,7 +266,7 @@ test("a host hears it from a module that needs the page, also if the project can
   assert.match(await seen("innerWidth;", connected), /^1 ReferenceError: innerWidth is not defined$/);
   assert.match(await seen("try { document.body.scrollTop; } catch {} throw new Error('own');", connected), /^1 Error: own$/);
   assert.match(await seen("throw new Error('own');", connected), /^0 Error: own$/);
-  assert.match(await seen("(1).toLocaleString();", connected), /^0 Refusal: Number/);
+  assert.match(await seen('(1).toLocaleString("de");', connected), /^0 Refusal: Number/);
 });
 
 test("without the host's word, the time is an error as before", async () => {
