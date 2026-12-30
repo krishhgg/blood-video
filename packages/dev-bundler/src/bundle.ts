@@ -12,6 +12,7 @@ import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLoc
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, fromEsbuild, problem, type SourcePosition } from "./diagnostics.ts";
 import { addKeyedPositions, KEYED_JSX, KEYED_JSX_NAME } from "./keyed-jsx.ts";
 import { loaderOf, readable } from "./loader.ts";
+import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
 import { packageLines } from "./package-lines.ts";
@@ -589,7 +590,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   };
   if (react.project !== null && major(react.project) !== major(react.bundled)) {
     const at = existsSync(join(root, "package.json")) ? (locate("package.json", readFileSync(join(root, "package.json"), "utf8"), /"react"\s*:/)?.at ?? null) : null;
-    return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, `Run "npm install react@${major(react.bundled)}" in the project.`, at));
+    return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, `Change react to version ${major(react.bundled)} in the dependencies of this project and install it.`, at));
   }
 
   const tsconfig = options.tsconfig === undefined ? join(root, "tsconfig.json") : resolve(options.tsconfig);
@@ -667,7 +668,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   try {
     built = await build(start, FRAME.onlyStrict(KEYED_JSX_NAME), []);
   } catch (error) {
-    return fail(...failures(error, (message) => withoutMark(root, message)), ...settings);
+    return fail(...failures(error, (message) => withoutMark(root, message)).map((found) => explainMissing(root, found)), ...settings);
   }
 
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);

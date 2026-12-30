@@ -643,6 +643,28 @@ test("unsupported code is an error with file, line and column", async (t) => {
   }
 });
 
+test("a package that was not found: the advice fits the reason", async (t) => {
+  const title = (specifier: string) => ({ "src/Title.tsx": `import x from "${specifier}";\nexport const Title = () => x;` });
+  const own = (manifest: object) => ({ "packages/ui/package.json": JSON.stringify({ name: "@repo/ui", ...manifest }), "packages/ui/src/index.ts": "export default 1;" });
+  const cases: [name: string, specifier: string, changes: Files, message: string, fix: string][] = [
+    ["not installed", "@a/b/c", {}, "this import was not found", "If it is a package, add @a/b to the dependencies of this project and install it. If it is an alias, add it to compilerOptions.paths in tsconfig.json."],
+    ["not built", "@repo/ui", own({ exports: { ".": { types: "./dist/gone.d.ts", import: "./dist/index.js" } } }), "this package is installed, but its file ./dist/index.js does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["not built, with main", "@repo/ui", own({ main: "dist/index.js" }), "this package is installed, but its file dist/index.js does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["file of a package", "@repo/ui/gone", own({}), "this package is installed, but its file ./gone does not exist", "Build @repo/ui first, or correct the path in packages/ui/package.json."],
+    ["not offered", "@repo/ui/inner", own({ exports: { ".": "./src/index.ts" } }), "this package is installed, but it does not offer this import", 'See "exports" and "main" in packages/ui/package.json for what it offers.'],
+    ["broken npm package", "broken", npmPackage("broken", {}, { main: "./gone.js" }), "this package is installed, but its file ./gone.js does not exist", "Install broken again. If the file is still missing, use another version."],
+  ];
+  for (const [name, specifier, changes, message, fix] of cases) {
+    await t.test(name, async (t) => {
+      const root = installSample(tempFolder(t), { ...title(specifier), ...changes });
+      mkdirSync(join(root, "node_modules/@repo"));
+      if (Object.hasOwn(changes, "packages/ui/package.json")) symlinkSync("../../packages/ui", join(root, "node_modules/@repo/ui"));
+      const { diagnostics } = await run(root);
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.feature, d.message, d.fix]), [["BV1004", specifier, message, fix]]);
+    });
+  }
+});
+
 test("settings for other bundlers are errors until the user accepts that they are not applied", async (t) => {
   const settings = {
     "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.overrideWebpackConfig((c) => c);\n',
