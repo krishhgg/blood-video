@@ -361,3 +361,27 @@ test "kerning goes over the border of an element only if the size has the same 3
     }
     assert kerned == 28
 } }
+
+test "the last declaration decides whether a line or a space of the browser counts" {
+    for (tag, more, style, wanted) in [
+        ("u", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "", "text-decoration-line: none; text-decoration: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "", "text-decoration-line: revert; text-decoration: none", ""),
+        ("u", "", "text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "", "text-decoration: none; text-decoration: revert; text-decoration-line: none", ""),
+        ("u", "", "text-decoration: revert; text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "", "text-decoration: initial; text-decoration-line: revert", "BV2001 text-decoration-line: underline"),
+        ("u", "", "text-decoration-line: revert; text-decoration: unset", ""),
+        ("s", "", "text-decoration: none; text-decoration-line: revert", "BV2001 text-decoration-line: line-through"),
+        ("pre", "font-family: A; ", "white-space: normal; white-space: revert", "BV2002 white-space: pre"),
+        ("pre", "font-family: A; ", "white-space: revert; white-space: nowrap", ""),
+        // It is not read, and reported itself.
+        ("u", "", "text-decoration: none !important; text-decoration-line: revert", "BV2001 text-decoration-line: underline, BV2002 text-decoration: none !important"),
+        ("u", "", "text-decoration: none; text-decoration-line: revert !important", "BV2002 text-decoration-line: revert !important"),
+    ] {
+        let found = Findings { list: [] }
+        let _ = tag_style(tag, TextStyle {}, "$more$style", mut found)
+        let got = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
+        assert "<$tag> $style: $got" == "<$tag> $style: $wanted"
+    }
+}

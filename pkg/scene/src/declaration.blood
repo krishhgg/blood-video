@@ -38,7 +38,7 @@ priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: S
     for first in [true, false] {
         for (name, value) in own {
             // A line under a link is not drawn, but nobody has to know if the project takes it away.
-            if is_first(name) == first && !declarations.any({ d => replaces(d, name) }) { c.read(name, value, own, parent, has_parent, mut found, source) }
+            if is_first(name) == first && !is_replaced(name, declarations) { c.read(name, value, own, parent, has_parent, mut found, source) }
         }
         for d in declarations { if is_first(d.name) == first { c.read(d.name, d.value, own, parent, has_parent, mut found, source) } }
     }
@@ -49,10 +49,14 @@ priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: S
     style
 }
 
-/// Whether a declaration of the project takes the place of one that the browser has for the tag.
-priv fn replaces(d: Named, name: str) -> bool {
-    if keyword_of(d.value) is .Some(.Revert) { return false }
-    d.name == name || d.name == "text-decoration" && name == "text-decoration-line"
+/// Whether the project gives a value to a property that the browser has one for with this tag. The last declaration of it
+/// decides, and `revert` brings the browser's own value back. Every one that cannot be drawn is reported then.
+priv fn is_replaced(name: str, declarations: Vec<Named>) -> bool {
+    let out = false
+    for d in declarations {
+        if d.name == name || d.name == "text-decoration" && name == "text-decoration-line" { out = !(keyword_of(d.value) is .Some(.Revert)) }
+    }
+    out
 }
 
 fn apply_value(mut c: Cascade, name: str, value: str) -> () fails { BadValue, UnknownProperty } {
