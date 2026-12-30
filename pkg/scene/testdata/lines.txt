@@ -1105,3 +1105,36 @@
 <div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 40px; text-align: right; width: 105.8125px"><span><span><span>ab Ty</span></span></span><span><span></span><span> VA it</span></span></div></div>
 0,0,40960,23040 0,0,6772,6784 584,0,6188,3392 584,0,6188,3392 584,0,6188,3392 1242,3392,5530,3392 1242,3392,0,3392 1242,3392,5530,3392
 0,4,584,0,6188,3392 1,5,1242,3392,5530,3392
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 150px; text-wrap: balance">one two unbreakable</div></div>
+0,0,40960,23040 0,0,9600,3456
+0,6,0,0,4523,1728+8,18,0,1728,7008,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 150px; text-wrap: balance">one to it unbreakable</div></div>
+0,0,40960,23040 0,0,9600,3456
+0,5,0,0,3606,1728+7,20,0,1728,8180,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 150px; text-wrap: balance">one <span style="color: red">two</span> unbreakable</div></div>
+0,0,40960,23040 0,0,9600,3456 2424,0,2100,1728
+0,3,0,0,2424,1728 0,2,2424,0,2100,1728 1,11,0,1728,7008,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 13.3px; text-align: left; width: 236px; text-wrap: balance">To Yo well-known Ada AV P. AV <span style="">I quick </span>P. lazy a well-known <span style="border: 1px solid red">home end. P.</span> AV Ada P. I the P. <span style="padding: 0 23px">lazy lazy end. a</span> a</div></div>
+0,0,40960,23040 0,0,15104,3456 11917,0,2553,1152 7826,1088,4924,1280 5272,2304,8647,1152
+0,29,0,0,11917,1152 0,6,11917,0,2553,1152 0,20,0,1152,7826,1152 0,11,7890,1152,4796,1152 0,2,12750,1152,1242,1152+4,19,0,2304,5272,1152 0,15,6744,2304,5703,1152 0,1,13919,2304,637,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 13.3px; text-align: left; width: 99.234375px; text-wrap: balance">time AV <span style="border-right: 12px solid red; padding-left: 15px">from</span> the AV time picture time important a between sound</div></div>
+0,0,40960,23040 0,0,6351,5760 3183,0,3551,1152
+0,7,0,0,3183,1152 0,3,4143,0,1823,1152 1,11,0,1152,4427,1152+13,24,0,2304,4634,1152+26,36,0,3456,4473,1152+38,50,0,4608,5691,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 13.3px; text-align: center; width: 143.5625px; text-wrap: balance">with and the a <span style="margin-right: 20px">picture</span> this time important through more To for to question Ada of number question</div></div>
+0,0,40960,23040 0,0,9188,5760 5599,0,2693,1152
+0,14,0,0,5599,1152 0,6,5599,0,2693,1152 1,19,881,1152,7425,1152+21,35,1411,2304,6366,1152+37,55,970,3456,7247,1152+57,74,883,4608,7422,1152
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 16px; text-align: left; width: 152.296875px; text-wrap: balance">question <span style="margin-right: 33px">WAVE </span><span style="padding: 0 11px">people</span> without that P. AV have this from without picture I</div></div>
+0,0,40960,23040 0,0,9747,8000 0,1664,3181,1472 5293,1664,4970,1472
+0,7,0,64,4453,1472 0,4,0,1664,3181,1472 0,5,5997,1664,3562,1472 1,18,0,3264,8907,1472+20,33,0,4864,7348,1472+35,51,0,6464,8213,1472
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 24.5px; text-align: left; width: 178.109375px; text-wrap: balance">WAVE P. picture a <span style="letter-spacing: -0.5px">AV. </span>P. To Y. Yo for Ada P. picture a Ty <span style="letter-spacing: 2.25px">with question</span></div></div>
+0,0,40960,23040 0,0,11399,12288 6516,2048,2198,2048 0,8192,7232,4096
+0,6,0,0,5777,2048+8,17,0,2048,6516,2048 0,2,6516,2048,2198,2048 0,14,0,4096,9344,2048+16,29,0,6144,9573,2048+31,35,0,8192,3317,2048 0,3,3317,8192,3692,2048+5,12,0,10240,7232,2048
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 33.7px; text-align: center; width: 330.265625px; text-wrap: balance">AV <span style="letter-spacing: 1px">WAVE AV. Y. </span>P. P. picture with <span style="letter-spacing: normal">WAVE picture P.</span></div></div>
+0,0,40960,23040 0,0,21137,8640 5969,0,12385,2880 2924,5760,15288,2880
+0,2,2782,0,3187,2880 0,10,5969,0,12385,2880 0,17,2694,2880,15748,2880 0,14,2924,5760,15288,2880
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 16px; text-align: center; letter-spacing: 1px; width: 127.515625px; text-wrap: balance">T, WAVE <span style="letter-spacing: -0.5px">AV. P. </span>a Ty P. T, <span style="letter-spacing: normal">water Yo To P.</span> picture P. water AV.</div></div>
+0,0,40960,23040 0,0,8161,5632 5236,0,2285,1408 312,1408,7509,2816
+0,7,640,0,4596,1408 0,5,5236,0,2285,1408 0,10,340,1408,4930,1408 0,4,5270,1408,2551,1408+6,13,312,2816,3536,1408 0,7,3848,2816,4001,1408+9,20,1068,4224,6025,1408
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; text-align: center; width: 178.3125px; text-wrap: balance">with time <span style="padding-right: 20px; border-left: 2px solid red">another </span>in picture a the letter Ada I WAVE I</div></div>
+0,0,40960,23040 0,0,11412,9600 1733,1984,6810,1792
+0,8,2763,64,5885,1792 0,7,1861,1984,5402,1792 0,1,8543,1984,1135,1792+3,11,2845,3904,5721,1792+13,22,2840,5824,5732,1792+24,35,1764,7744,7883,1792
