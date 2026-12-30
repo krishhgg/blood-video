@@ -1,0 +1,65 @@
+/// Which colours a file means, for each of the three elements. The table and where it comes from are in
+/// `docs/contracts/video.md`, "Colours". Everything that was not recorded is refused.
+namespace bvideo.clip
+
+/// The element that shows the clip. Each reads the same file in its own way.
+@derive(Copy, Eq, Show)
+pub enum Element {
+    /// `Video` of `@remotion/media`
+    Media
+    Offthread
+    Html5
+}
+
+@derive(Copy, Eq, Show)
+pub enum Matrix { Bt601, Bt709 }
+
+/// How the samples of a clip become RGB.
+@derive(Copy, Eq, Show)
+pub struct Look { pub matrix: Matrix, pub full_range: bool }
+
+pub fn Info.look(i: Info, element: Element) -> Look fails { Error } {
+    let .Says(c) = i.colours else { fail colours("the stream and the container name different ones") }
+    let limited = c.full_range != .Some(true)
+    let is_named = c.full_range.is_some()
+    let alone = c.primaries.is_none() && c.transfer.is_none()
+    let is_html5 = element == .Html5
+    match c.matrix {
+        .Some(m) if c.primaries == .Some(m) && c.transfer == .Some(m) && (m == 1 || m == 6) && is_named => return Look { matrix: matrix_of(m), full_range: !limited },
+        .Some(m) if alone && is_named && (m == 5 || m == 6 || m == 1 && limited) => {
+            if is_html5 { return by_height(i)? }
+            return Look { matrix: matrix_of(m), full_range: !limited }
+        },
+        .None if alone && limited && !is_named => return if element == .Media { Look { matrix: .Bt709, full_range: false } } else { by_height(i)? },
+        .None if alone && !limited && !is_html5 && holds_size(i) => return Look { matrix: .Bt601, full_range: true },
+        // Primaries of BT.709 with the transfer of sRGB, 13 in ITU-T H.273.
+        .None if c.primaries == .Some(1) && c.transfer == .Some(13) && limited && is_named => return if element == .Media { Look { matrix: .Bt709, full_range: false } } else { by_height(i)? },
+        _ => {},
+    }
+    fail colours(said(c))
+}
+
+priv fn matrix_of(matrix: u16) -> Matrix { if matrix == 1 { .Bt709 } else { .Bt601 } }
+
+/// The two sizes at which a full range without a matrix was recorded.
+priv fn holds_size(i: Info) -> bool { i.width == 640 && i.height == 360 || i.width == 1280 && i.height == 720 }
+
+/// Recorded: BT.601 up to a height of 718, and BT.709 from 720 on. Nobody knows about 719, nor which side counts
+/// after a quarter turn.
+priv fn by_height(i: Info) -> Look fails { Error } {
+    let is_large = i.height >= 720
+    if i.height == 719 || (i.turn == .Right || i.turn == .Left) && (i.width == 719 || (i.width >= 720) != is_large) {
+        fail colours("none are named, and its size does not say which are meant")
+    }
+    Look { matrix: if is_large { .Bt709 } else { .Bt601 }, full_range: false }
+}
+
+priv fn colours(what: str) -> Error {
+    Error.Unsupported { feature: "the colours of this clip ($what)", fix: "Convert the clip to BT.709 in limited range, and let the file say so." }
+}
+
+priv fn said(c: Colours) -> str {
+    let code: fn(Option<u16>) -> str = { x => if x is .Some(v) { "$v" } else { "not named" } }
+    let range = if c.full_range is .Some(full) { if full { "full" } else { "limited" } } else { "not named" }
+    "primaries ${code(c.primaries)}, transfer ${code(c.transfer)}, matrix ${code(c.matrix)}, range $range"
+}

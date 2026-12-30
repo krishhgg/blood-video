@@ -8,18 +8,31 @@ pub struct DisplayList {
     /// Size of the drawing surface in pixels.
     pub width: u32
     pub height: u32
-    /// Images and fonts, in the order the commands first use them.
+    /// Images, fonts and pictures of videos, in the order the commands first use them.
     pub resources: Vec<Resource>
     pub commands: Vec<Command>
 }
 
 @derive(Copy, Eq, Show)
-pub enum ResourceKind { Image, Font }
+pub enum ResourceKind {
+    Image,
+    Font,
+    /// A picture of a video, with the colours of `Video` of `@remotion/media`.
+    MediaPicture,
+    /// With those of `OffthreadVideo`.
+    OffthreadPicture,
+    /// With those of `Html5Video`.
+    Html5Picture,
+}
+
+/// Whether DrawImage can show it.
+priv fn ResourceKind.is_drawn(kind: ResourceKind) -> bool { kind != .Font }
 
 @derive(Copy, Eq, Show)
 pub struct Resource {
     pub kind: ResourceKind
-    /// Which face of a font collection. 0 for images and single fonts.
+    /// Which face of a font collection, 0 for a single font. For a picture of a video its number in the order of showing,
+    /// from 0. 0 for images.
     pub face: u32
     /// SHA-256 of the asset file, as listed in the bundle.
     pub sha256: [u8; 32]
@@ -233,7 +246,7 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         },
         .DrawImage { image, from, to } => {
             if !rect_is_valid(from) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
-            s.use_resource(image, .Image, resources, at)?
+            s.use_resource(image, { kind => kind.is_drawn() }, resources, at)?
         },
         .TileImage { image, tile, to, repeat_x, repeat_y } => {
             if !rect_is_valid(tile) || !rect_is_valid(to) { fail invalid(at, "size is negative, or radii are negative or overlap") }
@@ -241,12 +254,12 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             if !repeat_x && !repeat_y { fail invalid(at, "a repeated image does not repeat") }
             check_tiles(tile.x, tile.width, to.x, to.width, repeat_x, at)?
             check_tiles(tile.y, tile.height, to.y, to.height, repeat_y, at)?
-            s.use_resource(image, .Image, resources, at)?
+            s.use_resource(image, { kind => kind == .Image }, resources, at)?
         },
         .DrawGlyphs { font, size, color, .. } => {
             if !(size >= 0.0) { fail invalid(at, "font size is negative") }
             check_color(color, at)?
-            s.use_resource(font, .Font, resources, at)?
+            s.use_resource(font, { kind => kind == .Font }, resources, at)?
         },
     }
 }
@@ -263,9 +276,9 @@ priv fn Rules.pop(mut s: Rules, scope: Scope, at: u64) -> () fails { Error } {
 }
 
 /// First uses must come in table order. That gives one table for a given list of commands.
-priv fn Rules.use_resource(mut s: Rules, index: u32, kind: ResourceKind, resources: Vec<Resource>, at: u64) -> () fails { Error } {
+priv fn Rules.use_resource(mut s: Rules, index: u32, fits: fn(ResourceKind) -> bool, resources: Vec<Resource>, at: u64) -> () fails { Error } {
     let i = index.to_u64()
-    if i >= resources.len() || resources[i].kind != kind { fail invalid(at, "no such image or font") }
+    if i >= resources.len() || !fits(resources[i].kind) { fail invalid(at, "no such image or font") }
     if i > s.used { fail invalid(at, "resources are not in order of first use") }
     if i == s.used { s.used = i + 1 }
 }
@@ -461,7 +474,7 @@ priv fn make_fit(mut a: f32, mut b: f32, side: f32) {
 /// The next smaller `f32`. Values that are not above zero are invalid here and stay as they are.
 priv fn next_down(x: f32) -> f32 { if x > 0.0 { std.f32.from_bits(x.to_bits() - 1) } else { x } }
 
-priv fn kind_code(kind: ResourceKind) -> u8 { match kind { .Image => 1, .Font => 2 } }
+priv fn kind_code(kind: ResourceKind) -> u8 { match kind { .Image => 1, .Font => 2, .MediaPicture => 3, .OffthreadPicture => 4, .Html5Picture => 5 } }
 
 /// Sorts a copy, so a hostile table cannot make this slow.
 priv fn check_unique(resources: Vec<Resource>, at: u64) -> () fails { Error } {
@@ -690,6 +703,9 @@ priv fn get_resource(mut r: std.bytes.Reader) -> Resource fails { Error } {
     let kind = match get_u8(mut r)? {
         1 => ResourceKind.Image,
         2 => ResourceKind.Font,
+        3 => ResourceKind.MediaPicture,
+        4 => ResourceKind.OffthreadPicture,
+        5 => ResourceKind.Html5Picture,
         _ => fail invalid(at, "unknown resource kind"),
     }
     let face = get_u32(mut r)?

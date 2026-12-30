@@ -1,0 +1,484 @@
+/// The index of an MP4 file: ISO/IEC 14496-12 for the boxes, 14496-15 for H.264 in them.
+///
+/// Every number in a file can be wrong. So each table is compared with the size of its box before memory is taken for
+/// it, each count has a limit, and there is no recursion: the path to every box is written down here.
+namespace bvideo.clip
+
+/// The content of a box.
+@derive(Copy)
+priv struct Part { from: u64, to: u64 }
+
+/// A box of the highest level. `next` is where the one after it starts.
+@derive(Copy, Eq, Show)
+pub struct Top { pub name: u32, pub from: u64, pub next: u64 }
+
+pub const MOOV: u32 = 0x6d6f_6f76
+
+priv fn code(name: str) -> u32 {
+    let v: u32 = 0
+    for b in std.bytes.of_str(name) { v = v << 8 | b.to_u32() }
+    v
+}
+
+priv fn be(bytes: [u8], at: u64, size: u64) -> u64 {
+    let v: u64 = 0
+    for i in at..at + size { v = v << 8 | bytes[i].to_u64() }
+    v
+}
+
+priv fn be32(bytes: [u8], at: u64) -> u32 { be(bytes, at, 4).to_u32() }
+
+priv fn signed32(v: u32) -> i64 { if v >= 0x8000_0000 { v.to_i64() - 4_294_967_296 } else { v.to_i64() } }
+
+/// What the start of a file shows, if it is not an MP4 file. `head` has its first bytes, 16 or more if there are as many.
+priv fn other_container(head: [u8]) -> Option<str> {
+    if head.starts_with(b"\x1a\x45\xdf\xa3") { return .Some("a WebM or Matroska file") }
+    if head.starts_with(b"RIFF") && head.len() >= 12 && head[8..12] == b"AVI " { return .Some("an AVI file") }
+    if head.starts_with(b"OggS") { return .Some("an Ogg file") }
+    if head.starts_with(b"FLV") { return .Some("an FLV file") }
+    if head.starts_with(b"GIF8") { return .Some("a GIF picture") }
+    if head.starts_with(b"\x00\x00\x01\xba") { return .Some("an MPEG program stream") }
+    if head.starts_with(b"\x00\x00\x00\x01") || head.starts_with(b"\x00\x00\x01") { return .Some("a bare video stream without a container") }
+    .None
+}
+
+/// Checks that a file with this start is MP4.
+pub fn check_start(head: [u8]) -> () fails { Error } {
+    if other_container(head) is .Some(name) { fail convert(name) }
+    if head.len() < 12 { fail damaged("the start of the file") }
+    // `ftyp` comes first in every MP4 file. Old QuickTime files have none.
+    if be32(head, 4) != code("ftyp") { fail convert("a file that is not MP4") }
+}
+
+/// Checks that the name of a file does not promise another kind than MP4. `name` is without the query of an address.
+/// A name with no ending, or one that is not a video's, says nothing. The content of the file decides then.
+pub fn check_name(name: str) -> () fails { Error } {
+    for ending in [".webm", ".mkv", ".avi", ".ogv", ".ogg", ".flv", ".wmv", ".mpg", ".mpeg", ".ts", ".m2ts", ".gif"] {
+        if has_ending(name, ending) {
+            fail Error.Unsupported { feature: "an MP4 file with the name of another kind ($ending)", fix: "Rename the file so that it ends in .mp4." }
+        }
+    }
+}
+
+/// `ending` is in small letters. The name can have large ones.
+priv fn has_ending(name: str, ending: str) -> bool {
+    let n = std.bytes.of_str(name)
+    let e = std.bytes.of_str(ending)
+    if n.len() < e.len() { return false }
+    let from = n.len() - e.len()
+    for i in 0..e.len() {
+        let b = n[from + i]
+        if b != e[i] && !(b >= 65 && b <= 90 && b + 32 == e[i]) { return false }
+    }
+    true
+}
+
+/// The box that starts at `at`. `head` has the 16 bytes there, or fewer at the end of the file. So a caller finds `moov`
+/// without reading the pictures.
+pub fn top_box(head: [u8], at: u64, file_size: u64) -> Top fails { Error } {
+    let what = "the end of the file"
+    if at > file_size || head.len() < 8 { fail damaged(what) }
+    let left = file_size - at
+    let size = be(head, 0, 4)
+    let from: u64 = 8
+    if size == 1 {
+        if head.len() < 16 { fail damaged(what) }
+        size = be(head, 8, 8)
+        from = 16
+    } else if size == 0 {
+        size = left
+    }
+    if size < from || size > left { fail damaged(what) }
+    let name = be32(head, 4)
+    if name == code("moof") { fail convert("an MP4 file in fragments") }
+    Top { name, from: at + from, next: at + size }
+}
+
+/// Reads a whole file in memory.
+pub fn read_mp4(bytes: [u8]) -> Info fails { Error } {
+    let size = bytes.len()
+    check_start(bytes[0..if size < 16 { size } else { 16 }])?
+    let at: u64 = 0
+    let index: Option<Top> = .None
+    while at < size {
+        let top = top_box(bytes[at..if size - at < 16 { size } else { at + 16 }], at, size)?
+        if top.name == MOOV {
+            if index is .Some(_) { fail damaged("the index of the file, which is there twice") }
+            index = .Some(top)
+        }
+        at = top.next
+    }
+    let .Some(top) = index else { fail damaged("the index of the file, which is missing") }
+    read_index(bytes[top.from..top.next], size)?
+}
+
+/// The boxes inside `p`, each with its name.
+priv fn parts_of(b: [u8], p: Part) -> Vec<(u32, Part)> fails { Error } {
+    let out: Vec<(u32, Part)> = []
+    let at = p.from
+    // Some files end a list of boxes with four zeros.
+    while p.to - at >= 8 {
+        let size = be(b, at, 4)
+        let head: u64 = 8
+        if size == 1 {
+            if p.to - at < 16 { fail damaged("the index of the file") }
+            size = be(b, at + 8, 8)
+            head = 16
+        } else if size == 0 {
+            size = p.to - at
+        }
+        if size < head || size > p.to - at || out.len() >= 1024 { fail damaged("the index of the file") }
+        out.push((be32(b, at + 4), Part { from: at + head, to: at + size }))
+        at += size
+    }
+    out
+}
+
+/// The first box `name` in `p`.
+priv fn find(b: [u8], p: Part, name: str) -> Option<Part> fails { Error } {
+    let wanted = code(name)
+    for (n, part) in parts_of(b, p)? { if n == wanted { return .Some(part) } }
+    .None
+}
+
+priv fn need(b: [u8], p: Part, name: str) -> Part fails { Error } {
+    let .Some(part) = find(b, p, name)? else { fail damaged("the box $name, which is missing") }
+    part
+}
+
+/// Checks that the content of `p` has `size` bytes or more.
+priv fn Part.has(p: Part, size: u64, name: str) -> () fails { Error } { if p.to - p.from < size { fail damaged("the box $name") } }
+
+/// Where the entries of a table start, and how many it has. They come after `skip` bytes and the count. Each takes `size` bytes.
+priv fn table(b: [u8], p: Part, name: str, skip: u64, size: u64) -> (u64, u64) fails { Error } {
+    p.has(skip + 4, name)?
+    let count = be(b, p.from + skip, 4)
+    let from = p.from + skip + 4
+    if count > (p.to - from) / size { fail damaged("the box $name") }
+    (from, count)
+}
+
+/// Timescale and duration, from `mvhd` or `mdhd`. A duration of all ones is not known.
+priv fn clock_of(b: [u8], p: Part, name: str) -> (u32, Option<u64>) fails { Error } {
+    p.has(4, name)?
+    let is_long = b[p.from] == 1
+    p.has(if is_long { 32 } else { 20 }, name)?
+    let at = p.from + if is_long { 20 } else { 12 }
+    let scale = be32(b, at)
+    if scale == 0 { fail damaged("the box $name") }
+    let ticks = be(b, at + 4, if is_long { 8 } else { 4 })
+    let unknown = if is_long { 0xffff_ffff_ffff_ffffu64 } else { 0xffff_ffffu64 }
+    (scale, if ticks == unknown { .None } else { .Some(ticks) })
+}
+
+@derive(Copy)
+priv struct TrackBox { all: Part, media: Part, kind: u32 }
+
+/// Reads the content of `moov`.
+pub fn read_index(b: [u8], file_size: u64) -> Info fails { Error } {
+    if b.len() > MAX_INDEX { fail convert("an index of more than 256 MiB") }
+    let all = Part { from: 0, to: b.len() }
+    if find(b, all, "mvex")? is .Some(_) { fail convert("an MP4 file in fragments") }
+    if find(b, all, "cmov")? is .Some(_) { fail convert("a packed index") }
+    let (movie_scale, _) = clock_of(b, need(b, all, "mvhd")?, "mvhd")?
+    let videos: Vec<TrackBox> = []
+    let sound: Option<TrackBox> = .None
+    let wanted = code("trak")
+    for (name, p) in parts_of(b, all)? {
+        if name != wanted { continue }
+        let media = need(b, p, "mdia")?
+        let handler = need(b, media, "hdlr")?
+        handler.has(12, "hdlr")?
+        let kind = be32(b, handler.from + 8)
+        if kind == code("vide") { videos.push(TrackBox { all: p, media, kind }) }
+        if kind == code("soun") && sound is .None { sound = .Some(TrackBox { all: p, media, kind }) }
+    }
+    if videos.is_empty() { fail convert("a file without a picture track") }
+    if videos.len() > 1 { fail convert("a file with ${videos.len()} picture tracks") }
+    let heard: Option<Length> = if sound is .Some(t) { .Some(sound_length(b, t, movie_scale)?) } else { .None }
+    read_video(b, videos[0], movie_scale, file_size, heard)?
+}
+
+/// `ticks` of one timescale in another, to the nearest tick.
+priv fn in_scale(ticks: u64, from: u32, to: u32) -> i64 fails { Error } {
+    // Whole seconds and the rest apart, because the product of both would not fit into 64 bits.
+    let whole = ticks / from.to_u64()
+    if whole > 1_000_000_000_000_000_000 / to.to_u64() { fail damaged("the edit list") }
+    let rest = ticks % from.to_u64()
+    (whole * to.to_u64() + (rest * to.to_u64() + from.to_u64() / 2) / from.to_u64()).to_i64()
+}
+
+/// Where the media starts in the film of the file, what is cut from it, and how long the rest is. All in ticks of the track.
+@derive(Copy)
+priv struct Edit { delay: i64, cut: i64, lasts: Option<i64> }
+
+/// One edit at normal speed, with or without an empty one before it.
+priv fn edit_of(b: [u8], t: TrackBox, movie_scale: u32, scale: u32) -> Edit fails { Error } {
+    let none = Edit { delay: 0, cut: 0, lasts: .None }
+    let .Some(box) = find(b, t.all, "edts")? else { return none }
+    let .Some(list) = find(b, box, "elst")? else { return none }
+    list.has(4, "elst")?
+    let is_long = b[list.from] == 1
+    let size: u64 = if is_long { 20 } else { 12 }
+    let (from, count) = table(b, list, "elst", 4, size)?
+    if count == 0 { return none }
+    if count > 2 { fail convert("an edit list with $count parts") }
+    let edit = none
+    let seen = false
+    for i in 0..count {
+        let at = from + i * size
+        let ticks = be(b, at, if is_long { 8 } else { 4 })
+        let start = if is_long { be(b, at + 8, 8).cast_signed() } else { signed32(be32(b, at + 4)) }
+        if be32(b, at + size - 4) != 0x0001_0000 { fail convert("an edit list with another speed or a still picture") }
+        let length = in_scale(ticks, movie_scale, scale)?
+        if start == -1 {
+            if i > 0 || count == 1 { fail convert("an edit list with a gap") }
+            edit.delay = length
+        } else {
+            if start < 0 || start > 1_000_000_000_000_000_000 { fail damaged("the edit list") }
+            if seen { fail convert("an edit list with $count parts") }
+            seen = true
+            edit.cut = start
+            // A length of 0 means that it goes on to the end.
+            if ticks > 0 { edit.lasts = .Some(length) }
+        }
+    }
+    edit
+}
+
+priv fn sound_length(b: [u8], t: TrackBox, movie_scale: u32) -> Length fails { Error } {
+    let (scale, ticks) = clock_of(b, need(b, t.media, "mdhd")?, "mdhd")?
+    let edit = edit_of(b, t, movie_scale, scale)?
+    let all = ticks ?? 0
+    if all > 1_000_000_000_000_000_000 { fail damaged("the box mdhd") }
+    let left = all.to_i64() - edit.cut
+    let lasts = edit.lasts ?? left
+    Length { ticks: (edit.delay + if lasts > 0 { lasts } else { 0 }).to_u64(), timescale: scale }
+}
+
+/// The turn of the picture, from the matrix in `tkhd`.
+priv fn turn_of(b: [u8], p: Part) -> Turn fails { Error } {
+    p.has(4, "tkhd")?
+    let at = p.from + if b[p.from] == 1 { 52 } else { 40 }
+    p.has(at - p.from + 44, "tkhd")?
+    let one: i64 = 65536
+    let m = [signed32(be32(b, at + i * 4)) for i in 0..9u64]
+    if m[2] != 0 || m[5] != 0 || m[8] != 1_073_741_824 { fail convert("a picture that is distorted in space") }
+    match (m[0], m[1], m[3], m[4]) {
+        (a, 0, 0, d) if a == one && d == one => Turn.None,
+        (0, a, d, 0) if a == one && d == -one => Turn.Right,
+        (a, 0, 0, d) if a == -one && d == -one => Turn.Half,
+        (0, a, d, 0) if a == -one && d == one => Turn.Left,
+        _ => fail convert("a picture that is mirrored, scaled or turned by less than a quarter"),
+    }
+}
+
+/// The name of a codec for people.
+priv fn codec_name(c: u32) -> str {
+    let known: [(str, str); 20] = [
+        ("avc3", "H.264 with its settings between the pictures (avc3)"), ("hvc1", "H.265"), ("hev1", "H.265"),
+        ("dvh1", "Dolby Vision"), ("dvhe", "Dolby Vision"), ("dva1", "Dolby Vision"), ("dvav", "Dolby Vision"),
+        ("vp08", "VP8"), ("vp09", "VP9 in an MP4 file"), ("av01", "AV1"), ("mp4v", "MPEG-4 Visual"), ("jpeg", "Motion JPEG"),
+        ("apch", "ProRes"), ("apcn", "ProRes"), ("apcs", "ProRes"), ("apco", "ProRes"), ("ap4h", "ProRes"), ("ap4x", "ProRes"),
+        ("encv", "an encrypted picture track"), ("s263", "H.263"),
+    ]
+    for (name, text) in known { if code(name) == c { return text.clone() } }
+    let letters = ""
+    for shift in [24u32, 16, 8, 0] {
+        let v = (c >> shift & 255).to_u8()
+        // Only what can be read is shown. Anything else could be part of a terminal's control code.
+        if v < ' ' || v > '~' { letters.push("?") } else { letters.push(std.text.from_utf8([v]) catch { std.Malformed { .. } => return "an unknown codec" }) }
+    }
+    "the codec \"$letters\""
+}
+
+/// What the description of the track says.
+priv struct Described { sequence: Sequence, config: Vec<u8>, pixel: (u32, u32), colours: ColourAnswer }
+
+priv fn describe(b: [u8], stbl: Part) -> Described fails { Error } {
+    let (from, count) = table(b, need(b, stbl, "stsd")?, "stsd", 4, 8)?
+    if count != 1 { fail convert("a picture track with $count descriptions") }
+    let entries = parts_of(b, Part { from, to: need(b, stbl, "stsd")?.to })?
+    if entries.is_empty() { fail damaged("the box stsd") }
+    let (name, entry) = entries[0]
+    if name != code("avc1") { fail convert(codec_name(name)) }
+    entry.has(78, "avc1")?
+    let inside = Part { from: entry.from + 78, to: entry.to }
+    let config = need(b, inside, "avcC")?
+    let sequence = read_config(b[config.from..config.to])?
+    if be(b, entry.from + 24, 2) != sequence.width.to_u64() || be(b, entry.from + 26, 2) != sequence.height.to_u64() { fail convert("a picture track that says another size than its video stream") }
+    if find(b, inside, "clap")? is .Some(_) { fail convert("a picture that is cut by the box clap") }
+    let pixel = sequence.pixel
+    if find(b, inside, "pasp")? is .Some(p) {
+        p.has(8, "pasp")?
+        let (w, h) = (be32(b, p.from), be32(b, p.from + 4))
+        if w > 0 && h > 0 {
+            if pixel is .Some((x, y)) && x.to_u64() * h.to_u64() != y.to_u64() * w.to_u64() { fail convert("a file that says two different shapes of a pixel") }
+            pixel = .Some((w, h))
+        }
+    }
+    Described { sequence, config: b[config.from..config.to].to_vec(), pixel: pixel ?? (1, 1), colours: colours_of(b, inside, sequence.colours)? }
+}
+
+/// The stream's colours together with those of `colr`.
+priv fn colours_of(b: [u8], inside: Part, stream: Colours) -> ColourAnswer fails { Error } {
+    let out = stream
+    let wanted = code("colr")
+    for (name, p) in parts_of(b, inside)? {
+        if name != wanted { continue }
+        p.has(4, "colr")?
+        let kind = be32(b, p.from)
+        if kind != code("nclx") && kind != code("nclc") { fail convert("a colour profile in the file") }
+        let has_range = kind == code("nclx")
+        p.has(if has_range { 11 } else { 10 }, "colr")?
+        let says = [named(be(b, p.from + 4 + i * 2, 2).to_u16()) for i in 0..3u64]
+        let range: Option<bool> = if has_range { .Some(b[p.from + 10] >= 128) } else { .None }
+        if differ(out.primaries, says[0]) || differ(out.transfer, says[1]) || differ(out.matrix, says[2]) || differ(out.full_range, range) { return ColourAnswer.Contradiction }
+        out = Colours { primaries: either(out.primaries, says[0]), transfer: either(out.transfer, says[1]), matrix: either(out.matrix, says[2]), full_range: either(out.full_range, range) }
+    }
+    ColourAnswer.Says(out)
+}
+
+priv fn differ<T: std.Eq + std.Copy>(a: Option<T>, b: Option<T>) -> bool { if a is .Some(x) && b is .Some(y) { x != y } else { false } }
+
+priv fn either<T: std.Copy>(a: Option<T>, b: Option<T>) -> Option<T> { if a is .Some(_) { a } else { b } }
+
+/// AVCDecoderConfigurationRecord: ISO/IEC 14496-15, section 5.3.3.1.
+priv fn read_config(c: [u8]) -> Sequence fails { Error } {
+    let what = "the box avcC"
+    if c.len() < 7 || c[0] != 1 { fail damaged(what) }
+    if (c[4] & 3) != 3 { fail convert("H.264 with lengths of fewer than four bytes") }
+    let count = (c[5] & 31).to_u64()
+    if count == 0 { fail damaged(what) }
+    if count > 1 { fail convert("H.264 with $count sequence parameter sets") }
+    let size = be(c, 6, 2)
+    if size > c.len() - 8 { fail damaged(what) }
+    let sequence = read_sequence(c[8..8 + size])?
+    let at = 8 + size
+    if at >= c.len() || c[at] == 0 { fail damaged(what) }
+    let sets = c[at].to_u64()
+    at += 1
+    for _ in 0..sets {
+        if c.len() - at < 2 { fail damaged(what) }
+        let length = be(c, at, 2)
+        if length == 0 || length > c.len() - at - 2 || (c[at + 2] & 0x9f) != 8 { fail damaged(what) }
+        at += 2 + length
+    }
+    sequence
+}
+
+priv fn read_video(b: [u8], t: TrackBox, movie_scale: u32, file_size: u64, sound: Option<Length>) -> Info fails { Error } {
+    let turn = turn_of(b, need(b, t.all, "tkhd")?)?
+    let (scale, _) = clock_of(b, need(b, t.media, "mdhd")?, "mdhd")?
+    let edit = edit_of(b, t, movie_scale, scale)?
+    let minf = need(b, t.media, "minf")?
+    check_place(b, minf)?
+    let stbl = need(b, minf, "stbl")?
+    let says = describe(b, stbl)?
+    let samples = read_samples(b, stbl, file_size)?
+    let (pictures, end) = read_times(b, stbl, samples.len(), edit)?
+    let edit_end: Option<i64> = if edit.lasts is .Some(n) { .Some(edit.delay + n) } else { .None }
+    let last = if edit_end is .Some(e) && e < end { e } else { end }
+    if last <= 0 { fail damaged("the edit list, which shows no picture") }
+    Info {
+        width: says.sequence.width, height: says.sequence.height, pixel: says.pixel, turn, timescale: scale, colours: says.colours, samples, pictures,
+        edit_end, length: Length { ticks: last.to_u64(), timescale: scale }, sound, config: says.config,
+    }
+}
+
+/// The pictures have to be in this file and not in another one that `dref` names.
+priv fn check_place(b: [u8], minf: Part) -> () fails { Error } {
+    let (from, count) = table(b, need(b, need(b, minf, "dinf")?, "dref")?, "dref", 4, 12)?
+    if count != 1 || (be32(b, from + 8) & 1) != 1 { fail convert("pictures in another file") }
+}
+
+/// Where each coded picture is.
+priv fn read_samples(b: [u8], stbl: Part, file_size: u64) -> Vec<Sample> fails { Error } {
+    if find(b, stbl, "stz2")? is .Some(_) { fail convert("the packed table stz2") }
+    let sizes = need(b, stbl, "stsz")?
+    sizes.has(12, "stsz")?
+    let fixed = be32(b, sizes.from + 4)
+    let count = be(b, sizes.from + 8, 4)
+    if count == 0 { fail damaged("the picture track, which has no pictures") }
+    if count > MAX_PICTURES { fail convert("a clip of more than a million pictures") }
+    if fixed == 0 && count > (sizes.to - sizes.from - 12) / 4 { fail damaged("the box stsz") }
+
+    let (chunks, chunk_count, width) = if find(b, stbl, "co64")? is .Some(p) {
+        let (from, n) = table(b, p, "co64", 4, 8)?
+        (from, n, 8u64)
+    } else {
+        let (from, n) = table(b, need(b, stbl, "stco")?, "stco", 4, 4)?
+        (from, n, 4u64)
+    }
+    let (runs, run_count) = table(b, need(b, stbl, "stsc")?, "stsc", 4, 12)?
+
+    let out: Vec<Sample> = Vec.with_capacity(count)
+    let run: u64 = 0
+    for chunk in 0..chunk_count {
+        if out.len() == count { break }
+        while run + 1 < run_count && be(b, runs + (run + 1) * 12, 4) <= chunk + 1 { run += 1 }
+        if run_count == 0 || be(b, runs + run * 12, 4) > chunk + 1 { fail damaged("the box stsc") }
+        if be32(b, runs + run * 12 + 8) != 1 { fail damaged("the box stsc") }
+        let place = be(b, chunks + chunk * width, width)
+        for _ in 0..be(b, runs + run * 12 + 4, 4) {
+            let n = out.len()
+            if n == count { break }
+            let size = if fixed > 0 { fixed } else { be32(b, sizes.from + 12 + n * 4) }
+            if size == 0 || place > file_size || size.to_u64() > file_size - place { fail damaged("picture $n, which lies outside of the file") }
+            out.push(Sample { offset: place, size, is_key: false })
+            place += size.to_u64()
+        }
+    }
+    if out.len() < count { fail damaged("the box stsc") }
+
+    // Without `stss` a decoder can start at every picture.
+    if find(b, stbl, "stss")? is .Some(p) {
+        let (from, n) = table(b, p, "stss", 4, 4)?
+        for i in 0..n {
+            let number = be(b, from + i * 4, 4)
+            if number == 0 || number > count { fail damaged("the box stss") }
+            out[number - 1].is_key = true
+        }
+        if !out[0].is_key { fail damaged("the first picture, which needs one before it") }
+    } else {
+        for i in 0..count { out[i].is_key = true }
+    }
+    out
+}
+
+/// The start of each picture in the edit, in the order of showing, and the end of the last one.
+priv fn read_times(b: [u8], stbl: Part, count: u64, edit: Edit) -> (Vec<Shown>, i64) fails { Error } {
+    let out: Vec<Shown> = Vec.with_capacity(count)
+    let ends: i64 = 0
+    let clock: i64 = edit.delay - edit.cut
+    let (from, runs) = table(b, need(b, stbl, "stts")?, "stts", 4, 8)?
+    let step: i64 = 0
+    for i in 0..runs {
+        step = be(b, from + i * 8 + 4, 4).to_i64()
+        for _ in 0..be(b, from + i * 8, 4) {
+            if out.len() == count { fail damaged("the box stts") }
+            out.push(Shown { start: clock, sample: out.len().to_u32() })
+            clock += step
+        }
+    }
+    if out.len() < count { fail damaged("the box stts") }
+    if find(b, stbl, "ctts")? is .Some(p) {
+        let (from, runs) = table(b, p, "ctts", 4, 8)?
+        // Version 0 has no negative values, but some writers put them there. They are read as negative in both.
+        let n: u64 = 0
+        for i in 0..runs {
+            let later = signed32(be32(b, from + i * 8 + 4))
+            for _ in 0..be(b, from + i * 8, 4) {
+                if n == count { fail damaged("the box ctts") }
+                out[n].start += later
+                n += 1
+            }
+        }
+        if n < count { fail damaged("the box ctts") }
+    }
+    out.sort_by_key({ s => s.start })
+    for i in 1..count { if out[i].start == out[i - 1].start { fail damaged("the times of the pictures, of which two are the same") } }
+    // The last picture lasts as long as the last step says. The file has no other place for it.
+    ends = out[count - 1].start + step
+    (out, ends)
+}

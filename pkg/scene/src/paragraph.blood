@@ -153,7 +153,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         p.text.push("\n")
         return
     }
-    if n.text == "img" || s.display != .Inline {
+    if n.text == "img" || n.video.is_some() || s.display != .Inline {
         b.found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own, or give the image `display: block`.")
         return
     }

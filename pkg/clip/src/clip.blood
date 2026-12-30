@@ -1,0 +1,131 @@
+/// Reads what a video file says about itself, and where its pictures are. It decodes nothing.
+/// docs/clips.md has the rules and what is refused.
+namespace bvideo.clip
+
+@derive(Eq, Show)
+pub enum Error {
+    /// The file may be fine, but we cannot show it. `feature` names what it has, and `fix` says what to do.
+    Unsupported { feature: str, fix: str },
+    /// The file is cut off or contradicts itself. `what` names the part.
+    Damaged { what: str },
+}
+
+/// Most pictures in a clip. That is more than four hours at 60 a second.
+pub const MAX_PICTURES: u64 = 1_000_000
+/// Most bytes of the index, the box `moov`.
+pub const MAX_INDEX: u64 = 268_435_456
+/// Most pixels of a picture: the 139,264 blocks of 16 by 16 of the largest level, 6.2, in table A-1 of ITU-T H.264.
+pub const MAX_PIXELS: u64 = 35_651_584
+
+/// A quarter turn to the right, as often as the name says.
+@derive(Copy, Eq, Show)
+pub enum Turn { None, Right, Half, Left }
+
+/// The numbers of ITU-T H.273. A value that is not named, or named as 2 ("unspecified"), is `.None`.
+@derive(Copy, Eq, Show)
+pub struct Colours {
+    pub primaries: Option<u16>
+    pub transfer: Option<u16>
+    pub matrix: Option<u16>
+    pub full_range: Option<bool>
+}
+
+@derive(Copy, Eq, Show)
+pub enum ColourAnswer {
+    Says(Colours),
+    /// The stream and the container name different values for the same thing.
+    Contradiction,
+}
+
+/// A coded picture, in the order of the file's track, which is that of decoding.
+@derive(Copy, Eq, Show)
+pub struct Sample {
+    pub offset: u64
+    pub size: u32
+    /// A decoder can start here.
+    pub is_key: bool
+}
+
+/// A shown picture. `start` is in ticks of the track, and 0 is where the edit starts. It can be below 0.
+@derive(Copy, Eq, Show)
+pub struct Shown { pub start: i64, pub sample: u32 }
+
+/// `ticks / timescale` seconds.
+@derive(Copy, Eq, Show)
+pub struct Length { pub ticks: u64, pub timescale: u32 }
+
+@derive(Eq, Show)
+pub struct Info {
+    /// The visible part of a coded picture, before `turn`.
+    pub width: u32
+    pub height: u32
+    /// Width and height of a pixel, as a fraction. 1 and 1 is square.
+    pub pixel: (u32, u32)
+    pub turn: Turn
+    pub timescale: u32
+    pub colours: ColourAnswer
+    pub samples: Vec<Sample>
+    /// In the order of showing.
+    pub pictures: Vec<Shown>
+    /// Where the edit ends, if it names an end.
+    pub edit_end: Option<i64>
+    /// From 0 to the end of the last picture, or of the edit if that is earlier.
+    pub length: Length
+    /// Of the first sound track, if there is one.
+    pub sound: Option<Length>
+    /// AVCDecoderConfigurationRecord of ISO/IEC 14496-15.
+    pub config: Vec<u8>
+}
+
+/// The sample from which a decoder has to start for sample `n`.
+pub fn Info.key_before(i: Info, n: u64) -> u64 requires n < i.samples.len() {
+    let at = n
+    while at > 0 && !i.samples[at].is_key { at -= 1 }
+    at
+}
+
+/// Whether a clip shows its pictures at an even rate.
+@derive(Copy, Eq, Show)
+pub enum Rate {
+    Even,
+    Uneven,
+    /// The times cannot tell: there is only one picture, or the steps differ in ticks of more than a millisecond.
+    Unknown,
+}
+
+/// Even is: all steps are equal, or every picture starts less than one tick beside its place on an even line from the
+/// first to the last start, with ticks of a millisecond or less. So 33, 33 and 34 ms are even, because a file cannot
+/// say 33 1/3.
+pub fn Info.rate(i: Info) -> Rate { rate_of(i.pictures, i.timescale) }
+
+priv fn rate_of(pictures: Vec<Shown>, timescale: u32) -> Rate {
+    let steps = pictures.len().to_i64() - 1
+    if steps < 1 { return Rate.Unknown }
+    let first = pictures[0].start
+    let span = pictures[pictures.len() - 1].start - first
+    let step = pictures[1].start - first
+    if is_equal(pictures, step) { return Rate.Even }
+    if timescale < 1000 { return Rate.Unknown }
+    // The place of picture n is n * span / steps. Whole ticks and the rest apart, because the product could be too large.
+    let whole = span / steps
+    let rest = span % steps
+    for n in 0..pictures.len() {
+        let k = n.to_i64()
+        let beside = pictures[n].start - first - k * whole
+        if beside < -1 || beside > k + 1 { return Rate.Uneven }
+        let off = beside * steps - k * rest
+        if off >= steps || off <= -steps { return Rate.Uneven }
+    }
+    Rate.Even
+}
+
+priv fn is_equal(pictures: Vec<Shown>, step: i64) -> bool {
+    for n in 1..pictures.len() { if pictures[n].start - pictures[n - 1].start != step { return false } }
+    true
+}
+
+priv fn damaged(what: str) -> Error { Error.Damaged { what: what.clone() } }
+
+priv fn convert(feature: str) -> Error {
+    Error.Unsupported { feature: feature.clone(), fix: "Convert the clip to an MP4 file with H.264, 8 bit, 4:2:0, or use another file." }
+}

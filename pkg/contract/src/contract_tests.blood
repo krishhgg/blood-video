@@ -65,6 +65,7 @@ priv fn golden_display() -> DisplayList {
         height: 720
         resources: [
             Resource { kind: .Image, face: 0, sha256: std.crypto.sha256(b"logo") },
+            Resource { kind: .OffthreadPicture, face: 41, sha256: std.crypto.sha256(b"clip") },
             Resource { kind: .Font, face: 0, sha256: std.crypto.sha256(b"font") },
         ]
         commands: [
@@ -81,6 +82,7 @@ priv fn golden_display() -> DisplayList {
             .PushClip { shape: card },
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .TileImage { image: 0, tile: Rect { x: 340.0, y: 460.0, width: 24.0, height: 24.0 }, to: Rect { x: 352.0, y: 460.0, width: 576.0, height: 24.0 }, repeat_x: true, repeat_y: false },
+            .DrawImage { image: 1, from: Rect { x: 0.0, y: 0.0, width: 320.0, height: 180.0 }, to: Rect { x: 700.0, y: 212.0, width: 160.0, height: 90.0 } },
             .PopClip,
             .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
@@ -98,7 +100,7 @@ priv fn golden_display() -> DisplayList {
             },
             .PushTransform { matrix: Transform { a: 1.25, b: 0.0, c: 0.0, d: 1.25, e: 352.0, f: 400.0 }, pure_scale: true },
             .DrawGlyphs {
-                font: 1
+                font: 2
                 size: 64.0
                 color: Color.from_srgb8(255, 255, 255, 1.0)
                 glyphs: [Glyph { id: 43, x: 0.0, y: 0.0 }, Glyph { id: 72, x: 46.25, y: 0.0 }]
@@ -145,7 +147,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "44c5615b54f56db0637d056cc6122f8ff9a98dca3914fc56c53526fbd6de4cdd"
+        assert std.enc.hex_str(display_hash(want)) == "916bad491d53f37d8241b82fc058352e28ad3af4c59b80d895ba767ac031fc26"
     }
 }
 
@@ -306,7 +308,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
                 paint: Paint.Solid { color: draw_color(mut t) }
             }
         },
-        7 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
+        7 => Command.DrawImage { image: if t.bool() { 1 } else { 0 }, from: draw_rect(mut t), to: draw_rect(mut t) },
         8 => {
             // The place of a copy, so that at most two lie beside it.
             let tile = Rect { width: 1.0 + draw_size(mut t), height: 1.0 + draw_size(mut t), ..draw_rect(mut t) }
@@ -316,7 +318,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
         _ => {
             let glyphs: Vec<Glyph> = []
             for _ in 0..t.pick(6) { glyphs.push(Glyph { id: draw_id(mut t), x: draw_number(mut t), y: draw_number(mut t) }) }
-            Command.DrawGlyphs { font: 1, size: draw_size(mut t), color: draw_color(mut t), glyphs }
+            Command.DrawGlyphs { font: 2, size: draw_size(mut t), color: draw_color(mut t), glyphs }
         },
     }
 }
@@ -326,7 +328,8 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     let list = golden_display()
     list.commands = [
         .DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
-        .DrawGlyphs { font: 1, size: 1.0, color: draw_color(mut t), glyphs: [] },
+        .DrawImage { image: 1, from: draw_rect(mut t), to: draw_rect(mut t) },
+        .DrawGlyphs { font: 2, size: 1.0, color: draw_color(mut t), glyphs: [] },
     ]
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {

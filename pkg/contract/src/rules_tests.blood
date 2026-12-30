@@ -277,6 +277,14 @@ test "resources are listed once, in order of first use" {
     assert list_verdict([a, font("a"), a], [draw_image(0), draw_text(1), draw_image(2)])? == "a resource is listed twice"
     assert list_verdict([font("a"), second, font("a")], [draw_text(0), draw_text(1), draw_text(2)])? == "a resource is listed twice"
     assert list_verdict([Resource { face: 1, ..a }], [draw_image(0)])? == "image has a font face"
+    // Two pictures of a video are two resources, and so are two kinds of one picture. Nothing repeats them, and they are no font.
+    let clip = Resource { kind: .MediaPicture, face: 41, ..a }
+    let others = [clip, Resource { face: 42, ..clip }, Resource { kind: .OffthreadPicture, ..clip }, Resource { kind: .Html5Picture, ..clip }]
+    assert list_verdict(others.to_vec(), [draw_image(0), draw_image(1), draw_image(2), draw_image(3), draw_image(0)])? == "ok"
+    assert list_verdict([clip, clip], [draw_image(0), draw_image(1)])? == "a resource is listed twice"
+    assert list_verdict([clip], [draw_text(0)])? == "no such image or font"
+    let tile = Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 }
+    assert list_verdict([clip], [.TileImage { image: 0, tile, to: tile, repeat_x: true, repeat_y: true }])? == "no such image or font"
 }
 
 priv fn tiles(tile: Rect, to: Rect, across: bool, down: bool) -> Command { Command.TileImage { image: 0, tile, to, repeat_x: across, repeat_y: down } }
@@ -732,7 +740,7 @@ test "the DisplayList header is checked field by field" {
     }
     let kind = finish_message(raw_display([image("a")], [draw_image(0)])?)?
     assert display_error(kind) == .None
-    assert reason(display_error(patched(kind, 28, 3))) == "unknown resource kind"
+    assert reason(display_error(patched(kind, 28, 6))) == "unknown resource kind"
 }
 
 priv fn scaled(a: f32, b: f32, c: f32, d: f32, pure_scale: bool) -> Command {
