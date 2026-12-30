@@ -75,7 +75,7 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
         }
     }
     c.style.is_placed_in_line = !lines.list.is_empty()
-    join_overflow(mut c.style, mut found, source)
+    join_overflow(mut c.style, m, mut found, source)
     let Cascade { style, .. } = move c
     let color = style.text.color
     let sides = style.sides
@@ -352,8 +352,9 @@ priv fn read_overflow(mut v: Values, mut out: Overflow) -> () fails { BadValue }
 }
 
 /// Works out `clips`. If only one direction is hidden, a browser makes the other one `auto`, and the box can scroll: CSS Overflow 3, section 3.1.
-priv fn join_overflow(mut s: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
+priv fn join_overflow(mut s: Style, m: Matches, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
     s.clips = s.overflow_x == .Hidden && s.overflow_y == .Hidden
+    if m.is_free { return }
     let (hidden, other) = match (s.overflow_x, s.overflow_y) {
         (.Hidden, .Visible) => ("overflow-x", "overflow-y"),
         (.Visible, .Hidden) => ("overflow-y", "overflow-x"),

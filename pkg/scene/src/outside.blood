@@ -86,8 +86,8 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
 
     let usual = Findings { list: [] }
     let around = read_around(nodes, winners, false, mut m, mut usual)
-    let empty = style_beside(nodes[2], beside, around[1], mut m, mut usual)
-    let returns = comes_back(style_beside(away_node, away, around[1], mut m, mut usual))
+    let empty = style_beside(nodes[2], beside, around[1], false, mut m, mut usual)
+    let returns = comes_back(style_beside(away_node, away, around[1], false, mut m, mut usual))
     let last = PAGE.len() - 1
     let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], ..around[last].clone() } == page_style()
     if is_usual {
@@ -97,7 +97,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         return
     }
     around = read_around(nodes, winners, true, mut m, mut found)
-    empty = style_beside(nodes[2], beside, around[1], mut m, mut found)
+    empty = style_beside(nodes[2], beside, around[1], true, mut m, mut found)
     m.page = around[last].clone()
     m.outside = around.clone()
     for at in 0..2 {
@@ -113,7 +113,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     if returns && around[0..2].all({ s => s.display != .None }) { report_rules(away, m, is_of_box, "this rule brings an element into the picture that the page keeps far above it", mut found) }
     if around[0].display == .Flex && !around[0].clips && around[1].clips {
         // As an item it can shrink as if it cut off its content, though the next rule takes that away. Recorded.
-        report_rules(winners[1], m, { name => name == "overflow" || name == "all" }, "`overflow` on `body` in a flex box is not supported", mut found)
+        report_rules(winners[1], m, { name => name is "overflow" | "overflow-x" | "overflow-y" | "overflow-inline" | "overflow-block" | "all" }, "`overflow` on `body` in a flex box is not supported", mut found)
     }
     // The browser cuts off what is beyond the picture instead: CSS Overflow 3, section 3.3.
     let cut = if around[0].clips { 0u64 } else { 1u64 }
@@ -154,7 +154,9 @@ priv fn read_around(nodes: Vec<Node>, winners: Vec<bvideo.css.Winners>, is_stric
         if is_strict { drop_unseen(mut w, m) } else { free = drop_free(mut w, m, parent, free, at == PAGE.len() - 1, mut found) }
         m.elements[place] = move w
         m.is_root = at == 0
+        m.is_free = !is_strict && at < PAGE.len() - 1
         let style = style_of(nodes[at], place, m, parent, true, mut found)
+        m.is_free = false
         if at == 0 { m.units.rem = style.text.size }
         // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
         if style.display == .Inline && (at == 0 || style.position == .Absolute || parent.display == .Flex) { style.display = .Block }
@@ -165,12 +167,15 @@ priv fn read_around(nodes: Vec<Node>, winners: Vec<bvideo.css.Winners>, is_stric
 }
 
 /// The style of an empty `div` beside the video.
-priv fn style_beside(n: Node, w: bvideo.css.Winners, body: Style, mut m: Matches, mut found: Findings) -> Style {
+priv fn style_beside(n: Node, w: bvideo.css.Winners, body: Style, is_strict: bool, mut m: Matches, mut found: Findings) -> Style {
     let place = m.elements.len() - 1
     let own = bvideo.css.Winners { wins: w.wins.clone(), doubts: w.doubts.clone() }
     let _ = drop_free(mut own, m, body, [], false, mut found)
     m.elements[place] = move own
-    style_of(n, place, m, body, true, mut found)
+    m.is_free = !is_strict
+    let style = style_of(n, place, m, body, true, mut found)
+    m.is_free = false
+    style
 }
 
 /// Whether one of the outer elements would show something, or hide or move what is in it.

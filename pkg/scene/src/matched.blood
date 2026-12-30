@@ -28,6 +28,8 @@ priv struct Matches {
     /// While the style of `html` is worked out. Its own `rem` count from its new size, but in `font-size` from the
     /// initial one: CSS Values and Units Level 4, section 6.1.1.
     is_root: bool = false
+    /// While the style of an element of the page is worked out that shows nothing. There `overflow` in one direction changes nothing.
+    is_free: bool = false
     now: Now = Now { before: Map.new(), values: Map.new() }
     /// The tree of this frame with a node for each `::before` and `::after`, if it has any.
     with_parts: Option<Tree> = .None

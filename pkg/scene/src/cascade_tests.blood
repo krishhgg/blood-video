@@ -281,6 +281,23 @@ test "every rule that could change something is reported" {
     assert sheet_reports("$above #video-container { padding: inherit; margin: initial }")? == ""
 }
 
+test "overflow in one direction on the page around the video changes nothing" {
+    // The picture has the size of the page, so nothing can scroll there.
+    for css in ["body { overflow-x: hidden }", "html, body { overflow-x: hidden; overflow-y: auto }", "html, body, #video-container, #remotion-canvas { overflow-y: hidden }", "body { overflow-inline: hidden }"] {
+        assert "$css: ${sheet_reports(css)?}" == "$css: "
+    }
+    // The video itself has the size of the picture, but takes over what is reported.
+    assert sheet_reports("#remotion-canvas > div { overflow-x: hidden }")? == "BV2002 overflow-x: hidden"
+    assert sheet_reports("#remotion-canvas { overflow-x: hidden } #remotion-canvas > div { overflow: inherit }")? == "BV2002 overflow-x: hidden"
+    // If the page has boxes, it is a report.
+    assert sheet_reports("body { overflow-x: hidden; position: relative }")? == "BV2002 overflow-x: hidden"
+    // However it is written, an item of a flex box that cuts off is a report.
+    let page = "html { display: flex; position: relative }"
+    assert sheet_reports("$page body { overflow: hidden }")? == "BV2013 body { overflow: hidden } (1.css:1)"
+    assert sheet_reports("$page body { overflow-x: hidden; overflow-y: hidden }")? == "BV2013 body { overflow-x: hidden } (1.css:1); BV2013 body { overflow-y: hidden } (1.css:1)"
+    assert sheet_reports("$page body { overflow-inline: hidden; overflow-block: hidden }")? == "BV2013 body { overflow-inline: hidden } (1.css:1); BV2013 body { overflow-block: hidden } (1.css:1)"
+}
+
 /// The `display` of the element around the video.
 priv fn display_around(css: str) -> Display {
     let found = Findings { list: [] }
