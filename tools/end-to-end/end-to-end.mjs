@@ -13,6 +13,7 @@
 //  - The title card becomes a WebM file too, with the same bytes from 1 and from 4 workers. They are also the bytes that ENCODE_FRAMES, the
 //    program of pkg/encode_frames, makes from the PNG frames in their order. It passes check-video but for the order, see docs/vp9.md:
 //    hardly anything moves in some of its frames, and the encoder saves bits there. How many pictures that are is printed.
+//  - A film with sound does not become a silent video: it stops with BV7001, and an older file stays.
 //  - Ctrl-C and --overwrite=false leave an older video as it was. All of this needs ffmpeg.
 //
 // Exit code: 0 passed, 1 failed.
@@ -218,6 +219,22 @@ async function video() {
   return problems;
 }
 
+/** As long as a video has no sound, a film with one stops. It begins late, so the first frames alone do not show it. */
+async function withSound() {
+  const at = join(folder, "sound");
+  mkdirSync(at);
+  writeFileSync(join(at, "used.webm"), "from before");
+  const problems = [];
+  for (const name of ["new.webm", "used.webm"]) {
+    const { status, stdout, stderr } = await render("refusals/late-audio/src/index.ts", "LateAudio", join(at, name), "--json");
+    if (status !== 1) problems.push(`${name}: the exit code is ${status}, with this text: ${stdout}${stderr}`);
+    const found = JSON.parse(stdout).diagnostics.map(({ code, severity, feature }) => [code, severity, feature]);
+    if (!isDeepStrictEqual(found, [["BV7001", "error", "Audio"]])) problems.push(`${name}: found ${JSON.stringify(found)}`);
+    if (!isDeepStrictEqual(readdirSync(at), ["used.webm"]) || readFileSync(join(at, "used.webm"), "utf8") !== "from before") problems.push(`${name}: the folder did not stay as it was: ${readdirSync(at).join(", ")}`);
+  }
+  return problems;
+}
+
 /** An older file stays if the render may not replace it, and after Ctrl-C. A whole render replaces it. */
 async function olderVideo() {
   const at = join(folder, "older");
@@ -317,6 +334,7 @@ try {
       await part("a video where every frame moves", order);
       await part("a video of the title card", video);
       await part("a video over an older file", olderVideo);
+      await part("a video of a film with sound", withSound);
     }
   }
 } finally {

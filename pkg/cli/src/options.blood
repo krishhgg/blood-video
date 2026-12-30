@@ -9,7 +9,7 @@ pub const USAGE: str = r#"Renders a video project to a WebM file or to PNG files
 <entry>        The project's entry file, or a folder with a bundle.json. Without it, the entry file is looked for
                at the usual places, such as src/index.ts.
 <composition>  Its id. It can be left out if the project has only one.
-<output>       A video such as film.webm, with VP9 and without sound. Only on Linux.
+<output>       A video such as film.webm, with VP9. Only on Linux. A film with sound stops.
                Or a folder for PNG frames. It has to end with a slash, such as frames/.
                This version cannot write .mp4 files yet.
 
@@ -338,7 +338,7 @@ pub fn parse(args: Vec<str>) -> Options needs { std.sys.Fs } fails { BadUsage } 
         } else if r.o.kind == .Png {
             r.differs("--codec", "a folder of PNG files is made")
         } else if kind != .Some(r.o.kind) && r.wrong.is_empty() {
-            r.wrong.push(bad("--codec", "$codec does not fit to ${shown(r.o.output)}", "Use a name with .mp4 for h264 and one with .webm for vp9."))
+            r.wrong.push(bad("--codec", "$codec does not go with ${shown(r.o.output)}", "Use a name with .mp4 for h264 and one with .webm for vp9."))
         }
     }
     r.o.with_pictures = with_output(args, r.output, "${without_ending(r.o.output)}/")
@@ -427,7 +427,7 @@ test "the codec has to fit to the name of the output" {
     assert warned(["A", "f/", "--codec=h264"])? == ["--codec"]
     for args in [["A", "a.mp4", "--codec=vp9"].to_vec(), ["A", "a.webm", "--codec=h264"].to_vec(), ["A", "a.mp4", "--codec=prores"].to_vec(), ["A", "f/", "--codec=gif"].to_vec()] { assert wrong(args)? == ["--codec"] }
     let said = try { let _ = read(["A", "film.webm", "--codec=h264"])?; "" } catch { BadUsage { wrong } => wrong[0].diagnostic.message.clone(), e => fail e }
-    assert said == "h264 does not fit to film.webm"
+    assert said == "h264 does not go with film.webm"
 }
 
 /// The arguments that a shell makes of a line with single quotes and `\\'`.
