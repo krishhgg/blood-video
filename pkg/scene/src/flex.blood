@@ -147,9 +147,11 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
 
     let limit_size = if column { s.min_height } else { s.min_width }
     let is_loose = limit_size == .Auto && !s.clips
+    // Such an item gets no lower than its contents, whatever else its style says.
+    let is_held = column && s.min_height is .Content(_)
     let narrow = 0i64
     let wide = 0i64
-    if column && (from_basis.is_none() || is_loose) {
+    if column && (from_basis.is_none() || is_loose || is_held) {
         // The height that the contents have in the width that the item will get. Its own `height` does
         // not count, not even for a share of it that an image in it takes.
         let width = column_width(boxes, faces, parent, item, inside, inside.width, .None, mut l)?
@@ -162,7 +164,9 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
         wide = if s.width is .Content(fit) { by_contents(fit, (a, b), inside.width - margin.left - margin.right) } else { b }
     }
     item.base = std.num.max(from_basis ?? wide, frame)
-    if is_loose {
+    if is_held {
+        item.least = std.num.max(narrow, frame)
+    } else if is_loose {
         // An item does not shrink below its contents, or below its own size if that is less.
         item.least = std.num.max(std.num.min(between(std.num.min(narrow, set ?? narrow), .None, most), MAX_UNITS), frame)
     } else {
@@ -376,7 +380,8 @@ priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u6
         item.cross = if column {
             fit_width(s, size, .Some(inside.width), border.across() + padding.across())
         } else {
-            fit_height(s, size, base_height(inside), border.down() + padding.down())
+            let height = fit_height(s, size, base_height(inside), border.down() + padding.down())
+            if s.min_height is .Content(_) { std.num.max(height, item.cross) } else { height }
         }
     }
     if column && line.cross > inside.width && !item.is_stretched {

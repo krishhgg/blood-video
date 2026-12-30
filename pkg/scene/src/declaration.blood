@@ -101,7 +101,7 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "width" => c.style.width = read_own_size(mut v, em)?,
         "height" => c.style.height = read_own_size(mut v, em)?,
         "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
-        "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
+        "min-height" => c.style.min_height = read_own_size(mut v, em)?,
         "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
         "max-height" => c.style.max_height = read_size(mut v, em, "none")?,
 
@@ -294,7 +294,7 @@ priv fn read_size(mut v: Values, em: f64, none: str) -> Size fails { BadValue } 
     if v.take_word(none) { .Auto } else { .Set(read_extent(mut v, em)?) }
 }
 
-/// A `width` or `height`, which can also follow from the contents.
+/// A `width`, `height` or `min-height`, which can also follow from the contents.
 priv fn read_own_size(mut v: Values, em: f64) -> Size fails { BadValue } {
     for (word, fit) in [("min-content", Fit.Least), ("max-content", .Most), ("fit-content", .Room)] {
         if v.take_word(word) { return .Content(fit) }

@@ -272,6 +272,23 @@ priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u6
     (refused, inexact)
 }
 
+test "a min-height that follows from the contents is as in Chromium" {
+    provide { std.sys.Host } {
+        assert compare("contents.txt")? == (113, 4)
+        assert compare_texts("contents-text.txt")? == (400, 4, 0)
+    }
+}
+
+test "a min-height that follows from the contents beside another height is reported only where no rule is known" {
+    for own in ["fit-content", "min-content", "max-content"] {
+        let first = "<div style=\"min-height: $own; height:"
+        assert page("$first 5px\"><div style=\"height: 9px\"></div></div>", 640, 360)?.1 == []
+        assert page("$first 5px\"><div style=\"height: 50%\"></div></div>", 640, 360)?.1 == ["BV5001"]
+        assert page("$first 5px; display: flex\"><div style=\"height: 9px\"></div></div>", 640, 360)?.1 == ["BV5001"]
+        assert page("$first 15px; display: flex\"><div style=\"height: 9px\"></div></div>", 640, 360)?.1 == []
+    }
+}
+
 test "random blocks are as in Chromium" {
     // The 51 have `align-content` on a block, or `align-self` on an absolute box that is too long.
     provide { std.sys.Host } { assert compare("blocks.txt")? == (51, 0) }
