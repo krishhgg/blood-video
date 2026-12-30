@@ -35,7 +35,7 @@ const OF_PACKAGE = `${HERE}, and the npm package "test-page" uses it`;
 test("a missing part of the browser is named, with who uses it", () =>
   inBoth(async (realm) => {
     const show = await viewer(realm);
-    const cases = { Agent: ["navigator", OF_PACKAGE], Own: ["window", OF_PROJECT], OwnClass: ["HTMLElement", OF_PROJECT], OwnWrites: ["localStorage", OF_PROJECT], OwnEffect: ["fetch", OF_PROJECT], OwnEval: ["navigator", HERE] } as const;
+    const cases = { Agent: ["navigator", OF_PACKAGE], Own: ["window", OF_PROJECT], OwnClass: ["HTMLElement", OF_PROJECT], OwnWrites: ["localStorage", OF_PROJECT], OwnEffect: ["fetch", OF_PROJECT], OwnEval: ["navigator", HERE], OwnReference: ["navigator", OF_PROJECT] } as const;
     for (const [scene, [name, message]] of Object.entries(cases)) {
       const { text, said, stack } = await show(scene);
       assert.deepEqual([text, said.map(({ code, message }) => [code, message])], [null, [[`error BV3007 ${name}`, message]]], scene);
@@ -43,6 +43,14 @@ test("a missing part of the browser is named, with who uses it", () =>
       assert.match(stack!, /:\d+:\d+/);
     }
   }));
+
+test("an error whose stack cannot be read keeps its own text", async () => {
+  await inBoth((realm) => assert.throws(() => realm.run(`globalThis.stopsLoading = true; ${script}`), (error: Error) => error.message.startsWith(`BV3007: window: ${HERE}. `)));
+  await inBoth(async (realm) => {
+    const { text, said, stack } = await (await viewer(realm))("OwnStack");
+    assert.deepEqual([text, said.map(({ code, message }) => [code, message]), stack], [null, [["error BV3007 window", HERE]], null]);
+  });
+});
 
 test("any other error stays as it was, such as that of a misspelled variable", () =>
   inBoth(async (realm) => {

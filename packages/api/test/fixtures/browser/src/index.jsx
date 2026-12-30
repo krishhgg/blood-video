@@ -39,8 +39,16 @@ const cases = {
   OwnSays: gives(() => {
     throw new ReferenceError("document is not defined");
   }),
+  OwnReference: gives(() => {
+    throw new ReferenceError("navigator is not defined");
+  }),
+  // The stack cannot be read.
+  OwnStack: gives(() => {
+    throw Object.defineProperty(new ReferenceError("window is not defined"), "stack", { get() { throw new Error("secondary"); } });
+  }),
   Assembly: gives(() => WebAssembly.compile),
 };
+if (globalThis.stopsLoading) throw Object.defineProperty(new ReferenceError("window is not defined"), "stack", { get() { throw new Error("secondary"); } });
 if (globalThis.timerAsks) setTimeout(() => void navigator.userAgent, 0);
 
 registerRoot(() => Object.entries(cases).map(([id, component]) => <Composition key={id} id={id} component={component} width={100} height={100} fps={30} durationInFrames={10} />));

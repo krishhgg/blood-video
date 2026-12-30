@@ -4,7 +4,7 @@ import { missingBrowserPart } from "./browser.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, type FontRequest, hasChanges, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, setCurrentFrame, setFrameTime, settleFont, undoChanges } from "./environment.ts";
-import { addNew, type Diagnostic, errorText, problem, refusalOf, takeNoted } from "./problem.ts";
+import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { couldUse, find, LISTED, Scene, STAGE } from "./tree.ts";
 import { tellLoaded } from "./host.ts";
@@ -118,7 +118,7 @@ function begin(next: Request): void {
 function fail(...found: Diagnostic[]): Result {
   collect();
   const error = thrown?.error;
-  const stack = error instanceof Error ? (error.stack ?? null) : null;
+  const stack = error instanceof Error ? stackOf(error) : null;
   finished = true;
   unmount(); // React has dropped the tree, or its state cannot be trusted.
   return { status: "failed", diagnostics: [...problemsWhileLoading(), ...diagnostics, ...found], stack };

@@ -1,4 +1,5 @@
 // Which npm package has called one of our functions. The bundler writes down which lines of the bundle belong to a package.
+import { stackOf } from "./problem.ts";
 
 /** First and last line in the bundle, from 1, and the package's name. null is our own code and React, which only pass a call on. */
 type Lines = readonly [first: number, last: number, name: string | null];
@@ -68,10 +69,10 @@ export function callingPackage(): string | null {
 }
 
 /** The name of the package whose code has thrown the error, or has called what threw it in our code. null is the project. undefined if that cannot be told. */
-export function throwerOf({ stack }: Error): string | null | undefined {
+export function throwerOf(error: Error): string | null | undefined {
   if (table.length === 0) return undefined;
   const bundle = placesIn(stackText())[0]?.file;
-  for (const { file, line } of placesIn(String(stack))) {
+  for (const { file, line } of placesIn(stackOf(error) ?? "")) {
     if (file !== bundle) return undefined;
     const owner = ownerOf(line);
     if (owner !== null) return owner ?? null;
