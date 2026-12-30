@@ -222,7 +222,7 @@ test "every rule that could change something is reported" {
     // The page has a `div` with `position: fixed` and `top: -999999px`.
     assert sheet_reports("div:empty { background: red; padding: 1px; margin: 0 }")? == ""
     assert sheet_reports("div:empty { background: red; padding: 1px; bottom: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { bottom: 0 } (1.css:1)"
-    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == "BV2002 #remotion-canvas > div { width: fit-content } (1.css:1)"
+    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == ""
     assert sheet_reports("body > div + div { color: red }")? == "BV2011 body > div + div { color: red } (1.css:1)"
     assert sheet_reports("body > :first-child { height: 0 }")? == ""
     // What the outer elements would take over from one with an unknown value.
@@ -408,6 +408,10 @@ test "sheets that change the page around the video give the boxes and colours of
         let (changed, refused, bad) = compare_outside("pkg/scene/testdata/outside.jsonl")?
         assert std.text.join([b.clone() for b in bad[0..std.num.min(bad.len(), 3)]], "; ") == ""
         assert "$changed $refused" == "175 78"
+        // Here many sizes are `fit-content`, `min-content` or `max-content`.
+        let (changed, refused, bad) = compare_outside("pkg/scene/testdata/outside-content.jsonl")?
+        assert std.text.join([b.clone() for b in bad[0..std.num.min(bad.len(), 3)]], "; ") == ""
+        assert "$changed $refused" == "187 149"
     }
 }
 
