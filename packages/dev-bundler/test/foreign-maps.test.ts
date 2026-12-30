@@ -115,6 +115,24 @@ test("a source map in a data: URL brings nothing in, however it is encoded, and 
   }
 });
 
+test("a file with too many data: URLs in each other, or with too many source maps, loses its text", async (t) => {
+  const base64 = (text: string) => `data:text/javascript;base64,${Buffer.from(text).toString("base64")}`;
+  let deep = `globalThis.y = 2;${inline(ABSOLUTE)}`;
+  for (let i = 0; i < 10; i++) deep = `import "${base64(deep)}";`;
+  const files = {
+    "in comments": `import "data:text/javascript,globalThis.x=1;//${"data:,".repeat(5000)}a";\nout.push(2);\n`,
+    "in imports": `${deep}\nout.push(y);\n`,
+    "many source maps": `out.push(2);\n${`//# sourceMappingURL=data:application/json,${encodeURIComponent(ABSOLUTE)}\n`.repeat(3000)}`,
+    "many imports": `${Array.from({ length: 101 }, (_, i) => `import "${base64(`var a${i};${inline(ABSOLUTE)}`)}";\n`).join("")}out.push(2);\n`,
+  };
+  for (const [name, code] of Object.entries(files)) {
+    const { everything, script, map } = await build(t, { "src/index.js": code });
+    assert.doesNotMatch(everything, SECRETS, name);
+    assert.equal(map.sourcesContent[map.sources.indexOf("src/index.js")], null, name);
+    assert.equal(await engines.V8("globalThis.out = [];", script, "JSON.stringify(out)"), "[2]", name);
+  }
+});
+
 test("only a comment loses its source map, and the same words in a string or in JSX stay", async (t) => {
   const url = "data:application/json,";
   const kept = [

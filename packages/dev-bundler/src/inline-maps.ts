@@ -13,28 +13,43 @@ export function dataText(url: string): string | null {
   }
 }
 
-/** Whether a data: URL has a source map in it, also in another data: URL inside. */
-export function carriesMap(url: string): boolean {
+/** How many data: URLs inside each other are looked at. The text of each is shorter than the URL, so this also limits the work. */
+const DEEPEST = 8;
+/** How many URLs and comments of one file are cut. For each of them the whole file is read again. */
+const MOST = 100;
+
+/** Whether a data: URL has a source map in it, also in another data: URL inside. Null if that goes too deep to tell. */
+export function carriesMap(url: string, depth = DEEPEST): boolean | null {
+  if (depth === 0) return null;
   const text = dataText(url);
-  return text === null || text.includes("sourceMappingURL") || [...text.matchAll(/data:[^\s"'`]+/g)].some(([inner]) => carriesMap(inner));
+  if (text === null || text.includes("sourceMappingURL")) return true;
+  for (const [inner] of text.matchAll(/data:[^\s"'`]+/g)) {
+    const carries = carriesMap(inner, depth - 1);
+    if (carries !== false) return carries;
+  }
+  return false;
 }
 
 /**
  * The source map that a file carries in itself can hold the texts of other files. It is in a comment, or in a data: URL that
  * the file imports. The same words in any other string stay as they are: only esbuild can tell the two apart, so a cut in a
- * comment is good if the code around it stays the same.
+ * comment is good if the code around it stays the same. A file with too much of this loses its text.
  */
 export async function withoutInlineMaps(map: string, importsOf: (source: string) => readonly { original?: string }[]): Promise<string> {
   const { sources, sourcesContent, ...rest } = JSON.parse(map) as SourceMapPayload;
   const cut = async (text: string, name: string): Promise<string | null> => {
-    for (const { original: url } of importsOf(name)) {
-      if (!url?.startsWith("data:") || !carriesMap(url)) continue;
+    const urls = new Set(importsOf(name).flatMap(({ original }) => (original?.startsWith("data:") ? [original] : [])));
+    let cuts = 0;
+    for (const url of urls) {
+      const carries = carriesMap(url);
+      if (carries === false) continue;
       // Written with escapes, it cannot be found.
-      if (!text.includes(url)) return null;
+      if (carries === null || ++cuts > MOST || !text.includes(url)) return null;
       text = text.replaceAll(url, /^.*?sourceMappingURL|^[^,]*,/s.exec(url)?.[0] ?? "data:,");
     }
     const starts = [...text.matchAll(/[#@]\s*sourceMappingURL=data:[^,\r\n]*,/gi)];
     if (starts.length === 0) return text;
+    if (starts.length > MOST) return null;
     const loader = /\.(css|json)$/.exec(name)?.[1] as "css" | "json" | undefined ?? loaderOf(name);
     const codeOf = (code: string) => transform(code, { loader, legalComments: "none", minifyWhitespace: true, logLevel: "silent", tsconfigRaw: ANY_DECORATORS }).then((made) => made.code, () => null);
     const code = await codeOf(text);

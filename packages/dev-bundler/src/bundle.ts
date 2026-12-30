@@ -674,7 +674,7 @@ function withoutForeignSources({ root, assets }: Context, map: string, inputs: e
     // The name of such a source is the whole URL. So one that has a source map in it is left out, name and text.
     if (source.startsWith("dataurl:")) {
       const url = source.slice("dataurl:".length);
-      return text === dataText(url) && !carriesMap(url);
+      return text === dataText(url) && carriesMap(url) === false;
     }
     const path = inputPath(source, inputs);
     if (path === null) return false;
