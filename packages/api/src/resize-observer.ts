@@ -78,7 +78,7 @@ export class ResizeObserver {
       for (const observation of observer.#observations) {
         const depth = depthOf(observation.node);
         if (depth <= deeperThan) continue;
-        const size = sizeOf(observation.node, NAME);
+        const size = sizeOf(observation.node, NAME, false);
         const [width, height] = boxOf(size, observation.box);
         if (width !== observation.last[0] || height !== observation.last[1]) found.push({ observation, depth, size });
       }
@@ -93,7 +93,7 @@ export class ResizeObserver {
       // An earlier call may have changed the page. A browser sees that here only if the project has asked for a size since then.
       const isOld = lastLayout() !== telling!.layout;
       const entries = active.map(({ observation: one, size: before }) => {
-        const size = isOld ? sizeOf(one.node, NAME) : before;
+        const size = isOld ? sizeOf(one.node, NAME, false) : before;
         one.last = boxOf(size, one.box);
         return new Entry(one, size);
       });

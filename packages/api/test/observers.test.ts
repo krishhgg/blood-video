@@ -117,6 +117,28 @@ const OWN = `{
     return h("p", { ref, style: { position: "absolute", left: isIn ? "900px" : "0px", width: "10px", height: "10px" } });
   },
   Rooted: () => { const ref = useRef(null); useEffect(() => { try { new IntersectionObserver(() => {}, { root: ref.current }); } catch {} }, []); return h("p", { ref }); },
+  // Each call changes the next element inside, so each one needs a layout, all in one round.
+  Chain: () => {
+    const frame = useCurrentFrame(), all = useRef([]);
+    useEffect(() => {
+      const observer = new ResizeObserver((entries) => {
+        for (const { target, contentRect } of entries) {
+          const next = all.current[all.current.indexOf(target) + 1];
+          if (next) next.style.width = contentRect.width + "px";
+        }
+        if (entries.length === 1 && entries[0].target === all.current[119]) said.push("last " + entries[0].contentRect.width);
+      });
+      for (const element of all.current) observer.observe(element);
+    }, []);
+    let inner = null;
+    for (let i = 119; i >= 0; i--) inner = h("div", { ref: (element) => void (all.current[i] = element), style: { width: i === 0 ? 10 + frame + "px" : "10px" } }, inner);
+    return inner;
+  },
+  Asks: () => {
+    const a = useRef(null), b = useRef(null);
+    useEffect(() => new ResizeObserver(() => { for (let i = 0; i < 101; i++) { b.current.style.width = i + 1 + "px"; b.current.offsetWidth; } }).observe(a.current), []);
+    return h("div", null, h("p", { ref: a, style: { width: "10px" } }), h("p", { ref: b }));
+  },
   // A size that was there only between two frames of the video.
   Between: () => {
     const ref = useRef(null);
@@ -259,6 +281,18 @@ test("an error in a call is reported, and the next observer is told", async () =
 test("the layout is asked only if something is watched", async () => {
   assert.equal((await (await open("Nobody"))(9)).asked, 0);
   assert.equal((await (await open("Counts"))(9)).asked > 9, true);
+});
+
+test("the layouts of the observers do not count for the limit of 100 in a frame", async () => {
+  const show = await open("Chain");
+  const { asked } = await show(0);
+  const next = await show(1);
+  assert.deepEqual([next.said, next.errors], [["last 11"], []]);
+  assert.equal(next.asked - asked > 1000, true);
+});
+
+test("what the project asks in a call of an observer does count", async () => {
+  assert.deepEqual((await (await open("Asks"))(0)).errors, ["BV3036 p ref: offsetWidth"]);
 });
 
 test("the entry", async () => {

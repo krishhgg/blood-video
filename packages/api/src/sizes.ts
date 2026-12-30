@@ -64,8 +64,11 @@ function shownIn(nodes: readonly HostNode[], found = new Set<HostNode>()): Set<H
 
 const FIX = "Calculate the size from useVideoConfig(), or give the element a fixed one.";
 type Ask = (changes: Uint8Array | null, node: number, fonts: string) => readonly number[];
-/** The answer from before if nothing has changed since then. `part` is what the project has asked for. */
-function askFor<T>(node: HostElement, part: string, ask: Ask | null, without: string, answersOf: (now: NonNullable<typeof known>) => Map<HostElement, T>, elsewhere: T, read: (numbers: readonly number[]) => T | undefined): T {
+/**
+ * The answer from before if nothing has changed since then. `part` is what the project has asked for. If `isAsked` is false, an observer
+ * looks by itself. Such a layout does not count, because the rounds of the observers have a limit of their own.
+ */
+function askFor<T>(node: HostElement, part: string, ask: Ask | null, without: string, answersOf: (now: NonNullable<typeof known>) => Map<HostElement, T>, elsewhere: T, read: (numbers: readonly number[]) => T | undefined, isAsked = true): T {
   const stop = (why: string, fix = FIX) => refuse("elementSize", `${node.tag} ref: ${part}`, why, fix, node.source);
   if (ask === null) return stop(`whoever renders this video does not say ${without}`);
   const now = source();
@@ -77,7 +80,7 @@ function askFor<T>(node: HostElement, part: string, ask: Ask | null, without: st
   const answers = answersOf(known);
   if (answers.has(node)) return answers.get(node) as T;
 
-  if (known.answers.size === 0 && known.parts.size === 0) {
+  if (isAsked && known.answers.size === 0 && known.parts.size === 0) {
     if (layouts.frame !== now.frame) layouts = { frame: now.frame, count: 0 };
     if (++layouts.count > MOST_LAYOUTS) return stop(`the project changes something and then asks for a size, more than ${MOST_LAYOUTS} times in this frame`, "Read all sizes first, and then change the elements.");
   }
@@ -101,10 +104,10 @@ function askFor<T>(node: HostElement, part: string, ask: Ask | null, without: st
   answers.set(node, answer);
   return answer;
 }
-export const sizeOf = (node: HostElement, part: string): Size => askFor(node, part, sizes, "how large an element is", ({ answers }) => answers, NOTHING, (numbers) => sizeFrom(numbers) ?? undefined);
-/** What is left of its border box after everything around it has cut off its part. Null if nothing is, also of an element that is not in the page. */
+export const sizeOf = (node: HostElement, part: string, isAsked = true): Size => askFor(node, part, sizes, "how large an element is", ({ answers }) => answers, NOTHING, (numbers) => sizeFrom(numbers) ?? undefined, isAsked);
+/** For an observer: what is left of its border box after everything around it has cut off its part. Null if nothing is, also of an element that is not in the page. */
 export const visiblePartOf = (node: HostElement, part: string): Box | null =>
-  askFor<Box | null>(node, part, visiblePart, "which part of an element is in view", ({ parts }) => parts, null, (all) => (all.length !== 4 ? undefined : all[2]! < 0 || all[3]! < 0 ? null : [all[0]!, all[1]!, all[2]!, all[3]!]));
+  askFor<Box | null>(node, part, visiblePart, "which part of an element is in view", ({ parts }) => parts, null, (all) => (all.length !== 4 ? undefined : all[2]! < 0 || all[3]! < 0 ? null : [all[0]!, all[1]!, all[2]!, all[3]!]), false);
 /** In the order of the fields of Size. */
 function sizeFrom(all: readonly number[]): Size | null {
   if (all.length !== COUNT) return null;

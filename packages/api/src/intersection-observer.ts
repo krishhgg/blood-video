@@ -151,7 +151,7 @@ export class IntersectionObserver {
     const [top, right, bottom, left] = this.#margin.map(({ value, isShare }, side) => (isShare ? (value / 100) * (side % 2 === 0 ? height : width) : value)) as [number, number, number, number];
     const root: Box = [x - left, y - top, width + left + right, height + top + bottom];
     for (const one of this.#observations) {
-      const box = sizeOf(one.node, NAME).rect;
+      const box = sizeOf(one.node, NAME, false).rect;
       const inside = visiblePartOf(one.node, NAME);
       const part = inside === null ? null : common(inside, root);
       const area = box[2] * box[3];
