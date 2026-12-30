@@ -57,6 +57,7 @@ const NOT_YET: Record<string, readonly unknown[]> = {
 const isPositive = (value: unknown): value is number => typeof value === "number" && value > 0 && value < Infinity;
 
 function Clip({ given, kind }: { given: Given; kind: Kind }): ReactNode {
+  const clock = useContext(Clock);
   const source = sourceOf(given);
   const { src, trimBefore, trimAfter, startFrom, endAt, durationInFrames, playbackRate, loop, muted } = given;
   // In a box, because useState would call a function.
@@ -110,6 +111,12 @@ function Clip({ given, kind }: { given: Given; kind: Kind }): ReactNode {
     // The documentation does not say whether the frame counts before or after the trim and the speed.
     if (freeze != null && (before > 0 || rate !== 1 || loop)) stop("freeze", "it is not supported together with trimBefore, playbackRate or loop", "Put the clip into a <Sequence freeze={…}>.");
     Object.assign(timing, from !== undefined && { from }, freeze != null && { freeze }, hidden && { hidden });
+  }
+  // Not recorded: what the original shows there, the first picture or nothing. Without a freeze nobody gets to a frame before 0.
+  const own = clock ? clock.at - clock.start : 0;
+  if (clock?.frozen && !timing.hidden && own < Math.min(0, timing.from ?? 0) - 1e-6) {
+    const fix = "Freeze the Sequence at a frame from 0, or take the clip out of it.";
+    problems.push(report(problem("componentProp", `<${kind.name}>`, `it is in a Sequence that is frozen at frame ${own}, and what a clip shows before frame 0 is not known`, fix, source), "frozen"));
   }
   if (problems.length > 0) return problems;
   if (!loop && length < Infinity) timing.durationInFrames = length / rate;

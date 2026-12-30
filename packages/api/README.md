@@ -145,6 +145,7 @@ These are errors (BV7003), with the setting in the name:
 
 - `src`, `trimBefore`, `durationInFrames`, `playbackRate`, `style` and `className` work in all three. So does `trimAfter`, for a clip without `loop`. `OffthreadVideo` and `Html5Video` also take the old names `startFrom` and `endAt`.
 - `loop` works in `Html5Video` and in `Video` from `@remotion/media`. `OffthreadVideo` does not have it.
+- A clip in a `Sequence` that is frozen at a frame before 0 is an error (BV3004), because nobody recorded what it shows.
 - `from`, `freeze`, `hidden` and `objectFit` belong to `Video` from `@remotion/media`. `freeze` does not work together with a trim, a speed or `loop`, because the documentation does not say which counts first.
 - **A clip that is not `muted` also lists its sound**, like `Audio`. There is no mixer yet, so set `muted` if you do not need it.
 - These are errors (BV3004): `effects`, `onVideoFrame`, `headless`, `debugOverlay`, `transparent`, `toneMapped={false}`, the crops, a time of more than 500,000 seconds in the file, and a `playbackRate` that is a function or changes from frame to frame. A single frame alone cannot tell that a number changes.

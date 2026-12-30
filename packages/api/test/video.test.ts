@@ -126,6 +126,13 @@ for (const [name, V, tag] of all) {
     for (const src of [undefined, "", 5]) assert.deepEqual(await stops(() => V({ src })), ["src"]);
   });
 
+  test(`${name}: in a Sequence that is frozen`, async () => {
+    const frozen = (freeze: number, props = {}) => () => h(Sequence, { from: 10, freeze, layout: "none" }, V(props));
+    assert.deepEqual([await time(frozen(2), 12), await time(frozen(0), 12)], [2 / 30, 0]);
+    const { tree, diagnostics } = await made(frozen(-3), 12);
+    assert.deepEqual([tree, diagnostics.map(({ code, message }) => [code, /frozen at frame -3,/.test(message)])], [[], [["BV3004", true]]]);
+  });
+
   test(`${name}: a speed that changes from frame to frame`, async () => {
     const show = (n: number) => V({ playbackRate: n < 10 ? 1 : 2 });
     assert.deepEqual([await stops(show, 3), await stops(show, 9), await stops(show, 10)], [[], [], ["playbackRate"]]);
