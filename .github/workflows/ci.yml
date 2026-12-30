@@ -97,7 +97,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           npm ci --ignore-scripts
-          blood build bvideo.render.main --release -o "$RUNNER_TEMP/blood-video"
+          blood build bvideo.cli.main --release -o "$RUNNER_TEMP/blood-video"
           node tools/end-to-end/end-to-end.mjs "$RUNNER_TEMP/blood-video"
 
   node:

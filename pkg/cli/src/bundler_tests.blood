@@ -1,4 +1,4 @@
-namespace bvideo.render
+namespace bvideo.cli
 
 priv fn said(ok: bool, move list: Vec<bvideo.contract.Diagnostic>) -> str {
     std.json.encode(Said { ok, diagnostics: bvideo.contract.Report { version: 0, diagnostics: list } })
@@ -8,8 +8,8 @@ priv fn said(ok: bool, move list: Vec<bvideo.contract.Diagnostic>) -> str {
 priv layer Answers: std.sys.Process {
     fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
         if cmd.program != "node" || cmd.args.len() != 6 || cmd.args[0] != "/repo/packages/dev-bundler/src/cli.ts" || cmd.args[1..5].to_vec() != ["--out", "a folder", "--json", "--"] { fail std.sys.io(.Invalid, cmd.program) }
-        let warning = bvideo.contract.Diagnostic { severity: .Warning, ..problem("BV1002", "a", "a warning", .None) }
-        let error = problem("BV1001", "b", "an error", .None)
+        let warning = bvideo.contract.Diagnostic { severity: .Warning, ..bvideo.render.problem("BV1002", "a", "a warning", .None) }
+        let error = bvideo.render.problem("BV1001", "b", "an error", .None)
         let (code, stdout, stderr): (u8, str, str) = match cmd.args[5] {
             "good.tsx" => (0, said(true, []), "")
             "warned.tsx" => (0, said(true, [warning]), "")
