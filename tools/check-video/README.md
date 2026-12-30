@@ -26,6 +26,21 @@ Pictures without edges or text are named as "detail not checked". If no picture 
 
 Exit codes: 0 passed, 1 failed, 2 could not compare.
 
+## The sound
+
+`sound.mjs` compares the sound of a finished WebM file with the samples that went into the encoder. For a film of the render command these are the samples of the mixer in `pkg/sound`. It has no command of its own yet.
+
+Opus does not keep the wave exactly. These are the lines for what it may change. They were written down before the first file was measured:
+
+| | Allowed |
+|---|---|
+| Number of samples | no change |
+| Place in time | no change: no gap between packets, and the first sample is heard at 0 |
+| The wave, in each 20 ms and on each side | the difference is at most 10% as loud as the right samples (20 dB below them) |
+| 20 ms that are silent, below -40 dB | they stay below -40 dB |
+
+So a tone of 1,000 Hz may not move by a whole sample, and nothing may get 1 dB louder or quieter. Noise and other sounds that Opus does not keep as a wave can miss the third line although they sound right. The film for this check therefore has tones.
+
 ## Limits
 
 - Flat areas narrower than 33 px are only part of the SSIM.
