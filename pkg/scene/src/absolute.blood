@@ -60,7 +60,7 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     let down = border.down() + padding.down()
     let (top, right) = (offset(s.inset.a, area.height), offset(s.inset.b, area.width))
     let (bottom, left) = (offset(s.inset.c, area.height), offset(s.inset.d, area.width))
-    let is_image = boxes[at].content is .Image { .. }
+    let is_image = natural_size(boxes[at].content).is_some()
 
     let set_width = outer(s.width, .Some(area.width), s.border_box, across)
     let free = std.num.max(area.width - (left ?? 0) - (right ?? 0), 0) - margin.across()
