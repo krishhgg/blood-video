@@ -69,7 +69,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1007 | File type that cannot be imported |
 | BV1008 | Import suffix, such as `?raw` |
 | BV1009 | `import()` or `require()` with a computed path. If the bundler cannot tell which files it loads, this is a warning in a dependency, where it may never run. If it finds an ES module that a CommonJS file cannot load this way, it is always an error. |
-| BV1010 | `import.meta` |
+| BV1010 | `import.meta`. In a package, `import.meta.env` is allowed and is `undefined`. |
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
 | BV1013 | Tailwind source that is not compiled |

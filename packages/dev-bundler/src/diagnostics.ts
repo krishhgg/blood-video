@@ -128,7 +128,14 @@ function explain(message: Message): Explanation {
         fix: "Pass the path as a string literal.",
       };
     case "empty-import-meta":
-      return { code: "importMeta", feature: "import.meta", message: "it is not available in a bundle", fix: "Import the file directly, or put it in public/ and use staticFile()." };
+      return {
+        code: "importMeta",
+        feature: "import.meta",
+        message: "it is not available in a bundle",
+        fix: /(^|\/)node_modules\//.test(location?.file ?? "")
+          ? "Use a version of this package that does not need it, or import another of its files."
+          : "Import the file directly, or put it in public/ and use staticFile().",
+      };
     case "unsupported-jsx-comment":
       return { code: "customJsx", feature, message: "only the standard React JSX runtime is supported", fix: "Remove the JSX comment." };
     case "":

@@ -428,11 +428,18 @@ function outputOf({ outputFiles, metafile }: Built): Output {
   return { script: contents("bundle.js").toString(), map: contents("bundle.js.map").toString(), styles: contents("bundle.css"), starts: [0], sizes };
 }
 
+/** Whether the message is about `import.meta`, except a package that looks for `import.meta.env`. Some bundlers set it, and without them it is undefined, as here. */
+function asksForMeta({ id, location }: esbuild.Message): boolean {
+  if (id !== "empty-import-meta") return false;
+  const written = Buffer.from(location?.lineText ?? "").subarray(location?.column).toString();
+  return !(inDependency(location?.file ?? "") && /^import\s*\.\s*meta\s*\??\.\s*env\b/.test(written));
+}
+
 /** The diagnostics of a build that failed. Any other error is a fault of this program. */
 function failures(error: unknown, correct = (message: esbuild.Message) => message): Diagnostic[] {
-  const { errors } = error as Partial<esbuild.BuildFailure>;
+  const { errors, warnings = [] } = error as Partial<esbuild.BuildFailure>;
   if (!Array.isArray(errors) || errors.length === 0) throw error;
-  return errors.map((message) => fromEsbuild(correct(message), "error"));
+  return [...errors, ...warnings.filter(asksForMeta)].map((message) => fromEsbuild(correct(message), "error"));
 }
 
 /** Whether the tsconfig asks for strict mode. It may do so through a file that it extends, so esbuild has to say. */
@@ -638,7 +645,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
           "indirect-require": "warning",
           // esbuild hides this one for dependencies.
           "import-is-undefined": "warning",
-          "empty-import-meta": "error",
+          "empty-import-meta": "warning",
           "css-syntax-error": "error",
           "unsupported-jsx-comment": "error",
         },
@@ -673,6 +680,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const inputNames = Object.keys(built.metafile.inputs).sort(byText);
   // A dependency may never reach a computed import or a missing export. In the project they are errors.
   const messages = built.warnings.flatMap((message) => {
+    if (message.id === "empty-import-meta") return asksForMeta(message) ? fromEsbuild(withoutMark(root, message), "error") : [];
     const diagnostic = fromEsbuild(withoutMark(root, message), "warning");
     // Dependencies often look whether another package has some function.
     const fromDependency = inDependency(diagnostic.source?.file ?? "");
