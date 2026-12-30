@@ -168,6 +168,7 @@ Drawn with the warning BV5013:
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, the box of an `<svg>`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
+| A line with dashes in an `<svg>`, if a dash begins or ends somewhere along a curve or an arc | Most of these dashes are fine, some are not, and the warning does not mean that this one is wrong. A dash can sit a little further along the line than in a browser. See [the numbers](#dashes-on-curves). There is no warning if all of the curve is one dash, so also not for the last frame of a line that draws itself, and none for straight lines. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
@@ -212,8 +213,8 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | | Supported |
 |---|---|
 | Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
-| Shapes that are drawn | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, filled and with a `stroke`, each in one colour. `fill-rule`, `stroke-linecap`, `stroke-linejoin` and `stroke-miterlimit` count. |
-| Read, but reported as soon as something of it would show (BV5010) | A `stroke` that is 1 px wide or thinner on the page, and one with dashes |
+| Shapes that are drawn | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, filled and with a `stroke`, each in one colour. `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray` and `stroke-dashoffset` count. |
+| Read, but reported as soon as something of it would show (BV5010) | A `stroke` that is 1 px wide or thinner on the page, if a transform makes it wider in one direction than in the other. See [thin lines](drawing.md#thin-lines). |
 | Around shapes | `<g>`. What is in `<defs>`, `<title>`, `<desc>` and `<metadata>` draws nothing. |
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
@@ -221,6 +222,20 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 - Other elements are reported with BV3020, other attributes and lengths in other units with BV3021, other properties with BV2001. `transform` is one of them, except as a style of the `<svg>` itself.
 - After a mistake in `d` or `points`, only what comes before it is drawn, as in a browser. That gives a warning (BV3022).
 - A padding, a border, a background, round corners, a shadow or `overflow: visible` on the `<svg>` itself is reported. An element around it can have them.
+
+### Dashes on curves
+
+A browser takes a curve for a little shorter than it is, and we take its exact length. So the ends of our dashes can be at another place. Each row has random dashed curves and circles on Linux x86-64, compared with Chromium. The limit is an SSIM of 0.95.
+
+| Dashes (seed) | Below the limit | Lowest SSIM |
+|---|---|---|
+| One dash from the start of the curve (6101) | 2 of 600 | 0.9005 |
+| One dash that begins along the curve (6101) | 9 of 600 | 0.7468 |
+| One dash along the curve, at least 8 px long (6103) | 7 of 1,000 | 0.9298 |
+| Curves of 200 to 800 px, mostly with long dashes: 1 of 180 is shorter than 20 px (6102) | 0 of 180 | 0.9630 |
+| Curves of 200 to 800 px, 147 of 300 dashes shorter than 20 px (6104) | 4 of 300 | 0.9066 |
+
+So the size of the curve alone does not make it safe: the four in the last row are three circles and a quadratic curve with dashes of 10 to 17 px. We tried a border at a length of 8 px, and it did not hold. That is why the warning has no such border.
 
 ## What elements start with
 
