@@ -239,6 +239,7 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | `transform` as attribute | On `<g>` and all shapes: `translate`, `scale`, `rotate` (also around a point), `skewX`, `skewY` and `matrix`, with numbers without units, and several in a row. A shape that a transform makes flat is not drawn. Written wrong it is reported (BV3021), and a browser would leave it out. |
 | Percentages on a `<rect>` | `x`, `y`, `width` and `height`, without `rx` and `ry`. They are parts of the `<svg>`, or of what its `viewBox` shows. On other shapes they are reported (BV3021). |
 | Around shapes | `<g>`, and an `<svg>` with `overflow: visible` and at most `x` and `y`, which moves what is in it. Without `overflow: visible` it is reported (BV3020), since it would be cut off. With a `width`, `height` or `viewBox` it is reported too (BV3021). What is in `<defs>`, `<pattern>`, `<linearGradient>`, `<radialGradient>`, `<filter>`, `<clipPath>`, `<title>`, `<desc>` and `<metadata>` draws nothing by itself. |
+| HTML | In a `<foreignObject>`, upright and scaled by the same number in both directions. See [HTML in an `<svg>`](svg.md#html-in-an-svg-foreignobject) for what is reported (BV3020). |
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
 ### The size of an `<svg>`

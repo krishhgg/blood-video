@@ -157,6 +157,11 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
             }
             next.push((child, around.clone()))
         }
+        // Those in a drawing count from its start, and its transform is around them. The clips around the drawing stay open.
+        for part in boxes[at].drawing.html {
+            out[part.box] = Site { x: part.x, y: part.y, clips: out[at].clips.clone(), is_turned: true }
+            next.push((part.box, out[at].clips.clone()))
+        }
     }
     out
 }
@@ -229,7 +234,7 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
 fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
-        .Drawing { .. } => p.drawing(faces, at),
+        .Drawing { .. } => p.drawing(images, faces, at),
         .Lines => p.text(faces, at),
         _ => {},
     }

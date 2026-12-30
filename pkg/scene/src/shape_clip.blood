@@ -65,7 +65,7 @@ priv fn clipping_of(t: Tree, value: str, user: Node, matrix: [f64; 6], box: Opti
         if inner.kind == .Text { continue }
         // A `<g>` has no effect in a `<clipPath>`. CSS Masking, 6.1, and recorded.
         if holds(SILENT, inner.text) || inner.text == "g" { refuse_effects(t, child, true, mut found); continue }
-        if places_of(inner.text).is_none() || inner.text == "image" || inner.text == "text" { refuse_element(inner, mut found); continue }
+        if places_of(inner.text).is_none() || holds(["image", "text", "foreignObject"], inner.text) { refuse_element(inner, mut found); continue }
         refuse_effects(t, child, true, mut found)
         let s = shape_style(inner, TextStyle {}, mut found)
         if s.display != .None { shapes.push((inner.to_owned(), s)) }
