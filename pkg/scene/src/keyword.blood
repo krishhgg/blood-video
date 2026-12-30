@@ -179,7 +179,10 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.clips_to_text = from.clips_to_text
         },
         "box-shadow" => to.shadows = from.shadows.clone(),
-        "transform" => to.transform = from.transform.clone(),
+        "transform" => to.moves.list = from.moves.list.clone(),
+        "translate" => to.moves.translate = from.moves.translate,
+        "rotate" => to.moves.rotate = from.moves.rotate,
+        "scale" => to.moves.scale = from.moves.scale,
         "transform-origin" => {
             to.origin_x = from.origin_x
             to.origin_y = from.origin_y
