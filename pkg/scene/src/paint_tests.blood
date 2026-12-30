@@ -431,6 +431,47 @@ test "a blurred shadow that is stretched is drawn with a warning" {
     }
 }
 
+test "a shadow with a blur that is large for its box is drawn with a warning" {
+    let box = "width: 200px; height: 90px; background-color: #fff"
+    for (outer, inner, wanted) in [
+        ("", "box-shadow: 0 0 115px #000", true), ("", "box-shadow: 0 0 114px #000", false), ("", "box-shadow: 0 0 4px #000, 0 0 200px rgba(0, 0, 0, 0.1)", true)
+        // The shape that is blurred counts, with the spread.
+        ("", "width: 345px; height: 345px; box-shadow: 0 0 115px #000", true), ("", "width: 346px; height: 346px; box-shadow: 0 0 115px #000", false)
+        ("", "width: 346px; height: 345px; box-shadow: 0 0 115px #000", true), ("", "width: 345px; height: 345px; box-shadow: 0 0 115px 1px #000", false)
+        ("", "width: 346px; height: 346px; box-shadow: 0 0 115px -1px #000", true), ("", "box-shadow: 0 0 200px -45px #000", false)
+        // No blur is wider than 256 px.
+        ("", "width: 768px; height: 768px; box-shadow: 0 0 900px #000", true), ("", "width: 769px; height: 769px; box-shadow: 0 0 900px #000", false)
+        // After all scales.
+        ("transform: scale(0.5)", "box-shadow: 0 0 229px #000", false), ("transform: scale(0.5)", "transform: scale(2); box-shadow: 0 0 115px #000", true)
+        // Turned by anything but a quarter.
+        ("", "width: 900px; height: 900px; transform: rotate(2deg); box-shadow: 0 0 115px #000", true), ("", "width: 900px; height: 900px; transform: rotate(2deg); box-shadow: 0 0 114px #000", false)
+        ("transform: rotate(45deg)", "width: 900px; height: 900px; transform: rotate(45deg); box-shadow: 0 0 200px #000", false)
+        // Nothing can be seen of these.
+        ("", "box-shadow: 0 0 200px transparent", false), ("", "opacity: 0; box-shadow: 0 0 200px #000", false), ("", "transform: scaleX(0); box-shadow: 0 0 200px #000", false)
+        ("transform: translateX(-3000px)", "box-shadow: 0 0 200px #000", false)
+    ] {
+        assert "$inner: ${std.text.join(painted_reports([], "<div style=\"width: 200px; height: 200px; $outer\"><div style=\"$box; $inner\"></div></div>")?, " ")}" == "$inner: ${if wanted { "BV5013 box-shadow" } else { "" }}"
+    }
+}
+
+test "there is a warning for each measured shadow that differs by 4 steps or more" {
+    provide { std.sys.Host } {
+        let (cases, warned, differ) = (0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/large-blurs.tsv")?.lines() {
+            let field = line.split("\t")
+            // Width, height, x, y, blur, spread, scale, degrees and the largest difference.
+            let n = [std.num.parse_f64(v)? for v in field[1..field.len()]]
+            let (sin, cos) = sin_cos(n[7])
+            let is_warned = is_unsteady([cos * n[6], sin * n[6], -sin * n[6], cos * n[6], n[2], n[3]], n[4], n[0] + 2.0 * n[5], n[1] + 2.0 * n[5])
+            assert "$line: ${n[8] < 4.0 || is_warned}" == "$line: true"
+            cases += 1
+            if is_warned { warned += 1 }
+            if n[8] >= 4.0 { differ += 1 }
+        }
+        assert (cases, warned, differ) == (212, 144, 113)
+    }
+}
+
 test "a shadow knows whether its box is filled with an opaque colour" {
     let shadows = "box-shadow: 0 2px 4px #000, 0 0 0 3px #00f"
     let gradient = "background-image: linear-gradient(#000, #fff)"
