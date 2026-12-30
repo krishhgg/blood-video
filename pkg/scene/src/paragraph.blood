@@ -132,8 +132,8 @@ priv fn stays_in_flow(s: Style) -> bool {
 }
 
 priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
-    if stays_in_flow(s) {
-        found.error("BV5001", "position: absolute", "a box among text whose place depends on that text is not supported", source, "Set `top` or `bottom`, and `left` or `right`.")
+    if s.align_self.is_some() && s.inset.a == .Auto && s.inset.c == .Auto {
+        found.error("BV5001", "align-self", "it is not supported on an absolute box among text without `top` and `bottom`", source, "Set `top` or `bottom`, or remove it.")
     }
 }
 

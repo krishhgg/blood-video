@@ -91,6 +91,12 @@ priv fn shift_elements(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
         f.baseline += y
     }
     for part in p.parts {
+        if part is .Box { box, .. } {
+            // It moves with the element that it is in.
+            let (x, y) = shifts[boxes[box].holder]
+            l.placed[box].x += x
+            l.placed[box].y += y
+        }
         let .Image { look, box, nth, .. } = part else { continue }
         if nth >= l.lines[at].images.len() { continue }
         let (x, y) = shifts[look]
@@ -119,9 +125,18 @@ priv fn solve(room: i64, before: Option<i64>, after: Option<i64>, size: i64, mar
     after.map({ move a => room - a - margin.1 - size })
 }
 
+priv fn is_px(size: Size) -> bool { size is .Set(.Px(_)) }
+
+/// Whether neither the place nor the size of an absolute box depends on what it refers to.
+priv fn is_free_of_area(s: Style) -> bool {
+    is_px(s.width) && is_px(s.height) && s.inset == AUTO_SIZES &&
+        [s.min_width, s.min_height, s.max_width, s.max_height, s.margin.a, s.margin.b, s.margin.c, s.margin.d].all({ size => size == .Auto || is_px(size) }) &&
+        [s.padding.a, s.padding.b, s.padding.c, s.padding.d].all({ length => length is .Px(_) })
+}
+
 priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, x: i64, y: i64, area: Area, mut l: Layout) -> () fails { TooComplex } {
     let s = boxes[at].style
-    if area.is_split {
+    if area.is_split && !is_free_of_area(s) {
         l.found.error("BV5001", "position: absolute", "a box that is placed in an inline element with `position: relative` is supported only if that element is on one line and does not start with a space", boxes[at].source, "Set `display: inline-block` or `white-space: nowrap` on the element around it.")
         return
     }
