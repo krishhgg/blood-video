@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { textLines } from "../lib/text-lines.mjs";
+import { proveLines, textLines } from "../lib/text-lines.mjs";
 
 // Characters of 10 by 20 px, as the browser would report them.
-const word = (text, x, y, block = 0, w = 10, h = 20) => [...text].map((c, i) => [block, c === " " ? 1 : 0, x + i * w, y, w, h]);
+const word = (text, x, y, block = 0, w = 10, h = 20) => [...text].map((c, i) => [block, c === " " ? 1 : 0, 1, x + i * w, y, w, h]);
+const whole = { isFaint: false, isCut: false };
 const lines = (characters, unplaced = 0) => textLines({ characters, unplaced }, 200, 100);
 
 test("characters of one row are one line, with its spaces and its own size", () => {
   assert.deepEqual(lines(word("ab cd", 10.5, 20.25)), {
     characters: 4,
-    lines: [{ characters: 4, width: 50, height: 20, box: { x: 10, y: 20, width: 51, height: 21 } }],
+    lines: [{ characters: 4, width: 50, height: 20, box: { x: 10, y: 20, width: 51, height: 21 }, ...whole }],
   });
 });
 
@@ -30,13 +31,59 @@ test("spaces alone are no line, and those at the ends do not count", () => {
 test("text outside of the picture is left out, and boxes end at its edge", () => {
   assert.deepEqual(lines(word("ab", -40, 0)), { characters: 0, lines: [] });
   assert.deepEqual(lines(word("ab", 300, 0)), { characters: 0, lines: [] });
-  assert.deepEqual(lines(word("abc", -15, 0)), { characters: 2, lines: [{ characters: 2, width: 15, height: 20, box: { x: 0, y: 0, width: 15, height: 20 } }] });
-  // Only the last fifth of one character: it may show nothing but the empty space beside the letter.
-  assert.deepEqual(lines(word("a", -8, 0)), { characters: 0, lines: [] });
-  assert.equal(lines(word("a", -7, 0)).characters, 1);
+  assert.deepEqual(lines(word("abc", -15, 0)), { characters: 2, lines: [{ characters: 2, width: 15, height: 20, box: { x: 0, y: 0, width: 15, height: 20 }, isFaint: false, isCut: true }] });
+});
+
+test("a letter counts if any part of it is in the picture, at each edge", () => {
+  for (const [x, y] of [[-9.9, 0], [199.9, 0], [50, -19.9], [50, 99.9]]) assert.equal(lines(word("a", x, y)).characters, 1, `${x},${y}`);
+  assert.equal(lines(word("a", 50, 50)).lines[0].isCut, false);
+  assert.equal(lines(word("a", -9.9, 0)).lines[0].isCut, true);
 });
 
 test("text without a rectangle is counted, so that the boxes do not hold all characters", () => {
   const { characters, lines: found } = lines(word("ab", 0, 0), 3);
   assert.deepEqual([characters, found.length, found[0].characters], [5, 1, 2]);
+});
+
+const [W, H] = [60, 40];
+/** A white picture with some pixels of other colours: { "x,y": grey }. */
+const picture = (pixels = {}) => {
+  const data = Buffer.alloc(W * H * 4, 255);
+  for (const [at, grey] of Object.entries(pixels)) {
+    const [x, y] = at.split(",").map(Number);
+    data.fill(grey, (y * W + x) * 4, (y * W + x) * 4 + 3);
+  }
+  return { width: W, height: H, data };
+};
+const found = (more = {}) => ({ characters: 2, lines: [{ characters: 2, width: 20, height: 16, box: { x: 20, y: 10, width: 20, height: 16 }, ...whole, ...more }] });
+
+test("pixels that change with the text have to be in a box", () => {
+  const proof = proveLines(found(), picture({ "20,10": 0, "39,25": 9, "55,5": 0, "0,39": 254, "10,10": 7 }), picture({ "10,10": 7 }));
+  assert.deepEqual(proof, { characters: 2, ink: 4, loose: 2, lines: [{ characters: 2, width: 20, height: 16, box: { x: 20, y: 10, width: 20, height: 16 } }] });
+  assert.equal(proveLines({ characters: 0, lines: [] }, picture({ "3,3": 254 }), picture()).loose, 1);
+  assert.throws(() => proveLines(found(), picture(), { width: 1, height: 1, data: Buffer.alloc(4) }), /another size/);
+});
+
+test("a box grows to ink that is at most a quarter of the line away", () => {
+  const { loose, lines: [{ box }] } = proveLines(found(), picture({ "16,10": 0, "43,29": 0 }), picture());
+  assert.deepEqual([loose, box], [0, { x: 16, y: 10, width: 28, height: 20 }]);
+  assert.equal(proveLines(found(), picture({ "15,10": 0 }), picture()).loose, 1);
+  // It does not grow step by step from one pixel to the next.
+  assert.equal(proveLines(found(), picture({ "18,10": 0, "16,10": 0, "14,10": 0, "12,10": 0 }), picture()).loose, 2);
+});
+
+test("only a cut or almost clear line is left out, and only where nothing shows", () => {
+  const count = (more, ...pictures) => { const { characters, lines: kept } = proveLines(found(more), ...pictures); return [characters, kept.length]; };
+  const [empty, ink] = [picture(), picture({ "25,15": 254 })];
+  assert.deepEqual(count({ isCut: true }, empty, empty), [0, 0]);
+  assert.deepEqual(count({ isFaint: true }, empty, empty), [0, 0]);
+  assert.deepEqual(count({}, empty, empty), [2, 1]);
+  assert.deepEqual(count({ isCut: true }, ink, empty), [2, 1]);
+  // Something other than the text shows there.
+  assert.deepEqual(count({ isCut: true }, ink, ink), [2, 1]);
+  // The text fills its box.
+  const full = picture(Object.fromEntries(Array.from({ length: 320 }, (_, i) => [`${20 + (i % 20)},${10 + Math.floor(i / 20)}`, 0])));
+  assert.deepEqual(count({ isCut: true }, full, empty), [2, 1]);
+  // Characters without a place stay missing.
+  assert.equal(proveLines({ ...found({ isCut: true }), characters: 5 }, empty, empty).characters, 3);
 });

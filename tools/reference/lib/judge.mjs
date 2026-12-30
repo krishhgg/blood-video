@@ -179,7 +179,8 @@ function checkSystem(reference) {
 
 /**
  * Reads what capture-project.mjs wrote about the text of its frames. Each frame has the hash of its picture,
- * the number of its visible characters, and its lines. The boxes must hold all characters, and none may be
+ * the number of its visible characters, its lines, and the pixels that change when the text is transparent (`ink`) and are
+ * in no box (`loose`). The boxes must hold all characters and pixels, and none may be
  * much larger than the characters in it: a large box hides a shift.
  */
 function readText({ reference, width, height, frames: count }) {
@@ -190,8 +191,8 @@ function readText({ reference, width, height, frames: count }) {
   if (text.width !== width || text.height !== height) throw new Error(`the text is for ${text.width}x${text.height}, not ${width}x${height}`);
   if (!Array.isArray(text.frames) || text.frames.length !== count) throw new Error(`the text is for ${text.frames?.length} frames, not ${count}`);
   for (const [n, frame] of text.frames.entries()) {
-    checkKeys(frame, ["sha256", "again", "characters", "lines"], `the text of frame ${n}`);
-    if (!isCount(frame.characters, 0) || !Array.isArray(frame.lines)) throw new Error(`the text of frame ${n} has a wrong entry`);
+    checkKeys(frame, ["sha256", "again", "characters", "ink", "loose", "lines"], `the text of frame ${n}`);
+    if (!isCount(frame.characters, 0) || !isCount(frame.ink, 0) || !isCount(frame.loose, 0) || !Array.isArray(frame.lines)) throw new Error(`the text of frame ${n} has a wrong entry`);
     for (const line of frame.lines) {
       checkKeys(line, ["characters", "width", "height", "box"], `a line of frame ${n}`);
       checkKeys(line.box, ["x", "y", "width", "height"], `a text box of frame ${n}`);
@@ -204,8 +205,10 @@ function readText({ reference, width, height, frames: count }) {
       }
     }
     const inLines = frame.lines.reduce((sum, line) => sum + line.characters, 0);
+    if (frame.loose > 0) throw new Error(`frame ${n} has ${frame.loose} pixels that change with the text outside of every text box`);
     if (inLines !== frame.characters) throw new Error(`frame ${n} shows ${frame.characters} characters, but its text boxes have ${inLines}`);
   }
+  if (text.frames.some((f) => f.characters > 0) && text.frames.every((f) => f.ink === 0)) throw new Error("the reference looks the same without its text, so nothing proves where it is");
   const unsure = text.frames.flatMap((frame, n) => (frame.sha256 === frame.again ? [] : [n]));
   if (unsure.length > 0) throw new Error(`the two renders of the reference differ in frame ${numbers(unsure)}`);
   return text;

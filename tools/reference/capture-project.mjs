@@ -2,17 +2,18 @@
 //
 //   node tools/reference/capture-project.mjs --project harbour-notes --composition Small [--out DIR] [--concurrency N]
 //
-// It renders twice: once as the project is, and once with a reporter that says where the browser put the text.
-// Writes:
+// It renders three times: as the project is, with a reporter that says where the browser put the text, and with all text
+// transparent. The third shows whether the reporter missed any text. --out must be new or empty. Writes:
 //   frames/frame-00.png ...  the second render as lossless PNG
-//   text.json                for each frame the hash of its PNG in both renders, and its lines of text
+//   text.json                for each frame the hash of its PNG in the first two renders, and its lines of text
 //   environment.json         versions, browser flags and command
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { REPO, save, sha256 } from "./lib/files.mjs";
-import { textLines } from "./lib/text-lines.mjs";
+import { decode } from "./lib/compare.mjs";
+import { proveLines, textLines } from "./lib/text-lines.mjs";
 
 const { values: args } = parseArgs({
   options: { project: { type: "string" }, composition: { type: "string" }, out: { type: "string" }, concurrency: { type: "string", default: "2" } },
@@ -23,9 +24,10 @@ if (!/^[\w-]+$/.test(args.project) || !existsSync(join(REPO, "fixtures", args.pr
 }
 const concurrency = Number(args.concurrency);
 if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a whole number from 1");
-const lab = await import("./lib/remotion.mjs"); // Only now: it needs the installed packages.
 const out = resolve(args.out ?? join("out/projects", `${args.project}-${args.composition}`));
-rmSync(out, { recursive: true, force: true });
+// Nothing that was there before is ever deleted.
+if (existsSync(out) && (!statSync(out).isDirectory() || readdirSync(out).length > 0)) throw new Error(`${out} already exists and is not an empty folder. Choose a new one`);
+const lab = await import("./lib/remotion.mjs"); // Only now: it needs the installed packages.
 process.chdir(lab.FIXTURES); // Remotion keeps its browser in the node_modules of the current folder.
 
 const temporary = mkdtempSync(join(lab.FIXTURES, ".reference-"));
@@ -61,19 +63,26 @@ async function render(entry, outputDir) {
 
 try {
   const plain = await render(undefined, join(temporary, "frames"));
-  const entry = join(temporary, "entry.ts");
   const from = (path) => JSON.stringify(relative(temporary, path).replaceAll("\\", "/"));
-  writeFileSync(entry, `// @ts-nocheck\nimport { registerRoot } from "remotion";\nimport { measured } from ${from(join(import.meta.dirname, "lib/text-reporter.mjs"))};\nimport { Root } from ${from(join(lab.FIXTURES, args.project, "src/Root"))};\nregisterRoot(measured(Root));\n`);
+  const entry = (change) => {
+    const file = join(temporary, `${change}.ts`);
+    writeFileSync(file, `// @ts-nocheck\nimport { registerRoot } from "remotion";\nimport { ${change} } from ${from(join(import.meta.dirname, "lib/text-reporter.mjs"))};\nimport { Root } from ${from(join(lab.FIXTURES, args.project, "src/Root"))};\nregisterRoot(${change}(Root));\n`);
+    return file;
+  };
   const browserFlags = lab.runningBrowser();
   if (!browserFlags.includes("--disable-lcd-text")) throw new Error("The browser runs without --disable-lcd-text");
-  const measured = await render(entry, join(out, "frames"));
+  const measured = await render(entry("measured"), join(temporary, "measured"));
+  const cleared = await render(entry("cleared"), join(temporary, "clear"));
 
   const { width, height } = measured.composition;
   const version = execFileSync(browserPath, ["--version"], { encoding: "utf8" }).trim();
-  const frames = measured.files.map((_, n) => {
+  const frames = measured.files.map((file, n) => {
     if (!measured.text.has(n)) throw new Error(`Frame ${n} did not report its text`);
-    return { sha256: measured.hashes[n], again: plain.hashes[n], ...textLines(JSON.parse(measured.text.get(n)), width, height) };
+    const picture = decode(readFileSync(join(temporary, "measured", file)));
+    const clear = decode(readFileSync(join(temporary, "clear", cleared.files[n])));
+    return { sha256: measured.hashes[n], again: plain.hashes[n], ...proveLines(textLines(JSON.parse(measured.text.get(n)), width, height), picture, clear) };
   });
+  cpSync(join(temporary, "measured"), join(out, "frames"), { recursive: true, force: false, errorOnExist: true });
   save(join(out, "text.json"), { version: 0, source: `rectangles of the characters in ${version}`, width, height, frames });
   save(join(out, "environment.json"), {
     command: `node tools/reference/capture-project.mjs --project ${args.project} --composition ${args.composition}`,
@@ -85,7 +94,9 @@ try {
   });
   const differ = frames.flatMap((f, n) => (f.sha256 === f.again ? [] : [n]));
   console.log(`${frames.length} frames, ${frames.reduce((sum, f) => sum + f.lines.length, 0)} lines of text in ${out}`);
-  console.log(differ.length === 0 ? "Both renders have the same bytes" : `The renders differ in frame ${differ.join(", ")}`);
+  const missed = frames.flatMap((f, n) => (f.loose > 0 ? [n] : []));
+  if (missed.length > 0) console.log(`Text outside of every box in frame ${missed.join(", ")}`);
+  console.log(differ.length === 0 ? "The frames are the same with and without the reporter" : `The renders differ in frame ${differ.join(", ")}`);
 } catch (error) {
   // Only the message: a stack trace of Node quotes lines of the installed packages.
   console.error(error.message);

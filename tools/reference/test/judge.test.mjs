@@ -108,7 +108,7 @@ function project(dir, name, change = () => {}) {
   };
   files.each = (action) => [1, 4, 8].forEach((workers) => action(`ours/${workers}`));
   // What the reference says about its text. The hashes are those of the pictures after `change`.
-  files.text = { version: 0, source: "made by the test", width: W, height: H, frames: [0, 1, 2].map(() => ({ characters: 4, lines: [{ ...line, box: { ...box } }] })) };
+  files.text = { version: 0, source: "made by the test", width: W, height: H, frames: [0, 1, 2].map(() => ({ characters: 4, ink: 60, loose: 0, lines: [{ ...line, box: { ...box } }] })) };
   files.put("reference/environment.json", { platform: "linux", arch: "x64" });
   for (let n = 0; n < 3; n++) files.put(`reference/frames/frame-${n}.png`, reference);
   files.each((run) => {
@@ -138,7 +138,8 @@ const cases = [
   ["equal", undefined, "passed", []],
   ["same-pixels-other-bytes", ({ put }) => put("ours/8/000001.png", pngjs.PNG.sync.write(Object.assign(new pngjs.PNG({ width: W, height: H }), { data: reference.data }), { deflateLevel: 0 })), "passed", []],
   ["warning", all(({ put }, run) => put(`${run}.json`, report(problem("BV5013", "warning", { first_frame: 1, frames: 2 })))), "passed", []],
-  ["no-text", (files) => { files.text.frames = Array(3).fill({ characters: 0, lines: [] }); }, "passed", []],
+  ["no-text", (files) => { files.text.frames = Array(3).fill({ characters: 0, ink: 0, loose: 0, lines: [] }); }, "passed", []],
+  ["one-frame-with-faint-text", (files) => { files.text.frames[1].ink = 0; }, "passed", []],
 
   ["flat-off-by-3", all(({ put }, run) => put(`${run}/000001.png`, paint(cardOff(3)))), "failed", ["frame 1: flat areas differ by 3, more than 2"]],
   ["text-shifted", all(({ put }, run) => put(`${run}/000002.png`, paint(textShifted(1, 0)))), "failed", [/^frame 2: text 1 at 18,18: SSIM 0\.\d+ is below 0.95$/]],
@@ -183,6 +184,9 @@ const cases = [
   ...[
     ["no-lines", (f) => { f.lines = []; }, "frame 1 shows 4 characters, but its text boxes have 0"],
     ["a-line-is-missing", (f) => { f.characters = 9; }, "frame 1 shows 9 characters, but its text boxes have 4"],
+    ["ink-outside", (f) => { f.loose = 1; }, "frame 1 has 1 pixels that change with the text outside of every text box"],
+    ["ink-without-any-character", (f) => { f.characters = 0; f.lines = []; f.loose = 60; }, "frame 1 has 60 pixels that change with the text outside of every text box"],
+    ["ink-not-counted", (f) => { delete f.loose; }, '"loose" is missing in the text of frame 1'],
     ["no-characters-in-the-box", (f) => { f.lines[0].characters = 0; }, "frame 1 has an empty text box"],
     ["box-without-size", (f) => { f.lines[0].box.width = 0; }, "frame 1 has an empty text box"],
     ["box-over-the-card", (f) => { f.lines[0].box = { x: 10, y: 10, width: 140, height: 80 }; }, "frame 1 has a text box of 140x80 for characters that take 20x10"],
@@ -194,6 +198,7 @@ const cases = [
     ["reference-unsure", (f) => { f.again = "another hash"; }, "the two renders of the reference differ in frame 1"],
     ["text-of-another-picture", (f) => { f.sha256 = f.again = "another hash"; }, "frame 1: the picture of the reference is not the one that its text was read from"],
   ].map(([name, spoil, reason]) => [name, (files) => { spoil(files.text.frames[1]); files.each((run) => files.put(`${run}/000001.png`, paint(textShifted(1, 0)))); }, "not compared", [reason]]),
+  ["text-that-cannot-be-hidden", (files) => { for (const f of files.text.frames) f.ink = 0; }, "not compared", ["the reference looks the same without its text, so nothing proves where it is"]],
   ["text-of-other-length", (files) => { files.text.frames.pop(); }, "not compared", ["the text is for 2 frames, not 3"]],
   ["text-of-other-size", (files) => { files.text.width = 100; }, "not compared", ["the text is for 100x160, not 240x160"]],
   ["text-from-nowhere", (files) => { files.text.source = " "; }, "not compared", ["the text of the reference does not say where it comes from"]],
@@ -293,4 +298,19 @@ test("only projects in fixtures/ can be captured, and the error says so", () => 
     assert.ok(stderr.includes(`must be the name of a folder in fixtures/ with a src/Root.tsx, not "${project}"`), stderr);
   }
   assert.match(capture("--project", "harbour-notes").stderr, /Give --project and --composition/);
+});
+
+test("a capture never touches a folder that has something in it", (t) => {
+  const dir = temporaryFolder(t);
+  save(join(dir, "mine/notes.txt"), "keep me");
+  save(join(dir, "file"), "keep me");
+  symlinkSync(join(dir, "mine"), join(dir, "link"));
+  const capture = (cwd, out) => spawnSync(process.execPath, [join(import.meta.dirname, "../capture-project.mjs"), "--project", "harbour-notes", "--composition", "Small", "--out", out], { cwd, encoding: "utf8" });
+  for (const [cwd, out] of [[dir, "."], [dir, "mine"], [join(dir, "mine"), "."], [dir, "link"], [dir, "file"], [dir, join(dir, "mine")]]) {
+    const { status, stderr } = capture(cwd, out);
+    assert.equal(status, 1);
+    assert.match(stderr, /already exists and is not an empty folder/, out);
+  }
+  assert.equal(readFileSync(join(dir, "mine/notes.txt"), "utf8"), "keep me");
+  assert.equal(readFileSync(join(dir, "file"), "utf8"), "keep me");
 });

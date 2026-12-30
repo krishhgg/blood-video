@@ -1,7 +1,7 @@
 // Goes into the bundle of a project that capture-project.mjs renders. It uses Remotion's documented API only.
 import { Children, cloneElement, createElement, Fragment, isValidElement, useLayoutEffect } from "react";
 import { Composition, continueRender, delayRender, useCurrentFrame } from "remotion";
-import { readCharacters } from "./text-lines.mjs";
+import { CLEAR_TEXT, readCharacters } from "./text-lines.mjs";
 
 /** Holds each frame until its text stands still, and logs where it is. It draws nothing. */
 function Reporter() {
@@ -10,20 +10,34 @@ function Reporter() {
     let handle = delayRender(`Reading the text of frame ${frame}`);
     let last;
     let sent;
+    // Logs every change at once. The last report of a frame counts, and the picture comes after it.
+    const read = () => {
+      const now = JSON.stringify(readCharacters(document));
+      if (now !== sent) console.log(`TEXT ${frame} ${(sent = now)}`);
+      return now;
+    };
+    // The frame may go on when everything is loaded and two readings in a row agree.
     const look = () => {
       const isReady = document.fonts.status === "loaded" && [...document.images].every((image) => image.complete);
-      const now = JSON.stringify(readCharacters(document));
-      if (isReady && now === last) {
-        if (now !== sent) console.log(`TEXT ${frame} ${(sent = now)}`);
-        if (handle !== null) continueRender(handle);
+      const now = read();
+      if (isReady && now === last && handle !== null) {
+        continueRender(handle);
         handle = null;
       }
       last = now;
     };
-    // It goes on after that. If something else holds the frame and moves the text, the last report counts.
+    // Something else can hold the frame for longer and change it just before the picture. The observer reads
+    // right after the change, before the browser can draw it.
+    const observer = new MutationObserver(read);
+    observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+    document.addEventListener("load", read, true);
+    document.fonts.addEventListener("loadingdone", read);
     const timer = setInterval(look, 10);
     return () => {
       clearInterval(timer);
+      observer.disconnect();
+      document.removeEventListener("load", read, true);
+      document.fonts.removeEventListener("loadingdone", read);
       if (handle !== null) continueRender(handle);
     };
   }, [frame]);
@@ -44,3 +58,11 @@ function wrapAll(node) {
 
 /** The same `Root` with a reporter in every composition. It must return its compositions directly. */
 export const measured = (Root) => () => wrapAll(Root());
+
+/** The same `Root` with transparent text. */
+export function cleared(Root) {
+  const style = document.createElement("style");
+  style.textContent = CLEAR_TEXT;
+  document.head.append(style);
+  return Root;
+}

@@ -181,7 +181,13 @@ The head of the file shows what `LIST.json` holds: both browser versions, and fo
 node tools/reference/capture-project.mjs --project harbour-notes --composition Small --out out/small
 ```
 
-It renders the composition twice with the pinned Remotion: once as it is, and once with a reporter that logs the browser's rectangle of every character. It writes the frames of the second render, and `text.json` with the hash of each frame in both renders and its lines of text. The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
+It renders the composition three times with the pinned Remotion:
+
+1. As it is.
+2. With a reporter that logs the browser's rectangle of every character. These are the frames that it writes.
+3. With all text transparent. Every pixel that differs from the second render is text, and has to be in the box of a line.
+
+`text.json` holds the hash of each frame in the first two renders, its lines of text, how many pixels the text changes (`ink`), and how many of them are in no box (`loose`). `--out` must be a new or an empty folder, and the command never deletes what is in it. The project needs a `Root` in `src/Root.tsx` that returns its compositions directly.
 
 **References for a verdict come from Linux x64 only**, because browsers draw text differently on other systems. The judge reads the system from the `environment.json` of the reference. For another one, or without that file, the project is "not compared".
 
@@ -193,8 +199,9 @@ It renders the composition twice with the pinned Remotion: once as it is, and on
 | not compared | Something that a verdict needs is missing or cannot be trusted, such as a reference frame, the places of the text or a flat area. It says nothing about our renderer |
 
 - The lines: SSIM of at least 0.985 for the whole frame and 0.95 for each text box, and at most 2 of 255 of difference in flat areas. No option changes them. A flat pixel has one colour in the 5 by 5 pixels around it in the reference. What ours looks like there does not matter for that.
-- The places of the text are only read from the folder of the reference. In every frame the boxes must hold all visible characters, no box may be empty or much larger than its characters, and the hashes must be those of the frames. Otherwise the project is "not compared". The same goes if the two renders of the reference differ in a frame.
-- Text turned so far that its box is much higher than a line, `::before` and `::after` with text, numbered lists, form fields and embedded pages (`<iframe>`) make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
+- The places of the text are only read from the folder of the reference. In every frame the boxes must hold all visible characters and all pixels that the text changes, no box may be empty or much larger than its characters, and the hashes must be those of the frames. Otherwise the project is "not compared". The same goes if the two renders of the reference differ in a frame.
+- **A character counts unless it is certainly invisible**, such as with an opacity of 0. A letter of which only a part is in the picture counts too. A line that the edge cuts, or that is almost clear, is left out if its place has one single colour, with and without the text. The check of flat areas still covers that place.
+- Text turned so far that its box is much higher than a line, `::before` and `::after` with text, lists with numbers or dots, form fields, embedded pages (`<iframe>`), custom elements, an accent without a letter, and text shadows that reach far out of their line make a project "not compared" too. **Text in a canvas or an image is not seen as text**, and only the other two lines hold for it.
 - The three renders need folders and reports of their own, outside of the reference, also after links are followed. **A copy of the reference in place of our frames, or a forged `text.json`, cannot be noticed.** The judge finds mistakes, not forgery. So whoever starts it must make all of these folders new, and never take one from outside.
 - The last line counts all four verdicts, over all projects in the list. Warnings of a project are printed beside it, also if it passed.
 - What our drawing cannot match yet is under [known differences](drawing.md#known-differences). The judge makes no exception for it, so a project that uses it can fail.
