@@ -27,3 +27,14 @@ The first packet starts that many samples before time zero, and the edit list of
 - The last 100 ms of each channel are off by at most 10 %.
 
 It has to refuse sound that is 40 ms late, sound that is one sample late, and sound without its first sample.
+
+Measured on GitHub's Mac (Apple M1, virtual, macOS 15.8.3), with ffmpeg:
+
+| Film | Samples | Tone after its picture | Last 100 ms |
+|---|---|---|---|
+| 30 pictures a second, stereo | all 240,123 | 0.08 ms | off by at most 0.2 % |
+| 30000/1001 pictures a second, mono | all 240,363 | 0.08 ms | off by at most 0.4 % |
+
+All three wrong films were refused: 40.1 ms late, a wave that is off by 13.1 %, and 240,122 samples.
+
+Not checked yet: a file with sound in Apple's own player, and a real Mac.
