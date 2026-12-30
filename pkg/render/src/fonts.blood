@@ -56,7 +56,7 @@ fn Worker.load_fonts(mut w: Worker, p: Content, move wanted: Vec<bvideo.js.FontR
     for f in wanted {
         try {
             // A browser may take the file of the style sheet, which is not loaded here.
-            if p.sheets.any({ sheet => bvideo.scene.has_font_face(sheet.1, f.family) }) { fail stopped(problem("BV4008", "font ${f.family}", "an @font-face in a style sheet has this family too, and fonts from style sheets are not loaded yet", .Some("Remove the @font-face, and add all files of the family in the code."))) }
+            if w.sheets.has_font_face(p.sheets, f.family) { fail stopped(problem("BV4008", "font ${f.family}", "an @font-face in a style sheet has this family too, and fonts from style sheets are not loaded yet", .Some("Remove the @font-face, and add all files of the family in the code."))) }
             let (weight, italic) = check_request(f)?
             let at = w.font_at(p, f)?
             faces.push(bvideo.scene.Face { family: f.family.clone(), weight, italic, sha256: w.fonts[at].sha256, font: w.fonts[at].font.clone() })

@@ -143,6 +143,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4005 | Bold or italic font file missing |
 | BV4006 | Text that the font cannot set |
 | BV4007 | Setting of a font not supported, such as a range of weights or `unicodeRange` |
+| BV4008 | Font of the project whose family an `@font-face` in a style sheet has too. Fonts from style sheets are not loaded, and a browser may take that one |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
 | BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
 | BV5001 | Layout of this kind not supported |

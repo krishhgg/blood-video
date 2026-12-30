@@ -214,6 +214,8 @@ Drawn with the warning BV5013:
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
+| Text or an image that is turned or skewed, in an element with an animation of `transform` or `opacity`. The transforms around it count too. | Letters and edges are softer or harder than in a browser. The SSIM of a line of text was down to 0.90. See [elements with an animation](#elements-with-an-animation). |
+| A line of text that is scaled in height, in an element with an animation of `transform` or `opacity`, if its baseline lies exactly between two rows of pixels | The line can be one row higher or lower. See [elements with an animation](#elements-with-an-animation). |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
@@ -276,6 +278,24 @@ In a browser they run by a clock. An animation takes the time of the video inste
 - **Values between two keyframes:** numbers, lengths and shares, colours in sRGB, shadows, and transforms whose functions are of the same kind one by one. Words change in the middle. A colour from `hsl()` is rounded before it is mixed, so a channel can be 1 of 255 off.
 - **BV2006 names what is left out:** `font-size`, `display`, custom properties and `all` in a keyframe, different values of `background-image`, transforms that do not fit together, `animation-composition` other than `replace`, animations of the page around the video, and `@keyframes` of which one with the same name is in a condition that is not known. A property or a value that is not supported elsewhere is not in a keyframe either.
 - An element whose `opacity` or `transform` is animated is painted as one group from its start to its end, also where the value does nothing.
+
+### Elements with an animation
+
+While an animation of a style sheet changes `transform` or `opacity`, Chromium draws the element for itself and then puts that picture on the page. It stops at the end of the animation, also with `forwards`. We draw the element as if it stood still in that place. The table is read from recordings on Linux arm64, in which each element stands twice: once moved by an animation, once with the same transform standing still.
+
+| In the element | Largest difference |
+|---|---|
+| Moved by whole pixels | Flat areas 2 steps of 255. A picture in it had single pixels up to 72 steps off. |
+| Moved by part of a pixel, or scaled | Single pixels at edges up to 157 steps off. On those pages, lines of text had an SSIM of at least 0.9959 and the pages at least 0.9984. In small elements, the lowest line of text had 0.962. |
+| Turned or skewed, with text or an image | **Warned.** 5 of 6 pages had a line of text under 0.95, the lowest 0.904. |
+| Turned or skewed, without text or an image | Single pixels at edges up to 178 steps off |
+| 4 or more translucent elements on each other | Flat areas up to 8 steps off on arm64, and 3 on x86-64 |
+
+The pages for these lines had 1, 3 or 12 cards with text, a box inside and sometimes a picture. A skew was not recorded. It has the warning because we expect the same of it as of a turn. In small elements of 160 by 90 px with little contrast, edges count for more: a picture of nothing but such elements, between whole pixels and with a box inside, had an SSIM down to 0.93, and has no warning.
+
+**A line between two rows.** In a scaled element with a running animation, a line of text whose baseline lies exactly between two rows of pixels can be one row higher or lower in Chromium. 62 of 384 such lines were, on Linux x86-64, and none of 1,920 others. That is **warned** about. The warning counts a line as exactly between two rows if it is less than 0.0001 px away, on pages up to 1024 px high. For higher pages it is 0.0002 px and more, which is computed and not recorded.
+
+Each warning comes once, with the first frame, the number of frames and the element. **An inline element** is not moved by `transform`, and needs no warning. An element that is moved with `useCurrentFrame()` has no animation, so none of this happens to it.
 
 `moves.jsonl` has 1,140 animations with what Chromium computes at 4 to 16 times each: timing, easing, keyframes and pairs of values for 27 properties. 1,006 of them give the same 10,705 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64.
 

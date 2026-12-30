@@ -53,6 +53,8 @@ pub struct Composition {
     pub rate: timeline.Timebase
     /// How the time runs for the project. With `.Asks` the check finds out whether it has to follow the video.
     pub time: bvideo.js.Time = .Asks
+    /// Whether a style sheet has an animation or a transition in it, so that the frames before each one count. The check finds that out.
+    pub moves: bool = false
 }
 
 priv fn unreadable(path: str, why: str) -> Stopped { stopped(problem("BV1030", path, why, .Some("Bundle the project again."))) }
