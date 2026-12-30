@@ -7,7 +7,7 @@ import { byText, toPosix } from "./assets.ts";
 import { type Diagnostic, problem } from "./diagnostics.ts";
 import { isPackageName, isPlainVersion } from "./not-found.ts";
 
-interface Installed {
+export interface Installed {
   folder: string;
   name: unknown;
   version: unknown;
@@ -22,10 +22,10 @@ const COMPARED = new Set(
 );
 const isUnharmed = (user: Installed | null, reactIs: string) => user?.name === "hoist-non-react-statics" && user.version === "3.3.2" && COMPARED.has(reactIs);
 
-/** One warning for the whole project, if an older react-is is in the output. */
-export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: ReadonlyMap<string, number>): Diagnostic[] {
+/** The installed package that an input of the bundle belongs to, or null for the project's own files. */
+export function packagesIn(root: string): (input: string) => Installed | null {
   const known = new Map<string, Installed>();
-  const packageOf = (input: string): Installed | null => {
+  return (input) => {
     const folder = /^.*\/node_modules\/(@[^/]+\/)?[^/]+(?=\/)/.exec(toPosix(resolve(root, input)))?.[0];
     if (folder === undefined || /^[\w-]+:|^\(/.test(input)) return null;
     let found = known.get(folder);
@@ -41,6 +41,11 @@ export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: Read
     }
     return found;
   };
+}
+
+/** One warning for the whole project, if an older react-is is in the output. */
+export function oldReactIs(root: string, inputs: Metafile["inputs"], sizes: ReadonlyMap<string, number>): Diagnostic[] {
+  const packageOf = packagesIn(root);
   const oldVersion = (input: string): string | null => {
     const found = packageOf(input);
     if (found?.name !== "react-is" || typeof found.version !== "string") return null;

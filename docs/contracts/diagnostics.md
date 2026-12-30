@@ -74,7 +74,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1012 | JSX runtime other than React's |
 | BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
 | BV1014 | `url(/…)` in CSS. Only the path of a file from the project's folder works, such as `url(/src/a.png)`. It is refused too if `public/` has the same path, if the path has a `%`, or if `remotion.config.ts` sets another public folder or takes in something that is not read here, because then it is not known which file is meant. |
-| BV1015 | React major version that we do not support |
+| BV1015 | React major version that we do not support. A warning for React 18: the project runs on React 19, and in the [rare cases of this list](../react-18.md) the picture may differ. Also a `@react-three/fiber` older than 9 that the project loads at its start: it needs the inside of an older React. |
 | BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. Also `setPublicDir` with another folder than `public/`, which is not used. A warning if it cannot be told which folder it is, for example because the path is computed or `Config` is passed on. |
 | BV1017 | Code that does not parse |
 | BV1018 | Wrong bundler option |
@@ -105,7 +105,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
 | BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |
 | BV3018 | Code that asked for a part of the browser and caught the error, so it may take another path than in Remotion. A warning: the picture may differ. It names the part, but not the frame or who asked. |
-| BV3019 | Something that React 19 took away without an error, such as `defaultProps` of a function component. A warning: with React 19 the picture is the same in Remotion, but the project may have been written for React 18. |
+| BV3019 | Something that React 19 took away without an error, such as `defaultProps` of a function component. A warning: with React 19 the picture is the same in Remotion, but the project may have been written for React 18. A project that has React 18 installed gets its `defaultProps`, except those of a component inside `lazy`. |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
 | BV3030 | The code of the project failed |

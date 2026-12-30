@@ -83,9 +83,10 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `needsPage` names the exports of the two that need a page and whose absence could change a picture. The bundler warns if one of them is still in the bundle.
 - `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
 - `window.file` exports `pageWindow`. For each X in `window.names`, the bundler turns `window.X`, `globalThis.X`, `self.X` and `globalThis.window.X` into `pageWindow.X`, in the project and in packages. It also does so with writing to them, so `pageWindow` has to refuse that. Everything else stays as it is without a window: `typeof window`, `window` alone, `X` alone, `"X" in window`, `const { X } = window`, and a `window` that the code declares itself.
+- `react18` runs after `setup` and before project code, only if the project has React 18. It makes elements as React 18 does. It can replace `createElement`, `cloneElement`, `jsx` and `jsxs` on the default exports of `react` and `react/jsx-runtime`: all code then gets the new ones, also a package that uses `require()`. This entry is optional. Without it, a project with React 18 is an error.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
-`react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.
+`react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. A copy that a package brings itself is not used either, as in Remotion. The command prints the version that the project has installed. React 18 is a warning, with [a list of what can differ](../../docs/react-18.md), and any other major version than ours is an error.
 
 The API connects to the host, through `bloodVideo.connect`, when the project calls `registerRoot()`. The bundler adds no code for that.
 

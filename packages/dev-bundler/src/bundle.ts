@@ -22,6 +22,7 @@ import { explainMissing } from "./not-found.ts";
 import { type Import, Origins, writtenPath } from "./origin.ts";
 import { isNodeImport, NODE_IMPORT, nodeImports, withNodeImports } from "./node-imports.ts";
 import { type BundleFile, isReplaceable } from "./output.ts";
+import { oldFiber } from "./old-fiber.ts";
 import { oldReactIs } from "./old-react-is.ts";
 import { packageLines } from "./package-lines.ts";
 import { isPartOfReactDom, pageProblems, reactDomText } from "./react-dom.ts";
@@ -83,6 +84,7 @@ const OWN = "blood-video";
 const RESOLVING = Symbol("already in our resolver");
 /** Marks an import that uses a file which another package turns off for browsers. */
 const TURNED_ON = Symbol("used, not turned off");
+const REACT_18 = "https://github.com/krishhgg/blood-video/blob/main/docs/react-18.md";
 const BANNER = "/* Blood Video development bundle, made with esbuild. A Blood bundler replaces this step before release. */";
 
 const CODE = /\.[cm]?[jt]sx?$/;
@@ -886,9 +888,15 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     bundled: String(readJson(createRequire(join(api.folder, "package.json")).resolve("react/package.json"))["version"]),
     project: installed === null ? null : shownVersion(installed),
   };
+  // Only the project's own version counts. Another one inside a package is never used, as in Remotion 4.0.550.
+  const forReact18 = installed !== null && major(installed) === "18" && major(react.bundled) === "19" ? api.react18 : undefined;
+  const reactWarnings: Diagnostic[] = [];
   if (installed !== null && major(installed) !== major(react.bundled)) {
     const at = existsSync(join(root, "package.json")) ? (locate("package.json", readFileSync(join(root, "package.json"), "utf8"), /"react"\s*:/)?.at ?? null) : null;
-    return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, `Change react to version ${major(react.bundled)} in the dependencies of this project and install it.`, at));
+    const fix = `Change react to version ${major(react.bundled)} in the dependencies of this project and install it.`;
+    if (forReact18 === undefined) return fail(problem("reactVersion", `react ${react.project}`, `Blood Video uses React ${react.bundled}`, fix, at));
+    const message = `Blood Video runs this project with React ${react.bundled}. In rare cases the picture differs from React 18 and nothing else reports it. The list is at ${REACT_18}`;
+    reactWarnings.push({ ...problem("reactVersion", `react ${react.project}`, message, `Look at the pictures, or be sure: ${fix[0]!.toLowerCase()}${fix.slice(1)}`, at), severity: "warning" });
   }
 
   const tsconfig = options.tsconfig === undefined ? join(root, "tsconfig.json") : resolve(options.tsconfig);
@@ -901,7 +909,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const context: Context = { root, readable, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
-  const settings = [...ofConfig, ...lock.problems];
+  const settings = [...reactWarnings, ...ofConfig, ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
@@ -954,6 +962,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
               build.onResolve({ filter: new RegExp(`^${OWN}:keyed-jsx$`) }, () => ({ path: "keyed-jsx", namespace: OWN }));
               build.onResolve({ filter: new RegExp(`^${OWN}:page-window$`) }, () => ({ path: "page-window", namespace: OWN }));
               build.onResolve({ filter: new RegExp(`^${OWN}:setup$`) }, () => ({ path: context.own.name(api.setup), namespace: OWN }));
+              if (forReact18 !== undefined) build.onResolve({ filter: new RegExp(`^${OWN}:react-18$`) }, () => ({ path: context.own.name(forReact18), namespace: OWN }));
               // The entry always runs. "sideEffects" in the project's package.json would drop it, because our start uses nothing from it.
               build.onResolve({ filter: new RegExp(`^${OWN}:project$`) }, async ({ kind, resolveDir }) => ({ ...(await build.resolve(`./${entryPath}`, { kind, resolveDir })), sideEffects: true }));
               build.onResolve({ filter: new RegExp(`^${OWN}:window$`) }, () => ({ path: context.own.name(api.window.file), namespace: OWN }));
@@ -970,7 +979,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   };
 
   const start = {
-    contents: [`${OWN}:setup`, `${OWN}:keyed-jsx`, `${OWN}:page-window`, `${OWN}:project`].map((path) => `import ${JSON.stringify(path)};\n`).join(""),
+    contents: [`${OWN}:setup`, ...(forReact18 === undefined ? [] : [`${OWN}:react-18`]), `${OWN}:keyed-jsx`, `${OWN}:page-window`, `${OWN}:project`].map((path) => `import ${JSON.stringify(path)};\n`).join(""),
     sourcefile: `${OWN}:entry`,
   };
   let built: Built;
@@ -1033,6 +1042,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     })),
     ...(await browserProblems(root, inputNames, first)),
     ...oldReactIs(root, built.metafile.inputs, first.sizes),
+    ...oldFiber(root, built.metafile.inputs, first.sizes, start.sourcefile),
     ...settings,
   ];
 

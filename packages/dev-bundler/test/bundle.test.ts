@@ -790,7 +790,7 @@ test("unsupported code is an error with file, line and column", async (t) => {
     ["namespace export we do not have", { "src/Title.tsx": 'import * as R from "remotion";\nexport const Title = () => <R.Audio />;' }, { code: "BV1002", file: "src/Title.tsx", line: 2, column: 31 }],
     ["CSS syntax", { "src/styles/reset.css": "a { color red }" }, { code: "BV1017", file: "src/styles/reset.css", line: 1, column: 10 }],
     ["CSS that ends too early", { "src/styles/reset.css": "a { color: red;" }, { code: "BV1017", file: "src/styles/reset.css", line: 1, column: 16 }],
-    ["React 18", { "package.json": '{\n  "dependencies": { "react": "18.3.1" }\n}', "node_modules/react/package.json": '{"name":"react","version":"18.3.1"}' }, { code: "BV1015", file: "package.json", line: 2, column: 21 }],
+    ["React 17", { "package.json": '{\n  "dependencies": { "react": "17.0.2" }\n}', "node_modules/react/package.json": '{"name":"react","version":"17.0.2"}' }, { code: "BV1015", file: "package.json", line: 2, column: 21 }],
   ];
   for (const [name, changes, expected] of cases) {
     await t.test(name, async (t) => assert.deepEqual((await errorsFor(t, changes)).map(place), [expected]));
@@ -1406,10 +1406,64 @@ test("the major version of React decides, also of an odd version, which is not s
     const result = succeeded(await withReact(version));
     assert.deepEqual([result.diagnostics, result.react.project], [[], shown], version);
   }
-  for (const [version, feature] of [["18.3.0-canary-abcdef12-20251201", "react 18"], ["18.3.1", "react 18.3.1"], ["190.1.0+a", "react 190"], ["x19.1.0", "react of an unknown version"], [19, "react of an unknown version"]] as const) {
+  for (const [version, feature] of [["17.0.0-canary-abcdef12-20251201", "react 17"], ["17.0.2", "react 17.0.2"], ["20.0.0", "react 20.0.0"], ["190.1.0+a", "react 190"], ["x19.1.0", "react of an unknown version"], [19, "react of an unknown version"]] as const) {
     const { ok, diagnostics } = await withReact(version);
     assert.deepEqual([ok, diagnostics.map((one) => [one.code, one.feature])], [false, [["BV1015", feature]]], String(version));
   }
+});
+
+const REACT_18: Files = { "package.json": '{\n  "dependencies": { "react": "18.3.1" }\n}', "node_modules/react/package.json": '{"name":"react","version":"18.3.1","main":"index.js"}', "node_modules/react/index.js": DECOY };
+
+test("a project with React 18 runs on our React, with a warning that names the list", async (t) => {
+  const result = succeeded(await run(installSample(tempFolder(t), REACT_18)));
+  const [warning, ...more] = result.diagnostics;
+  assert.deepEqual([more, warning!.severity, warning!.feature, place(warning!)], [[], "warning", "react 18.3.1", { code: "BV1015", file: "package.json", line: 2, column: 21 }]);
+  assert.match(warning!.message, /with React 19\.3\.1\. In rare cases the picture differs/);
+  const list = /blob\/main\/(\S+)$/.exec(warning!.message)?.[1];
+  assert.ok(existsSync(join(repository, list!)), "the message names a file that is there");
+  assert.deepEqual([result.react.project, text(result.files["bundle.js"]).includes("DECOY")], ["18.3.1", false]);
+  // Something else that is wrong does not hide it.
+  const both = await run(installSample(tempFolder(t), { ...REACT_18, "src/index.ts": 'import "./gone";\n' }));
+  assert.deepEqual(both.diagnostics.map((one) => [one.code, one.severity]), [["BV1004", "error"], ["BV1015", "warning"]]);
+  // Without the file that looks for the differences, nothing would report them.
+  const api = tempFolder(t);
+  cpSync(apiPackage, api, { recursive: true });
+  symlinkSync(join(repository, "node_modules"), join(api, "node_modules"), "dir");
+  write(api, { "package.json": readFileSync(join(api, "package.json"), "utf8").replace(/.*"react18".*\n/, "") });
+  assert.deepEqual((await run(installSample(tempFolder(t), REACT_18), { apiPackage: api })).diagnostics.map((one) => [one.code, one.severity]), [["BV1015", "error"]]);
+});
+
+test("with React 18, the API sees each element, however the code reaches React", async (t) => {
+  const make: Files = {
+    ...npmPackage("cjs-named", { "index.js": 'const { createElement } = require("react");\nexports.make = () => createElement("i", null, "cjs-named");\n' }),
+    ...npmPackage("cjs-whole", { "index.js": 'const React = require("react");\nexports.make = () => React.createElement("i", null, "cjs-whole");\n' }),
+    ...npmPackage("cjs-strict", { "index.js": '"use strict";\nconst r = require("react/jsx-runtime");\nexports.make = () => r.jsx("i", { children: "cjs-strict" });\n' }),
+    ...npmPackage("cjs-many", { "index.js": 'const { jsxs } = require("react/jsx-runtime");\nexports.make = () => jsxs("i", { children: ["cjs-many"] });\n' }),
+    ...npmPackage("esm-named", { "index.js": 'import { createElement } from "react";\nexport const make = () => createElement("i", null, "esm-named");\n' }, { type: "module" }),
+    ...npmPackage("esm-default", { "index.js": 'import React from "react";\nexport const make = () => React.createElement("i", null, "esm-default");\n' }, { type: "module" }),
+    ...npmPackage("esm-all", { "index.js": 'import * as React from "react";\nexport const make = () => React.createElement("i", null, "esm-all");\n' }, { type: "module" }),
+    ...npmPackage("esm-jsx", { "index.js": 'import { jsx } from "react/jsx-runtime";\nexport const make = () => jsx("i", { children: "esm-jsx" });\n' }, { type: "module" }),
+    ...npmPackage("esm-passes", { "index.js": 'export * from "react";\n' }, { type: "module" }),
+  };
+  const names = ["cjs-named", "cjs-whole", "cjs-strict", "cjs-many", "esm-named", "esm-default", "esm-all", "esm-jsx"];
+  const Title = `${names.map((name, i) => `import { make as m${i} } from "${name}";\n`).join("")}import { createElement } from "esm-passes";
+const all = [${names.map((_, i) => `m${i}`).join(", ")}, () => createElement("i", null, "esm-passes"), () => <i>own</i>, () => <i {...{}} key="k">keyed</i>];
+export const Title = (_: { text: string }) => <>{all.map((one, i) => <b key={i}>{one()}</b>)}</>;\n`;
+  const seen = async (changes: Files) => {
+    const script = text(succeeded(await run(installSample(tempFolder(t), { ...make, "src/Title.tsx": Title, ...changes }))).files["bundle.js"]);
+    const found: [text: unknown, title: unknown][] = [];
+    const look = (node: HostNode | string) => {
+      if (typeof node === "string") return;
+      if (node.type === "i") found.push([node.children[0], node.props["title"]]);
+      node.children.forEach(look);
+    };
+    frameInVm(script, 0).forEach(look);
+    return found;
+  };
+  const texts = [...names, "esm-passes", "own", "keyed"];
+  assert.deepEqual(await seen(REACT_18), texts.map((one) => [one, "seen"]));
+  // Nothing of it is there for React 19.
+  assert.deepEqual(await seen({}), texts.map((one) => [one, undefined]));
 });
 
 test("what the API package brings along may read import.meta.env too", async (t) => {
@@ -1458,13 +1512,15 @@ test("what the API package brings along may read import.meta.env too", async (t)
   assert.deepEqual(await linked("node_modules/inner/index.js", `${reads}console.log(import.meta.env);\n`), [["warning", "BV1010", `${reader} in 2 places`, "blood-video:npm/inner/index.js", 1, 21]]);
 });
 
-test("a root without a package.json works, and still reports React 18", async (t) => {
+test("a root without a package.json works, and still reports React 17 and 18", async (t) => {
   const temp = tempFolder(t);
   const root = installSample(join(temp, "project"));
   rmSync(join(root, "package.json"));
   succeeded(await run(root, { root }));
-  write(root, { "node_modules/react/package.json": '{"name":"react","version":"18.3.1"}' });
-  assert.deepEqual((await run(root, { root })).diagnostics.map(({ code, source }) => [code, source]), [["BV1015", null]]);
+  for (const [version, severity] of [["17.0.2", "error"], ["18.3.1", "warning"]]) {
+    write(root, { "node_modules/react/package.json": JSON.stringify({ name: "react", version }) });
+    assert.deepEqual((await run(root, { root })).diagnostics.map((one) => [one.code, one.severity, one.source]), [["BV1015", severity, null]]);
+  }
 });
 
 test("a react-is older than React 19 is a warning if it is in the bundle", async (t) => {
@@ -1503,6 +1559,20 @@ test("a react-is older than React 19 is a warning if it is in the bundle", async
   assert.deepEqual(await found(reactIs("react-is", "16.13.1")), []);
   const development = 'if (process.env.NODE_ENV !== "production") require("react-is").isElement({});\nexports.cells = (all) => all;\n';
   assert.deepEqual(await found({ ...use("types"), ...npmPackage("types", { "index.js": development }), ...reactIs("react-is", "16.13.1") }), []);
+});
+
+test("a @react-three/fiber made for an older React is an error if the project loads it", async (t) => {
+  const fiber = (version: string) => npmPackage("@react-three/fiber", { "index.js": "export const Canvas = () => null;\n" }, { type: "module", version });
+  const film = 'import { Canvas } from "@react-three/fiber";\nconsole.log(Canvas);\n';
+  const found = async (files: Files) => (await run(installSample(tempFolder(t), files))).diagnostics.map((one) => [one.code, one.severity, one.feature]);
+  for (const version of ["8.18.0", "7.0.29"]) assert.deepEqual(await found({ "src/index.ts": film, ...fiber(version) }), [["BV1015", "error", `@react-three/fiber ${version}`]]);
+  // Through another package, as with @react-three/drei.
+  const drei = npmPackage("drei", { "index.js": 'const { Canvas } = require("@react-three/fiber");\nexports.Stage = Canvas;\n' });
+  assert.deepEqual(await found({ "src/index.ts": 'import { Stage } from "drei";\nconsole.log(Stage);\n', ...drei, ...fiber("8.0.0") }), [["BV1015", "error", "@react-three/fiber 8.0.0"]]);
+  assert.deepEqual(await found({ "src/index.ts": film, ...fiber("9.8.2") }), []);
+  // Installed, but not in the film, or perhaps never loaded.
+  assert.deepEqual(await found(fiber("8.18.0")), []);
+  assert.deepEqual(await found({ "src/index.ts": 'export const later = () => import("@react-three/fiber");\nconsole.log(later);\n', ...fiber("8.18.0") }), []);
 });
 
 test("wrong entries and roots are errors", async (t) => {

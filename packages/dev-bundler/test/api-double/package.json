@@ -11,6 +11,7 @@
     "reactDomClient": "./src/react-dom-client.ts",
     "needsPage": { "react-dom": ["createPortal"], "react-dom/client": ["createRoot"] },
     "window": { "file": "./src/window.ts", "names": ["size", "add", "fail"] },
+    "react18": "./src/react-18.ts",
     "provides": {
       "remotion": "./src/index.tsx",
       "@remotion/shapes": "./src/shapes.tsx"
