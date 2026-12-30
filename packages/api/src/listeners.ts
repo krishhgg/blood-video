@@ -22,16 +22,24 @@ const BEFORE_COMPONENTS = new Set(words("load pageshow DOMContentLoaded readysta
 
 const WHY: Record<string, string> = { resize: "in Remotion this event comes in every frame, also if the size stays the same" };
 const WHY_BEFORE = "in Remotion this event comes once for each browser tab, after the modules have loaded";
+const WHY_IMAGES = "with `capture` it also hears every image that loads";
 const WHY_OTHER = "this event may come in a browser, and it never does here";
 
 export interface Listeners {
-  readonly addEventListener: (type: unknown) => void;
+  readonly addEventListener: (type: unknown, listener?: unknown, options?: unknown) => void;
   readonly removeEventListener: () => void;
 }
-/** The two methods of a page or an element. `report` stops the frame. `isPage` is true for window and document. */
-export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean): Listeners {
-  const addEventListener = (type: unknown): void => {
+/** https://dom.spec.whatwg.org/#concept-flatten-options */
+const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
+
+/**
+ * The two methods of a page or an element. `report` stops the frame. `isPage` is true for window and document. `hasImages` is true for
+ * document: the `load` of an image passes through it, but not through window (https://dom.spec.whatwg.org/#interface-document, "get the parent").
+ */
+export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false): Listeners {
+  const addEventListener = (type: unknown, _listener?: unknown, options?: unknown): void => {
     const name = String(type);
+    if (hasImages && name === "load" && captures(options)) report('addEventListener("load")', WHY_IMAGES);
     if (NEVER.has(name) || (BEFORE_COMPONENTS.has(name) && isPage())) return;
     report(`addEventListener(${JSON.stringify(name)})`, WHY[name] ?? (BEFORE_COMPONENTS.has(name) ? WHY_BEFORE : WHY_OTHER));
   };
@@ -53,7 +61,13 @@ export function observerFor(html: object): new (changed: unknown) => object {
       if (typeof changed !== "function") throw new TypeError("MutationObserver needs a function");
     }
     observe(target: unknown, options: unknown): void {
-      const { childList, characterData, subtree } = Object(options) as Record<string, unknown>;
+      // https://dom.spec.whatwg.org/#dom-mutationobserver-observe, steps 1 to 6.
+      const { childList, attributeOldValue, attributeFilter, characterDataOldValue, subtree, ...given } = Object(options) as Record<string, unknown>;
+      const attributes = given["attributes"] ?? (attributeOldValue !== undefined || attributeFilter !== undefined);
+      const characterData = given["characterData"] ?? characterDataOldValue !== undefined;
+      if (!childList && !attributes && !characterData) throw new TypeError("MutationObserver.observe() needs at least one of childList, attributes and characterData");
+      if (!attributes && (attributeOldValue || attributeFilter !== undefined)) throw new TypeError("MutationObserver.observe() has options for attributes, but attributes is false");
+      if (!characterData && characterDataOldValue) throw new TypeError("MutationObserver.observe() has characterDataOldValue, but characterData is false");
       if (target !== html) report("MutationObserver.observe()", "only document.documentElement is certain never to change");
       if (childList || characterData || subtree) report("MutationObserver.observe()", "of document.documentElement, only its attributes are certain never to change");
     }

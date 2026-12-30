@@ -16,6 +16,7 @@ const inEffect = (run) => () => {
   return <img ref={ref} />;
 };
 const Agent = gives(agent);
+const observes = (options) => inEffect(() => new MutationObserver(() => {}).observe(document.documentElement, options));
 const cases = {
   Agent,
   WrongName: gives(wrongName),
@@ -65,6 +66,27 @@ const cases = {
   Transition: inEffect((element) => element.addEventListener("transitionend", () => {})),
   ImageLoad: inEffect((element) => element.addEventListener("load", () => {})),
   DocumentUnknown: inEffect(() => document.addEventListener("made-up", () => {})),
+  LoadCapture: inEffect(() => document.addEventListener("load", () => {}, true)),
+  LoadCaptureOption: inEffect(() => document.addEventListener("load", () => {}, { capture: true })),
+  LoadOthers: () => {
+    useEffect(() => {
+      document.addEventListener("load", () => {}, { capture: false, once: true });
+      document.addEventListener("load", () => {}, false);
+      window.addEventListener("load", () => {}, true);
+      document.addEventListener("scroll", () => {}, true);
+    });
+    return <p>quiet</p>;
+  },
+  ObservesNothing: observes({}),
+  ObservesNoOptions: observes(),
+  ObservesFalse: observes({ attributes: false, attributeFilter: ["class"], childList: true }),
+  ObservesText: observes({ childList: true, characterData: false, characterDataOldValue: true }),
+  ObservesOldValue: observes({ attributeOldValue: true }),
+  // Only a name that is written in the code is sent to the writing API.
+  DynamicName: () => {
+    const name = ["add", "EventListener"].join("");
+    return <p>{typeof globalThis[name] + typeof globalThis.addEventListener}</p>;
+  },
   HtmlLoad: inEffect(() => document.documentElement.addEventListener("load", () => {})),
   HtmlClass: inEffect(() => document.documentElement.classList),
   ObservesRef: inEffect((element) => new MutationObserver(() => {}).observe(element, { attributes: true })),
