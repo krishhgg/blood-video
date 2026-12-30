@@ -7,7 +7,7 @@ import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, needsPage, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
 import { callPageListeners, hasPageListeners } from "./page-events.ts";
-import { commitCount, commitReactWork, finishReactWork, MOST_ROUNDS, Mount, onNewElements, stepReactWork } from "./reconciler.ts";
+import { commitCount, commitReactWork, finishReactWork, MOST_ROUNDS, Mount, onNewElements, stepReactWork, tellNewElements } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded, usesTime } from "./host.ts";
@@ -303,6 +303,7 @@ function begin(next: Request): void {
 function render(next: Request, frame: number): void {
   setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${frame} of composition "${next.composition}"`);
   mounted!.mount.render(createElement(Playhead.Provider, { value: frame }, createElement(Selected.Provider, { value: selected }, rootElement)));
+  videoTime?.beforeCommit();
   settles = videoTime !== null && next.kind === "frame" ? commitReactWork() : finishReactWork();
 }
 /** Calls something that runs code of the project. An error counts like one in a component. */
@@ -380,7 +381,14 @@ function poll(): Result {
   const before = commitCount();
   // In a page, promise jobs run between the steps of React.
   const inSteps = videoTime !== null && request.kind === "frame";
+  if (inSteps && thrown === null && videoTime!.hasAtOnce()) {
+    tellNewElements(); // A browser has drawn them by then.
+    runs(() => (videoTime!.runAtOnce(), true));
+    return waiting([], []);
+  }
+  if (inSteps) videoTime!.beforeCommit();
   const goesOnInReact = settles && inSteps && stepReactWork();
+  if (inSteps && commitCount() === before) videoTime!.noCommit();
   steps = goesOnInReact ? steps + 1 : 0;
   settles &&= inSteps ? steps < MOST_ROUNDS : finishReactWork();
   collect();

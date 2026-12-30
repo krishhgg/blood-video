@@ -7,6 +7,8 @@ interface Timer {
   due: number;
   /** Null for one that runs once. */
   every: number | null;
+  /** How long it was to wait when it was set. */
+  wait: number;
   /** How many timers in a row have led to this one. */
   depth: number;
   /** Counts from the clock of a wait, and not from that of the video. */
@@ -47,6 +49,10 @@ export class VideoTime {
   /** Those of the animation frame that is running. One of them can cancel a later one. */
   #running = new Map<number, (time: number) => void>();
   #last = 0;
+  /** The number of the last timer before React's work. */
+  #committedFrom: number | null = null;
+  /** The numbers of those that come before the next effects of useEffect(). */
+  #atOnce: number[] = [];
   #depth = 0;
   #calls = 0;
   /** Of the frame that is being reached: its time, the one before, and the animation frames in between. */
@@ -57,10 +63,10 @@ export class VideoTime {
 
   startTimer(repeat: boolean, run: unknown, delay: unknown, args: unknown[]): number {
     if (typeof run !== "function") throw new TypeError("A timer needs a function");
-    const asked = Number(delay);
-    // HTML standard: the wait is a signed number of 32 bits. A larger one is 0, as in browsers.
+    const asked = Math.trunc(Number(delay)); // HTML standard: a whole number, so 0.5 is 0.
+    // The wait is a signed number of 32 bits. A larger one is 0, as in browsers.
     const wait = this.#atLeast(asked > 0 && asked < 2147483648 ? asked : 0, this.#depth);
-    this.#timers.set(++this.#last, { due: (this.#wait?.now ?? this.now) + wait, every: repeat ? wait : null, depth: this.#depth + 1, waits: this.#wait !== null, run: () => (run as Callback)(...args) });
+    this.#timers.set(++this.#last, { due: (this.#wait?.now ?? this.now) + wait, every: repeat ? wait : null, wait, depth: this.#depth + 1, waits: this.#wait !== null, run: () => (run as Callback)(...args) });
     return this.#last;
   }
   stopTimer(id: unknown): void {
@@ -77,6 +83,30 @@ export class VideoTime {
   }
   #atLeast(wait: number, depth: number): number {
     return depth > DEEP ? Math.max(wait, LEAST_WAIT) : wait;
+  }
+
+  /** To be asked right before React works, if that may put something into the page. */
+  beforeCommit(): void {
+    this.#committedFrom = this.#last;
+  }
+  /** React has put nothing into the page. */
+  noCommit(): void {
+    this.#committedFrom = null;
+  }
+  /**
+   * After a commit and its promise jobs, and before useEffect(): whether a timer without a wait was set in them. Recorded in Chrome 161 on Linux
+   * arm64, 40 of 40 pages for each case, see react-order.test.ts: such a timer comes before the effects, and one of 1 ms after them.
+   */
+  hasAtOnce(): boolean {
+    if (this.#committedFrom !== null) for (const [id, { wait }] of this.#timers) if (id > this.#committedFrom && wait === 0) this.#atOnce.push(id);
+    this.#committedFrom = null;
+    this.#atOnce = this.#atOnce.filter((id) => this.#timers.has(id));
+    return this.#atOnce.length > 0;
+  }
+  /** Runs the first one. What it sets itself is not one of them. */
+  runAtOnce(): void {
+    const id = this.#atOnce.shift()!;
+    this.#fire([id, this.#timers.get(id)!]);
   }
 
   /** What dropAfter() needs to forget everything that was started from now on. */

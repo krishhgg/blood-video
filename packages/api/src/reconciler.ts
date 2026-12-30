@@ -244,10 +244,11 @@ export function stepReactWork(): boolean {
   const before = commitCount();
   reconciler.flushSyncWork();
   if (commitCount() !== before) return true;
-  tellNew();
+  tellNewElements();
   return reconciler.flushPassiveEffects() || doReactWork();
 }
-function tellNew(): void {
+/** That there are new elements, if so. */
+export function tellNewElements(): void {
   if (!hasNew) return;
   hasNew = false;
   whenNew();
@@ -256,7 +257,7 @@ function tellNew(): void {
 export function finishReactWork(): boolean {
   for (let round = 0; round < MOST_ROUNDS; round++) {
     reconciler.flushSyncWork();
-    tellNew();
+    tellNewElements();
     const effects = reconciler.flushPassiveEffects();
     if (!doReactWork() && !effects) return true;
   }

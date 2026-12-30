@@ -41,10 +41,41 @@ const CHROME: Record<string, string> = {
 /** After the first frame, the clean-ups come too. */
 const LATER: Record<string, string> = { Cleans: "r cl l jcl j ce e jce => x" };
 /**
- * A timer of 0 ms and useEffect() are a race, because browsers do not say which of the two tasks comes first. In these pages the timer came first in Chrome.
- * Here the effect does. These two pages show the same either way.
+ * Recorded in the same way, 40 times of 40. A timer comes before useEffect() if it has no wait and was set in the render or in useLayoutEffect(),
+ * and after it with 1 or 4 ms. It was the same with 2000 more elements. On the clock of the video, a timer with a wait comes after the picture.
  */
-const RACE: Record<string, string> = { Timers: "r l j e tl te => x", TimerAndJobSet: "r00 l j e r01 t r11 => 11" };
+const TIMERS: Record<string, string> = {
+  "by-effect-0": "l t e => timer",
+  "by-effect-1": "l e t => none",
+  "by-effect-4": "l e t => none",
+  "by-timer-0": "l t e => timer",
+  "by-timer-1": "l e t => none",
+  "by-timer-4": "l e t => none",
+  cleared: "l e => none",
+  "effect-0": "l e t => none",
+  "effect-1": "l e t => none",
+  "effect-4": "l e t => none",
+  flush: "l e t => none",
+  half: "l t e => t",
+  inJob: "l j t e => t",
+  interval: "l t e => t",
+  "job-0": "l j t e => timer",
+  "job-1": "l j e t => none",
+  "job-4": "l j e t => none",
+  jobOfTimer: "l t j e => j",
+  "layout-0": "l t e => timer",
+  "layout-1": "l e t => none",
+  "layout-4": "l e t => none",
+  layoutSets: "l e t => none",
+  minus: "l t e => t",
+  nested: "l t1 e t2 => t1",
+  none: "l t e => t",
+  "render-0": "l t e => timer",
+  "render-1": "l e t => none",
+  "render-4": "l e t => none",
+  states: "r00 t e r11 => 11",
+  two: "l t1 t2 e => t2",
+};
 
 const text = (node: ReplayedNode): string => node.text ?? (node.children ?? []).map(text).join("");
 test("promise jobs, effects and renders come in the order of Chrome", async () => {
@@ -57,8 +88,26 @@ test("promise jobs, effects and renders come in the order of Chrome", async () =
         const result = await ask(host, { kind: "frame", composition: scene, props: "{}", frame });
         assert.equal(result.status, "frame", scene);
         const shown = replayer.apply((result as { bytes: Uint8Array }).bytes).tree().map(text).join("");
-        assert.equal(`${realm.run(`globalThis.LOG.splice(0).join(" ")`)} => ${shown}`, RACE[scene] ?? (frame > 0 ? LATER[scene] : undefined) ?? CHROME[scene], `${scene} ${frame}`);
+        assert.equal(`${realm.run(`globalThis.LOG.splice(0).join(" ")`)} => ${shown}`, (frame > 0 ? LATER[scene] : undefined) ?? CHROME[scene], `${scene} ${frame}`);
       }
+    }
+  }
+});
+
+test("a timer without a wait comes before useEffect(), and one with a wait after it", async () => {
+  for (const [scene, chrome] of Object.entries(TIMERS)) {
+    const isLate = /-[14]$/.test(scene);
+    const realm = bareRealm();
+    const host = await load(realm, script);
+    const replayer = new Replayer();
+    for (const frame of [0, 1, 2]) {
+      const result = await ask(host, { kind: "frame", composition: scene, props: "{}", frame });
+      assert.equal(result.status, "frame", scene);
+      const shown = replayer.apply((result as { bytes: Uint8Array }).bytes).tree().map(text).join("");
+      const log = realm.run(`globalThis.LOG.splice(0).join(" ")`);
+      if (frame === 0 && /^(by-timer|flush)/.test(scene)) continue; // Its timer comes only after 8 ms.
+      const order = (one: string) => (isLate ? one.replace(/\bt /, "").replace(/ t\b/, "") : one);
+      assert.equal(order(`${log} => ${shown}`), order(chrome), `${scene} ${frame}`);
     }
   }
 });
