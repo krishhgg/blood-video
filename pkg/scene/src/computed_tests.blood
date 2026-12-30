@@ -70,3 +70,62 @@ test "between two keyframes only a colour that stays has a text" {
     assert background(moving, "", "animation: a 1s linear", 500.0)?.contains("how a browser writes")
     assert background(moving, "", "animation: b 1s linear", 500.0)? == "rgb(255, 0, 0)"
 }
+
+test "two equal keyframes keep the text of an old form only" {
+    // The answers are recorded in Chromium, at the start, in the middle and at the end.
+    for (color, text) in [("red", "rgb(255, 0, 0)"), ("rgb(1 2 3 / 0.3)", "rgba(1, 2, 3, 0.3)"), ("hsl(120 40% 30% / 0.4)", "rgba(46, 107, 46, 0.4)"), ("oklch(0.5 0.1 30)", "")] {
+        let frames = "@keyframes two { from { background-color: $color } to { background-color: $color } } @keyframes one { to { background-color: $color } }"
+        for name in ["two", "one"] {
+            for time in [0.0f64, 250.0, 500.0, 1000.0, 1500.0] {
+                let got = background(frames, "", "background-color: $color; animation: $name 1s linear forwards", time)?
+                // A browser has `oklab(0.5 0.0866025 0.05)` there, which we refuse.
+                assert "$color $name $time ${if text == "" && got.contains("how a browser writes") { "" } else { got }}" == "$color $name $time $text"
+            }
+        }
+    }
+    let ended = "@keyframes a { from { background-color: oklch(0.5 0.1 30) } to { background-color: oklch(0.5 0.1 30) } }"
+    assert background(ended, "", "background-color: oklch(0.5 0.1 30); animation: a 1s linear", 1500.0)? == "oklch(0.5 0.1 30)"
+}
+
+test "an inline element with a block in it is refused" {
+    let t = Tree.new()
+    t.apply(operations("<div><span style=\"background-color: red\"><div style=\"height: 9px\"></div></span></div>"))?
+    let (now, found) = styles_now(t, [], [], 640, 360, Sheets.read([], false, 640, 360), 0.0)
+    let a = Asked { t, now, found }
+    assert a.value(2, "background-color") == "no: it is an inline element with a block in it, and we do not keep its own values"
+    assert a.value(3, "background-color") == "rgba(0, 0, 0, 0)"
+}
+
+test "a button has the grey of the browser" {
+    // Recorded in Chromium. The border of a button is not supported, so it is taken away here.
+    for (style, text) in [("", "rgb(239, 239, 239)"), ("background: none", "rgba(0, 0, 0, 0)"), ("background-color: red", "rgb(255, 0, 0)")] {
+        let t = Tree.new()
+        t.apply(operations("<button style=\"display: block; border: none; $style\"></button>"))?
+        let (now, found) = styles_now(t, [], [], 640, 360, Sheets.read([], false, 640, 360), 0.0)
+        assert "$style: ${Asked { t, now, found }.value(1, "background-color")}" == "$style: $text"
+    }
+}
+
+test "an alpha with many digits becomes the step of Chromium, in the picture and in the text" {
+    provide { std.sys.Host } {
+        let (all, refused) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/alpha-texts.tsv")?.lines() {
+            let p = line.split("\t")
+            all += 1
+            let a = asked("", "", "background-color: ${p[0]}")?
+            let .Some(kept) = a.now.elements.lookup(place_of(a.t, 1)?) else { 
+                wrong.push("$line has no box")
+                continue
+            }
+            // As `pkg/draw` makes a byte.
+            let step = channel(kept.style.background.a.to_f64() * 255.0)
+            if "$step" != p[1] { wrong.push("$line painted $step") }
+            let got = a.value(1, "background-color")
+            if got.starts_with("no: ") { refused += 1 } else if got != p[2] { wrong.push("$line $got") }
+        }
+        assert std.text.join(wrong[..std.num.min(wrong.len(), 8)].to_vec(), "\n") == ""
+        // Those whose product with 32 bits is less than 0.0001 below a border. Counted apart from this code.
+        assert all == 1000 && refused == 206
+    }
+}

@@ -41,7 +41,11 @@ pub struct BadValue {}
 ///
 /// `mixes_current` says that a colour was made from `currentcolor`, so that it is another one in a child, and
 /// `has_new_color` that one was not in the forms of CSS Color 3.
-pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv units: Units, priv mixes_current: bool, priv has_new_color: bool, priv bend: Bend }
+pub struct Values { priv tokens: Vec<Token>, priv at: u64, priv units: Units, priv mixes_current: bool, priv has_new_color: bool, priv bend: Bend, priv cuts: Vec<Shortened> = [] }
+
+/// The number at a place in the tokens, without what stands after its seventh decimal. See `Values.cut_number`.
+@derive(Copy)
+priv struct Shortened { at: u64, value: f64 }
 
 /// Whether one of the units counts from the size of a container.
 fn Values.asks_container(v: Values) -> bool { v.tokens.any({ t => t is .Dimension { unit, .. } && unit.starts_with("cq") }) }
@@ -125,6 +129,7 @@ fn Values.read(text: str) -> Values fails { BadValue } {
     if text.len() > MAX_VALUE { fail BadValue {} }
     let b: [u8] = text
     let tokens: Vec<Token> = []
+    let cuts: Vec<Shortened> = []
     let i = 0u64
     while i < b.len() {
         let c = b[i]
@@ -146,6 +151,7 @@ fn Values.read(text: str) -> Values fails { BadValue } {
                 tokens.push(.Dimension { number, unit: lower(b[i..stop]) })
                 i = stop
             } else {
+                if seven_decimals(b[skip..end]) is .Some(value) { cuts.push(Shortened { at: tokens.len(), value }) }
                 tokens.push(.Number { value: number, whole: !text[skip..end].contains(".") && !lower(b[skip..end]).contains("e") })
             }
         } else if starts_name(b, i) {
@@ -193,7 +199,7 @@ fn Values.read(text: str) -> Values fails { BadValue } {
             i += 1
         }
     }
-    Values { tokens, at: 0, units: Units {}, mixes_current: false, has_new_color: false, bend: Bend {} }
+    Values { tokens, at: 0, units: Units {}, mixes_current: false, has_new_color: false, bend: Bend {}, cuts }
 }
 
 fn Values.is_empty(v: Values) -> bool { v.at == v.tokens.len() }
@@ -225,4 +231,23 @@ fn Values.take_word(mut v: Values, wanted: str) -> bool {
     let found = if v.tokens[v.at] is .Word { name, .. } { name == wanted } else { false }
     if found { v.at += 1 }
     found
+}
+
+/// None if a number has no more than seven decimals, or an exponent.
+priv fn seven_decimals(text: [u8]) -> Option<f64> {
+    for i in 0..text.len() {
+        if text[i] == 'e' || text[i] == 'E' { return .None }
+    }
+    for i in 0..text.len() {
+        if text[i] == '.' && text.len() > i + 8 { return .Some(std.num.parse_f64_bytes(text[..i + 8]) ?? return .None) }
+    }
+    .None
+}
+
+/// The next number as Chromium reads an alpha, if it is one: without what stands after its seventh decimal.
+fn Values.cut_number(v: Values) -> Option<f64> {
+    if v.is_empty() { return .None }
+    let .Number { value, .. } = v.tokens[v.at] else { return .None }
+    for c in v.cuts { if c.at == v.at { return .Some(c.value) } }
+    .Some(value)
 }

@@ -250,6 +250,8 @@ pub struct Style {
     /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
     /// `own_styles`.
     is_button: bool = false
+    /// Whether this is what is left of an inline element with a block in it. See `as_block`.
+    lost_values: bool = false
     /// What `border` is made from. Children can inherit it.
     priv sides: Four<Side> = NO_SIDES
     /// Whether one of the colours was made from `currentcolor`, as in `color-mix()`.

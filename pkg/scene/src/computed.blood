@@ -14,6 +14,7 @@ pub fn Styled.computed(s: Styled, t: Tree, found: Findings, id: u32, name: str) 
     for d in found.list { if d.severity == .Error { fail NoValue { reason: "the page has an error, so its styles could be wrong: ${d.message}" } } }
     let place = try { place_of(t, id)? } catch { _ => fail NoValue { reason: "the element is not in the page" } }
     let .Some(kept) = s.elements.lookup(place) else { fail NoValue { reason: "the element has no box, for example because of `display: none`" } }
+    if kept.style.lost_values { fail NoValue { reason: "it is an inline element with a block in it, and we do not keep its own values" } }
     let .Some(color) = kept.style.background_wide else { fail NoValue { reason: "we do not know how a browser writes this colour: only names, `#`, `rgb()`, `hsl()`, `hwb()` and `oklch()` with plain numbers are known" } }
     color.text() ?? fail NoValue { reason: "we do not know how a browser writes this colour: a number in it is too small" }
 }
@@ -31,7 +32,7 @@ fn Values.is_plain_color(v: Values) -> bool {
 }
 
 /// Whether the form of the colour is a recorded one.
-fn Wide.has_text(w: Wide) -> bool { w.is_old || w.space is .Oklch }
+fn Wide.has_text(w: Wide) -> bool { (w.is_old && !w.has_unsure_alpha) || w.space is .Oklch }
 
 /// None if a number in it has no recorded form.
 fn Wide.text(w: Wide) -> Option<str> {
