@@ -264,6 +264,16 @@ const MORE = await scriptOf(`
       useLayoutEffect(() => { old.current ??= [b.current, i.current]; set(old.current.map((one) => nameOf(one.ownerDocument) + " " + nameOf(one.getRootNode())).join(", ")); }, [frame]);
       return h("main", null, h("p", null, text), frame < 1 ? h("b", { ref: b }, h("i", { ref: i })) : null);
     },
+    /** By id: before React has made it, in the page, after a write, twice, hidden, an empty one, in an <svg>, and after it is gone. */
+    ById: () => {
+      const frame = useCurrentFrame(); const b = useRef(null); const [text, set] = useState(""); const early = useRef(document.getElementById("b") === null);
+      const nameOf = (x) => (x === null ? "null" : x === b.current ? "same" : x.tagName);
+      useLayoutEffect(() => {
+        if (frame === 0) document.getElementById("s").setAttribute("id", "written");
+        set([early.current, ...["b", "s", "written", "twice", "hidden", "", "g", "nope"].map((id) => nameOf(document.getElementById(id)))].join(" "));
+      }, [frame]);
+      return h("main", null, h("p", { id: "", className: "text" }, text), frame < 1 ? h("b", { ref: b, id: "b" }) : null, h("s", { id: "s" }), h("i", null, h("u", { id: "twice" })), h("em", { id: "twice" }), h("i", { id: "hidden", style: { display: "none" } }), h("svg", null, h("g", { id: "g" })));
+    },
     /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
     Order: () => {
       const frame = useCurrentFrame();
@@ -305,6 +315,14 @@ test("an element knows its document, and its root also after React has taken it 
   for (const said of ["document document, document document", "document b, document b"]) {
     const { top, errors } = await show("RootOf", said.startsWith("document d") ? 0 : 1);
     assert.deepEqual([textOf(top!), errors], [said, []]);
+  }
+});
+
+test("an element is found by its id", async () => {
+  const show = await more();
+  for (const [frame, b] of [[0, "same"], [1, "null"]] as const) {
+    const { top, errors } = await show("ById", frame);
+    assert.deepEqual([textOf(top!), errors], [`true ${b} null S U I null g null`, []]);
   }
 });
 
