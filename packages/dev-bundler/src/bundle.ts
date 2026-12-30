@@ -341,6 +341,29 @@ function originProblems({ root, entry, own, styleAssets }: Context, inputs: esbu
   return problems;
 }
 
+/**
+ * An `import` of an address that is still in the script, where nothing can load it. Only the finished bundle can tell: esbuild drops
+ * what nobody uses. An import() or a require() may never run. That includes a data: URL of a kind that esbuild leaves alone. It can be
+ * very long, so only its kind is shown.
+ */
+function addressProblems(root: string, { inputs, outputs }: esbuild.Metafile, sizes: Output["sizes"]): Diagnostic[] {
+  // In the script, an `import` has become a require().
+  const left = new Set(Object.values(outputs).flatMap(({ imports }) => imports.filter(({ external, kind }) => external && kind === "require-call").map(({ path }) => path)));
+  const isLeft = (one: esbuild.Metafile["inputs"][string]["imports"][number]) => one.external === true && one.kind === "import-statement" && left.has(one.path);
+  return Object.keys(inputs)
+    .filter((input) => isOnDisk(input) && (sizes.get(input) ?? 0) > 0)
+    .sort(byText)
+    .flatMap((input) =>
+      [...new Set(inputs[input]?.imports.filter(isLeft).map(({ path }) => path))].map((path) => {
+        const at = locate(input, readFileSync(resolve(root, input), "utf8"), new RegExp(`["']${literal(path)}["']`))?.at;
+        if (at !== undefined) return problem("notFound", /^data:[^,;]*/.exec(path)?.[0] ?? path, "an import from an address is not supported", "Import a file of the project or an installed package instead.", at);
+        // The import that JSX needs is not in the code.
+        const { code, feature, message, fix } = customJsx();
+        return problem(code, feature, message, fix, { file: input, line: 1, column: 1 });
+      }),
+    );
+}
+
 /** Compiled packages often keep the comment after their JSX is gone. Without JSX it does nothing. */
 async function hasJsx(path: string, code: string): Promise<boolean> {
   if (/\.[jt]sx$/.test(path)) return true;
@@ -525,7 +548,8 @@ function envWarnings(root: string, readers: ReadonlyMap<string, { name: string; 
 
 /** Whether a message is about a file of the bundle, and not about settings. JSON may hold the same as those, so it counts as them. */
 function isAboutCode({ root, loaded }: Context, { id, location }: esbuild.Message): boolean {
-  if (location === null || !["", "file"].includes(location.namespace) || !isOnDisk(location.file)) return true;
+  // Sometimes the namespace is only in the name.
+  if (location === null || !["", "file"].includes(location.namespace) || location.file.startsWith(`${OWN}:`) || !isOnDisk(location.file)) return true;
   return !/^(tsconfig|package)\.json/.test(id) && !/\.json$/i.test(location.file) && loaded.has(resolve(root, location.file));
 }
 
@@ -872,6 +896,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const diagnostics = [
     ...messages,
     ...publicProblems,
+    ...addressProblems(root, built.metafile, first.sizes),
     ...originProblems(context, built.metafile.inputs, publicFiles.files),
     ...envWarnings(root, readers),
     ...(await silentProblems(root, built.metafile.inputs)),

@@ -63,7 +63,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1001 | `remotion` or `@remotion/*` import that we do not provide |
 | BV1002 | Name that our API does not export |
 | BV1003 | File of the npm package reached through an alias, a link or a file path |
-| BV1004 | Import not found |
+| BV1004 | Import not found, or an `import` from an address that is still in the script |
 | BV1005 | Node built-in module |
 | BV1006 | Part of `react-dom` that needs a page. An error in the frame that needs it: for `createPortal` when its result is in the tree, for the other parts when they are called. An error when the bundle is made if it cannot work at all. A warning for each package whose code in the bundle can still reach such a part, or takes `react-dom` as a whole: the picture may differ, because the package may leave something out without a call. |
 | BV1007 | File type that cannot be imported |

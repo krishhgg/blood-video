@@ -89,7 +89,8 @@ function explainSettings({ file, lineText, column }: Location, id: string): Expl
   return { code: "suspiciousCode", feature, message, fix: "Look at this position in the file." };
 }
 
-export const customJsx = (feature: string): Explanation => ({
+/** Without a name, for an import that is not in the code: its path may come from tsconfig.json. */
+export const customJsx = (feature = "the JSX runtime"): Explanation => ({
   code: "customJsx",
   feature,
   message: "only the standard React JSX runtime is supported",
@@ -103,7 +104,7 @@ function explain(message: Message): Explanation {
   const feature = written.replace(/^(["'`])(.*)\1$/, "$2") || "code";
   // The import that JSX needs is not in the code. Its path is from tsconfig.json or a comment.
   const isMadeUp = (path: string) => location !== null && !location.file.endsWith(".css") && !/^["'`]/.test(written) && written !== path;
-  const fromJsx = () => customJsx("the JSX runtime");
+  const fromJsx = () => customJsx();
   if (isExplanation(message.detail)) {
     const { code, feature: path } = message.detail;
     return ["customJsx", "remotionImport", "notFound", "needsBrowser"].includes(code) && isMadeUp(path) ? fromJsx() : message.detail;
