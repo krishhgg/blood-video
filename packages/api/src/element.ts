@@ -1,5 +1,6 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
+import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
@@ -240,11 +241,20 @@ function build(node: HostElement): object {
     if (className !== "") return className;
     return node.written === null && (node.props["className"] ?? node.props["class"] ?? null) === null ? null : report(`${method}("class")`, "it is empty, and it is not known here if the attribute is there", FIX);
   };
-  const change = (next: Content) => node.write(next);
   const methods = {
     ...listeners,
-    setAttribute: (name: unknown, value: unknown): void => change(withAttribute(node.writable, attribute(name, "setAttribute"), String(value))),
-    removeAttribute: (name: unknown): void => change(withAttribute(node.writable, attribute(name, "removeAttribute"), null)),
+    setAttribute: (name: unknown, value: unknown): void => {
+      const own = attribute(name, "setAttribute");
+      node.write(withAttribute(node.writable, own, String(value)));
+      if (isSide(own)) node.drawing?.reset();
+    },
+    removeAttribute: (name: unknown): void => {
+      const own = attribute(name, "removeAttribute");
+      // One that is not there does not change, and only a change clears a canvas.
+      const clears = node.drawing !== null && isSide(own) && read(own, "removeAttribute") !== null;
+      node.write(withAttribute(node.writable, own, null));
+      if (clears) node.drawing!.reset();
+    },
     getAttribute: (name: unknown): string | null => read(name, "getAttribute"),
     hasAttribute: (name: unknown): boolean => read(name, "hasAttribute") !== null,
     compareDocumentPosition: (other: unknown): number => {
@@ -259,7 +269,14 @@ function build(node: HostElement): object {
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
   };
+  if (isCanvas(node)) {
+    const getContext = contextMaker(node, () => elementOfNode(node));
+    parts["getContext"] = () => getContext;
+    parts["width"] = () => sizeIn(node, "width");
+    parts["height"] = () => sizeIn(node, "height");
+  }
   const write = (part: string, value: unknown) => {
+    if (isCanvas(node) && isSide(part)) return methods.setAttribute(part, sizeText(part, value));
     if (part !== "textContent") report(part);
     node.writeText(value === null || value === undefined ? "" : String(value));
   };
