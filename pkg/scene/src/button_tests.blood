@@ -44,13 +44,16 @@ test "a button starts with its own text style, and a border alone is black" {
     assert !tag_style("div", parent, "", mut found).is_button
 }
 
-test "a button in a line of text is reported" {
+test "a button can stand in a line of text, which needs a font for its height" {
     let reset = "border: none; font-family: 'Poppins'"
     provide { std.sys.Host } {
         let fonts = faces()?
-        for (style, wanted) in [("", "BV4004"), ("display: inline-flex", "BV4004"), ("display: block", ""), ("display: flex", ""), ("position: absolute; inset: 0", "")] {
-            let (_, codes) = page("<div><button style=\"$reset; $style\">a</button></div>", 640, 360, fonts, false)?
-            assert "$style: ${std.text.join(codes, " ")}" == "$style: $wanted"
+        // Without a font around the button, the line has none.
+        for (around, in_line) in [("", "BV4004"), ("font-family: 'Poppins'", ""), ("font-family: 'Poppins'; display: flex", "")] {
+            for (style, wanted) in [("", in_line), ("display: inline-flex", in_line), ("display: block", ""), ("display: flex", ""), ("position: absolute; inset: 0", "")] {
+                let (_, codes) = page("<div style=\"$around\"><button style=\"$reset; $style\">a</button></div>", 640, 360, fonts, false)?
+                assert "$around | $style: ${std.text.join(codes, " ")}" == "$around | $style: $wanted"
+            }
         }
         let (_, codes) = page("<div style=\"display: flex\"><button style=\"$reset\">a</button></div>", 640, 360, fonts, false)?
         assert codes.is_empty()
