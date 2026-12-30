@@ -8,6 +8,20 @@ priv fn mix(a: f64, b: f64, p: f64) -> f64 { a * (1.0 - p) + b * p }
 /// them change in the middle. `colors_move` says whether the text colour is animated too. Fails if a browser has a value
 /// there that we do not compute.
 priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, mut to: Style) fails { BadValue, UnknownProperty } {
+    // CSS Color 4, section 12: colours of the newer forms are mixed in Oklab, and a style does not say which of its colours
+    // has one, except for the text colour.
+    let has_new = name != "color" && (a.has_new_color || b.has_new_color)
+    let is_new = has_new || !a.text.wide.is_old || !b.text.wide.is_old
+    if is_new && (name.ends_with("color") || name == "box-shadow") {
+        let is_same = match name {
+            "color" => a.text.color == b.text.color,
+            "-webkit-text-fill-color" => a.text.text_fill == b.text.text_fill && a.text.color == b.text.color,
+            "background-color" => a.background == b.background,
+            "box-shadow" => a.shadows == b.shadows,
+            _ => a.sides == b.sides && a.text.color == b.text.color,
+        }
+        if !is_same { fail BadValue {} }
+    }
     match name {
         // What `em` means in all other values would change too.
         "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
