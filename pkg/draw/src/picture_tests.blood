@@ -1,0 +1,122 @@
+namespace bvideo.draw
+
+/// The bytes of these parts, as in testdata/capture_layers.mjs, over a page of 56 by 44 px.
+priv fn bytes_of_parts(parts: str) -> Vec<u8> needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, bvideo.picture.Error, font.Malformed, font.Unsupported, font.OutOfRange, Error } {
+    let s = sheet_of_parts(parts)?
+    s.drawer.draw(s.list, [])?.bytes
+}
+
+priv fn sheet_of_parts(parts: str) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, bvideo.picture.Error, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    s.list = small(56, 44, [fill(box(0.0, 0.0, 56.0, 44.0), 0x0b1f24)])
+    s.list.resources.push(bvideo.contract.Resource { kind: .Image, face: 0, sha256: hash(0) })
+    s.drawer.add_picture(hash(0), noise("even")?)
+    let open: Vec<bvideo.contract.Command> = []
+    for part in parts.split(";") { add_part(mut s, part, mut open)? }
+    s
+}
+
+/// `parts` without its `picture`, and with one `end` less.
+priv fn without_picture(parts: str) -> str {
+    let all = [p.clone() for p in parts.split(";") if !p.starts_with("picture ")]
+    let out = ""
+    for i in 0..all.len() - 1 { out.push(if i > 0 { ";${all[i]}" } else { all[i].clone() }) }
+    out
+}
+
+test "elements that are pictures of their own look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "pictures", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // docs/drawing.md has the kinds that are further off.
+            let limit = if name.contains("reaches out") { 62 } else if name.contains("text") || name.contains("image") { 50 } else if name.contains("round") { 40 } else if name.starts_with("turned") && name.ends_with("filter") { 30 } else { 13 }
+            if d.largest > limit || d.ssim < 0.993 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "441 227 60474 9c491e0628c6abb1431ab796e45b48913e1b20558e1a24b368c9b21125432817"
+    }
+}
+
+test "a picture at whole pixels changes no byte" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // Not in a round clip: that cuts the picture once, and without one it cuts each drawing.
+        for around in ["", "move 1 0 0 1 3 -2;", "clip 14 12 24 16 0;", "group 0.6;"] {
+            for kind in ["layer", "filter", "still"] {
+                for inside in ["fill 10 8 32 24 40,90,200,1 0", "fill 10 8 32 24 40,90,200,0.5 7;fill 14 12 10 9 250,240,60,1 0", "text 13 25 14 255,255,255,1 Ha", "image 12 10 24 18 even", "run 10 8 32 24 40,90,200,1 250,240,60,1;text 14 25 14 255,255,255,1 H", "shadow 14 12 20 13 0,0,0,0.5 0 2 3 6 0"] {
+                    let parts = "${around}picture 10 8 32 24 $kind;$inside;end${if around == "" { "" } else { ";end" }}"
+                    assert "$parts ${bytes_of_parts(parts)? == bytes_of_parts(without_picture(parts))?}" == "$parts true"
+                }
+            }
+        }
+    }
+}
+
+test "opaque contents fill the last pixels of a picture, and others do not" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // The picture has 28 of 27.84 px, so its last column is 41. One box alone ends where it is.
+        for (kind, inside, wanted) in [
+            ("layer", "fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0", "full")
+            ("filter", "fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0", "full")
+            ("still", "fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0", "soft")
+            ("layer", "fill 10 8 32 24 40,90,200,0.9 0;fill 14 12 10 9 250,240,60,1 0", "soft")
+            ("layer", "fill 10 8 32 24 40,90,200,1 5;fill 14 12 10 9 250,240,60,1 0", "soft")
+            // Two boxes together leave nothing free.
+            ("layer", "fill 10 8 12 24 9,9,9,1 0;fill 22 8 20 24 40,90,200,1 0;fill 14 12 5 9 250,240,60,1 0", "full")
+            ("layer", "fill 10 8 12 24 9,9,9,1 0;fill 22.5 8 19.5 24 40,90,200,1 0;fill 14 12 5 9 250,240,60,1 0", "soft")
+        ] {
+            let have = bytes_of_parts("move 0.87 0 0 0.87 1.3 3.04 0 0.87;picture 10 8 32 24 $kind;$inside;end;end")?
+            let k = (20u64 * 56 + 37) * 4
+            // The picture is blended to the page, which rounds. A soft pixel has 5 of 32 parts of the page.
+            let is_full = have[k].to_i64() >= 39 && have[k + 1].to_i64() >= 89 && have[k + 2].to_i64() >= 199
+            assert "$kind $inside: ${if is_full { "full" } else { "soft" }}" == "$kind $inside: $wanted"
+        }
+    }
+}
+
+test "an image alone in a picture is drawn as without one" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (moved, turned) = ("move 1.13 0 0 1.13 -3.3 -2.4 0 1.13", "move 0.96 0.28 -0.28 0.96 6 -2")
+        for (move_part, kind, inside, wanted) in [
+            (moved.clone(), "layer", "image 10 8 32 24 even", true), (moved.clone(), "filter", "image 10 8 32 24 even", true), (turned.clone(), "layer", "image 10 8 32 24 even", true)
+            // What nobody can see does not count.
+            (moved.clone(), "layer", "fill 10 8 32 24 40,90,200,0 0;image 10 8 32 24 even", true)
+            (moved.clone(), "still", "image 10 8 32 24 even", false), (turned.clone(), "filter", "image 10 8 32 24 even", false)
+            (moved.clone(), "layer", "image 10 8 32 20 even", false), (moved.clone(), "layer", "crop 10 8 32 24 4 3 40 30 even", false)
+            (moved.clone(), "layer", "fill 10 8 32 24 40,90,200,1 0;image 10 8 32 24 even", false), (moved.clone(), "layer", "image 10 8 32 24 even;fill 14 12 5 5 40,90,200,1 0", false)
+            (moved.clone(), "layer", "group 0.8;image 10 8 32 24 even;end", false), (moved.clone(), "layer", "clip 10 8 32 24 0;image 10 8 32 24 even;end", false)
+        ] {
+            let (with, plain) = (bytes_of_parts("$move_part;picture 10 8 32 24 $kind;$inside;end;end")?, bytes_of_parts("$move_part;$inside;end")?)
+            assert "$move_part $kind $inside ${with == plain}" == "$move_part $kind $inside $wanted"
+        }
+    }
+}
+
+test "pictures that would differ from Chromium are refused" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (uneven, inside, small_box) = ("a picture of its own is not supported for an element that is skewed, mirrored, or scaled more in one direction than in the other", "a picture of its own is not supported inside of another one, of `blur()` or `drop-shadow()`, or of a `backdrop-filter` that lies between two pixels", "the box of a picture is too small for what is drawn in it")
+        let one = "picture 10 8 30 24 layer;fill 10 8 30 24 9,9,9,1 0"
+        let cases: Vec<(str, str)> = [
+            ("move -1 0 0 1 50 0;$one;end;end", uneven.clone()), ("move 1 0 0.3 1 0 0;$one;end;end", uneven.clone()), ("move 1.2 0 0 1 0 0;$one;end;end", uneven.clone())
+            ("move 1.2 0 0 1.200001 0 0;$one;end;end", ""), ("move 0.96 0.28 -0.28 0.96 6 -2;$one;end;end", ""), ("move -1 0 0 -1 50 40;$one;end;end", "")
+            ("$one;$one;end;end", inside.clone()), ("filter blur 2;$one;end;end", inside.clone()), ("move 1 0 0 1 0.5 0;backdrop 10 8 30 24 0 1 blur 2;$one;end;end;end", inside.clone())
+            ("filter brightness 2;$one;end;end", ""), ("backdrop 10 8 30 24 0 1 blur 2;$one;end;end", ""), ("$one;end;$one;end", "")
+            // Nothing of it can be seen.
+            ("move 0 0 0 0 9 9;$one;end;end", ""), ("move -1 0 0 1 50 0;clip 90 90 9 9 0;$one;end;end;end", "")
+            // By less than 1 px it may be the rounding of the writer.
+            ("picture 10 8 30 24 layer;fill 10 8 30.9 24 9,9,9,1 0;end", ""), ("picture 10 8 30 24 layer;fill 10 8 31.5 24 9,9,9,1 0;end", small_box.clone())
+            ("picture 10 8 30 24 layer;clip 10 8 30 24 0;fill 10 8 40 24 9,9,9,1 0;end;end", ""), ("picture 10 8 30 24 layer;image 2 8 30 24 even;end", small_box.clone())
+            ("picture 10 8 30 24 layer;text 6 20 9 9,9,9,1 a;end", small_box.clone()), ("picture 10 8 30 24 layer;text 12 20 9 9,9,9,1 a;end", "")
+            // A shadow does not count for the box.
+            ("picture 10 8 30 24 layer;shadow 10 8 30 24 0,0,0,0.5 0 2 3 6 0;end", "")
+        ]
+        for (parts, wanted) in cases {
+            let s = sheet_of_parts(parts)?
+            let have = match (try s.drawer.check(s.list)) { .Err(Error.Unsupported { why, .. }) => why.clone(), .Ok(_) => "", _ => "another problem" }
+            assert "$parts: $have" == "$parts: $wanted"
+        }
+    }
+}

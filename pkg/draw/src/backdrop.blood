@@ -15,6 +15,8 @@ priv enum Passage {
     Behind { mirror: ((i64, i64), (i64, i64)) },
     /// The contents of an element that begins between two pixels. If they are `cut`, they have no soft edges.
     Moved { pane: Pane, cut: bool },
+    /// The contents of an element that is turned as a picture. `map` leads from the surface around it to the picture. With `centres` it has no soft edges.
+    Turned { map: Matrix, centres: bool },
 }
 
 /// Where a box lies on the surface: the pixel that it begins in, what is left of that place, its columns and rows, and the end of the
@@ -85,8 +87,8 @@ priv fn has_backdrop(list: bvideo.contract.DisplayList, at: u64) -> bool {
     for i in at + 1..list.commands.len() {
         match list.commands[i] {
             .PushBackdrop { .. } => return true,
-            .PushLayer { .. } | .PushClipPath { .. } => open += 1,
-            .PopLayer | .PopClipPath => if open == 0 { return false } else { open -= 1 },
+            .PushLayer { .. } | .PushClipPath { .. } | .PushPicture { .. } => open += 1,
+            .PopLayer | .PopClipPath | .PopPicture => if open == 0 { return false } else { open -= 1 },
             _ => {},
         }
     }
@@ -164,14 +166,14 @@ priv fn root_of(groups: Vec<Group>) -> (u64, u64) {
     (first, if first > 0 { groups[first - 1].step + 1 } else { 0 })
 }
 
-/// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers it. Chromium draws that where it is.
+/// Whether the only drawing in the PushBackdrop or PushPicture `at` is one box in one colour that covers it. Chromium draws that where it is.
 priv fn is_one_box(list: bvideo.contract.DisplayList, at: u64, own: bvideo.contract.Rect) -> bool {
     let only: Option<bvideo.contract.Rect> = match list.commands[at + 1] {
         .FillRect { rect, .. } => .Some(rect),
         .FillRoundedRect { shape, .. } => if is_box(shape.radii) { .Some(shape.rect) } else { .None },
         _ => .None,
     }
-    if only is .Some(rect) && list.commands[at + 2] is .PopBackdrop {
+    if only is .Some(rect) && (list.commands[at + 2] is .PopBackdrop || list.commands[at + 2] is .PopPicture) {
         let (all, least) = (bounds_of(rect), bounds_of(own))
         return all.from.x <= least.from.x && all.from.y <= least.from.y && all.to.x >= least.to.x && all.to.y >= least.to.y
     }
@@ -181,7 +183,7 @@ priv fn is_one_box(list: bvideo.contract.DisplayList, at: u64, own: bvideo.contr
 /// About where a letter lies.
 priv fn bounds_of_letter(x: f64, y: f64, size: f64) -> Bounds { Bounds { from: Spot { x, y: y - size }, to: Spot { x: x + size, y: y + size / 2.0 } } }
 
-/// Whether a text can be seen on the surface in the PushBackdrop or PushLayer `at`, but not in a backdrop inside it. Then Chromium draws the
+/// Whether a text can be seen on the surface in the PushBackdrop, PushPicture or PushLayer `at`, but not in a backdrop inside it. Then Chromium draws the
 /// contents where they are, and does not move them as a picture.
 priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, h: u32) -> bool {
     let matrices: Vec<Matrix> = [m]
@@ -190,8 +192,8 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
         match list.commands[i] {
             .PushTransform { matrix, .. } => matrices.push(combine(matrices[matrices.len() - 1], matrix) ?? m),
             .PopTransform => matrices.truncate(matrices.len() - 1),
-            .PushLayer { .. } => open += 1,
-            .PopLayer => if open == 0 { return false } else { open -= 1 },
+            .PushLayer { .. } | .PushPicture { .. } => open += 1,
+            .PopLayer | .PopPicture => if open == 0 { return false } else { open -= 1 },
             .PushBackdrop { .. } => {
                 open += 1
                 inner += 1
@@ -213,7 +215,7 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
     false
 }
 
-/// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
+/// All that the contents of the PushBackdrop, PushPicture, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
 /// something sticks out of the box, it goes to a whole px.
 priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>) -> Bounds {
     let own: Option<Bounds> = if box is .Some(r) { .Some(bounds_of(r)) } else { .None }
@@ -233,13 +235,13 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
                 if states.len() == 1 { break }
                 states.truncate(states.len() - 1)
             },
-            .PushLayer { .. } => open += 1,
+            .PushLayer { .. } | .PushPicture { .. } => open += 1,
             .PushBackdrop { shape, .. } => {
                 open += 1
                 inner += 1
                 if own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
             },
-            .PopLayer => if open == 0 { break } else { open -= 1 },
+            .PopLayer | .PopPicture => if open == 0 { break } else { open -= 1 },
             .PopBackdrop => if open == 0 { break } else {
                 open -= 1
                 inner -= 1

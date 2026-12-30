@@ -1,0 +1,441 @@
+moved, opaque, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+moved, opaque, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+moved, opaque, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+moved, opaque, box, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+moved, opaque, box, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+moved, opaque, box, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+moved, translucent, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+moved, translucent, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+moved, translucent, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+moved, translucent, box, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+moved, translucent, box, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+moved, translucent, box, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+moved, round, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+moved, round, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+moved, round, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+moved, box, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+moved, box, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+moved, box, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+moved, reaches out, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+moved, reaches out, transform	move 1 0 0 1 0.3 0.6 0 1;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+moved, reaches out, filter	move 1 0 0 1 0.3 0.6 0 1;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+moved, opaque, reaches out, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+moved, opaque, reaches out, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+moved, opaque, reaches out, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+moved, text, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+moved, text, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+moved, text, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+moved, text, reaches out, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+moved, text, reaches out, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+moved, text, reaches out, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+moved, round, text, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+moved, round, text, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+moved, round, text, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+moved, opaque, text, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+moved, opaque, text, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+moved, opaque, text, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+moved, opaque, text reaches out, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+moved, opaque, text reaches out, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+moved, opaque, text reaches out, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+moved, image, opacity	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+moved, image, transform	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+moved, image, filter	move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+moved, faint, opacity	move 1 0 0 1 0.3 0.6 0 1;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+moved, in a clip, opacity	clip 14 12 24 16 0;move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+moved, in a clip, transform	clip 14 12 24 16 0;move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+moved, in a clip, filter	clip 14 12 24 16 0;move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+moved, in a group, opacity	group 0.6;move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+moved, in a group, transform	group 0.6;move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+moved, in a group, filter	group 0.6;move 1 0 0 1 0.3 0.6 0 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+smaller, opaque, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+smaller, opaque, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+smaller, opaque, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+smaller, opaque, box, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+smaller, opaque, box, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+smaller, opaque, box, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+smaller, translucent, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+smaller, translucent, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+smaller, translucent, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+smaller, translucent, box, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+smaller, translucent, box, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+smaller, translucent, box, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+smaller, round, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+smaller, round, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+smaller, round, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+smaller, box, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+smaller, box, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+smaller, box, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+smaller, reaches out, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+smaller, reaches out, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+smaller, reaches out, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+smaller, opaque, reaches out, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+smaller, opaque, reaches out, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+smaller, opaque, reaches out, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+smaller, text, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+smaller, text, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+smaller, text, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+smaller, text, reaches out, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+smaller, text, reaches out, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+smaller, text, reaches out, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+smaller, round, text, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+smaller, round, text, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+smaller, round, text, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+smaller, opaque, text, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+smaller, opaque, text, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+smaller, opaque, text, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+smaller, opaque, text reaches out, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+smaller, opaque, text reaches out, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+smaller, opaque, text reaches out, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+smaller, image, opacity	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+smaller, image, transform	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+smaller, image, filter	move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+smaller, faint, opacity	move 0.87 0 0 0.87 3 2 0 0.87;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+smaller, in a clip, opacity	clip 14 12 24 16 0;move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+smaller, in a clip, transform	clip 14 12 24 16 0;move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+smaller, in a clip, filter	clip 14 12 24 16 0;move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+smaller, in a group, opacity	group 0.6;move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+smaller, in a group, transform	group 0.6;move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+smaller, in a group, filter	group 0.6;move 0.87 0 0 0.87 3 2 0 0.87;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, opaque, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, opaque, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, opaque, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, opaque, box, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, opaque, box, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, opaque, box, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, translucent, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, translucent, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, translucent, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, translucent, box, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, translucent, box, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, translucent, box, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, round, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, round, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, round, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, box, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, box, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, box, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, reaches out, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, reaches out, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, reaches out, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, opaque, reaches out, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, opaque, reaches out, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, opaque, reaches out, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, text, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, text, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, text, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, text, reaches out, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, text, reaches out, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, text, reaches out, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, round, text, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, round, text, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, round, text, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, opaque, text, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, opaque, text, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, opaque, text, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, opaque, text reaches out, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, opaque, text reaches out, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, opaque, text reaches out, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, image, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+larger, image, transform	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+larger, image, filter	move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+larger, faint, opacity	move 1.13 0 0 1.13 -3 -2 0 1.13;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+larger, in a clip, opacity	clip 14 12 24 16 0;move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, in a clip, transform	clip 14 12 24 16 0;move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, in a clip, filter	clip 14 12 24 16 0;move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, in a group, opacity	group 0.6;move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, in a group, transform	group 0.6;move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, in a group, filter	group 0.6;move 1.13 0 0 1.13 -3 -2 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, moved, opaque, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, moved, opaque, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, moved, opaque, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, moved, opaque, box, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, moved, opaque, box, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, moved, opaque, box, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, moved, translucent, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, moved, translucent, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, moved, translucent, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, moved, translucent, box, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, moved, translucent, box, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, moved, translucent, box, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, moved, round, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, moved, round, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, moved, round, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, moved, box, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, moved, box, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, moved, box, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, moved, reaches out, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, moved, reaches out, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, moved, reaches out, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, moved, opaque, reaches out, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, moved, opaque, reaches out, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, moved, opaque, reaches out, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, moved, text, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, moved, text, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, moved, text, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, moved, text, reaches out, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, moved, text, reaches out, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, moved, text, reaches out, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, moved, round, text, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, moved, round, text, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, moved, round, text, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, moved, opaque, text, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, moved, opaque, text, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, moved, opaque, text, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, moved, opaque, text reaches out, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, moved, opaque, text reaches out, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, moved, opaque, text reaches out, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, moved, image, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+larger, moved, image, transform	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+larger, moved, image, filter	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+larger, moved, faint, opacity	move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+larger, moved, in a clip, opacity	clip 14 12 24 16 0;move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, moved, in a clip, transform	clip 14 12 24 16 0;move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, moved, in a clip, filter	clip 14 12 24 16 0;move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, moved, in a group, opacity	group 0.6;move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, moved, in a group, transform	group 0.6;move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, moved, in a group, filter	group 0.6;move 1.13 0 0 1.13 -3.3 -2.4 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, no move, opaque, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, no move, opaque, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, no move, opaque, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+larger, no move, opaque, box, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, no move, opaque, box, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, no move, opaque, box, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, no move, translucent, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, no move, translucent, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, no move, translucent, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+larger, no move, translucent, box, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, no move, translucent, box, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, no move, translucent, box, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+larger, no move, round, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, no move, round, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, no move, round, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+larger, no move, box, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, no move, box, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, no move, box, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+larger, no move, reaches out, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, no move, reaches out, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 6 8 42 29 still transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, no move, reaches out, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+larger, no move, opaque, reaches out, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, no move, opaque, reaches out, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 38 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, no move, opaque, reaches out, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+larger, no move, text, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, no move, text, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, no move, text, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+larger, no move, text, reaches out, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, no move, text, reaches out, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 still transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, no move, text, reaches out, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+larger, no move, round, text, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, no move, round, text, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, no move, round, text, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+larger, no move, opaque, text, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, no move, opaque, text, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, no move, opaque, text, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+larger, no move, opaque, text reaches out, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, no move, opaque, text reaches out, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, no move, opaque, text reaches out, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+larger, no move, image, opacity	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+larger, no move, image, transform	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;image 12 10 24 18 even;end;end
+larger, no move, image, filter	move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+larger, no move, faint, opacity	move 1.13 0 0 1.13 0 0 0 1.13;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+larger, no move, in a clip, opacity	clip 14 12 24 16 0;move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, no move, in a clip, transform	clip 14 12 24 16 0;move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, no move, in a clip, filter	clip 14 12 24 16 0;move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+larger, no move, in a group, opacity	group 0.6;move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, no move, in a group, transform	group 0.6;move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 still transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+larger, no move, in a group, filter	group 0.6;move 1.13 0 0 1.13 0 0 0 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned, opaque, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned, opaque, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned, opaque, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned, opaque, box, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, opaque, box, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, opaque, box, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, translucent, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned, translucent, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned, translucent, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned, translucent, box, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, translucent, box, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, translucent, box, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, round, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned, round, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned, round, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned, box, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned, box, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned, box, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned, reaches out, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned, reaches out, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned, reaches out, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned, opaque, reaches out, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned, opaque, reaches out, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned, opaque, reaches out, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned, text, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned, text, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned, text, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned, text, reaches out, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned, text, reaches out, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned, text, reaches out, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned, round, text, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned, round, text, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned, round, text, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned, opaque, text, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned, opaque, text, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned, opaque, text, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned, opaque, text reaches out, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned, opaque, text reaches out, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned, opaque, text reaches out, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned, image, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+turned, image, transform	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+turned, image, filter	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+turned, faint, opacity	move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+turned, in a clip, opacity	clip 14 12 24 16 0;move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned, in a clip, transform	clip 14 12 24 16 0;move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned, in a clip, filter	clip 14 12 24 16 0;move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned, in a group, opacity	group 0.6;move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned, in a group, transform	group 0.6;move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned, in a group, filter	group 0.6;move 0.99756405 0.069756474 -0.069756474 0.99756405 2 -2 4 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned, larger, opaque, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned, larger, opaque, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned, larger, opaque, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned, larger, opaque, box, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, larger, opaque, box, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, larger, opaque, box, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, larger, translucent, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned, larger, translucent, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned, larger, translucent, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned, larger, translucent, box, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, larger, translucent, box, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, larger, translucent, box, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned, larger, round, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned, larger, round, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned, larger, round, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned, larger, box, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned, larger, box, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned, larger, box, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned, larger, reaches out, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned, larger, reaches out, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned, larger, reaches out, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned, larger, opaque, reaches out, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned, larger, opaque, reaches out, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned, larger, opaque, reaches out, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned, larger, text, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned, larger, text, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned, larger, text, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned, larger, text, reaches out, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned, larger, text, reaches out, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned, larger, text, reaches out, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned, larger, round, text, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned, larger, round, text, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned, larger, round, text, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned, larger, opaque, text, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned, larger, opaque, text, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned, larger, opaque, text, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned, larger, opaque, text reaches out, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned, larger, opaque, text reaches out, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned, larger, opaque, text reaches out, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned, larger, image, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+turned, larger, image, transform	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+turned, larger, image, filter	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+turned, larger, faint, opacity	move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+turned, larger, in a clip, opacity	clip 14 12 24 16 0;move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned, larger, in a clip, transform	clip 14 12 24 16 0;move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned, larger, in a clip, filter	clip 14 12 24 16 0;move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned, larger, in a group, opacity	group 0.6;move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned, larger, in a group, transform	group 0.6;move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned, larger, in a group, filter	group 0.6;move 1.061852661 0.386482762 -0.386482762 1.061852661 9.3 -11.4 20 1.13;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned back, opaque, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned back, opaque, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned back, opaque, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+turned back, opaque, box, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned back, opaque, box, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned back, opaque, box, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned back, translucent, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned back, translucent, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned back, translucent, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+turned back, translucent, box, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned back, translucent, box, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned back, translucent, box, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+turned back, round, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned back, round, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned back, round, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+turned back, box, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned back, box, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned back, box, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+turned back, reaches out, opacity	move -1 0 0 -1 52 40 180 1;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned back, reaches out, transform	move -1 0 0 -1 52 40 180 1;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned back, reaches out, filter	move -1 0 0 -1 52 40 180 1;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+turned back, opaque, reaches out, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned back, opaque, reaches out, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned back, opaque, reaches out, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+turned back, text, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned back, text, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned back, text, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+turned back, text, reaches out, opacity	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned back, text, reaches out, transform	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned back, text, reaches out, filter	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+turned back, round, text, opacity	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned back, round, text, transform	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned back, round, text, filter	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+turned back, opaque, text, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned back, opaque, text, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned back, opaque, text, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+turned back, opaque, text reaches out, opacity	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned back, opaque, text reaches out, transform	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned back, opaque, text reaches out, filter	move -1 0 0 -1 52 40 180 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+turned back, image, opacity	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+turned back, image, transform	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+turned back, image, filter	move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+turned back, faint, opacity	move -1 0 0 -1 52 40 180 1;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+turned back, in a clip, opacity	clip 14 12 24 16 0;move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned back, in a clip, transform	clip 14 12 24 16 0;move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned back, in a clip, filter	clip 14 12 24 16 0;move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+turned back, in a group, opacity	group 0.6;move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned back, in a group, transform	group 0.6;move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+turned back, in a group, filter	group 0.6;move -1 0 0 -1 52 40 180 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+a quarter turn, opaque, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+a quarter turn, opaque, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+a quarter turn, opaque, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;end;end
+a quarter turn, opaque, box, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+a quarter turn, opaque, box, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+a quarter turn, opaque, box, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end
+a quarter turn, translucent, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+a quarter turn, translucent, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+a quarter turn, translucent, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;end;end
+a quarter turn, translucent, box, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+a quarter turn, translucent, box, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+a quarter turn, translucent, box, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,0.5 0;fill 14 12 10 9 250,240,60,1 0;end;end
+a quarter turn, round, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+a quarter turn, round, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+a quarter turn, round, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;fill 18 14 10 9 250,240,60,1 0;end;end
+a quarter turn, box, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+a quarter turn, box, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+a quarter turn, box, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end
+a quarter turn, reaches out, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 6 8 42 29 layer opacity 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+a quarter turn, reaches out, transform	move 0 1 -1 0 46.3 -5 90 1;picture 6 8 42 29 layer transform 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+a quarter turn, reaches out, filter	move 0 1 -1 0 46.3 -5 90 1;picture 6 8 42 29 filter filter 10 8 32 24;fill 6 12 20 25 250,240,60,1 0;fill 20 14 28 9 200,40,90,0.7 0;end;end
+a quarter turn, opaque, reaches out, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 38 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+a quarter turn, opaque, reaches out, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 38 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+a quarter turn, opaque, reaches out, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 38 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 30 14 18 9 250,240,60,1 0;end;end
+a quarter turn, text, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+a quarter turn, text, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+a quarter turn, text, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;text 13 25 14 255,255,255,1 Ha;end;end
+a quarter turn, text, reaches out, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 layer opacity 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+a quarter turn, text, reaches out, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 layer transform 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+a quarter turn, text, reaches out, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 filter filter 10 8 32 24;text 12 27 20 255,255,255,1 Ha;end;end
+a quarter turn, round, text, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+a quarter turn, round, text, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+a quarter turn, round, text, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 7;text 14 27 20 255,255,255,1 H;end;end
+a quarter turn, opaque, text, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+a quarter turn, opaque, text, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+a quarter turn, opaque, text, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 25 14 255,255,255,1 H;end;end
+a quarter turn, opaque, text reaches out, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+a quarter turn, opaque, text reaches out, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+a quarter turn, opaque, text reaches out, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 6 32 28 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;text 14 27 20 255,255,255,1 H;end;end
+a quarter turn, image, opacity	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;image 12 10 24 18 even;end;end
+a quarter turn, image, transform	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;image 12 10 24 18 even;end;end
+a quarter turn, image, filter	move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;image 12 10 24 18 even;end;end
+a quarter turn, faint, opacity	move 0 1 -1 0 46.3 -5 90 1;group 0.6;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 14 12 10 9 250,240,60,1 0;end;end;end
+a quarter turn, in a clip, opacity	clip 14 12 24 16 0;move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+a quarter turn, in a clip, transform	clip 14 12 24 16 0;move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+a quarter turn, in a clip, filter	clip 14 12 24 16 0;move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 10 8 32 24 40,90,200,1 0;fill 20 14 10 9 250,240,60,1 0;end;end;end
+a quarter turn, in a group, opacity	group 0.6;move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer opacity 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+a quarter turn, in a group, transform	group 0.6;move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 layer transform 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
+a quarter turn, in a group, filter	group 0.6;move 0 1 -1 0 46.3 -5 90 1;picture 10 8 32 24 filter filter 10 8 32 24;fill 14 12 20 13 250,240,60,1 0;end;end;end
