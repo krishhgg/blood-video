@@ -2786,3 +2786,241 @@ aspect-ratio	calc(10px / 2px)	1
 aspect-ratio	+2/3	1	
 aspect-ratio	.5	1	
 aspect-ratio	2/3 1	0	
+container-type	normal	1	
+container-type	inline-size	1	
+container-type	size	1	
+container-type	INLINE-SIZE	1	
+container-type	block-size	0	
+container-type	none	0	
+container-type	auto	0	
+container-type	scroll-state	1	
+container-type	size scroll-state	1	
+container-type	inline-size scroll-state	1	
+container-type	size inline-size	0	
+container-type	inline-size, size	0	
+container-type		0	
+container-name	none	1	
+container-name	a	1	
+container-name	card-header	1	
+container-name	a b	1	
+container-name	a a	1	
+container-name	none a	0	
+container-name	a none	0	
+container-name	a, b	0	
+container-name	and	0	
+container-name	or	0	
+container-name	not	0	
+container-name	NOT	0	
+container-name	a or	0	
+container-name	default	0	
+container-name	auto	1	
+container-name	normal	1	
+container-name	size	1	
+container-name	'a'	0	
+container-name	1a	0	
+container-name	--a	1	
+container-name	\31 a	1	
+container-name	revert-layer	1	
+container	none	1	
+container	a	1	
+container	card-header	1	
+container	a b	1	
+container	a a	1	
+container	none a	0	
+container	a none	0	
+container	a, b	0	
+container	and	0	
+container	or	0	
+container	not	0	
+container	NOT	0	
+container	a or	0	
+container	default	0	
+container	auto	1	
+container	normal	1	
+container	size	1	
+container	'a'	0	
+container	1a	0	
+container	--a	1	
+container	\31 a	1	
+container	revert-layer	1	
+container	none / normal	1	
+container	none / inline-size	1	
+container	none / size	1	
+container	none / INLINE-SIZE	1	
+container	none / block-size	0	
+container	none / none	0	
+container	none / auto	0	
+container	none / scroll-state	1	
+container	a / normal	1	
+container	a / inline-size	1	
+container	a / size	1	
+container	a / INLINE-SIZE	1	
+container	a / block-size	0	
+container	a / none	0	
+container	a / auto	0	
+container	a / scroll-state	1	
+container	card-header / normal	1	
+container	card-header / inline-size	1	
+container	card-header / size	1	
+container	card-header / INLINE-SIZE	1	
+container	card-header / block-size	0	
+container	card-header / none	0	
+container	card-header / auto	0	
+container	card-header / scroll-state	1	
+container	a b / normal	1	
+container	a b / inline-size	1	
+container	a b / size	1	
+container	a b / INLINE-SIZE	1	
+container	a b / block-size	0	
+container	a b / none	0	
+container	a b / auto	0	
+container	a b / scroll-state	1	
+container	a a / normal	1	
+container	a a / inline-size	1	
+container	a a / size	1	
+container	a a / INLINE-SIZE	1	
+container	a a / block-size	0	
+container	a a / none	0	
+container	a a / auto	0	
+container	a a / scroll-state	1	
+container	none a / normal	0	
+container	none a / inline-size	0	
+container	none a / size	0	
+container	none a / INLINE-SIZE	0	
+container	none a / block-size	0	
+container	none a / none	0	
+container	none a / auto	0	
+container	none a / scroll-state	0	
+container	a none / normal	0	
+container	a none / inline-size	0	
+container	a none / size	0	
+container	a none / INLINE-SIZE	0	
+container	a none / block-size	0	
+container	a none / none	0	
+container	a none / auto	0	
+container	a none / scroll-state	0	
+container	a, b / normal	0	
+container	a, b / inline-size	0	
+container	a, b / size	0	
+container	a, b / INLINE-SIZE	0	
+container	a, b / block-size	0	
+container	a, b / none	0	
+container	a, b / auto	0	
+container	a, b / scroll-state	0	
+container	and / normal	0	
+container	and / inline-size	0	
+container	and / size	0	
+container	and / INLINE-SIZE	0	
+container	and / block-size	0	
+container	and / none	0	
+container	and / auto	0	
+container	and / scroll-state	0	
+container	or / normal	0	
+container	or / inline-size	0	
+container	or / size	0	
+container	or / INLINE-SIZE	0	
+container	or / block-size	0	
+container	or / none	0	
+container	or / auto	0	
+container	or / scroll-state	0	
+container	not / normal	0	
+container	not / inline-size	0	
+container	not / size	0	
+container	not / INLINE-SIZE	0	
+container	not / block-size	0	
+container	not / none	0	
+container	not / auto	0	
+container	not / scroll-state	0	
+container	NOT / normal	0	
+container	NOT / inline-size	0	
+container	NOT / size	0	
+container	NOT / INLINE-SIZE	0	
+container	NOT / block-size	0	
+container	NOT / none	0	
+container	NOT / auto	0	
+container	NOT / scroll-state	0	
+container	a or / normal	0	
+container	a or / inline-size	0	
+container	a or / size	0	
+container	a or / INLINE-SIZE	0	
+container	a or / block-size	0	
+container	a or / none	0	
+container	a or / auto	0	
+container	a or / scroll-state	0	
+container	default / normal	0	
+container	default / inline-size	0	
+container	default / size	0	
+container	default / INLINE-SIZE	0	
+container	default / block-size	0	
+container	default / none	0	
+container	default / auto	0	
+container	default / scroll-state	0	
+container	auto / normal	1	
+container	auto / inline-size	1	
+container	auto / size	1	
+container	auto / INLINE-SIZE	1	
+container	auto / block-size	0	
+container	auto / none	0	
+container	auto / auto	0	
+container	auto / scroll-state	1	
+container	normal / normal	1	
+container	normal / inline-size	1	
+container	normal / size	1	
+container	normal / INLINE-SIZE	1	
+container	normal / block-size	0	
+container	normal / none	0	
+container	normal / auto	0	
+container	normal / scroll-state	1	
+container	size / normal	1	
+container	size / inline-size	1	
+container	size / size	1	
+container	size / INLINE-SIZE	1	
+container	size / block-size	0	
+container	size / none	0	
+container	size / auto	0	
+container	size / scroll-state	1	
+container	'a' / normal	0	
+container	'a' / inline-size	0	
+container	'a' / size	0	
+container	'a' / INLINE-SIZE	0	
+container	'a' / block-size	0	
+container	'a' / none	0	
+container	'a' / auto	0	
+container	'a' / scroll-state	0	
+container	1a / normal	0	
+container	1a / inline-size	0	
+container	1a / size	0	
+container	1a / INLINE-SIZE	0	
+container	1a / block-size	0	
+container	1a / none	0	
+container	1a / auto	0	
+container	1a / scroll-state	0	
+container	--a / normal	1	
+container	--a / inline-size	1	
+container	--a / size	1	
+container	--a / INLINE-SIZE	1	
+container	--a / block-size	0	
+container	--a / none	0	
+container	--a / auto	0	
+container	--a / scroll-state	1	
+container	\31 a / normal	1	
+container	\31 a / inline-size	1	
+container	\31 a / size	1	
+container	\31 a / INLINE-SIZE	1	
+container	\31 a / block-size	0	
+container	\31 a / none	0	
+container	\31 a / auto	0	
+container	\31 a / scroll-state	1	
+container	revert-layer / normal	0	
+container	revert-layer / inline-size	0	
+container	revert-layer / size	0	
+container	revert-layer / INLINE-SIZE	0	
+container	revert-layer / block-size	0	
+container	revert-layer / none	0	
+container	revert-layer / auto	0	
+container	revert-layer / scroll-state	0	
+container	/ size	0	
+container	a /	0	
+container	a/size	1	
+container	a / size / size	0	
+container	size / a	0	

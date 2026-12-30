@@ -1,0 +1,40 @@
+namespace bvideo.scene
+
+test "layouts with container-type are as in Chromium" {
+    provide { std.sys.Host } {
+        let (refused, inexact) = compare("containers.txt")?
+        assert "$refused refused, $inexact not exact" == "85 refused, 4 not exact"
+    }
+}
+
+priv fn contained(style: str) -> Contained { styled(style).contained }
+
+test "containers" {
+    assert contained("container-type: inline-size; container-name: card-header") == .Width
+    assert contained("container: card-header / size") == .Size
+    // The shorthand sets the type too.
+    assert contained("container-type: size; container: card-header") == .No
+    assert refusals("container-type: scroll-state") == ["BV2002"]
+    let image = "<img src=\"lantern.png\" style=\"display: block; container-type: inline-size\" />"
+    assert first_box(image)? == "BV5001"
+    assert first_box("<div style=\"container-type: size; aspect-ratio: 1\"></div>")? == "BV5001"
+    assert first_box("<div style=\"container-type: inline-size; width: 50px; aspect-ratio: 1\"></div>")? == "0,0,50,50"
+    // A container opens no group, and nothing is placed by it.
+    let inner = "<div style=\"position: absolute; top: 0; left: 0; width: 9px; height: 9px\"></div>"
+    assert first_box("<div style=\"container-type: inline-size; margin-top: 7px\">$inner</div>")? == "0,7,640,0"
+}
+
+/// The codes for an element that this animation moves.
+priv fn codes_with(css: str) -> str fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 640, 360)
+    let t = Tree.new()
+    t.apply(div(0, 1, "animation: a 1s linear"))?
+    std.text.join([d.code.clone() for d in lay_out(t, [], [], 640, 360, sheets, true, .Some(500.0)).found.list], " ")
+}
+
+test "a container in a keyframe or around the video is refused" {
+    // It cannot be animated.
+    assert codes_with("@keyframes a { from { container-type: size } to { container-type: size } }")? == "BV2006"
+    assert codes_with("@keyframes a { from { opacity: 0 } } body { container-type: inline-size }")? == "BV2013"
+    assert codes_with("@keyframes a { from { opacity: 0 } } body { container-type: normal; container-name: page }")? == ""
+}
