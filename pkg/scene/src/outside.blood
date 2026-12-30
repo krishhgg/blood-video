@@ -1,0 +1,271 @@
+/// The elements of the page around a video. Rules of a project can match them too.
+namespace bvideo.scene
+
+/// The tag and the id of each, from the outside. They and `outside_style` are recorded from the output of an
+/// installed copy, version 4.0.550, on Linux x64 with Chromium 158.
+priv const PAGE: [(str, str); 5] = [("html", ""), ("body", ""), ("div", "video-container"), ("div", "remotion-canvas"), ("div", "")]
+
+/// The `style` attributes of these.
+priv fn outside_style(at: u64, width: u32, height: u32) -> Vec<Named> {
+    let list: Vec<(str, str)> = match at {
+        // With JPEG it is black, which the encoder adds.
+        1 => [("background", "transparent")],
+        // The background is a custom property that does not exist, which is none.
+        3 => [("width", "${width}px"), ("height", "${height}px"), ("display", "flex"), ("background-color", "transparent")],
+        4 => [("position", "absolute"), ("inset", "0px"), ("width", "100%"), ("height", "100%"), ("display", "flex"), ("flex-direction", "column")],
+        _ => [],
+    }
+    [Named { name: name.clone(), value: value.clone() } for (name, value) in list]
+}
+
+/// Where the elements of the page are: those of `PAGE`, `head`, a `script`, and an empty `div` beside the video. How
+/// many of the last two there are can change with each version, so one stands for all.
+priv struct Outside { around: Vec<u64>, head: u64, script: u64, beside: u64 }
+
+priv fn add_page(mut page: bvideo.css.Page) -> Outside {
+    let o = Outside { around: [], head: 0, script: 0, beside: 0 }
+    let up: Option<u64> = .None
+    for i in 0..PAGE.len() {
+        let (tag, id) = PAGE[i]
+        let attributes: Vec<bvideo.css.Attribute> = if i == 0 { [bvideo.css.Attribute { name: "lang", value: "en" }] } else if id.is_empty() { [] } else { [bvideo.css.Attribute { name: "id", value: id.clone() }] }
+        if i == 1 { o.head = page.add(up, "head", true, []) }
+        // `body` has scripts and other elements beside its first `div`.
+        if i == 2 { o.script = page.add_among_others(up, "script", []) }
+        let at = if i == 2 { page.add_among_others(up, tag, attributes) } else { page.add(up, tag, true, attributes) }
+        if i == 2 { o.beside = page.add_among_others(up, "div", []) }
+        o.around.push(at)
+        up = .Some(at)
+    }
+    o
+}
+
+/// The style of the last one if no rule changes it.
+priv fn page_style() -> Style {
+    Style { display: .Flex, position: .Absolute, direction: Direction { column: true }, inset: ZERO_SIZES, width: .Set(.Percent(100.0)), height: .Set(.Percent(100.0)) }
+}
+
+/// Properties that change nothing in a video if they are on the elements around the last one. That one is absolute, and
+/// its containing block is the whole page as long as none of them has another `position`, a transform or the like.
+/// `testdata/check_unseen.mjs` compares pictures.
+priv const FREE: [str; 82] = [
+    "align-content", "align-items", "align-self", "aspect-ratio", "block-size", "bottom", "box-sizing", "clear", "column-gap", "display", "flex",
+    "flex-basis", "flex-direction", "flex-flow", "flex-grow", "flex-shrink", "flex-wrap", "float", "gap", "grid-area", "grid-auto-columns",
+    "grid-auto-flow", "grid-auto-rows", "grid-column", "grid-row", "grid-template-areas", "grid-template-columns", "grid-template-rows", "height",
+    "inline-size", "inset", "inset-block", "inset-inline", "justify-content", "justify-items", "justify-self", "left", "margin", "margin-block",
+    "margin-bottom", "margin-inline", "margin-left", "margin-right", "margin-top", "max-block-size", "max-height", "max-inline-size", "max-width",
+    "min-block-size", "min-height", "min-inline-size", "min-width", "object-fit", "order", "overflow", "overflow-x", "overflow-y",
+    "overscroll-behavior", "padding", "padding-block", "padding-bottom", "padding-inline", "padding-left", "padding-right", "padding-top",
+    "place-content", "place-items", "place-self", "resize", "right", "row-gap", "scroll-behavior", "scroll-margin", "scroll-padding",
+    "scrollbar-width", "table-layout", "text-overflow", "top", "unicode-bidi", "vertical-align", "width", "z-index",
+]
+
+/// Those that never change anything there, whatever these elements have.
+priv const NEVER_SEEN: [str; 4] = ["object-fit", "resize", "text-overflow", "unicode-bidi"]
+
+/// Reads the styles of these elements, up to that of the last one in `m.page`. The video takes over what children
+/// inherit. If they are more than the usual page, `m.around` has all of them.
+priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, width: u32, height: u32, mut c: bvideo.css.Cascader, mut m: Matches, mut found: Findings) -> () fails { bvideo.css.TooMuchWork } {
+    let nodes = [outside_node(at, width, height) for at in 0..PAGE.len()]
+    let winners: Vec<bvideo.css.Winners> = []
+    for at in 0..PAGE.len() {
+        let w = look_at(nodes[at], false, o.around[at], styles, page, mut c)?
+        keep_texts(styles, w, mut m.texts)
+        winners.push(w)
+    }
+    for place in [o.head, o.script] {
+        let w = look_at(nodes[0], false, place, styles, page, mut c)?
+        keep_texts(styles, w, mut m.texts)
+        if is_hidden(w, m) { continue }
+        report_rules(w, m, { name => name == "display" }, "this rule also applies to the scripts and styles of the page, and a browser would write them into the video as text", mut found)
+    }
+    let beside = look_at(nodes[2], false, o.beside, styles, page, mut c)?
+    keep_texts(styles, beside, mut m.texts)
+    let away_node = Node { style: [Named { name: "position", value: "absolute" }, Named { name: "top", value: "-999999px" }], ..new_node(0, .Element, "div", .None) }
+    let away = look_at(away_node, false, o.beside, styles, page, mut c)?
+    keep_texts(styles, away, mut m.texts)
+
+    let usual = Findings { list: [] }
+    let around = read_around(nodes, winners, false, mut m, mut usual)
+    let empty = style_beside(nodes[2], beside, around[1], mut m, mut usual)
+    let returns = comes_back(style_beside(away_node, away, around[1], mut m, mut usual))
+    let last = PAGE.len() - 1
+    let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], ..around[last].clone() } == page_style()
+    if is_usual {
+        for d in usual.list { found.list.push(d.clone()) }
+        m.page = around[last].clone()
+        m.outside = move around
+        return
+    }
+    around = read_around(nodes, winners, true, mut m, mut found)
+    empty = style_beside(nodes[2], beside, around[1], mut m, mut found)
+    m.page = around[last].clone()
+    m.outside = around.clone()
+    for at in 0..2 {
+        if around[at].background.a > 0.0 || around[at].gradient.is_some() {
+            let count = report_rules(winners[at], m, { name => name.starts_with("background") || name == "all" }, "the background of `html` or `body` would fill the whole picture, and that is not supported", mut found)
+            if count == 0 { found.error("BV2013", "background", "the background of `html` or `body` would fill the whole picture, and that is not supported", .None, BACKGROUND) }
+        }
+    }
+    for at in 1..last + 1 {
+        if around[at].display == .Inline { report_rules(winners[at], m, { name => name == "display" || name == "all" }, "this rule puts the page around the video into a line of text, and that is not supported", mut found) }
+    }
+    look_beside(empty, beside, around, mut m, mut found)
+    if returns && around[0..2].all({ s => s.display != .None }) { report_rules(away, m, is_of_box, "this rule brings an element into the picture that the page keeps far above it", mut found) }
+    if around[0].display == .Flex && !around[0].clips && around[1].clips {
+        // As an item it can shrink as if it cut off its content, though the next rule takes that away. Recorded.
+        report_rules(winners[1], m, { name => name == "overflow" || name == "all" }, "`overflow` on `body` in a flex box is not supported", mut found)
+    }
+    // The browser cuts off what is beyond the picture instead: CSS Overflow 3, section 3.3.
+    let cut = if around[0].clips { 0u64 } else { 1u64 }
+    around[cut].clips = false
+    m.around = move around
+}
+
+/// Whether the last rule about `display` says `none`.
+priv fn is_hidden(w: bvideo.css.Winners, m: Matches) -> bool {
+    let value = ""
+    for win in w.wins { if win.from is .Sheet(i) && m.texts.lookup(i) is .Some(text) && text.name == "display" { value = text.value } }
+    value.trim().lower() == "none"
+}
+
+priv fn outside_node(at: u64, width: u32, height: u32) -> Node {
+    // The browser has nothing more for `html` than for a `div`.
+    Node { style: outside_style(at, width, height), ..new_node(0, .Element, if at == 1 { "#body" } else { "div" }, .None) }
+}
+
+/// The styles of the elements of `PAGE`. If one of them shows something or decides a place, `is_strict` is needed, and
+/// then no declaration is left out.
+priv fn read_around(nodes: Vec<Node>, winners: Vec<bvideo.css.Winners>, is_strict: bool, mut m: Matches, mut found: Findings) -> Vec<Style> {
+    let place = m.elements.len() - 1
+    m.units.rem = 16.0
+    // The page itself has no parent, so that it takes over initial values.
+    let parent = Style { border_box: false }
+    let free: Vec<str> = []
+    let out: Vec<Style> = []
+    for at in 0..PAGE.len() {
+        let w = bvideo.css.Winners { wins: winners[at].wins.clone(), doubts: winners[at].doubts.clone() }
+        if is_strict { drop_unseen(mut w, m) } else { free = drop_free(mut w, m, parent, free, at == PAGE.len() - 1, mut found) }
+        m.elements[place] = move w
+        m.is_root = at == 0
+        let style = style_of(nodes[at], place, m, parent, true, mut found)
+        if at == 0 { m.units.rem = style.text.size }
+        // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
+        if style.display == .Inline && (at == 0 || style.position == .Absolute || parent.display == .Flex) { style.display = .Block }
+        out.push(style.clone())
+        parent = move style
+    }
+    out
+}
+
+/// The style of an empty `div` beside the video.
+priv fn style_beside(n: Node, w: bvideo.css.Winners, body: Style, mut m: Matches, mut found: Findings) -> Style {
+    let place = m.elements.len() - 1
+    let own = bvideo.css.Winners { wins: w.wins.clone(), doubts: w.doubts.clone() }
+    let _ = drop_free(mut own, m, body, [], false, mut found)
+    m.elements[place] = move own
+    style_of(n, place, m, body, true, mut found)
+}
+
+/// Whether one of the outer elements would show something, or hide or move what is in it.
+priv fn is_seen(s: Style) -> bool { is_decorated(s) || s.opacity < 1.0 || !s.transform.is_empty() || s.position != .Static || s.display == .None }
+
+/// Whether an empty element has a size, or keeps others away.
+priv fn takes_room(s: Style) -> bool {
+    let is_none: fn(Size) -> bool = { x => x == .Auto || x == ZERO_SIZE }
+    s.display != .None && s.position != .Absolute && !(s.margin == ZERO_SIZES && s.padding == ZERO_LENGTHS && s.border == NO_BORDERS && is_none(s.height) && is_none(s.min_height))
+}
+
+/// Whether an empty element can be seen.
+priv fn shows(s: Style) -> bool { s.display != .None && is_decorated(s) && (takes_room(s) || s.position == .Absolute || !s.shadows.is_empty()) }
+
+/// The page has one more empty `div`, with `position: fixed` and `top: -999999px`. Whether that is in the picture. An
+/// absolute box is the same there, as long as it has a `top`.
+priv fn comes_back(s: Style) -> bool {
+    let is_away = s.inset.a == .Set(.Px(-999999.0)) && (s.inset.c == .Auto || s.height != .Auto)
+    s.display != .None && s.position == .Absolute && is_decorated(s) && !is_away
+}
+
+/// The empty elements beside the video get no boxes, because their number is not known. Reports where that matters.
+priv fn look_beside(s: Style, w: bvideo.css.Winners, around: Vec<Style>, mut m: Matches, mut found: Findings) {
+    if s.display == .None || around[0].display == .None || around[1].display == .None { return }
+    let message = "this rule also applies to empty elements that the page has beside the video, and where they are is not supported"
+    // They share the space with the video.
+    let shares = around[1].display == .Flex && (takes_room(s) || s.width != .Auto || s.min_width != .Auto || s.grow > 0.0 || s.basis != .Auto || around[1].row_gap != ZERO || around[1].column_gap != ZERO || around[1].wrap != .NoWrap || around[1].direction.reverse || !(around[1].justify == .Start || around[1].justify == .End || around[1].justify == .Center))
+    // The height of `body` counts, and they are a part of it.
+    // Their margins go through an empty element before them, and move it.
+    let is_empty = around[2].position == .Absolute || around[3].position == .Absolute || around[3].display == .None || !(around[3].height is .Set(.Px(_)))
+    // One that keeps margins apart also keeps the lower margin of the video in `body`: CSS 2.2, section 8.3.1.
+    let holds_margin = (s.clips || s.display == .Flex) && (around[2].margin.c != ZERO_SIZE || around[3].margin.c != ZERO_SIZE)
+    let stretches = (takes_room(s) || holds_margin) && (is_empty && s.margin != ZERO_SIZES || is_seen(around[0]) || is_seen(around[1]) || around[0].display == .Flex || (around[0].clips && around[1].clips))
+    if shares || stretches {
+        let count = report_rules(w, m, is_of_box, message, mut found)
+        if count == 0 { found.error("BV2013", "body { display: flex }", "the page has other elements beside the video, and how they share the space of `body` is not supported", .None, ONLY_VIDEO) }
+        return
+    }
+    if !shows(s) { return }
+    let below = Findings { list: [] }
+    report_rules(w, m, is_of_box, message, mut below)
+    let is_moved = s.display == .Inline || s.position != .Static || !s.transform.is_empty() || !s.shadows.is_empty() || is_below_zero(s.margin.a) || around[0..3].any({ a => is_seen(a) && !(is_decorated(a) && a.position == .Static && a.opacity == 1.0 && a.transform.is_empty()) })
+    if is_moved { for d in below.list { found.list.push(d.clone()) } } else { m.if_above = move below }
+}
+
+priv fn is_below_zero(s: Size) -> bool { if s is .Set(l) { l.of(1000.0) < 0.0 } else { false } }
+
+/// Not what is only taken over by children, or changes nothing.
+priv fn is_of_box(name: str) -> bool { !is_inherited(name) && !is_unseen(name) && !holds(NEVER_SEEN, name) }
+
+priv const ONLY_VIDEO: str = "Use a selector that matches only elements of the video, such as a class."
+priv const BACKGROUND: str = "Set it on an `AbsoluteFill` in the video."
+
+/// Takes out what changes nothing on these elements.
+priv fn drop_unseen(mut w: bvideo.css.Winners, m: Matches) {
+    w.wins.retain({ win => !(win.from is .Sheet(i) && m.texts.lookup(i) is .Some(text) && holds(NEVER_SEEN, text.name)) })
+}
+
+/// Takes out the declarations of style sheets that this package cannot read and that change nothing here. Gives
+/// their names, because a child could still take over their value.
+priv fn drop_free(mut w: bvideo.css.Winners, m: Matches, parent: Style, above: Vec<str>, is_last: bool, mut found: Findings) -> Vec<str> {
+    let free: Vec<str> = []
+    let wins: Vec<bvideo.css.Win> = []
+    for win in w.wins {
+        if win.from is .Sheet(i) && m.texts.lookup(i) is .Some(text) {
+            let value = win.value ?? text.value
+            if value.trim().lower() == "inherit" && above.any({ name => bvideo.css.is_shared(name, text.name) }) {
+                found.error("BV2013", rule_text(text), "this rule takes over a value of the page around the video that is not supported", .None, "Give it a value of its own.")
+            }
+            if !holds(FREE, text.name) {
+                wins.push(win.clone())
+                continue
+            }
+            let tried = Findings { list: [] }
+            let c = cascade_from(Style {}, m.units)
+            for first in [true, false] { apply_declaration(mut c, text.name, value, m, .Some(i), [], first, parent, mut tried, .None) }
+            if !is_last && !tried.list.is_empty() {
+                free.push(text.name.clone())
+                continue
+            }
+        }
+        wins.push(win.clone())
+    }
+    w.wins = move wins
+    if is_last { return free }
+    let doubts: Vec<bvideo.css.Doubt> = []
+    for doubt in w.doubts {
+        if doubt.why != .PseudoElement && m.texts.lookup(doubt.declaration) is .Some(text) && holds(FREE, text.name) { free.push(text.name.clone()) } else { doubts.push(doubt) }
+    }
+    w.doubts = move doubts
+    free
+}
+
+/// Reports the rules of the project among these winners that set such a property. Returns how many there are.
+priv fn report_rules(w: bvideo.css.Winners, m: Matches, counts: fn(str) -> bool, message: str, mut found: Findings) -> u64 {
+    let count = 0u64
+    for win in w.wins {
+        let .Sheet(i) = win.from else { continue }
+        let .Some(text) = m.texts.lookup(i) else { continue }
+        if text.sheet == "page" || !counts(text.name) { continue }
+        found.error("BV2013", rule_text(text), message, .None, if message.contains("fill the whole picture") { BACKGROUND } else { ONLY_VIDEO })
+        count += 1
+    }
+    count
+}

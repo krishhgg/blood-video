@@ -1,0 +1,392 @@
+1920	1080	line-height: 1.2; line-height: 2em; font: 300 2vw/1 A, B, monospace	1	font-size: 38.4px; line-height: 38.4px; font-weight: 300; font-kerning: auto; font-family: A, B, monospace; letter-spacing: normal; width: auto
+1920	1080	border-style: solid; border-left-width: 2vi	1	border-left-width: 38px
+1920	1080	font: small-caps lighter BOLD BOLD -1px/ 150% 'A b', serif; font-weight: 300	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	padding: clamp(1rem, -3vi, 3rem)	1	padding: 16px
+1920	1080	width: 39.6988932vw	1	width: 762.21875px
+1920	1080	line-height: 2em; line-height: 1.2; font: lighter condensed 20PX/calc(1 + 1) A	1	font-size: 20px; line-height: 40px; font-weight: 400; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1920	1080	gap: -3dvw	0	gap: normal
+1920	1080	width: 23.6564vw	1	width: 454.1875px
+1920	1080	font-size: 30px; font-weight: 300; font: bolder lighter min(3vw, 20px) A B; font-size: 30px	0	font-size: 30px; line-height: 90px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	flex: 1 1 calc(33.3svw - 1em)	1	flex: 1 1 619.36px
+1920	1080	width: 39.8975vw	1	width: 766.03125px
+1920	1080	font: smaller / 0 A,; font-weight: 300	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	gap: 12.5dvb calc(0.5vb - 1rem)	1	gap: 135px 0px
+1920	1080	font: lighter normal 0.1em Inter, sans-serif; font-family: C	1	font-size: 2px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: C; letter-spacing: normal; width: auto
+1920	1080	margin-left: calc((100vw - .7dvmin) / 3)	1	margin-left: 637.48px
+1920	1080	font-size: 0.2em; line-height: 1.2; font: BOLD 300 smaller/50% Inter, sans-serif	0	font-size: 4px; line-height: 4.8px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	height: 1e1vmax	1	height: 192px
+1920	1080	font: bold 2em/ 20px A,	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	margin: 1e1vw	1	margin: 192px
+1920	1080	font: 12 'A b', serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	line-height: .7vb	1	line-height: 7.56px
+1920	1080	width: 15.6046549vw	1	width: 299.609375px
+1920	1080	font-size: 0.2em; font: 12px "x"	1	font-size: 12px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+1920	1080	flex: 1 1 1e1lvw	1	flex: 1 1 192px
+1920	1080	font: lighter normal normal medium/1 "x"; font-size: 0.2em	1	font-size: 4px; line-height: 4px; font-weight: 400; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+1920	1080	padding: 100lvi	1	padding: 1920px
+1920	1080	font-weight: 300; font-weight: bolder; font: 1000 min(3vw, 20px) 'A b', serif	1	font-size: 20px; line-height: normal; font-weight: 1000; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+1920	1080	inset: -3vb	1	inset: -32.4px
+1920	1080	width: 39.0861vw	1	width: 750.453125px
+1920	1080	font: normal 20PX/0 'A b', serif; width: 2em	1	font-size: 20px; line-height: 0px; font-weight: 400; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: 40px
+1920	1080	gap: 1e1cqw	1	gap: 192px
+1920	1080	width: 1.35661vw	1	width: 26.046875px
+1920	1080	font-weight: 300; font-size: 0.2em; font: 1001 BOLD Normal normal 12 	0	font-size: 4px; line-height: 12px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	line-height: 100vx	0	line-height: 60px
+1920	1080	width: 2.69205729vw	1	width: 51.6875px
+1920	1080	font: 600 300 300 2em/3vh A B; width: 2em	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+1920	1080	line-height: calc(2 * -3dvmin)	1	line-height: 0px
+1920	1080	width: 2em; font-weight: bolder; font: small-caps normal 12px A	1	font-size: 12px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: A; letter-spacing: normal; width: 24px
+1920	1080	transform: translate(calc(2 * 1dvb), 1e1svmax)	1	transform: translate(21.6px, 192px)
+1920	1080	width: 8.22998047vw	1	width: 158.015625px
+1920	1080	font: 2em "x"; font-size: 30px	1	font-size: 30px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+1920	1080	line-height: min(.7svmax, 7.77lvi)	1	line-height: 13.44px
+1920	1080	font-kerning: normal; font-family: C; font: small-caps normal 600 Normal small-caps 12px/ normal Inter, sans-serif; width: 2em	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: normal; font-family: C; letter-spacing: normal; width: 40px
+1920	1080	gap: -3vx 100lvh	0	gap: normal
+1920	1080	width: 37.6123vw	1	width: 722.140625px
+1920	1080	font-kerning: normal; font: 600 Normal condensed Normal 600 0px/0 'A b', serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	transform-origin: 2vw	1	transform-origin: 38.4px 50%
+1920	1080	font: Normal -1px/ 1.5 12px	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	margin-left: min(-3dvb, 40px)	1	margin-left: -32.4px
+1920	1080	width: 2em; font: 12px 12px	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+1920	1080	border-style: solid; border-left-width: 0.5vh	1	border-left-width: 5px
+1920	1080	width: 44.6248372vw	1	width: 856.796875px
+1920	1080	font: normal 0px A B	1	font-size: 0px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: normal; width: auto
+1920	1080	transform: translate(calc((100vw - 100vmin) / 3), .7dvb)	1	transform: translate(280px, 7.56px)
+1920	1080	width: 48.5425vw	1	width: 932.015625px
+1920	1080	font: BOLD bolder 150%/1.5 ; width: 2em	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+1920	1080	margin: min(12.5svh, -3svmax)	1	margin: -57.6px
+1920	1080	font: 300 lighter 0px/2em 'A b', serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	transform-origin: 12.5vh 100vw	1	transform-origin: 135px 1920px
+1920	1080	font-size: 30px; font: 1001 1001 condensed min(3vw, 20px) / 2em A,	0	font-size: 30px; line-height: 90px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	line-height: calc((100vw - 7.77dvb) / 3)	1	line-height: 612.028px
+1920	1080	width: 10.4720vw	1	width: 201.046875px
+1920	1080	font-weight: 300; font: bold normal lighter bolder 0 -1px A,	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	margin: 100lvi	1	margin: 1920px
+1920	1080	width: 22.0068359vw	1	width: 422.53125px
+1920	1080	font-weight: bolder; font-size: 30px; font: italic 150% / bold A B	0	font-size: 30px; line-height: 90px; font-weight: 900; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1920	1080	flex-basis: 12.5vi	1	flex-basis: 240px
+1920	1080	font-weight: bolder; width: 2em; font: calc(1em + 1px)/2em 'A b', serif	1	font-size: 21px; line-height: 42px; font-weight: 400; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: 42px
+1920	1080	transform-origin: clamp(1rem, 100vx, 3rem)	0	transform-origin: 50% 50%
+1920	1080	font-weight: 300; font: normal bolder 2em "x"	1	font-size: 40px; line-height: normal; font-weight: 900; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+1920	1080	min-height: 0.5svh	1	min-height: 5.4px
+1920	1080	width: 43.0997721vw	1	width: 827.515625px
+1080	1920	font-size: 0.2em; font-size: 0.2em; font: 600 12px A; font-family: C	1	font-size: 12px; line-height: normal; font-weight: 600; font-kerning: auto; font-family: C; letter-spacing: normal; width: auto
+1080	1920	font-size: 33.3vb	1	font-size: 639.36px
+1080	1920	width: 40.2126736vw	1	width: 434.296875px
+1080	1920	font-family: C; font-kerning: normal; font: 300 BOLD bold 12px/ calc(1em + 1px) A B	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: normal; font-family: C; letter-spacing: normal; width: auto
+1080	1920	letter-spacing: .7svw	1	letter-spacing: 7.56px
+1080	1920	width: 43.6979167vw	1	width: 471.9375px
+1080	1920	font-size: 30px; font: 600 1.5rem/calc(1em + 1px) A	1	font-size: 24px; line-height: 25px; font-weight: 600; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1080	1920	width: calc(0.3 * -3dvb)	1	width: 0px
+1080	1920	font: BOLD lighter 300 600 bold 0px inherit; letter-spacing: 1em	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+1080	1920	flex: 1 1 calc(2 * 2svw)	1	flex: 1 1 43.2px
+1080	1920	font-weight: bolder; font: -1px / 50% A B	0	font-size: 20px; line-height: 60px; font-weight: 900; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	flex-basis: clamp(1rem, 33.3svmax, 3rem)	1	flex-basis: 48px
+1080	1920	width: 53.2465278vw	1	width: 575.0625px
+1080	1920	font: 1000 300 condensed 0 12 'A b', serif; font-weight: 300	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	border-radius: .7vmax .7vi	1	border-radius: 13.44px 7.56px
+1080	1920	line-height: 1.2; font: lighter 150%/ normal 'A b', serif; letter-spacing: 1em	1	font-size: 30px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A b", serif; letter-spacing: 30px; width: auto
+1080	1920	inset: min(-3svw, 2em)	1	inset: -32.4px
+1080	1920	width: 63.6125579vw	1	width: 687.015625px
+1080	1920	font: small-caps 1000 normal small-caps BOLD 0px/2em bold	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	border-style: solid; border-left-width: 0vw	1	border-left-width: 0px
+1080	1920	width: 22.5636574vw	1	width: 243.6875px
+1080	1920	line-height: 1.2; font-weight: bolder; font: BOLD 0px/ calc(1em + 1px) A	1	font-size: 0px; line-height: 1px; font-weight: 700; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1080	1920	letter-spacing: 0.5vw	1	letter-spacing: 5.4px
+1080	1920	letter-spacing: 1em; font: italic -1px/ 0 Inter, sans-serif; line-height: 2em	0	font-size: 20px; line-height: 40px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+1080	1920	flex-basis: calc(7.77vb - 3px)	1	flex-basis: 146.184px
+1080	1920	width: 75.7798vw	1	width: 818.40625px
+1080	1920	font-weight: bolder; font-weight: 300; font: normal 0.1em/1 Inter, sans-serif; font-size: 0.2em	1	font-size: 4px; line-height: 4px; font-weight: 400; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+1080	1920	flex-basis: -3svh	0	flex-basis: auto
+1080	1920	width: 45.3328vw	1	width: 489.59375px
+1080	1920	font-size: 0.2em; font: 0.1em A B	1	font-size: 2px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: normal; width: auto
+1080	1920	box-shadow: 0dvmin 0cqw red	1	box-shadow: rgb(255, 0, 0) 0px 0px 0px 0px
+1080	1920	font: lighter bold small-caps 1001 normal 1.5rem A B	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	box-shadow: 100vh 7.77vh red	1	box-shadow: rgb(255, 0, 0) 1920px 149.184px 0px 0px
+1080	1920	font-size: 0.2em; font-weight: 300; font: lighter -1px / 2em A, B, monospace	0	font-size: 4px; line-height: 12px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	padding: calc(0.3 * 33.3cqw) calc((100vw - 1e1vh) / 3)	1	padding: 107.892px 296px
+1080	1920	width: 2em; font: bold 300 1000 Normal normal smaller / 1 A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+1080	1920	height: calc((100vw - .7lvh) / 3)	1	height: 355.52px
+1080	1920	font: normal min(3vw, 20px)/calc(1em + 1px) Inter, sans-serif; line-height: 1.2	1	font-size: 20px; line-height: 24px; font-weight: 400; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+1080	1920	border-radius: clamp(1rem, 12.5vw, 3rem) 33.3dvmin	1	border-radius: 48px 359.64px
+1080	1920	width: 28.8179977vw	1	width: 311.234375px
+1080	1920	font-family: C; font-size: 0.2em; font: bold Normal 0 / 3vh Inter, sans-serif; line-height: 2em	1	font-size: 0px; line-height: 0px; font-weight: 700; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+1080	1920	width: 100VW	1	width: 1080px
+1080	1920	width: 35.1693vw	1	width: 379.828125px
+1080	1920	font: Normal italic bolder bold 1001 2em 'A b', serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	transform: translate(12.5vx, calc(0.3 * 2vH))	0	transform: none
+1080	1920	width: 10.2575vw	1	width: 110.765625px
+1080	1920	line-height: 1.2; font-family: C; font: lighter 0 normal lighter -1px A; font-family: C	0	font-size: 20px; line-height: 24px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+1080	1920	flex: 1 1 min(.7vi, 1e1vb)	1	flex: 1 1 7.56px
+1080	1920	font: 0.1em bold; font-kerning: normal	1	font-size: 2px; line-height: normal; font-weight: 400; font-kerning: normal; font-family: bold; letter-spacing: normal; width: auto
+1080	1920	transform-origin: min(7.77dvh, 2em)	1	transform-origin: 40px 50%
+1080	1920	font-family: C; font: 2vw inherit	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+1080	1920	border-radius: min(12.5lvh, 2em)	1	border-radius: 40px
+1080	1920	width: 2em; font: Normal calc(1em + 1px) 12px; font-kerning: normal	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+1080	1920	transform-origin: clamp(1rem, 1vi, 3rem)	1	transform-origin: 16px 50%
+1080	1920	width: 63.0295vw	1	width: 680.703125px
+1080	1920	width: 2em; font-weight: 300; font: normal bolder 12px A	1	font-size: 12px; line-height: normal; font-weight: 900; font-kerning: auto; font-family: A; letter-spacing: normal; width: 24px
+1080	1920	min-height: 100vH	1	min-height: 1920px
+1080	1920	letter-spacing: 1em; font: min(3vw, 20px)/ 20px A B; line-height: 1.2	1	font-size: 20px; line-height: 24px; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: 20px; width: auto
+1080	1920	flex: 1 1 clamp(1rem, 12.5dvh, 3rem)	1	flex: 1 1 48px
+1080	1920	width: 35.3776vw	1	width: 382.0625px
+1080	1920	font-size: 30px; font: bolder medium Inter, sans-serif	1	font-size: 16px; line-height: normal; font-weight: 900; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+1080	1920	letter-spacing: calc((100vw - 2vb) / 3)	1	letter-spacing: 347.2px
+1080	1920	width: 25.2792vw	1	width: 273px
+1080	1920	font-kerning: normal; font: calc(1em + 1px) 'A b', serif; line-height: 2em	1	font-size: 21px; line-height: 42px; font-weight: 400; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+1080	1920	inset: min(-3vmin, 40px) 2dvb	1	inset: -32.4px 38.4px
+1080	1920	font-size: 0.2em; line-height: 2em; font: 1.5rem/0 A B	1	font-size: 24px; line-height: 0px; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: normal; width: auto
+1080	1920	margin: calc(2 * 0.5lvw) .7lvw	1	margin: 10.8px 7.56px
+1080	1920	font: 0 lighter BOLD BOLD 0.1em A,	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	inset: calc(0.3 * 33.3vb) 0.5vw	1	inset: 191.808px 5.4px
+1080	1920	width: 39.7786vw	1	width: 429.59375px
+1080	1920	font: condensed Normal 0px Inter, sans-serif	1	font-size: 0px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+1080	1920	width: -3vh	0	width: auto
+1080	1920	width: 6.55237vw	1	width: 70.75px
+1080	1920	font-family: C; font: bolder 0px/150% inherit	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+1080	1920	width: calc((100vw - 33.3vb) / 3)	1	width: 146.88px
+1080	1920	font-weight: 300; font-size: 0.2em; font: normal 1001 0 12px A B	0	font-size: 4px; line-height: 12px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	font-size: min(-3vx, 40px)	0	font-size: 20px
+1080	1920	font-weight: bolder; font-size: 30px; font: 1001 bolder 2vw Inter, sans-serif	0	font-size: 30px; line-height: 90px; font-weight: 900; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1080	1920	margin: min(0.5dvh, 2em)	1	margin: 9.6px
+1080	1920	width: 17.3958vw	1	width: 187.859375px
+1080	1920	font: 0px/3vh 'A b', serif	1	font-size: 0px; line-height: 57.6px; font-weight: 400; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+1080	1920	line-height: 0.5svmax	1	line-height: 9.6px
+1366	768	font-kerning: normal; font-weight: 300; font: Normal medium/-1 A B	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	width: min(7.77vh, 40px)	1	width: 40px
+1366	768	letter-spacing: 1em; font: lighter small-caps bolder 300 normal 2em/1 'A b', serif; font-kerning: normal	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+1366	768	margin: calc(2 * 12.5vh)	1	margin: 192px
+1366	768	width: 10.4548vw	1	width: 142.8125px
+1366	768	width: 2em; font: normal italic 0px / calc(50% + 1px) A B; line-height: 1.2	1	font-size: 0px; line-height: 0px; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: normal; width: 0px
+1366	768	border-style: solid; border-left-width: calc(100svw + 0dvh)	1	border-left-width: 1366px
+1366	768	line-height: 1.2; font: Normal lighter condensed small-caps 600 12px/0 'A b', serif; font-family: C	0	font-size: 20px; line-height: 24px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+1366	768	top: min(7.77vH, 2lvw)	1	top: 27.32px
+1366	768	width: 23.5610359vw	1	width: 321.84375px
+1366	768	font-kerning: normal; font-size: 0.2em; font: 1001 1000 Normal 0px A B	0	font-size: 4px; line-height: 12px; font-weight: 600; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	letter-spacing: 100vh	1	letter-spacing: 768px
+1366	768	width: 2em; font-size: 30px; font: 300 condensed 1.5rem/2em A B; font-size: 0.2em	1	font-size: 4px; line-height: 8px; font-weight: 300; font-kerning: auto; font-family: "A B"; letter-spacing: normal; width: 8px
+1366	768	margin: calc(0.5dvb - 1rem)	1	margin: -12.16px
+1366	768	width: 50.0618vw	1	width: 683.84375px
+1366	768	line-height: 2em; font-weight: 300; font: 1000 medium/150% 'A b', serif; font-size: 30px	1	font-size: 30px; line-height: 45px; font-weight: 1000; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+1366	768	margin: calc(0.3 * 1e1lvw)	1	margin: 40.98px
+1366	768	font-kerning: normal; font: 1001 12px/3vh "x"; font-weight: 300	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	transform-origin: calc(0.3 * 7.77svmax)	1	transform-origin: 31.8415px 50%
+1366	768	width: 43.9490300vw	1	width: 600.34375px
+1366	768	letter-spacing: 1em; font-weight: 300; font: italic 0.1em/-1 'A b', serif	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+1366	768	letter-spacing: 12.5vH	1	letter-spacing: 96px
+1366	768	letter-spacing: 1em; font-size: 0.2em; font: bolder normal normal Normal bolder 2vw A; font-weight: 300	0	font-size: 4px; line-height: 12px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 4px; width: auto
+1366	768	flex: 1 1 min(.7vmin, 12.5svw)	1	flex: 1 1 5.376px
+1366	768	width: 6.62289531vw	1	width: 90.46875px
+1366	768	font: condensed 0px / normal 	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	top: calc((100vw - 12.5svmax) / 3)	1	top: 398.417px
+1366	768	width: 41.5469vw	1	width: 567.515625px
+1366	768	font: 12px "x"	1	font-size: 12px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+1366	768	height: 0dvh	1	height: 0px
+1366	768	font-family: C; font: bolder 1000 calc(1em + 1px)/20px Inter, sans-serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+1366	768	inset: -3vmax .7lvh	1	inset: -40.98px 5.376px
+1366	768	font: small-caps 0 / normal A B	1	font-size: 0px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: normal; width: auto
+1366	768	letter-spacing: calc(2 * .7vmin)	1	letter-spacing: 10.752px
+1366	768	font: -1px 12px; font-size: 0.2em	0	font-size: 4px; line-height: 12px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	height: calc(100vH - 1rem)	1	height: 752px
+1366	768	width: 31.4856332vw	1	width: 430.09375px
+1366	768	font-size: 30px; font-family: C; font: bold 12px Inter, sans-serif	1	font-size: 12px; line-height: normal; font-weight: 700; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+1366	768	min-height: min(1dvw, 2em)	1	min-height: 13.66px
+1366	768	width: 60.4913982vw	1	width: 826.3125px
+1366	768	font-family: C; font-size: 0.2em; font: lighter Normal 12 "x"; line-height: 1.2	0	font-size: 4px; line-height: 4.8px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+1366	768	gap: calc(0.3 * 0lvw)	1	gap: 0px
+1366	768	width: 21.4632vw	1	width: 293.171875px
+1366	768	font-weight: 300; font-size: 0.2em; font: medium A,	0	font-size: 4px; line-height: 12px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	letter-spacing: 0.5dvh	1	letter-spacing: 3.84px
+1366	768	font-weight: bolder; font: bolder 12 bold; font-family: C	0	font-size: 20px; line-height: 60px; font-weight: 900; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+1366	768	padding: calc((100vw - 12.5VW) / 3) min(.7vw, 2em)	1	padding: 398.417px 9.562px
+1366	768	letter-spacing: 1em; font-family: C; font: 1001 1000 12px / calc(1em + 1px) A B; font-family: C	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: 20px; width: auto
+1366	768	letter-spacing: 7.77dvw	1	letter-spacing: 106.138px
+1366	768	font: condensed 0px A B	1	font-size: 0px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: normal; width: auto
+1366	768	margin-left: -3vh	1	margin-left: -23.04px
+1366	768	width: 62.4748353vw	1	width: 853.40625px
+1366	768	font-weight: bolder; font-family: C; font: BOLD 150% Inter, sans-serif; line-height: 1.2	1	font-size: 30px; line-height: 36px; font-weight: 700; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+1366	768	font-size: 7.77svw	1	font-size: 106.138px
+1366	768	width: 32.6340593vw	1	width: 445.78125px
+1366	768	font-size: 0.2em; letter-spacing: 1em; font: normal 0.1em A; letter-spacing: 1em	1	font-size: 2px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: A; letter-spacing: 2px; width: auto
+1366	768	width: calc((100vw - 1e1vw) / 3)	1	width: 409.8px
+1366	768	font-family: C; letter-spacing: 1em; font: bold BOLD 12 A B	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: 20px; width: auto
+1366	768	border-style: solid; border-left-width: 0.5dvw	1	border-left-width: 6px
+1366	768	font: min(3vw, 20px) inherit	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	width: clamp(1rem, 0.5cqw, 3rem)	1	width: 16px
+1366	768	width: 23.8470vw	1	width: 325.75px
+1366	768	font: bold 0 bolder normal 2vw/2em Inter, sans-serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	padding: clamp(1rem, 0vh, 3rem)	1	padding: 16px
+1366	768	font-family: C; font: smaller/normal A B; letter-spacing: 1em	1	font-size: 16.6667px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: 16.6667px; width: auto
+1366	768	gap: 1e1VW clamp(1rem, 2vH, 3rem)	1	gap: 136.6px 16px
+1366	768	width: 32.0106607vw	1	width: 437.265625px
+1366	768	font: normal normal normal normal 12px A	1	font-size: 12px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1366	768	font: normal normal normal normal normal 12px A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: bold normal normal normal 12px A	1	font-size: 12px; line-height: normal; font-weight: 700; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1366	768	font: normal normal normal normal bold 12px A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: bold bold 12px A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: 100 A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: 100 0 A	1	font-size: 0px; line-height: normal; font-weight: 100; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1366	768	font: 0/0 A	1	font-size: 0px; line-height: 0px; font-weight: 400; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1366	768	font: 12px	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: 12px/ A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: 12px bold A	1	font-size: 12px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "bold A"; letter-spacing: normal; width: auto
+1366	768	font: bold/2 12px A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: 12px/1.5A	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+1366	768	font: 1vw/1vh A	1	font-size: 13.66px; line-height: 7.68px; font-weight: 400; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1366	768	font: calc(300) 12px A	1	font-size: 12px; line-height: normal; font-weight: 300; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1366	768	font: 650.5 12px A	1	font-size: 12px; line-height: normal; font-weight: 650.5; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+1366	768	font: 12px system-ui	1	font-size: 12px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: system-ui; letter-spacing: normal; width: auto
+853	479	line-height: 1.2; font: italic min(3vw, 20px)/1 "x"; letter-spacing: 1em	1	font-size: 20px; line-height: 20px; font-weight: 400; font-kerning: auto; font-family: x; letter-spacing: 20px; width: auto
+853	479	height: calc(1e1lvw + 1em)	1	height: 105.3px
+853	479	line-height: 2em; font-weight: bolder; font: 300 small-caps lighter normal Normal 2vw/ 0 "x"; font-size: 0.2em	0	font-size: 4px; line-height: 8px; font-weight: 900; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	margin-left: 0.5vb	1	margin-left: 2.395px
+853	479	font-weight: bolder; font: normal small-caps 600 600 600 medium/ calc(1 + 1) "x"	0	font-size: 20px; line-height: 60px; font-weight: 900; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	transform-origin: calc((100vw - 33.3lvh) / 3)	1	transform-origin: 231.164px 50%
+853	479	font-size: 30px; font: 12/calc(1 + 1) 12px; width: 2em	0	font-size: 30px; line-height: 90px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 60px
+853	479	min-height: calc(33.3VW + 100vmax)	1	min-height: 1137.05px
+853	479	width: 52.5846278vw	1	width: 448.546875px
+853	479	font: BOLD small-caps 0 Inter, sans-serif	1	font-size: 0px; line-height: normal; font-weight: 700; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+853	479	inset: calc(2 * 100vb) 2vx	0	inset: auto
+853	479	width: 57.3106vw	1	width: 488.859375px
+853	479	font-weight: bolder; font-size: 0.2em; font: 0px/1.5 "x"; font-weight: bolder	1	font-size: 0px; line-height: 0px; font-weight: 900; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+853	479	font-size: 33.3vH	1	font-size: 159.507px
+853	479	width: 23.0601553vw	1	width: 196.703125px
+853	479	width: 2em; font: 600 normal -1px 12px	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+853	479	box-shadow: -3vb 0.5svmax red	1	box-shadow: rgb(255, 0, 0) -14.37px 4.265px 0px 0px
+853	479	font: condensed 150% bold	1	font-size: 30px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: bold; letter-spacing: normal; width: auto
+853	479	font-size: clamp(1rem, 33.3lvi, 3rem)	1	font-size: 48px
+853	479	width: 2.93266vw	1	width: 25px
+853	479	font: lighter condensed 12/calc(1em + 1px) A; font-weight: bolder	0	font-size: 20px; line-height: 60px; font-weight: 900; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	padding: calc(0.3 * 33.3vw)	1	padding: 85.2147px
+853	479	width: 102.659730vw	1	width: 875.6875px
+853	479	font: 20PX 'A b', serif	1	font-size: 20px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+853	479	top: calc(2 * 33.3vH)	1	top: 319.014px
+853	479	font-size: 0.2em; font: lighter 1001 300 20PX / 1 	0	font-size: 4px; line-height: 12px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	line-height: min(100vw, 40px)	1	line-height: 40px
+853	479	width: 3.75330vw	1	width: 32.015625px
+853	479	font-weight: bolder; font: 300 small-caps 0 12px	0	font-size: 20px; line-height: 60px; font-weight: 900; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	padding: clamp(1rem, 2cqw, 3rem)	1	padding: 17.06px
+853	479	line-height: 1.2; font-family: C; font: normal 1001 1.5rem/20px 'A b', serif	0	font-size: 20px; line-height: 24px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+853	479	top: 1lvw	1	top: 8.53px
+853	479	font-family: C; font-family: C; font: medium/ calc(50% + 1px) 'A b', serif	1	font-size: 16px; line-height: 9px; font-weight: 400; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+853	479	letter-spacing: 0vh	1	letter-spacing: normal
+853	479	width: 103.671vw	1	width: 884.3125px
+853	479	font: 1001 1000 12 'A b', serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	flex: 1 1 0.5vh	1	flex: 1 1 2.395px
+853	479	font-size: 0.2em; font-size: 0.2em; font: 300 1.5rem 'A b', serif	1	font-size: 24px; line-height: normal; font-weight: 300; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+853	479	transform: translate(2lvi, 0dvh)	1	transform: translate(17.06px, 0px)
+853	479	font-size: 0.2em; font: lighter bold 0 calc(1em + 1px) A; letter-spacing: 1em	0	font-size: 4px; line-height: 12px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 4px; width: auto
+853	479	box-shadow: 0.5vb 0vw red	1	box-shadow: rgb(255, 0, 0) 2.395px 0px 0px 0px
+853	479	font: italic 12 "x"	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	inset: 33.3vw 12.5vb	1	inset: 284.049px 59.875px
+853	479	line-height: 2em; line-height: 1.2; font: italic -1px/150% A	0	font-size: 20px; line-height: 24px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	line-height: calc(2 * 7.77lvh)	1	line-height: 74.4366px
+853	479	width: 77.8099355vw	1	width: 663.71875px
+853	479	font-size: 30px; font-size: 30px; font: small-caps bolder 150% Inter, sans-serif	1	font-size: 30px; line-height: normal; font-weight: 900; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+853	479	padding: calc(0.5dvmin - 1em) clamp(1rem, 0VW, 3rem)	1	padding: 0px 16px
+853	479	width: 17.4531vw	1	width: 148.859375px
+853	479	font: bolder 0.1em/20px inherit	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	height: 2dvmin	1	height: 9.58px
+853	479	width: 28.3778vw	1	width: 242.0625px
+853	479	font-size: 0.2em; font: BOLD lighter condensed normal 600 12 serif	0	font-size: 4px; line-height: 12px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	flex: 1 1 calc(33.3vw + 0svh)	1	flex: 1 1 284.049px
+853	479	font-weight: bolder; font: bold Normal 0px 'A b', serif	1	font-size: 0px; line-height: normal; font-weight: 700; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+853	479	flex: 1 1 calc(0.3 * 2vb)	1	flex: 1 1 2.874px
+853	479	width: 106.013702vw	1	width: 904.296875px
+853	479	font: Normal normal bold lighter smaller Inter, sans-serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	font-size: calc(0.3 * 33.3lvh)	1	font-size: 47.8521px
+853	479	width: 47.4099vw	1	width: 404.40625px
+853	479	font-size: 30px; font: Normal 20PX Inter, sans-serif; font-size: 30px	1	font-size: 30px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+853	479	border-style: solid; border-left-width: min(0dvw, 0svh)	1	border-left-width: 0px
+853	479	font-kerning: normal; letter-spacing: 1em; font: lighter 1000 20PX A B	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+853	479	border-radius: min(-3vmin, 2em)	1	border-radius: 0px
+853	479	width: 79.5684vw	1	width: 678.703125px
+853	479	letter-spacing: 1em; font-size: 0.2em; font: small-caps medium A; letter-spacing: 1em	1	font-size: 16px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: A; letter-spacing: 16px; width: auto
+853	479	line-height: calc((100vw - 1e1dvh) / 3)	1	line-height: 268.367px
+853	479	width: 74.5164vw	1	width: 635.609375px
+853	479	font: small-caps normal bolder smaller/1 "x"; font-weight: 300	1	font-size: 16.6667px; line-height: 16.6667px; font-weight: 300; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+853	479	border-radius: 12.5vw clamp(1rem, 33.3vw, 3rem)	1	border-radius: 106.625px 48px
+853	479	width: 46.6369vw	1	width: 397.8125px
+853	479	line-height: 1.2; font: italic Normal BOLD normal 12px 'A b', serif; font-size: 0.2em	1	font-size: 4px; line-height: normal; font-weight: 700; font-kerning: auto; font-family: "A b", serif; letter-spacing: normal; width: auto
+853	479	border-radius: 12.5lvh	1	border-radius: 59.875px
+853	479	line-height: 1.2; font-size: 30px; font: bold BOLD normal 1.5rem/3vh Inter, sans-serif	0	font-size: 30px; line-height: 36px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+853	479	height: calc(0.5svmax - 1rem)	1	height: 0px
+853	479	letter-spacing: 1em; font-weight: 300; font: normal 1001 normal 12 A B	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+853	479	font-size: calc((100vw - 33.3vh) / 3)	1	font-size: 231.164px
+853	479	width: 67.3560229vw	1	width: 574.546875px
+853	479	font-family: C; font-family: C; font: bold min(3vw, 20px) "x"	1	font-size: 20px; line-height: normal; font-weight: 700; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+853	479	border-radius: 33.3vi	1	border-radius: 284.049px
+640	360	line-height: 2em; letter-spacing: 1em; font: bold 300 min(3vw, 20px)/ calc(50% + 1px) "x"	0	font-size: 20px; line-height: 40px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+640	360	box-shadow: 7.77vw 0.5vb red	1	box-shadow: rgb(255, 0, 0) 49.728px 1.8px 0px 0px
+640	360	width: 13.9160156vw	1	width: 89.0625px
+640	360	font: lighter 150% ; font-size: 0.2em	0	font-size: 4px; line-height: 12px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	gap: .7vb	1	gap: 2.52px
+640	360	line-height: 2em; font-size: 30px; font: normal BOLD normal 2vw/-1 'A b', serif	0	font-size: 30px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	box-shadow: 1e1vmin -3vH red	1	box-shadow: rgb(255, 0, 0) 36px -10.8px 0px 0px
+640	360	font-size: 30px; font-weight: bolder; font: smaller/ 50% Inter, sans-serif; line-height: 2em	1	font-size: 16.6667px; line-height: 33.3333px; font-weight: 400; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+640	360	gap: calc((100vw - 0vx) / 3) min(.7vmin, 12.5svmax)	0	gap: normal
+640	360	width: 130.273438vw	1	width: 833.75px
+640	360	font-size: 30px; line-height: 2em; font: 1001 1000 condensed 12 'A b', serif; font-weight: 300	0	font-size: 30px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	letter-spacing: min(33.3lvw, 40px)	1	letter-spacing: 40px
+640	360	width: 16.4722vw	1	width: 105.421875px
+640	360	font-family: C; font: bold bold 1.5rem/50% Inter, sans-serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: C; letter-spacing: normal; width: auto
+640	360	margin: calc(0.3 * 1dvb)	1	margin: 1.08px
+640	360	width: 2em; font: 0.1em/bold A inherit	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+640	360	gap: calc((100vw - 1lvw) / 3) clamp(1rem, 33.3svh, 3rem)	1	gap: 211.2px 48px
+640	360	width: 80.5322vw	1	width: 515.390625px
+640	360	font: bold condensed small-caps 1000 20PX ; font-weight: 300	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	inset: 1e1lvi	1	inset: 64px
+640	360	font: 0.1em/20px A inherit	1	font-size: 2px; line-height: 20px; font-weight: 400; font-kerning: auto; font-family: "A inherit"; letter-spacing: normal; width: auto
+640	360	border-style: solid; border-left-width: .7svmax	1	border-left-width: 4px
+640	360	width: 83.4668vw	1	width: 534.1875px
+640	360	letter-spacing: 1em; font-family: C; font: 20PX A B	1	font-size: 20px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: "A B"; letter-spacing: 20px; width: auto
+640	360	width: .7dvb	1	width: 2.52px
+640	360	width: 21.8164vw	1	width: 139.609375px
+640	360	line-height: 1.2; font: bolder medium A	1	font-size: 16px; line-height: normal; font-weight: 900; font-kerning: auto; font-family: A; letter-spacing: normal; width: auto
+640	360	border-style: solid; border-left-width: 12.5dvb	1	border-left-width: 45px
+640	360	font: lighter italic medium/ 2em Inter, sans-serif	1	font-size: 16px; line-height: 32px; font-weight: 400; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+640	360	top: calc(0.3 * 0lvh)	1	top: 0px
+640	360	width: 127.266vw	1	width: 814.5px
+640	360	font: 0 bolder calc(1em + 1px) 'A b', serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	margin-left: calc((100vw - .7vw) / 3)	1	margin-left: 211.84px
+640	360	font: lighter 600 BOLD 1001 0 Inter, sans-serif	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	line-height: calc(0.3 * .7lvh)	1	line-height: 0.756px
+640	360	width: 101.130371vw	1	width: 647.234375px
+640	360	font-size: 30px; font: medium "x"; font-family: C	1	font-size: 16px; line-height: normal; font-weight: 400; font-kerning: auto; font-family: C; letter-spacing: normal; width: auto
+640	360	inset: 1vh	1	inset: 3.6px
+640	360	width: 54.8779297vw	1	width: 351.21875px
+640	360	font-weight: 300; font: small-caps 1001 smaller/1 "x"; letter-spacing: 1em	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+640	360	padding: calc(2 * 0dvmin) calc(12.5vi + 1rem)	1	padding: 0px 96px
+640	360	width: 87.2363281vw	1	width: 558.3125px
+640	360	font-kerning: normal; letter-spacing: 1em; font: bolder bolder normal 2em/1.5 A, B, monospace	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: 20px; width: auto
+640	360	min-height: min(.7vw, 2em)	1	min-height: 4.48px
+640	360	font: 300 600 italic BOLD lighter medium/1.5 "x"; line-height: 1.2	0	font-size: 20px; line-height: 24px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	flex-basis: .7vh	1	flex-basis: 2.52px
+640	360	font-size: 30px; font: 1001 600 0 Inter, sans-serif	0	font-size: 30px; line-height: 90px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	transform: translate(1e1dvh, 0.5vw)	1	transform: translate(36px, 3.2px)
+640	360	width: 18.5742vw	1	width: 118.859375px
+640	360	font: 1000 medium/ normal Inter, sans-serif	1	font-size: 16px; line-height: normal; font-weight: 1000; font-kerning: auto; font-family: Inter, sans-serif; letter-spacing: normal; width: auto
+640	360	box-shadow: 2vw 12.5dvb red	1	box-shadow: rgb(255, 0, 0) 12.8px 45px 0px 0px
+640	360	width: 44.9560547vw	1	width: 287.71875px
+640	360	font: small-caps BOLD 1000 small-caps 0px/normal Inter, sans-serif; font-weight: 300	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	font-size: calc(1e1dvb + 1rem)	1	font-size: 52px
+640	360	line-height: 1.2; font: 12px / 2em "x"	1	font-size: 12px; line-height: 24px; font-weight: 400; font-kerning: auto; font-family: x; letter-spacing: normal; width: auto
+640	360	box-shadow: 33.3svmax 33.3dvmin red	1	box-shadow: rgb(255, 0, 0) 213.12px 119.88px 0px 0px
+640	360	width: 2em; font-weight: 300; font: italic BOLD 1001 2em/calc(1 + 1) serif; font-family: C	0	font-size: 20px; line-height: 60px; font-weight: 300; font-kerning: none; font-family: C; letter-spacing: normal; width: 40px
+640	360	gap: calc(100lvi + 1em)	1	gap: 660px
+640	360	font: italic smaller / calc(1em + 1px) serif; font-size: 30px	1	font-size: 30px; line-height: 31px; font-weight: 400; font-kerning: auto; font-family: serif; letter-spacing: normal; width: auto
+640	360	gap: calc(1e1vw - 1em)	1	gap: 44px
+640	360	width: 120.153809vw	1	width: 768.984375px
+640	360	font-size: 30px; font: 300 0 bolder normal condensed calc(1em + 1px) A B; font-kerning: normal	0	font-size: 30px; line-height: 90px; font-weight: 600; font-kerning: normal; font-family: "Times New Roman"; letter-spacing: normal; width: auto
+640	360	flex: 1 1 calc(2 * 7.77vb)	1	flex: 1 1 55.944px
+640	360	font-size: 30px; letter-spacing: 1em; font: lighter BOLD bold italic 1.5rem/bold serif	0	font-size: 30px; line-height: 90px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 30px; width: auto
+640	360	border-style: solid; border-left-width: calc(1svw + 7.77vw)	1	border-left-width: 56px
+640	360	width: 65.5273438vw	1	width: 419.375px
+640	360	letter-spacing: 1em; width: 2em; font: condensed Normal 600 small-caps 12/1.5 	0	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: 20px; width: 40px
+640	360	transform-origin: -3vb calc(2 * 1dvmin)	1	transform-origin: -10.8px 7.2px
+640	360	width: 22.6465vw	1	width: 144.9375px
+640	360	width: 2em; font: inherit	1	font-size: 20px; line-height: 60px; font-weight: 600; font-kerning: none; font-family: "Times New Roman"; letter-spacing: normal; width: 40px
+640	360	border-radius: .7svmax min(7.77vw, 40px)	1	border-radius: 4.48px 40px
+640	360	width: 96.2524414vw	1	width: 616.015625px
+640	360	font-weight: 300; width: 2em; font: bold condensed normal normal medium/normal A	1	font-size: 16px; line-height: normal; font-weight: 700; font-kerning: auto; font-family: A; letter-spacing: normal; width: 32px
+640	360	border-style: solid; border-left-width: min(.7vw, 40px)	1	border-left-width: 4px

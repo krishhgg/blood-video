@@ -9,13 +9,15 @@ pub const MAX_FINDINGS: u64 = 256
 /// Longest text of the project in a diagnostic, in bytes.
 priv const MAX_QUOTE: u64 = 200
 
+priv fn shortened(text: str) -> str { if text.len() > MAX_QUOTE { "${text[0..text.floor_char_boundary(MAX_QUOTE)]}…" } else { text.clone() } }
+
 fn Findings.error(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) { f.add(.Error, code, feature, message, source, fix) }
 
 /// The picture is drawn, but not exactly as in the browser.
 fn Findings.warning(mut f: Findings, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) { f.add(.Warning, code, feature, message, source, fix) }
 
 priv fn Findings.add(mut f: Findings, severity: bvideo.contract.Severity, code: str, feature: str, message: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
-    let quoted = if feature.len() > MAX_QUOTE { "${feature[0..feature.floor_char_boundary(MAX_QUOTE)]}…" } else { feature.clone() }
+    let quoted = shortened(feature)
     let new = bvideo.contract.Diagnostic {
         code: code.clone(), severity, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
     }
@@ -51,9 +53,12 @@ priv fn is_empty_address(address: str) -> bool {
 
 /// Whether an attribute is one that this package follows, or cannot change the picture.
 priv fn is_known(tag: str, a: Named) -> bool {
+    // `counts_as_sheet` has looked at them.
+    if tag == "style" { return true }
     match a.name {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
-        "src" => tag == "img",
+        "src" | "width" | "height" => tag == "img",
+        "type" => tag == "button",
         // An empty one leads to the page itself. That one counts as visited, and has another colour (`testdata/links.tsv`).
         "href" => tag == "a" && !is_empty_address(a.value),
         "target" | "rel" | "download" | "hreflang" | "referrerpolicy" => tag == "a",
@@ -76,26 +81,36 @@ priv fn instead_of(tag: str) -> str {
 /// Whether the size of a text is another one because of its font.
 priv fn is_plain_mono(s: TextStyle) -> bool { !s.has_size && s.families.len() == 1 && s.families[0].lower() == "monospace" }
 
-/// The style of an element, given the text style of its parent.
-priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
-    let start = Style { text: parent.clone() }
-    let own = own_styles(n, parent.in_list)
+/// The style of an element at `place`, given that of its parent.
+priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes: bool, mut found: Findings) -> Style {
+    let start = Style { text: parent.text.clone(), border_box: false }
+    let own = own_styles(n, m.inner_lists.contains(place))
     if own is .None { found.error("BV3020", "<${n.text}>", "this element is not supported", n.source, instead_of(n.text)) }
     for a in n.attributes {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
         if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
     }
-    if !n.class.trim_view().is_empty() {
-        found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
+    if !allows_classes && !n.class.trim_view().is_empty() {
+        found.error("BV2003", "className=\"${n.class}\"", "there can be a style sheet that is not read, so what the class of this <${n.text}> does is not known", n.source, "Write its styles in the inline `style` prop.")
     }
-    let s = read_style(own ?? [], n.style, move start, mut found, n.source)
-    if holds(LISTS, n.text) { s.text.in_list = true }
+    let lines = Findings { list: [] }
+    let s = read_style(own ?? [], n.style, m.elements[place], m, move start, parent, mut found, mut lines, n.source)
+    if !s.motion.is_empty() { look_at_motion(n, place, m, parent, allows_classes, mut s, mut found) }
+    for d in n.style {
+        if bvideo.css.is_property(d.name) || d.name.starts_with("--") { continue }
+        found.warning("BV2010", "${d.name}: ${d.value}", "a browser does not know this CSS property and ignores it", n.source, "Check the spelling, or remove it.")
+    }
+    report_doubts(m.elements[place], m, n.source, mut found)
+    s.is_button = n.text == "button"
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
-    if is_plain_mono(s.text) && !is_plain_mono(parent) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
+    if is_plain_mono(s.text) && !is_plain_mono(parent.text) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.
     if n.text == "br" {
         s.position = .Static
         if s.display != .None { s.display = .Inline }
     }
+    // Reset sheets make every picture a block, and then its place in a line does nothing.
+    let is_in_line = s.display.is_in_line() && s.position != .Absolute && (parent.display != .Flex || n.text == "br")
+    if is_in_line { for one in lines.list { found.list.push(one.clone()) } }
     s
 }

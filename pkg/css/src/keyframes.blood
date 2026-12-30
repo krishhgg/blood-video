@@ -1,0 +1,108 @@
+/// `@keyframes`, by CSS Animations Level 1, section 3.
+namespace bvideo.css
+
+/// The rule that counts for a name.
+@derive(Eq)
+pub struct Keyframes {
+    pub name: str
+    /// Whether it is known that this rule counts. Another one with the name can stand in a condition that is not known.
+    pub is_sure: bool
+    /// By their places from 0 to 1. Those with the same place are in the order of the style sheet, and the last one
+    /// that has a property counts.
+    pub frames: Vec<Keyframe>
+    priv layer: u32
+    /// `@-webkit-keyframes`
+    priv is_prefixed: bool
+}
+
+@derive(Eq)
+pub struct Keyframe { pub at: f64, pub declarations: Vec<FrameValue> }
+
+/// A declaration of a keyframe.
+@derive(Eq)
+pub struct FrameValue { pub name: str, pub value: str, pub sheet: str, pub line: u64, priv own: Own }
+
+/// Which of the rules with this name counts: the one in the strongest layer, and there the last one. One with a prefix
+/// only counts if there is no other. Recorded in `testdata/keyframes.tsv`.
+pub fn Styles.keyframes_of(s: Styles, name: str) -> Option<Keyframes> {
+    let best: Option<u64> = .None
+    let is_sure = true
+    for i in 0..s.keyframes.len() {
+        if s.keyframes[i].name != name { continue }
+        if !s.keyframes[i].is_sure { is_sure = false }
+        if best is .Some(old) && s.rank(old) > s.rank(i) { continue }
+        best = .Some(i)
+    }
+    let found = s.keyframes[best?].clone()
+    found.is_sure = is_sure
+    .Some(found)
+}
+
+/// The `@keyframes` that count, one for each name.
+pub fn Styles.keyframes(s: Styles) -> Vec<Keyframes> {
+    let names: Vec<str> = []
+    for one in s.keyframes { if !names.contains(one.name) { names.push(one.name.clone()) } }
+    let out: Vec<Keyframes> = []
+    for name in names { if s.keyframes_of(name) is .Some(one) { out.push(one) } }
+    out
+}
+
+priv fn Styles.rank(s: Styles, i: u64) -> (bool, u32) { (!s.keyframes[i].is_prefixed, s.layers.normal(s.keyframes[i].layer)) }
+
+/// The value of a declaration of a keyframe for an element that [[Cascader.look]] has seen. A `var()` that a browser
+/// cannot work out makes it `unset`. None if we cannot.
+pub fn Cascader.frame_value(mut c: Cascader, s: Styles, at: u64, d: FrameValue) -> Option<str> fails { TooMuchWork } {
+    if d.own.template == NO_TEMPLATE { return .Some(d.value.clone()) }
+    if d.own.template == BAD_TEMPLATE { return .None }
+    let (value, _) = c.filled(s, at, d.own.template.to_u64(), 0)?
+    match value {
+        .Known(text) => .Some(if text.trim_view().is_empty() { "unset" } else { text.trim() }),
+        .Invalid => .Some("unset"),
+        _ => .None,
+    }
+}
+
+fn Styles.add_keyframes(mut s: Styles, name: str, is_prefixed: bool, rule: Rule, around: Around, condition: Option<str>) {
+    let frames: Vec<Keyframe> = []
+    for item in rule.body {
+        let .Rule(one) = item else { continue }
+        let .Some(places) = places_of(one.prelude) else { continue }
+        let declarations: Vec<FrameValue> = []
+        for inner in one.body {
+            // Section 3: those with `!important` do not count.
+            let .Declaration(d) = inner else { continue }
+            if d.important { continue }
+            let value = without_comments_in(d.value)
+            let .Some(own) = own_of(d.name, value, mut s.templates, mut s.custom) else { continue }
+            declarations.push(FrameValue { name: d.name.clone(), value, sheet: s.sheets[around.sheet].clone(), line: d.line, own })
+        }
+        for at in places { frames.push(Keyframe { at, declarations: declarations.clone() }) }
+    }
+    // Sorting keeps the order of equal places.
+    frames.sort_by_key({ one => one.at })
+    s.keyframes.push(Keyframes { name: name.clone(), is_sure: condition.is_none(), frames, layer: around.layer, is_prefixed })
+}
+
+/// `from`, `to` and percentages from 0 to 100. With anything else in the list, the whole block does not count.
+priv fn places_of(selectors: str) -> Option<Vec<f64>> {
+    let out: Vec<f64> = []
+    for part in without_comments_in(selectors).split(",") {
+        match ascii_lower(name_of(std.bytes.of_str(part.trim_view()))) {
+            "from" => out.push(0.0),
+            "to" => out.push(1.0),
+            text => {
+                if !text.ends_with("%") { return .None }
+                let digits = text[..text.len() - 1]
+                for i in 0..digits.len() { if !(is_digit_byte(digits.byte(i)) || digits.byte(i) is '.' | '+' | '-' | 'e') { return .None } }
+                // A number cannot end with its point: CSS Syntax Level 3, section 4.3.12.
+                if digits.ends_with(".") { return .None }
+                let number = std.num.parse_f64(digits) ?? return .None
+                if !(number >= 0.0 && number <= 100.0) { return .None }
+                out.push(number / 100.0)
+            },
+        }
+    }
+    .Some(out)
+}
+
+priv fn is_digit_byte(c: u8) -> bool { c >= '0' && c <= '9' }
