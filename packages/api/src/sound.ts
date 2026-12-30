@@ -15,7 +15,7 @@ const isFrame = (value: unknown): value is number => typeof value === "number" &
 type Given = Record<string, unknown>;
 
 function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNode {
-  const { at, start, frozen, end } = useContext(Clock) ?? outside();
+  const { at, start, frozen, end, shownFrom = 0 } = useContext(Clock) ?? outside();
   const { durationInFrames: shownFor } = useVideoConfig();
   const source = sourceOf(given);
   const { src, muted, loop, volume, playbackRate, preservePitch, toneFrequency, audioStreamIndex, durationInFrames } = given;
@@ -59,7 +59,6 @@ function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNod
 
   // Recorded: a sound that begins between two frames is heard from the next one, and misses what came before it. A begin that only
   // rounding keeps off a frame counts as being on it. See Timed. `missed` comes from the begin, so that it is the same in each frame.
-  const local = at - start;
   const firstFrame = Math.ceil(start - 1e-6);
   const localFrame = Math.max(0, Math.round(at - firstFrame));
   const missed = Math.max(0, firstFrame - start) * rate;
@@ -75,11 +74,12 @@ function Sound({ given, isHtml5 }: { given: Given; isHtml5: boolean }): ReactNod
   if (behavior !== "repeat" && behavior !== "extend") stop("loopBehavior", `it must be "repeat" or "extend", but it is ${String(behavior)}`, "Check the value.");
   let gain: unknown = volume ?? 1;
   if (typeof gain === "function") {
+    // Recorded: it counts from the first frame that is heard, also where useCurrentFrame() does not. A begin between two frames counts.
     // The function gets the frame of the round, with its fraction, and the length of a round can depend on the file.
     if (loop && behavior === "repeat") {
       stop("volume", "a function for the volume of a sound that repeats is not supported yet", 'Set loopVolumeCurveBehavior="extend". The function then gets the frame since the sound began.');
       gain = 1;
-    } else gain = (gain as (frame: number) => unknown)(local);
+    } else gain = (gain as (frame: number) => unknown)(Math.max(0, at - shownFrom));
   }
   if (!(typeof gain === "number" && gain >= 0 && gain < Infinity)) {
     stop("volume", `it must be a number from 0, but it is ${String(gain)}`, "Check the value.");

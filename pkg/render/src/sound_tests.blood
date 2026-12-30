@@ -57,7 +57,7 @@ test "a speed or a trim that changes is found with any number of workers" {
             assert lines_said(said_of_sounds(at, "faster", workers, false)?) == ["Error 3 BV7003 <Audio playbackRate> 7/1"]
             // A sound that begins again, and two from one place of which one ends.
             assert lines_said(said_of_sounds(at, "again list", workers, false)?) == []
-            assert lines_said(said_of_sounds(at, "media", workers, false)?) == ["Error 5 BV7003 <Audio trimBefore> 4/1"]
+            assert lines_said(said_of_sounds(at, "media", workers, false)?) == []
             assert lines_said(said_of_sounds(at, "ends", workers, false)?) == ["Error 5 BV7003 <Audio trimAfter> 4/1"]
             assert lines_said(said_of_sounds(at, "html5", workers, false)?) == []
             assert lines_said(said_of_sounds(at, "faster", workers, true)?) == ["Warning 3 BV7001 Audio 0/12"]

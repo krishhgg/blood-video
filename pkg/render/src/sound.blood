@@ -110,7 +110,7 @@ priv fn setting_changes(now: Playing, prop: str, what: str) -> Found {
     at_frame(now.frame, bvideo.contract.Diagnostic { source: now.clip.source.clone(), ..d })
 }
 
-/// The sounds that go on with another speed or another trim. `all` has the frames of all workers, because one worker may have no two
+/// The sounds that go on with another speed or another end. `all` has the frames of all workers, because one worker may have no two
 /// frames that follow each other. The rule is in `docs/contracts/audio-timeline.md`.
 fn changed_settings(move all: Vec<Playing>) -> Vec<Found> {
     all.sort_by({ (a: Playing, b: Playing) -> std.Ordering => a.frame.cmp(b.frame) })
@@ -123,10 +123,9 @@ fn changed_settings(move all: Vec<Playing>) -> Vec<Found> {
             let (old, new) = (all[before..start], all[start..end])
             for now in new {
                 if is_changed(old, new, now, { c => c.playback_rate }) { found.push(setting_changes(now, "playbackRate", "a speed")) }
-                // Recorded: `Html5Audio` allows another trim in each frame. Not recorded for `Audio` of `@remotion/media`,
-                // which is the one that plays a file with one channel as loud as it is.
+                // Recorded: both components allow another `trimBefore` in each frame. An end that changes was not recorded for `Audio` of
+                // `@remotion/media`, which is the one that plays a file with one channel as loud as it is.
                 if now.clip.mono_volume != 1.0 { continue }
-                if is_changed(old, new, now, { c => c.trim_start }) { found.push(setting_changes(now, "trimBefore", "a trim")) }
                 if is_changed(old, new, now, { c => c.trim_end ?? -1.0 }) { found.push(setting_changes(now, "trimAfter", "a trim")) }
             }
         }
