@@ -152,7 +152,7 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
 }
 
 /// CSS 2.2, appendix E.
-fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || is_group(p.boxes[at].style) || p.layer(at).is_some() }
+fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || p.boxes[at].is_root || is_group(p.boxes[at].style) || p.layer(at).is_some() }
 
 /// `z-index`, if it has an effect on this box.
 fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
