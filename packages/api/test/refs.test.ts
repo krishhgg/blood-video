@@ -274,6 +274,13 @@ const MORE = await scriptOf(`
       }, [frame]);
       return h("main", null, h("p", { id: "", className: "text" }, text), frame < 1 ? h("b", { ref: b, id: "b" }) : null, h("s", { id: "s" }), h("i", null, h("u", { id: "twice" })), h("em", { id: "twice" }), h("i", { id: "hidden", style: { display: "none" } }), h("svg", null, h("g", { id: "g" })));
     },
+    /** React writes the class again only when its own value changes, in frame 2. */
+    Classes: () => {
+      const frame = useCurrentFrame(); const ref = useRef(null); const heard = useRef([]);
+      useLayoutEffect(() => { new MutationObserver((all) => heard.current.push(...all.map((one) => one.attributeName))).observe(ref.current, { attributes: true }); }, []);
+      useLayoutEffect(() => { if (frame === 0) ref.current.classList.add("on", "late"); if (frame === 1) ref.current.classList.toggle("late"); }, [frame]);
+      return h("main", null, h("b", { ref, className: frame < 2 ? "a" : "b" }), h("p", null, heard.current.join()));
+    },
     /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
     Order: () => {
       const frame = useCurrentFrame();
@@ -287,7 +294,7 @@ const MORE = await scriptOf(`
       return h("main", { ref: to("all") }, h("p", { key: "p" }, text), h("div", { key: "a", ref: to("a") }, "text", h("i", { ref: to("inA") })), ...(frame ? ["c", "b"] : ["b", "c"]).map((key) => h("div", { key, ref: to(key) })));
     },
     ...Object.fromEntries(Object.entries({
-      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click, cssText: (el) => el.style.cssText,
+      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.supports("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click, cssText: (el) => el.style.cssText,
       style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.accentColor, color: (el) => { el.style.color = "#fff"; return el.style.color; },
       digits: (el) => { el.style.width = "0.012345678px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
@@ -326,10 +333,19 @@ test("an element is found by its id", async () => {
   }
 });
 
+test("what classList writes is in the picture until React writes the class again", async () => {
+  const show = await more();
+  for (const [frame, wanted, heard] of [[0, "a on late", ""], [1, "a on", "class"], [2, "b", "class,class"]] as const) {
+    const { top, errors } = await show("Classes", frame);
+    const [b, p] = top!.children!;
+    assert.deepEqual([b!.className, textOf(p!), errors], [wanted, heard, []]);
+  }
+});
+
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
   for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "style", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
-    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 HTMLElement\.prototype\.)/, name);
+    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 (HTMLElement|DOMTokenList)\.prototype\.)/, name);
   }
   assert.deepEqual((await (await more())("Removes", 0)).errors, []);
 });
