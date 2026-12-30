@@ -6,10 +6,11 @@ namespace bvideo.encode_mac
 pub const STUCK_MS: u64 = 60000
 
 /// In the place of the picture's number: a call that opens an encoder, and one that is about sound.
-priv const OPENING: u64 = 4294967294
-priv const SOUND: u64 = 4294967293
+priv const OPENING: u64 = 4294967293
+priv const SOUND: u64 = 4294967292
 priv const LOW: u64 = 4294967295
-/// In the place of a call: a thread is ending the process because of it.
+/// In the place of a call: a thread is ending the process because of it. No call has this value, because its upper half is
+/// larger than [[OPENING]] plus one.
 priv const CLAIMED: u64 = 18446744073709551615
 
 /// A call that takes too long.
@@ -175,6 +176,19 @@ test "a claimed call never returns, and one that has returned cannot be claimed"
     // Whoever judged the first call cannot claim the next one.
     other.begin(.Some(5), 60000)
     assert !other.swap(old, CLAIMED) && other.returned()
+}
+
+test "no call looks like a claimed one, at any time" {
+    let c = CallTime.new()
+    defer c.close()
+    for now in [0u64, LOW, 3 * (LOW + 1) - 1] {
+        c.begin(.None, now)
+        assert c.returned()
+        c.begin_sound(now)
+        assert c.returned()
+        c.begin(.Some(1 << 40), now)
+        assert c.returned()
+    }
 }
 
 test "if the call returns at the moment of the claim, exactly one of the two threads wins" {
