@@ -5,7 +5,7 @@
 import { addToDocument, isEvaluating, only, pageSize, videoTime } from "./environment.ts";
 import { AbortController, AbortSignal } from "./abort.ts";
 import { getComputedStyle } from "./computed-style.ts";
-import { elementOf, MAKE, makeElement, makeElementNS } from "./element.ts";
+import { elementById, elementOf, MAKE, makeElement, makeElementNS } from "./element.ts";
 import { IntersectionObserver } from "./intersection-observer.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
@@ -72,7 +72,7 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
-  addToDocument({ [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS });
+  addToDocument({ getElementById: elementById, [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS });
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
   knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value), (value) => value === page);

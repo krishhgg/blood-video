@@ -3,7 +3,7 @@
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
-import { layoutPart } from "./sizes.ts";
+import { inPage, layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
 import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
@@ -147,8 +147,8 @@ function isStyle(part: string): boolean {
 const spelled = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
 const NO_STYLES = words("cssText length item parentRule getPropertyPriority");
 
-function styleOf(node: HostElement, reportElement: Report): object {
-  const report: Report = (part, why, fix) => reportElement(`style.${part}`, why, fix);
+function styleOf(node: HostElement, reportElement: Report): { style: object; writeAll: (text: string, by: string) => void } {
+  const report: Report = (part, why, fix) => reportElement(part.startsWith("setAttribute(") ? part : `style.${part}`, why, fix);
 
   const takeAway = (name: string, part: string) => {
     if (node.writable.style.names.some((other) => other !== name && belongTogether(name, other))) report(part, TOGETHER, FIX);
@@ -157,14 +157,14 @@ function styleOf(node: HostElement, reportElement: Report): object {
     else node.write(less);
   };
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext. Nothing of what was there stays. */
-  const writeAll = (text: string) => {
-    if (/[\\{}]|\/\*/.test(text)) report("cssText", "comments, escapes and blocks in it are not supported here", "Set the parts of .style one by one.");
+  const writeAll = (text: string, by: string) => {
+    if (/[\\{}]|\/\*/.test(text)) report(by, "comments, escapes and blocks in it are not supported here", "Set the parts of .style one by one.");
     node.write({ ...node.writable, written: null, style: { names: [], values: [] } });
     // Not at a semicolon in brackets or quotes.
     for (const one of text.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;])+/g) ?? []) {
       const [, name, value] = /^\s*([\w-]+)\s*:([^]*)$/.exec(one) ?? [];
       if (name === undefined || (!name.startsWith("--") && !isStyle(name.toLowerCase()))) continue; // A browser leaves it out.
-      if (value!.trim() !== "") write(spelled(name), value, "cssText");
+      if (value!.trim() !== "") write(spelled(name), value, by);
     }
   };
   const write = (name: string, value: unknown, part: string) => {
@@ -211,12 +211,12 @@ function styleOf(node: HostElement, reportElement: Report): object {
     },
   };
   const parts = Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method]));
-  return reporting(
+  const style = reporting(
     report,
     parts,
     (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
     (part, value) => {
-      if (part === "cssText") return writeAll(value === null ? "" : String(value));
+      if (part === "cssText") return writeAll(value === null ? "" : String(value), "cssText");
       if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
       if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
     },
@@ -224,6 +224,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
     Object.prototype,
     (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype,
   );
+  return { style, writeAll };
 }
 
 const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node instanceof HostText ? node.text : node.tag === PROBLEM ? "" : textOf(node.shownChildren))).join("");
@@ -261,7 +262,7 @@ const thePage = (): unknown => (globalThis as { document?: unknown }).document;
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
-  const style = styleOf(node, report);
+  const { style, writeAll } = styleOf(node, report);
 
   /** HTML writes the names of attributes small. A prop such as srcSet is kept as React gives it. */
   const attribute = (given: unknown, method: string): string => {
@@ -281,7 +282,11 @@ function build(node: HostElement): object {
   const change = (next: Content) => node.write(next);
   const methods = {
     ...listeners,
-    setAttribute: (name: unknown, value: unknown): void => change(withAttribute(node.writable, attribute(name, "setAttribute"), String(value))),
+    setAttribute: (name: unknown, value: unknown): void => {
+      // The same as writing cssText: https://drafts.csswg.org/cssom/#dom-elementcssinlinestyle-style
+      if (/^style$/i.test(String(name))) return writeAll(String(value), 'setAttribute("style")');
+      change(withAttribute(node.writable, attribute(name, "setAttribute"), String(value)));
+    },
     removeAttribute: (name: unknown): void => change(withAttribute(node.writable, attribute(name, "removeAttribute"), null)),
     getAttribute: (name: unknown): string | null => read(name, "getAttribute"),
     hasAttribute: (name: unknown): boolean => read(name, "hasAttribute") !== null,
@@ -334,6 +339,21 @@ class Behind extends Given {
 export const elementOfNode = (node: HostElement): object => (node.instance ??= new Behind(build(node), node));
 /** The node of an element that a project hands in, for example to an observer. Null for anything else. */
 export const elementOf = (value: unknown): HostElement | null => (Object(value) === value ? Behind.nodeOf(value as object) : null);
+
+/** The first element of the project with this id. https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid */
+export function elementById(given: unknown): object | null {
+  const id = String(given);
+  const search = (nodes: readonly HostNode[]): HostElement | null => {
+    for (const node of nodes) {
+      if (node instanceof HostText || node.tag === PROBLEM) continue;
+      const found = node.writable.attributes.get("id") === id ? node : search(node.shownChildren);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  const found = id === "" ? null : search(inPage());
+  return found === null ? null : elementOfNode(found);
+}
 
 // ---- Elements that the project makes itself. They are in no page, and nothing here puts them there, so nobody sees them.
 

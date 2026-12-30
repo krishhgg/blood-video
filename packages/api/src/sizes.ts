@@ -40,6 +40,8 @@ export interface Measured {
 }
 let source: () => Measured | null = () => null;
 export const measureWith = (given: typeof source): void => void (source = given);
+/** What React has in the page now. Nothing while no frame of a composition is made. */
+export const inPage = (): readonly HostNode[] => source()?.children ?? [];
 
 /**
  * Code that changes and reads each element in turn needs a layout for each. A frame with thousands of them would take minutes without a
