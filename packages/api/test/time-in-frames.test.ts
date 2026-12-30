@@ -330,16 +330,20 @@ test("a composition without a frame rate, or with a very low one, does not run f
   assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
 });
 
-test("a package that gives each style rule only once in a run leaves its error in all later frames", async () => {
+test("a package that gives each style rule only once in a run has it in the first frame, also if nobody asked for that one", async () => {
   const script = await scriptOf(`
     const given = new Set();
     const styled = (rule) => () => { const isNew = !given.has(rule); given.add(rule); const frame = useCurrentFrame(); return h("div", null, isNew && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame)); };
     const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
   `);
   const show = await viewer(await open(script));
-  for (const frame of [0, 1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), ["BV3012"], `frame ${frame}`);
-  // Also if nobody has asked for the frame that had the rule.
-  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), ["BV3012"]);
+  // The renderer reads the text of a <style> as a style sheet. In a browser that shows one frame after the other, the rule is gone in the second one too.
+  for (const [frame, text] of [".a { color: red }0", "1", "2"].entries()) {
+    const seen = await show("Once", frame);
+    assert.deepEqual([errors(seen.diagnostics), seen.text], [[], text], `frame ${frame}`);
+  }
+  const later = await viewer(await open(script))("Once", 3);
+  assert.deepEqual([errors(later.diagnostics), later.text], [[], "3"]);
   assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
 });
 
