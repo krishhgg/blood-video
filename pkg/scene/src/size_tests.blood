@@ -196,6 +196,6 @@ test "the contents are as large as in Chromium with styles that move or widen th
     provide { std.sys.Host } {
         let (count, refused, skipped, wrong) = compare_scroll("pkg/scene/testdata/scroll-more.txt")?
         assert std.text.join(wrong, "\n") == ""
-        assert "$count $refused $skipped" == "371 0 12"
+        assert "$count $refused $skipped" == "379 0 13"
     }
 }

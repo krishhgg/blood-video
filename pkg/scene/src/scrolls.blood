@@ -94,7 +94,8 @@ priv fn scrolls_with(laid: Laid, way: WayOut, slack: f64) -> Vec<(i64, i64)> {
         out[at] = (snap(right - p.border.left), snap(bottom - p.border.top))
         if at == 0 { continue }
         // Whether it has a size counts after its transform: a line that is turned has one.
-        let area = if b.style.clips { own } else { with_area(all, own) ?? own }
+        // Its own box always counts beside what is in it, also one without a height.
+        let area = if all is .Some(a) && !b.style.clips { around(a, own) } else { own }
         if !b.style.transform.is_empty() { area = after_transform(turn_of(b.style, 0.0, 0.0, p), area, slack) }
         // Places count from the box right around it, which an absolute box may leave.
         let (x, y) = (p.x, p.y)
@@ -121,9 +122,10 @@ priv fn areas_of(l: Lines) -> Vec<Reach> {
 /// The area around both. One without a width or a height does not count.
 priv fn with_area(known: Option<Reach>, b: Reach) -> Option<Reach> {
     if b.right <= b.left || b.bottom <= b.top { return known }
-    let .Some(a) = known else { return .Some(b) }
-    .Some(Reach { left: std.num.min(a.left, b.left), top: std.num.min(a.top, b.top), right: std.num.max(a.right, b.right), bottom: std.num.max(a.bottom, b.bottom) })
+    .Some(if known is .Some(a) { around(a, b) } else { b })
 }
+
+priv fn around(a: Reach, b: Reach) -> Reach { Reach { left: std.num.min(a.left, b.left), top: std.num.min(a.top, b.top), right: std.num.max(a.right, b.right), bottom: std.num.max(a.bottom, b.bottom) } }
 
 /// The whole layout units that an area touches after a transform.
 priv fn after_transform(m: [f64; 6], a: Reach, slack: f64) -> Reach {
