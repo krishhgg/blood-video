@@ -95,9 +95,13 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `image-opacity.html` has six images that are alone in such a group: moved by a fraction of a pixel, scaled, turned, with a size that is not a whole number, cropped, and under a round clip. In two more groups the image is next to a second drawing.
 
+### Pictures in several sizes
+
+The browser keeps the small copies that it makes of a picture. A small picture was seen to come out differently when another size of the same one had been drawn first. The browser draws on several threads, so on a page with many sizes the first one changed from run to run: `river.png` at 11x9 px differed by up to 7 of 255. A new paint does not help, because the copies stay. So the capture hides the page until everything is loaded, draws each picture once on its own in the order of the page, and only then paints the whole page.
+
 ### Backgrounds under images
 
-The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture loads everything first and then paints the page from scratch.
+The browser does not paint a background that an opaque image covers completely. Under rounded corners this shows: the edge pixels blend the image with the page, without the box's own colour. The third box in `image-fixed.html` tests it. The browser can only do this when the image has loaded before the paint, so the capture paints the page from scratch at the end.
 
 ### Other machines
 
