@@ -1,0 +1,383 @@
+/// Inline `<svg>`: what is in it, as a list of shapes. Its box is laid out like that of an image.
+///
+/// "SVG 2" is https://www.w3.org/TR/SVG2/. What a document does not say is recorded, see `testdata/svg-boxes.txt` and
+/// the pages `fixtures/layout/svg-*.html`.
+namespace bvideo.scene
+
+/// `fill` or `stroke`. `currentcolor` is inherited as the word, so it means the colour of the shape itself.
+@derive(Copy, Eq, Show)
+pub enum Ink { None, Current, Color(bvideo.contract.Color) }
+
+/// What shapes take over from the elements around them, those of HTML included. SVG 2, chapter 13.
+@derive(Eq, Show)
+pub struct ShapeStyle {
+    pub fill: Ink = .Color(BLACK)
+    pub stroke: Ink = .None
+    pub fill_opacity: f64 = 1.0
+    pub stroke_opacity: f64 = 1.0
+    pub stroke_width: f64 = 1.0
+    pub rule: bvideo.contract.FillRule = .NonZero
+    pub cap: bvideo.contract.Cap = .Butt
+    pub join: bvideo.contract.Join = .Miter
+    pub miter_limit: f64 = 4.0
+    pub has_dashes: bool = false
+}
+
+/// One step in painting an `<svg>`, in the order of the document.
+priv enum Mark {
+    /// Opens a group with this opacity.
+    Open(f64),
+    Close,
+    /// `rect` is there if the shape is an upright box with square corners. Then it is that of `path`.
+    Shape { path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.Rect>, fill: bvideo.contract.Color, stroke: bvideo.contract.Color, style: ShapeStyle, tag: str, source: Option<bvideo.contract.SourcePos> },
+}
+
+@derive(std.Default)
+priv struct Drawing {
+    /// x, y, width and height of `viewBox`.
+    view: Option<[f64; 4]> = .None
+    marks: Vec<Mark> = []
+}
+
+/// These draw nothing by themselves. SVG 2, 5.4 and 5.8. A reference to what is in `<defs>` is reported where it stands.
+priv const SILENT: [str; 4] = ["defs", "title", "desc", "metadata"]
+
+/// They change another element while time goes on. SVG Animations 2, https://svgwg.org/specs/animations/, 2.5: the one that `href`
+/// names, or else the one around them.
+priv const ANIMATIONS: [str; 4] = ["animate", "animateMotion", "animateTransform", "set"]
+
+/// The attributes that count as declarations with the lowest rank, in this list for an `<svg>` and all shapes. SVG 2, 6.6.
+priv const PRESENTATION: [str; 14] = [
+    "color", "display", "fill", "fill-opacity", "fill-rule", "opacity", "stroke", "stroke-dasharray", "stroke-dashoffset",
+    "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width",
+]
+
+/// The attributes that say where a shape is. None if the element is not supported in an `<svg>`.
+priv fn places_of(tag: str) -> Option<Vec<str>> {
+    .Some(match tag {
+        "g" => [],
+        "path" => ["d"],
+        "rect" => ["x", "y", "width", "height", "rx", "ry"],
+        "circle" => ["cx", "cy", "r"],
+        "ellipse" => ["cx", "cy", "rx", "ry"],
+        "line" => ["x1", "y1", "x2", "y2"],
+        "polyline" | "polygon" => ["points"],
+        _ => return .None,
+    })
+}
+
+/// Whether an attribute of an element in an `<svg>`, or of the `<svg>` itself, cannot change the picture.
+priv fn is_silent_in_svg(name: str) -> bool {
+    match name {
+        // `clip-rule` only counts in a `<clipPath>`: CSS Masking 1, section 6.2.
+        "id" | "role" | "tabindex" | "focusable" | "xmlns" | "xmlns:xlink" | "version" | "clip-rule" | "pointer-events" => true,
+        _ => name.starts_with("data-") || name.starts_with("aria-"),
+    }
+}
+
+/// The declarations that the attributes of an `<svg>` or a shape stand for.
+priv fn presentation(n: Node) -> Vec<(str, str)> {
+    // The only style that a browser has for it itself: SVG 2, "User Agent Style Sheet".
+    let out: Vec<(str, str)> = if n.text == "svg" { [("overflow", "hidden")] } else { [] }
+    for a in n.attributes {
+        if holds(PRESENTATION, a.name) { out.push((a.name.clone(), a.value.clone())) }
+        // SVG 2, 7.2: both are properties of an `<svg>`. A number alone is in pixels.
+        if n.text == "svg" && (a.name == "width" || a.name == "height") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) }
+    }
+    out
+}
+
+/// A length in an attribute, in units of the drawing. None for every other unit.
+priv fn attribute_length(text: str) -> Option<f64> {
+    let v = Values.read(text) catch { BadValue { .. } => return .None }
+    let value = v.next() catch { BadValue { .. } => return .None }
+    if !v.is_empty() { return .None }
+    match value {
+        .Number { value: n, .. } => if n.abs() <= MAX_LENGTH { .Some(n) } else { .None },
+        .Dimension { number, unit: "px" } => if number.abs() <= MAX_LENGTH { .Some(number) } else { .None },
+        _ => .None,
+    }
+}
+
+/// The length in this attribute, if it is there.
+priv fn number_in(n: Node, name: str) -> Option<f64> {
+    for a in n.attributes { if a.name == name { return attribute_length(a.value) } }
+    .None
+}
+
+priv fn view_box(text: str) -> Option<[f64; 4]> {
+    let v = Values.read(text) catch { BadValue { .. } => return .None }
+    let out = [0.0f64; 4]
+    for i in 0..4u64 {
+        if i > 0 { let _ = v.take(.Comma) }
+        let next = v.next() catch { BadValue { .. } => return .None }
+        let .Number { value, .. } = next else { return .None }
+        if value.abs() > MAX_LENGTH { return .None }
+        out[i] = value
+    }
+    if !v.is_empty() || out[2] <= 0.0 || out[3] <= 0.0 { return .None }
+    .Some(out)
+}
+
+priv fn refuse_attribute(a: Named, n: Node, mut found: Findings) {
+    found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported on this <${n.text}>", n.source, "Remove it, or use one of the forms that docs/css.md lists for SVG.")
+}
+
+/// Whether an attribute of an `<svg>` is one that `drawing_of` or `presentation` follows.
+priv fn is_known_on_svg(a: Named) -> bool {
+    match a.name {
+        "width" | "height" => if attribute_length(a.value) is .Some(px) { px >= 0.0 } else { false },
+        "viewBox" => view_box(a.value).is_some(),
+        "preserveAspectRatio" => a.value == "xMidYMid" || a.value == "xMidYMid meet",
+        name => holds(PRESENTATION, name) || is_silent_in_svg(name),
+    }
+}
+
+/// The contents of an `<svg>`. `style` is its own.
+priv fn drawing_of(t: Tree, place: u64, style: Style, mut found: Findings) -> Drawing {
+    let d = Drawing {}
+    for a in t.node(place).attributes { if a.name == "viewBox" { d.view = view_box(a.value) } }
+    for child in t.children(place) { add_marks(t, child, style.text, mut d, mut found) }
+    d
+}
+
+priv fn add_marks(t: Tree, place: u64, parent: TextStyle, mut d: Drawing, mut found: Findings) {
+    let n = t.node(place)
+    // Text that is not in a `<text>` is not drawn.
+    if n.kind == .Text { return }
+    if holds(SILENT, n.text) {
+        refuse_effects(t, place, false, mut found)
+        return
+    }
+    let .Some(places) = places_of(n.text) else {
+        refuse_element(n, mut found)
+        return
+    }
+    if !n.class.trim_view().is_empty() {
+        found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
+    }
+    for a in n.attributes {
+        let is_place = holds(places, a.name)
+        let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) }
+        if !is_known { refuse_attribute(a, n, mut found) }
+    }
+    let declarations: Vec<Named> = []
+    for s in n.style {
+        // The other properties can mean something in an `<svg>`, but not the same as on a box.
+        if holds(PRESENTATION, s.name) || s.name.starts_with("--") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" {
+            found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
+        }
+    }
+    let s = read_style(presentation(n), declarations, Style { text: parent.clone() }, mut found, n.source)
+    if s.display == .None {
+        // An animation in it could show it again.
+        refuse_effects(t, place, true, mut found)
+        return
+    }
+    let is_group = s.opacity < 1.0
+    if is_group { d.marks.push(.Open(s.opacity)) }
+    if n.text != "g" {
+        for child in t.children(place) {
+            let inner = t.node(child)
+            if inner.kind == .Text { continue }
+            if holds(SILENT, inner.text) { refuse_effects(t, child, false, mut found) } else { refuse_element(inner, mut found) }
+        }
+    }
+    if n.text == "g" {
+        for child in t.children(place) { add_marks(t, child, s.text, mut d, mut found) }
+    } else {
+        let shape = s.text.shape.clone()
+        let (fill, line) = (ink_color(shape.fill, shape.fill_opacity, s.text.color), ink_color(shape.stroke, shape.stroke_opacity, s.text.color))
+        let stroke = if shape.stroke_width > 0.0 { line } else { CLEAR }
+        if fill.a > 0.0 || stroke.a > 0.0 {
+            let path = path_of(n, mut found)
+            if !path.is_empty() { d.marks.push(.Shape { path, rect: box_of(n), fill, stroke, style: shape, tag: n.text.clone(), source: n.source.clone() }) }
+        }
+    }
+    if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
+}
+
+priv fn refuse_element(n: Node, mut found: Findings) {
+    found.error("BV3020", "<${n.text}> in an <svg>", "this element is not supported", n.source, "Remove it, or use a picture of it in an <img>.")
+}
+
+/// Reports what is in an element that draws nothing, but can change what is drawn elsewhere: a style sheet and animations.
+/// Without `all`, only animations that name another element.
+priv fn refuse_effects(t: Tree, place: u64, all: bool, mut found: Findings) {
+    for child in t.children(place) {
+        let n = t.node(child)
+        if n.kind == .Text { continue }
+        let is_linked = n.attributes.any({ a => a.name == "href" || a.name == "xlink:href" })
+        if n.text == "style" || (holds(ANIMATIONS, n.text) && (all || is_linked)) { refuse_element(n, mut found) }
+        refuse_effects(t, child, all, mut found)
+    }
+}
+
+/// The colour of a paint. Its alpha is multiplied with `fill-opacity` or `stroke-opacity`.
+priv fn ink_color(ink: Ink, opacity: f64, current: bvideo.contract.Color) -> bvideo.contract.Color {
+    let c = match ink { .None => return CLEAR, .Current => current, .Color(c) => c }
+    let part = opacity.to_f32()
+    bvideo.contract.Color { r: c.r * part, g: c.g * part, b: c.b * part, a: c.a * part }
+}
+
+/// The outline of a shape, or nothing if it has no size. SVG 2, chapter 10: what is missing is 0, or for a radius of a
+/// `<rect>` or an `<ellipse>` as large as the other one.
+priv fn path_of(n: Node, mut found: Findings) -> Vec<bvideo.contract.Segment> {
+    // A negative size is a mistake.
+    for a in n.attributes {
+        if holds(["width", "height", "r", "rx", "ry"], a.name) && (attribute_length(a.value) ?? 0.0) < 0.0 {
+            refuse_attribute(a, n, mut found)
+            return []
+        }
+    }
+    let radius: fn(Option<f64>) -> Option<f32> = { r => if r is .Some(v) { .Some(f(v)) } else { .None } }
+    let (rx, ry) = (radius(number_in(n, "rx")), radius(number_in(n, "ry")))
+    let words = if n.text == "path" { "d" } else { "points" }
+    let data = ""
+    for a in n.attributes { if a.name == words { data = a.value.clone() } }
+    let read = match n.text {
+        "rect" => bvideo.svg.rect(side(n, "x"), side(n, "y"), side(n, "width"), side(n, "height"), rx, ry),
+        "circle" => bvideo.svg.circle(side(n, "cx"), side(n, "cy"), side(n, "r")),
+        "ellipse" => bvideo.svg.ellipse(side(n, "cx"), side(n, "cy"), rx, ry),
+        "line" => bvideo.svg.line(side(n, "x1"), side(n, "y1"), side(n, "x2"), side(n, "y2")),
+        _ => listed(n.text, data) catch { bvideo.svg.TooLong { .. } => {
+            found.error("BV5010", "<${n.text}> that is too long", "it has more than ${bvideo.svg.MAX_SEGMENTS} lines and curves, or its text more than ${bvideo.svg.MAX_BYTES} bytes", n.source, "Split it into several shapes.")
+            return []
+        } },
+    }
+    if read.problem is .Some(place) {
+        found.warning("BV3022", "$words of a <${n.text}>", "there is a mistake at byte $place. A browser leaves out what comes after it, and so does this picture", n.source, "Correct it.")
+    }
+    [segment_of(s) for s in read.segments]
+}
+
+/// A number in an attribute, or 0 if it is not there.
+priv fn side(n: Node, name: str) -> f32 { f(number_in(n, name) ?? 0.0) }
+
+/// The shapes that are written as a list.
+priv fn listed(tag: str, data: str) -> bvideo.svg.Path fails { bvideo.svg.TooLong } {
+    if tag == "path" { return bvideo.svg.parse_path(data)? }
+    if tag == "polygon" { return bvideo.svg.polygon(data)? }
+    bvideo.svg.polyline(data)?
+}
+
+priv fn segment_of(s: bvideo.svg.Segment) -> bvideo.contract.Segment {
+    match s {
+        .Move { to } => .Move { to },
+        .Line { to } => .Line { to },
+        .Quad { control, to } => .Quad { control, to },
+        .Cubic { first, second, to } => .Cubic { first, second, to },
+        .Conic { control, to, weight } => .Conic { control, to, weight },
+        .Close => .Close,
+    }
+}
+
+/// The box of a `<rect>` with square corners.
+priv fn box_of(n: Node) -> Option<bvideo.contract.Rect> {
+    if n.text != "rect" { return .None }
+    let rx = number_in(n, "rx") ?? (number_in(n, "ry") ?? 0.0)
+    if rx > 0.0 && (number_in(n, "ry") ?? rx) > 0.0 { return .None }
+    .Some(bvideo.contract.Rect { x: side(n, "x"), y: side(n, "y"), width: side(n, "width"), height: side(n, "height") })
+}
+
+/// The natural size of an `<svg>`, and whether layout can use it. A side that has no attribute must be set in pixels
+/// by a style, and a ratio in `viewBox` that is not that of the attributes counts only if one side follows the other.
+priv fn svg_size(n: Node, s: Style, d: Drawing, mut found: Findings) -> (i64, i64) {
+    let (width, height) = (number_in(n, "width"), number_in(n, "height"))
+    let is_fixed = s.width is .Set(.Px(_)) && s.height is .Set(.Px(_))
+    if !is_fixed {
+        if width.is_none() || height.is_none() {
+            found.error("BV5001", "<svg> without a size", "its size would follow from the space around it, which is not supported yet", n.source, "Give it `width` and `height`, as attributes or in `style`, in pixels.")
+        } else if d.view is .Some(v) && ((width ?? 0.0) * v[3] - (height ?? 0.0) * v[2]).abs() > 0.000001 * v[2] * v[3] {
+            found.error("BV5001", "<svg> with two ratios", "`width` and `height` have another ratio than `viewBox`, and the style leaves a side open", n.source, "Set `width` and `height` in `style`, in pixels.")
+        }
+    }
+    (units(width ?? 0.0), units(height ?? 0.0))
+}
+
+/// Paints the contents of an `<svg>`. It starts at a whole pixel, and is cut off at whole pixels.
+fn Painter.drawing(mut p: Painter, at: u64) {
+    let d = std.mem.take(mut p.boxes[at].drawing)
+    if d.marks.is_empty() { return }
+    let (x, y, w, h) = p.content_box(at)
+    if w == 0 || h == 0 { return }
+    p.clip_to(p.sites[at].clips.clone(), at)
+    let whole = Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() }
+    if !p.is_seen(at, whole) { return }
+    let is_on_page = p.is_on_page(whole)
+    if is_on_page { p.seen += 1 }
+    let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
+    // SVG 2, 8.2, for `xMidYMid meet`, with the size before it is rounded.
+    let m = [1.0f64, 0.0, 0.0, 1.0, 0.0, 0.0]
+    if d.view is .Some(v) {
+        let (width, height) = (raw.right - raw.left, raw.bottom - raw.top)
+        let scale = std.f64.min(width / v[2], height / v[3])
+        m = [scale, 0.0, 0.0, scale, (width - v[2] * scale) / 2.0 - v[0] * scale, (height - v[3] * scale) / 2.0 - v[1] * scale]
+    }
+    let start = [1.0f64, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]
+    p.commands.push(.PushTransform { matrix: matrix_of(start), pure_scale: false })
+    p.push_clip(at, "<svg>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
+    let map = times(p.map(), times(start, m))
+    let before = p.layers
+    for mark in d.marks {
+        match mark {
+            .Open(opacity) => {
+                p.commands.push(.PushLayer { opacity: f(opacity) })
+                p.layers += 1
+                p.check_depth(at, "opacity")
+            },
+            .Close => {
+                p.commands.push(.PopLayer)
+                p.layers -= 1
+            },
+            .Shape { path, rect, fill, stroke, style: s, tag, source } => {
+                p.commands.push(.PushTransform { matrix: matrix_of(m), pure_scale: false })
+                if fill.a > 0.0 {
+                    p.commands.push(if rect is .Some(rect) { .FillRect { rect, color: fill } } else { .FillPath { path: path.clone(), rule: s.rule, smooth: true, paint: .Solid { color: fill } } })
+                }
+                let is_thin = is_thin_line(s.stroke_width, map)
+                if stroke.a > 0.0 && (s.has_dashes || is_thin) {
+                    if is_on_page { p.found.error("BV5010", "<$tag>", if s.has_dashes { "lines with dashes are not drawn yet" } else { "lines of at most 1 px are not drawn yet" }, source, if s.has_dashes { "Remove `stroke-dasharray`." } else { "Make the line wider, or the <svg> larger." }) }
+                } else if stroke.a > 0.0 && frame_of_line(rect, s, map) is .Some((outer, inner)) {
+                    let has_hole = inner.rect.width > 0.0 && inner.rect.height > 0.0
+                    p.commands.push(if has_hole { .FillRing { outer, inner, color: stroke } } else { .FillRect { rect: outer.rect, color: stroke } })
+                } else if stroke.a > 0.0 {
+                    // Only miter joins have a limit, and only dashes an offset.
+                    p.commands.push(.StrokePath {
+                        path: path.clone(), width: f(s.stroke_width), cap: s.cap, join: s.join, miter_limit: if s.join is .Miter { f(s.miter_limit) } else { bvideo.contract.DEFAULT_MITER_LIMIT },
+                        dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: stroke },
+                    })
+                }
+                p.commands.push(.PopTransform)
+            },
+        }
+    }
+    p.layers = before
+    p.commands.push(.PopClip)
+    p.commands.push(.PopTransform)
+}
+
+/// The outside and the inside of the line around a `<rect>` with sharp corners, if it is upright on the page or turned by 90 degrees.
+/// Chromium covers pixels by the exact place of such a line, as with a box, and not in quarters of rows, as with a `<path>` of the
+/// same shape. "Lines around a rectangle" in docs/drawing.md has the recordings.
+priv fn frame_of_line(sharp: Option<bvideo.contract.Rect>, s: ShapeStyle, map: [f64; 6]) -> Option<(bvideo.contract.RoundedRect, bvideo.contract.RoundedRect)> {
+    let .Some(rect) = sharp else { return .None }
+    let is_upright = (map[1] == 0.0 && map[2] == 0.0) || (map[0] == 0.0 && map[3] == 0.0)
+    // SVG 2, 13.5.5: a corner of 90 degrees is a miter if the limit is at least the square root of 2.
+    if !is_upright || s.has_dashes || !(s.join is .Miter) || s.miter_limit * s.miter_limit < 2.0 { return .None }
+    let width = f(s.stroke_width)
+    let outer = bvideo.contract.RoundedRect { rect, radii: SQUARE_RADII }.outside(width / 2.0, bvideo.contract.Point { x: 0.0, y: 0.0 }) catch { bvideo.contract.TooFar { .. } => return .None }
+    let inner = outer.inside(width, width, width, width) catch { bvideo.contract.BadBorder { .. } => return .None }
+    .Some((outer, inner))
+}
+
+priv fn matrix_of(m: [f64; 6]) -> bvideo.contract.Transform { bvideo.contract.Transform { a: f(m[0]), b: f(m[1]), c: f(m[2]), d: f(m[3]), e: f(m[4]), f: f(m[5]) } }
+
+/// Whether a line of this width has at most 1 px on the page, as `pkg/draw` measures it: docs/drawing.md, "Lines along paths".
+priv fn is_thin_line(width: f64, m: [f64; 6]) -> bool {
+    let rough: fn(f32, f64, f64) -> f32 = { width, x, y =>
+        let (a, b) = ((width * f(x)).abs(), (width * f(y)).abs())
+        if a > b { a + b / 2.0 } else { b + a / 2.0 }
+    }
+    rough(f(width), m[0], m[1]) <= 1.0 && rough(f(width), m[2], m[3]) <= 1.0
+}

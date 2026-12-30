@@ -41,6 +41,9 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "padding-right" => s.padding.b == wanted.padding.b,
         "padding-bottom" => s.padding.c == wanted.padding.c,
         "padding-left" => s.padding.d == wanted.padding.d,
+        "overflow-x" | "overflow-y" | "overflow-inline" | "overflow-block" => value == "hidden" && s.clips,
+        // An <svg> is cut at its content box, and a padding on it is reported.
+        "overflow-clip-margin" if value == "content-box" => return .None,
         // What no picture shows, and what `text-decoration-line` and `white-space-collapse` say.
         "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
         // Only text from right to left could show it.
@@ -128,7 +131,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
     }
     assert wrong == []
     drawn.sort()
-    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
+    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong svg time tt u ul var"
 } }
 
 test "layouts with the browser's own styles are as in Chromium" {

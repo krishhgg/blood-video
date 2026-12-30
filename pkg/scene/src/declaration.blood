@@ -85,6 +85,32 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
 
+        // SVG 2, chapter 13. Without a width they do nothing on the elements of HTML, but their shapes inherit them.
+        "fill" => c.style.text.shape.fill = read_ink(mut v)?,
+        "stroke" => c.style.text.shape.stroke = read_ink(mut v)?,
+        "fill-opacity" => c.style.text.shape.fill_opacity = read_opacity(mut v)?,
+        "stroke-opacity" => c.style.text.shape.stroke_opacity = read_opacity(mut v)?,
+        "stroke-width" => {
+            let width = read_line(mut v, em)?
+            if width < 0.0 { fail BadValue {} }
+            c.style.text.shape.stroke_width = width
+        },
+        "stroke-dasharray" => {
+            c.style.text.shape.has_dashes = !v.take_word("none")
+            // Whatever they are, dashes are reported where they would show.
+            while !v.is_empty() { let _ = v.next()? }
+        },
+        "stroke-dashoffset" => { let _ = read_line(mut v, em)? },
+        "stroke-miterlimit" => {
+            let limit = read_factor(mut v)?
+            // SVG 2, 13.5.5: less than 1 is a mistake.
+            if limit < 1.0 { fail BadValue {} }
+            c.style.text.shape.miter_limit = limit
+        },
+        "stroke-linecap" => c.style.text.shape.cap = pick(mut v, [("butt", bvideo.contract.Cap.Butt), ("round", .Round), ("square", .Square)])?,
+        "stroke-linejoin" => c.style.text.shape.join = pick(mut v, [("miter", bvideo.contract.Join.Miter), ("round", .Round), ("bevel", .Bevel)])?,
+        "fill-rule" => c.style.text.shape.rule = pick(mut v, [("nonzero", bvideo.contract.FillRule.NonZero), ("evenodd", .EvenOdd)])?,
+
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
             c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])? }
@@ -147,11 +173,7 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         },
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
-        "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
-            .Number { value: n, .. } => n,
-            .Percent(p) => p / 100.0,
-            _ => fail BadValue {},
-        }, 0.0, 1.0),
+        "opacity" => c.style.opacity = read_opacity(mut v)?,
         "background-color" => c.style.background = read_color(mut v, current)?,
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "background" => {
@@ -177,6 +199,31 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             fail UnknownProperty {}
         },
     }
+}
+
+priv fn read_opacity(mut v: Values) -> f64 fails { BadValue } {
+    std.f64.clamp(match v.next()? {
+        .Number { value: n, .. } => n,
+        .Percent(p) => p / 100.0,
+        _ => fail BadValue {},
+    }, 0.0, 1.0)
+}
+
+/// A paint of one colour. `url()` fails like every other name.
+priv fn read_ink(mut v: Values) -> Ink fails { BadValue } {
+    if v.take_word("none") { return .None }
+    if v.take_word("currentcolor") { return .Current }
+    .Color(read_color(mut v, BLACK)?)
+}
+
+/// A length in a drawing, where a number alone is in units of the drawing.
+priv fn read_line(mut v: Values, em: f64) -> f64 fails { BadValue } {
+    let n = if !v.is_empty() && v.tokens[v.at] is .Number { value, .. } {
+        v.at += 1
+        value
+    } else { read_px(mut v, em)? }
+    if n.abs() > MAX_LENGTH { fail BadValue {} }
+    n
 }
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image

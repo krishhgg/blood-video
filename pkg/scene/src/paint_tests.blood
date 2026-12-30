@@ -193,6 +193,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
+                // The last 80 columns have what is not a ring: other corners, and a <path>.
+                if name == "svg-frames" && (different_in(pixels, wanted, page.width, 0, 560, 3) > 0 || different_in(pixels, wanted, page.width, 560, 640, 30) > 0) { wrong.push("$name: a line around a <rect> covers something else\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
                 if name == "thin-clips" && different(pixels, wanted, 20) > 0 { wrong.push("$name: something is missing, or should not be there\n") }
                 for m in misses(pixels, wanted, page) { wrong.push("$name: $m\n") }
@@ -384,6 +386,11 @@ test "what is too large, too far away or too deep is reported" {
         }
     }
     assert fits_a_message(Vec.filled(100000, .PopClip), 0) && !fits_a_message(Vec.filled(600000, .PopClip), 0)
+    // Each path is within its own limit, and together they are too long.
+    let far = bvideo.contract.Point { x: 9.0, y: 9.0 }
+    let long: Vec<bvideo.contract.Segment> = Vec.filled(bvideo.contract.MAX_SEGMENTS, .Cubic { first: far, second: far, to: far })
+    let paths: fn(u64, Vec<bvideo.contract.Segment>) -> Vec<bvideo.contract.Command> = { n, path => Vec.filled(n, .FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: .Solid { color: BLACK } }) }
+    assert fits_a_message(paths(40, long), 0) && !fits_a_message(paths(41, long), 0)
 }
 
 test "a border that a scale makes thinner than a pixel is drawn with a warning" {
