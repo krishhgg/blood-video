@@ -64,7 +64,7 @@ test "a font with other tables loads only if it does in Chromium, and takes the 
                 let id: Option<u32> = try { .Some(f.glyph_id(0xE000)?) } catch { Malformed { .. } => .None }
                 let m = f.line_metrics(100 * ONE)?
                 let work = LINE_WORK
-                let width: i64 = if id.is_none() { 0 } else if (id ?? 0) == 0 { other } else { advance_of(f, units_at(f, (id ?? 0).to_u64(), Weight.fixed(), mut work)?, 100 * ONE) * 64 / ONE }
+                let width: i64 = if id.is_none() { 0 } else if (id ?? 0) == 0 { other } else { advance_of(f.units, units_at(f, (id ?? 0).to_u64(), Weight.fixed(), mut work)?, 100 * ONE) * 64 / ONE }
                 "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},$width"
             } catch {
                 Malformed { .. } => "refused",
@@ -178,7 +178,7 @@ priv fn measured(move data: Vec<u8>) -> str fails { Malformed, Unsupported, OutO
     let f = parse(move data)?
     let m = f.line_metrics(100 * ONE)?
     let work = LINE_WORK
-    let width = advance_of(f, units_at(f, f.glyph_id(0xE000)?.to_u64(), Weight.fixed(), mut work)?, 100 * ONE)
+    let width = advance_of(f.units, units_at(f, f.glyph_id(0xE000)?.to_u64(), Weight.fixed(), mut work)?, 100 * ONE)
     "${m.ascent * 64 / ONE},${m.descent * 64 / ONE},${width * 64 / ONE}"
 }
 

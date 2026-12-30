@@ -124,7 +124,8 @@ priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s
         }
         let values: Vec<Vec<Option<str>>> = []
         if m.now.values.lookup(place) is .Some(all) { for (name, own) in all { if name == k.name { values = own.clone() } } }
-        let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone(), units: units_at(m, place) }
+        let units = Units { zero: zero_width(m.zeros, base.text) ?? -1.0, ..units_at(m, place) }
+        let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone(), units }
         mover.move_to(where_now, values, m, parent, n.source, mut s, mut found)
     }
 }
@@ -190,6 +191,8 @@ priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, 
     c.size = parent.text.size
     c.has_size = parent.text.has_size
     c.weight = parent.text.weight
+    // With another font in the keyframe it is not known what `ch` counts from.
+    if frame.declarations.any({ d => d.name.starts_with("font") }) { c.units.zero = -1.0 }
     let names: Vec<str> = []
     let easing: Option<Easing> = .None
     // As in `read_style`, the colour comes first.

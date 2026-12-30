@@ -37,11 +37,14 @@ pub struct Units {
     /// The width of the nearest container, and the height of the nearest one that decides it.
     container_width: Option<i64> = .None
     container_height: Option<i64> = .None
+    /// How wide the digit 0 is, in px. Below 0 if no loaded font sets it. An `Option` would make this too large to copy.
+    zero: f64 = -1.0
 }
 
 /// CSS Values and Units 4, section 5.1.2. Lines go from left to right, so `vi` is `vw`. The small, the large and the
 /// dynamic view are the same without the bars of a phone. All of them recorded.
 fn Units.in_view(u: Units, number: f64, unit: str) -> f64 fails { BadValue } {
+    if unit == "ch" { return if u.zero >= 0.0 { number * u.zero } else { fail BadValue {} } }
     // CSS Conditional Rules 5, section 6: without a container the small view counts, for each direction by itself.
     let across = if u.container_width is .Some(w) { w.to_f64() / PX.to_f64() } else { u.width }
     let down = if u.container_height is .Some(h) { h.to_f64() / PX.to_f64() } else { u.height }

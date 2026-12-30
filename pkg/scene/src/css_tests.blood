@@ -18,10 +18,10 @@ priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
 }
 
 /// The style of an element without any style sheet.
-priv fn plain_style(n: Node, parent: Style, allows_classes: bool, mut found: Findings, view: Units = Units {}, in_list: bool = false) -> Style {
+priv fn plain_style(n: Node, parent: Style, allows_classes: bool, mut found: Findings, view: Units = Units {}, in_list: bool = false, zeros: Vec<Zero> = []) -> Style {
     let page = bvideo.css.Page.new()
     let at = page.add(.None, n.text, true, [])
-    let m = Matches { elements: [no_winners()], inner_lists: if in_list { [0] } else { [] }, texts: Map.new(), page: page_style(), units: view }
+    let m = Matches { elements: [no_winners()], inner_lists: if in_list { [0] } else { [] }, texts: Map.new(), page: page_style(), units: view, zeros: zeros.clone() }
     let styles = bvideo.css.Styles.new(640, 360)
     let c = bvideo.css.Cascader.new()
     let winners = c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img") catch { bvideo.css.TooMuchWork { .. } => no_winners() }
@@ -340,15 +340,15 @@ test "elements start as in the page of a Remotion project" {
 
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2010"]
-    assert refusals("display: grid; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("display: grid; width: calc(1px + 2); height: 3ic; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without `var()`.
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
-    assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ch); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]
+    assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ic); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]
     let found = Findings { list: [] }
-    let _ = style_in(declarations("width: 3ch; width: 3ch"), mut found)
+    let _ = style_in(declarations("width: 3ic; width: 3ic"), mut found)
     assert found.list.len() == 1
-    assert found.list[0].feature == "width: 3ch"
+    assert found.list[0].feature == "width: 3ic"
     assert found.list[0].is_valid()
     let _ = style_in(declarations("filter: blur(4px)"), mut found)
     assert found.list[1].feature == "filter: blur(4px)"

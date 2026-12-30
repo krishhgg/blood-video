@@ -150,7 +150,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         let units = std.num.max(0, units_at(f, c.glyph, options.weight, mut work.left)?)
         // Chromium's numbers overflow here, which only a damaged font can reach. Ours do much later.
         if units > MAX_UNITS { fail OutOfRange.Position }
-        let advance = advance_of(f, units, drawn_size(size))
+        let advance = advance_of(f.units, units, drawn_size(size))
         if options.weight.place != 0 && advance >= 32768 * ONE { fail OutOfRange.Position }
         // Text that is too small to draw has no width, not even a negative one.
         if drawn_size(size) > 0 { advance += shift_of(f, s.advance, size) }
@@ -177,13 +177,31 @@ pub fn drawn_size(size: i64) -> i64 {
 
 /// How wide a glyph is without kerning. Chromium rounds the size of a font unit first. Above 256 px it
 /// enlarges the glyph of 64 px, in 32 bits, and cuts the result. Recorded in `testdata/widths.tsv`.
-priv fn advance_of(f: Font, units: i64, size: i64) -> i64 {
+priv fn advance_of(em: i64, units: i64, size: i64) -> i64 {
     if size > 256 * ONE {
-        let width = to_px(advance_of(f, units, 64 * ONE)).to_f32() * (to_px(size).to_f32() / 64.0)
+        let width = to_px(advance_of(em, units, 64 * ONE)).to_f32() * (to_px(size).to_f32() / 64.0)
         return (width.to_f64() * 65536.0).to_i64()
     }
-    mul_div(units, mul_div(size, 64, f.units), 64)
+    mul_div(units, mul_div(size, 64, em), 64)
 }
+
+/// How wide a glyph is at any size. `em` and `units` are in units of the font.
+@derive(Copy)
+pub struct Advance { priv em: i64, priv units: i64 }
+
+/// The width of the digit 0, which the unit `ch` of CSS counts from. None if the font cannot set it. With
+/// `tabular_numbers` a font may have another glyph for it.
+pub fn Font.zero(f: Font, tabular_numbers: bool) -> Option<Advance> {
+    let units: Option<i64> = try {
+        let run = f.shape("0", 16 * ONE, ShapeOptions { tabular_numbers })?
+        let work = Work.new()
+        units_at(f, run.glyphs[0].id.to_u64(), Weight.fixed(), mut work.left)?
+    }
+    if units is .Some(n) { .Some(Advance { em: f.units, units: std.num.max(n, 0) }) } else { .None }
+}
+
+/// In 1/65536 px, for the `page_size` of a font size.
+pub fn Advance.at(a: Advance, size: i64) -> i64 { advance_of(a.em, a.units, drawn_size(size)) }
 
 /// How far a kerning rule moves a glyph. Chromium keeps the size of a font unit in 32 bits, cut to
 /// 1/65536 of a unit of ours, and rounds the product to 1/65536 px. Recorded in `testdata/kerning.tsv`.

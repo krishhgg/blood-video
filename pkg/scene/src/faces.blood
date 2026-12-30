@@ -45,6 +45,46 @@ priv fn is_for(face: Face, c: u32) -> bool {
 /// Why the files of a family cannot set the text of an element.
 priv struct Gap { feature: str, message: str, fix: str }
 
+/// How far a file is from the wanted style and weight. Those with the smallest number are used.
+priv fn rank_of(weight: u32, italic: bool, style: TextStyle) -> u32 { distance(weight, style.weight) + if italic != style.italic { 10000 } else { 0u32 } }
+
+/// How wide the digit 0 of a font file is, also with `tabular-nums`. None if the file does not set it.
+priv struct Zero { family: str, weight: u32, italic: bool, plain: Option<font.Advance>, tabular: Option<font.Advance> }
+
+priv fn zeros_of(faces: Vec<Face>) -> Vec<Zero> {
+    let out: Vec<Zero> = []
+    for face in faces {
+        let is_set = sets(face, 0x30)
+        out.push(Zero { family: face.family.clone(), weight: face.weight, italic: face.italic, plain: if is_set { face.font.zero(false) } else { .None }, tabular: if is_set { face.font.zero(true) } else { .None } })
+    }
+    out
+}
+
+/// The width of the digit 0 in px, in the file that would set it: CSS Values and Units 4, section 6.1.1. Recorded in
+/// `testdata/zero-width.tsv`. None if the browser would look for a font on the computer.
+priv fn zero_width(zeros: Vec<Zero>, style: TextStyle) -> Option<f64> {
+    for family in style.families {
+        if holds(FONT_KINDS, family.lower()) { return .None }
+        let best: Option<u32> = .None
+        for z in zeros {
+            if !same_name(z.family, family) { continue }
+            let rank = rank_of(z.weight, z.italic, style)
+            if best is .Some(least) && least <= rank { continue }
+            best = .Some(rank)
+        }
+        let .Some(rank) = best else { return .None }
+        let width: Option<font.Advance> = .None
+        // Of several files the one that was loaded last comes first.
+        for z in zeros {
+            if !same_name(z.family, family) || rank_of(z.weight, z.italic, style) != rank { continue }
+            let own = if style.tabular_numbers { z.tabular } else { z.plain }
+            if own.is_some() { width = own }
+        }
+        if width is .Some(advance) { return .Some(advance.at(font.page_size(style.letter_size())).to_f64() / 65536.0) }
+    }
+    .None
+}
+
 /// The files of a family in the wanted style, or else the other one, and in the weight that is nearest to the
 /// wanted one, the last loaded first, as it comes before the others. Files of another style or weight are not
 /// used, not even for characters that these do not have. The second value is why they cannot be used.
@@ -55,7 +95,7 @@ priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, 
     let best = 0u32
     for i in 0..faces.len() {
         if !same_name(faces[i].family, family) { continue }
-        let rank = distance(faces[i].weight, style.weight) + if faces[i].italic != style.italic { 10000 } else { 0u32 }
+        let rank = rank_of(faces[i].weight, faces[i].italic, style)
         if files.is_empty() || rank < best {
             files = []
             best = rank
