@@ -1,7 +1,7 @@
 // The interface between the JavaScript engine's host and a bundle. The README describes how a host uses it.
 import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
-import { setInputProps } from "./input-props.ts";
+import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges } from "./environment.ts";
@@ -10,7 +10,7 @@ import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
-import { tellLoaded } from "./host.ts";
+import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
 
 /** `props` is a JSON object. */
@@ -165,6 +165,7 @@ function collect() {
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
 function start(next: Request): void {
   check();
+  if (next.props !== undefined) checkInputProps(next.props);
   request = next;
   diagnostics = [];
   thrown = null;
@@ -197,7 +198,7 @@ function begin(next: Request): void {
   if (!mounted) {
     resetHolds();
     setPageSize(null);
-    setInputProps(next.props ?? "{}");
+    if (inputProps === null) setInputProps(next.props ?? "{}");
     mounted = { key: keyOf(next), mount: new Mount((error, name) => (thrown ??= { error, name })), commits: commitCount() };
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
