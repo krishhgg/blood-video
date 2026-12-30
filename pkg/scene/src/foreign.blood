@@ -32,8 +32,8 @@ priv fn add_html(t: Tree, place: u64, n: Node, s: Style, has_effect: bool, aroun
         return
     }
     if d.is_tile { refuse_html(n, "it is not supported in a <pattern>", "Put it beside the shape that the pattern fills.", mut found); return }
-    if has_effect || d.is_in_effect || s.opacity < 1.0 {
-        refuse_html(n, "it is not supported with an opacity, a filter or a `clip-path` of its own, or in a group with an opacity", "Put the effect on an element in the <foreignObject>, or on the <svg> itself. A `clip-path` can be on a <g> around it.", mut found)
+    if has_effect || d.is_in_effect || s.opacity < 1.0 || s.blend.is_some() {
+        refuse_html(n, "it is not supported with an opacity, a blend mode, a filter or a `clip-path` of its own, or in a group with an opacity or a blend mode", "Put the effect on an element in the <foreignObject>, or on the <svg> itself. A `clip-path` can be on a <g> around it.", mut found)
         return
     }
     let (across, down) = if d.view is .Some(v) { (v[2], v[3]) } else { (0.0f64, 0.0f64) }
@@ -86,8 +86,8 @@ fn Painter.html(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, part:
         if is_on_page { p.found.error("BV3020", "<foreignObject> in an <svg>", "it is not supported if it is turned, skewed, mirrored, or stretched in one direction", part.source, "Put the turn on an element in the <foreignObject>.") }
         return
     }
-    if p.has_backdrop(part.box) {
-        if is_on_page { p.found.error("BV3020", "<foreignObject> in an <svg>", "`backdrop-filter` is not supported in it", part.source, "Remove it, or draw the element outside of the <svg>.") }
+    if p.mixes_inside(part.box) {
+        if is_on_page { p.found.error("BV3020", "<foreignObject> in an <svg>", "`mix-blend-mode` and `backdrop-filter` are not supported in it", part.source, "Remove them, or draw the element outside of the <svg>.") }
         return
     }
     let before = p.base
@@ -109,11 +109,11 @@ fn Painter.html(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, part:
 priv fn is_even(m: [f64; 6]) -> bool { m[1] == 0.0 && m[2] == 0.0 && m[0] > 0.0 && (m[0] - m[3]).abs() <= 0.000001 * m[0] }
 
 /// Whether something in this box reads what is behind it.
-fn Painter.has_backdrop(p: Painter, at: u64) -> bool {
+fn Painter.mixes_inside(p: Painter, at: u64) -> bool {
     let open: Vec<u64> = [at]
     while open.try_pop() is .Some(place) {
         let b = p.boxes[place]
-        if !b.style.backdrop.is_empty() { return true }
+        if b.style.blend.is_some() || !b.style.backdrop.is_empty() || b.drawing.has_mode { return true }
         open.append_cloned(b.children)
         for part in b.drawing.html { open.push(part.box) }
     }

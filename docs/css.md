@@ -245,6 +245,7 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 | Percentages on a `<rect>` | `x`, `y`, `width` and `height`, without `rx` and `ry`. They are parts of the `<svg>`, or of what its `viewBox` shows. On other shapes they are reported (BV3021). |
 | Around shapes | `<g>`, and an `<svg>` with `overflow: visible` and at most `x` and `y`, which moves what is in it. Without `overflow: visible` it is reported (BV3020), since it would be cut off. With a `width`, `height` or `viewBox` it is reported too (BV3021). What is in `<defs>`, `<pattern>`, `<linearGradient>`, `<radialGradient>`, `<filter>`, `<clipPath>`, `<title>`, `<desc>` and `<metadata>` draws nothing by itself. |
 | HTML | In a `<foreignObject>`, upright and scaled by the same number in both directions. See [HTML in an `<svg>`](svg.md#html-in-an-svg-foreignobject) for what is reported (BV3020). |
+| `mix-blend-mode` | Only in `style`, on shapes, `<g>`, `<text>`, `<image>` and an inner `<svg>`. See [`mix-blend-mode` in an `<svg>`](svg.md#mix-blend-mode-in-an-svg) for what is reported. |
 | As attribute or in `style`, on all of them | `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `stroke-width`, `color`, `opacity`, `display`, `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`, `stroke-dashoffset` |
 
 ### The size of an `<svg>`

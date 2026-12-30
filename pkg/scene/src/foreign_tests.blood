@@ -44,7 +44,7 @@ test "what a <foreignObject> cannot do yet is an error by name" {
         (inside.replace("<foreignObject", "<foreignObject clip-path=\"url(#c)\""), "it is not supported with an opacity"), (inside.replace("<foreignObject", "<foreignObject filter=\"url(#c)\""), "it is not supported with an opacity")
         (inside.replace("width=\"50\"", "width=\"50%\""), "a size or a place in %"), (inside.replace("<foreignObject", "<foreignObject y=\"1%\""), "a size or a place in %")
         ("<pattern id=\"p\" width=\"9\" height=\"9\" patternUnits=\"userSpaceOnUse\">$inside</pattern><rect width=\"50\" height=\"40\" fill=\"url(#p)\"/>", "it is not supported in a <pattern>")
-        (inside.replace("width: 100%", "backdrop-filter: blur(2px); width: 100%"), "`backdrop-filter`")
+        (inside.replace("width: 100%", "backdrop-filter: blur(2px); width: 100%"), "`mix-blend-mode` and `backdrop-filter`")
     ] {
         let (_, reports) = embedded(html)?
         assert reports.any({ r => r.starts_with("BV3020 <foreignObject> in an <svg>: $said") }) || "$html: $reports" == said
@@ -151,7 +151,7 @@ test "the boxes in a <foreignObject> are as in Chromium" {
 }
 
 test "mix-blend-mode in a <foreignObject> stays an error" {
-    // It is not recorded. Whoever draws it on a box has to refuse it here: `has_backdrop`.
+    // It is not recorded. Whoever draws it on a box has to refuse it here: `mixes_inside`.
     let mixes = "<div style=\"mix-blend-mode: screen; width: 100%; height: 100%; background-color: #f00\"></div>"
     assert !embedded("<foreignObject width=\"50\" height=\"40\">$mixes</foreignObject>")?.1.is_empty()
 }

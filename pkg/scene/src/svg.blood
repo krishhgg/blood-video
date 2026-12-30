@@ -36,7 +36,13 @@ pub struct ShapeStyle {
 priv enum Mark {
     /// Opens a group with this opacity.
     Open(f64),
+    /// Opens a group for the elements in it that have a `mix-blend-mode`.
+    Group,
+    /// Ends either of them.
     Close,
+    /// Opens an element with a `mix-blend-mode` and this opacity.
+    Blend { mode: bvideo.contract.BlendMode, opacity: f64, source: Option<bvideo.contract.SourcePos> },
+    Unblend,
     /// Opens a clip.
     Cut(Opening),
     Uncut,
@@ -57,11 +63,14 @@ priv struct Drawing {
     marks: Vec<Mark> = []
     tiles: Vec<Tile> = []
     fades: Vec<Fade> = []
+    /// Whether an element in it has a `mix-blend-mode`, and whether one mixes with what is around the `<svg>`.
+    has_mode: bool = false
+    mixes: bool = false
     /// What each reference in it stands for.
     targets: Vec<(str, Target)> = []
     /// The HTML in it, in order.
     html: Vec<HtmlPart> = []
-    /// While it is read: an opacity is around the place where we are.
+    /// While it is read: an opacity or a mode is around the place where we are.
     is_in_effect: bool = false
     /// The place of the `<svg>` in the tree, and the style that it gives to what is in it.
     root: u64 = 0
@@ -253,8 +262,8 @@ priv fn drawing_of(t: Tree, place: u64, style: Style, mut links: Links, mut foun
     d
 }
 
-/// The style of an element in an `<svg>`, given the text style of its parent.
-priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
+/// The style of an element in an `<svg>`, given the text style of its parent. Only with `can_mix` the caller reads its `blend`.
+priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings, can_mix: bool = false) -> Style {
     if !n.class.trim_view().is_empty() {
         found.error("BV2003", "className=\"${n.class}\"", "style sheets are not applied, so the class of this <${n.text}> has no effect", n.source, "For now, write its styles in the inline `style` prop.")
     }
@@ -262,7 +271,7 @@ priv fn shape_style(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     for s in n.style {
         // The other properties can mean something in an `<svg>`, but not the same as on a box. Those of a `<stop>` do nothing on another element.
         let is_of_text = (n.text == "text" || n.text == "tspan") && holds(["font-kerning", "line-height", "text-align"], s.name)
-        if is_of_text || holds(PRESENTATION, s.name) || is_of_stop(s.name) || s.name.starts_with("--") || ((n.text == "svg" || n.text == "foreignObject") && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" && s.name != "pointer-events" {
+        if is_of_text || (can_mix && s.name == "mix-blend-mode") || holds(PRESENTATION, s.name) || is_of_stop(s.name) || s.name.starts_with("--") || ((n.text == "svg" || n.text == "foreignObject") && s.name == "overflow") { declarations.push(Named { name: s.name.clone(), value: s.value.clone() }) } else if s.name != "box-sizing" && s.name != "pointer-events" {
             // `pointer-events` only says what the pointer of a mouse can hit: SVG 2, 15.6.
             found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
@@ -298,7 +307,7 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
             for v in matrix { if !(v.abs() <= MAX_LENGTH) { refuse_attribute(a, n, mut found); return } }
         } else if !is_known { refuse_attribute(a, n, mut found) }
     }
-    let s = shape_style(n, parent, mut found)
+    let s = shape_style(n, parent, mut found, true)
     if s.display == .None {
         // An animation in it could show it again.
         refuse_effects(t, place, true, mut found)
@@ -319,14 +328,24 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
     }
     // Nothing of it is painted then, but what is in it is still read, for its reports.
     let start = d.marks.len()
-    let is_group = s.opacity < 1.0
+    let is_group = s.opacity < 1.0 && s.blend.is_none()
+    // Recorded, see "Blend modes" in docs/contracts/display-list.md: a transform ends no context in an `<svg>`.
+    let is_context = s.opacity < 1.0 || s.blend.is_some() || !(clipping is .None)
+    let mixes_outside = d.mixes
+    if is_context { d.mixes = false }
+    if s.blend is .Some(mode) {
+        if d.is_tile { found.error("BV5010", "mix-blend-mode", "it is not supported in a <pattern>", n.source, "Remove it, or draw the shapes without a pattern.") }
+        d.has_mode = true
+        d.marks.push(.Blend { mode, opacity: s.opacity, source: n.source.clone() })
+    }
     // Filter Effects, 3: first the filter, then the clip, then the opacity.
     if is_group { d.marks.push(.Open(s.opacity)) }
     let is_cut = clipping is .Open(_)
     if clipping is .Open(o) { d.marks.push(.Cut(o.clone())) }
+    let contents = d.marks.len()
     if n.text == "g" || n.text == "svg" {
         let was_in_effect = d.is_in_effect
-        d.is_in_effect = was_in_effect || is_group
+        d.is_in_effect = was_in_effect || is_group || s.blend.is_some()
         for child in t.children(place) { add_marks(t, child, s.text, matrix, mut d, mut links, mut found) }
         d.is_in_effect = was_in_effect
     } else {
@@ -357,9 +376,18 @@ priv fn add_marks(t: Tree, place: u64, parent: TextStyle, around: [f64; 6], mut 
             if !path.is_empty() || own != NO_PARTS { d.marks.push(.Shape { path, rect: box_of(n), parts: own, matrix, fill, stroke, style: shape, blur: if softening is .Blurred(b) { .Some(b) } else { .None }, tag: n.text.clone(), source: n.source.clone() }) }
         }
     }
+    let mixes_inside = d.mixes
+    if is_context { d.mixes = mixes_outside }
     if clipping is .Hidden { d.marks.truncate(start); return }
+    if is_context && mixes_inside && !is_group && s.blend.is_none() {
+        // `contents` is a place in the list or its end.
+        let _ = try d.marks.insert(contents, .Group)
+        d.marks.push(.Close)
+    }
+    if s.blend.is_some() && s.opacity > 0.0 && d.marks.len() > contents { d.mixes = true }
     if is_cut { if d.marks[d.marks.len() - 1] is .Cut(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Uncut) } }
     if is_group { if d.marks[d.marks.len() - 1] is .Open(_) { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Close) } }
+    if s.blend.is_some() { if d.marks[d.marks.len() - 1] is .Blend { .. } { d.marks.truncate(d.marks.len() - 1) } else { d.marks.push(.Unblend) } }
 }
 
 priv fn refuse_element(n: Node, mut found: Findings) {
@@ -554,6 +582,23 @@ fn Painter.marks(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: 
                 p.commands.push(.PushLayer { opacity: f(opacity) })
                 p.layers += 1
                 p.check_depth(at, "opacity")
+            },
+            .Group => {
+                p.commands.push(.PushGroup)
+                p.layers += 1
+                p.check_depth(at, "mix-blend-mode")
+            },
+            .Blend { mode, opacity, source } => {
+                p.check_mode(source)
+                p.commands.push(.PushBlend { mode, opacity: f(opacity) })
+                p.layers += 1
+                p.modes += 1
+                p.check_depth(at, "mix-blend-mode")
+            },
+            .Unblend => {
+                p.commands.push(.PopBlend)
+                p.layers -= 1
+                p.modes -= 1
             },
             .Close => {
                 p.commands.push(.PopLayer)

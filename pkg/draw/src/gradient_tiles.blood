@@ -70,7 +70,7 @@ priv fn is_same_colour(a: bvideo.contract.PlainStop, b: bvideo.contract.PlainSto
 
 /// How much the place on the gradient changes from the pixel at `(x, y)` to the next one to the right and to the next one
 /// below, without signs, or more.
-priv fn slope_at(way: Way, x: f64, y: f64, t: f64) -> (f64, f64) {
+priv fn slope_at(way: Course, x: f64, y: f64, t: f64) -> (f64, f64) {
     match way {
         .Straight { x: across, y: down, .. } => (across.abs(), down.abs()),
         .Rings { back: m, first, step, more, .. } => {

@@ -85,7 +85,8 @@ priv fn read_target(t: Tree, id: str, user: Node, mut d: Drawing, mut links: Lin
     let is_shown = true
     if !is_own { is_shown = shape_style(t.node(up), TextStyle {}, mut found).display != .None }
     for i in 0..chain.len() {
-        let outer = shape_style(t.node(chain[chain.len() - 1 - i]), text, mut found)
+        // A mode on a `<g>` around it does nothing to what refers to it.
+        let outer = shape_style(t.node(chain[chain.len() - 1 - i]), text, mut found, i < chain.len() - 1)
         text = outer.text.clone()
         // Only that of the pattern itself counts, which is the last one.
         if i == chain.len() - 1 { is_shown = is_shown && outer.display != .None }

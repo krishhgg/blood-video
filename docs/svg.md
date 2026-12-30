@@ -32,6 +32,12 @@ All machines get the same bits. The numbers come from `+ - * /`, square roots, a
 - **Numbers.** We take the nearest `f32`. Chromium often does not: of 4,000 random numbers with three decimals, 552 are another `f32`, by at most 2 steps. With six to eight decimals it is at most 3 steps. This only shows where the last digit decides.
 - **Points on arcs** can differ in the last digit too. Chromium itself differs there between arm64 and x86-64.
 
+## `mix-blend-mode` in an `<svg>`
+
+In the `style` of a shape, a `<g>`, a `<text>`, an `<image>` or an inner `<svg>`, with the modes that [boxes](css.md) have too. The element mixes with what is painted before it, also with what lies behind the whole `<svg>`. An opacity, a `clip-path` or a mode on an element around it ends that, and a `transform` does not. [The display list](contracts/display-list.md#blend-modes) has the rules and where they come from. `pkg/scene/testdata/svg-blends-expected.md` has what we expected of a whole page, and the result.
+
+These are errors: other modes (BV2002); a mode on a `<tspan>` or on a shape in a `<clipPath>`, and `isolation: isolate` (BV2001); a mode in a `<pattern>`, or in an element with `blur()`, `drop-shadow()` or `backdrop-filter` (BV5010).
+
 ## HTML in an `<svg>`: `<foreignObject>`
 
 From SVG 2, 12.4. The HTML is laid out in a box of the `width` and `height` of the element, and drawn in its place among the shapes.
@@ -47,8 +53,8 @@ From SVG 2, 12.4. The HTML is laid out in a box of the `width` and `height` of t
 These are errors (BV3020), because they are not recorded:
 
 - a turn, a skew, a mirror, or a stretch in one direction, on the element or on anything around it;
-- an opacity, a filter or a `clip-path` on the element itself, and an opacity on a `<g>` around it. A `clip-path` on a `<g>` around it works;
-- `backdrop-filter` in the HTML inside;
+- an opacity, a `mix-blend-mode`, a filter or a `clip-path` on the element itself, and an opacity or a `mix-blend-mode` on a `<g>` around it. A `clip-path` on a `<g>` around it works;
+- `mix-blend-mode` and `backdrop-filter` in the HTML inside;
 - a `<foreignObject>` in a `<pattern>` or a `<clipPath>`;
 - a place or a size in percent in an `<svg>` without a `viewBox`.
 

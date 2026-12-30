@@ -197,8 +197,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name == "svg-frames" && (different_in(pixels, wanted, page.width, 0, 560, 3) > 0 || different_in(pixels, wanted, page.width, 560, 640, 30) > 0) { wrong.push("$name: a line around a <rect> covers something else\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
                 if name == "thin-clips" && different(pixels, wanted, 20) > 0 { wrong.push("$name: something is missing, or should not be there\n") }
-                // Every cell by the line in `testdata/foreign-expected.md`: 5 columns and 3 rows of 120 by 100 px.
-                for cell in 0..(if name.starts_with("svg-foreign") { 15u64 } else { 0 }) {
+                // Every cell by the line in `testdata/foreign-expected.md` and `svg-blends-expected.md`: 5 columns and 3 rows of 120 by 100 px.
+                for cell in 0..(if name.starts_with("svg-foreign") || name == "svg-blends" { 15u64 } else { 0 }) {
                     let found = ssim(pixels, wanted, page.width.to_u64(), (10 + 125 * (cell % 5), 10 + 115 * (cell / 5), 120, 100))
                     if !(found >= 0.985) { wrong.push("$name: SSIM $found in cell $cell\n") }
                 }
