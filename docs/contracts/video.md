@@ -2,7 +2,7 @@
 
 **Not frozen, and not implemented.** `OffthreadVideo`, and `Video` of `@remotion/media`, are still errors. This page proposes which part decides what, so that the writing API, the layout, the drawing and a decoder can be built apart. Sound is not on this page.
 
-The rules marked **recorded** come from the output of Remotion and `@remotion/media` 4.0.550 with Chromium 158.0.8127.2 on Linux x64, on 29 December 2026. In each film, one tab, four tabs and single stills gave the same pictures. Rules marked **documented** come from the public pages [timing](https://www.remotion.dev/docs/timing), [OffthreadVideo](https://www.remotion.dev/docs/offthreadvideo) and [Video](https://www.remotion.dev/docs/media/video). Everything else is our own choice, or it is listed under [Open](#open).
+The rules marked **recorded** come from the output of Remotion and `@remotion/media` 4.0.550 with Chromium 158.0.8127.2 on Linux x64, on 30 December 2026 (UTC). In each film, one tab and four tabs gave the same picture in every frame, and so did the single stills that were taken. The two rules for the picture were compared with all 7,606 recorded frames, with no difference. Rules marked **documented** come from the public pages [timing](https://www.remotion.dev/docs/timing), [OffthreadVideo](https://www.remotion.dev/docs/offthreadvideo) and [Video](https://www.remotion.dev/docs/media/video). Everything else is our own choice, or it is listed under [Open](#open).
 
 ## Who does what
 
@@ -21,10 +21,11 @@ position = trimBefore + (frame - from) * rate
 time     = position / fps          in seconds
 ```
 
+- The effect of `from` is recorded for sound only.
 - `trimBefore` counts frames of the film at normal speed, and is not sped up. Documented and recorded.
 - With `loop` and `durationInFrames`, `(frame - from) * rate` is taken modulo `durationInFrames`. Documented, and recorded at normal speed.
 - The clip is there while `frame - from` is less than `durationInFrames / rate`, without rounding. Recorded: 20 frames at speed 1.5 are shown for 14 frames, and 25 for 17.
-- `playbackRate` as a function is an error in the recorded version, and stays one here. Version 4.0.551 brings it for `Video`.
+- `playbackRate` as a function is documented for `Video`. In the recorded version it is an error, and it stays one here.
 
 ## Which picture
 
@@ -35,18 +36,18 @@ The times of the pictures are those that the file says, in the order of showing.
 | 1 | `Video` | The last one that starts at most 1 ms after `time` |
 | 2 | `OffthreadVideo` | Round `time` to the nearest tick of the video track's time base. Then the last one that starts at or before it. |
 
-- **The 1 ms is fixed.** Recorded with clips of 10 and 30 fps in films of 30 and 60 fps: a picture that is 1.0 ms late is shown. One that is 1.1 ms late is not, and neither is one that is 1.2 ms late.
+- **The 1 ms is fixed.** Recorded with clips of 10 and 30 fps in films of 30 and 60 fps: a picture that is 1.0 ms late is shown. One that is 1.034 ms late is not.
 - **The nearest tick.** Recorded: with a time base of 1/1000 s the limit is between 0.45 and 0.55 ms, in MP4 and in WebM. A time exactly between two ticks goes up, always and not to the even one: recorded at 62.5, 187.5, 312.5, 437.5 and 562.5 ms. With 1/90000 s, a picture that is 0.044 ms late is not shown.
 - **Before the first picture**, the first one is shown. Its start is not taken off the times. Recorded with a clip that starts at 0.5 s.
 - **After the end**, the last one stays, also if `trimBefore` is already after the end. Recorded.
 
-The two rules differ in ordinary films. With a clip of 30000/1001 fps in a film of 30 fps, `Video` shows picture N up to frame 30 by these rules, and `OffthreadVideo` shows N - 1 from frame 1. Recorded at frames 1, 2, 499, 501, 1000 and 1001.
+The two rules differ in ordinary films. Recorded for all 1,011 frames of a clip of 30000/1001 fps in a film of 30 fps: `Video` shows picture N up to frame 30, and N - 1 after it. `OffthreadVideo` shows N - 1 from frame 1 to 1001, and N - 2 after it.
 
 **Rounding.** `time` is an `f64`, so 11 frames may come out as 11.000000000000002. In rule 1, count a picture up to 1 ns beyond the limit too. In rule 2, a time up to 1 ns below the middle of two ticks counts as the middle, so it goes up.
 
 ## A clip that loops over its whole length
 
-Only `Video` has this. The round is as long as the file: the longer one of picture and sound, exact and not in whole frames. Recorded: a clip of 31.25 frames starts again at 31.25, and a clip with 31.25 frames of picture and 45 frames of sound starts again at 45. Its last picture stays until then.
+`Video` has this. `loop` is not documented for `OffthreadVideo` and was not tried with it, so there it is an error. The round is as long as the file, and not in whole frames. Recorded: a clip of 31.25 frames starts again at 31.25, and a clip with 31.25 frames of picture and 45 frames of sound starts again at 45. Its last picture stays until then. Sound that is shorter than the picture was not recorded.
 
 **With `trimBefore`**, each round starts at the trimmed place and is shorter by it. Recorded: a clip of 31.25 frames with `trimBefore={5}` starts again after 26.25 frames, and again after 52.5, each time with the picture at frame 5.
 
@@ -62,21 +63,16 @@ time in the file = round_from + (time - round_from) modulo (length - round_from)
 
 ## Size
 
-Recorded with a clip of 320 x 180 in a film of 640 x 640, the same for both components:
+Recorded with a clip of 320 x 180 in boxes whose width and height are both given:
 
-| Style | Left, top | Size of the picture |
-|---|---|---|
-| none | 0, 0 | 640 x 360, as wide as the film |
-| `width: 200` | 0, 0 | 200 x 112.5 |
-| `width: 200, height: 200` | 0, 44 | the whole picture, 200 x 112.5, in the middle |
-
-So without anything else the picture is fitted like `object-fit: contain`. The CSS property `object-fit` works for `OffthreadVideo`: `cover` and `fill` were recorded. `Video` ignores it, also recorded, and has the prop `objectFit` for it. Recorded for that prop, with the same clip in a box of 150 x 150 whose corner is at 60, 10:
-
-| `objectFit` | The picture |
+| Fitting | The picture in a box of 150 x 150 at 60, 10 |
 |---|---|
-| `contain` | at 60, 43, with 150 x 84 |
+| nothing said, or `contain` | the whole picture, 150 x 84, at 60, 43 |
 | `cover` | the whole box, with the sides cut off |
 | `fill` | the whole box, squeezed |
+
+- **Without a word it is `contain` for both**, also for `OffthreadVideo`, although the default of CSS for an `img` is `fill`.
+- `OffthreadVideo` follows the CSS property `object-fit`. `Video` ignores it and follows its prop `objectFit`.
 
 A clip that `Video` cannot read gives the same places and sizes.
 
@@ -92,7 +88,7 @@ The element is an `img` for `OffthreadVideo` and a `canvas` for `Video`, as docu
 - `rule` is 1 or 2, from the table above.
 - `looped` is only for a loop over the whole length. It is never set with rule 2.
 - `round_from` is `trimBefore / fps` if `looped` is set, and 0 otherwise.
-- `fit` is 0 if CSS decides, which is always so for `OffthreadVideo`. For `Video` it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`, 4 `none`, 5 `scale-down`. The CSS property has no effect there. The names are documented, and 1 to 3 are [recorded](#size).
+- `fit` is 0 for `OffthreadVideo`: the CSS property `object-fit` decides, and without one the picture is fitted like `contain`. For `Video` it is the prop `objectFit`: 1 `contain` (the default), 2 `cover`, 3 `fill`, 4 `none`, 5 `scale-down`. The CSS property has no effect there. The names are documented, and 1 to 3 are [recorded](#size). 4 and 5 are errors until they are recorded.
 
 A new node gets SetVideo in the message that creates it. It is sent again only if a value changed.
 
@@ -131,10 +127,11 @@ Nothing here is drawn approximately. Each of these stops the render with the ele
 
 These must be recorded before code depends on them:
 
-- **The size** with only a height, and `objectFit` with `none` and `scale-down`.
+- **The size** if CSS gives no width, no height or neither, and `objectFit` with `none` and `scale-down`. Until then a missing width or height is an error.
 - **Scaling.** The rules for [scaling images](display-list.md#scaling-images) are recorded for images. A scaled picture of one H.264 clip differed by up to 77 of 255 between `Video` and `OffthreadVideo`, at the same place and size. So a `canvas` needs rules of its own.
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Rotation** and pixels that are not square.
-- **Edit lists** that cut off the start of a clip. The recorded one only moves it.
-- **Colours:** BT.601 and BT.709, full and limited range, how the smaller colour planes are enlarged, and HDR with `toneMapped`. The two components may differ.
+- **Edit lists.** The recorded clip that starts at 0.5 s was not checked for one.
+- **The length in the header** of a file, if it is not that of its sound or picture. In one MKV file the sound looped by the 1.042 s of the header and not by its own 1.041667 s.
+- **Colours:** BT.601 and BT.709, full and limited range, how the smaller colour planes are enlarged, and HDR with `toneMapped`. The two components do differ. A green drawn as (0, 200, 90) into an H.264 clip without colour tags was (0, 175, 90) in `Video` and (0, 200, 89) in `OffthreadVideo`. The cause is not known.
 - **Transparent clips.** `OffthreadVideo` needs `transparent` for them.
