@@ -108,16 +108,25 @@ priv fn add_installed(faces: Vec<Face>, nth: u64, mut look: Look) -> Option<Gap>
     .None
 }
 
+/// Whether an `@font-face` of a `<style>` has the family. A browser would load its file, and not look on the computer.
+priv fn is_in_style(not_loaded: Vec<str>, family: str) -> bool { not_loaded.any { value => names_family(value, family) } }
+
+priv fn in_style(family: str) -> str { "\"$family\" is in an `@font-face` of a <style>, which loads no font" }
+
 /// Lists the files of the element's families, up to the first family that cannot be used. A browser
 /// would look for that one on the computer. If the answers for the list are known, they are used. Returns what is wrong
 /// with one of them.
-priv fn add_files(faces: Vec<Face>, mut look: Look) -> Option<Gap> {
+priv fn add_files(faces: Vec<Face>, not_loaded: Vec<str>, mut look: Look) -> Option<Gap> {
     look.stop = "no other font is named after it"
     let families = look.style.text.families.clone()
     let knows = is_answered(faces, look.style.text)
     for nth in 0..families.len() {
         let family = families[nth]
         let (files, gap) = files_of(faces, family, look.style.text)
+        if files.is_empty() && is_in_style(not_loaded, family) {
+            look.stop = in_style(family)
+            return .None
+        }
         if files.is_empty() && knows {
             if gap_at(faces, look.style.text, nth) is .Some(why) {
                 look.stop = why

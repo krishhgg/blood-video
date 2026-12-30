@@ -484,6 +484,30 @@ test "a font of a style element is reported if another one has its name" {
     }
 }
 
+test "the computer's fonts never stand in for a font of a style element" {
+    provide { std.sys.Host } {
+        let faces = faces()?
+        let wish = FontWish { families: ["Own"], weight: 400, italic: false }
+        faces.push(Face { family: "Own", answer: .Some(Answer { wish, nth: 0 }), ..faces[2].clone() })
+        // The text is that of the style element itself.
+        let rule = "@font-face { font-family: 'own'; src: url(a.woff2) } style { display: block; font-family:"
+        let missing = "is in an `@font-face` of a <style>, which loads no font"
+        for (families, text, expected) in [("Own", "", "BV4004 \"Own\" $missing"), ("Own, Poppins", "", "BV4004 \"Own\" $missing"), ("Poppins, Own", "", ""), ("Poppins, Own", "/* \u{416} */", "BV4006 \"Poppins\" has no file with it, and \"Own\" $missing")] {
+            let t = Tree.new()
+            t.apply(with_styles(["$rule $families } $text"]))?
+            let found = lay_out(t, [], faces, 640, 360, .WithoutRules).found
+            let reports = std.text.join(["${d.code} ${d.message}" for d in found.list], "; ")
+            assert if expected.is_empty() { reports == "" } else { reports.starts_with(expected) }
+            assert found.used == []
+        }
+        // Without such a rule the text takes it.
+        let t = Tree.new()
+        t.apply(with_styles(["style { display: block; font-family: Own }"]))?
+        let found = lay_out(t, [], faces, 640, 360, .WithoutRules).found
+        assert found.list == [] && found.used == [faces.len() - 1]
+    }
+}
+
 test "the scale of the output counts for a style element without other sheets" {
     let t = Tree.new()
     t.apply(with_styles(["@media (resolution: 2dppx) { .a { width: 1em } }"]))?

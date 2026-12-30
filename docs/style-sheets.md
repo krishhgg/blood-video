@@ -141,7 +141,7 @@ A `<style>` in a component is a style sheet for the frames in which it is mounte
 - **Every frame reads it again**, and nothing is kept. On top of the times below, this took 0.06 ms with Tailwind CSS as the imported sheet, 0.6 ms with Bootstrap and 1.8 ms with Bulma, most of it for copying the rules of that sheet.
 - **`media`** works as `@media` does, and is reported with BV2012 if it is *not known*. With a `type` other than `text/css` the text is no style sheet.
 - **BV3021** reports `href` together with `precedence`, because React moves such an element out of the video, where it stays for later frames. A plain `<style>` does not have this problem. It also reports `title` and `disabled`, which can turn the sheet off.
-- **`@font-face`** in a `<style>` loads no font. A text that needs the font is reported with BV4004, and BV4001 stands for a rule whose name another loaded font has.
+- **`@font-face`** in a `<style>` loads no font. A text that needs the font is reported with BV4004, also if the computer has a font of that name, and BV4001 stands for a rule whose name another loaded font has.
 
 In reports the first one is named `<style>`, the second one `<style> 2`.
 

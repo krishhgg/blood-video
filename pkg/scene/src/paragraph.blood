@@ -268,6 +268,10 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     let family = if s.families.is_empty() { "" } else { s.families[0].clone() }
     let is_kind = holds(FONT_KINDS, family.lower())
     let (files, gap) = files_of(faces, family, s)
+    if files.is_empty() && is_in_style(found.not_loaded, family) {
+        found.error("BV4004", feature, in_style(family), look.source, "Move the @font-face into a style sheet that the project imports, or load the font with `loadFont`.")
+        return false
+    }
     if files.is_empty() && !knows {
         found.wish(s)
         if is_kind { report_kind(feature, family, look.source, mut found) } else {
@@ -280,7 +284,7 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
         found.error("BV4005", g.feature, "\"$family\" ${g.message}", look.source, g.fix)
         return false
     }
-    let wrong = add_files(faces, mut look)
+    let wrong = add_files(faces, found.not_loaded, mut look)
     if look.files.is_empty() {
         if wrong is .Some(g) { found.error("BV4005", g.feature, g.message, look.source, g.fix) } else { found.error("BV4011", feature, look.stop, look.source, "Load a font file, and name it first.") }
         return false

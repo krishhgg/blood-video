@@ -11,6 +11,8 @@ pub struct Findings {
     pub wishes: Vec<FontWish> = []
     /// Places in the list of faces: the fonts of the computer that the text uses.
     pub used: Vec<u64> = []
+    /// The `font-family` of each `@font-face` in a `<style>` of the frame. These fonts are not loaded.
+    pub not_loaded: Vec<str> = []
 }
 
 fn Findings.wish(mut f: Findings, s: TextStyle) {

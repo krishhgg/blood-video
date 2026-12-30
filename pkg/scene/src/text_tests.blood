@@ -392,7 +392,7 @@ test "a character that stands for others never comes from another file than in C
             if at == files.len() { files.push((key, single_faces(w[1], ranges)?)) }
             for column in 3..5 {
                 let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false }
-                let _ = add_files(files[at].1, mut look)
+                let _ = add_files(files[at].1, [], mut look)
                 let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
                 match file_for(files[at].1, look, c, mut choices) {
                     .Ok(file) => {
