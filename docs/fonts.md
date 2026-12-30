@@ -321,13 +321,13 @@ These are the numbers of the rules in `pictures_rule.py`. `pkg/draw` then drew 2
 | Turned by other angles than multiples of 90 degrees | 32 of 32 | 0.9952 | 251 | drawn, with a warning |
 | Only the height changed, `scaleY(-1)` too | 8 of 8 | 0.9996 | 8 | drawn, with a warning |
 | Scaled evenly | 8 of 8 | 0.9994 | 1 | drawn |
-| Mirrored to the side | 3 of 8 | 0.9672 | 238 | **error** |
-| Turned by 90, 180 or 270 degrees | 10 of 12 | 0.9870 | 171 | **error** |
-| Stretched or skewed | 22 of 24 | 0.9371 | 156 | **error** |
+| Mirrored to the side | 3 of 8 | 0.9672 | 238 | missed, **error** |
+| Turned by 90, 180 or 270 degrees | 10 of 12 | 0.9870 | 171 | missed, drawn with a warning |
+| Stretched or skewed | 22 of 24 | 0.9371 | 156 | missed, **error** |
 
-A group needed 95% of its rows. So the last three are refused with BV5010, although their single glyphs at a whole pixel met the line. This also stops an animation in the frame where it passes exactly 90 or 180 degrees. Turned and scaled at once was not recorded, and has the warning.
+A group needed 95% of its rows. So the last three missed, although their single glyphs at a whole pixel met the line. Mirrored, stretched and skewed ones are refused with BV5010. Quarter turns are drawn with the warning, because a turning picture passes through them. 10 of 12 held, so the group missed: in the other two rows, both turned by 180 degrees, one picture has one column of pixels too many at one edge, up to 171 of 255 off, and the rest is at most 11 off. Turned and scaled at once was not recorded, and has the warning.
 
-Not drawn, and an error by name: the three kinds of transform above, artificially slanted pictures (6 of 7 met the line, which is not enough), glyphs with a picture and an outline, pictures that only another size of the font has, and pictures in the tables `COLR`, `SVG`, `sbix` and `EBDT`. A picture whose sides differ from those in the font's tables is refused too. The transforms are refused by `pkg/scene`, which knows the element. `pkg/draw` draws them by the rules above if a display list has them.
+Not drawn, and an error by name: pictures that are mirrored to the side, stretched or skewed, artificially slanted pictures (6 of 7 met the line, which is not enough), glyphs with a picture and an outline, pictures that only another size of the font has, and pictures in the tables `COLR`, `SVG`, `sbix` and `EBDT`. A picture whose sides differ from those in the font's tables is refused too. The transforms are refused by `pkg/scene`, which knows the element. `pkg/draw` draws them by the rules above if a display list has them.
 
 ## Compared with Chromium
 

@@ -47,8 +47,7 @@ priv enum PictureFit {
     Same
     /// Drawn with a warning: turned, or changed in height alone.
     Close
-    /// Not drawn. In a recording of 44 rows of text that were mirrored, turned by a multiple of 90 degrees, stretched or skewed, 9 missed
-    /// the line that was set before it.
+    /// Not drawn: mirrored to the side, stretched or skewed. In a recording 7 of 32 such rows of text missed the line that was set before it.
     Refused
 }
 
@@ -62,7 +61,7 @@ priv fn picture_fit(m: [f64; 6]) -> PictureFit {
     if a * d == b * c || (is_none(a) && is_none(b) && is_none(c) && is_none(d)) { return .Same }
     if is_none(b) && is_none(c) {
         if a == d && a > 0.0 { return .Same }
-        return if a == 1.0 { .Close } else { .Refused }
+        if a == 1.0 { return .Close }
     }
-    if is_none(a - d) && is_none(b + c) && !is_none(a) { .Close } else { .Refused }
+    if is_none(a - d) && is_none(b + c) { .Close } else { .Refused }
 }

@@ -102,8 +102,8 @@ test "a picture of a glyph has a warning or an error under a transform where it 
     let (close, refused) = ("BV5013 font-family", "BV5010 transform")
     for (transform, report) in [
         ("none", ""), ("scale(1.7)", ""), ("scale(0.4)", ""), ("scale(0)", ""), ("scaleX(0)", ""), ("rotate(360deg)", "")
-        ("rotate(7deg)", close), ("rotate(-118deg)", close), ("rotate(20deg) scale(1.5)", close), ("rotate(30deg) rotate(50deg)", close), ("scaleY(1.5)", close), ("scaleY(-1)", close)
-        ("scaleX(-1)", refused), ("scale(-0.8, 0.8)", refused), ("scaleX(-1) rotate(20deg)", refused), ("rotate(90deg)", refused), ("rotate(180deg)", refused), ("rotate(270deg)", refused)
+        ("rotate(7deg)", close), ("rotate(90deg)", close), ("rotate(180deg)", close), ("rotate(270deg)", close), ("rotate(180deg) scale(1.3)", close), ("rotate(-118deg)", close), ("rotate(20deg) scale(1.5)", close), ("rotate(30deg) rotate(50deg)", close), ("scaleY(1.5)", close), ("scaleY(-1)", close)
+        ("scaleX(-1)", refused), ("scale(-0.8, 0.8)", refused), ("scaleX(-1) rotate(20deg)", refused)
         ("skewX(9deg)", refused), ("skewY(9deg)", refused), ("scaleX(1.5)", refused), ("scale(2, 3)", refused), ("rotate(20deg) scaleX(1.5)", refused)
     ] {
         let wanted: Vec<str> = if report == "" { [] } else { [report] }
@@ -117,5 +117,16 @@ test "a picture of a glyph has a warning or an error under a transform where it 
     for (left, is_there) in [(-40i64, false), (-10, true), (630, true), (650, false)] {
         let wanted: Vec<str> = if is_there { [refused] } else { [] }
         assert (left, painted_runs(faces, "position: absolute; left: ${left}px; top: 60px; font-size: 16px; transform: skewX(9deg)", "B")?.1) == (left, wanted)
+    }
+}
+
+test "a picture of a glyph can turn all the way round, and grow to its size, without an error in any frame" {
+    let faces = picture_faces()?
+    let place = "position: absolute; left: 100px; top: 100px"
+    for frame in 0..61i64 {
+        for (transform, is_turned) in [("rotate(${frame * 6}deg)", frame % 60 != 0), ("scale(${frame.to_f64() / 30.0})", false), ("rotate(${frame * 6}deg) scale(${frame.to_f64() / 30.0})", frame % 60 != 0)] {
+            let wanted: Vec<str> = if is_turned { ["BV5013 font-family"] } else { [] }
+            assert (transform.clone(), painted_runs(faces, "$place; transform: $transform", "B")?.1) == (transform.clone(), wanted)
+        }
     }
 }
