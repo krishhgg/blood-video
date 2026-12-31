@@ -38,6 +38,10 @@ interface Written {
   text: readonly HostText[] | null;
 }
 
+let writes = 0;
+/** Grows each time a project writes to an element through a ref. */
+export const writeCount = (): number => writes;
+
 const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
 let styleElements = false;
 /** Whether React has made a <style> since the project was loaded. */
@@ -130,11 +134,13 @@ export class HostElement {
   }
   /** Writes what the project gives through a ref. It is in `content` at once. */
   write(shown: Content) {
+    writes++;
     this.#beWritten().shown = shown;
     this.#show();
   }
   /** Puts a text in place of the children. */
   writeText(text: string) {
+    writes++;
     const written = this.#beWritten();
     const known = written.text?.[0];
     if (text === "") written.text = this.children.length === 0 ? null : (NO_NODES as readonly HostText[]);
