@@ -46,7 +46,7 @@ let styleElements = false;
 /** Whether React has made a <style> since the project was loaded. */
 export const hasStyleElement = (): boolean => styleElements;
 let writes = 0;
-/** Grows each time a project writes to an element through a ref. */
+/** Grows each time a project writes to an element through a ref, or an animation gives it another value. */
 export const writeCount = (): number => writes;
 /** For what a project writes to the page beside its elements. */
 export const wrote = (): void => void writes++;
@@ -170,6 +170,8 @@ export class HostElement {
   }
   /** What an animation gives stays apart from the styles, which are there again after it. */
   animate(values: ReadonlyMap<string, string> | null) {
+    const before = this.animated;
+    if (before?.size !== values?.size || [...(values ?? [])].some(([name, value]) => before!.get(name) !== value)) writes++;
     this.animated = values;
     this.#show();
   }
