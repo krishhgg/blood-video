@@ -124,6 +124,24 @@ test "viewBox puts the drawing into the middle" {
     assert words == "move(1 0 0) clip(40 40) move(2 10 10) rect(0 0 20 10 a1) back end back"
 }
 
+test "preserveAspectRatio says where the drawing is, and whether it fills the <svg>" {
+    let rect = "<rect width=\"20\" height=\"10\"></rect>"
+    for (form, matrix) in [
+        ("xMidYMid slice", "4 -20 0"), ("xMinYMid slice", "4 0 0"), ("xMaxYMin slice", "4 -40 0"), (" xMaxYMax  slice ", "4 -40 0"), ("xMidYMin meet", "2 0 0"), ("xMidYMax", "2 0 20"), ("xMinYMid", "2 0 10")
+    ] {
+        let (words, reports) = drawn(rect, "viewBox=\"0 0 20 10\" preserveAspectRatio=\"$form\"")?
+        // What lies outside is cut off at the box, which does not follow the drawing.
+        assert reports == [] && words == "move(1 0 0) clip(40 40) move($matrix) rect(0 0 20 10 a1) back end back"
+    }
+    // A tall one, which does not begin at 0.
+    let (words, _) = drawn(rect, "viewBox=\"-5 5 10 20\" preserveAspectRatio=\"xMinYMax slice\"")?
+    assert words == "move(1 0 0) clip(40 40) move(4 20 -60) rect(0 0 20 10 a1) back end back"
+    // Percentages are parts of the viewBox. Without one the attribute does nothing.
+    assert drawn("<rect width=\"100%\" height=\"50%\"></rect>", "viewBox=\"0 0 20 10\" preserveAspectRatio=\"xMidYMid slice\"")?.0 == "move(1 0 0) clip(40 40) move(4 -20 0) rect(0 0 20 5 a1) back end back"
+    assert drawn(rect, "preserveAspectRatio=\"xMaxYMax slice\"")? == drawn(rect)?
+    for form in ["none", "none slice", "xMidYMid Slice", "xmidymid", "slice", "", "xMidYMid slice meet"] { assert drawn(rect, "viewBox=\"0 0 20 10\" preserveAspectRatio=\"$form\"")?.1 == ["BV3021 preserveAspectRatio=\"$form\""] }
+}
+
 test "a percentage on a <rect> is a part of the <svg>" {
     let grid = "<rect width=\"100%\" height=\"50%\"></rect>"
     assert shapes(grid)? == "rect(0 0 40 20 a1)"

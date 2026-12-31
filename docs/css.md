@@ -227,7 +227,7 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 
 | | Supported |
 |---|---|
-| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). If its width or height is 0, only the box of the `<svg>` is painted. A size can also be a percentage. If one is missing, it follows as in [the size of an `<svg>`](#the-size-of-an-svg). |
+| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, with all nine places of `preserveAspectRatio`, also with `slice`: the drawing then fills the `<svg>`, and what is too much is cut off. `none` is reported (BV3021). 200 random ones on Linux x86-64 are in the place that SVG 2 gives, see `testdata/svg-fits.txt`. If its width or height is 0, only the box of the `<svg>` is painted. A size can also be a percentage. If one is missing, it follows as in [the size of an `<svg>`](#the-size-of-an-svg). |
 | Shapes that are drawn | `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`, filled and with a `stroke`, each in one colour or with a gradient. `fill-rule`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray` and `stroke-dashoffset` count. |
 | Read, but reported as soon as something of it would show (BV5010) | A `stroke` that is 1 px wide or thinner on the page, if a transform makes it wider in one direction than in the other. See [thin lines](drawing.md#thin-lines). A `<pattern>` as the `fill` of anything but a `<rect>` with square corners. |
 | `<pattern>` | `fill="url(#id)"` on a `<rect>`, with `patternUnits="userSpaceOnUse"` and a size on the `<pattern>`. See [patterns](drawing.md#patterns). |

@@ -54,6 +54,8 @@ priv enum Mark {
 priv struct Drawing {
     /// x, y, width and height of `viewBox`.
     view: Option<[f64; 4]> = .None
+    /// How that fills the `<svg>`.
+    fit: Fit = .Keep { x: 0.5, y: 0.5, covers: false }
     marks: Vec<Mark> = []
     tiles: Vec<Tile> = []
     fades: Vec<Fade> = []
@@ -234,7 +236,7 @@ priv fn is_known_on_svg(a: Named) -> bool {
     match a.name {
         "width" | "height" => (attribute_length(a.value) ?? (attribute_part(a.value) ?? -1.0)) >= 0.0,
         "viewBox" => view_box(a.value).is_some(),
-        "preserveAspectRatio" => a.value == "xMidYMid" || a.value == "xMidYMid meet",
+        "preserveAspectRatio" => fit_of(a.value) is .Some(.Keep { .. }),
         name => holds(PRESENTATION, name) || is_silent_in_svg(name),
     }
 }
@@ -242,7 +244,10 @@ priv fn is_known_on_svg(a: Named) -> bool {
 /// The contents of an `<svg>`. `style` is its own.
 priv fn drawing_of(t: Tree, place: u64, style: Style, mut links: Links, mut found: Findings) -> Drawing {
     let d = Drawing { root: place, text: style.text.clone() }
-    for a in t.node(place).attributes { if a.name == "viewBox" { d.view = view_box(a.value) } }
+    for a in t.node(place).attributes {
+        if a.name == "viewBox" { d.view = view_box(a.value) }
+        if a.name == "preserveAspectRatio" { d.fit = fit_of(a.value) ?? d.fit }
+    }
     if d.view is .Some(v) && (v[2] == 0.0 || v[3] == 0.0) {
         // SVG 2, 8.6: nothing is drawn then. The box of the `<svg>` is, and it has no ratio. An animation could change the `viewBox`.
         d.view = .None
@@ -494,6 +499,14 @@ priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.
     ([segment_of(s) for s in bvideo.svg.rect(own.x, own.y, own.width, own.height, .None, .None).segments], .Some(own))
 }
 
+/// The transform from the units of `viewBox` to an `<svg>` of this size: SVG 2, 8.2. With `slice` some of it lies outside.
+priv fn view_matrix(v: [f64; 4], fit: Fit, width: f64, height: f64) -> [f64; 6] {
+    let (across, down) = (width / v[2], height / v[3])
+    let .Keep { x, y, covers } = fit else { return [across, 0.0, 0.0, down, -v[0] * across, -v[1] * down] }
+    let scale = if covers { std.f64.max(across, down) } else { std.f64.min(across, down) }
+    [scale, 0.0, 0.0, scale, (width - v[2] * scale) * x - v[0] * scale, (height - v[3] * scale) * y - v[1] * scale]
+}
+
 /// Paints the contents of an `<svg>`. They start at the corner of its box in whole pixels, and then border and padding as they are.
 /// They are cut off at whole pixels. Recorded, see "The box of an `<svg>`" in docs/drawing.md.
 fn Painter.drawing(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
@@ -507,7 +520,7 @@ fn Painter.drawing(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     let is_on_page = p.is_on_page(whole)
     if is_on_page { p.seen += 1 }
     let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
-    // SVG 2, 8.2, for `xMidYMid meet`, with the size before it is rounded.
+    // With the size before it is rounded.
     let m = [1.0f64, 0.0, 0.0, 1.0, 0.0, 0.0]
     let (width, height) = (raw.right - raw.left, raw.bottom - raw.top)
     // What percentages refer to: SVG 2, 8.9.
@@ -515,8 +528,7 @@ fn Painter.drawing(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     if d.view is .Some(v) {
         whole_width = v[2]
         whole_height = v[3]
-        let scale = std.f64.min(width / v[2], height / v[3])
-        m = [scale, 0.0, 0.0, scale, (width - v[2] * scale) / 2.0 - v[0] * scale, (height - v[3] * scale) / 2.0 - v[1] * scale]
+        m = view_matrix(v, d.fit, width, height)
     }
     let (left, top, _, _) = p.edges(at)
     let (border, padding) = (p.placed[at].border, p.placed[at].padding)
