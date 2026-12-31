@@ -44,7 +44,7 @@ priv struct Span { from: u64, to: u64, full_from: u64, full_to: u64 }
 priv const NOTHING: Span = Span { from: 0, to: 0, full_from: 0, full_to: 0 }
 
 /// A rounded rectangle by its corners. In `f64`, so that a box keeps its sides when a clip cuts it.
-@derive(Copy)
+@derive(Copy, Eq)
 priv struct Frame { from: Spot, to: Spot, radii: bvideo.contract.Radii }
 
 priv fn frame_of(r: bvideo.contract.RoundedRect) -> Frame {
@@ -842,6 +842,33 @@ priv fn cover(s: Shape, y: u64, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
     for x in right.from..right.to { cells[x] = 0 }
     let to = std.num.min(std.num.max(left.to, right.to), width)
     if middle == 255 { Span { from: left.from, to, full_from: middle_from, full_to: middle_to } } else { Span { from: left.from, to, full_from: to, full_to: to } }
+}
+
+/// The same for what is inside of `outer` and outside of `inner`, as one outline: the areas of both are subtracted
+/// before the only rounding.
+priv fn cover_ring(outer: Shape, inner: Shape, y: u64, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
+    let row_top = y.to_i64() * ONE
+    let touched = Touched { from: out.len() + 2, to: 0 }
+    add_row(mut cells, mut touched, outer, row_top, 1)
+    add_row(mut cells, mut touched, inner, row_top, -1)
+    let to = std.num.min(touched.to, out.len())
+    let sum = 0i64
+    for x in touched.from..to {
+        sum += cells[x]
+        out[x] = to_coverage(sum, false)
+    }
+    for x in touched.from..touched.to { cells[x] = 0 }
+    if touched.from >= to { NOTHING } else { Span { from: touched.from, to, full_from: to, full_to: to } }
+}
+
+priv fn add_row(mut cells: Vec<i64>, mut touched: Touched, shape: Shape, row_top: i64, sign: i64) {
+    for e in shape.edges {
+        if e.ay >= row_top + ONE { break }
+        if e.by <= row_top { continue }
+        let y0 = std.num.max(e.ay, row_top)
+        let y1 = std.num.min(e.by, row_top + ONE)
+        include_cells(mut touched, add_edge(mut cells, place_at(e, y0), place_at(e, y1), (y1 - y0) * e.sign * sign))
+    }
 }
 
 @derive(Copy)

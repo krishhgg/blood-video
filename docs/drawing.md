@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, inset shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -23,7 +23,7 @@ A transform whose determinant is 0 flattens everything to a line. Nothing is dra
 
 - **Clips.** All clips that are open at the same point may take 16 MiB for each worker (`MAX_CLIP_BYTES`). A clip takes 32 bytes for each column of the picture, so 136 can be open one inside the other at 3840 columns, and 273 at 1920. More fail with `TooManyClips`. Clips that are closed again do not count.
 - **Layers.** Layers that are open at the same point may take 16 MiB for each worker (`MAX_LAYER_BYTES`). A layer takes 128 bytes for each column of the picture, so 34 can be open one inside the other at 3840 columns, and 68 at 1920. More fail with `TooManyLayers`, before anything is drawn. A layer holds only the 32 rows that a worker is drawing, never the whole picture, and rows that its contents do not touch need none. Groups that need no layer do not count, except inside a group with an opacity of 0. An element that is only scaled is a group too.
-- **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
+- **Shadows.** The shadows of one list may take 128 MiB (`MAX_SHADOW_BYTES`), with the memory that is needed while they are made. A shadow needs one byte for each pixel of three pictures: the shape as far as the blur reads it, the result of the first pass, and what can be seen. A large box without round corners needs only one byte for each of its rows and columns. The title card's shadow, on 1920 by 1080, needs about 2.2 MB. An inset shadow always needs the three pictures, and the first one is the ring that is blurred. Equal shadows count once, and one that cannot be seen needs none. More fail with `TooManyShadows`, before anything is drawn.
 - **Glyphs.** The visible parts of all glyphs of a picture may take 128 MiB (`MAX_INK_BYTES`), one byte for each pixel. Equal glyphs share theirs. A page of text at 3840 by 2160 takes at most 8 MB, however many letters it has, unless their boxes overlap. More fails with `TooMuchText`.
 - **Smaller copies.** The smaller copies of images that one list needs may take 256 MiB (`MAX_COPY_BYTES`). The same copy counts once, and an image that cannot be seen needs none. The small pictures of [repeated gradients](#repeated-gradients) count too, one for each command, with 4 bytes for each pixel. More fails with `TooManyCopies`. A copy is at most as large as one with half the sides of its image, so four images of 8192 by 8192 px fit. Odd sides are rounded up and a side of 1 px stays, so the copy of another image can be larger, up to twice as large.
 - **Repeated gradients.** For each frame, the small pictures share the 256 MiB of the smaller copies, one for each command that can be seen, also if two are equal. That is 67,108,864 pixels in all. They are written where they stay, so making them needs no other memory. For each band, a worker keeps 24 bytes for each column of the surface while it draws one FillTiles, at most 768 KiB. Only a gradient with a hard edge is looked at before, to find pixels on that edge: one row or column of its picture if it goes straight to one side, else every pixel. That time grows with the logarithm of the number of edges.
@@ -414,6 +414,33 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **SSIM** should be 0.9995 or better for each case. One of the 346 has less. It has corners of different sizes, up to 35 by 25 px, without a blur, and 0.99944.
 - **Round corners with a blur of 12 px or more** should differ by at most 4 steps. 75 of 165,733 pixels differ by more. 73 of them lie on the round edge of the box itself or of the cut. That is the difference that all round corners have. The other two differ by 5 or 6 steps.
 
+### Inset shadows
+
+[The contract](contracts/display-list.md#inset-shadows) has the rules. They come from the CSS standard and from captures, on Linux x86-64 and arm64 with the same pictures on both.
+
+`capture_insets.mjs` records 280 cases of 160 by 120 px: 160 picked ones, 60 random cards and buttons with the shadows that are usual there, such as `inset 0 1px 0`, and 60 random boxes that are moved, scaled, stretched or turned. The random ones were recorded after the rules and the lines below were written down. The first recording of them was wrong and was made again: it had boxes between two pixels, which a page moves to whole pixels first. Four of the picked cases have a blur of more than 125 px, see "Large blurs of inset shadows in small boxes" below, and are not in the table. The columns are those of the table above.
+
+| | Changed | Differ | By more than 1 step | Largest |
+| --- | --- | --- | --- | --- |
+| Picked, away from the edges | 323,810 | 9,779 (3.02%) | 0 | 1 |
+| Picked, by a side | 75,459 | 3,005 | 875 | 215 |
+| Picked, by a corner | 40,259 | 6,209 | 2,309 | 44 |
+| Cards, away from the edges | 288,486 | 50 (0.02%) | 0 | 1 |
+| Cards, by a side | 31,360 | 8 | 0 | 1 |
+| Cards, by a corner | 74,886 | 6,236 | 2,658 | 42 |
+| Random, away from the edges | 59,485 | 933 (1.57%) | 25 | 4 |
+| Random, by a side | 18,215 | 1,179 | 318 | 125 |
+| Random, by a corner | 16,828 | 2,288 | 755 | 23 |
+
+84 cases have the bytes of Chromium. These were the lines for the random cases:
+
+- **Square upright boxes:** no pixel should differ by more than 1 step. One does, by 5.
+- **Away from the edges** of all others, 99% should be equal and none should differ by more than 1 step. The cards hold this. The moved and turned boxes have 98.43%, and 25 pixels in three turned boxes with a blur of 0.8 to 1.2 px differ by up to 4.
+- **Round corners with a blur of 12 px or more** should differ by at most 4 steps, except where the edge of the box covers a pixel partly. 17 of 34,084 pixels differ by more.
+- **SSIM** should be 0.9995 or better for each case, and is.
+
+Among the picked cases one has less than that, 0.9992. Two pixels along the cut of a stretched and turned box are on the other side there.
+
 ### Icons
 
 2,720 pictures of icons on Linux x86-64, read with `pkg/svg` and drawn with `pkg/draw`: 60 icons by chance of each set at 12, 16, 24 and 48 px, and all 324 outline icons of Heroicons at 16 px. Each is compared in the box around it and 2 px more. Three are below an SSIM of 0.95, all in Heroicons at 16 px, see [Ends of thin lines](#known-differences). Flat areas are equal within 2 steps. The icons are not in this repository. Four pictures of one icon of Bootstrap Icons with a `transform` were left out.
@@ -468,7 +495,9 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 - **A rounded box with a translucent border.** Chromium blends its background to the nearest step instead of rounding down, so its flat inside can differ by 1 step. This happens only if the corners are round and the border is visible and translucent.
 - **Shadows under a transform that stretches.** In a group Chromium cuts them off with a hard edge, and so do we, see [the contract](contracts/display-list.md#pure-scales). On a page of 48 boxes with stretches of up to 50 to 1, half of them in a pure scale, the 36 square boxes differ by at most 1 step, except for two: one with a stretch of 10 to 1 by up to 16 steps in 18 pixels close to the box, for a reason that we do not know, and one with 20 to 1 by 2 steps. The 12 boxes with round corners differ by up to 27.
 - **Large blurs of round boxes.** From a blur of 200 px on, Chromium's shadow has seams of up to 39 steps at the borders of its tiles. Ours has none.
-- **Shadows with a blur below 12 px at round corners.** Here the outline matters more than the blur. Single pixels differ by up to 63 steps, as at round corners without a shadow.
+- **Large blurs of inset shadows in small boxes.** From a blur of about 115 px on, Chromium's shadow changes with the place of the box on the page, and ours does not. This happens if a side of the hole is at most three times the blur, and more than 256 px of blur count as 256. All lengths are those after a scale. We compared 90 boxes on a page of 1920 by 1080 px, on Linux x86-64. 56 are of this kind, and 49 of them differ by 4 steps or more: up to 6 at 126 px, 20 at 150 px, 64 at 200 px and 112 at 300 px. The other 34 differ by at most 2. 17 of them, larger boxes at 126 to 400 px, have the bytes of Chromium. The shadow over the whole picture is one of these.
+- **Inset shadows without a blur in a turned box.** Its square edges differ by up to 25 steps. We do not know the rule. Single pixels along the cut can differ by more, as for outer shadows.
+- **Shadows with a blur below 12 px at round corners.** Here the outline matters more than the blur. Single pixels differ by up to 63 steps, as at round corners without a shadow. In inset shadows it is up to 44, also with a wider blur, because the box itself cuts them along its round corner.
 - **The cut of a shadow along a turned box.** A pixel whose centre is less than 0.02 px from the edge can be on the other side of it. Then it has all of the shadow or none. In most captures this happens to 1 to 4 pixels of a box. For a square that is turned by exactly 45 degrees, where many centres lie on the edge, it was 35.
 - **Slim images.** An image that lies inside of one row or one column of pixels covers 1 step less in Chromium than we draw. The same holds for a box.
 - **An image moved with its clip.** In the three captures of an image in a clip that is moved by 0.1 and 0.3 px, one pixel differs by up to 3 steps.
@@ -605,6 +634,17 @@ The shadow of the title card's picture: 640 by 800 px, turned by 2 degrees, a ra
 | The same list without a shadow | 0.1 to 0.2 ms | 0.04 to 0.1 ms |
 
 A shadow is kept for the next frame and used again if the shape, the transform and the blur stay the same. Its colour may change. It is forgotten after a frame without it.
+
+An inset shadow with a blur of 100 px in a box as large as the picture, 1920 by 1080, on the same machine (load 18 to 24). The middle time of 12 frames, and next to it the largest outer shadow with round corners that fits:
+
+| | 1 thread | 8 threads |
+| --- | --- | --- |
+| Inset shadow that moves in each frame | 65 ms | 17 ms |
+| Inset shadow that stays | 17 ms | 2.6 ms |
+| Outer shadow of 1880 by 1040 px that moves | 37 ms | 13 ms |
+| One colour over the whole picture | 10 ms | 2.9 ms |
+
+The empty middle of an inset shadow is blurred too.
 
 The most work that a list can ask for is the limit of 128 MiB full of shadows. That took 0.3 to 1.7 s with 1 thread and 0.05 to 0.23 s with 8, at a load of 13. The slowest are those with a blur of just under 4 px.
 

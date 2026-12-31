@@ -9,9 +9,14 @@ pub const MAX_SHADOW_BYTES: u64 = 134217728
 /// The largest standard deviation. Chromium does not blur more either.
 priv const MAX_DEVIATION: f64 = 128.0
 
-/// What a shadow depends on: the numbers of its shape and matrix, the deviation and the size of the surface.
+/// What a shadow depends on: the numbers of its shape and matrix, the deviation and the size of the surface. An
+/// inset shadow has a `ring`, and that is blurred in place of the shape.
 @derive(Eq)
-priv struct ShadowKey { numbers: [f64; 21] }
+priv struct ShadowKey { numbers: [f64; 21], ring: Option<Ring> }
+
+/// What an inset shadow blurs: what is inside of `frame` and outside of `hole`.
+@derive(Eq)
+priv struct Ring { frame: Frame, hole: Frame }
 
 /// Whole pixels, also outside of the surface: columns `left..right` of rows `top..bottom`.
 @derive(Copy, Eq, Show)
@@ -60,18 +65,8 @@ priv struct Shadow { key: ShadowKey, seen: Region, cover: Cover }
 priv fn sketch(shape: bvideo.contract.RoundedRect, blur: f32, m: Matrix, width: u32, height: u32) -> Option<Sketch> fails { bvideo.contract.TooFar } {
     let r = shape.rect
     if m.a * m.d == m.b * m.c || r.width <= 0.0 || r.height <= 0.0 { return .None }
-    // Half of the blur, times the geometric mean of the lengths that the sides of a unit square get.
-    let scale = ((m.a * m.a + m.b * m.b).sqrt() * (m.c * m.c + m.d * m.d).sqrt()).sqrt()
-    let deviation = std.f64.min(blur.to_f64() / 2.0 * scale, MAX_DEVIATION)
-    let (x0, y0) = (r.x.to_f64(), r.y.to_f64())
-    let (x1, y1) = (x0 + r.width.to_f64(), y0 + r.height.to_f64())
-    let first = place(m, Spot { x: x0, y: y0 })
-    let (low, high) = (first, first)
-    for corner in [Spot { x: x1, y: y0 }, Spot { x: x1, y: y1 }, Spot { x: x0, y: y1 }] {
-        let p = place(m, corner)
-        low = Spot { x: std.f64.min(low.x, p.x), y: std.f64.min(low.y, p.y) }
-        high = Spot { x: std.f64.max(high.x, p.x), y: std.f64.max(high.y, p.y) }
-    }
+    let deviation = deviation_of(blur, m)
+    let Bounds { from: low, to: high } = moved(bounds_of(r), m)
     let surface = Region { left: 0, top: 0, right: width.to_i64(), bottom: height.to_i64() }
     let square = all_square(shape)
     let upright = is_axial(m)
@@ -95,6 +90,30 @@ priv fn sketch(shape: bvideo.contract.RoundedRect, blur: f32, m: Matrix, width: 
     .Some(Sketch { key: key_of(cast, deviation, matrix, width, height), shape: cast, matrix, deviation, seen, read: seen.grown(reach).meet(whole), box: .None, fine: deviation == 0.0 || is_small(whole) })
 }
 
+/// Half of the blur, times the geometric mean of the lengths that the sides of a unit square get.
+priv fn deviation_of(blur: f32, m: Matrix) -> f64 {
+    let scale = ((m.a * m.a + m.b * m.b).sqrt() * (m.c * m.c + m.d * m.d).sqrt()).sqrt()
+    std.f64.min(blur.to_f64() / 2.0 * scale, MAX_DEVIATION)
+}
+
+/// Prepares the inset shadow of `shape`, whose hole has a size. None if nothing of it is on the surface.
+priv fn sketch_inset(shape: bvideo.contract.RoundedRect, hole: bvideo.contract.RoundedRect, offset: bvideo.contract.Point, blur: f32, spread: f32, m: Matrix, width: u32, height: u32) -> Option<Sketch> {
+    if m.a * m.d == m.b * m.c || shape.rect.width <= 0.0 || shape.rect.height <= 0.0 { return .None }
+    let deviation = deviation_of(blur, m)
+    let box = frame_of(shape)
+    // All of the blur, also where the deviation has its limit.
+    let more = blur.to_f64() + std.f64.max(-spread.to_f64(), 0.0)
+    let (x, y) = (offset.x.to_f64(), offset.y.to_f64())
+    let from = Spot { x: box.from.x - more + std.f64.min(x, 0.0), y: box.from.y - more + std.f64.min(y, 0.0) }
+    let to = Spot { x: box.to.x + more + std.f64.max(x, 0.0), y: box.to.y + more + std.f64.max(y, 0.0) }
+    let ring = Ring { frame: Frame { from, to, radii: SQUARE }, hole: frame_of(hole) }
+    let whole: fn(Bounds) -> Region = { b => whole_around(b.from.x, b.from.y, b.to.x, b.to.y) }
+    let seen = whole(moved(bounds_of(shape.rect), m)).meet(Region { left: 0, top: 0, right: width.to_i64(), bottom: height.to_i64() })
+    if seen.is_empty() { return .None }
+    let read = seen.grown(reach_of(deviation)).meet(whole(moved(Bounds { from, to }, m)))
+    .Some(Sketch { key: ShadowKey { ring: .Some(ring), ..key_of(shape, deviation, m, width, height) }, shape, matrix: m, deviation, seen, read, box: .None, fine: false })
+}
+
 priv fn key_of(s: bvideo.contract.RoundedRect, deviation: f64, m: Matrix, width: u32, height: u32) -> ShadowKey {
     let (r, c) = (s.rect, s.radii)
     let short: [f32; 12] = [r.x, r.y, r.width, r.height, c.top_left.x, c.top_left.y, c.top_right.x, c.top_right.y, c.bottom_right.x, c.bottom_right.y, c.bottom_left.x, c.bottom_left.y]
@@ -102,7 +121,7 @@ priv fn key_of(s: bvideo.contract.RoundedRect, deviation: f64, m: Matrix, width:
     for i in 0..12u64 { numbers[i] = short[i].to_f64() }
     let long: [f64; 9] = [m.a, m.b, m.c, m.d, m.e, m.f, deviation, width.to_f64(), height.to_f64()]
     for i in 0..9u64 { numbers[12 + i] = long[i] }
-    ShadowKey { numbers }
+    ShadowKey { numbers, ring: .None }
 }
 
 /// To a whole pixel, halves up.
@@ -302,12 +321,15 @@ priv fn mask_of(s: Sketch) -> Vec<u8> needs { std.tasks.Tasks } {
     if s.read.is_empty() { return out }
     let m = s.matrix
     let moved = Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - s.read.left.to_f64(), f: m.f - s.read.top.to_f64() }
-    let shape = trace(frame_of(s.shape), moved, width.to_u32(), height.to_u32(), s.fine, .None, .None)
+    let (w, h) = (width.to_u32(), height.to_u32())
+    let shape = trace(if s.key.ring is .Some(ring) { ring.frame } else { frame_of(s.shape) }, moved, w, h, s.fine, .None, .None)
+    let hole: Option<Shape> = if s.key.ring is .Some(ring) { .Some(trace(ring.hole, moved, w, h, s.fine, .None, .None)) } else { .None }
     std.tasks.par_for_chunks_mut(mut out, width * BAND) { band, mut rows =>
         let cells = Vec.filled(width + 2, 0i64)
         let line = Vec.filled<u8>(width, 0)
         for i in 0..rows.len() / width {
-            let span = cover(shape, band * BAND + i, mut cells, mut line)
+            let y = band * BAND + i
+            let span = if hole is .Some(inner) { cover_ring(shape, inner, y, mut cells, mut line) } else { cover(shape, y, mut cells, mut line) }
             for x in span.from..span.to { rows[i * width + x] = line[x] }
         }
     }

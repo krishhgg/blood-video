@@ -69,6 +69,11 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .BoxShadow { shape, offset: at(v[6], v[7]), blur: v[8], spread: v[9], color: rgba_of(word[5]), opaque_box })
             if ground is .Some(color) { add(mut s, .FillRoundedRect { shape, color }) }
         },
+        "inset" => {
+            let shape = corners(box(v[0], v[1], v[2], v[3]), word[6])
+            if word.len() == 12 { add(mut s, .FillRoundedRect { shape, color: rgba_of(word[11]) }) }
+            add(mut s, .InsetShadow { shape, offset: at(v[6], v[7]), blur: v[8], spread: v[9], color: rgba_of(word[5]) })
+        },
         "text" => write(mut s, .Poppins, v[2].to_f64(), rgba_of(word[4]), v[0].to_f64(), v[1].to_f64(), word[5])?,
         "image" => {
             let (number, w, h) = if word[5] == "alpha" { (1u32, 37.0f32, 24.0f32) } else { (0u32, 48.0f32, 36.0f32) }

@@ -72,6 +72,7 @@ priv fn golden_display() -> DisplayList {
                 end: Point { x: 320.0, y: 540.0 }
                 stops: [Stop { offset: 0.0, color: Color.from_srgb8(30, 41, 59, 1.0) }, Stop { offset: 1.0, color: navy }]
             },
+            .InsetShadow { shape: card, offset: Point { x: 0.0, y: -8.0 }, blur: 10.0, spread: 2.0, color: Color.from_srgb8(255, 255, 255, 0.25) },
             .PushClip { shape: card },
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .TileImage { image: 0, tile: Rect { x: 340.0, y: 460.0, width: 24.0, height: 24.0 }, to: Rect { x: 352.0, y: 460.0, width: 576.0, height: 24.0 }, repeat_x: true, repeat_y: false },
@@ -181,7 +182,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "cb0e86046ee2eadfb4694365c45beafc4a42230a3f0affe11910118fd9710b17"
+        assert std.enc.hex_str(display_hash(want)) == "696321d65994222ca25838fc69a764d51906c58641c77c3199aceaa82aec29d4"
     }
 }
 
@@ -317,7 +318,7 @@ priv fn draw_colours(mut t: std.Tape) -> Paint {
 }
 
 priv fn draw_paint(mut t: std.Tape) -> Command {
-    match t.pick(12) {
+    match t.pick(13) {
         0 => Command.FillRect { rect: draw_rect(mut t), color: draw_color(mut t) },
         1 => Command.FillRoundedRect { shape: draw_shape(mut t), color: draw_color(mut t) },
         2 => {
@@ -350,6 +351,7 @@ priv fn draw_paint(mut t: std.Tape) -> Command {
                 paint: draw_colours(mut t)
             }
         },
+        11 => Command.InsetShadow { shape: draw_shape(mut t), offset: draw_point(mut t), blur: draw_size(mut t), spread: draw_number(mut t), color: draw_color(mut t) },
         7 => Command.FillPaint { shape: draw_shape(mut t), paint: draw_colours(mut t) },
         8 => Command.DrawImage { image: 0, from: draw_rect(mut t), to: draw_rect(mut t) },
         9 => {

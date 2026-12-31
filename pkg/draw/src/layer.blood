@@ -264,7 +264,7 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
     let bounds = match command {
         .FillRect { rect, .. } | .FillTiles { rect, .. } => bounds_of(rect),
         .DrawImage { to, .. } | .TileImage { to, .. } => bounds_of(to),
-        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } | .FillPaint { shape, .. } => bounds_of(shape.rect),
+        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } | .FillPaint { shape, .. } | .InsetShadow { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),
         .FillPath { path, .. } => bounds_of_path(path, IDENTITY),
         .StrokePath { path, width, cap, join, miter_limit, .. } => bounds_of_stroke(path, Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }),

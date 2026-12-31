@@ -63,6 +63,11 @@ priv fn placed(list: bvideo.contract.DisplayList) -> Vec<Placed> {
                     out.push(Placed { box: shape, cut: if opaque_box { smaller(shape) } else { shape }, cast, back: inverse(matrix), scale: (matrix.a * matrix.d - matrix.b * matrix.c).abs().sqrt(), blur: blur.to_f64() })
                 }
             },
+            .InsetShadow { shape, offset, blur, spread, .. } => {
+                if (try shape.outside(-spread, offset)) is .Ok(cast) {
+                    out.push(Placed { box: shape, cut: shape, cast, back: inverse(matrix), scale: (matrix.a * matrix.d - matrix.b * matrix.c).abs().sqrt(), blur: blur.to_f64() })
+                }
+            },
             _ => {},
         }
     }
@@ -75,8 +80,13 @@ priv fn differs_from_paper(a: [u8], i: u64) -> bool { a[i] != 246 || a[i + 1] !=
 priv fn own_edges(list: bvideo.contract.DisplayList) -> Vec<bool> needs { std.tasks.Tasks } fails { Error } {
     let out = Vec.filled(160 * 120, false)
     for i in 0..list.commands.len() {
-        if list.commands[i] is .BoxShadow { shape, opaque_box, .. } {
-            for edge in [shape, if opaque_box { smaller(shape) } else { shape }] {
+        let own: Option<[bvideo.contract.RoundedRect; 2]> = match list.commands[i] {
+            .BoxShadow { shape, opaque_box, .. } => .Some([shape, if opaque_box { smaller(shape) } else { shape }]),
+            .InsetShadow { shape, .. } => .Some([shape, shape]),
+            _ => .None,
+        }
+        if own is .Some(edges) {
+            for edge in edges {
                 let commands: Vec<bvideo.contract.Command> = []
                 // The transforms around it, and nothing else.
                 for command in list.commands[0..i] { if command is .PushTransform { .. } || command is .PopTransform { commands.push(command.clone()) } }
