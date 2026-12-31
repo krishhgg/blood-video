@@ -14,6 +14,8 @@ pub linear struct Frames {
     priv first: u32
     priv last: u32
     priv taken: u64
+    /// Set with the first error, and then nothing comes any more.
+    priv is_over: bool = false
 }
 
 /// What the thread of a worker owns.
@@ -54,7 +56,9 @@ fn Job.start(job: Job) -> Frames needs { bvideo.js.Engine, std.sys.Fs, std.sys.T
     errdefer frames.close()
     let failed = std.sync.Shared.new_atomic(std.u64.MAX)
     defer std.sync.Shared.release_atomic(move failed)
-    for k in 0..job.workers {
+    // With the first one after the last one there is nothing to draw.
+    let workers = if job.first > job.last { 0 } else { job.workers }
+    for k in 0..workers {
         let queue: std.sync.Channel<Result<bvideo.contract.CpuFrame, Stopped>> = std.sync.Channel.new(WAITING)
         let easel = Easel { seat: job.seat(k, "", failed), sink: queue.sink() }
         frames.queues.push(move queue)
@@ -75,17 +79,21 @@ fn Job.start(job: Job) -> Frames needs { bvideo.js.Engine, std.sys.Fs, std.sys.T
 }
 
 /// The next frame, or nothing after the last one. If several fail, the first one counts, whichever worker is faster.
-/// After an error there are no more frames.
+/// After an error there are no more frames, also not those that other workers have drawn already.
 pub fn Frames.next(mut f: Frames) -> Option<bvideo.contract.CpuFrame> fails { Stopped } {
-    if f.first.to_u64() + f.taken > f.last.to_u64() { return .None }
+    if f.is_over || f.first.to_u64() + f.taken > f.last.to_u64() { return .None }
+    // Only a good frame takes this back.
+    f.is_over = true
     if f.stop.is_asked() { fail interrupted() }
     let k = f.taken % f.queues.len()
     let sent = f.queues[k].recv() catch { std.sync.ChannelClosed { .. } => {
         if f.stop.is_asked() { fail interrupted() }
         fail stopped(problem("BV9004", "render", "a worker stopped before frame ${f.first.to_u64() + f.taken}", .None))
     } }
+    let frame = sent?
     f.taken += 1
-    .Some(sent?)
+    f.is_over = false
+    .Some(move frame)
 }
 
 /// Ends the workers. Frames that nobody took are thrown away.
@@ -98,8 +106,9 @@ pub fn Frames.close(move f: Frames) {
     stop.close()
 }
 
-/// The frame on a black ground, as in a video without transparency. The colours are multiplied by alpha already, so
-/// that a black ground adds nothing to them.
+/// The frame on a black ground, as in a video without transparency. Remotion does the same: see
+/// https://www.remotion.dev/docs/shared-memory-capture, and our recording in docs/render.md, "See-through places in a video".
+/// The colours are multiplied by alpha already, so that a black ground adds nothing to them.
 pub fn on_black(mut frame: bvideo.contract.CpuFrame) {
     if frame.picture.alpha == .Opaque { return }
     for i in 0..frame.bytes.len() / 4 { frame.bytes[i * 4 + 3] = 255 }
