@@ -406,27 +406,55 @@ priv fn declaration_text(shorthand: str, name: str, n: Node, w: bvideo.css.Winne
 ///
 /// `order` has their places in the order of the page. The places themselves depend on which frames came before.
 /// `errors` are those of a moment in the middle of a frame, see [[styles_between]].
-pub struct Styled { priv elements: Map<u64, Kept>, priv order: Vec<u64>, priv outside: Vec<Style>, priv errors: Vec<bvideo.contract.Diagnostic> = [] }
+pub struct Styled { priv elements: Map<u64, Kept>, priv order: Vec<u64>, priv outside: Vec<Style>, priv outside_going: Vec<Vec<Going>> = [], priv errors: Vec<bvideo.contract.Diagnostic> = [] }
 
 /// `since` is the number of the last insertion that has moved the element.
-priv struct Kept { since: u64, style: Style, source: Option<bvideo.contract.SourcePos> }
+priv struct Kept { since: u64, style: Style, source: Option<bvideo.contract.SourcePos>, going: Vec<Going> = [] }
+
+/// Transitions that have started in the middle of this frame: what they move, and the style that they go to.
+priv struct Going { names: Vec<str>, end: Style }
+
+/// Those of them that still run with the style `after`, if `shown` has their first values. CSS Transitions 1, section 3: one ends if its
+/// property is not listed any more or gets another value. A new duration does nothing to it, also one of 0 s.
+priv fn still_going(all: Vec<Going>, shown: Style, after: Style) -> Vec<Going> {
+    let out: Vec<Going> = []
+    for one in all {
+        let others = changes_between(one.end, after)
+        let names = [name.clone() for name in changes_between(shown, after) if one.names.contains(name) && !others.contains(name) && is_listed(after, name)]
+        if !names.is_empty() { out.push(Going { names, end: one.end.clone() }) }
+    }
+    out
+}
+
+/// Whether `transition-property` has this property. Its initial value is `all`.
+priv fn is_listed(s: Style, property: str) -> bool { s.motion.is_empty() || s.motion[0].properties.any({ one => bvideo.css.is_shared(one, property) }) }
 
 /// A transition that starts between `before` and these styles is at its first value now, and so is what is shown. For
 /// every other property the value of now counts: the element is new, or nothing moves it there.
 fn Styled.keep_started(mut now: Styled, before: Styled, mut found: Findings) {
-    for i in 0..std.num.min(before.outside.len(), now.outside.len()) { put_back(before.outside[i], .None, mut now.outside[i], mut found) }
+    for i in 0..now.outside.len() {
+        let going: Vec<Going> = if i < before.outside_going.len() { before.outside_going[i].clone() } else { [] }
+        now.outside_going.push(if i < before.outside.len() { put_back(before.outside[i], going, .None, mut now.outside[i], mut found) } else { [] })
+    }
     for place in now.order {
         let .Some(old) = before.elements.lookup(place) else { continue }
         let .Some(new) = now.elements.remove(place) else { continue }
-        if old.since == new.since { put_back(old.style, new.source, mut new.style, mut found) }
+        if old.since == new.since { new.going = put_back(old.style, old.going, new.source, mut new.style, mut found) }
         now.elements.insert(place, move new)
     }
 }
 
-priv fn put_back(from: Style, source: Option<bvideo.contract.SourcePos>, mut to: Style, mut found: Findings) {
-    for name in started(from, to) {
-        if (try { copy_value(name, from, mut to)? }) is .Err(_) { found.error("BV2006", "transition: $name", "a transition of this property is not supported", source, "Remove the transition, or compute the values from useCurrentFrame().") }
+/// Gives the transitions that run from here on.
+priv fn put_back(from: Style, going: Vec<Going>, source: Option<bvideo.contract.SourcePos>, mut to: Style, mut found: Findings) -> Vec<Going> {
+    let out = still_going(going, from, to)
+    let names = [name.clone() for name in started(from, to) if !out.any({ one => one.names.contains(name) })]
+    if !names.is_empty() { out.push(Going { names, end: to.clone() }) }
+    for one in out {
+        for name in one.names {
+            if (try { copy_value(name, from, mut to)? }) is .Err(_) { found.error("BV2006", "transition: $name", "a transition of this property is not supported", source, "Remove the transition, or compute the values from useCurrentFrame().") }
+        }
     }
+    out
 }
 
 /// Whether any later change could start a transition.
@@ -513,19 +541,30 @@ priv fn moves_of(t: Tree) -> Vec<u64> {
 /// neither does one that was put in another place: recorded.
 pub fn Styled.transitions_from(after: Styled, before: Styled) -> Vec<bvideo.contract.Diagnostic> {
     let found = Findings { list: [] }
-    for i in 0..std.num.min(before.outside.len(), after.outside.len()) { report_start(before.outside[i], after.outside[i], .None, mut found) }
+    for i in 0..std.num.min(before.outside.len(), after.outside.len()) {
+        let going: Vec<Going> = if i < before.outside_going.len() { before.outside_going[i].clone() } else { [] }
+        report_start(before.outside[i], going, after.outside[i], .None, mut found)
+    }
     for place in after.order {
         let (.Some(old), .Some(new)) = (before.elements.lookup(place), after.elements.lookup(place)) else { continue }
-        if old.since == new.since { report_start(old.style, new.style, new.source, mut found) }
+        if old.since == new.since { report_start(old.style, old.going, new.style, new.source, mut found) }
     }
     // A transition could start from one of the styles with an error.
     if after.can_start() { for d in before.errors { found.list.push(d.clone()) } }
     found.list
 }
 
-priv fn report_start(before: Style, after: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+priv fn report_start(before: Style, going: Vec<Going>, after: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
     let names = started(before, after)
-    if names.is_empty() { return }
+    if !names.is_empty() { report_moves(names, after.motion[0].by, source, mut found) }
+    // These have started before, by a declaration that may be gone.
+    for one in still_going(going, before, after) {
+        let more = [name.clone() for name in one.names if !names.contains(name)]
+        if !more.is_empty() { report_moves(more, one.end.motion[0].by, source, mut found) }
+    }
+}
+
+priv fn report_moves(names: Vec<str>, by: str, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
     let list = if names.len() > 4 { "${std.text.join(names[..4].to_vec(), ", ")} and ${names.len() - 4} more" } else { std.text.join(names, ", ") }
-    found.error("BV2007", after.motion[0].by, "$list changed since the frame before, and a browser goes to the new value by its own clock and not by the frame", source, "Compute the values from useCurrentFrame(), or remove the transition.")
+    found.error("BV2007", by, "$list changed since the frame before, and a browser goes to the new value by its own clock and not by the frame", source, "Compute the values from useCurrentFrame(), or remove the transition.")
 }

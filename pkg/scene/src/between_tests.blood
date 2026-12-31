@@ -49,6 +49,35 @@ test "an element that was there keeps what it had if a transition starts" {
     assert in_steps(div(0, 1, "$MOVES; width: 1px"), [set(1, "width", "5px"), .StylesNow, set(1, "transition", "width 1s"), set(1, "width", "1px")])? == "BV2007 transition: width 1s: width"
 }
 
+/// What is reported if the transition of `opacity` to 1 has started, for an element that is new or was there, and `later` comes after that.
+priv fn after_start(is_new: bool, later: Vec<bvideo.contract.Op>) -> str fails { BadScene } {
+    let one = div(0, 1, MOVES)
+    let start: Vec<bvideo.contract.Op> = [set(1, "opacity", "1"), .StylesNow]
+    if is_new { in_steps([], all_of([one, [.StylesNow], start, later.clone()]))? } else { in_steps(one, all_of([start, later.clone()]))? }
+}
+
+/// CSS Transitions 1, section 3. The first four, `none`, `transform` and those with another value of `opacity` were seen in Chromium
+/// 161.0.8219.4 on Linux arm64, for an element that was there.
+test "a transition that has started goes on without its duration, until its property or its end is another one" {
+    for is_new in [false, true] {
+        assert after_start(is_new, [])? == SAID
+        assert after_start(is_new, [set(1, "transition", "opacity 0s")])? == SAID
+        assert after_start(is_new, [set(1, "transition-duration", "0s")])? == SAID
+        assert after_start(is_new, [.RemoveStyle { id: 1, name: "transition" }])? == SAID
+        assert after_start(is_new, [set(1, "transition", "all 0s")])? == SAID
+        // Its first value is there again at each later moment.
+        assert after_start(is_new, [set(1, "transition", "opacity 0s"), .StylesNow])? == SAID
+        assert after_start(is_new, [set(1, "transition", "opacity 0s"), .StylesNow, set(1, "width", "5px"), .StylesNow])? == SAID
+        assert after_start(is_new, [set(1, "transition", "none")])? == ""
+        assert after_start(is_new, [set(1, "transition", "transform 1s")])? == ""
+        assert after_start(is_new, [set(1, "transition", "opacity 0s"), set(1, "opacity", "0.5")])? == ""
+        assert after_start(is_new, [set(1, "transition", "opacity 0s"), set(1, "opacity", "0")])? == ""
+        assert after_start(is_new, [set(1, "transition", "none"), .StylesNow, set(1, "transition", "opacity 0s")])? == ""
+        // With another end and a duration, another one starts.
+        assert after_start(is_new, [set(1, "transition", "opacity 2s"), set(1, "opacity", "0.5")])? == "BV2007 transition: opacity 2s: opacity"
+    }
+}
+
 test "an element that was moved starts from the styles after the move" {
     // docs/contracts/scene-ops.md: a moved node counts as new, and so does everything inside it.
     for inner in [1u32, 3] {
