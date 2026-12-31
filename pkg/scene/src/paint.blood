@@ -1407,21 +1407,82 @@ fn Painter.items(mut p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
     out
 }
 
-/// Finds the boxes with `overflow: auto` or `scroll` that could scroll. `ends` is where the contents of each box end.
+/// Looks at the boxes with `overflow: auto` or `scroll` that could scroll. Chromium draws them in another way than with
+/// `hidden`: recorded in `testdata/scrolled.jsonl`, it shows at round corners, at the edges of what is scaled or moved
+/// by a part of a pixel, in what is turned, at the edge of a reversed flex box that ends between two pixels, and in everything
+/// if the box has a transform that is more than a move by whole pixels. `ends` is where the contents of each box end.
 fn Painter.check_scrolling(mut p: Painter, ends: Vec<i64>) {
+    if !p.boxes.any({ b => can_scroll(b.style.overflow_x) || can_scroll(b.style.overflow_y) }) { return }
+    let (is_changed, is_in_round) = p.changed_around()
     for at in 0..p.boxes.len() {
         let s = p.boxes[at].style
         if !can_scroll(s.overflow_x) && !can_scroll(s.overflow_y) { continue }
         let (is_wide, is_high) = p.is_too_large(at, ends)
-        let is_over = (is_wide && can_scroll(s.overflow_x)) || (is_high && can_scroll(s.overflow_y))
-        if !is_over {
-            // Recorded: what reaches out at the start of the box counts for Chromium's picture even where it is `hidden`.
-            let back = p.ends_first(at)
-            if (is_wide && back.0) || (is_high && back.1) { p.refuse(at, if s.overflow_x == .Scroll || s.overflow_y == .Scroll { "overflow: scroll" } else { "overflow: auto" }, "the contents may reach out of the box at the side where a reversed flex box ends, and a browser then draws them in another way than with `hidden`", "Use `overflow: hidden` in both directions, or make the box as large as the contents.") }
-            continue
+        // Recorded: what reaches out at the start of the box counts for Chromium's picture even where it is `hidden`.
+        let back = p.ends_first(at)
+        if !(is_wide && (can_scroll(s.overflow_x) || back.0)) && !(is_high && (can_scroll(s.overflow_y) || back.1)) { continue }
+        let name = if s.overflow_x == .Scroll || s.overflow_y == .Scroll { "overflow: scroll" } else { "overflow: auto" }
+        let (has_turn, has_round, has_soft) = p.looks_inside(at)
+        has_round = has_round || is_in_round[at]
+        let edge = p.raw(at, Edges {}, Edges {})
+        let is_between: fn(f64, f64) -> bool = { from, to => from.floor() != from || to.floor() != to }
+        let way_out = "Use `overflow: hidden` in both directions. It cuts the contents off too, and also removes the scroll bars, if there are any. Or make the box as large as they are."
+        if is_changed[at] {
+            p.refuse(at, name, "the contents may reach out of the box, and the box or an element around it is scaled, turned or moved by a part of a pixel. In a box that can scroll, a browser draws all contents in another way then", way_out)
+        } else if (is_wide && back.0 && is_between(edge.left, edge.right)) || (is_high && back.1 && is_between(edge.top, edge.bottom)) {
+            p.refuse(at, name, "the contents may reach out of the box at the side where a reversed flex box ends, and the box has an edge between two pixels there. A browser then draws one row or column of pixels in another way than with `hidden`", way_out)
+        } else if has_turn {
+            p.refuse(at, name, "the contents may reach out of the box, and something in it is turned or skewed. In a box that can scroll, a browser draws that in another way", way_out)
+        } else if has_round || has_soft {
+            let what = if has_round { "there is a round corner on it, in it or on a box around it that cuts off" } else { "something in it is scaled or moved by a part of a pixel" }
+            p.found.warning("BV5013", name, "the contents may reach out of the box, and $what, so the picture may differ. Look at the edges there: in a box that can scroll, Chromium draws them lighter or darker", p.boxes[at].source.clone(), "Use `overflow: hidden` in both directions if nothing should scroll. Then the picture is the same.")
         }
-        p.refuse(at, if s.overflow_x == .Scroll || s.overflow_y == .Scroll { "overflow: scroll" } else { "overflow: auto" }, "the contents may reach out of the box, and then a browser can show a scroll bar or a scrolled place", "Use `overflow: hidden` in both directions to cut the contents off, or make the box as large as they are.")
     }
+}
+
+/// Whether each box, or one around it, has a transform that is more than a move by whole pixels, and whether one around it cuts
+/// its contents off at round corners.
+fn Painter.changed_around(p: Painter) -> (Vec<bool>, Vec<bool>) {
+    let out = [false for _ in p.boxes]
+    let rounds = [false for _ in p.boxes]
+    let next: Vec<u64> = [0]
+    while (try next.pop()).ok() is .Some(one) {
+        if !p.boxes[one].style.transform.is_empty() {
+            let m = p.matrix(one)
+            out[one] = out[one] || m.a != 1.0 || m.b != 0.0 || m.c != 0.0 || m.d != 1.0 || m.e.floor() != m.e || m.f.floor() != m.f
+        }
+        let is_round_clip = p.boxes[one].style.clips && is_round(p.boxes[one].style)
+        for child in p.boxes[one].children {
+            out[child] = out[one]
+            rounds[child] = rounds[one] || is_round_clip
+            next.push(child)
+        }
+    }
+    (out, rounds)
+}
+
+/// Whether something in a box is turned or skewed, whether the box or something in it has a round corner, and whether something in
+/// it is scaled or moved by a part of a pixel.
+fn Painter.looks_inside(p: Painter, at: u64) -> (bool, bool, bool) {
+    let (has_turn, has_round, has_soft) = (false, false, false)
+    let next: Vec<u64> = [at]
+    while (try next.pop()).ok() is .Some(one) {
+        let s = p.boxes[one].style
+        if one != at && !s.transform.is_empty() {
+            let m = p.matrix(one)
+            has_turn = has_turn || m.b != 0.0 || m.c != 0.0 || m.a < 0.0 || m.d < 0.0
+            has_soft = has_soft || m.a != 1.0 || m.d != 1.0 || m.e.floor() != m.e || m.f.floor() != m.f
+        }
+        has_round = has_round || is_round(s) || p.lines[one].fragments.any({ part => is_round(p.boxes[one].paragraph.looks[part.look].style) })
+        for child in p.boxes[one].children { next.push(child) }
+    }
+    (has_turn, has_round, has_soft)
+}
+
+priv fn is_round(s: Style) -> bool {
+    let c = s.corners
+    let is_square: fn(Corner) -> bool = { one => part_of(one.x, 1.0) == 0.0 || part_of(one.y, 1.0) == 0.0 }
+    !is_square(c.a) || !is_square(c.b) || !is_square(c.c) || !is_square(c.d)
 }
 
 /// Whether the contents of a flex box end at the left, and at the top, because it is reversed in that direction.
@@ -1450,7 +1511,7 @@ fn Painter.is_too_large(p: Painter, at: u64, ends: Vec<i64>) -> (bool, bool) {
     }
     for child in p.boxes[at].children {
         let all = p.reach_out(child, at, ends)
-        if !is_nothing(all) {
+        if !is_void(all) {
             let (wide, high) = look(all, border, back)
             is_wide = is_wide || wide
             is_high = is_high || high
@@ -1479,19 +1540,19 @@ fn Painter.reach_out(p: Painter, one: u64, at: u64, ends: Vec<i64>) -> Extent {
     for child in p.boxes[one].children { all = around_both(all, p.reach_out(child, at, ends)) }
     if p.is_cut_by(one, at) {
         let own = p.raw(one, Edges {}, Edges {})
-        all = if is_nothing(all) { own } else { around(all, own) }
+        all = if is_void(all) { own } else { around(all, own) }
     }
     if p.boxes[one].style.transform.is_empty() { return all }
     let m = p.matrix(one)
     mapped([m.a.to_f64(), m.b.to_f64(), m.c.to_f64(), m.d.to_f64(), m.e.to_f64(), m.f.to_f64()], all)
 }
 
-priv fn is_nothing(a: Extent) -> bool { a.left >= a.right || a.top >= a.bottom }
+priv fn is_void(a: Extent) -> bool { a.left >= a.right || a.top >= a.bottom }
 
 /// A rectangle around two. An empty one does not count.
 priv fn around_both(a: Extent, b: Extent) -> Extent {
-    if is_nothing(b) { return a }
-    if is_nothing(a) { return b }
+    if is_void(b) { return a }
+    if is_void(a) { return b }
     around(a, b)
 }
 
@@ -1505,10 +1566,12 @@ fn Painter.is_cut_by(p: Painter, child: u64, at: u64) -> bool {
     clips.len() > 0 && clips[clips.len() - 1] == at
 }
 
-/// What the lines of a box fill. Letters may be higher than their line.
+/// What the lines of a box fill. Letters may be higher than their line, and margins at the end of a line count. Those are where the
+/// element was before `position: relative` moved it. Recorded.
 fn Painter.text_extent(p: Painter, at: u64, ends: Vec<i64>) -> Extent {
     let (x, y) = (p.sites[at].x, p.sites[at].y)
     let (left, top, right, bottom) = (0i64, 0i64, 0i64, ends[at])
+    let inner = p.placed[at].width - p.placed[at].border.across() - p.placed[at].padding.across()
     for piece in p.lines[at].pieces {
         left = std.num.min(left, piece.x)
         top = std.num.min(top, piece.baseline - piece.ascent)
@@ -1520,6 +1583,13 @@ fn Painter.text_extent(p: Painter, at: u64, ends: Vec<i64>) -> Extent {
         top = std.num.min(top, f.y)
         right = std.num.max(right, f.x + f.width)
         bottom = std.num.max(bottom, f.y + f.height)
+        let shift = if p.lines[at].shifts.is_empty() { 0i64 } else { p.lines[at].shifts[f.look] }
+        if f.look > 0 && f.is_last { right = std.num.max(right, f.x - shift + f.width + margins(p.boxes[at].paragraph.looks[f.look].style, inner).right) }
+    }
+    for child in p.boxes[at].children {
+        if p.boxes[child].style.position.is_out() { continue }
+        let place = p.placed[child]
+        right = std.num.max(right, place.x - place.shift_x + place.width + margins(p.boxes[child].style, inner).right)
     }
     in_pixels(x + left, y + top, x + right, y + bottom)
 }

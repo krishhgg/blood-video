@@ -117,6 +117,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `own-clips.html` has 13 boxes with `overflow: hidden` that hold text themselves, without an element around it: with coloured parts, borders, shadows and round corners, turned, scaled, translucent, between two pixels, and with a block or an absolute box next to the text. Below are three images with `overflow: hidden`. A pixel may be 60 of 255 off, because of the edges of letters. Text that is not cut off differs by far more.
 
+### Boxes that can scroll
+
+`scrolling-boxes.html` has 15 boxes with `overflow` set to `auto`, `scroll` or two values, and content that is larger: text, a reversed column, a row, absolute boxes, a gradient with a shadow and an image, with borders and round corners, translucent, and between two pixels. A pixel may be 60 of 255 off, as in `own-clips.html`.
+
 ### Scaled boxes that are cut off
 
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.

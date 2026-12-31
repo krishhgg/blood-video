@@ -262,7 +262,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 6177
+        assert letters == 6607
     }
 }
 
@@ -676,13 +676,13 @@ test "nothing is painted in the box of a missing image" {
     }
 }
 
-priv const PAGES: [str; 81] = [
+priv const PAGES: [str; 82] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "blocks-in-elements", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
     "image-fit", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
-    "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
+    "pure-scales", "rounded-corners", "scaled-clips", "scrolling-boxes", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
     "text-wrap", "thin-boxes", "thin-clips", "transform-nested", "transform-text", "transforms",
 ]

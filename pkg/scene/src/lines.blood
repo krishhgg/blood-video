@@ -39,6 +39,8 @@ pub struct Lines {
     pub pieces: Vec<Piece> = []
     pub fragments: Vec<Fragment> = []
     priv images: Vec<InlineImage> = []
+    /// How far `position: relative` moved each inline element to the right, by look. Empty if it moved none.
+    priv shifts: Vec<i64> = []
     /// Places in `pieces`, sorted by node, and in `fragments`, sorted by look. So what belongs to one of them is found
     /// without going through all.
     priv by_node: Vec<u64> = []

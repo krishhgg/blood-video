@@ -66,13 +66,42 @@ for (const style of ["", "padding: 5px; ", "height: auto; padding: 5px; ", "heig
 // The one box of a random set where the width of a part without a height was missed: 105.5 px wide, with letters, in a turned one.
 add("width: 59px; height: 100px; position: relative; line-height: 1.5; white-space: nowrap", `<div style="background-color: rgb(233, 244, 216); flex-shrink: 0; margin-top: -2px; position: relative; top: 29px; transform: rotate(20deg); display: flex"><div style="background-color: rgb(155, 48, 190); flex-shrink: 0; width: 105.5px; height: 50%; margin: 2.5px 1px; position: absolute; right: -7px; top: 15.5px">gy of frame one</div><div style="background-color: rgb(14, 160, 10); flex-shrink: 0; width: 50%; height: 100%; transform: translateX(-50%)"></div></div><div style="background-color: rgb(199, 62, 155); flex-shrink: 0; width: 13px; height: 50%; margin-top: -0px; padding: 0px"><div style="background-color: rgb(239, 28, 172); flex-shrink: 0; display: flex">frame</div><div style="background-color: rgb(154, 62, 249); flex-shrink: 0; position: relative; top: -24.5px">one</div></div><div style="background-color: rgb(63, 14, 39); flex-shrink: 0; height: 100%; margin-top: -5px"></div>`);
 
+// Lines with images, blocks, inline blocks, absolute and fixed boxes, and elements with sides or moved by `position: relative`. By chance, with
+// a fixed seed, or with the one that is given. Then only these are recorded.
+let state = Number(process.argv[2] ?? "20270101");
+const below = (n) => {
+  state = Number((BigInt(state) * 48271n) % 2147483647n);
+  return state % n;
+};
+const pick = (list) => list[below(list.length)];
+const maybe = (n, text) => (below(n) === 0 ? text() : "");
+const styled = (tag, own, inside) => `<${tag} style="${own.filter((s) => s !== "").join("; ")}">${inside}</${tag}>`;
+const words = () => Array.from({ length: 1 + below(3) }, () => pick(["one", "frame", "of", "Video", "gy"])).join(pick([" ", " ", "  "]));
+const move = () => `position: relative; ${pick(["left", "top", "right", "bottom"])}: ${pick(["", "-"])}${below(30)}px`;
+const away = () => `${pick(["left", "right"])}: ${pick(["", "-"])}${below(30)}px; ${pick(["top", "bottom"])}: ${pick(["", "-"])}${below(20)}px`;
+const inLine = (depth) => {
+  const kind = below(depth === 0 ? 5 : 9);
+  if (kind < 2) return words();
+  if (kind === 2) return `<img src="lantern.png" style="${[`width: ${below(110)}px`, `height: ${below(40)}px`, maybe(3, () => `margin: ${below(9)}px ${below(9)}px`), maybe(4, move), maybe(4, () => `vertical-align: ${pick(["top", "middle", "bottom", "-5px"])}`)].filter((s) => s !== "").join("; ")}">`;
+  if (kind === 3) return styled("span", ["display: inline-block", maybe(2, () => `width: ${below(110)}px`), maybe(2, () => `height: ${below(40)}px`), maybe(3, () => `margin: ${pick(["", "-"])}${below(9)}px ${below(20)}px`), maybe(4, move), maybe(5, () => "transform: translate(6px, 4px)")], below(2) === 0 ? words() : "");
+  if (kind === 4) return styled("span", [`position: ${pick(["absolute", "fixed"])}`, away(), `width: ${below(110)}px`, `height: ${below(40)}px`], below(3) === 0 ? words() : "");
+  if (kind === 5) return styled("div", [maybe(2, () => `width: ${below(120)}px`), maybe(2, () => `height: ${below(30)}px`), maybe(3, () => `margin: ${below(9)}px ${below(20)}px`), maybe(4, move)], below(2) === 0 ? words() : "");
+  return styled("span", [maybe(2, () => `padding: ${below(9)}px ${below(20)}px`), maybe(3, () => `margin: 0 ${pick(["", "-"])}${below(20)}px`), maybe(3, () => `border: ${1 + below(4)}px solid`), maybe(3, move), maybe(5, () => `line-height: ${pick(["1", "0.8", "2"])}`), maybe(6, () => `font-size: ${8 + below(16)}px`)], line(depth - 1));
+};
+const line = (depth) => Array.from({ length: 1 + below(3) }, () => inLine(depth)).join(pick(["", " ", " "]));
+if (process.argv[2]) pages.length = 0;
+for (let i = 0; i < Number(process.argv[3] ?? 500); i++) {
+  add([`width: ${60 + below(100)}px`, `height: ${30 + below(60)}px`, maybe(2, () => `padding: ${below(12)}px`), maybe(3, () => `text-align: ${pick(["center", "right"])}`), maybe(4, () => `white-space: ${pick(["nowrap", "pre", "pre-wrap"])}`), maybe(4, () => `line-height: ${pick(["1", "0.8", "1.5"])}`), maybe(3, () => "position: relative"), maybe(6, () => "text-indent: 20px")].filter((s) => s !== "").join("; "), below(4) === 0 ? styled("div", [maybe(2, () => `margin: ${below(9)}px`), maybe(3, move)], line(2)) : line(2));
+}
+
+const lantern = `data:image/png;base64,${readFileSync(new URL("../../../fixtures/layout/lantern.png", import.meta.url)).toString("base64")}`;
 const font = readFileSync(new URL("../../../fixtures/fonts/poppins/Poppins-Regular.ttf", import.meta.url)).toString("base64");
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 240, height: 160 } });
 const lines = [];
 for (const html of new Set(pages)) {
-  await page.setContent(`<!doctype html><html lang="en"><style>@font-face { font-family: Poppins; src: url(data:font/ttf;base64,${font}) } body { margin: 0; font: 12px Poppins }</style><body>${html}</body></html>`);
-  await page.evaluate(() => document.fonts.ready);
+  await page.setContent(`<!doctype html><html lang="en"><style>@font-face { font-family: Poppins; src: url(data:font/ttf;base64,${font}) } body { margin: 0; font: 12px Poppins }</style><body>${html.replaceAll("lantern.png", lantern)}</body></html>`);
+  await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((e) => e.decode())]));
   const sides = await page.evaluate(() => {
     const e = document.body.firstElementChild;
     // Nothing of an empty box shows.

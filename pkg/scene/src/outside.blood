@@ -78,7 +78,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         let style = style_outside(n, w, parent, mut m, mut found)
         if at == 0 { m.units.rem = style.text.size }
         // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
-        if style.display == .Inline && (at == 0 || style.position.is_out() || parent.display == .Flex) { style.display = .Block }
+        if at == 0 || style.position.is_out() || parent.display.out_of_line() == .Flex { style.display = style.display.out_of_line() }
         if at == 1 { body = style.clone() }
         // The last six change only an image.
         let plain = Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, vertical_align: .Baseline, shows_overflow: false, overflow_x: box_overflow(style.overflow_x), overflow_y: box_overflow(style.overflow_y), fit: .Fill, fit_x: HALF, fit_y: HALF, ..style.clone() }

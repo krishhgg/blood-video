@@ -76,6 +76,7 @@ priv fn shift_elements(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
         check_reach(boxes, at, shifts[look].0.abs(), mut l)
         check_reach(boxes, at, shifts[look].1.abs(), mut l)
     }
+    l.lines[at].shifts = [s.0 for s in shifts]
     for piece in mut l.lines[at].pieces {
         let (x, y) = shifts[piece.look]
         piece.x += x
