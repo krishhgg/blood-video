@@ -34,7 +34,7 @@ function inPage(questions, loading) {
   const facts = { isSecure: isSecureContext, answers, documentMethods, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }))));
 }
-const html = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)}, ${JSON.stringify(LOADING)})</script>`;
+const html = `<!doctype html><meta charset="utf-8"><style>body { margin: 0; height: 100vh; overflow: hidden }</style><body><script>"use strict";(${inPage})(${JSON.stringify(QUESTIONS)}, ${JSON.stringify(LOADING)})</script>`;
 // From a server on this machine, as in a render, because a file has fewer names: https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
 const server = createServer((_, response) => response.setHeader("content-type", "text/html").end(html)).listen(0, "127.0.0.1");
 await new Promise((resolve) => server.on("listening", resolve));
