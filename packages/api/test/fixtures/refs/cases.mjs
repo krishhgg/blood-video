@@ -50,6 +50,10 @@ export const CASES = [
   { name: "properties where a number is enough", steps: [[styled({}), { style: "" }], [assign("lineHeight", 2), { style: "line-height: 2" }], [assign("zIndex", 3), { style: "line-height: 2; z-index: 3" }], [assign("flexGrow", 1), { style: "line-height: 2; z-index: 3; flex-grow: 1" }]] },
   { name: "NaN is ignored", steps: [[styled({ opacity: 0.4 }), { style: "opacity: 0.4" }], [assign("opacity", NaN), REFUSED]] },
   { name: "a word that is no value is ignored by a browser", steps: [[styled({ width: 20 }), { style: "width: 20px" }], [assign("width", "wide"), REFUSED]] },
+  // react-dom takes away every sign that JavaScript calls white space, before a browser sees the text. A name of the project's own is given as it is.
+  { name: "a space that is none in CSS, around a style of React", steps: [[styled({ width: "\u00a05px\u2003" }), { style: "width: 5px" }], [styled({ width: "\u00a07px" }), { style: "width: 7px" }]] },
+  { name: "a space that is none in CSS, written by the project", steps: [[styled({ width: 20 }), { style: "width: 20px" }], [setProperty("--a", " \u00a0x "), { style: "width: 20px; --a: \u00a0x" }]] },
+  { name: "a space that is none in CSS, in a name of its own", steps: [[styled({ "--a": "\u00a0x " }), { style: "--a: \u00a0x" }]] },
   { name: "important in setProperty()", steps: [[styled({ color: "red" }), { style: "color: red" }], [["setProperty", "color", "blue", "important"], REFUSED]] },
 
   // ---- Short and long forms. The last write goes last.
