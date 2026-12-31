@@ -919,7 +919,7 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
             .Text { node, .. } => {
                 for i in 0..p.lines[at].pieces.len() {
                     let piece = p.lines[at].pieces[i]
-                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
+                    if piece.node == node && !piece.glyphs.is_empty() && !piece.is_dots { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
                 }
             },
             .Open { look, .. } => {
@@ -933,6 +933,11 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
             },
             .Close { .. } | .Blank { .. } => {},
         }
+    }
+    // Dots belong to the box, and lie on everything in their line, also on elements behind them: recorded in Chromium.
+    for i in 0..p.lines[at].pieces.len() {
+        let piece = p.lines[at].pieces[i]
+        if piece.is_dots { out.push(LineItem { baseline: piece.baseline, part: parts.len(), is_text: true, i, color: piece.color }) }
     }
     out.sort_by { a, b => a.baseline.cmp(b.baseline).then(a.part.cmp(b.part)) }
     out

@@ -86,6 +86,10 @@ priv struct Paragraph {
     /// Whether an absolute box is between the text or in an inline element, and where the last is.
     is_split: bool = false
     box_source: Option<bvideo.contract.SourcePos> = .None
+    /// What `text-overflow: ellipsis` ends a line with that is too wide: one paragraph with "…" and what is wrong with
+    /// it, which matters only if there is such a line. Empty without `text-overflow`.
+    dots: Vec<Paragraph> = []
+    dots_found: Vec<bvideo.contract.Diagnostic> = []
 }
 
 /// Whether an element has a background, a border or a shadow, also if it is invisible. Only a
@@ -112,7 +116,27 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, m
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
+    if !p.text.is_empty() && has_dots(b.boxes, at) { find_dots(faces, mut p, mut b.choices) }
     b.boxes[at].paragraph = move p
+}
+
+/// Whether lines of this box that are too wide end in dots. The text of an anonymous block takes the value from the block
+/// around it: CSS Overflow 4, section 4.1. Loose text in a flex box gets no dots. Recorded in `testdata/dots.txt`.
+priv fn has_dots(boxes: Vec<LayoutBox>, at: u64) -> bool {
+    let owner = boxes[at].owner
+    if boxes[at].is_anonymous && boxes[owner].content == .Flex { return false }
+    boxes[owner].style.ends_in_dots && boxes[owner].style.clips
+}
+
+/// The dots have the style of the block, also behind text in an element with another one: the same section, and
+/// `testdata/dots.txt`.
+priv fn find_dots(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices) {
+    let look = p.looks[0].clone()
+    let dots = Paragraph { text: "…", parts: [.Text { node: look.place, look: 0, from: 0, to: 3, is_apart: false }], looks: [move look] }
+    let found = Findings { list: [] }
+    let _ = prepare(faces, mut dots, mut choices, mut found)
+    p.dots = [move dots]
+    p.dots_found = move found.list
 }
 
 /// The parent of loose text is not its own box, but the element around that.

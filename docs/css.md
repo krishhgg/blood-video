@@ -81,6 +81,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
 | `overflow` | `visible`, `hidden` |
+| `text-overflow` | `clip`, `ellipsis`. See [Dots at the end of a line](#dots-at-the-end-of-a-line). Not a text of its own, two values or `fade`. |
 | `clip-path` | `none`, `inset()` also with `round`, `circle()`, `ellipse()`. See [Cutting with a shape](#cutting-with-a-shape). |
 | `clip` | `auto`, `rect()` |
 | `z-index` | `auto`, integer |
@@ -215,6 +216,17 @@ One difference from Chromium is known, and it comes without a report:
 On 29 December 2026 we had compared about 90,000 layouts with Chrome Headless Shell 161.0.8219.4, most of them random. We know of no other in which text lies elsewhere. Many of them have lines that fit their box to 1/64 px. That does not prove that there is none.
 
 Chromium itself does not always give the same answer. It remembers how it set the first text in a font, and a later one can differ from the same text on a fresh page. We compare with a fresh page. For some kerned glyphs before a space, `Range.getClientRects()` gives other places than the picture has, or leaves the glyph out. We follow the picture and the boxes.
+
+### Dots at the end of a line
+
+With `text-overflow: ellipsis` and `overflow: hidden`, each line that is too wide ends in "…". [CSS Overflow 4](https://drafts.csswg.org/css-overflow-4/#text-overflow) says so. What it leaves open is recorded in Chromium 161 (`pkg/scene/testdata/dots.txt`):
+
+- As many letters stay as have room together with the dots, and the first one always does. A line that is at most 1/64 px too wide stays as it is.
+- The dots have the font, the size, the colour and the letter spacing of the block, also behind an element with others. To see how many letters stay, they count as wide as without the spacing.
+- The background of an element stays as wide as without the dots, also if none of its letters can be seen. The dots lie on top of it.
+- Loose text in a flex box gets no dots. Put it into an element of its own with `min-width: 0`.
+
+If the font has no "…", the text is refused with BV4006 as soon as a line needs it.
 
 ## Painting
 
