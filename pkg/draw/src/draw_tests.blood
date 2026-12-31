@@ -234,6 +234,7 @@ test "every band height gives the same bytes" {
 priv fn is_same_in_bands(list: bvideo.contract.DisplayList) -> bool needs { std.tasks.Tasks } fails { Error } {
     let drawer = Drawer.new(0, 0)
     let plan = prepare(mut drawer, list, 0)?
+    plan.pictures = [make_tile(t) for t in plan.tiles]
     make_all(mut drawer.shadows, plan.shadows)
     let whole = Vec.filled<u8>(200 * 150 * 4, 0)
     draw_band(plan, drawer.album, drawer.shadows, 200, 0, mut whole)
@@ -433,13 +434,13 @@ test "a gradient too steep for its numbers has its last colour" {
     let steep = Matrix { a: 1.0e-190, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
     let stops: Vec<bvideo.contract.Stop> = [stop(0.0, 0x100000, 1.0), stop(1.0, 0x500000, 1.0)]
     assert linear_paint(at(0.0, 0.0), at(1.0e-30, 0.0), stops, steep, 1.0) is .Solid { .. }
-    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Linear { .. }
+    assert linear_paint(at(0.0, 0.0), at(1.0e-3, 0.0), stops, steep, 1.0) is .Mixed { .. }
 }
 
 test "paths with hard edges are refused, not left out" {
     let path: Vec<bvideo.contract.Segment> = [.Move { to: at(1.0, 1.0) }, .Line { to: at(9.0, 1.0) }, .Line { to: at(5.0, 9.0) }, .Close]
     let paint = bvideo.contract.Paint.Solid { color: hex(0xffffff, 1.0) }
-    let hard: bvideo.contract.Command = .FillPath { path: path.clone(), rule: .NonZero, smooth: false, paint }
+    let hard: bvideo.contract.Command = .FillPath { path: path.clone(), rule: .NonZero, smooth: false, paint: paint.clone() }
     let rough: bvideo.contract.Command = .StrokePath { path, width: 2.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: false, paint }
     provide { std.tasks.PoolTasks } {
         for (command, why) in [(hard, "paths with hard edges are not drawn yet"), (rough, "paths with hard edges are not drawn yet")] {
@@ -536,7 +537,7 @@ test "a curve from very far left or right goes along that side first" {
     }
 }
 
-test "a curve from very far away crosses the borders on its last tangent" {
+test "a curve from very far away crosses the borders at the right places" {
     // The end goes down to the right at 45 degrees. It meets the top at -20, the left side at 20 and the bottom at 40.
     for far in [1.0e12f64, 1.0e14, 1.0e15, 1.0e16, 1.0e17, 1.0e18, 1.0e20] {
         let (a, c, b) = (Spot { x: -1.5 * far, y: -3.0 * far }, Spot { x: 80.0 - far, y: 100.0 - far }, Spot { x: 80.0, y: 100.0 })
@@ -559,6 +560,41 @@ test "a curve from very far away is there if two borders change places" {
     draw_curve(mut pen, Spot { x: 90.0, y: a }, Spot { x: 90.0, y: c }, Spot { x: 90.0, y: b })
     let n = pen.spots.len()
     assert n > 1 && pen.spots[0].y == 20.0 && pen.spots[n - 1].y == 60.0
+}
+
+test "a huge corner that ends level or upright keeps its end" {
+    provide { std.tasks.PoolTasks } {
+        // The bottom of the box is level until x = 17, and there the corner goes up almost straight. The radius is one `f32` less than the width.
+        let (long, radius) = (99999997952.0f32, 99999989760.0f32)
+        let none = bvideo.contract.Point { x: 0.0, y: 0.0 }
+        let round = bvideo.contract.Radii { top_left: none, top_right: none, bottom_right: at(radius, 1.0e26), bottom_left: none }
+        let level = bvideo.contract.RoundedRect { rect: box(-8192.0, -1.0e26, long, 1.0e26), radii: round }
+        // The same on its side.
+        let upright = bvideo.contract.RoundedRect { rect: box(-1.0e26, -8192.0, 1.0e26, long), radii: bvideo.contract.Radii { bottom_right: at(1.0e26, radius), ..round } }
+        for (shape, clip, e, f) in [(level, box(0.0, 20.0, 200.0, 60.0), 17.0f32, 50.0f32), (upright, box(20.0, 0.0, 60.0, 100.0), 50.0, 17.0)] {
+            let bytes = draw_once(small(200, 100, [
+                .PushClip { shape: rounded(clip, 0.0, 0.0, 0.0, 0.0) }, transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e, f }),
+                .FillRoundedRect { shape, color: hex(0xffffff, 1.0) }, .PopTransform, .PopClip,
+            ]), [])?.bytes
+            for (x, y) in [(0u64, 20u64), (5, 35), (16, 49), (16, 20), (5, 50), (18, 35), (5, 19)] {
+                let (px, py) = if e == 17.0 { (x, y) } else { (y, x) }
+                assert bytes[(py * 200 + px) * 4 + 3] == (if x < 17 && y >= 20 && y < 50 { 255 } else { 0 })
+            }
+        }
+    }
+}
+
+test "a huge curve that ends level or upright is cut where it crosses the borders" {
+    // The curve goes left and ends at -83, 50. At 0 it is still far above, so only the piece along the left side is seen, from 20 to 50.
+    let room = Bounds { from: Spot { x: 0.0, y: 20.0 }, to: Spot { x: 200.0, y: 60.0 } }
+    let pen = Pen { spots: [], room: .Some(room), at: .None, first: .None, size: room }
+    draw_curve(mut pen, Spot { x: 1.0e11, y: -1.0e26 }, Spot { x: 1.0e11, y: 50.0 }, Spot { x: -83.0, y: 50.0 })
+    assert places_of(pen.spots) == [[0.0, 20.0], [0.0, 50.0]]
+    // An upright end at 30 between the borders: it comes from the right, below the end, and is seen from 60 up to 40.
+    let pen = Pen { spots: [], room: .Some(room), at: .None, first: .None, size: room }
+    draw_curve(mut pen, Spot { x: 1.0e26, y: 1.0e11 }, Spot { x: 30.0, y: 1.0e11 }, Spot { x: 30.0, y: 40.0 })
+    let n = pen.spots.len()
+    assert n > 1 && pen.spots[n - 1] == Spot { x: 30.0, y: 40.0 } && pen.spots[0].y == 60.0
 }
 
 test "a box with a huge corner is there from all sides" {

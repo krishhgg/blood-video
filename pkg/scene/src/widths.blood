@@ -7,7 +7,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Opti
     if l.widths[at] is .Some((known, widths)) && known == height { return widths }
     spend(mut l, 1)?
     let (least, most) = match boxes[at].content {
-        .Lines => line_widths(boxes, faces, at, mut l)?,
+        .Lines => line_widths(boxes, faces, at, height, mut l)?,
         .Blocks | .Image { .. } | .Drawing { .. } => {
             let least = 0i64
             let most = 0i64
@@ -49,7 +49,8 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
     let s = boxes[at].style
     let frame = borders(s).across() + paddings(s, 0).across()
     let set = outer(s.width, .None, s.border_box, frame)
-    let (least, most) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height, 0), base_height, .None, mut l)?
+    let (least, most) = child_widths(boxes, faces, at, if passes_height(boxes[at]) { base_height } else { height_for(boxes, parent, at, base_height, 0) }, base_height, .None, mut l)?
+    match s.width { .Content(.Least) => set = .Some(least), .Content(.Most) => set = .Some(most), _ => {} }
     let low = outer(s.min_width, .None, s.border_box, frame)
     let high = outer(s.max_width, .None, s.border_box, frame)
     // An image that takes a share of the width can become as narrow as needed.
@@ -61,6 +62,11 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
     }
     least = if gives { frame } else { set ?? least }
     (between(least, low, high) + margin, between(set ?? most, low, high) + margin)
+}
+
+/// A width that follows from the contents, with this much space.
+priv fn by_contents(fit: ContentSize, widths: (i64, i64), available: i64) -> i64 {
+    match fit { .Least => widths.0, .Most => widths.1, .Room => shrink_to_fit(widths, available) }
 }
 
 /// As wide as the contents want to be, but no wider than the space and no narrower than their

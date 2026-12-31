@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 73 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 85 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -57,7 +57,7 @@ All capture and verify scripts put their files into a new folder in `out/`, and 
 
 The tests in `capture-layout.test.mjs`, `fonts.test.mjs`, `settle.test.mjs` and `text-pages.test.mjs` start Chrome, and each says so in its first line.
 
-To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
+To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. The capture scripts stop on Linux x64 if it is not the Ubuntu and the Node version of the stored references. `ubuntu-latest` on GitHub changes without a word, so use `ubuntu-24.04` there. For a script in `pkg/*/testdata`, run `node tools/reference/check-system.mjs` before it. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
 ### Painting order
 
@@ -68,6 +68,30 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Translucent images
 
 `image-translucent.html` draws `lantern.png` upright on a dark box, scaled by 1.3, turned by 4 degrees, three times on top of itself, and shrunk to 0.7 and 0.3 of its size on coloured boxes. The picture has flat areas with an alpha of 0, 26, 128, 217 and 255, hard edges, and a glow that ends softly. Its clear pixels are green. A filter that does not multiply colours by alpha shows them as a green fringe.
+
+### Images in lines of text
+
+`images-in-text.html` has images among text: lines that start and end between two pixels, with text in elements with and without a box of their own, images that cover the background around them or do not, every `vertical-align`, and images over text, over each other and in a changed order. A byte may be 64 of 255 off, as edges of letters are, and 12 in the cells with turned images, which have no text.
+
+`images-in-moved-text.html` has 30 such lines in elements that are moved by parts of a pixel, scaled or turned. A baseline that is rounded before the transform puts text there one pixel too low. The same 64 of 255 hold.
+
+`inline-opacity.html` has 30 cells with inline elements that have an opacity: over several lines, inside each other, with images and absolute boxes in them and beside them, and in elements with a clip or a transform. The same 64 of 255 hold.
+
+`boxes-in-text.html` has 30 cells with captions and marked words: padding, borders, round corners, gradients and shadows on inline elements over one to four lines, margins, `position: relative` with and without a `z-index`, and text whose baseline depends on the box around it. The same 64 of 255 hold.
+
+`inline-blocks.html` has 30 cells with `inline-block` and `inline-flex`: words that are moved, scaled and turned one by one, words that rise behind a cover, labels, boxes with several lines, every `vertical-align`, groups, clips and a changed order. The same 64 of 255 hold.
+
+`boxes-in-words.html` has 18 cells with absolute boxes in words: lines under them, markers behind them, frames, dots and small texts, with an opacity, a clip or a turn around them. The same 64 of 255 hold.
+
+`kept-spaces.html` has 18 cells with `white-space: pre`, `pre-wrap` and `pre-line`: indented lines, spaces at the end of a line under every alignment and with a background, inline blocks, and flex items. The same 64 of 255 hold.
+
+`blocks-in-elements.html` has 18 cells with blocks in inline elements: with text before and after them, moved, half transparent, nested, and with an image, a flex box or an absolute box in them. The same 64 of 255 hold.
+
+`content-sizes.html` has 18 cells with `min-content`, `max-content` and `fit-content`: labels, centred boxes, flex items, absolute boxes, and boxes with an image, a limit or a turn. The same 64 of 255 hold.
+
+`letter-case.html` has 12 cells with `text-transform`, over several lines, elements and flex items. The same 64 of 255 hold.
+
+`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. One pixel may be 76 off, the one at 112,97: a round corner that is cut at the clip, see "Round corners cut by a clip" in [drawing.md](drawing.md#known-differences). A border whose edge is counted once too often or too seldom makes far more.
 
 ### Thin boxes and their shadows
 
@@ -98,6 +122,8 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `scaled-clips.html` has 200 boxes with a border and four transforms, under five kinds of `overflow: hidden`, on whole pixels and between them. No pixel may differ by more than 1 of 255. It was 62 when each layer of a scaled box was cut on its own.
 
 `border-widths.html` and `border-widths-2.html` have 60 boxes each with a border of one colour, whose sides have several widths or are missing. They are scaled, moved by a part of a pixel, or turned. No pixel may differ by more than 2 steps, and by 15 in the two columns with turned ones.
+
+`image-fit.html` has 60 images with every `object-fit` and several `object-position`, also with padding, borders, clips and scales. Single pixels may differ by up to 15 steps there, where a place falls between two weights, see [the drawing](drawing.md#known-differences).
 
 `pure-scales.html` has 16 transforms in columns: seven that only scale and a half turn, then no transform, two that do nothing, two that also move, a quarter turn, a small turn and a skew. In the rows are a border over a background, a box in a box, the same with an opacity, and a shadow, all cut between two pixels. The browser puts the first eight together before it cuts them, and not the others. The last two columns are up to 43 of 255 off at their edges, all others at most 1.
 

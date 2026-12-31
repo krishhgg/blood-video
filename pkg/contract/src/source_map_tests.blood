@@ -1,0 +1,129 @@
+namespace bvideo.contract
+
+priv fn map_json(sources: str, mappings: str) -> str {
+    "{\"version\":3,\"sources\":[$sources],\"names\":[],\"mappings\":\"$mappings\"}"
+}
+
+/// "file:line:column" for this byte of the sheet, "-" for no place, or the reason of the error.
+priv fn place(json: str, sheet: str, at: u64) -> str {
+    let read = try {
+        let m = SheetMap.read(json, sheet)?
+        m.find(at)?
+    } catch {
+        Error.Invalid { why, .. } => return why,
+        Error.TooLarge => return "too large",
+        Error.WrongFormat | Error.UnsupportedVersion { .. } | Error.Truncated { .. } | Error.TrailingBytes { .. } => return "an error of binary messages",
+    }
+    match read {
+        .Some(p) => "${p.file}:${p.line}:${p.column}",
+        .None => "-",
+    }
+}
+
+test "each rule in a sheet of the bundler leads to its place in the user's file" {
+    provide { std.sys.Host } {
+        let sheet = std.sys.Fs.read_text("pkg/contract/golden/styles.css")?
+        let json = std.sys.Fs.read_text("pkg/contract/golden/styles.css.map")?
+        // The files are in packages/dev-bundler/test/styles-map.test.ts.
+        let rules: Vec<(str, str)> = [
+            (".data", "-"),
+            (".inner", "src/inner.css:1:11"),
+            (".linked", "packages/linked/linked.css:1:1"),
+            (".main", "src/é #%/main.css:5:3"),
+            (".second", "src/é #%/main.css:6:1"),
+            (".third", "src/é #%/main.css:6:17"),
+            (".title_title", "src/title.module.css:2:1"),
+            (".title_sub", "src/title.module.css:4:2"),
+            (".dep", "node_modules/dep/dep.css:3:1"),
+            ("@layer", "build/compiled.css:2:1"),
+            (".flex", "build/compiled.css:3:3"),
+            (".grid", "build/compiled.css:4:3"),
+            (".marked", "src/marked.css:1:1"),
+            (".after", "src/marked.css:2:1"),
+        ]
+        for rule in rules { assert (rule.0.clone(), place(json, sheet, sheet.find("${rule.0} ")?)) == rule }
+        // The bundler's own comments come from no file.
+        assert place(json, sheet, 0) == "-"
+        assert place(json, sheet, sheet.find("/* src/title")?) == "-"
+        assert place(json, sheet, sheet.len()) == "place is outside the style sheet"
+        assert place(json, sheet, std.u64.MAX) == "place is outside the style sheet"
+    }
+}
+
+test "a segment holds up to the next one in its line, and columns count UTF-16 units" {
+    // "é" is one unit, "𝄞" two. The segments are at columns 1 and 5, and line 2 has none.
+    let sheet = "a é𝄞b\nc\nd"
+    let json = map_json("\"x.css\"", "CAAC,IACE;;AAAA")
+    let want = ["-", "x.css:1:2", "x.css:1:2", "x.css:1:2", "x.css:1:2", "x.css:1:2", "x.css:1:2", "x.css:1:2", "x.css:2:4", "x.css:2:4", "-", "-", "x.css:2:4"]
+    for i in 0..want.len() { assert (i, place(json, sheet, i)) == (i, want[i].clone()) }
+    // Of two segments at one column the last one counts. One without a source ends the place before it.
+    assert place(map_json("\"x.css\"", "AAAA,AACA"), "ab", 0) == "x.css:2:1"
+    assert place(map_json("\"x.css\"", "AAAA,C"), "ab", 1) == "-"
+    assert place(map_json("", ""), "ab", 1) == "-"
+    assert place(map_json("null", "AAAA"), "ab", 1) == "-"
+    assert place(map_json("\"./a:b.css\"", "AAAA"), "ab", 1) == "a:b.css:1:1"
+}
+
+test "a damaged source map is an error" {
+    // The sheet has two lines of one character, and there are no names.
+    let wrong: Vec<str> = []
+    let mappings: Vec<(str, Vec<str>)> = [
+        ("x.css:1:1", ["AAAA", "AAAA;AAAA"]),
+        ("-", ["CAAA", ";CAAA"]),
+        ("source map has a position outside the style sheet or out of order", ["EAAA", ";EAAA", ";;", ";;AAAA", "gggggE", "CAAA,DAAA"]),
+        ("mappings have a number outside its range", ["AAAAA", "AAAAAA", "DAAA", "ACAA", "ADAA", "AADA", "AAAD", "ggggggE", "AAggggggE", "AAAggggggE"]),
+        ("mappings have a segment without a whole position", ["AA", "AAA"]),
+        ("mappings have a character that is not a digit", ["A=AA", "AAAé"]),
+        ("mappings end in the middle of a number", ["AAAg", "g,AAAA"]),
+        ("mappings have a number that is too large", ["gggggggA", "AA////////D"]),
+    ]
+    for c in mappings {
+        for m in c.1 {
+            let got = place(map_json("\"x.css\"", m), "a\nb", 0)
+            if got != c.0 { wrong.push("$m: $got") }
+        }
+    }
+    let name = "source name is not a path inside the project"
+    for bad in ["", "/etc/a.css", "../a.css", "a/../../b.css", "%2e%2e/a.css", "%2Fa.css", "a//b.css", "./", "./../a", ".", "a%5Cb.css", "a%zz", "a%2", "%ff.css"] {
+        let got = place(map_json("\"$bad\"", "AAAA"), "a", 0)
+        if got != name { wrong.push("$bad: $got") }
+    }
+    let good = map_json("\"x.css\"", "AAAA")
+    for bad in ["", "null", "[]", "{}", good[0..good.len() - 1].clone(), "$good $good", good.replace("\"names\":[],", ""), good.replace("\"x.css\"", "1"), good.replace("{", "{\"sourcesContent\":[],"), good.replace("3", "-3")] {
+        let got = place(bad, "a", 0)
+        if got != "JSON does not match the source map form" { wrong.push("$bad: $got") }
+    }
+    assert place(good.replace("3", "2"), "a", 0) == "source map is not version 3"
+    assert wrong == []
+}
+
+test "no damage stops the program, and each place that comes out is a valid one" {
+    provide { std.sys.Host } {
+        let sheet = std.sys.Fs.read_text("pkg/contract/golden/styles.css")?
+        let json = std.sys.Fs.read_text("pkg/contract/golden/styles.css.map")?
+        let start = json.find("\"mappings\":\"")? + 12
+        verify.property(seed: 9, trials: 2000) { mut t =>
+            let valid = true
+            let bytes = std.bytes.of_str(json)
+            let low = if t.pick(2) == 0 { 0 } else { start }
+            let digits = "ACDEgz9+/,;\"%.\\[{"
+            for _ in 0..t.pick(4) + 1 { bytes[low + t.pick(bytes.len() - low)] = digits.byte(t.pick(digits.len())) }
+            if (try std.text.from_utf8(bytes)).ok() is .Some(text) {
+                if (try SheetMap.read(text, sheet)).ok() is .Some(m) {
+                    for at in 0..sheet.len() {
+                        if m.find(at)? is .Some(p) { valid = valid && p.is_valid() }
+                    }
+                }
+            }
+            valid
+        }
+    }
+}
+
+test "a source map stops at the size limit" {
+    let rest = map_json("\"\"", "").len()
+    let long = Vec.filled<u8>(MAX_JSON - rest, 'a').to_str()?
+    assert place(map_json("\"$long\"", ""), "a", 0) == "-"
+    let read = try SheetMap.read(map_json("\"${long}a\"", ""), "a")
+    assert (move read).err() == .Some(.TooLarge)
+}

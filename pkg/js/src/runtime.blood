@@ -33,6 +33,20 @@ pub struct Config {
     /// limit, and 1e11 is the most. Some built-in calls and the parser never check it, so it cannot
     /// stop every endless call. README.md names them.
     pub run_limit_ms: f64 = 60000.0
+    /// What the writing API does when the project asks for the time or a random number.
+    pub time: Time = .Stops
+}
+
+/// Only the writing API reads this. The host's own clocks and timers do not change.
+@derive(Copy, Eq, Show)
+pub enum Time {
+    /// They are errors. Any frame can be evaluated in any order.
+    Stops
+    /// The same, and [[Runtime.uses_time]] is also right for a project that only looks whether `requestAnimationFrame` exists.
+    Asks
+    /// In frame `n`, `n / fps` seconds have passed, and random numbers repeat in every render. Evaluate every frame from 0 on, in this
+    /// order. After a frame that failed, or to go back, open another runtime.
+    FollowsVideo
 }
 
 /// After any error from a call that ran the bundle, the bundle's state is unknown, for example a
@@ -108,7 +122,7 @@ priv fn check(host: u64, code: i32) needs { Engine } fails { Error } {
     }
 }
 
-pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } {
+priv fn checked(config: Config) -> RawConfig needs { Engine } fails { Error } {
     let raw = RawConfig {
         max_stack_bytes: config.max_stack_bytes,
         memory_limit_bytes: config.memory_limit_bytes,
@@ -117,16 +131,43 @@ pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } 
         epoch_ms: config.epoch_ms,
         wait_limit_ms: config.wait_limit_ms,
         run_limit_ms: config.run_limit_ms,
+        time: match config.time {
+            .Stops => TIME_STOPS,
+            .Asks => TIME_ASKS,
+            .FollowsVideo => TIME_FOLLOWS_VIDEO,
+        },
     }
     match Engine.config_problem(raw) {
         BAD_EPOCH => fail Error.BadInput { reason: "epoch_ms must be within 8e12 of 0" },
         BAD_WAIT_LIMIT => fail Error.BadInput { reason: "wait_limit_ms must be from 0 to 1e11" },
         BAD_RUN_LIMIT => fail Error.BadInput { reason: "run_limit_ms must be from 0 to 1e11" },
-        _ => (),
+        _ => raw,
     }
-    let host = Engine.open(raw)
+}
+
+pub fn Runtime.open(config: Config) -> Runtime needs { Engine } fails { Error } {
+    let host = Engine.open(checked(config)?)
     if host == 0 { fail Error.OutOfMemory }
     Runtime { host }
+}
+
+/// Like [[Runtime.open]], and the bundle can ask for the sizes of elements in the middle of a call, at the [[Desk]] with this key. If this
+/// fails, [[Desk.next]] gives `Left` there, so nobody waits.
+pub fn Runtime.open_at(config: Config, desk: DeskKey) -> Runtime needs { Engine } fails { Error } {
+    let raw = checked(config) catch { e => {
+        Engine.desk_leave(desk.id)
+        fail e
+    } }
+    if !Engine.desk_is_open(desk.id) { fail Error.BadInput { reason: "the desk is closed" } }
+    let host = Engine.open_at(raw, desk.id)
+    if host == 0 { fail Error.OutOfMemory }
+    Runtime { host }
+}
+
+/// True once the project has asked for the time, a timer, an animation frame or a random number, while it loaded or in any call since.
+/// It counts also if the project has caught the error, and after a call that failed. False for a bundle without the writing API.
+pub fn Runtime.uses_time(rt: Runtime) -> bool needs { Engine } {
+    Engine.uses_time(rt.host) != 0
 }
 
 pub fn Runtime.close(move rt: Runtime) needs { Engine } {

@@ -111,3 +111,29 @@ export function sourcesOfLines(mappings: string): number[][] {
     return [...found];
   });
 }
+
+/** A place in a line of the output, and where it comes from. All count from 0. */
+export interface Mapping {
+  column: number;
+  source: number;
+  line: number;
+  sourceColumn: number;
+}
+
+/** The `mappings` of a map, from the places in each line. */
+export function mapOf(lines: readonly (readonly Mapping[])[]): string {
+  let [lastSource, lastLine, lastColumn] = [0, 0, 0];
+  return lines
+    .map((places) => {
+      let last = 0;
+      return [...places]
+        .sort((a, b) => a.column - b.column)
+        .map(({ column, source, line, sourceColumn }) => {
+          const text = encode(column - last) + encode(source - lastSource) + encode(line - lastLine) + encode(sourceColumn - lastColumn);
+          [last, lastSource, lastLine, lastColumn] = [column, source, line, sourceColumn];
+          return text;
+        })
+        .join(",");
+    })
+    .join(";");
+}
