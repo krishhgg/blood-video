@@ -10,6 +10,14 @@ priv const COPT: u32 = 0x636F7074
 priv const LISU: u32 = 0x6C697375
 priv const COMMON: u32 = 0
 
+/// Signs that Chromium sets like an arrow: they take the script of the text around them, and are kerned with it. Each one was
+/// recorded in `testdata/signs.tsv`, and only those that films use. Before U+FE0E or U+FE0F some of them behave in another way.
+priv const SIGNS: [u32; 36] = [
+    0x2318u32, 0x2328, 0x2361, 0x23F1, 0x23F8, 0x23F9, 0x23FF, 0x24DE, 0x2578, 0x258C, 0x2600, 0x2605,
+    0x260E, 0x2640, 0x2642, 0x267B, 0x2695, 0x2699, 0x269E, 0x26A0, 0x26C0, 0x26D7, 0x2702, 0x2709,
+    0x2713, 0x2714, 0x2715, 0x2717, 0x2764, 0x2777, 0x277F, 0x27A1, 0x27F3, 0x29D2, 0x2AA8, 0x2B06,
+]
+
 /// The writing system of some text. `scripts_of` gives it.
 @derive(Copy, Eq, Show)
 pub struct Script { priv tag: u32 }
@@ -62,6 +70,7 @@ priv fn script_of(c: u32) -> Result<u32, Feature> {
     }
     // Geometric shapes, without the two that browsers draw as emoji.
     if c >= 0x25A0 && c < 0x2600 && c != 0x25FD && c != 0x25FE { return .Ok(COMMON) }
+    if lists(SIGNS, c) { return .Ok(COMMON) }
     .Err(.Script)
 }
 
