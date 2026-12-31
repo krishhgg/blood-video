@@ -24,9 +24,8 @@ function inPage(questions, loading) {
   const nameOf = (target) => (target === window ? "window" : target === document ? "document" : "other");
   for (const type of loading) for (const target of [window, document]) target.addEventListener(type, (event) => heard.push(`${event.type} ${nameOf(event.target)} ${nameOf(event.currentTarget)}`));
   const documentMethods = [];
-  const documentValues = [];
   for (let from = document; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
-    for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor") (typeof Object.getOwnPropertyDescriptor(from, name).value === "function" ? documentMethods : documentValues).push(name);
+    for (const name of Object.getOwnPropertyNames(from)) if (name !== "constructor" && typeof Object.getOwnPropertyDescriptor(from, name).value === "function") documentMethods.push(name);
   }
   // What each object of `navigator` has itself, and null for a function.
   const inNavigator = {};
@@ -48,8 +47,8 @@ function inPage(questions, loading) {
   }
   const inherited = [...new Set([...kinds.functions, ...kinds.values, ...kinds.attributes, ...kinds.readOnly])].filter((name) => !Object.hasOwn(window, name)).sort();
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
-  for (const list of [...Object.values(kinds), documentMethods, documentValues]) list.sort();
-  const facts = { isSecure: isSecureContext, answers, documentMethods, documentValues, inNavigator, lists, iterable, statics: [...statics].filter((part) => /^[a-z]\w*$/.test(part) && !(part in Function.prototype)).sort(), inherited, ...kinds };
+  for (const list of [...Object.values(kinds), documentMethods]) list.sort();
+  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, lists, iterable, statics: [...statics].filter((part) => /^[a-z]\w*$/.test(part) && !(part in Function.prototype)).sort(), inherited, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
 }
 /** In a second page, which is no secure context. */
@@ -159,9 +158,6 @@ ${dotted(facts.statics)}\`;
 /** The functions of \`document\`. The renderer takes some names here for code that makes style sheets, so they have a dot in them, also in the other lists. */
 export const DOCUMENT_METHODS = \`
 ${dotted(facts.documentMethods)}\`;
-/** What else \`document\` has. */
-export const DOCUMENT_VALUES = \`
-${dotted([...new Set(facts.documentValues)])}\`;
 `;
   const of = (is) => Object.keys(open.parts).filter((name) => open.parts[name].is === is).sort();
   // Not the number of cores, because navigator.ts has one of our own.

@@ -2,6 +2,7 @@
 // can draw them. So it knows whole rectangles, circles and ellipses, shapes with four corners and lines of text, and everything else is an error with its name.
 // Sections are those of https://html.spec.whatwg.org/multipage/canvas.html.
 import { type CanvasFont, FIRST_FONT, readFont, usableFaces } from "./canvas-font.ts";
+import { madeAs } from "./kinds.ts";
 import { patternOf } from "./offscreen-canvas.ts";
 import { refuse } from "./problem.ts";
 import type { HostElement } from "./tree.ts";
@@ -41,9 +42,9 @@ export class Drawing {
     this.#node = node;
   }
   /** The context as the project sees it. `canvas` is what it gives for its own canvas. */
-  open(canvas: object): object {
+  open(canvas: object, kind = "CanvasRenderingContext2D"): object {
     this.context ??= new Context(this.#node, this);
-    return show(this.context, canvas);
+    return madeAs(show(this.context, canvas), kind);
   }
   get width(): number { return sizeIn(this.#node, "width"); }
   get height(): number { return sizeIn(this.#node, "height"); }

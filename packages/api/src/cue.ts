@@ -58,6 +58,7 @@ export class TextTrackCue {
     }
     // There is no track and nobody who could call the two functions, so null stays.
     for (const name of NONE) Object.defineProperty(this.prototype, name, { get: () => null, set: (given: unknown) => void (given === null || asked(name)), enumerable: true, configurable: true });
+    Object.defineProperty(this.prototype, "when", { get: () => asked("when"), enumerable: true, configurable: true });
     for (const name of ["addEventListener", "removeEventListener", "dispatchEvent", "getCueAsHTML"]) Object.defineProperty(this.prototype, name, { value: () => asked(`${name}()`), writable: true, enumerable: true, configurable: true });
   }
   get [Symbol.toStringTag](): string {

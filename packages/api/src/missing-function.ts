@@ -1,7 +1,8 @@
 // What stands in for a function or class of the browser that does not exist here. Packages look for one while they load, as in
 // `typeof window.fetch` or `!!document.createElement`, to find out where they are, and most never use it. A look gives what it gives in a
 // browser, and every use is reported with the name.
-import { isPagePart, only } from "./environment.ts";
+import { isPagePart, onlyOf } from "./environment.ts";
+import { isMadeAs } from "./kinds.ts";
 import { refuse } from "./problem.ts";
 import { WINDOW_STATICS } from "./window-names.ts";
 
@@ -33,7 +34,7 @@ const paths = new WeakSet<object>();
 const MAKES: Record<string, () => object> = {
   // Only a canvas can show what is in a path, and there is none. Packages try addPath() while they load.
   Path2D: () => {
-    const path = only("Path2D", {
+    const path = onlyOf("Path2D", "Path2D", {
       addPath(other: unknown): void {
         if (!paths.has(other as object)) throw new TypeError("addPath() needs a Path2D");
       },
@@ -48,6 +49,8 @@ const MAKES: Record<string, () => object> = {
  * https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
  */
 function isCertainlyOne(value: unknown, name: string): boolean | null {
+  const known = isMadeAs(value, name);
+  if (known !== null) return known;
   if (isWindow(value)) return name === "Window" || name === "EventTarget";
   if (name === "EventTarget" && isTarget(value)) return true;
   return name === "Window" ? false : name === "Path2D" ? paths.has(value as object) : null;

@@ -4,6 +4,7 @@
 // Nothing here comes from the computer.
 import { noteAbsent } from "./browser.ts";
 import { only, tellAsked } from "./environment.ts";
+import { madeAs } from "./kinds.ts";
 import { missingFunction } from "./missing-function.ts";
 import { NAVIGATOR_FUNCTIONS, NAVIGATOR_OBJECTS, NAVIGATOR_SECURE, NAVIGATOR_VALUES } from "./navigator-parts.ts";
 
@@ -38,7 +39,7 @@ function noteSecureOnly(name: string | symbol): void {
   tellAsked(name);
 }
 /** Hears of every name that `navigator` does not have, and gives the answer of a browser without it. */
-const REST = new Proxy(Object.prototype, {
+const REST = new Proxy(Object.create(Object.prototype) as object, {
   get: (target, name, receiver) => (noteSecureOnly(name), Reflect.get(target, name, receiver) as unknown),
   has: (target, name) => (noteSecureOnly(name), Reflect.has(target, name)),
 });
@@ -50,5 +51,5 @@ export function openNavigator(): object {
     Object.defineProperty(prototype, name, isFunction ? { value, writable: true, enumerable: true, configurable: true } : { get: () => value, enumerable: true, configurable: true });
   }
   Object.defineProperty(prototype, Symbol.toStringTag, { value: "Navigator", configurable: true });
-  return Object.create(prototype) as object;
+  return madeAs(Object.create(prototype) as object, "Navigator");
 }

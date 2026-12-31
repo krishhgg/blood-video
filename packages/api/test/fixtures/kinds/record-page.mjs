@@ -42,6 +42,9 @@ function inPage(exceptions, objects, notThese, namesIn) {
     }
   }
   kinds.Intl = { after: null, names: namesOf(Intl) };
+  // Other files know the names of these two.
+  delete kinds.CSSStyleDeclaration;
+  delete kinds.Navigator;
   document.body.textContent = btoa(JSON.stringify({ isSecure: isSecureContext, answers, kinds, found }));
 }
 const html = `<!doctype html><meta charset="utf-8"><body><script>"use strict";(${inPage})(${[EXCEPTIONS, OBJECTS, NOT_THESE, NAMES_IN].map((one) => JSON.stringify(one)).join(", ")})</script>`;

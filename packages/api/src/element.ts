@@ -2,6 +2,7 @@
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { kindOf } from "./element-kinds.ts";
+import { madeAs } from "./kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { classListOf, listOfNodes } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
@@ -142,6 +143,8 @@ function isStyle(part: string): boolean {
 /** For setProperty() and the like. */
 const spelled = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
 const NO_STYLES = words("cssText length item parentRule getPropertyPriority");
+/** There in a browser, and not here. A few old names, such as epubTextTransform, stand for another property. */
+const isUnnamed = (part: string) => NO_STYLES.has(part) || /^epub[A-Z]/.test(part);
 
 function styleOf(node: HostElement, reportElement: Report): { style: object; writeAll: (text: string, by: string) => void } {
   const report: Report = (part, why, fix) => reportElement(part.startsWith("setAttribute(") ? part : `style.${part}`, why, fix);
@@ -225,17 +228,17 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
   const style = reporting(
     report,
     parts,
-    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
+    (part) => (isUnnamed(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
     (part, value) => {
       if (part === "cssText") return writeAll(value === null ? "" : String(value), "cssText");
-      if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
+      if (isUnnamed(part) || Object.hasOwn(parts, part)) report(part);
       if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
     },
     [],
     Object.prototype,
-    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype,
+    (part) => isUnnamed(part) || isStyle(part) || part in Object.prototype,
   );
-  return { style, writeAll };
+  return { style: madeAs(style, "CSSStyleDeclaration"), writeAll };
 }
 
 const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node instanceof HostText ? node.text : node.tag === PROBLEM ? "" : textOf(node.shownChildren))).join("");

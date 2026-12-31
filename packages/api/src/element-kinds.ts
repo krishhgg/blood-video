@@ -3,8 +3,9 @@
 // Who inherits from whom: https://dom.spec.whatwg.org/#node, #element, https://html.spec.whatwg.org/multipage/dom.html#htmlelement and
 // https://svgwg.org/svg2-draft/types.html#InterfaceSVGElement. EventTarget and the class of each tag, such as HTMLDivElement, are not here.
 // What Chrome answers is in test/fixtures/kinds/questions.mjs.
-import { addPagePart, pagePartName } from "./environment.ts";
+import { addPagePart } from "./environment.ts";
 import { timeFollowsVideo } from "./host.ts";
+import { isMadeAs } from "./kinds.ts";
 import { refuse } from "./problem.ts";
 
 type Kind = { readonly prototype: object };
@@ -35,16 +36,11 @@ function told(name: string, target: object, own: readonly string[], hasInstance?
     setPrototypeOf: () => report(`Object.setPrototypeOf() on ${name}`),
     preventExtensions: () => report(`Object.freeze(), Object.seal() or Object.preventExtensions() on ${name}`),
   });
-  addPagePart(made, name);
+  addPagePart(made);
   return made;
 }
 
 const isOrdinaryOne = Function.prototype[Symbol.hasInstance];
-/** The page has two nodes that are behind no ref. `document` is no element, and <html> is one of HTML. */
-function isNodeOfPage(value: unknown, kind: string): boolean {
-  const name = pagePartName(value);
-  return name === "document" ? kind === "Node" : name === "document.documentElement" && kind !== "SVGElement";
-}
 
 function kind(name: string, parent: Kind | null): Kind {
   // In a browser too, nobody can make one: https://html.spec.whatwg.org/multipage/dom.html#html-element-constructors
@@ -57,7 +53,8 @@ function kind(name: string, parent: Kind | null): Kind {
   Object.defineProperties(target, constants);
   if (parent !== null) Object.setPrototypeOf(target, parent);
   function hasInstance(this: unknown, value: unknown): boolean {
-    return isOrdinaryOne.call(this as CallableFunction, value) || (this === made && isNodeOfPage(value, name));
+    // The nodes of the page are behind no ref: `document`, <html> and <body>.
+    return isOrdinaryOne.call(this as CallableFunction, value) || (this === made && isMadeAs(value, name) === true);
   }
   const made: object = told(name, target, ["prototype", ...Object.getOwnPropertyNames(Function.prototype)], hasInstance);
   const parts = Object.create(parent?.prototype ?? Object.prototype, { ...constants, constructor: { value: made, writable: true, configurable: true } }) as object;

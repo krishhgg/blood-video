@@ -5,6 +5,7 @@
 // https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts and page-cases.ts.
 import { elementOf, readBack } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
+import { madeAs } from "./kinds.ts";
 import { sheetText } from "./host.ts";
 import { refuse } from "./problem.ts";
 import { SheetNames } from "./sheet-names.ts";
@@ -84,7 +85,7 @@ function valueOfPage(tag: PageTag, name: string, asked: string): string {
   return PAGE_FIRST[name]!;
 }
 const pageStyle = (tag: PageTag): object =>
-  only(OF_PAGE[tag], {
+  madeAs(only(OF_PAGE[tag], {
     get writingMode() {
       return valueOfPage(tag, "writing-mode", "writingMode");
     },
@@ -102,7 +103,7 @@ const pageStyle = (tag: PageTag): object =>
       const [name, asked] = [String(given).toLowerCase(), `getPropertyValue(${JSON.stringify(String(given))})`];
       return Object.hasOwn(PAGE_NAMES, name) ? valueOfPage(tag, name, asked) : refuse("browserGlobal", `${OF_PAGE[tag]}.${asked}`, PAGE_KNOWN, PAGE_FIX);
     },
-  }, PAGE_KNOWN, PAGE_FIX, isThere);
+  }, PAGE_KNOWN, PAGE_FIX, isThere), "CSSStyleDeclaration");
 
 export function getComputedStyle(element: unknown, pseudo?: unknown): object {
   const stop = (feature: string, why: string) => refuse("browserGlobal", feature, why, FIX);
@@ -140,5 +141,5 @@ export function getComputedStyle(element: unknown, pseudo?: unknown): object {
       return Object.hasOwn(NAMES, name) ? valueOf(node, name) : stop(`getComputedStyle().getPropertyValue(${JSON.stringify(String(given))})`, KNOWN);
     },
   };
-  return only("getComputedStyle()", parts, KNOWN, FIX, isThere);
+  return madeAs(only("getComputedStyle()", parts, KNOWN, FIX, isThere), "CSSStyleDeclaration");
 }
