@@ -133,6 +133,7 @@ priv fn run(o: Options) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Env, std
 }
 
 pub fn main() -> u8 {
+    provide { MemoryLib } { let _ = free_large_blocks() }
     provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine } {
         let args = std.os.args()
         let options = try {

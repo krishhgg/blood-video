@@ -13,4 +13,11 @@ Package {
         Dep { name: "timeline", source: .Blood }
     ]
     caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
+    ffi: Ffi {
+        symbols: ["bvrender_*"]
+        common: Link {
+            c_sources: ["c/memory.c"]
+            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra", "-Werror"]
+        }
+    }
 }

@@ -1,0 +1,17 @@
+/// How the C library keeps memory that we have freed. `docs/render.md` has the numbers.
+namespace bvideo.render
+
+/// The function of `c/memory.c`.
+pub extern service MemoryLib {
+    priv fn free_large_blocks() -> i32 = "bvrender_free_large_blocks"
+}
+
+/// Only Linux with glibc has something to set. It comes before the first thread. If it fails, a render only needs more
+/// memory, so nobody has to hear of it.
+priv fn free_large_blocks() -> bool needs { MemoryLib } { MemoryLib.free_large_blocks() == 1 }
+
+/// Whether the memory then really goes back cannot be seen here: a test keeps its blocks until it ends.
+@target(os: "linux")
+test "the C library takes both values" {
+    provide { MemoryLib } { assert free_large_blocks() }
+}
