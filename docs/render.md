@@ -1,7 +1,7 @@
 # The render command
 
 ```sh
-blood build bvideo.render.main --release -o out/blood-video
+blood build bvideo.cli.main --release -o out/blood-video
 out/blood-video render [<entry>] [<composition>] [<output>] [options]
 ```
 
@@ -16,7 +16,7 @@ You need:
 ```sh
 blood pkg fetch
 npm ci --ignore-scripts
-blood build bvideo.render.main --release -o out/blood-video
+blood build bvideo.cli.main --release -o out/blood-video
 out/blood-video render path/to/project/src/index.ts MyVideo frames/
 ```
 
@@ -80,6 +80,18 @@ Each is BV6023, and none shows its value.
 Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture.
 
 **Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. So at most, pictures take about 1 GiB plus 256 MiB for each worker, and their smaller copies up to 256 MiB more, but only if a frame needs that much. The number of workers is not chosen by the free memory.
+
+### See-through places in a video
+
+A video in `yuv420p` has no transparency, so what one can see through lies on black. Nothing writes a video yet, but the frames for one are prepared like this. A folder of PNG files keeps the transparency.
+
+Remotion's page about [shared-memory capture](https://www.remotion.dev/docs/shared-memory-capture) says it under "Image format and quality": "Other pixel formats composite transparent areas against black." We also recorded it, with Remotion 4.0.550 on Linux x86-64 on 30 December 2026. A film of our own, 320 by 240 and 6 frames long, has opaque boxes, boxes with an alpha of 0.1 to 0.9, a box in a group with an opacity of 0.5, and two shadows. It was rendered with `renderMedia()`, without a background and on black, and the planes of frame 3 of the two videos were compared.
+
+| Options of `renderMedia()` | Largest difference to the film on black |
+|---|---|
+| H.264 and VP9 with no other options and with `imageFormat: "png"`, H.264 also with `"jpeg"` | 0 |
+| H.264 and VP9 with `disableSharedMemoryCapture: true` | 0 |
+| Both with that and `imageFormat: "png"` | 197 of 255: half-transparent places have their full colour there. We do not follow this. |
 
 ## Problems
 
