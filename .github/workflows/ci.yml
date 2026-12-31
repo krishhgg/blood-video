@@ -76,7 +76,7 @@ jobs:
       # Only the x86-64 code of libvpx needs nasm.
       - name: Install nasm for libvpx
         if: runner.os == 'Linux' && runner.arch == 'X64'
-        run: sudo apt-get install -y --no-install-recommends nasm
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
       - uses: actions/cache@v4
         if: runner.os == 'Linux'
         with:

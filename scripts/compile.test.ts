@@ -31,6 +31,14 @@ test("no file names a folder of this computer or a source map", () => {
   }
 });
 
+test("the parts find each other without a package of that name", () => {
+  for (const file of filesBelow(temp, "package")) {
+    const text = readFileSync(join(temp, file), "utf8");
+    if (file.endsWith("package.json")) assert.doesNotMatch(text, /"@blood-video\//, file);
+    else if (file.endsWith(".js")) assert.doesNotMatch(text, /(\bfrom|\bimport\(?|\brequire\()\s*"@blood-video\//, file);
+  }
+});
+
 test("it cannot be published by accident", () => {
   const manifest = JSON.parse(readFileSync(join(out, "package.json"), "utf8")) as Record<string, unknown>;
   assert.deepEqual([manifest["private"], manifest["scripts"]], [true, undefined]);
