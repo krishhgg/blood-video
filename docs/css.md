@@ -156,7 +156,7 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 | A diagonal gradient with two colours at the same place, if the centres of pixels lie exactly on the border between them. The last digit then decides which colour such a pixel has. Whether there are such pixels depends on the size of the box and on the angle, not on the percentage alone. In 108 gradients from black to white it was 146 pixels in 14 of them. In boxes of 100x100 and 120x80 it was up to 66 pixels. | as far as the two colours |
 | Boxes with `overflow: hidden` inside each other, whose edges lie between two pixels | 45 |
 | A round corner that `overflow: hidden` cuts through. A box that is 3 off without the cut was 32 off with it. | 38 |
-| Round borders of 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 100 |
+| Round borders of at most 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 103 |
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
 | Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 45 |
 | A blurred shadow that is scaled, if one of its edges lies exactly between two pixels. The last digit then decides where Chromium ends it, so the same box can have another shadow at another place of the page, and its other edges can change too. **There is no warning for this.** We saw it in 1 of 71 shadows with a stretch of up to 4 to 1, in 42 pixels. | 153 |

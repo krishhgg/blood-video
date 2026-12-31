@@ -18,10 +18,10 @@ test "rounded borders look as in Chromium" {
             if back > 0.0 { commands.push(.FillRoundedRect { shape: outer.inside(half[0], half[1], half[2], half[3])?, color: hex(0xc0566a, back) }) }
             commands.push(.FillRing { outer, inner: outer.inside(w[0], w[1], w[2], w[3])?, color: hex(0xf4ead8, alpha) })
             commands.push(.PopTransform)
-            // Sides of one width of 2 px or more are as in Chromium, but for the mean of pixels with two edges in
-            // them. Lines of 1 px and sides of different widths have rules that we do not know.
-            let even = w[0] >= 2.0 && w.all({ v => v == w[0] })
-            limits.push(if !even { 100 } else if alpha < 1.0 { 50 } else if m[0] < 1.0 { 31 } else { 13 })
+            // Sides of one width are as in Chromium, but for the mean of pixels with two edges in
+            // them. Sides of different widths have rules that we do not know.
+            let even = w.all({ v => v == w[0] })
+            limits.push(if !even { 41 } else if w[0] == 1.0 { if alpha < 1.0 { 32 } else if m[0] < 1.0 { 11 } else { 9 } } else if alpha < 1.0 { 50 } else if m[0] < 1.0 { 31 } else { 13 })
             cases += 1
         }
         let frame = draw_once(bvideo.contract.DisplayList { width: want.w, height: want.h, resources: [], commands }, [])?
@@ -37,7 +37,89 @@ test "rounded borders look as in Chromium" {
                 }
             }
         }
-        assert cases == 58 && over <= 5722
+        assert cases == 58 && over <= 4296
+    }
+}
+
+// testdata/capture_thin_rings.mjs records the picture and the list, and has the line that was written before.
+test "round borders of at most 1 px on the surface look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let want = image.decode(std.sys.Fs.read("pkg/draw/testdata/thin-rings.png")?, image.Caps.default())?
+        let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, want.w.to_f32(), want.h.to_f32()), 0x0b1f24)]
+        let lines = std.sys.Fs.read_text("pkg/draw/testdata/thin-rings.tsv")?.lines()
+        for line in lines {
+            let field = line.split("\t")
+            let (b, w, r, alpha, m, back) = (floats(field[0]), floats(field[1])[0], floats(field[2])[0], floats(field[3])[0], floats(field[4]), floats(field[5])[0])
+            let outer = rounded(box(b[0], b[1], b[2], b[3]), r, r, r, r)
+            commands.push(turn(m[0].to_f64(), m[1].to_f64(), m[2].to_f64(), m[3].to_f64(), m[4].to_f64(), m[5].to_f64(), b[0].to_f64() + b[2].to_f64() / 2.0, b[1].to_f64() + b[3].to_f64() / 2.0))
+            let half = if alpha == 1.0 { w / 2.0 } else { 0.0 }
+            if back > 0.0 { commands.push(.FillRoundedRect { shape: outer.inside(half, half, half, half)?, color: hex(0xc0566a, back) }) }
+            commands.push(.FillRing { outer, inner: outer.inside(w, w, w, w)?, color: hex(0xf4ead8, alpha) })
+            commands.push(.PopTransform)
+        }
+        let frame = draw_once(bvideo.contract.DisplayList { width: want.w, height: want.h, resources: [], commands }, [])?
+        let (sum, usual, low) = (0u64, 0u64, "")
+        for line in lines {
+            let field = line.split("\t")
+            let (b, m) = (floats(field[0]), [v.to_f64() for v in floats(field[4])])
+            // The upright box around the border box, and 2 px more.
+            let (w, h) = (b[2].to_f64(), b[3].to_f64())
+            let (x, y) = (b[0].to_f64() + w / 2.0 + m[4], b[1].to_f64() + h / 2.0 + m[5])
+            let (across, down) = ((w * m[0].abs() + h * m[2].abs()) / 2.0 - 0.0001, (w * m[1].abs() + h * m[3].abs()) / 2.0 - 0.0001)
+            let (left, top) = ((x - across).floor().to_u64() - 2, (y - down).floor().to_u64() - 2)
+            let part: [u64; 4] = [left, top, std.num.max((x + across).ceil().to_u64() + 2 - left, 11), std.num.max((y + down).ceil().to_u64() + 2 - top, 11)]
+            let (ours, chrome) = (crop(frame.bytes, want.w.to_u64(), part), crop(want.pixels, want.w.to_u64(), part))
+            let d = compare(ours, chrome, part[2], part[3])
+            let off = 0u64
+            for i in 0..ours.len() { off += (ours[i].to_i64() - chrome[i].to_i64()).abs().to_u64() }
+            sum += off
+            // Opaque, not turned and on whole pixels.
+            let plain = field[6] == "still" && field[3] == "1"
+            if plain { usual += off }
+            if d.ssim < (if plain { 0.988 } else { 0.965 }) || d.flat > 0 || d.largest > 103 { low.push("$line\n") }
+        }
+        assert lines.len() == 480 && low == ""
+        // As rings the sums were 4,889,589 and 1,744,546.
+        assert sum <= 1484817 && usual <= 209906
+    }
+}
+
+test "a ring is a thin line only as far as that was recorded" {
+    let shape = rounded(box(5.0, 5.0, 90.0, 80.0), 10.0, 20.0, 40.0, 1.0)
+    let scale: fn(f64, f64) -> Matrix = { x, y => Matrix { a: x, b: 0.0, c: 0.0, d: y, e: 0.0, f: 0.0 } }
+    for (m, width, thin) in [(scale(1.0, 1.0), 1.0f32, true), (scale(0.5, 0.5), 2.0, false), (scale(-0.5, 0.5), 1.0, true), (scale(1.0, 1.0), 2.0, false), (scale(1.0, 0.5), 1.0, false), (scale(2.0, 2.0), 1.0, false), (scale(1.0, 0.0), 1.0, false)] {
+        assert (line_of_ring(shape, shape.inside(width, width, width, width)?, m) is .Some(_)) == thin
+    }
+    // The line under a scale of 0.5 needs corners of at least its own width.
+    let round = rounded(box(5.0, 5.0, 90.0, 80.0), 2.0, 2.0, 2.0, 2.0)
+    assert line_of_ring(round, round.inside(2.0, 2.0, 2.0, 2.0)?, scale(0.5, 0.5)) is .Some(_)
+    // Square corners, sides of two widths, an ellipse, and too far away.
+    let square = rounded(box(5.0, 5.0, 90.0, 80.0), 10.0, 0.0, 10.0, 10.0)
+    assert line_of_ring(square, square.inside(1.0, 1.0, 1.0, 1.0)?, IDENTITY) is .None
+    assert line_of_ring(shape, shape.inside(1.0, 1.0, 1.0, 0.5)?, IDENTITY) is .None
+    let oval = round
+    oval.radii.top_right = at(9.0, 4.0)
+    assert line_of_ring(oval, oval.inside(1.0, 1.0, 1.0, 1.0)?, IDENTITY) is .None
+    let far = rounded(box(2000000.0, 5.0, 90.0, 80.0), 4.0, 4.0, 4.0, 4.0)
+    assert line_of_ring(far, far.inside(1.0, 1.0, 1.0, 1.0)?, IDENTITY) is .None
+}
+
+/// A white ring of 1 px.
+priv fn thin_ring(alpha: f32) -> bvideo.contract.Command fails { bvideo.contract.BadBorder } {
+    let outer = rounded(box(4.0, 4.0, 30.0, 24.0), 9.0, 9.0, 9.0, 9.0)
+    .FillRing { outer, inner: outer.inside(1.0, 1.0, 1.0, 1.0)?, color: hex(0xffffff, alpha) }
+}
+
+test "a thin ring that is alone in a group gets the opacity directly" {
+    provide { std.tasks.PoolTasks } {
+        // Upright it is a thin line, and turned the outline of one.
+        for degrees in [0.0f64, 20.0] {
+            let alone = draw_once(small(40, 40, [rotate(degrees, 20.0, 20.0), .PushLayer { opacity: 0.4 }, thin_ring(1.0)?, .PopLayer, .PopTransform]), [])?
+            let direct = draw_once(small(40, 40, [rotate(degrees, 20.0, 20.0), thin_ring(0.4)?, .PopTransform]), [])?
+            assert alone.bytes == direct.bytes && alone.bytes.any({ v => v > 0 })
+            // One that nobody can see draws nothing.
+            assert draw_once(small(40, 40, [rotate(degrees, 20.0, 20.0), thin_ring(0.0)?, .PopTransform]), [])?.bytes == Vec.filled<u8>(6400, 0)
+        }
     }
 }
 
