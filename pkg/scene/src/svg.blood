@@ -289,7 +289,6 @@ fn Painter.drawing(mut p: Painter, at: u64) {
     let whole = Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() }
     if !p.is_seen(at, whole) { return }
     let is_on_page = p.is_on_page(whole)
-    if is_on_page { p.seen += 1 }
     let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
     // SVG 2, 8.2, for `xMidYMid meet`, with the size before it is rounded.
     let m = [1.0f64, 0.0, 0.0, 1.0, 0.0, 0.0]
@@ -343,7 +342,7 @@ priv fn shape_commands(outline: Outline, fill: bvideo.contract.Color, stroke: bv
     let round = [rx, ry]
     let place = Extent { left: x, top: y, right: x + width, bottom: y + height }
     if fill.a > 0.0 {
-        let shape = rounded_box(place, round, 0.0)
+        let shape = ring_side(place, round, 0.0)
         out.push(if rx > 0.0 && ry > 0.0 { .FillRoundedRect { shape, color: fill } } else { .FillRect { rect: shape.rect, color: fill } })
     }
     if stroke.a == 0.0 { return .None }
@@ -351,12 +350,12 @@ priv fn shape_commands(outline: Outline, fill: bvideo.contract.Color, stroke: bv
     if !is_circle || has_dashes || stroke_width >= rx * 2.0 || stroke_width * scale <= 1.0 {
         return .Some("lines along shapes are not drawn yet, except round a <circle>, wider than 1 px and without dashes")
     }
-    out.push(.FillRing { outer: rounded_box(place, round, stroke_width / 2.0), inner: rounded_box(place, round, -stroke_width / 2.0), color: stroke })
+    out.push(.FillRing { outer: ring_side(place, round, stroke_width / 2.0), inner: ring_side(place, round, -stroke_width / 2.0), color: stroke })
     .None
 }
 
 /// A box with these radii, `by` larger on every side.
-priv fn rounded_box(e: Extent, radii: [f64; 2], by: f64) -> bvideo.contract.RoundedRect {
+priv fn ring_side(e: Extent, radii: [f64; 2], by: f64) -> bvideo.contract.RoundedRect {
     let r = bvideo.contract.Point { x: f(radii[0] + by), y: f(radii[1] + by) }
     let rect = bvideo.contract.Rect { x: f(e.left - by), y: f(e.top - by), width: f(e.right - e.left + 2.0 * by), height: f(e.bottom - e.top + 2.0 * by) }
     bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii { top_left: r, top_right: r, bottom_right: r, bottom_left: r })

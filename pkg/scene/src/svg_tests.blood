@@ -135,3 +135,17 @@ priv fn reports_of(page: str) -> Vec<str> fails { BadScene } {
     t.apply(operations("<div style=\"display: flex\">$page</div>"))?
     ["${d.code} ${d.feature}" for d in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).found.list]
 }
+
+priv fn icon_with(style: str) -> str { "<svg width=\"20\" height=\"20\" style=\"$style\"><rect width=\"9\" height=\"9\" fill=\"red\"></rect></svg>" }
+
+test "an <svg> in a line of text is an error by name, whatever is around it" {
+    // The search for blocks in a line must not go into the drawing, whose attributes are no styles of HTML.
+    for style in ["", "display: inline-block", "display: inline-flex", "vertical-align: middle"] {
+        let one = icon_with(style)
+        for html in [one.clone(), "<span>$one</span>", "<span><b>$one</b></span>", "<span>$one<div></div></span>"] {
+            assert reports_of("<div>$html</div>")? == ["BV5001 <svg> among text"]
+        }
+    }
+    let block = icon_with("display: block")
+    for html in [block.clone(), "<span>$block</span>", icon_with("position: absolute; left: 0; top: 0"), icon_with("display: none")] { assert reports_of("<div>$html</div>")? == [] }
+}
