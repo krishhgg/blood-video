@@ -26,7 +26,7 @@ jobs:
         # passed, but a missing one blocks the merge.
         os: ${{ fromJSON(github.event.pull_request.draft && '["ubuntu-latest", "ubuntu-24.04-arm"]' || '["ubuntu-latest", "ubuntu-24.04-arm", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,10 +55,19 @@ jobs:
       - name: Run the drawing tests in a release build
         if: runner.os == 'Linux'
         run: blood test pkg/draw --release
+      # The packages of ffmpeg fit the image of the machine, so each new image gets new ones.
+      - name: Name the kept packages of ffmpeg
+        if: runner.os == 'Linux'
+        run: echo "FFMPEG_KEY=ffmpeg-$ImageOS-$ImageVersion" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        if: runner.os == 'Linux'
+        with:
+          path: ~/.cache/ffmpeg-ci
+          key: ${{ env.FFMPEG_KEY }}-${{ runner.arch }}
       # ffmpeg only makes the input and checks the output. Our code does not use it.
       - name: Install ffmpeg for the MP4 check
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: bash scripts/install-ffmpeg-ci.sh ~/.cache/ffmpeg-ci
       - name: Check MP4 files with ffmpeg
         if: runner.os == 'Linux'
         run: |
@@ -75,7 +84,7 @@ jobs:
   node:
     name: Node
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,6 +97,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: node --test fixtures/scripts/*.test.mjs
+      # As in the job above.
+      - run: echo "FFMPEG_KEY=ffmpeg-$ImageOS-$ImageVersion" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-ci
+          key: ${{ env.FFMPEG_KEY }}-${{ runner.arch }}
       # It compares whole videos, which ffmpeg makes and decodes. Without ffmpeg those tests would be skipped.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: bash scripts/install-ffmpeg-ci.sh ~/.cache/ffmpeg-ci
       - run: node --test tools/check-video/*.test.mjs
