@@ -1,0 +1,112 @@
+/// The pictures that a film shows from the web. The check of the frames loads each address once, and all workers and all
+/// frames get the same bytes. Drawing loads nothing.
+namespace bvideo.render
+
+/// Largest file of one picture.
+priv const MOST_PICTURE_BYTES: u64 = 52_428_800
+
+/// What we can read comes first, for servers that choose the kind of file by this. Chromium asks for others first (`testdata/statuses.txt`).
+priv const ACCEPT: str = "image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5"
+
+priv const INTO_PUBLIC: str = "put the file into the public folder and use staticFile()"
+
+/// What one job has loaded. End it with [[Web.close]].
+pub linear struct Web { priv shelf: std.sync.Shared<std.sync.Mutex<Shelf>> }
+
+priv linear struct Shelf {
+    loader: bvideo.net.Loader
+    /// What came of each address, as the film writes it.
+    known: Map<str, WebPicture>
+    /// The number in the loader of the file with this digest.
+    files: Map<bvideo.contract.DigestKey, u64>
+}
+
+/// A picture, or why there is none. The feature names the element and the address without what follows a "?".
+enum WebPicture { Ready(bvideo.scene.ImageFacts), Wrong(bvideo.contract.Diagnostic) }
+
+/// Nothing is asked before a frame needs it.
+pub fn Web.new(move config: bvideo.net.Config) -> Web {
+    Web { shelf: std.sync.Shared.new_mutex(Shelf { loader: bvideo.net.Loader.new(move config), known: Map.new(), files: Map.new() }) }
+}
+
+/// The same one for another thread. End each of them.
+fn Web.share(w: Web) -> Web { Web { shelf: w.shelf.share() } }
+
+pub fn Web.close(move w: Web) needs { bvideo.net.Curl } {
+    let Web { shelf } = move w
+    std.sync.Shared.release_mutex_with(move shelf, { move s => {
+        let Shelf { loader, .. } = move s
+        loader.close()
+    } })
+}
+
+/// A mebibyte is what the limits are counted in.
+priv fn size_text(bytes: u64) -> str {
+    let tenths = (bytes * 10 + 524288) / 1048576
+    if tenths == 0 || bytes < 104858 { "$bytes bytes" } else { "${tenths / 10}.${tenths % 10} MB" }
+}
+
+/// The line that names the hosts.
+fn network_text(n: bvideo.contract.Network) -> str { "network: ${n.requests} request${if n.requests == 1 { "" } else { "s" }}, ${size_text(n.bytes)} from ${std.text.join(n.hosts, ", ")}" }
+
+/// What was asked for, or nothing. The user has to hear it, also after an error: see [[print]].
+pub fn Web.asked(w: Web) -> Option<bvideo.contract.Network> {
+    let s = std.sync.Shared.with_mutex(w.shelf, { mut s => s.loader.summary() })
+    if s.requests == 0 { .None } else { .Some(bvideo.contract.Network { requests: s.requests, bytes: s.bytes, hosts: s.hosts.clone() }) }
+}
+
+/// How reports name an image.
+fn feature_of(url: str) -> str { "<img src=\"${if bvideo.scene.is_web(url) { bvideo.net.shown_address(url) } else { bvideo.scene.without_query(url) }}\">" }
+
+/// The pictures at these addresses, in their order. Without `may_load` only those that were loaded before.
+fn Web.pictures(w: Web, urls: Vec<str>, may_load: bool, stop: Stop) -> Vec<WebPicture> needs { bvideo.net.Curl } {
+    std.sync.Shared.with_mutex(w.shelf, { mut s => {
+        if may_load { s.load(urls, stop) }
+        [s.known.lookup(u) ?? WebPicture.Wrong(problem("BV5003", feature_of(u), "no frame showed this address when the frames were checked", .Some("Let the address depend only on the props and the frame number."))) for u in urls]
+    } })
+}
+
+/// The bytes of a file that was loaded.
+fn Web.bytes(w: Web, sha256: [u8; 32]) -> Option<Vec<u8>> {
+    std.sync.Shared.with_mutex(w.shelf, { mut s => {
+        let .Some(place) = s.files.lookup(bvideo.contract.DigestKey.of(sha256)) else { return .None }
+        match s.loader.get(place) { .Loaded(a) => .Some(a.body.clone()), .Failed(_) => .None }
+    } })
+}
+
+/// Loads what is not known yet, all of it at the same time. Other workers wait meanwhile.
+priv fn Shelf.load(mut s: Shelf, urls: Vec<str>, stop: Stop) needs { bvideo.net.Curl } {
+    let new = [u.clone() for u in urls if !s.known.contains(u)]
+    if new.is_empty() { return }
+    let asked = [bvideo.net.Request { url: u.clone(), headers: [bvideo.net.Header { name: "accept", value: ACCEPT }], tries_again: true, most_bytes: MOST_PICTURE_BYTES } for u in new]
+    let places = s.loader.load(asked, { => stop.is_asked() })
+    for i in 0..new.len() {
+        let picture = match s.loader.get(places[i]) {
+            .Failed(f) => WebPicture.Wrong(problem("BV5003", feature_of(new[i]), f.message, .Some(way_out(f.reason)))),
+            .Loaded(a) => read_picture(new[i], a),
+        }
+        if picture is .Ready(facts) { s.files.insert(bvideo.contract.DigestKey.of(facts.sha256), places[i]) }
+        s.known.insert(new[i].clone(), move picture)
+    }
+}
+
+priv fn way_out(why: bvideo.net.Reason) -> str {
+    match why {
+        .Off => "Render without --no-network, or $INTO_PUBLIC.",
+        .TooLarge | .FilmTooLarge => "Use smaller files.",
+        .TooManyAddresses => "Use fewer files from the web.",
+        // The message says what to do about the computer.
+        .NoLibrary | .OldLibrary | .Certificate => "Or $INTO_PUBLIC."
+        _ => "Check the address, or $INTO_PUBLIC.",
+    }
+}
+
+priv fn read_picture(url: str, a: bvideo.net.Answer) -> WebPicture {
+    match try bvideo.picture.image_info(a.body) {
+        // Whatever the status is, as in Chromium (`testdata/statuses.txt`).
+        .Ok(i) => .Ready(bvideo.scene.ImageFacts { url: url.clone(), width: i.width, height: i.height, opaque: i.opaque, sha256: std.crypto.sha256(a.body) }),
+        // The words of the server are left out, because they can be anything.
+        .Err(_) if a.status < 200 || a.status > 299 => .Wrong(problem("BV5003", feature_of(url), "the server answered with the status ${a.status} and no picture", .Some(if a.status == 401 || a.status == 403 { "Some servers refuse every program but a browser. Open the address in one, and $INTO_PUBLIC." } else { way_out(.Other) })))
+        .Err(e) => .Wrong(as_problem(unreadable_picture(url, e))),
+    }
+}

@@ -53,6 +53,14 @@ A report follows [the JSON rules](README.md#rules-for-json). It is shown here wi
 | `first in frame 12` | `"first_frame":12`. The number is not known, because the check ended early, or because the warning stays in every later frame of the same worker. |
 | nothing | Neither. The problem belongs to no frame. |
 
+New fields can come while the version is 0, so a program that reads a report should pass over those that it does not know.
+
+`render` has one more field after `diagnostics` if it asked the web for something, also after an error. `requests` counts second tries and redirects too, `bytes` is the size of all answers after unpacking, and `hosts` has the name of each host that was asked, sorted, also those that a redirect led to. It never has a path, a query or a user name. Without a request the field is left out.
+
+```json
+"network":{"requests":18,"bytes":3565158,"hosts":["a.example","b.example"]}
+```
+
 ## Codes
 
 | Range | Area |
@@ -140,7 +148,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
 | BV5001 | Layout of this kind not supported |
 | BV5002 | Layout takes too many steps |
-| BV5003 | Image missing, or not among the loaded files |
+| BV5003 | Image missing, not among the loaded files, or not loaded from the web |
 | BV5010 | Cannot be drawn yet |
 | BV5011 | Frame that cannot be drawn |
 | BV5012 | Picture that cannot be read |

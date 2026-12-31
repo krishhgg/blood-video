@@ -18,6 +18,7 @@ priv const STACK: u64 = 8_388_608
 /// What all workers of one render read.
 struct Job {
     project: view Content
+    web: view Web
     video: view Composition
     /// JSON.
     props: view str
@@ -39,6 +40,12 @@ struct Worker {
     /// because others would make it depend on the frames that this worker had before.
     asked: Vec<bvideo.js.FontRequest> = []
     faces: Vec<bvideo.scene.Face> = []
+    /// Those of the bundle, and then those from the web that this worker has asked for.
+    images: Vec<bvideo.scene.ImageFacts> = []
+    /// Addresses in the web without a picture, and why.
+    refused: Map<str, bvideo.contract.Diagnostic>
+    /// Only the check loads from the web. Then no frame can be the first to need something while others are stored already.
+    loads: bool
     pictures: Vec<Tried>
     /// Finds one of `pictures` by the digest of its file.
     numbers: Map<bvideo.contract.DigestKey, u64>
@@ -48,7 +55,7 @@ struct Worker {
 /// pictures, and the check needs only the answer.
 struct Tried { wrong: Vec<bvideo.contract.Diagnostic> }
 
-priv fn new_worker(pictures: u64 = PICTURE_CACHE) -> Worker { Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE, pictures), pictures: [], numbers: Map.new() } }
+priv fn new_worker(pictures: u64 = PICTURE_CACHE, move images: Vec<bvideo.scene.ImageFacts> = [], loads: bool = false) -> Worker { Worker { tree: bvideo.scene.Tree.new(), drawer: bvideo.draw.Drawer.new(GLYPH_CACHE, pictures), images, refused: Map.new(), loads, pictures: [], numbers: Map.new() } }
 
 priv fn at_frame(n: u32, move d: bvideo.contract.Diagnostic) -> Found { Found { frame: .Some(n), frames: 1, diagnostic: d } }
 
@@ -59,8 +66,13 @@ priv fn next_of(job: Job, n: u32) -> Option<u32> {
 }
 
 /// Reads and decodes a picture of a display list, by the digest of its file. The start of its file was read before, but the rest can be damaged.
-fn Content.decode(p: Content, sha256: [u8; 32]) -> bvideo.picture.Picture needs { std.sys.Fs } fails { Stopped } {
-    let .Some(i) = p.images.find_index({ i => i.sha256 == sha256 }) else { fail stopped(problem("BV9004", "display list", "it names a picture that is not in the bundle", .None)) }
+fn Job.decode(job: Job, sha256: [u8; 32]) -> bvideo.picture.Picture needs { std.sys.Fs } fails { Stopped } {
+    let p = job.project
+    let .Some(i) = p.images.find_index({ i => i.sha256 == sha256 }) else {
+        let .Some(bytes) = job.web.bytes(sha256) else { fail stopped(problem("BV9004", "display list", "it names a picture that is not in the bundle", .None)) }
+        // Whoever reports this knows the address.
+        return bvideo.picture.decode(bytes) catch { e => fail stopped(as_problem(unreadable_picture("", e))) }
+    }
     let url = p.images[i].url.clone()
     let .Some(a) = p.assets.find_index({ a => a.url == url }) else { fail stopped(problem("BV9004", "display list", "$url is not in the bundle", .None)) }
     let bytes = read_listed(p.folder, p.assets[a].file)?
@@ -69,14 +81,14 @@ fn Content.decode(p: Content, sha256: [u8; 32]) -> bvideo.picture.Picture needs 
 
 /// Whether frame `n` can be drawn: every picture that it shows can be decoded, and the drawer can plan its list. A
 /// damaged picture does not hide another one, or a limit of the drawer.
-fn Worker.prove(mut w: Worker, p: Content, painted: bvideo.scene.Painted, n: u32, mut found: Vec<Found>) needs { std.sys.Fs } {
+fn Worker.prove(mut w: Worker, job: Job, painted: bvideo.scene.Painted, n: u32, mut found: Vec<Found>) needs { std.sys.Fs } {
     // Files with the same bytes are tried once, but each address that the frame uses is named, at its own place.
     for s in painted.shown {
-        let image = p.images[s.image]
+        let image = w.images[s.image].clone()
         let known = w.numbers.lookup(bvideo.contract.DigestKey.of(image.sha256))
         let number = known ?? w.pictures.len()
         if known is .None {
-            let wrong: Vec<bvideo.contract.Diagnostic> = try { let _ = p.decode(image.sha256)?; [] } catch { e => [f.diagnostic.clone() for f in e.list] }
+            let wrong: Vec<bvideo.contract.Diagnostic> = try { let _ = job.decode(image.sha256)?; [] } catch { e => [f.diagnostic.clone() for f in e.list] }
             // Its size is known from the start of the file, even if the rest is damaged.
             w.drawer.add_picture_size(image.sha256, image.width, image.height)
             w.numbers.insert(bvideo.contract.DigestKey.of(image.sha256), number)
@@ -109,11 +121,43 @@ fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
     problem("BV5011", feature, why, .Some(fix))
 }
 
+/// Lays out the tree. If a picture from the web is lacking, this loads it and lays out again.
+fn Worker.lay_out(mut w: Worker, job: Job) -> bvideo.scene.Laid needs { bvideo.net.Curl } {
+    loop {
+        let laid = bvideo.scene.lay_out(w.tree, w.images, w.faces, job.video.width, job.video.height)
+        if !w.load_lacks(job, laid.found.lacks) { return laid }
+    }
+}
+
+/// Asks for the pictures that are lacking. Whether there are new ones now.
+priv fn Worker.load_lacks(mut w: Worker, job: Job, lacks: Vec<bvideo.scene.Lack>) -> bool needs { bvideo.net.Curl } {
+    let urls: Vec<str> = []
+    for l in lacks { if !w.refused.contains(l.url) && !urls.contains(l.url) { urls.push(l.url.clone()) } }
+    if urls.is_empty() { return false }
+    let before = w.images.len()
+    let pictures = job.web.pictures(urls, w.loads, job.stop)
+    for i in 0..urls.len() {
+        match pictures[i] {
+            .Ready(facts) => w.images.push(facts.clone()),
+            .Wrong(why) => w.refused.insert(urls[i].clone(), why.clone()),
+        }
+    }
+    w.images.len() > before
+}
+
+/// Layout knows only that a picture from the web is lacking. This says why.
+priv fn Worker.name_lacks(w: Worker, mut found: bvideo.scene.Findings) {
+    if found.lacks.is_empty() { return }
+    let list = [d.clone() for d in found.list if !(d.code == "BV5003" && found.lacks.any({ l => l.feature == d.feature && l.source == d.source }))]
+    for l in found.lacks { if w.refused.lookup(l.url) is .Some(why) { list.push(bvideo.contract.Diagnostic { source: l.source.clone(), ..why }) } }
+    found.list = move list
+}
+
 /// Everything that JavaScript, layout and painting have to say about a frame. Goes on after an error, so that one look
 /// finds all of it. The display list has what could be painted, and is only right if nothing here is an error.
 /// If JavaScript made no frame, there is none: the tree is still that of an earlier frame of this worker, and stays so,
 /// because the next message builds on it.
-fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
+fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs } fails { bvideo.js.Error } {
     let out = rt.evaluate(job.video.id, job.props, n, n.to_f64() * 1000.0 / job.video.fps)?
     let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9004", "diagnostics", "the project reported a problem in a form that is not known", .None)].to_vec() }
     for d in move reported {
@@ -128,21 +172,22 @@ fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
     let scene = bvideo.contract.SceneOps.decode(out.ops) catch { e => { found.push(at_frame(n, problem("BV9004", "scene message", "$e", .None))); return .None } }
     if !scene.audio.is_empty() { found.push(at_frame(n, problem("BV7001", "sound", "sound is not supported yet", .Some("Remove it.")))) }
     w.tree.apply(scene.ops) catch { e => { found.push(at_frame(n, e.to_diagnostic())); return .None } }
-    let laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height)
-    let painted = bvideo.scene.paint(move laid, job.project.images, w.faces, job.video.width, job.video.height)
+    let laid = w.lay_out(job)
+    let painted = bvideo.scene.paint(move laid, w.images, w.faces, job.video.width, job.video.height)
+    w.name_lacks(mut painted.found)
     for d in painted.found.list { found.push(at_frame(n, say_why(job.project, d))) }
     .Some(painted)
 }
 
 /// Looks at the frames of this worker from `from` on. After an error in JavaScript the runtime is of
 /// no more use. Then this returns the frame to go on with, or none if the check is over.
-fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, mut found: Vec<Found>) -> Option<u32> needs { bvideo.js.Engine, std.sys.Fs } {
+fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, mut found: Vec<Found>) -> Option<u32> needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs } {
     let at: Option<u32> = .Some(from)
     while at is .Some(n) {
         if job.stop.is_asked() { return .None }
         let new: Vec<Found> = []
         let failure: Option<bvideo.js.Error> = try {
-            if w.look(mut rt, job, n, mut new)? is .Some(painted) { w.prove(job.project, painted, n, mut new) }
+            if w.look(mut rt, job, n, mut new)? is .Some(painted) { w.prove(job, painted, n, mut new) }
             .None
         } catch { e => .Some(e) }
         at = next_of(job, n)
@@ -167,12 +212,12 @@ fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, m
 
 /// Checks the frames of worker `k`, with a new runtime after each error. A new runtime needs a new tree,
 /// because its first message builds one.
-priv fn check_part(job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs } {
-    let w = new_worker()
+priv fn check_part(job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs } {
+    let w = new_worker(PICTURE_CACHE, job.project.images.clone(), true)
     check_with(mut w, job, k)
 }
 
-priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs } {
+priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs } {
     let found: Vec<Found> = []
     let rest: Option<u32> = .Some((job.first.to_u64() + k).to_u32())
     while rest is .Some(n) {
@@ -190,6 +235,7 @@ priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo
 /// What the thread of worker `k` owns. A thread cannot borrow from the one that starts it.
 linear struct Seat {
     project: Content
+    web: Web
     video: Composition
     props: str
     first: u32
@@ -205,12 +251,13 @@ linear struct Seat {
     folder: str
 }
 
-fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, pictures: job.pictures, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
+fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), web: job.web.share(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, pictures: job.pictures, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
 
-fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine, pictures: s.pictures } }
+fn Seat.job(s: Seat) -> Job { Job { project: s.project, web: s.web, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine, pictures: s.pictures } }
 
-fn Seat.close(move s: Seat) {
-    let Seat { stop, failed, .. } = move s
+fn Seat.close(move s: Seat) needs { bvideo.net.Curl } {
+    let Seat { web, stop, failed, .. } = move s
+    web.close()
     stop.close()
     std.sync.Shared.release_atomic(move failed)
 }
@@ -221,7 +268,7 @@ priv fn no_thread(job: Job, k: u64, error: std.sys.IoError) -> Stopped { stopped
 
 /// The answers of all workers, in their order. Each worker has a thread of its own, with a known stack. A job of the
 /// pool can also run on the thread that waits for it, and that one may have a small stack. If one cannot start, the others stop.
-fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std.sys.Thread.Options| -> Result<std.sys.Thread<T>, std.sys.Thread.SpawnError<Seat>>) -> Vec<T> fails { Stopped } {
+fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std.sys.Thread.Options| -> Result<std.sys.Thread<T>, std.sys.Thread.SpawnError<Seat>>) -> Vec<T> needs { bvideo.net.Curl } fails { Stopped } {
     let threads: Vec<std.sys.Thread<T>> = []
     let failure: Option<Stopped> = .None
     let failed = std.sync.Shared.new_atomic(std.u64.MAX)
@@ -246,14 +293,14 @@ fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std
 
 /// What is wrong in the frames from `first` to `last`, in a fixed order. The answer does not depend on `workers`, as
 /// long as every frame was checked. `props` is JSON. Warnings alone do not stop a render.
-pub fn Project.check(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
-    Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop }.check()?
+pub fn Project.check(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    Job { project: p.content, web: p.web, video, props, first, last, workers: useful(workers, first, last), stop }.check()?
 }
 
 /// A worker without a frame would look at one after the last.
 priv fn useful(workers: u64, first: u32, last: u32) -> u64 { std.num.clamp(workers, 1, std.num.max(last, first).to_u64() - first.to_u64() + 1) }
 
-fn Job.check(job: Job) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+fn Job.check(job: Job) -> Vec<Found> needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     job.stop.start_round(true, job.last.to_u64() - job.first.to_u64() + 1)
     let parts = job.on_threads("", { move seat, options => std.sys.Thread.spawn(move seat, options, { move s => {
         let found = check_part(s.job(), s.k)

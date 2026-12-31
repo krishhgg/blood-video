@@ -21,6 +21,8 @@ pub const USAGE: str = r#"Renders a video project to a WebM file or to PNG files
   --overwrite=false             stop if the output exists
   --overwrite                   replace older frames, also if the project has a remotion.config.ts
   --ignore-bundler-settings     accept that settings of remotion.config.ts are not applied
+  --no-network                  load nothing from the web
+  --allow-host <host:port>      also load from this host in a private network, and with http://. More than once is fine
   --json                        print problems as one JSON report
   --help                        print this text
 

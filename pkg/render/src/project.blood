@@ -15,6 +15,7 @@ pub linear struct Project {
     /// The script, compiled by this process. It never comes from a file, because the engine trusts it.
     priv compiled: bvideo.js.Cache
     priv content: Content
+    priv web: Web
 }
 
 /// What each worker has of a project. Nothing in it changes during a render.
@@ -70,9 +71,6 @@ priv fn unreadable_picture(url: str, e: bvideo.picture.Error) -> Unreadable {
 
 priv fn as_problem(u: Unreadable) -> bvideo.contract.Diagnostic { problem("BV5012", feature_of(u.url), u.why, .Some(u.fix.clone())) }
 
-/// How reports name an image.
-fn feature_of(url: str) -> str { "<img src=\"$url\">" }
-
 /// Layout knows only that a picture is missing. This says why, if its file is there.
 priv fn say_why(p: Content, d: bvideo.contract.Diagnostic) -> bvideo.contract.Diagnostic {
     if d.code == "BV5003" {
@@ -108,17 +106,25 @@ priv fn explain(e: bvideo.js.Error) -> Found {
     Found { frame: .None, diagnostic: problem("BV3030", "JavaScript", message, .Some(fix)), stack }
 }
 
-/// Every file that the bundle lists is checked here, so that nothing can be missing later.
-pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { Stopped } {
+/// Every file that the bundle lists is checked here, so that nothing can be missing later. This project loads nothing from the web.
+pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs } fails { Stopped } {
+    let web = Web.new(bvideo.net.Config { is_off: true })
+    defer web.close()
+    open_project_with(folder, web)?
+}
+
+/// The same, with pictures from the web.
+pub fn open_project_with(folder: str, web: Web) -> Project needs { bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs } fails { Stopped } {
     let (script, assets) = read_bundle(folder)?
     let (images, unreadable) = read_facts(folder, assets)?
     let compiled = compile(script) catch { e => fail Stopped { list: [explain(e)] } }
     let content = Content { folder: folder.clone(), script: compiled.key(), assets, images, unreadable }
-    Project { compiled, content }
+    Project { compiled, content, web: web.share() }
 }
 
-pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
-    let Project { compiled, .. } = move p
+pub fn Project.close(move p: Project) needs { bvideo.js.Engine, bvideo.net.Curl } {
+    let Project { compiled, web, .. } = move p
+    web.close()
     bvideo.js.Cache.close(move compiled)
 }
 

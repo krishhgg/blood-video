@@ -159,7 +159,7 @@ test "the last line has the path, the frames and the duration" {
 }
 
 /// Bundles the project if it is not a bundle, and renders it.
-priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn render(o: Options, folder: str, web: bvideo.render.Web, stop: bvideo.render.Stop) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, bvideo.net.Curl, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     if !can_write(o.kind) { fail no_video(o) }
     let entry = o.entry ?? ""
     look_at(o, o.overwrite ?? true)?
@@ -172,7 +172,7 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Made needs 
     let overwrite = may_replace(o.kind, o.output, entry, o.overwrite, command)?
     if !overwrite { look_at(o, false)? }
     bvideo.render.collect(mut all, o.warnings.clone())
-    let more = try render_bundle(o, ready ?? folder, props, overwrite, stop)
+    let more = try render_bundle(o, ready ?? folder, web, props, overwrite, stop)
     if stop.is_asked() && more.is_err() { return more? }
     match move more {
         .Ok(made) => { bvideo.render.collect(mut all, made.found.clone()); Made { found: move all, ..made } }
@@ -180,8 +180,8 @@ priv fn render(o: Options, folder: str, stop: bvideo.render.Stop) -> Made needs 
     }
 }
 
-priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
-    let project = bvideo.render.open_project(folder)?
+priv fn render_bundle(o: Options, folder: str, web: bvideo.render.Web, props: str, overwrite: bool, stop: bvideo.render.Stop) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+    let project = bvideo.render.open_project_with(folder, web)?
     defer bvideo.render.Project.close(move project)
     let video = project.composition(props, o.composition)?
     let (first, end) = o.frames ?? (0, .None)
@@ -204,7 +204,7 @@ priv fn cannot_encode(output: str, e: bvideo.contract.MediaError) -> bvideo.rend
 
 /// Checks the frames from `first` to `last`, then writes them as a silent WebM file with VP9. Behind frames that one can
 /// see through it is black. After an error or a stop the name has what it had before.
-priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, props: str, first: u32, last: u32, workers: u64, stop: bvideo.render.Stop, output: str, overwrite: bool) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, props: str, first: u32, last: u32, workers: u64, stop: bvideo.render.Stop, output: str, overwrite: bool) -> Vec<bvideo.render.Found> needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, bvideo.net.Curl, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     let config = bvideo.video_file.VideoConfig { width: video.width, height: video.height, rate: video.rate }
     config.check() catch { e => fail cannot_encode(output, e) }
     let found = p.check(video, props, first, last, workers, stop)?
@@ -233,7 +233,7 @@ priv fn save_webm(p: bvideo.render.Project, video: bvideo.render.Composition, pr
     found
 }
 
-priv fn run(o: Options) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
+priv fn run(o: Options, web: bvideo.render.Web) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, bvideo.js.Engine, bvideo.net.Curl, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { bvideo.render.Stopped } {
     // A signal ends the process if one thread does not hold it back. Threads take that over from the one that starts
     // them, so this comes before the first task. Only the thread that opened a watcher can read it, so `watch` has its own.
     let held = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
@@ -260,7 +260,7 @@ priv fn run(o: Options) -> Made needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx
         let is_watched = ready.recv() catch { std.sync.ChannelClosed { .. } => false }
         let done = try {
             if !is_watched { fail bvideo.render.stopped(bvideo.render.problem("BV9004", "signals", "Ctrl-C cannot be watched", .None)) }
-            render(o, folder, stop)?
+            render(o, folder, web, stop)?
         }
         over.store(true, .SeqCst)
         std.tasks.Task.join_ok(move watching)
@@ -297,7 +297,7 @@ test "messages name the command that the user can type" {
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine, bvideo.net.Curl, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
         let args = std.os.args()
         let command = typed_command()
         if args.is_empty() { std.sys.Stdio.eprintln(as_typed(USAGE, command)); return 2 }
@@ -316,10 +316,12 @@ pub fn main() -> u8 {
                 return 2
             }
         }
+        let web = bvideo.render.Web.new(bvideo.net.Config { is_off: options.no_network, allow_hosts: options.allow_hosts.clone() })
+        defer web.close()
         try {
-            let made = run(options)?
+            let made = run(options, web)?
             bvideo.render.in_order(mut made.found)
-            bvideo.render.print(made.found, options.json)
+            bvideo.render.print(made.found, options.json, web.asked())
             if !options.json {
                 let line = made.to_text("${options.output}${if options.kind == .Png { "/" } else { "" }}")
                 std.sys.Stdio.write_out("$line\n") catch { std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("$line (standard output cannot be written: ${kind.message()})") }
@@ -328,7 +330,7 @@ pub fn main() -> u8 {
         } catch {
             bvideo.render.Stopped { list } => {
                 bvideo.render.in_order(mut list)
-                bvideo.render.print(list, options.json)
+                bvideo.render.print(list, options.json, web.asked())
                 if list.any({ f => f.diagnostic.code == "BV6021" }) { 130 } else { 1 }
             }
         }

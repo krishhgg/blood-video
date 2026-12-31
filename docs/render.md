@@ -28,7 +28,7 @@ The packages of the project have to be installed too, in its own folder.
 | Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
-| Images | Sound, and elements such as `<video>` and `<svg>` (BV3020 for elements) |
+| Images, also [from the web](#pictures-from-the-web) | Sound, and elements such as `<video>` and `<svg>` (BV3020 for elements) |
 | The writing API in [packages/api](../packages/api/README.md) | Code that needs a browser, such as `window` (BV3007) |
 
 This is not all of it. Before it writes a frame, the command checks the project and names what it does not support, with the place in the source. After 20 different errors it stops looking for more.
@@ -62,8 +62,8 @@ An option is written as `--name value` or `--name=value`.
 | `--overwrite` | Replaces an older folder of frames, or an older video. That is also what happens without this option, except in a project with a `remotion.config.ts` (or `.js`). [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) could be set there, and this version does not read it. So the command stops with BV6020 if the output exists, and asks for `--overwrite`. |
 | `--codec <h264 or vp9>` | Only says again what the output's name says: `.mp4` or `.webm`. Anything else is an error. |
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
-| `--no-network` | Loads nothing from the web. This version never does, with or without this option. |
-| `--allow-host <host:port>` | Once files are loaded from the web: allows this host although it is in a private network or on this computer, and `http://` for it. Without a port it is 443. More than once is fine. Not together with `--no-network`. No effect yet. |
+| `--no-network` | Loads nothing from the web. Each picture from there is then an error. |
+| `--allow-host <host:port>` | Also loads from this host although it is in a private network or on this computer, and with `http://`. Without a port it is 443 for `https://` and 80 for `http://`. More than once is fine. Not together with `--no-network`. |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |
 | `--workers <n>` | How many frames are made at the same time, at most 64. The default is half the number of threads of the task pool, at least 1 and at most 8. That is a first choice, not measured. |
 | `--json` | Prints the problems as one [diagnostics report](contracts/diagnostics.md) on standard output, instead of text on standard error |
@@ -100,6 +100,20 @@ Remotion's page about [shared-memory capture](https://www.remotion.dev/docs/shar
 | H.264 and VP9 with no other options and with `imageFormat: "png"`, H.264 also with `"jpeg"` | 0 |
 | H.264 and VP9 with `disableSharedMemoryCapture: true` | 0 |
 | Both with that and `imageFormat: "png"` | 197 of 255: half-transparent places have their full colour there. We do not follow this. |
+
+## Pictures from the web
+
+`<Img src="https://…">` and `<img>` are loaded while the frames are checked, with the computer's own libcurl. [pkg/net](../pkg/net/README.md) has the rules.
+
+- **Each address is loaded once in a render,** also if it first shows up in a late frame. All frames and all workers read the same bytes. Drawing loads nothing.
+- **Only `https://`, and never your own network,** also not through a redirect. `--allow-host localhost:3000` makes an exception for one host and port. `--no-network` switches the web off.
+- **One line names every host** that was asked, on standard error, also if the render stops: `network: 18 requests, 3.4 MB from fastly.picsum.photos, picsum.photos`. With `--json` it is the field `network` of the [report](contracts/diagnostics.md#json) instead.
+- **A picture that does not come stops the render** before anything is drawn: no answer, more than 50 MB, or something that is no picture for us. A picture is drawn whatever its status is, also with 404. Chromium does that too: we recorded it with Chrome Headless Shell 161 on Linux arm64 ([statuses.txt](../pkg/render/testdata/statuses.txt)). The error names the element, and leaves out what follows a `?` in the address, because that can be a key, and the whole address if a password can be in it. A failure that can pass is tried three times. Remotion does the same for `<Img>`. For a plain `<img>` it draws a broken picture, and we stop.
+- **Nothing about you or the project is sent:** no `Referer`, no cookies, and `blood-video` as the name of the program. The server sees the address and your IP address.
+- We ask for PNG and JPEG first, and Chromium for AVIF and WebP, which we cannot read. A server that chooses the kind of file by that sends us another file than Remotion gets, and its pixels can differ a little.
+- An address must not change by itself, for example with the clock. If a frame shows another one while it is drawn than it did in the check, the render stops.
+
+An `onError` of an element is not called. An element with `display: none` loads nothing. `background-image: url(https://…)` is still an error, which shows no key either, and sounds, videos and `fetch()` do not come from the web yet.
 
 ## Problems
 

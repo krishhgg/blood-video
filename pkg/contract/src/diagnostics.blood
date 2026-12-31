@@ -33,6 +33,20 @@ pub struct Diagnostic {
 pub struct Report {
     pub version: u16
     pub diagnostics: Vec<Diagnostic>
+    /// Only the report of a render that asked the web for something has it.
+    @std.Json(omit_empty: true) pub network: Option<Network> = .None
+}
+
+/// What a render asked the web for.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields: true)
+pub struct Network {
+    /// Also second tries and redirects.
+    pub requests: u64
+    /// Of all answers together, unpacked.
+    pub bytes: u64
+    /// Every host that was asked, sorted.
+    pub hosts: Vec<str>
 }
 
 /// Largest JSON document this package reads.

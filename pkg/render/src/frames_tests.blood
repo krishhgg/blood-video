@@ -14,7 +14,7 @@ priv fn taken(mut frames: Frames) -> (Vec<u8>, Vec<str>) {
 }
 
 test "frames come in their order and with the same bytes, with any number of workers" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         // Every third frame is late.
@@ -37,7 +37,7 @@ test "frames come in their order and with the same bytes, with any number of wor
 }
 
 test "the frames before an error come, and of several errors the first one counts" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         // The first one that is wrong takes longest.
@@ -55,7 +55,7 @@ test "the frames before an error come, and of several errors the first one count
 }
 
 test "after an error nothing comes any more, neither a later frame nor another error" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         // The frames after it are good, and with several workers they are drawn already.
@@ -79,7 +79,7 @@ test "after an error nothing comes any more, neither a later frame nor another e
 
 test "without a frame no worker starts" {
     // A thread would be an error here.
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Denied } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Denied } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let p = red_project(dir.path(), "")?
@@ -93,7 +93,7 @@ test "without a frame no worker starts" {
 }
 
 test "frames can be left before the last one, and a stop ends them" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let p = red_project(dir.path(), "")?
@@ -119,7 +119,7 @@ test "frames can be left before the last one, and a stop ends them" {
 }
 
 test "without threads there are no frames, and nothing waits for them" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Denied } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Denied } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let p = red_project(dir.path(), "")?
@@ -134,7 +134,7 @@ test "without threads there are no frames, and nothing waits for them" {
 }
 
 test "a frame that one can see through gets a black ground" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.net.Curl, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let p = red_project(dir.path(), "writer.setStyle(1, 'background-color', ['rgba(255, 0, 0, 0.5)', 'rgba(0, 0, 0, 0)', 'rgb(9, 8, 7)'][frame])")?

@@ -179,7 +179,7 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
             let image = images[place]
             if image.url == a.value { return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place } }
         }
-        found.error("BV5003", "<img src=\"${a.value}\">", "the image is not among the loaded files", n.source, "Check the path, and that the file is in the public folder.")
+        found.lack(a.value, n.source)
         return NO_IMAGE
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
