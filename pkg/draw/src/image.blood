@@ -343,7 +343,7 @@ priv fn between_pixels(i: u64, old: u64, new: u64) -> (u64, u64, u64) {
 /// Writes the colours of the pixels `from..to` of row `y`. `first` is where the picture begins in this row,
 /// without clips.
 priv fn read(a: Album, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
-    if view.copy is .Some(i) { read_row(a.copies[i].raster, view, y, first, from, to, mut out) } else { read_row(a.pictures[view.picture].raster, view, y, first, from, to, mut out) }
+    if view.copy is .Some(i) { read_row(a.copies[i].raster.pixels, a.copies[i].raster.width, a.copies[i].raster.height, view, y, first, from, to, mut out) } else { read_row(a.pictures[view.picture].raster.pixels, a.pictures[view.picture].raster.width, a.pictures[view.picture].raster.height, view, y, first, from, to, mut out) }
 }
 
 /// Whether columns stay upright and rows level. A turn by 180 degrees and a mirrored picture count too.
@@ -373,7 +373,8 @@ priv fn place_in_tile(at: f64, pixels: u64, steps: bool) -> f64 {
     if rest >= side { 0.0 } else { rest }
 }
 
-priv fn read_row(r: Raster, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
+/// `pixels` are the rows of a picture of `width` by `height`.
+priv fn read_row(pixels: Vec<u8>, width: u64, height: u64, view: View, y: u64, first: u64, from: u64, to: u64, mut out: Vec<u8>) {
     let m = view.map
     let (left, top) = (view.part.x.to_f64(), view.part.y.to_f64())
     let (right, bottom) = (left + view.part.width.to_f64() - 1.0, top + view.part.height.to_f64() - 1.0)
@@ -388,26 +389,26 @@ priv fn read_row(r: Raster, view: View, y: u64, first: u64, from: u64, to: u64, 
             let column = x.to_f64() + 0.5
             (m.a * column + m.c * row + m.e, m.b * column + m.d * row + m.f)
         }
-        let u = if view.across { place_in_tile(across - 0.5, r.width, !view.exact) } else { std.f64.clamp(across - 0.5, left, right) }
-        let v = if view.down { place_in_tile(down - 0.5, r.height, !view.exact) } else { std.f64.clamp(down - 0.5, top, bottom) }
+        let u = if view.across { place_in_tile(across - 0.5, width, !view.exact) } else { std.f64.clamp(across - 0.5, left, right) }
+        let v = if view.down { place_in_tile(down - 0.5, height, !view.exact) } else { std.f64.clamp(down - 0.5, top, bottom) }
         let (x0, y0) = (u.to_u64(), v.to_u64())
-        let row_at = y0 * r.width * 4
+        let row_at = y0 * width * 4
         let upper = row_at + x0 * 4
-        let after = if x0 + 1 < r.width { upper + 4 } else if view.across { row_at } else { upper }
-        let below = if y0 + 1 < r.height { r.width * 4 } else { 0 }
-        let (lower, lower_after) = if y0 + 1 == r.height && view.down { (upper - row_at, after - row_at) } else { (upper + below, after + below) }
+        let after = if x0 + 1 < width { upper + 4 } else if view.across { row_at } else { upper }
+        let below = if y0 + 1 < height { width * 4 } else { 0 }
+        let (lower, lower_after) = if y0 + 1 == height && view.down { (upper - row_at, after - row_at) } else { (upper + below, after + below) }
         if !view.exact {
             let (across, down) = (((u * 16.0).to_u64() & 15).to_u32(), ((v * 16.0).to_u64() & 15).to_u32())
             for c in 0..4u64 {
-                let a = r.pixels[upper + c].to_u32() * (16 - across) + r.pixels[after + c].to_u32() * across
-                let b = r.pixels[lower + c].to_u32() * (16 - across) + r.pixels[lower_after + c].to_u32() * across
+                let a = pixels[upper + c].to_u32() * (16 - across) + pixels[after + c].to_u32() * across
+                let b = pixels[lower + c].to_u32() * (16 - across) + pixels[lower_after + c].to_u32() * across
                 out[x * 4 + c] = ((a * (16 - down) + b * down) >> 8).to_u8()
             }
         } else {
             let (across, down) = (u - x0.to_f64(), v - y0.to_f64())
             for c in 0..4u64 {
-                let a = r.pixels[upper + c].to_f64() * (1.0 - across) + r.pixels[after + c].to_f64() * across
-                let b = r.pixels[lower + c].to_f64() * (1.0 - across) + r.pixels[lower_after + c].to_f64() * across
+                let a = pixels[upper + c].to_f64() * (1.0 - across) + pixels[after + c].to_f64() * across
+                let b = pixels[lower + c].to_f64() * (1.0 - across) + pixels[lower_after + c].to_f64() * across
                 out[x * 4 + c] = (a * (1.0 - down) + b * down + 0.5).to_u8()
             }
         }

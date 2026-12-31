@@ -167,12 +167,12 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
     let wrong = ""
     let refused: Vec<str> = []
     for name in pages {
-        let html = std.sys.Fs.read_text("fixtures/layout/$name.html")?
+        let html = in_blocks(name, std.sys.Fs.read_text("fixtures/layout/$name.html")?)
         let at = "fixtures/layout/reference/linux-x64/$name"
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
-        // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
+        // under `scale(0.9)` and other scales below 1. One has a scaled card with `backdrop-filter`. Equal warnings count once.
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "svg-dashes" || name == "svg-transforms" || name == "svg-gradients" { "BV5013 stroke-dasharray" } else if name == "svg-patterns" { "BV5013 <rect> with a pattern" } else if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name == "svg-borders" || name.starts_with("border-widths") { "BV5013 border" } else if name == "backdrops" { "BV5013 backdrop-filter" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -188,7 +188,12 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name == "images-in-text" && different_in(pixels[above..below], wanted[above..below], page.width, 217, 429, 12) > 0 { wrong.push("$name: the background under an image is wrong\n") }
                 // Round corners are up to 70 off there, and a few pixels next to them. A whole edge that is too
                 // dark has many more.
-                if name == "boxes-in-moved-text" && (different(pixels, wanted, 72) > 0 || different(pixels, wanted, 16) > 200) { wrong.push("$name: the edge of a piece is wrong, in ${different(pixels, wanted, 16)} places\n") }
+                if name == "boxes-in-moved-text" {
+                    // The pixel at 112,97 is up to 76 off since round corners are cut at the clip as curves. All others hold the limit.
+                    let one = (97 * page.width.to_u64() + 112) * 4
+                    let (got, there) = (pixels[one..one + 4], wanted[one..one + 4])
+                    if different(pixels, wanted, 72) > different(got, there, 72) || different(got, there, 76) > 0 || different(pixels, wanted, 16) > 200 { wrong.push("$name: the edge of a piece is wrong, in ${different(pixels, wanted, 16)} places\n") }
+                }
                 // Its left half has the boxes with square corners.
                 if name == "decorations" && different_in(pixels, wanted, page.width, 0, 320, 6) > 0 { wrong.push("$name: the edge of a box is wrong\n") }
                 // Its last row, from 280 px down, has turned boxes.
@@ -206,8 +211,15 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
+                // The last 80 columns have what is not a ring: other corners, and a <path>.
+                if name == "svg-frames" && (different_in(pixels, wanted, page.width, 0, 560, 3) > 0 || different_in(pixels, wanted, page.width, 560, 640, 30) > 0) { wrong.push("$name: a line around a <rect> covers something else\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
                 if name == "thin-clips" && different(pixels, wanted, 20) > 0 { wrong.push("$name: something is missing, or should not be there\n") }
+                // Every cell by the line in `testdata/foreign-expected.md`: 5 columns and 3 rows of 120 by 100 px.
+                for cell in 0..(if name.starts_with("svg-foreign") { 15u64 } else { 0 }) {
+                    let found = ssim(pixels, wanted, page.width.to_u64(), (10 + 125 * (cell % 5), 10 + 115 * (cell / 5), 120, 100))
+                    if !(found >= 0.985) { wrong.push("$name: SSIM $found in cell $cell\n") }
+                }
                 for m in misses(pixels, wanted, page) { wrong.push("$name: $m\n") }
             },
             .Err(why) => refused.push("$name: $why"),
@@ -279,6 +291,16 @@ test "what cannot be painted is reported" {
     }
 }
 
+test "filters that make colours very much stronger have a warning" {
+    let box = "width: 90px; height: 60px; background-color: #48c"
+    for (filter, wanted) in [
+        // 9.9 and 10.1 times for one function, and 2.76 times 2.72 times 3.13 for three.
+        ("brightness(9.9)", false), ("brightness(10.1)", true), ("saturate(5.8)", false), ("saturate(6)", true)
+        ("saturate(1.95) saturate(1.925) saturate(2.15)", true), ("brightness(3) brightness(0.1) brightness(4)", true)
+        ("saturate(2) brightness(3)", false), ("grayscale(1) blur(9px) brightness(0.1) drop-shadow(0 4px 9px #000)", false)
+    ] { assert "$filter ${painted_reports([], "<div style=\"$box; filter: $filter\"></div>")?}" == "$filter ${if wanted { ["BV5013 filter"].to_vec() } else { [] }}" }
+}
+
 /// What a page draws and cuts off, as one word for each command.
 priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
     let t = Tree.new()
@@ -291,7 +313,11 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PushTransform { .. } => "move",
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
-            .PopLayer => "end",
+            .PopLayer | .PopFilter | .PopMask | .PopBackdrop => "end",
+            .PushMask => "mask",
+            .PushBackdrop { .. } => "behind",
+            .UseMask => "on",
+            .PushFilter { .. } => "filter",
             .FillRect { .. } | .FillRoundedRect { .. } => "fill",
             .FillRing { .. } => "border",
             .BoxShadow { .. } => "shadow",
@@ -300,6 +326,76 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
         })
     }
     std.text.join(out, " ")
+}
+
+test "a mask is cut at the border box, and lies between the opacity and the filter" {
+    let box = "width: 40px; height: 30px; background-color: #000; mask-image: linear-gradient(#000, transparent)"
+    for (style, wanted) in [("", "mask other on [ fill ] end"), ("opacity: 0.5; filter: grayscale(1); transform: scale(2)", "move layer mask other on [ filter fill end ] end end back"), ("height: 0", "mask on [ ] end")] {
+        assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
+    }
+}
+
+priv fn glass(style: str, inside: str) -> str { "<div style=\"position: absolute; left: 0; top: 0; width: 60px; height: 40px; backdrop-filter: blur(2px); $style\">$inside</div>" }
+
+test "a scaled image that is alone in a backdrop, or before it in a group, gets a warning" {
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 30, height: 20, opaque: false, sha256: [7; 32] }]
+    let place = "position: absolute; left: 0; top: 0; width: 60px; height: 40px"
+    let (image, own, box) = ("<img src=\"a.png\" style=\"$place\"/>", "<img src=\"a.png\" style=\"position: absolute; left: 0; top: 0\"/>", "<div style=\"$place; background-color: #123\"></div>")
+    for (html, wanted) in [
+        (glass("", image), 1u64), (glass("", own), 0), (glass("", "$image$box"), 0), (glass("background-color: #fff3", image), 0), (glass("opacity: 0", image), 0), (glass("", ""), 0)
+        (glass("", "<div style=\"transform: scale(1.1)\">$own</div>"), 1), (glass("", "<div style=\"position: relative; width: 50px; height: 30px; overflow: hidden\">$image</div>"), 0)
+        // It sees the page, where images are always the same.
+        ("$image${glass("", box)}", 0), ("<div style=\"opacity: 0.9\">$image${glass("", box)}</div>", 1), ("<div style=\"opacity: 0.9\">$box$image${glass("", box)}</div>", 0), ("<div style=\"opacity: 0.9\">$own${glass("", box)}</div>", 0)
+        ("<div style=\"opacity: 0.9\">$box${glass("", box)}$image</div>", 0), ("<div style=\"filter: grayscale(1)\"><div style=\"opacity: 0.5\">$box</div>$image${glass("", image)}</div>", 1)
+    ] {
+        let t = Tree.new()
+        t.apply(operations(html))?
+        let found = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list
+        assert "$html: ${found.len()}" == "$html: $wanted"
+        assert found.all({ d => d.code == "BV5013" && d.feature == "backdrop-filter" })
+    }
+}
+
+priv fn card(move_by: str, inside: str) -> str { "<div style=\"transform: translate($move_by, 0); width: 80px\"><div style=\"position: relative; width: 80px; height: 50px; overflow: hidden\">$inside</div></div>" }
+
+test "a backdrop that a clip between two pixels cuts off gets a warning" {
+    let wide = "<div style=\"position: absolute; left: 50px; top: 0; width: 40px; height: 9px; background-color: #123\"></div>"
+    for (html, wanted) in [
+        (card("0.3px", glass("", "")), 0u64), (card("0.3px", glass("width: 90px", "")), 1), (card("1px", glass("width: 90px", "")), 0), (card("0.3px", glass("left: 0; width: 80px; height: 50px", "")), 0)
+        (card("0.3px", glass("", wide)), 1), (card("1px", glass("", wide)), 0), (card("0.3px", glass("overflow: hidden", wide)), 0), (card("0.3px", glass("width: 90px; opacity: 0", "")), 0), (card("0.3px", wide), 0)
+        // Both end at the same part of a pixel.
+        ("<div style=\"transform: translate(0.3px, 0); position: relative; width: 60.4px; height: 40.4px; overflow: hidden\">${glass("width: 60.4px; height: 40.4px; background-color: rgba(0, 0, 0, 0.5)", "")}</div>", 0)
+        // Without a clip nothing is cut off.
+        ("<div style=\"transform: translate(0.3px, 0)\">${glass("width: 90px", wide)}</div>", 0)
+    ] {
+        let found = painted_reports([], html)?
+        assert "$html: ${std.text.join(found, ", ")}" == "$html: ${if wanted == 1 { "BV5013 backdrop-filter" } else { "" }}"
+    }
+}
+
+test "a scaled backdrop with an edge between two pixels gets a warning" {
+    let box = "left: 0; width: 40px; height: 30px; background-color:"
+    for (around, style, wanted) in [
+        ("scale(1.11)", "#123", 1u64), ("scale(0.93)", "rgba(9, 9, 9, 0.5)", 1), ("none", "#123; transform: scale(1.03)", 1), ("translate(0.3px, 0) scale(1.5)", "#123", 1)
+        // All edges on whole pixels, no scale, or nothing to see.
+        ("scale(1.5)", "#123", 0), ("scale(1.1)", "#123", 0), ("translate(0.3px, 0.7px)", "#123", 0), ("translate(0.3px, 0) scale(1.1) scale(0.90909090909090909)", "#123", 0), ("scale(1.11)", "#123; opacity: 0", 0)
+        // It is refused, and that is enough.
+        ("scale(1.1, 1.2)", "#123", 2), ("rotate(4deg)", "#123", 2)
+    ] {
+        let found = painted_reports([], "<div style=\"transform-origin: 0 0; transform: $around\">${glass("$box $style", "")}</div>")?
+        assert "$around $style: ${std.text.join(found, ", ")}" == "$around $style: ${if wanted == 1 { "BV5013 backdrop-filter" } else if wanted == 2 { "BV5010 backdrop-filter" } else { "" }}"
+    }
+}
+
+test "a backdrop takes the place of the group for the opacity" {
+    let box = "width: 40px; height: 30px; background-color: #000; backdrop-filter: blur(2px)"
+    for (style, wanted) in [("", "behind fill end"), ("opacity: 0.5; transform: scale(2); overflow: hidden", "move behind fill end back"), ("height: 0", "behind end")] {
+        assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
+    }
+    for (style, wanted) in [("", ""), ("transform: rotate(4deg)", "BV5010 backdrop-filter"), ("transform: scaleX(-1)", "BV5010 backdrop-filter"), ("transform: scale(1.2, 1)", "BV5010 backdrop-filter"), ("transform: scale(1.2)", ""), ("transform: scale(0)", ""), ("transform: rotate(4deg); opacity: 0", ""), ("filter: grayscale(1)", "BV5010 backdrop-filter"), ("mask-image: linear-gradient(#000, #fff)", "BV5010 backdrop-filter"), ("backdrop-filter: brightness(11)", "BV5013 backdrop-filter")] {
+        assert "$style: ${std.text.join(painted_reports([], "<div style=\"$box; $style\"></div>")?, ", ")}" == "$style: $wanted"
+    }
+    assert painted_reports([], "<div style=\"filter: blur(2px)\"><div style=\"$box\"></div></div>")? == ["BV5010 backdrop-filter"]
 }
 
 test "the sides of a border are drawn by themselves where Chromium does" {
@@ -325,6 +421,7 @@ test "a box cuts off its own text, but not its background, border and shadow" {
             ("", "a<span style=\"background-color: #f00\">b</span>", "fill [ text fill text ]")
             ("border-radius: 9px", "text", "fill ( text ]"), ("position: absolute", "text", "fill [ text ]")
             ("transform: translate(3px)", "text", "move fill [ text ] back"), ("opacity: 0.5", "text", "layer fill [ text ] end")
+            ("filter: grayscale(0)", "text", "filter fill [ text ] end"), ("filter: grayscale(1); opacity: 0.5; transform: translate(3px)", "text", "move layer filter fill [ text ] end end back")
             ("display: flex", "text", "fill [ text ]")
             // One clip for all that is in it.
             ("", "a<div style=\"background-color: #f00; height: 9px\"></div>b", "fill [ fill text text ]")
@@ -438,6 +535,11 @@ test "what is too large, too far away or too deep is reported" {
         }
     }
     assert fits_a_message(Vec.filled(100000, .PopClip), 0) && !fits_a_message(Vec.filled(600000, .PopClip), 0)
+    // Each path is within its own limit, and together they are too long.
+    let far = bvideo.contract.Point { x: 9.0, y: 9.0 }
+    let long: Vec<bvideo.contract.Segment> = Vec.filled(bvideo.contract.MAX_SEGMENTS, .Cubic { first: far, second: far, to: far })
+    let paths: fn(u64, Vec<bvideo.contract.Segment>) -> Vec<bvideo.contract.Command> = { n, path => Vec.filled(n, .FillPath { path: path.clone(), rule: .NonZero, smooth: true, paint: .Solid { color: BLACK } }) }
+    assert fits_a_message(paths(40, long), 0) && !fits_a_message(paths(41, long), 0)
 }
 
 test "a border that a scale makes thinner than a pixel is drawn with a warning" {

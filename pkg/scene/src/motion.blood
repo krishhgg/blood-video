@@ -319,6 +319,20 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.lie.size != b.lie.size && has_between(a.lie.size, b.lie.size) { out.push("background-size") }
     if shadows_differ(a.shadows, b.shadows) { out.push("box-shadow") }
     if a.transform != b.transform { out.push("transform") }
+    // Not recorded for these, so every change counts. A browser starts none between some of the values.
+    if a.filters != b.filters { out.push("filter") }
+    if a.backdrop != b.backdrop { out.push("backdrop-filter") }
+    let (x, y) = (a.text.shape.clone(), b.text.shape.clone())
+    if x.fill != y.fill { out.push("fill") }
+    if x.fill_opacity != y.fill_opacity { out.push("fill-opacity") }
+    if x.stroke != y.stroke { out.push("stroke") }
+    if x.stroke_opacity != y.stroke_opacity { out.push("stroke-opacity") }
+    if x.stroke_width != y.stroke_width { out.push("stroke-width") }
+    if x.dashes != y.dashes { out.push("stroke-dasharray") }
+    if x.dash_offset != y.dash_offset { out.push("stroke-dashoffset") }
+    if x.miter_limit != y.miter_limit { out.push("stroke-miterlimit") }
+    if a.stop_color != b.stop_color { out.push("stop-color") }
+    if a.stop_opacity != b.stop_opacity { out.push("stop-opacity") }
     if a.origin_x != b.origin_x || a.origin_y != b.origin_y { out.push("transform-origin") }
     out
 }

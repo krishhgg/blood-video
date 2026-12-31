@@ -47,6 +47,9 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "border-top-width" | "border-right-width" | "border-bottom-width" | "border-left-width" => [s.sides.a.width, s.sides.b.width, s.sides.c.width, s.sides.d.width] == [2.0, 2.0, 2.0, 2.0] && value == "2px",
         // This style is reported.
         "border-top-style" | "border-right-style" | "border-bottom-style" | "border-left-style" => value == "outset",
+        "overflow-x" | "overflow-y" | "overflow-inline" | "overflow-block" => value == "hidden" && s.clips,
+        // An <svg> is cut at its content box, and a padding on it is reported.
+        "overflow-clip-margin" if value == "content-box" => return .None,
         // The same as above, and what no picture shows.
         "appearance" | "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" => return .None,
         _ if name.starts_with("border-block-") || name.starts_with("border-inline-") => return .None,
@@ -134,7 +137,7 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
     }
     assert wrong == []
     drawn.sort()
-    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote button cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong time tt u ul var"
+    assert std.text.join(drawn, " ") == "a abbr address article aside b big blockquote button cite code data dd del dfn dir div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd label li main mark menu nav ol p pre s samp search section small span strike strong svg time tt u ul var"
 } }
 
 test "layouts with the browser's own styles are as in Chromium" {

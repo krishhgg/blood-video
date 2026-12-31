@@ -25,6 +25,32 @@ priv enum Content {
     Lines,
     /// The natural size of the image, and its place in the list of images.
     Image { width: i64, height: i64, image: u64 },
+    /// An `<svg>`, and its natural size.
+    Drawing { width: i64, height: i64, sides: Sides },
+}
+
+/// How the sides of an image or a drawing depend on each other.
+@derive(Copy, Eq, Show)
+priv enum Sides {
+    /// It has a size, and its ratio is that of this size.
+    Sized,
+    /// It has a size and no ratio: an `<svg>` without `viewBox` that names only one side, or none.
+    Loose,
+    /// It has a size, and this ratio, which is not rounded as the size is: an `<svg>` with `viewBox` that names one side.
+    Ratio { width: i64, height: i64 },
+    /// It has a ratio and no size: an `<svg>` with nothing but a `viewBox`. It is as wide as the space around it.
+    Open,
+}
+
+/// How the sides of what is in this box depend on each other.
+priv fn ratio_sides(c: Content) -> Sides { if c is .Drawing { sides, .. } { sides } else { .Sized } }
+
+/// The natural size of an image or a drawing. Their boxes have the same rules.
+priv fn natural_size(c: Content) -> Option<(i64, i64)> {
+    match c {
+        .Image { width, height, .. } | .Drawing { width, height, .. } => .Some((width, height)),
+        _ => .None,
+    }
 }
 
 priv struct LayoutBox {
@@ -63,6 +89,8 @@ priv struct LayoutBox {
     /// For `Lines`, the places of the children in the tree.
     inline: Vec<u64>
     paragraph: Paragraph
+    /// What is in an `<svg>`.
+    drawing: Drawing = Drawing {}
 }
 
 /// `allows_classes` means that no class can have an effect.
@@ -80,6 +108,7 @@ priv struct Builder {
     holders: Holders = Holders {}
     /// The next box is an inline element with blocks in it.
     holds_blocks: bool = false
+    links: Links = Links {}
 }
 
 /// Whether the children are items, each in a box of its own: in a flex box and in a grid.
@@ -93,7 +122,7 @@ priv fn passes_height(b: LayoutBox) -> bool { b.is_anonymous || b.holds_blocks }
 priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, allows_classes: bool, move matches: Matches, move found: Findings) -> Builder {
     let around = std.mem.take(mut matches.around)
     let style = if around.is_empty() { matches.page.clone() } else { Style { display: .Block, position: .Relative } }
-    let b = Builder { boxes: [], allows_classes, matches, found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
+    let b = Builder { boxes: [], allows_classes, matches, found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 }, links: Links { images: images.clone() } }
     let root = LayoutBox {
         place: ROOT, is_anonymous: false, owner: 0, was_inline: false, source: .None, content: content_of(style.display), style, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
@@ -254,7 +283,7 @@ priv fn open_anonymous(t: Tree, at: u64, move inline: Vec<u64>, mut b: Builder) 
 /// Makes a box from `made`, whose style is empty then, and all that is in it.
 priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, mut made: Made, mut b: Builder) {
     let at = open_box(t, images, parent, made.place, std.mem.replace(mut made.style, Style {}), mut b)
-    if !(b.boxes[at].content is .Image { .. }) { fill(t, images, faces, at, mut b) }
+    if natural_size(b.boxes[at].content).is_none() { fill(t, images, faces, at, mut b) } else if !b.boxes[at].drawing.html.is_empty() { fill_html(t, images, faces, at, mut b) }
 }
 
 priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move style: Style, mut b: Builder) -> u64 {
@@ -265,7 +294,11 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "${shown_name(n)} with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let content = if n.text == "img" { with_ratio(image_content(n, images, mut b.found), style.ratio) } else { content_of(style.display) }
+    let drawing = if n.text == "svg" { drawing_of(t, place, style, b.matches, b.allows_classes, mut b.links, mut b.found) } else { Drawing {} }
+    let content = if n.text == "img" { with_ratio(image_content(n, images, mut b.found), style.ratio) } else if n.text == "svg" {
+        let (width, height, sides) = svg_size(n, drawing)
+        Content.Drawing { width, height, sides }
+    } else { content_of(style.display) }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box or a grid", n.source, "Add `display: flex`, or remove it.")
     }
@@ -293,14 +326,14 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
     if style.position != .Absolute { b.last = 0 }
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_item: (is_in_flex || is_in_grid) && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_item: (is_in_flex || is_in_grid) && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {}, drawing })
     at
 }
 
 /// Reports what an `aspect-ratio` or a `container-type` stands together with where nothing is recorded.
 priv fn refuse_together(s: Style, content: Content, was_inline: bool, is_in_grid: bool, n: Node, mut found: Findings) {
     let name = if s.ratio.is_some() { "aspect-ratio" } else { "container-type" }
-    let is_image = content is .Image { .. }
+    let is_image = natural_size(content).is_some()
     if content == .Grid || (is_in_grid && s.position != .Absolute) {
         found.error("BV5001", name, "it is not supported on a grid or on one of its items", n.source, "Put it on an element inside of the item, or give the item a height.")
     } else if was_inline && s.position != .Absolute && !is_image {
@@ -336,12 +369,13 @@ priv fn mark_widths(mut boxes: Vec<LayoutBox>) {
     for i in 0..boxes.len() {
         let at = boxes.len() - 1 - i
         for child in boxes[at].children {
-            if boxes[child].content is .Image { .. } || has_image[child] { has_image[at] = true }
+            if natural_size(boxes[child].content).is_some() || has_image[child] { has_image[at] = true }
             if boxes[at].holds_blocks && (boxes[child].is_anonymous || boxes[child].has_lines) { boxes[at].has_lines = true }
         }
     }
     boxes[0].knows_width = true
     for at in 0..boxes.len() {
+        for part in boxes[at].drawing.html.clone() { boxes[part.box].knows_width = true }
         let children = boxes[at].children.clone()
         for child in children { boxes[child].knows_width = knows_width(boxes[child].style, boxes[at], has_image[child]) }
         mark_beside(at, children, mut boxes)

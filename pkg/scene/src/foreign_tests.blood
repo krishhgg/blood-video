@@ -1,0 +1,167 @@
+namespace bvideo.scene
+
+/// What the painter says about an `<svg>` of 200 by 100 px with this in it, and how many boxes it draws.
+priv fn embedded(inside: str, attributes: str = "", around: str = "") -> (u64, Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex; $around\"><svg width=\"200\" height=\"100\" $attributes>$inside</svg></div>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    let count = 0u64
+    for command in painted.list.commands { if command is .FillRect { .. } | .FillRoundedRect { .. } { count += 1 } }
+    (count, ["${d.code} ${d.feature}: ${d.message}" for d in painted.found.list])
+}
+
+priv const BOX: str = "<div style=\"width: 100%; height: 100%; background-color: #f00\"></div>"
+
+test "a <foreignObject> with a size draws its HTML, and one without draws nothing" {
+    for (attributes, count) in [
+        ("width=\"50\" height=\"40\"", 1u64), ("x=\"3.5\" y=\"-2\" width=\"50\" height=\"40\" pointer-events=\"auto\"", 1)
+        ("", 0), ("width=\"50\"", 0), ("height=\"40\"", 0), ("width=\"0\" height=\"40\"", 0), ("width=\"50\" height=\"0\"", 0)
+    ] {
+        assert "$attributes: ${embedded("<foreignObject $attributes>$BOX</foreignObject>")?.0}" == "$attributes: $count"
+        assert embedded("<foreignObject $attributes>$BOX</foreignObject>")?.1 == []
+    }
+    // In % of the `viewBox`.
+    assert embedded("<foreignObject x=\"10%\" width=\"50%\" height=\"50%\">$BOX</foreignObject>", "viewBox=\"0 0 400 200\"")? == (1, [])
+    // An `<svg>` in the HTML, with HTML in it.
+    let one = "<foreignObject width=\"50\" height=\"40\">"
+    assert embedded("$one<div style=\"display: flex\"><svg width=\"50\" height=\"40\">$one$BOX</foreignObject></svg></div></foreignObject>")? == (1, [])
+}
+
+test "a clip around an <svg> stays open for the HTML in it" {
+    // The painter once took it for a clip that an absolute box leaves, and refused it.
+    let one = "<foreignObject width=\"50\" height=\"40\">"
+    assert embedded("$one$BOX</foreignObject>", "", "overflow: hidden")? == (1, [])
+    assert embedded("$one<div style=\"overflow: hidden; height: 20px\">$BOX<div style=\"position: absolute; right: 0; width: 9px; height: 9px; background-color: #00f\"></div></div></foreignObject>", "", "overflow: hidden")? == (2, [])
+}
+
+test "what a <foreignObject> cannot do yet is an error by name" {
+    let inside = "<foreignObject width=\"50\" height=\"40\">$BOX</foreignObject>"
+    for (html, said) in [
+        ("<g transform=\"rotate(9)\">$inside</g>", "it is not supported if it is turned"), ("<g transform=\"skewX(9)\">$inside</g>", "it is not supported if it is turned")
+        ("<g transform=\"scale(-1 1)\">$inside</g>", "it is not supported if it is turned"), ("<g transform=\"scale(1 2)\">$inside</g>", "it is not supported if it is turned")
+        ("<g opacity=\"0.5\">$inside</g>", "it is not supported with an opacity"), ("<g opacity=\"0.5\"><g>$inside</g></g>", "it is not supported with an opacity")
+        (inside.replace("<foreignObject", "<foreignObject opacity=\"0.5\""), "it is not supported with an opacity")
+        (inside.replace("<foreignObject", "<foreignObject clip-path=\"url(#c)\""), "it is not supported with an opacity"), (inside.replace("<foreignObject", "<foreignObject filter=\"url(#c)\""), "it is not supported with an opacity")
+        (inside.replace("width=\"50\"", "width=\"50%\""), "a size or a place in %"), (inside.replace("<foreignObject", "<foreignObject y=\"1%\""), "a size or a place in %")
+        ("<pattern id=\"p\" width=\"9\" height=\"9\" patternUnits=\"userSpaceOnUse\">$inside</pattern><rect width=\"50\" height=\"40\" fill=\"url(#p)\"/>", "it is not supported in a <pattern>")
+        (inside.replace("width: 100%", "backdrop-filter: blur(2px); width: 100%"), "`backdrop-filter`")
+    ] {
+        let (_, reports) = embedded(html)?
+        assert reports.any({ r => r.starts_with("BV3020 <foreignObject> in an <svg>: $said") }) || "$html: $reports" == said
+    }
+    // A clip path takes shapes only, and HTML has to be in a `<foreignObject>`.
+    assert embedded("<clipPath id=\"c\">$inside</clipPath><g clip-path=\"url(#c)\"><rect width=\"9\" height=\"9\"/></g>")?.1.any({ r => r.starts_with("BV3020 <foreignObject> in an <svg>") })
+    assert embedded(BOX)?.1.any({ r => r.starts_with("BV3020 <div> in an <svg>") })
+    // The transform of an element around the `<svg>` counts too. An opacity there is a group with the whole drawing in it.
+    assert embedded(inside, "", "transform: rotate(9deg)")?.1.any({ r => r.contains("if it is turned") })
+    assert embedded(inside, "", "opacity: 0.5")? == (1, [])
+    // Outside of the page nobody can see the difference.
+    assert embedded("<g transform=\"rotate(9)\">$inside</g>", "", "margin-left: 5000px")?.1 == []
+}
+
+test "the box of a <foreignObject> changes nothing outside" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex; align-items: flex-start\"><svg width=\"200\" height=\"100\"><foreignObject x=\"5\" y=\"5\" width=\"50\" height=\"40\"><div style=\"position: absolute; right: 0; width: 500px; height: 900px\"></div></foreignObject></svg></div>"))?
+    let laid = lay_out(t, [], [], 640, 360)
+    let at = [i for i in 0..laid.boxes.len() if laid.boxes[i].content is .Drawing { .. }][0]
+    assert laid.placed[at].width == 200 * PX && laid.placed[at].height == 100 * PX && laid.boxes[at].children.is_empty()
+    let part = laid.boxes[at].drawing.html[0].clone()
+    assert laid.placed[part.box].width == 50 * PX && laid.placed[part.box].height == 40 * PX
+    // To the right edge of the element, and not of the page.
+    assert laid.placed[laid.boxes[part.box].children[0]].x == -450 * PX
+}
+
+test "HTML in a <foreignObject> gets rules, variables and percentages like any other HTML" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex; --c: #00f\"><svg width=\"200\" height=\"100\"><foreignObject width=\"50\" height=\"40\"><div></div></foreignObject></svg></div>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360, Sheets.read([("a.css", "foreignObject div { width: 50%; height: 10px; background-color: var(--c) }")], false, 640, 360)), [], [], 640, 360)
+    assert painted.found.list.is_empty()
+    let seen = 0u64
+    for command in painted.list.commands { if command is .FillRect { rect, color } { seen += 1; assert rect.width == 25.0 && rect.height == 10.0 && color.b == 1.0 && color.r == 0.0 } }
+    assert seen == 1
+}
+
+test "drawings in HTML in drawings fit on the stack of a thread" {
+    provide { std.tasks.PoolTasks } {
+        // Three levels each, and the elements around them.
+        let (open, close) = ("<div style=\"display: flex\"><svg width=\"640\" height=\"360\"><foreignObject width=\"640\" height=\"360\">", "</foreignObject></svg></div>")
+        for (levels, said) in [(84u64, ""), (86, "elements are nested more than 256 deep")] {
+            for found in std.tasks.for_n_bounded(4, 4, { _ =>
+                let t = Tree.new()
+                if (try t.apply(operations("${repeated(open, levels)}$BOX${repeated(close, levels)}"))).err() is .Some(e) { return e.to_diagnostic().message }
+                let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+                if (try painted.list.encode()).err() is .Some(e) { return "$e" }
+                std.text.join([d.message.clone() for d in painted.found.list], ", ")
+            }) { assert found == said }
+        }
+    }
+}
+
+/// The boxes in the drawings of a page by path: x, y, width, height, and the scale around them. The transforms of the page
+/// and of a <g> are left out, as in the recording. A `viewBox` counts.
+priv fn boxes_inside(t: Tree, laid: Laid) -> Map<str, (f64, f64, f64, f64, f64)> {
+    let paths: Map<u64, str> = Map.new()
+    let next: Vec<(u64, str)> = [(t.children(ROOT)[0], "root")]
+    while next.try_pop() is .Some((place, path)) {
+        let n = 0u64
+        for child in t.children(place) {
+            if t.node(child).kind != .Element { continue }
+            next.push((child, "$path.$n"))
+            n += 1
+        }
+        paths.insert(place, path)
+    }
+    let out: Map<str, (f64, f64, f64, f64, f64)> = Map.new()
+    // The box, the corner of the one around it in 1/64 px, and the scale and the place of the drawing that it is in, if any.
+    let left: Vec<(u64, i64, i64, f64, f64, f64, bool)> = [(0u64, 0i64, 0i64, 1.0f64, 0.0f64, 0.0f64, false)]
+    while left.try_pop() is .Some((at, from_x, from_y, scale, move_x, move_y, is_inside)) {
+        let b = laid.boxes[at]
+        let p = laid.placed[at]
+        let (x, y) = (from_x + p.x, from_y + p.y)
+        let (px, py) = (move_x + x.to_f64() / 64.0 * scale, move_y + y.to_f64() / 64.0 * scale)
+        if is_inside && !b.is_anonymous { if paths.lookup(b.place) is .Some(path) { out.insert(path.clone(), (px, py, p.width.to_f64() / 64.0 * scale, p.height.to_f64() / 64.0 * scale, scale)) } }
+        for child in b.children { left.push((child, x, y, scale, move_x, move_y, is_inside)) }
+        // No <svg> of these pages has a border or padding.
+        let (width, height) = (p.width.to_f64() / 64.0, p.height.to_f64() / 64.0)
+        let (more, dx, dy) = if b.drawing.view is .Some(v) {
+            let more = std.f64.min(width / v[2], height / v[3])
+            (more, (width - v[2] * more) / 2.0 - v[0] * more, (height - v[3] * more) / 2.0 - v[1] * more)
+        } else { (1.0f64, 0.0f64, 0.0f64) }
+        for part in b.drawing.html { left.push((part.box, part.x, part.y, scale * more, px + dx * scale, py + dy * scale, true)) }
+    }
+    out
+}
+
+test "the boxes in a <foreignObject> are as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let far: Vec<str> = []
+        let compared = 0u64
+        for name in ["svg-foreign", "svg-foreign-more"] {
+            let html = std.sys.Fs.read_text("fixtures/layout/$name.html")?
+            let wanted = std.json.decode<Reference>(std.sys.Fs.read_text("fixtures/layout/reference/linux-x64/$name.json")?)?
+            let (t, laid) = lay_out_page(fonts, in_blocks(name, html[html.find("<div id=\"root\"")?..html.find("</body>")?].trim()), wanted.width, wanted.height)?
+            let got = boxes_inside(t, laid)
+            let outer = [e.path.clone() for e in wanted.elements if e.tag == "foreignobject"]
+            for e in wanted.elements {
+                if !outer.any({ o => e.path == o || e.path.starts_with("$o.") }) || e.tag == "path" { continue }
+                // Two have no size, and nothing in them is drawn.
+                if name == "svg-foreign" && (e.path.starts_with("root.0.13.1") || e.path.starts_with("root.0.13.2")) { continue }
+                compared += 1
+                let .Some((x, y, width, height, scale)) = got.lookup(e.path) else { far.push("$name ${e.path}: no box"); continue }
+                // The line of `testdata/foreign-expected.md`: 1/64 px before the scale. The recording has numbers of 32 bits.
+                let least = scale / 64.0 + 0.0001
+                for (one, other) in [(x, e.box.x), (y, e.box.y), (width, e.box.width), (height, e.box.height)] {
+                    if (one - other).abs() > least { far.push("$name ${e.path}: $one and not $other") }
+                }
+            }
+        }
+        assert far == [] && compared == 87
+    }
+}
+
+test "mix-blend-mode in a <foreignObject> stays an error" {
+    // It is not recorded. Whoever draws it on a box has to refuse it here: `has_backdrop`.
+    let mixes = "<div style=\"mix-blend-mode: screen; width: 100%; height: 100%; background-color: #f00\"></div>"
+    assert !embedded("<foreignObject width=\"50\" height=\"40\">$mixes</foreignObject>")?.1.is_empty()
+}

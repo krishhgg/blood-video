@@ -1,0 +1,333 @@
+namespace bvideo.scene
+
+/// What an `<svg>` of 40 by 40 px draws, one word for each command, with the rectangle and the alpha of a fill. Then its reports.
+priv fn drawn(inside: str, attributes: str = "", around: str = "") -> (str, Vec<str>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex; $around\"><svg width=\"40\" height=\"40\" $attributes>$inside</svg></div>"))?
+    let laid = lay_out(t, [], [], 640, 360)
+    let painted = paint(move laid, [], [], 640, 360)
+    // What the renderer reads has to be valid, whatever the numbers are.
+    let bytes = painted.list.encode() catch { e => return ("not written: $e", []) }
+    let _ = bvideo.contract.DisplayList.decode(bytes) catch { e => return ("not read: $e", []) }
+    let out: Vec<str> = []
+    for command in painted.list.commands {
+        out.push(match command {
+            .PushTransform { matrix: m, .. } => "move(${m.a} ${m.e} ${m.f})",
+            .PopTransform => "back",
+            .PushClip { shape: s } => "clip(${s.rect.width} ${s.rect.height})",
+            .PopClip => "end",
+            .PushLayer { opacity } => "layer($opacity)",
+            .PopLayer => "flat",
+            .PushFilter { functions } => if functions[0] is .Blur { deviation } { "blur($deviation)" } else { "filter" },
+            .PopFilter => "sharp",
+            .PushPattern { tile: t, to: r } => "pattern(${t.x} ${t.y} ${t.width} ${t.height} in ${r.x} ${r.y} ${r.width} ${r.height})",
+            .PopPattern => "filled",
+            .FillRect { rect: r, color } => "rect(${r.x} ${r.y} ${r.width} ${r.height} a${color.a})",
+            .FillRing { outer: o, inner: i, color } => "ring(${o.rect.x} ${o.rect.y} ${o.rect.width} ${o.rect.height} to ${i.rect.x} ${i.rect.y} ${i.rect.width} ${i.rect.height} a${color.a})",
+            .FillPath { path, rule, paint: .Solid { color }, .. } => "fill(${size_of(path)} $rule a${color.a})",
+            .StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, paint: .Solid { color }, .. } => "line(${size_of(path)} w$width $cap $join $miter_limit $dashes $dash_offset a${color.a})",
+            _ => "other",
+        })
+    }
+    let words = std.text.join(out, " ")
+    // As in the source: 3 and not 3.0, and only the name of a choice.
+    for (from, to) in [(".0 ", " "), (".0)", ")"), (".0,", ","), (".0:", ":"), (".0]", "]"), ("FillRule.", ""), ("Cap.", ""), ("Join.", "")] { words = words.replace(from, to) }
+    (words, ["${d.code} ${d.feature}" for d in painted.found.list])
+}
+
+/// The first letters of the segments, and where the path begins.
+priv fn size_of(path: Vec<bvideo.contract.Segment>) -> str {
+    let out = ""
+    for s in path { out.push(match s { .Move { to } => "${to.x},${to.y}:M", .Line { .. } => "L", .Quad { .. } => "Q", .Cubic { .. } => "C", .Conic { .. } => "O", .Close => "Z" }) }
+    out
+}
+
+/// The shapes alone, without what is around all of them.
+priv fn shapes(inside: str, attributes: str = "", around: str = "") -> str fails { BadScene } {
+    let (all, reports) = drawn(inside, attributes, around)?
+    assert reports == []
+    if all == "" { return "" }
+    let words = all.replace("move(1 0 0) ", "").replace(" back", "").replace("clip(40 40) ", "").replace(" end", "")
+    // Without shapes only the clip is left.
+    if words == "clip(40 40)" || words == "end" { "" } else { words }
+}
+
+test "the shapes of an <svg> are drawn in the order of the document" {
+    assert shapes("<rect x=\"1\" y=\"2\" width=\"3\" height=\"4\"></rect><circle cx=\"9\" cy=\"8\" r=\"2.5\"></circle>")? == "rect(1 2 3 4 a1) fill(11.5,8:MOOOOZ NonZero a1)"
+    assert shapes("<ellipse cx=\"9\" cy=\"8\" rx=\"3\"></ellipse><rect width=\"8px\" height=\"4\" rx=\"9\"></rect>")? == "fill(12,8:MOOOOZ NonZero a1) fill(4,0:MOOOOZ NonZero a1)"
+    // The line lies above the fill. What it does not say is the default of SVG.
+    assert shapes("<circle cx=\"9\" cy=\"8\" r=\"5\" stroke=\"#000\" stroke-width=\"2\"></circle>")? == "fill(14,8:MOOOOZ NonZero a1) line(14,8:MOOOOZ w2 Butt Miter 4 [] 0 a1)"
+    assert shapes("<path d=\"M1 2h3q1 1 2 2c1 1 1 1 1 2z\" fill-rule=\"evenodd\"></path><polygon points=\"0 0 9 9 0 9\"></polygon>")? == "fill(1,2:MLQCZ EvenOdd a1) fill(0,0:MLLZ NonZero a1)"
+    let icon = "fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
+    assert shapes("<line x1=\"1\" x2=\"9\" y2=\"9\"></line><polyline points=\"1 1 2 2 3 1\"></polyline>", icon)? == "line(1,0:ML w2 Round Round 4 [] 0 a1) line(1,1:MLL w2 Round Round 4 [] 0 a1)"
+    // An odd list of dashes counts twice, and dashes without a length are none. An offset outside of them goes around.
+    let line = "<path d=\"M0 0h9\"></path>"
+    assert shapes(line, "stroke=\"#000\" stroke-dasharray=\"3, 1 2\" stroke-dashoffset=\"-1\" fill=\"none\"")? == "line(0,0:ML w1 Butt Miter 4 [3, 1, 2, 3, 1, 2] 11 a1)"
+    assert shapes(line, "stroke=\"#000\" stroke-dasharray=\"0\" stroke-dashoffset=\"3\" fill=\"none\"")? == "line(0,0:ML w1 Butt Miter 4 [] 0 a1)"
+    // Only a miter has a limit.
+    for (join, words) in [("miter", "Miter 8"), ("bevel", "Bevel 4")] {
+        assert shapes("<path d=\"M0 0h9\"></path>", "stroke=\"#000\" stroke-width=\"3\" stroke-miterlimit=\"8\" stroke-linejoin=\"$join\" fill=\"none\"")? == "line(0,0:ML w3 Butt $words [] 0 a1)"
+    }
+    // Numbers at the ends of what an `f32` holds, and a path that is only moves.
+    assert shapes("<path d=\"M0 0h9\"></path>", "stroke=\"#000\" stroke-width=\"3\" stroke-miterlimit=\"9999999\" fill=\"none\"")?.starts_with("line(")
+    assert shapes("<path d=\"M1e37 0H-1e37V1e-38z\"></path>")?.starts_with("fill(")
+    assert shapes("<path d=\"M5 5M6 6\" stroke=\"#000\" stroke-width=\"3\"></path>")? == ""
+    // What has no size, no colour or no opacity.
+    for nothing in ["<rect width=\"3\"></rect>", "<circle cx=\"3\"></circle>", "<rect width=\"3\" height=\"3\" fill=\"none\"></rect>", "<rect width=\"3\" height=\"3\" style=\"display: none\"></rect>", "<defs><path d=\"M0 0\"></path></defs><title>a</title>", "<g></g> ", "<path d=\"M0 0h9\" fill=\"none\"></path>"] { assert shapes(nothing)? == "" }
+    assert shapes("<g opacity=\"0.5\"><rect width=\"3\" height=\"3\"></rect></g><g opacity=\"0.5\"></g>")? == "layer(0.5) rect(0 0 3 3 a1) flat"
+}
+
+test "shapes take over their style, also from the elements of HTML" {
+    let rect = "<rect width=\"3\" height=\"3\"></rect>"
+    assert shapes(rect, "fill-opacity=\"0.5\"")? == "rect(0 0 3 3 a0.5)"
+    assert shapes(rect, "", "fill: rgba(0, 0, 0, 0.5)")? == "rect(0 0 3 3 a0.5)"
+    // A style wins over an attribute, and an attribute over what is taken over.
+    assert shapes("<g style=\"fill: none\">$rect<rect width=\"4\" height=\"4\" fill=\"#0008\" style=\"fill: #0004\"></rect></g>")? == "rect(0 0 4 4 a${68.0f32 / 255.0})"
+    // The word is taken over, and not the colour that it had where it was written.
+    assert shapes("<g color=\"rgba(0, 0, 0, 0.5)\">$rect</g>", "fill=\"currentColor\"")? == "rect(0 0 3 3 a0.5)"
+}
+
+test "the line around an upright <rect> with sharp corners is a ring" {
+    let around: fn(str) -> str = { more => "<rect x=\"5\" y=\"6\" width=\"10\" height=\"8\" fill=\"none\" stroke=\"#000\" $more></rect>" }
+    let ring = "ring(4 5 12 10 to 6 7 8 6 a1)"
+    let two = "stroke-width=\"2\""
+    assert shapes(around(two))? == ring && shapes(around("$two stroke-miterlimit=\"1.4143\""))? == ring && shapes(around("$two rx=\"0\""))? == ring
+    // A line that leaves nothing free inside is a box.
+    assert shapes(around("stroke-width=\"7.5\""))?.starts_with("ring(") && shapes(around("stroke-width=\"8\""))? == "rect(1 2 18 16 a1)"
+    // A line of at most 1 px too, if it is scaled the same in both directions.
+    assert shapes(around("stroke-width=\"0.5\""))? == "ring(4.75 5.75 10.5 8.5 to 5.25 6.25 9.5 7.5 a1)"
+    assert drawn(around("stroke-width=\"1\""), "style=\"transform: scale(0.5, 0.9)\"")?.1 == ["BV5010 <rect>"]
+    // With other corners, or as a path, it is the outline of a line.
+    for more in ["$two stroke-dasharray=\"4\"", "$two stroke-miterlimit=\"1.4142\"", "$two stroke-linejoin=\"round\"", "$two stroke-linejoin=\"bevel\"", "$two rx=\"1\""] { assert shapes(around(more))?.starts_with("line(") }
+    assert shapes("<path d=\"M5 6H15V14H5Z\" fill=\"none\" stroke=\"#000\" $two></path>")?.starts_with("line(")
+    // Any scale is fine, and so is a quarter of a turn. Another turn or a skew is not.
+    for (transform, word) in [("scale(3, 0.7)", "ring("), ("scale(-1, 1)", "ring("), ("matrix(0, 1, -1, 0, 0, 0)", "ring("), ("rotate(1deg)", "line("), ("skewX(1deg)", "line("), ("skewY(1deg)", "line(")] {
+        let (words, reports) = drawn(around(two), "style=\"transform: $transform\"")?
+        assert reports == [] && words.contains(word)
+    }
+}
+
+test "nothing is drawn in a viewBox without a width or height" {
+    let rect = "<rect width=\"3\" height=\"3\"></rect><text>a</text>"
+    for size in ["0 0 0 0", "0 0 0 9", "0, 0, 9, 0"] { assert drawn(rect, "viewBox=\"$size\"")? == drawn("")? }
+    // The box is painted, and it has no ratio.
+    let (words, reports) = drawn(rect, "viewBox=\"0 0 0 9\" style=\"height: 20px; background: #000\"")?
+    assert reports == [] && words.contains("rect(") && !words.contains("rect(0 0 3 3")
+    assert drawn("<rect><animate></animate></rect>", "viewBox=\"0 0 0 0\"")?.1 == ["BV3020 <animate> in an <svg>"]
+}
+
+test "viewBox puts the drawing into the middle" {
+    let rect = "<rect width=\"20\" height=\"10\"></rect>"
+    let (words, reports) = drawn(rect, "viewBox=\"0 0 20 10\" style=\"width: 40px; height: 40px\"")?
+    assert reports == [] && words == "move(1 0 0) clip(40 40) move(2 0 10) rect(0 0 20 10 a1) back end back"
+    let (words, _) = drawn(rect, "viewBox=\"-5,-5 20 20\"")?
+    assert words == "move(1 0 0) clip(40 40) move(2 10 10) rect(0 0 20 10 a1) back end back"
+}
+
+test "a percentage on a <rect> is a part of the <svg>" {
+    let grid = "<rect width=\"100%\" height=\"50%\"></rect>"
+    assert shapes(grid)? == "rect(0 0 40 20 a1)"
+    // The line around it is a ring too: the same as with numbers, for an <svg> of 40 px by 40 px.
+    let line = "fill=\"none\" stroke=\"#000\" stroke-width=\"2\""
+    assert shapes("<rect x=\"25%\" y=\"6\" width=\"50%\" height=\"20%\" $line></rect>")? == "ring(9 5 22 10 to 11 7 18 6 a1)"
+    assert shapes("<rect x=\"25%\" y=\"3\" width=\"5\" height=\"10%\"></rect><rect width=\"0%\" height=\"9\"></rect>")? == "rect(10 3 5 4 a1)"
+    // Of what `viewBox` shows, and also inside of another `<svg>` that has no size of its own.
+    let (words, reports) = drawn(grid, "viewBox=\"0 0 20 10\" style=\"width: 40px; height: 40px\"")?
+    assert reports == [] && words == "move(1 0 0) clip(40 40) move(2 0 10) rect(0 0 20 5 a1) back end back"
+    let (words, reports) = drawn("<svg x=\"-1\" y=\"2\" style=\"overflow: visible\">$grid</svg>")?
+    assert reports == [] && words == "move(1 0 0) clip(40 40) move(1 -1 2) rect(0 0 40 20 a1) back end back"
+}
+
+test "an absolute <svg> can have its size from percentages" {
+    let rect = "<rect width=\"100%\" height=\"100%\"></rect>"
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; left: 10px; top: 20px; width: 200px; height: 100px\"><svg style=\"position: absolute; left: 0; right: 0; top: -30%; bottom: -30%; width: 100%; height: 200%\">$rect</svg></div>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert painted.found.list.is_empty()
+    let boxes: Vec<bvideo.contract.Rect> = []
+    for command in painted.list.commands { if command is .FillRect { rect, .. } { boxes.push(rect) } }
+    assert boxes == [bvideo.contract.Rect { x: 0.0, y: 0.0, width: 200.0, height: 200.0 }]
+}
+
+test "a shape has one matrix for all transforms around it" {
+    let rect = "<rect width=\"3\" height=\"3\"></rect>"
+    for (outer, inner, wanted) in [
+        ("translate(3)", "scale(2 4)", "move(2 3 0)"), ("scale(2)", "translate(3,5)", "move(2 6 10)"), ("translate(3 5) scale(2)", "", "move(2 3 5)"), ("translate(3 5),scale(2)", "", "move(2 3 5)")
+        ("rotate(90 4 6)", "", "move(0 10 2)"), ("rotate(90)", "translate(4, 6)", "move(0 -6 4)"), ("matrix(3 0 0 1 7 8)", "", "move(3 7 8)"), ("skewX(45) translate(0 2)", "", "move(1 2 2)"), ("", "", "move(1 0 0)")
+    ] {
+        let (words, reports) = drawn("<g transform=\"$outer\"><g transform=\"$inner\">$rect</g></g>")?
+        assert reports == [] && words == "move(1 0 0) clip(40 40) $wanted rect(0 0 3 3 a1) back end back"
+    }
+    // Under the one of `viewBox`, and also on the shape itself.
+    let (words, _) = drawn("<rect width=\"3\" height=\"3\" transform=\"translate(5 1)\"></rect>", "viewBox=\"0 0 20 20\"")?
+    assert words == "move(1 0 0) clip(40 40) move(2 10 2) rect(0 0 3 3 a1) back end back"
+    // What is flat is not drawn, also if two transforms make it flat together.
+    for flat in ["scale(0)", "scale(1 0)", "matrix(1 1 1 1 0 0)", "scale(3) scale(0 1)"] { assert shapes("<g transform=\"$flat\">$rect</g>", "stroke=\"#000\"")? == "" }
+    // A line is as thin as it is on the page, and a dash on a curve is looked at there.
+    let line = "<path d=\"M0 0h9\" stroke=\"#000\" stroke-width=\"0.5\"></path>"
+    assert drawn("<g transform=\"scale(1 0.5)\">$line</g>")?.1 == ["BV5010 <path>"] && drawn("<g transform=\"scale(1 0.5) scale(1 2) rotate(20)\">$line</g>")?.1 == []
+}
+
+test "what an <svg> cannot have yet is reported" {
+    for (inside, attributes, wanted) in [
+        ("<path d=\"M0 0h9v\"></path>", "", "BV3022 d of a <path>"), ("<polygon points=\"0 0 9\"></polygon>", "", "BV3022 points of a <polygon>")
+        ("<path d=\"M0 0h9\" stroke=\"red\"></path>", "style=\"transform: scale(1, 0.5)\"", "BV5010 <path>"), ("<circle r=\"9\" stroke=\"red\" stroke-dasharray=\"4 2\"></circle>", "", "BV5013 stroke-dasharray")
+        ("<path stroke-dasharray=\"3 -1\"></path>", "", "BV2002 stroke-dasharray: 3 -1")
+        ("<path stroke-miterlimit=\"0.5\"></path>", "", "BV2002 stroke-miterlimit: 0.5")
+        ("<textPath>a</textPath>", "", "BV3020 <textPath> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
+        ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
+        ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
+        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
+        ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "height=\"-5%\"", "BV3021 height=\"-5%\""), ("", "height=\"2em\"", "BV3021 height=\"2em\"")
+    ] {
+        let (_, reports) = drawn(inside, attributes)?
+        assert reports == [wanted.clone()]
+        // In something that nobody can see, only what is wrong wherever it is.
+        let (_, hidden) = drawn(inside, attributes, "opacity: 0")?
+        assert hidden == if (wanted.starts_with("BV5010 <") || wanted.starts_with("BV5013")) && !inside.is_empty() { [] } else { [wanted.clone()] }
+    }
+}
+
+test "what only the pointer of a mouse uses says nothing about the picture" {
+    let circle = "<circle r=\"3\"></circle>"
+    let plain = shapes("<g>$circle</g>")?
+    for value in ["none", "all", "bounding-box", "whatever"] { assert shapes("<g style=\"pointer-events: $value\">$circle</g>")? == plain && shapes("<g pointer-events=\"$value\">$circle</g>")? == plain }
+}
+
+test "a page with an <svg> is painted with the warnings about clips" {
+    // As the render command does it, with `paint`. The clips of the page and their elements have to stay in step.
+    let sure = "<div style=\"position: absolute; left: 60px; top: 2px; width: 40px; height: 8px; overflow: hidden\"><div style=\"width: 90px; height: 90px; background-color: #000\"></div></div>"
+    let svg: fn(str) -> str = { top => "<svg width=\"40\" height=\"8\" style=\"position: absolute; left: 8px; top: $top\"><rect width=\"40\" height=\"8\"></rect></svg>" }
+    assert painted_reports([], svg("1px"))? == []
+    // The upper edge is at 1.625 px, or at 3.25 px.
+    let scales = ["transform: scale(1.25)", "transform: scale(1.3)"]
+    assert painted_reports([], nested(scales, "$sure${svg("2px")}"))? == []
+    assert painted_reports([], nested(scales, "$sure${svg("1px")}$sure"))? == ["BV5013 <svg>"]
+}
+
+test "the paint of a shape comes from a style sheet, and wins over an attribute" {
+    for (sheet, wanted) in [
+        ("rect { fill: blue }", "0 0 1"), ("#a { fill: blue }", "0 0 1"), ("g { fill: blue }", "0 1 0"), ("svg > rect { fill: blue }", "0 1 0"), ("svg rect { fill: inherit } g { fill: blue }", "0 0 1")
+        ("rect { fill: currentColor } div { color: blue }", "0 0 1"), ("rect { fill: var(--c) } :root { --c: blue }", "0 0 1"), ("rect { fill: initial }", "0 0 0")
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"display: flex\"><svg width=\"40\" height=\"40\"><g><rect id=\"a\" width=\"9\" height=\"9\" fill=\"#0f0\"></rect></g></svg></div>"))?
+        let painted = paint(lay_out(t, [], [], 640, 360, Sheets.read([("a.css", sheet.clone())], false, 640, 360)), [], [], 640, 360)
+        assert painted.found.list.is_empty()
+        let colours: Vec<str> = []
+        for command in painted.list.commands { if command is .FillRect { color, .. } { colours.push("${color.r.to_f64()} ${color.g.to_f64()} ${color.b.to_f64()}".replace(".0", "")) } }
+        assert "$sheet ${std.text.join(colours, ", ")}" == "$sheet $wanted"
+    }
+}
+
+test "dashes that end along a curve give one warning" {
+    let circle: fn(str) -> str = { style => "<circle cx=\"20\" cy=\"20\" r=\"10\" stroke=\"#000\" stroke-width=\"3\" fill=\"none\" $style></circle>" }
+    // The circle is 62.83 long.
+    for (inside, wanted) in [
+        (circle("stroke-dasharray=\"40 90\""), true), (circle("stroke-dasharray=\"30 90\" stroke-dashoffset=\"-32.83\""), true), (circle("stroke-dasharray=\"5 3\""), true)
+        // All of it in one dash, or in one gap: the last and the first frame of a line that draws itself.
+        (circle("stroke-dasharray=\"62.83\""), false), (circle("stroke-dasharray=\"62.83\" stroke-dashoffset=\"62.83\" stroke-linecap=\"round\""), false), (circle("stroke-dasharray=\"62.83\" stroke-dashoffset=\"30\""), true)
+        // Dots, which butt caps do not have.
+        (circle("stroke-dasharray=\"0 8\""), false), (circle("stroke-dasharray=\"0 8\" stroke-linecap=\"round\""), true)
+        // Straight lines, and a curve that is whole beside a line with dashes.
+        ("<line x2=\"30\" stroke=\"#000\" stroke-dasharray=\"5 3\"></line><polygon points=\"0 0 20 0 9 20\" stroke=\"#000\" stroke-dasharray=\"5 3\"></polygon>", false)
+        ("<path d=\"M0 0H40M5 20q5 5 10 0\" stroke=\"#000\" stroke-dasharray=\"15 5\"></path>", false)
+    ] {
+        let (_, reports) = drawn(inside)?
+        let expected: Vec<str> = if wanted { ["BV5013 stroke-dasharray"] } else { [] }
+        assert "$inside $reports" == "$inside $expected"
+    }
+    let (_, reports) = drawn("${circle("stroke-dasharray=\"5 3\"")}${circle("stroke-dasharray=\"9 3\"")}")?
+    assert reports.len() == 1
+}
+
+test "an element that could change a drawing is reported wherever it is" {
+    let animation = "<animate attributeName=\"r\" values=\"1;20\" dur=\"1.4s\"></animate>"
+    let linked: fn(str) -> str = { name => "<animate $name=\"#a\" attributeName=\"r\"></animate>" }
+    let circle = "<circle r=\"9\"></circle>"
+    // In each kind of shape, in a group, and in the <svg> itself.
+    for around in ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "g"] {
+        for inner in ["animate", "animateTransform", "animateMotion", "set", "text", "rect"] {
+            // These are drawn.
+            if around == "g" && (inner == "rect" || inner == "text") { continue }
+            assert drawn("<$around fill=\"none\"><$inner></$inner></$around>")?.1 == ["BV3020 <$inner> in an <svg>"]
+        }
+        assert drawn("<$around fill=\"none\"><title>a</title><desc>b</desc><metadata></metadata>c</$around>")?.1 == []
+    }
+    for (from, to) in [("<text>", "</text>"), ("<text><tspan>", "</tspan></text>"), ("<text display=\"none\">", "</text>"), ("<text><tspan display=\"none\">", "</tspan></text>")] {
+        for inner in ["animate", "animateTransform", "animateMotion", "set"] { assert drawn("$from<$inner></$inner>$to")?.1 == ["BV3020 <$inner> in an <svg>"] }
+        if !from.contains("none") { assert drawn("$from<rect></rect>$to")?.1 == ["BV3020 <rect> in an <svg>"] }
+    }
+    let wanted = ["BV3020 <animate> in an <svg>"]
+    assert drawn(animation)?.1 == wanted && drawn("<svg style=\"overflow: visible\">$animation</svg>")?.1 == wanted
+    // Where nothing is drawn, only what can reach something else.
+    for name in ["href", "xlink:href"] { assert drawn("<defs>${linked(name)}</defs>$circle")?.1 == wanted && drawn("<defs><g>${linked(name)}</g></defs>")?.1 == wanted }
+    assert drawn("<defs>$animation<circle r=\"9\">$animation</circle><text>animate</text></defs>$circle")?.1 == []
+    assert drawn("<defs><style>circle { fill: red }</style></defs>$circle")?.1 == ["BV3020 <style> in an <svg>"]
+    // An animation can show again what is hidden.
+    assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
+    assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
+}
+
+/// The start of the drawing in an absolute `<svg>` with this style, and then its clips on the page.
+priv fn cuts(style: str) -> (f32, f32, Vec<bvideo.contract.RoundedRect>) fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<svg style=\"position: absolute; left: 10.25px; top: 0.5px; width: 40px; height: 30px; $style\"><rect width=\"9\" height=\"9\"></rect></svg>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert painted.found.list.is_empty()
+    let (x, y) = (0.0f32, 0.0f32)
+    let out: Vec<bvideo.contract.RoundedRect> = []
+    let is_started = false
+    for command in painted.list.commands {
+        match command {
+            .PushTransform { matrix: m, .. } => if !is_started { x = m.e; y = m.f; is_started = true },
+            .PushClip { shape: s } => if is_started { out.push(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: s.rect.x + x, y: s.rect.y + y, width: s.rect.width, height: s.rect.height }, radii: s.radii }) },
+            _ => {},
+        }
+    }
+    (x, y, out)
+}
+
+test "a drawing starts and is cut off inside of border and padding" {
+    let box: fn(f32, f32, f32, f32) -> bvideo.contract.Rect = { x, y, width, height => bvideo.contract.Rect { x, y, width, height } }
+    let (x, y, clips) = cuts("")?
+    assert x == 10.0 && y == 1.0 && [c.rect for c in clips] == [box(10.0, 1.0, 40.0, 30.0)]
+    // It starts at a part of a pixel, if the padding has one, and is still cut off at whole pixels.
+    let inside = "border: 1px solid #000; padding: 2.5px"
+    let (x, y, clips) = cuts(inside)?
+    assert x == 13.5 && y == 4.5 && [c.rect for c in clips] == [box(14.0, 4.0, 40.0, 30.0)] && clips[0].radii == SQUARE_RADII
+    // Round corners are a second cut, at the same place as the start.
+    let (x, y, clips) = cuts("$inside; border-radius: 10px")?
+    assert x == 13.5 && y == 4.5 && [c.rect for c in clips] == [box(14.0, 4.0, 40.0, 30.0), box(13.5, 4.5, 40.0, 30.0)]
+    assert clips[0].radii == SQUARE_RADII && clips[1].radii.top_left.x == 6.5 && clips[1].radii.bottom_right.y == 6.5
+    // One is enough if both are the same.
+    let (_, _, clips) = cuts("border-radius: 10px; border: 2px solid #000")?
+    assert [c.rect for c in clips] == [box(12.0, 3.0, 40.0, 30.0)] && clips[0].radii.top_left.x == 8.0
+}
+
+/// All commands for an empty element with this style.
+priv fn painted_box(tag: str, style: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<$tag style=\"position: absolute; left: 10.25px; top: 0.5px; width: 40px; height: 30px; $style\"></$tag>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert painted.found.list.is_empty() && painted.list.commands.len() > 0
+    "${painted.list.commands}"
+}
+
+test "the box of an <svg> is painted as that of a <div>" {
+    for style in ["border: 2px solid #000", "background-color: #f00; padding: 3px 4.5px", "border-radius: 9px; background-color: #f00; border: 1px solid rgba(0, 0, 0, 0.3)", "border-radius: 50%; box-shadow: 0 2px 6px #000; background-color: #f00"] {
+        assert painted_box("svg", style)? == painted_box("div", style)?
+    }
+}
+
+test "the second cut of round corners counts for the depth of a list" {
+    let svg = "<svg width=\"40\" height=\"30\" style=\"display: block; border-radius: 9px; padding: 2.25px\"><rect width=\"9\" height=\"9\"></rect></svg>"
+    for (clips, wanted) in [(0u64, false), (1, true)] {
+        let opens = Vec.filled(340, "<div style=\"overflow: hidden; opacity: 0.99; transform: translate(0px)\">")
+        for _ in 0..clips { opens.push("<div style=\"overflow: hidden\">") }
+        let Painted { list, found, .. } = paint(deep([], [], opens, svg)?, [], [], 640, 360)
+        // So many transforms also give the warning about clips, BV5013.
+        assert std.text.join(["$clips ${d.code} ${d.feature}" for d in found.list if d.code == "BV5010"], "; ") == if wanted { "1 BV5010 border-radius" } else { "" }
+        if !wanted { let _ = list.encode()? }
+    }
+}

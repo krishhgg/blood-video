@@ -1,0 +1,141 @@
+0 none k=2 o=1.28,0 to=11.205,3.65,15.615,13.32 image=42x62 {"img":"0/0"}
+1 xMaxYMax meet k=1 o=5.66,0 to=10,12,40,50 image=21x71 {"img":"0/0"}
+2 xMaxYMid slice k=1 o=4.78,0 to=29.57,28.4,41.13,45.71 image=50x33 {"cover":"0/0"}
+3 none k=1.3 o=0,0 to=7.692,9.231,46.154,23.077 image=52x73 {"img":"0/0"}
+4 xMaxYMid meet k=1 o=0,0 to=10,12,60,50 image=29x87 {"img":"13/50"}
+5 xMidYMax slice k=1 o=5.89,6.72 to=23.59,22.73,56.51,39.01 image=54x9 {"cover":"0/0"}
+6 none k=1 o=8.48,0 to=10,12,40,30 image=69x29 {"img":"0/0"}
+7 xMinYMax meet k=0.5 o=0,0 to=34.44,37,100.14,89.08 image=55x73 {"img":"0/0"}
+8 xMaxYMid slice k=1 o=0.96,4.74 to=10,12,60,50 image=68x22 {"cover":"0/0"}
+9 none k=1 o=0,0 to=22.55,12.36,40.83,22.77 image=72x86 {"img":"0/0"}
+10 xMidYMid meet k=1.3 o=4.93,0 to=7.692,9.231,30.769,38.462 image=22x47 {"img":"0/0"}
+11 xMinYMid slice k=0.5 o=0,4.85 to=20,24,80,60 image=33x73 {"cover":"0/0"}
+12 none k=1 o=7.31,5.41 to=14.66,22.83,64.29,22.75 image=45x79 {"img":"0/0"}
+13 xMaxYMin meet k=0.5 o=8.51,0 to=15.62,43.84,134.44,80.64 image=48x71 {"img":"0/0"}
+14 xMinYMid slice k=2 o=3.7,7.93 to=5,6,30,15 image=57x46 {"cover":"0/0"}
+15 none k=2 o=5.13,8.8 to=5,6,20,25 image=28x37 {"img":"0/0"}
+16 xMinYMax meet k=1 o=0,0 to=24.86,16.98,40.47,25.1 image=39x33 {"img":"0/0"}
+17 xMidYMax slice k=0.5 o=0,0 to=49.88,46.8,89.56,81.44 image=81x57 {"cover":"0/0"}
+18 none k=1 o=0,0 to=10,12,60,50 image=38x23 {"img":"0/0"}
+19 xMinYMax meet k=0.5 o=8.88,0 to=58.46,51.56,101.96,88.16 image=40x85 {"img":"0/0"}
+20 xMidYMid slice k=1 o=0,1.94 to=7.29,6.61,33.19,37.26 image=13x70 {"cover":"0/0"}
+21 none k=1 o=0,2.89 to=13.91,25.15,49.35,48.17 image=75x85 {"img":"0/0"}
+22 xMaxYMid meet k=1 o=3.64,7.1 to=28.31,14.98,30.82,25.95 image=25x90 {"img":"0/0"}
+23 xMaxYMin slice k=0.5 o=4.85,0 to=20,24,80,100 image=78x57 {"cover":"14/82"}
+24 none k=1 o=0,7.8 to=23.51,8.82,30.92,45.12 image=17x49 {"img":"0/0"}
+25 xMidYMax meet k=1 o=0,0 to=10,12,40,50 image=24x65 {"img":"0/0"}
+26 xMinYMid slice k=0.5 o=0,0 to=20,24,120,100 image=61x71 {"cover":"21/424"}
+27 none k=1 o=6.84,0.97 to=12.56,19.04,51.65,48.63 image=15x40 {"img":"0/0"}
+28 xMaxYMax meet k=1.3 o=0,8.03 to=7.415,16.685,28.3,20.731 image=46x8 {"img":"0/0"}
+29 xMaxYMid slice k=0.5 o=0,0 to=37.9,56.02,68.84,90.06 image=78x18 {"cover":"0/0"}
+30 none k=1.3 o=5.53,4.96 to=15.738,22.023,38.838,35.123 image=17x90 {"img":"0/0"}
+31 xMidYMax meet k=1.3 o=0,6.14 to=7.692,9.231,46.154,23.077 image=20x75 {"img":"0/0"}
+32 xMinYMax slice k=0.5 o=1.1,0 to=42.62,20.5,41.12,87.5 image=9x87 {"cover":"0/0"}
+33 none k=0.5 o=0,1.1 to=20,24,120,60 image=14x76 {"img":"0/0"}
+34 xMaxYMax meet k=1.3 o=2.82,0 to=7.692,9.231,30.769,23.077 image=48x10 {"img":"0/0"}
+35 xMinYMin slice k=1.3 o=0,8.55 to=7.692,9.231,46.154,23.077 image=48x49 {"cover":"0/0"}
+36 none k=2 o=0,0 to=10.91,11.605,15.89,17.455 image=63x57 {"img":"0/0"}
+37 xMaxYMax meet k=1 o=0,7.96 to=10,12,60,50 image=81x86 {"img":"0/0"}
+38 xMaxYMax slice k=0.5 o=6.85,8.03 to=53.5,30.22,75.72,44.14 image=15x62 {"cover":"0/0"}
+39 none k=2 o=8.87,0 to=3.545,3.035,19,12.495 image=25x36 {"img":"0/0"}
+40 xMaxYMax meet k=0.5 o=0,0 to=29.58,34.7,64.74,94.06 image=88x20 {"img":"0/0"}
+41 xMinYMid slice k=1 o=6.7,0 to=7.63,28.79,46.17,22.31 image=20x36 {"cover":"0/0"}
+42 none k=0.5 o=0.39,0 to=32.7,20.1,115.54,69.48 image=21x27 {"img":"0/0"}
+43 xMinYMax meet k=1 o=3.55,3.83 to=26.75,29,55.48,42.38 image=46x18 {"img":"0/0"}
+44 xMinYMid slice k=1.3 o=0.21,0.56 to=11.846,22.123,47.592,23.108 image=43x64 {"cover":"0/0"}
+45 none k=1.3 o=0,6.55 to=7.692,9.231,46.154,38.462 image=25x17 {"img":"0/0"}
+46 xMinYMax meet k=2 o=7.11,6.35 to=7.52,12.6,20.12,11.895 image=59x71 {"img":"0/0"}
+47 xMidYMax slice k=1 o=0,8.84 to=10,12,40,30 image=21x72 {"cover":"0/0"}
+48 none k=0.5 o=5.87,0.03 to=18.6,29.8,134.38,62.36 image=34x71 {"img":"0/0"}
+49 xMinYMin meet k=0.5 o=4.18,3.8 to=42.28,19.94,58.98,59.92 image=48x34 {"img":"0/0"}
+50 xMaxYMax slice k=1.3 o=0.08,0 to=5.431,4.746,52.554,25.769 image=71x10 {"cover":"0/0"}
+51 none k=1 o=2.17,0 to=21.4,10.28,66.5,38.2 image=72x34 {"img":"0/0"}
+52 xMidYMid meet k=1.3 o=8.01,0 to=20.7,11.223,35.246,24.854 image=24x20 {"img":"0/0"}
+53 xMidYMax slice k=2 o=6.44,7.97 to=5.87,3.175,11.21,12.57 image=12x65 {"cover":"0/0"}
+54 none k=1 o=0,0 to=10,12,40,30 image=41x15 {"img":"0/0"}
+55 xMaxYMid meet k=1 o=2.09,2.27 to=29.1,7.92,67.54,25.85 image=77x45 {"img":"0/0"}
+56 xMaxYMin slice k=2 o=0,0 to=5,6,30,15 image=35x50 {"cover":"14/120"}
+57 none k=1.3 o=0,0.04 to=7.692,9.231,46.154,38.462 image=36x8 {"img":"0/0"}
+58 xMinYMin meet k=1.3 o=0,5.29 to=7.338,21.815,22.315,26.031 image=52x87 {"img":"0/0"}
+59 xMaxYMid slice k=1 o=2.43,0 to=10,12,60,50 image=15x64 {"cover":"0/0"}
+60 none k=1.3 o=0,0.4 to=5.562,6.008,32.808,36.938 image=69x82 {"img":"0/0"}
+61 xMidYMid meet k=0.5 o=0,1.72 to=10.82,51.58,57.86,82.26 image=82x36 {"img":"0/0"}
+62 xMaxYMax slice k=0.5 o=6.58,0 to=54.74,48.18,113.98,77.38 image=67x80 {"cover":"0/0"}
+63 none k=0.5 o=6.12,3.24 to=13.62,26.92,104.66,75.5 image=34x15 {"img":"0/0"}
+64 xMaxYMax meet k=0.5 o=6.67,0 to=59.92,37.76,116.08,53.42 image=62x89 {"img":"0/0"}
+65 xMaxYMin slice k=1 o=1.89,0 to=25.7,16.79,48.72,42.47 image=55x63 {"cover":"0/0"}
+66 none k=2 o=0,4.19 to=14.19,14.045,11.645,21.455 image=36x34 {"img":"0/0"}
+67 xMidYMax meet k=1.3 o=7.09,0 to=7.692,9.231,30.769,23.077 image=36x30 {"img":"0/0"}
+68 xMinYMid slice k=1.3 o=6.3,0 to=11.731,10.992,40.062,18.5 image=90x86 {"cover":"0/0"}
+69 none k=1.3 o=8.43,1.6 to=7.692,9.231,30.769,38.462 image=35x71 {"img":"0/0"}
+70 xMinYMid meet k=1.3 o=0,7.15 to=9.908,13.031,34.808,30.638 image=61x77 {"img":"0/0"}
+71 xMaxYMax slice k=2 o=0,3.28 to=5,6,20,15 image=34x23 {"cover":"0/0"}
+72 none k=1.3 o=6.55,6.04 to=3.962,8.138,39.677,28.4 image=36x12 {"img":"0/0"}
+73 xMinYMin meet k=1 o=2.63,0 to=10,12,40,50 image=29x71 {"img":"0/0"}
+74 xMinYMax slice k=0.5 o=6.41,0 to=20,24,120,60 image=68x45 {"cover":"12/61"}
+75 none k=1 o=0,7.77 to=27.43,7.25,33.5,48.22 image=75x31 {"img":"0/0"}
+76 xMaxYMin meet k=1 o=5.06,0 to=10,12,60,30 image=13x77 {"img":"8/11"}
+77 xMidYMin slice k=1.3 o=4.46,0 to=16.1,12.562,40.623,29.669 image=68x38 {"cover":"0/0"}
+78 none k=1.3 o=0,0 to=7.692,9.231,46.154,23.077 image=32x90 {"img":"0/0"}
+79 xMidYMid meet k=1.3 o=3.69,3.83 to=15.985,18.608,31.1,33.746 image=53x51 {"img":"0/0"}
+80 xMinYMin slice k=1.3 o=0,8.31 to=15.069,5.9,47.554,31.185 image=58x64 {"cover":"0/0"}
+81 none k=1 o=0,0 to=10,12,40,30 image=11x39 {"img":"0/0"}
+82 xMinYMid meet k=2 o=4.58,0 to=5,6,30,15 image=60x52 {"img":"0/0"}
+83 xMinYMid slice k=1 o=1.17,0 to=10,12,40,50 image=15x75 {"cover":"0/0"}
+84 none k=1.3 o=1.68,0 to=7.692,9.231,46.154,23.077 image=51x66 {"img":"0/0"}
+85 xMidYMax meet k=1 o=0,0 to=23.41,26.06,66.98,37.25 image=38x75 {"img":"0/0"}
+86 xMaxYMid slice k=0.5 o=0,0 to=20,24,80,60 image=47x26 {"cover":"15/164"}
+87 none k=1 o=0,0 to=10,12,40,30 image=90x61 {"img":"8/40"}
+88 xMaxYMax meet k=1 o=6.49,5.22 to=21.45,14.53,25.74,44.62 image=89x52 {"img":"0/0"}
+89 xMinYMid slice k=1 o=0,6.61 to=5.1,7.25,58.09,42.65 image=18x63 {"cover":"0/0"}
+90 none k=1 o=6.4,2.65 to=15.64,11.28,32.83,46.82 image=30x18 {"img":"0/0"}
+91 xMinYMid meet k=1 o=0,0 to=12.96,14.31,38.6,45.58 image=36x17 {"img":"0/0"}
+92 xMidYMax slice k=1 o=2.43,0 to=16.68,20.86,39.31,41.42 image=61x82 {"cover":"0/0"}
+93 none k=1 o=0,1.39 to=7.59,5.23,43.08,48.92 image=82x79 {"img":"0/0"}
+94 xMinYMid meet k=1.3 o=1.34,0 to=10.362,11.885,17.277,16.615 image=55x81 {"img":"0/0"}
+95 xMinYMid slice k=1 o=2.66,0 to=21.47,9.17,42.42,39.14 image=83x71 {"cover":"0/0"}
+96 none k=1 o=5.1,0 to=6.37,6.95,61.8,24.57 image=17x65 {"img":"0/0"}
+97 xMaxYMid meet k=1 o=0,4.39 to=13.14,18.45,51.85,35.21 image=46x86 {"img":"0/0"}
+98 xMidYMid slice k=1 o=0,0.09 to=10,12,60,50 image=90x22 {"cover":"0/0"}
+99 none k=1.3 o=0,0 to=7.692,9.231,46.154,23.077 image=72x30 {"img":"0/0"}
+100 xMaxYMax meet k=1 o=6.38,0 to=12.11,17.9,27.92,48.99 image=64x55 {"img":"0/0"}
+101 xMidYMid slice k=1.3 o=6.86,0 to=4.262,15.131,52.538,22.7 image=38x54 {"cover":"0/0"}
+102 none k=2 o=0,0 to=5,6,30,15 image=43x67 {"img":"0/0"}
+103 xMinYMid meet k=1.3 o=0,8.09 to=17.615,12.154,19.031,26.1 image=43x21 {"img":"0/0"}
+104 xMidYMax slice k=1 o=0,7.41 to=10,12,40,30 image=56x39 {"cover":"14/124"}
+105 none k=0.5 o=0,0.58 to=23.3,11.18,124.74,79.52 image=18x63 {"img":"0/0"}
+106 xMinYMid meet k=1.3 o=0,0 to=6.738,6.146,28.246,18.3 image=41x21 {"img":"0/0"}
+107 xMidYMid slice k=2 o=3.9,4.48 to=8.14,10.005,15.8,23.215 image=69x12 {"cover":"0/0"}
+108 none k=1 o=6.25,0 to=7.22,14.12,58.4,24.88 image=54x19 {"img":"0/0"}
+109 xMinYMax meet k=0.5 o=0,0 to=21.38,59.78,63.2,71.62 image=69x69 {"img":"6/32"}
+110 xMinYMax slice k=2 o=0,1.43 to=5,6,20,15 image=21x36 {"cover":"0/0"}
+111 none k=1 o=0,0 to=9.41,23.28,41.01,39.61 image=86x66 {"img":"0/0"}
+112 xMaxYMid meet k=1.3 o=0,3.42 to=5.662,21.385,19.838,31.815 image=35x60 {"img":"0/0"}
+113 xMinYMax slice k=1 o=0,7.63 to=16.93,18.47,66.62,21.17 image=66x19 {"cover":"0/0"}
+114 none k=1 o=0.18,0 to=8.05,22.83,47.14,36.39 image=37x70 {"img":"0/0"}
+115 xMidYMax meet k=0.5 o=2.76,0 to=11.38,50.88,127.18,76.72 image=74x56 {"img":"0/0"}
+116 xMidYMid slice k=2 o=3.4,8.04 to=14.565,10.005,24.51,19.74 image=20x67 {"cover":"0/0"}
+117 none k=1.3 o=0,8.95 to=7.692,9.231,46.154,23.077 image=57x12 {"img":"0/0"}
+118 xMidYMax meet k=1 o=0,1.78 to=10,12,60,50 image=68x81 {"img":"14/102"}
+119 xMinYMax slice k=2 o=0,7.2 to=11.14,10.185,25.335,18.4 image=53x27 {"cover":"0/0"}
+A {"img":[80,75,75],"cover":[40,34,34]} (all, equal, within 2)
+B 1 0/0
+B 2 0/0
+B 2 height 0/0
+B 3 0/0
+B 4 0/0
+B 4 empty 0/0
+B 5 0/0
+B 5 xlink 0/0
+B 6 0/0
+B 7 0/0
+B 8 0/0
+B 8 place 0/0
+B 9 overflow visible = cut 0/0
+B 10 0/0
+B 10 only align 0/0
+B 11 0/0
+B 12 0/0
+B 13 slice whole pixels 0/0
+B 14 percent 0/0
+B 15 none without sizes 0/0

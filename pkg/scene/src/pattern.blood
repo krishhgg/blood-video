@@ -1,0 +1,121 @@
+/// The `<pattern>` that an `<svg>` is filled with: how it is found and read.
+///
+/// "SVG 2" is https://www.w3.org/TR/SVG2/. A pattern is chapter 14.3, and a reference to one is 13.2.
+namespace bvideo.scene
+
+/// One copy of a pattern, in units of the drawing. `marks` begin at its corner, and are cut off at its edge.
+priv struct Tile { x: f64, y: f64, width: f64, height: f64, marks: Vec<Mark>, fades: Vec<Fade> }
+
+/// What a reference stands for.
+@derive(Copy, Eq, Show)
+priv enum Target {
+    /// Nothing that can fill a shape, so the colour behind the reference counts. In Chromium this is also so for a pattern
+    /// without a size, without elements in it, or with `display: none`. See `testdata/pattern-links.txt`.
+    Missing,
+    /// The place in `Drawing.tiles`.
+    Tile(u64),
+    /// The place in `Drawing.fades`.
+    Fade(u64),
+    /// It is reported already.
+    Refused,
+}
+
+/// The first element with each id, in the order of the document. SVG 2, 5.3 and DOM, "tree order".
+priv fn ids_of(t: Tree) -> Map<str, u64> {
+    let out: Map<str, u64> = Map.new()
+    let at = t.after(ROOT, true)
+    while at is .Some(place) {
+        for a in t.node(place).attributes {
+            if a.name == "id" && !a.value.is_empty() && !out.contains(a.value) { out.insert(a.value.clone(), place) }
+        }
+        at = t.after(place, true)
+    }
+    out
+}
+
+/// Whether this is an `<svg>` in a page, and not one in another `<svg>`.
+priv fn is_outer_svg(t: Tree, place: u64) -> bool {
+    if t.node(place).text != "svg" { return false }
+    let up = t.parent(place)
+    while up != ROOT {
+        if t.node(up).text == "svg" { return false }
+        up = t.parent(up)
+    }
+    true
+}
+
+/// Finds and reads what `url(#id)` stands for in this `<svg>`, once for each id. `root` is the `<svg>`, `style` its own.
+priv fn target_of(t: Tree, id: str, user: Node, m: Matches, allows_classes: bool, mut d: Drawing, mut links: Links, mut found: Findings) -> Target {
+    for (name, target) in d.targets { if name == id { return target } }
+    let target = read_target(t, id, user, m, allows_classes, mut d, mut links, mut found)
+    d.targets.push((id.clone(), target))
+    target
+}
+
+/// The element with this id.
+priv fn place_of_id(t: Tree, id: str, mut links: Links) -> Option<u64> {
+    if links.ids.is_none() { links.ids = .Some(ids_of(t)) }
+    if links.ids is .Some(ids) { if ids.contains(id) { (try ids.get(id)).ok() } else { .None } } else { .None }
+}
+
+priv fn read_target(t: Tree, id: str, user: Node, m: Matches, allows_classes: bool, mut d: Drawing, mut links: Links, mut found: Findings) -> Target {
+    let .Some(at) = place_of_id(t, id, mut links) else { return .Missing }
+    let n = t.node(at)
+    let feature = "url(#$id)"
+    let is_fade = n.text == "linearGradient" || n.text == "radialGradient"
+    if n.text != "pattern" && !is_fade { return .Missing }
+    if d.is_tile && !is_fade {
+        found.error("BV5010", feature, "a pattern inside of a pattern is not supported", user.source, "Write its shapes into the outer pattern.")
+        return .Refused
+    }
+    // The elements between the `<svg>` and the pattern give it their style. SVG 2, 14.3: the shape that uses it does not.
+    let chain: Vec<u64> = [at]
+    let up = t.parent(at)
+    while up != ROOT && up != d.root && !(is_fade && is_outer_svg(t, up)) {
+        chain.push(up)
+        up = t.parent(up)
+    }
+    let is_own = up == d.root
+    if up == ROOT || (!is_own && !is_fade) {
+        found.error("BV5010", feature, "this <pattern> is in another <svg>", user.source, "Write it into the <svg> that uses it.")
+        return .Refused
+    }
+    // A gradient in another `<svg>` counts too, unless that one is not shown. Its own style comes from elements that are not looked at here.
+    let around = if is_own { d.own.clone() } else { Style {} }
+    let is_shown = true
+    if !is_own { is_shown = shape_style(t, up, m, allows_classes, Style {}, mut found).display != .None }
+    for i in 0..chain.len() {
+        around = shape_style(t, chain[chain.len() - 1 - i], m, allows_classes, around, mut found)
+        // Only that of the pattern itself counts, which is the last one.
+        if i == chain.len() - 1 { is_shown = is_shown && around.display != .None }
+    }
+    if is_fade {
+        // Chromium does not find a gradient with `display: none`, but SVG 2, 14.2 does. An element around it can have it.
+        return if is_shown { read_fade(t, at, is_own, around, m, allows_classes, user, mut d, mut found) } else { .Missing }
+    }
+    let before = found.list.len()
+    let is_plain = false
+    for a in n.attributes {
+        let is_side = holds(["x", "y", "width", "height"], a.name)
+        if a.name == "patternUnits" && a.value == "userSpaceOnUse" {
+            is_plain = true
+        } else if !(is_side && attribute_length(a.value).is_some()) && !(a.name == "patternContentUnits" && a.value == "userSpaceOnUse") && !holds(PRESENTATION, a.name) && !is_silent_in_svg(a.name) {
+            refuse_attribute(a, n, mut found)
+        }
+    }
+    let (width, height) = (number_in(n, "width") ?? 0.0, number_in(n, "height") ?? 0.0)
+    if width < 0.0 || height < 0.0 { found.error("BV3021", "<pattern> of $width by $height", "a pattern cannot have a negative size", n.source, "Correct it.") }
+    if !is_plain { found.error("BV3021", "<pattern> without patternUnits", "its size would be a part of the shape that it fills, which is not supported", n.source, "Write `patternUnits=\"userSpaceOnUse\"`, with a size in units of the drawing.") }
+    if found.list.len() > before { return .Refused }
+    let has_elements = false
+    for child in t.children(at) { if t.node(child).kind != .Text { has_elements = true } }
+    if width == 0.0 || height == 0.0 || !has_elements || !is_shown {
+        // An animation in it could give it a size, or show it.
+        refuse_effects(t, at, true, mut found)
+        return .Missing
+    }
+    let inner = Drawing { is_tile: true, root: d.root, own: d.own.clone() }
+    for child in t.children(at) { add_marks(t, child, around, m, allows_classes, SAME_PLACE, mut inner, mut links, mut found) }
+    d.tiles.push(Tile { x: number_in(n, "x") ?? 0.0, y: number_in(n, "y") ?? 0.0, width, height, marks: std.mem.take(mut inner.marks), fades: std.mem.take(mut inner.fades) })
+    .Tile(d.tiles.len() - 1)
+}

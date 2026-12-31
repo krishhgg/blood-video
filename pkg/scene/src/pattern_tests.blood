@@ -1,0 +1,115 @@
+namespace bvideo.scene
+
+/// A pattern with the id `p`, in front of a square that is filled with it.
+priv fn with_pattern(attributes: str, inside: str, fill: str = "url(#p)") -> str {
+    "<defs><pattern id=\"p\" $attributes>$inside</pattern></defs><rect width=\"9\" height=\"9\" fill=\"$fill\"></rect>"
+}
+
+priv const PLAIN: str = "patternUnits=\"userSpaceOnUse\" width=\"4\" height=\"4\""
+
+test "a reference to nothing leaves a shape empty, or in the colour behind it" {
+    let square: fn(str) -> str = { fill => "<rect width=\"9\" height=\"9\" fill=\"$fill\"></rect>" }
+    for (fill, wanted) in [("url(#no) #000", "rect(0 0 9 9 a1)"), ("url(#no) rgba(0, 0, 0, 0.5)", "rect(0 0 9 9 a0.5)"), ("url('#no') currentColor", "rect(0 0 9 9 a1)")] {
+        assert shapes(square(fill))? == wanted
+    }
+    for fill in ["url(#no)", "url( #no )", "url(#no) none"] {
+        let (words, reports) = drawn(square(fill))?
+        assert reports == ["BV3021 fill: url(#no)"] && words == ""
+    }
+    // The id counts as it is written, and the first element that has it.
+    assert drawn(with_pattern(PLAIN, "", "url(#P)"))?.1 == ["BV3021 fill: url(#P)"]
+    // A pattern without a size, without elements, or with `display: none` is like none at all, so the colour behind it counts.
+    let units = "patternUnits=\"userSpaceOnUse\""
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    for (attributes, inside) in [(units.clone(), inner.clone()), ("$units width=\"0\" height=\"4\"", inner.clone()), ("$units width=\"4\"", inner.clone()), (PLAIN, " "), ("$PLAIN style=\"display: none\"", inner.clone())] {
+        assert shapes(with_pattern(attributes, inside, "url(#p) #000"))? == "rect(0 0 9 9 a1)"
+        assert drawn(with_pattern(attributes, inside))?.1 == ["BV3021 fill: url(#p)"]
+    }
+    assert drawn("<rect id=\"p\"></rect>${with_pattern(PLAIN, "")}")?.1 == ["BV3021 fill: url(#p)"]
+}
+
+test "what a pattern cannot have yet is reported" {
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    for (attributes, inside, wanted) in [
+        ("width=\"4\" height=\"4\"", inner.clone(), "BV3021 <pattern> without patternUnits"), ("$PLAIN x=\"10%\"", inner.clone(), "BV3021 x=\"10%\""), ("$PLAIN viewBox=\"0 0 1 1\"", inner.clone(), "BV3021 viewBox=\"0 0 1 1\"")
+        ("$PLAIN patternTransform=\"rotate(9)\"", inner.clone(), "BV3021 patternTransform=\"rotate(9)\""), ("$PLAIN href=\"#q\"", inner.clone(), "BV3021 href=\"#q\""), ("$PLAIN patternContentUnits=\"objectBoundingBox\"", inner.clone(), "BV3021 patternContentUnits=\"objectBoundingBox\"")
+        ("patternUnits=\"userSpaceOnUse\" width=\"-4\" height=\"4\"", inner.clone(), "BV3021 <pattern> of -4.0 by 4.0"), (PLAIN, "<text>a</text>", "BV5010 <text> in a <pattern>")
+        // In itself, or in another one.
+        (PLAIN, "<rect width=\"2\" height=\"2\" fill=\"url(#p)\"></rect>", "BV5010 url(#p)")
+    ] {
+        let (_, reports) = drawn(with_pattern(attributes, inside))?
+        if !reports.contains(wanted) { assert std.text.join(reports, "; ") == wanted }
+    }
+    assert drawn("${with_pattern(PLAIN, inner)}<rect width=\"9\" height=\"9\" fill=\"none\" stroke=\"url(#p)\"></rect>")?.1.contains("BV5010 stroke: url(#p)")
+}
+
+test "a pattern takes its style from the elements around it" {
+    let t = Tree.new()
+    t.apply(operations("<svg><g fill=\"none\"><pattern id=\"p\" $PLAIN stroke=\"#000\"><path d=\"M0 1h4\"></path></pattern></g><rect width=\"9\" height=\"9\" stroke=\"red\" fill=\"url(#p)\"></rect></svg>"))?
+    let found = Findings { list: [] }
+    let links = Links {}
+    let m = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+    let d = drawing_of(t, t.children(ROOT)[0], Style {}, m, true, mut links, mut found)
+    assert std.text.join(["${r.code} ${r.feature}" for r in found.list], "; ") == ""
+    assert d.tiles.len() == 1 && d.tiles[0].width == 4.0 && d.tiles[0].marks.len() == 1
+    let .Shape { fill, stroke, .. } = d.tiles[0].marks[0] else { assert false }
+    let (.Color(fill), .Color(stroke)) = (fill, stroke) else { assert false; return }
+    assert fill == CLEAR && stroke == BLACK
+}
+
+test "an animation that could change a pattern is reported" {
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    let wanted = "BV3020 <set> in an <svg>"
+    for (attributes, inside) in [(PLAIN, "$inner<set></set>"), (PLAIN, "<rect width=\"2\" height=\"2\"><set></set></rect>"), ("patternUnits=\"userSpaceOnUse\" height=\"4\"", "$inner<set></set>"), ("$PLAIN style=\"display: none\"", "$inner<set></set>")] {
+        let (_, reports) = drawn(with_pattern(attributes, inside, "url(#p) #000"))?
+        if !reports.contains(wanted) { assert std.text.join(reports, "; ") == wanted }
+    }
+}
+
+test "a pattern is drawn as one copy that is repeated in the shape" {
+    let inner = "<rect width=\"2\" height=\"2\"></rect>"
+    // The contents begin at the corner of the copy, which `x` and `y` move.
+    assert drawn(with_pattern("$PLAIN x=\"1\" y=\"-1\"", inner))?.0 == "move(1 0 0) clip(40 40) move(1 0 0) pattern(1 -1 4 4 in 0 0 9 9) move(1 1 -1) rect(0 0 2 2 a1) back filled back end back"
+    // An opacity of the paint is that of all copies together. The line around the shape lies above them.
+    let square = "<rect width=\"9\" height=\"9\" fill=\"url(#p)\" stroke=\"#000\" fill-opacity=\"0.5\"></rect>"
+    let words = drawn("<defs><pattern id=\"p\" $PLAIN>$inner</pattern></defs>$square")?.0
+    assert words.contains("layer(0.5) pattern(0 0 4 4 in 0 0 9 9)") && words.contains("filled flat ring(")
+    assert drawn("<defs><pattern id=\"p\" $PLAIN>$inner</pattern></defs><rect width=\"9\" height=\"9\" fill=\"url(#p)\" fill-opacity=\"0\"></rect>")? == ("move(1 0 0) clip(40 40) move(1 0 0) back end back", [])
+}
+
+test "what cannot be filled with a pattern is reported" {
+    let pattern: fn(str, str) -> str = { size, shape => "<defs><pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"$size\" height=\"4\"><path d=\"M0 0h2v2\"></path></pattern></defs>$shape" }
+    for (size, shape, wanted) in [
+        ("4", "<circle r=\"9\" fill=\"url(#p)\"></circle>", "BV5010 <circle> with a pattern")
+        ("4", "<rect width=\"9\" height=\"9\" rx=\"2\" fill=\"url(#p)\"></rect>", "BV5010 <rect> with a pattern")
+        ("0.000001", "<rect width=\"9\" height=\"9\" fill=\"url(#p)\"></rect>", "BV3021 <rect> with a pattern")
+        ("4", "<rect x=\"5000000\" width=\"9\" height=\"9\" fill=\"url(#p)\"></rect>", "BV3021 <rect> with a pattern")
+    ] {
+        assert drawn(pattern(size, shape))?.1 == [wanted.clone()]
+    }
+}
+
+test "lines in a pattern are as wide as on its upright picture" {
+    // 1 px is too thin for a transform that stretches, but the picture of a skewed pattern is only larger.
+    let line = "<path d=\"M0 0h4\" stroke=\"#000\" fill=\"none\"></path>"
+    assert drawn("<g transform=\"skewY(12)\">${with_pattern(PLAIN, line)}</g>")?.1 == []
+    // Half a pixel is thin in the picture too, and there one side of the copy is stretched more than the other one.
+    let thin = "<path d=\"M0 0h4\" stroke=\"#000\" stroke-width=\"0.5\" fill=\"none\"></path>"
+    assert drawn("<g transform=\"skewY(12)\">${with_pattern(PLAIN, thin)}</g>")?.1 == ["BV5010 <path>"]
+}
+
+test "a scaled pattern with a line between two pixels gives a warning" {
+    let square: fn(str) -> str = { scale => "<g transform=\"scale($scale)\"><rect width=\"40\" height=\"40\" fill=\"url(#p)\"></rect></g>" }
+    let small = "<defs><pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"4\" height=\"4\"><path d=\"M0 0h2v2z\"></path></pattern></defs>"
+    // 4 px at 0.65 are 2.6, drawn as 3 pixels, and the pixel 6 lies on one of them. At 1 and at 0.5 the picture is as large as the pattern.
+    assert drawn("$small${square("0.65")}")?.1 == ["BV5013 <rect> with a pattern"]
+    for scale in ["1", "0.5"] { assert drawn("$small${square(scale)}")?.1 == [] }
+}
+
+test "a pattern gives a warning if the last digit of its scale decides how large its picture is" {
+    let square: fn(str, str) -> str = { side, scale => "<defs><pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"$side\" height=\"$side\"><rect width=\"9\" height=\"9\"></rect></pattern></defs><g transform=\"scale($scale)\"><rect width=\"9\" height=\"9\" fill=\"url(#p)\"></rect></g>" }
+    for (side, scale, wanted) in [("30", "0.9", true), ("20", "0.9", true), ("20", "1.5", false), ("30", "2", false), ("30", "1", false), ("31", "0.9", false)] {
+        let (_, reports) = drawn(square(side, scale))?
+        assert "$side $scale ${std.text.join(reports, "; ")}" == "$side $scale ${if wanted { "BV5013 <rect> with a pattern" } else { "" }}"
+    }
+}

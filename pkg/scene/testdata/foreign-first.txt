@@ -1,0 +1,193 @@
+0 0 - k=0.5 o=0,3.51 at=30,12.78,158,126.7 moved 0/0 placed 0/0
+1 1 - k=1 o=8,5 at=11.58,18.81,72.66,54.27 moved 60/2219 placed 0/0
+2 2 clip k=1.3 o=0,1.37 at=7,8.09,57.58,37 moved 42/87 placed 0/0
+3 3 - k=2 o=4,0 at=2.17,4,38.73,32 moved 77/394 placed 0/0
+4 0 - k=1 o=0,3.38 at=19,6,50.66,45 moved 0/0 placed 0/0
+5 1 clip k=1.3 o=0,0 at=15,11,51,41 moved 0/0 placed 2/1897
+6 2 - k=2 o=8,3.36 at=9.46,3.09,30.25,26.93 moved 165/460 placed 0/0
+7 3 - k=0.5 o=0,0 at=37.68,39.96,123,118.7 moved 25/178 placed 30/55
+8 0 clip k=1 o=5.2,0 at=15,10,52,55 moved 0/0 placed 0/0
+9 1 - k=0.6633 o=0,8.87 at=6.23,9,96.5,97.09 moved 31/129 placed 0/0
+10 2 - k=2 o=9,3 at=8.64,8,41,29 moved 213/351 placed 0/0
+11 3 clip k=0.66 o=8,0 at=10,11.73,86,92 moved 0/0 placed 0/0
+12 0 - k=0.66 o=5.42,0 at=27,24.68,109,90.98 moved 226/402 placed 0/0
+13 1 - k=1 o=1,0 at=8.24,14.38,77,58.5 moved 79/3727 placed 0/0
+14 2 clip k=1 o=3,0 at=11,18.3,62.07,60 moved 60/86 placed 0/0
+15 3 - k=1 o=8,4.09 at=6.63,15,61.48,47.96 moved 81/192 placed 0/0
+16 0 - k=1.3 o=5,7.9 at=8,12.26,48.05,39.73 moved 166/333 placed 0/0
+17 1 clip k=0.6633 o=3,6.37 at=10,25,106.81,96.79 moved 0/0 placed 0/0
+18 2 - k=1 o=5,2 at=6,12.2,74,52.75 moved 62/242 placed 0/0
+19 3 - k=2 o=2.93,0 at=2,7.67,33.26,27.57 moved 213/403 placed 0/0
+20 0 clip k=1 o=4.09,7.56 at=14.89,7.09,60.45,63 moved 2/10 placed 0/0
+21 1 - k=2 o=0,0 at=10,2,33,30.3 moved 0/0 placed 2/2092
+22 2 - k=1 o=0,1.02 at=4,11.42,79,58.33 moved 142/272 placed 0/0
+23 3 clip k=1 o=1.76,8 at=5.58,11,83,58 moved 0/0 placed 0/0
+24 0 - k=1 o=7,0 at=16,12.62,52.48,60.57 moved 114/23 placed 0/0
+25 1 - k=2 o=0,3.92 at=7.23,6.92,31.07,29 moved 96/2140 placed 0/0
+26 2 clip k=0.5 o=0,5.18 at=27,34,169.48,126.88 moved 0/0 placed 0/0
+27 3 - k=2 o=0,5 at=3,9,41.34,27.77 moved 0/0 placed 0/0
+28 0 - k=0.6633 o=5,0 at=20.94,26.22,93,70.51 moved 0/0 placed 0/0
+29 1 clip k=1 o=7.09,0 at=6,8.86,63,51 moved 1/1361 placed 0/0
+30 2 - k=1 o=0,7.26 at=15.05,10,57,57.46 moved 15/117 placed 0/0
+31 3 - k=1 o=0.36,8 at=19,10.78,58.26,47 moved 54/92 placed 0/0
+32 0 clip k=0.5 o=2.04,0 at=30.6,14.3,136.62,94.78 moved 10/3 placed 0/0
+33 1 - k=0.5 o=6.74,0 at=9,13,102.08,125.28 moved 0/0 placed 0/0
+34 2 - k=0.5 o=0.08,0 at=8.22,14.38,147,101 moved 91/179 placed 0/0
+35 3 clip k=1 o=3.49,8.89 at=12.72,9.83,69,56.51 moved 70/62 placed 0/0
+36 0 - k=2 o=0,5.96 at=8,8.52,37.16,31.38 moved 135/241 placed 0/0
+37 1 - k=0.6633 o=0.02,5 at=8,14.01,92.54,68.43 moved 1/235 placed 0/0
+38 2 clip k=0.6633 o=0,2 at=27.02,6.53,114,82 moved 31/12 placed 0/0
+39 3 - k=0.5 o=0,7.65 at=37,31,123.42,113.52 moved 0/0 placed 0/0
+40 0 - k=0.6633 o=1.12,0 at=21,29.9,104.63,72.58 moved 0/0 placed 0/0
+41 1 clip k=1 o=2.55,3 at=10,14,59.04,60 moved 0/0 placed 0/0
+42 2 - k=0.66 o=0,6.25 at=14.21,13,92,96.89 moved 77/95 placed 0/0
+43 3 - k=0.66 o=0,0 at=19.14,21.2,81,68.3 moved 33/219 placed 2/20
+44 0 clip k=0.5 o=4.91,0 at=16.76,40,117.88,90.88 moved 4/5 placed 0/0
+45 1 - k=1 o=9,0 at=6.86,9.21,81.34,57 moved 33/3138 placed 0/0
+46 2 - k=1.3 o=4.32,1.64 at=5,6,64,35 moved 0/0 placed 0/0
+47 3 clip k=1 o=5.77,0 at=7,9,59,61 moved 0/0 placed 0/0
+48 0 - k=0.66 o=0,1.59 at=14.71,11.55,122,83 moved 0/0 placed 0/0
+49 1 - k=1.3 o=2.69,1 at=5.79,4.73,52,46.66 moved 189/3059 placed 0/0
+50 2 clip k=1.3 o=2,1 at=11.65,4.21,55.35,48 moved 61/71 placed 0/0
+51 3 - k=1.3 o=0,2.35 at=8.58,8,64.76,42.14 moved 161/153 placed 0/0
+52 0 - k=0.5 o=5,5.67 at=31,33.84,101.82,127 moved 0/0 placed 0/0
+53 1 clip k=0.5 o=0,0 at=13,33.12,102,103 moved 1/323 placed 4/808
+54 2 - k=0.66 o=0,0 at=16,14.45,124,77.5 moved 69/257 placed 1/3
+55 3 - k=0.66 o=7,0.48 at=7.61,6,93,73.92 moved 42/101 placed 0/0
+56 0 clip k=0.5 o=6,0 at=27.02,16.22,128,96.94 moved 0/0 placed 0/0
+57 1 - k=0.6633 o=6.64,8.71 at=23,23,82,89.54 moved 0/0 placed 0/0
+58 2 - k=1.3 o=6.51,5.31 at=5.38,7,60.82,36.72 moved 121/231 placed 0/0
+59 3 clip k=0.6633 o=0,7.87 at=11.46,7,109.14,81.55 moved 41/32 placed 0/0
+60 0 - k=1 o=6.87,5.72 at=7,12.93,77.45,54.41 moved 0/0 placed 0/0
+61 1 - k=0.5 o=0,0 at=36.54,9,165,122.86 moved 52/123 placed 2/2287
+62 2 clip k=1 o=0,0 at=15,15,74,57 moved 0/0 placed 0/0
+63 3 - k=1 o=0,2 at=14.9,20,51.39,57.32 moved 25/115 placed 0/0
+64 0 - k=0.66 o=4.53,0 at=26.33,26,119,70 moved 0/0 placed 0/0
+65 1 clip k=0.6633 o=0,1.31 at=7.21,29.2,100.56,80.13 moved 3/1334 placed 0/0
+66 2 - k=1.3 o=8,0 at=9,13,61,38 moved 0/0 placed 0/0
+67 3 - k=0.6633 o=7.14,8.61 at=25.64,27,88,93 moved 60/121 placed 0/0
+68 0 clip k=1 o=4,8.77 at=4.75,19.35,66.1,50 moved 0/0 placed 0/0
+69 1 - k=2 o=0,6 at=6,5.84,27.74,26.71 moved 173/2604 placed 0/0
+70 2 - k=0.6633 o=4.5,6.95 at=27,13,92,85.3 moved 0/0 placed 0/0
+71 3 clip k=0.6633 o=1.06,4 at=26.85,26.43,87.52,83 moved 20/24 placed 0/0
+72 0 - k=0.5 o=5,8 at=22,14.74,149,102 moved 109/161 placed 0/0
+73 1 - k=1.3 o=4.59,0 at=14,3.11,44.47,39 moved 28/1786 placed 0/0
+74 2 clip k=0.6633 o=0,6 at=22,20.5,101.94,75 moved 37/144 placed 0/0
+75 3 - k=1 o=6.7,1 at=14.3,6,74.95,62 moved 114/203 placed 0/0
+76 0 - k=0.5 o=3.48,6.47 at=29,27,101.42,108 moved 0/0 placed 0/0
+77 1 clip k=0.6633 o=0,9 at=10.52,12.77,98,80.07 moved 150/1674 placed 0/0
+78 2 - k=0.66 o=5.48,0 at=16.09,10.24,99,96.73 moved 35/184 placed 0/0
+79 3 - k=2 o=9,8 at=6,9.07,31,30.09 moved 62/185 placed 0/0
+80 0 clip k=1 o=4,4 at=12,13.42,67.24,47 moved 0/0 placed 0/0
+81 1 - k=1 o=6.91,0 at=14,11.96,77.6,52.78 moved 5/739 placed 0/0
+82 2 - k=0.5 o=4,2 at=35.78,12,159,125 moved 47/67 placed 0/0
+83 3 clip k=1 o=3,8.91 at=20,5,68,49 moved 0/0 placed 0/0
+84 0 - k=0.5 o=8,3.43 at=11,35.92,161.36,91 moved 0/0 placed 0/0
+85 1 - k=1.3 o=0,4 at=4.24,5,47,43 moved 51/114 placed 0/0
+86 2 clip k=1.3 o=0,8 at=4,15.22,57.83,35 moved 59/106 placed 0/0
+87 3 - k=2 o=0,1.83 at=3.65,9.39,30,31 moved 200/353 placed 0/0
+88 0 - k=1 o=0,9 at=7.02,6.15,62.24,50 moved 0/0 placed 0/0
+89 1 clip k=0.6633 o=0,3 at=19.52,20,112.27,92.05 moved 0/0 placed 0/0
+90 2 - k=2 o=0.36,8 at=3,6.44,41,29 moved 155/472 placed 0/0
+91 3 - k=0.5 o=0,8.31 at=30,29,129,102 moved 0/0 placed 0/0
+92 0 clip k=1 o=8.67,0 at=9,11.13,75,62.08 moved 0/0 placed 0/0
+93 1 - k=0.6633 o=9,5.92 at=17,30.03,125.58,77 moved 3/462 placed 0/0
+94 2 - k=0.5 o=0,2.01 at=24.68,37.44,153,114.76 moved 62/180 placed 0/0
+95 3 clip k=0.5 o=9,9 at=10.24,16,166.5,111.3 moved 14/17 placed 0/0
+96 0 - k=1 o=0,7 at=20,11.95,63,61.09 moved 0/0 placed 0/0
+97 1 - k=1.3 o=6,7.8 at=8,7,52,42 moved 0/0 placed 0/0
+98 2 clip k=1 o=2.14,0 at=9,18,63,63 moved 0/0 placed 0/0
+99 3 - k=1 o=6.12,7 at=11,13,84,54 moved 0/0 placed 0/0
+100 0 - k=1 o=2,0 at=9,12,53.98,51.67 moved 0/0 placed 0/0
+101 1 clip k=1 o=0,7.94 at=5,13,78.62,58 moved 0/0 placed 0/0
+102 2 - k=0.66 o=0,6.28 at=9,27.65,128.21,90 moved 64/260 placed 0/0
+103 3 - k=1 o=0,9 at=17.72,16,64,49.05 moved 64/125 placed 0/0
+104 0 clip k=1 o=2,0 at=11,18.27,74.5,60 moved 0/0 placed 0/0
+105 1 - k=2 o=0,6.54 at=5,8.63,41,31.68 moved 161/4354 placed 0/0
+106 2 - k=1 o=0.53,0 at=8,16.97,82.07,63 moved 123/68 placed 0/0
+107 3 clip k=0.6633 o=2,1.17 at=21.74,7,91,81 moved 42/72 placed 0/0
+108 0 - k=1 o=2.03,0 at=16.91,12,63.87,45.58 moved 0/0 placed 0/0
+109 1 - k=2 o=0,5.36 at=2,2.33,25.91,27.57 moved 140/2956 placed 0/0
+110 2 clip k=1 o=0.13,0 at=4.7,8.49,82.16,56 moved 89/97 placed 0/0
+111 3 - k=0.66 o=6.43,4 at=23.86,13,96,88 moved 14/132 placed 0/0
+112 0 - k=1.3 o=0,1.38 at=6.46,7,54,44 moved 127/21 placed 0/0
+113 1 clip k=1 o=8.6,5 at=10.64,15.29,51.83,63 moved 20/1243 placed 0/0
+114 2 - k=2 o=0,8 at=6,8.72,30,27.02 moved 124/361 placed 0/0
+115 3 - k=1.3 o=0,0 at=14,10.23,62.33,39.95 moved 119/130 placed 0/0
+116 0 clip k=1 o=2.38,0 at=7.2,5,71,55.45 moved 34/55 placed 0/0
+117 1 - k=1 o=8.16,0 at=5,14.48,80.63,50 moved 31/3963 placed 0/0
+118 2 - k=0.66 o=9,0 at=6.21,13.29,114,77 moved 59/215 placed 0/0
+119 3 clip k=0.5 o=1.67,5.05 at=26.64,20,150.24,96.68 moved 12/26 placed 0/0
+120 0 - k=0.5 o=0,4.24 at=19,22.34,120,116 moved 0/0 placed 0/0
+121 1 - k=0.6633 o=8,0 at=29.64,9.45,93,87 moved 60/2798 placed 0/0
+122 2 clip k=1.3 o=0,7 at=13,14,59,45 moved 0/0 placed 0/0
+123 3 - k=1.3 o=4,6 at=12.33,7,65.18,35.08 moved 191/144 placed 0/0
+124 0 - k=0.66 o=2.71,2.48 at=30,24,119,72.32 moved 0/0 placed 0/0
+125 1 clip k=0.5 o=1.12,7.17 at=35.2,10.22,140,114 moved 6/1150 placed 0/0
+126 2 - k=0.5 o=4.53,8.64 at=34.36,39,127.76,103.2 moved 41/65 placed 0/0
+127 3 - k=1 o=8,9 at=5,19,58,50 moved 0/0 placed 0/0
+128 0 clip k=0.66 o=1.75,5 at=10,14,106,70 moved 0/0 placed 0/0
+129 1 - k=2 o=0,0 at=3,5,37.5,28.46 moved 0/0 placed 2/2363
+130 2 - k=2 o=0,2.05 at=8,5,42,23.54 moved 0/0 placed 0/0
+131 3 clip k=1 o=7,8.85 at=20,8,73.06,53.8 moved 0/0 placed 0/0
+132 0 - k=0.66 o=6,0 at=29,9,124.64,83.17 moved 0/0 placed 0/0
+133 1 - k=2 o=2,0 at=6.23,5,26.88,30 moved 90/120 placed 0/0
+134 2 clip k=1 o=0,0 at=13.09,17,74,48.94 moved 13/13 placed 0/0
+135 3 - k=0.5 o=0,8 at=26.34,20.4,133.92,107.82 moved 36/168 placed 0/0
+136 0 - k=0.5 o=7,6.84 at=29,23.56,157,118 moved 0/0 placed 0/0
+137 1 clip k=2 o=4,2 at=5,4,34,27 moved 0/0 placed 0/0
+138 2 - k=1 o=5,0 at=14,5,57.22,47 moved 0/0 placed 0/0
+139 3 - k=1 o=1,0 at=6,16.73,67,56.68 moved 172/143 placed 0/0
+140 0 clip k=1 o=7.49,3.59 at=7.9,20,72.33,51.77 moved 0/0 placed 0/0
+141 1 - k=1 o=0,7.03 at=5.97,19.46,66.38,49.74 moved 32/3216 placed 0/0
+142 2 - k=2 o=0,4.71 at=9,3,36.93,26.24 moved 0/0 placed 0/0
+143 3 clip k=1 o=7.66,7.77 at=6.46,4,51,58 moved 75/95 placed 0/0
+144 0 - k=2 o=0.91,0.71 at=5.92,2.98,36.44,23 moved 54/48 placed 0/0
+145 1 - k=2 o=6,0 at=4,5,28.7,30 moved 0/0 placed 0/0
+146 2 clip k=1.3 o=6,8.29 at=5,12,57.24,42.72 moved 0/0 placed 0/0
+147 3 - k=1 o=0,0 at=9,11.93,70.04,51 moved 18/106 placed 0/0
+148 0 - k=2 o=0,2.45 at=5.64,5,39,26 moved 42/35 placed 0/0
+149 1 clip k=0.6633 o=0,5.33 at=28.52,22.61,84,91 moved 21/1308 placed 0/0
+150 2 - k=1.3 o=0,4.82 at=5.48,7.12,54.14,39 moved 139/348 placed 0/0
+151 3 - k=1.3 o=6,5 at=13.23,5.83,61.6,36.7 moved 97/184 placed 0/0
+152 0 clip k=2 o=0,3.7 at=8,4,29.27,22.66 moved 0/0 placed 0/0
+153 1 - k=1 o=0,0 at=17.73,16,66.18,53 moved 41/106 placed 0/0
+154 2 - k=2 o=4.57,5 at=3.37,3.64,39,25 moved 191/512 placed 0/0
+155 3 clip k=0.66 o=0,0 at=16,24,86,98.02 moved 0/0 placed 1/9
+156 0 - k=0.66 o=7,0 at=25,29.59,77.14,84 moved 0/0 placed 0/0
+157 1 - k=0.66 o=6,0 at=20,22,79.82,77.3 moved 0/0 placed 0/0
+158 2 clip k=0.6633 o=6.67,4 at=6,21,111.16,69 moved 0/0 placed 0/0
+159 3 - k=2 o=0.28,0 at=10,7,39.1,27 moved 0/0 placed 0/0
+A 69 of 160 within 2, 65 equal; placed: 158 within 2
+B 1 cut 0/0
+B 1 visible 226/4200
+B 2 0/0
+B 3 width 0 0/0
+B 3 height 0 0/0
+B 3 no width 0/0
+B 3 no height 0/0
+B 3 none 0/0
+B 3 negative 0/0
+B 4 no viewBox 0/0
+B 4 viewBox 0/0
+B 4 broken size, as it is 0/0
+B 4 broken size, whole pixels 226/20
+B 4 broken size, cut to 1/64 0/0
+B 5 width 60.013 under scale(16), as it is 0/0
+B 5 width 60.013 under scale(16), cut to 1/64 0/0
+B 5 width 60.013 under scale(16), up to 1/64 0/0
+B 5 0/0
+B 6 absolute 0/0
+B 6 fixed inside 0/0
+B 6 fixed outside 226/200
+B 6 fixed at the page 226/400
+B 7 0/0
+B 8 0/0
+B 9 0/0
+B 9 fill 0/0
+B 11 0/0
+B 12 0/0
+B 13 0/0
+B 13 group 0/0
+B 14 0/0
+B 10 0/0

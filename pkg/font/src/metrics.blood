@@ -22,7 +22,13 @@ pub fn Font.line_metrics(f: Font, size: i64) -> LineMetrics fails { OutOfRange }
 }
 
 /// The height of a small x in font units, or none if the font does not state it.
-pub fn Font.x_height(f: Font) -> Option<i64> { f.x_height }
+pub fn Font.x_height_units(f: Font) -> Option<i64> { f.x_height }
+
+/// How high small letters without a stem are, in 1/65536 px. None if the font does not say it, or for a size that is not supported.
+pub fn Font.x_height(f: Font, size: i64) -> Option<i64> {
+    if size < 0 || size > MAX_SIZE { return .None }
+    if f.x_height is .Some(units) { .Some(scale(f, units, size)) } else { .None }
+}
 
 /// Rounds to a whole pixel, halves up.
 priv fn whole(v: i64) -> i64 { floor_div(v + ONE / 2, ONE) * ONE }

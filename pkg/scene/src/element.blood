@@ -79,7 +79,7 @@ priv fn instead_of(tag: str) -> str {
     match tag {
         "table" | "form" | "details" | "summary" | "fieldset" => "Use a <div> instead, with the size, weight and margins in `style`.",
         "sub" | "sup" | "q" | "bdi" | "bdo" | "output" => "Use a <span> instead, with the look in `style`.",
-        "picture" | "video" | "svg" | "canvas" => "Use an <img> with a still picture instead.",
+        "picture" | "video" | "canvas" => "Use an <img> with a still picture instead.",
         _ => "Use a <div>, <span>, <img> or <br> instead, with inline `style`.",
     }
 }
@@ -94,7 +94,7 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
     if own is .None { found.error("BV3020", shown_name(n), "this element is not supported", n.source, instead_of(n.text)) }
     for a in n.attributes {
         if a.name == "lang" { start.text.language = .Some(a.value.clone()) }
-        if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
+        if n.text == "svg" { if !is_known_on_svg(a) { refuse_attribute(a, n, mut found) } } else if !is_known(n.text, a) { found.error("BV3021", "${a.name}=\"${a.value}\"", "this attribute is not supported", n.source, "Remove it, or use a style that does the same.") }
     }
     if !allows_classes && !n.class.trim_view().is_empty() {
         found.error("BV2003", "className=\"${n.class}\"", "there can be a style sheet that is not read, so what the class of this ${shown_name(n)} does is not known", n.source, "Write its styles in the inline `style` prop.")
@@ -104,11 +104,13 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
     let s = read_style(own ?? [], n.style, m.elements[place], m, units_at(m, place), move start, parent, mut found, mut lines, n.source)
     if !s.motion.is_empty() { look_at_motion(n, place, m, parent, allows_classes, mut s, mut found) }
     for d in n.style {
-        if bvideo.css.is_property(d.name) || d.name.starts_with("--") { continue }
+        // Projects write this one beside `backdrop-filter`, for other browsers.
+        if bvideo.css.is_property(d.name) || d.name.starts_with("--") || d.name == "-webkit-backdrop-filter" { continue }
         found.warning("BV2010", "${d.name}: ${d.value}", "a browser does not know this CSS property and ignores it", n.source, "Check the spelling, or remove it.")
     }
     report_doubts(m.elements[place], m, n.source, mut found)
     s.is_button = n.text == "button"
+    if n.text == "svg" && !s.clips { found.error("BV5010", "<svg> with overflow: visible", "an <svg> is always cut off at its edge here", n.source, "Remove it, and make the <svg> larger if something of it lies outside.") }
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
     if is_plain_mono(s.text) && !is_plain_mono(parent.text) { report_kind("font-family: monospace", "monospace", "Put a loaded font first.", n.source, mut found) }
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.

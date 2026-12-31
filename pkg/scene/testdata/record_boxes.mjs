@@ -11,6 +11,7 @@
 //   node pkg/scene/testdata/record_boxes.mjs ratios 1 400 > pkg/scene/testdata/ratios.txt
 //   node pkg/scene/testdata/record_boxes.mjs containers 1 300 > pkg/scene/testdata/containers.txt
 //   node pkg/scene/testdata/record_boxes.mjs shares 1 400 3 > pkg/scene/testdata/shares.txt
+//   node pkg/scene/testdata/record_boxes.mjs svg > pkg/scene/testdata/svg-boxes.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
 //   node pkg/scene/testdata/record_boxes.mjs rounding 1 300 > pkg/scene/testdata/flex-rounding.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
@@ -25,6 +26,7 @@
 // "ratios" is "flex" where many elements have an `aspect-ratio`.
 // "containers" is "flex" where many elements have a `container-type`, and some a ratio.
 // "shares" is "containers" with many lengths in `cqw`, `cqh` and the like.
+// "svg" has the layouts of flex.txt and words.txt that have an image, with an <svg> in its place.
 // "images" has only columns with images that follow a height. "rounding" has only rows and columns whose items share what is
 // too much or too little, to show how that is rounded. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
@@ -463,8 +465,19 @@ const lines = [];
 if (inPage) rules.splice(0, rules.length, ...cells);
 if (process.argv[2] === "rounding") rules.length = 0;
 if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
-const pages = again ? readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")) : [];
-for (let i = 0; i < (again ? pages.length : rules.length + count); i++) {
+const stored = (file) => readFileSync(file, "utf8").split("\n").filter((line) => line.startsWith("<"));
+// An <svg> with a size in its attributes, in its style or in both. The ratio of `viewBox` is now and then another one.
+function drawing(style) {
+  const [width, height] = pick([[24, 24], [16, 16], [48, 24], [33.3, 50], [240, 135], [15, 15]]);
+  const kept = style.split("; ").filter((one) => !/^(padding|border|overflow|background)/.test(one));
+  const [across, down] = pick([[24, 24], [width, height], [width * 2, height * 2], [15, 15]]);
+  const own = some(0.8) ? ` width="${width}" height="${height}${some(0.2) ? "px" : ""}"` : "";
+  if (some(own ? 0.15 : 0.7)) kept.push(`width: ${pick(["40px", "2em", "77.7px"])}`, `height: ${pick(["40px", "20px", "1.5rem"])}`);
+  return `<svg${own}${some(0.8) ? ` viewBox="0 0 ${across} ${down}"` : ""} style="${[...new Map(kept.map((one) => [one.slice(0, one.indexOf(":")), one])).values()].join("; ")}"></svg>`;
+}
+const withDrawings = () => ["flex", "words"].flatMap((name) => stored(`${import.meta.dirname}/${name}.txt`)).filter((html) => html.includes("<img ")).map((html) => html.replace(/<img src="[^"]*" style="([^"]*)" \/>/g, (_, style) => drawing(style)));
+const pages = again ? stored(process.argv[3]) : process.argv[2] === "svg" ? withDrawings() : [];
+for (let i = 0; i < (pages.length > 0 ? pages.length : rules.length + count); i++) {
   depthHere = pick([1, deepest]);
   const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : process.argv[2] === "rounding" ? shares() : element(0, false) + element(0, false))}</div>`);
   const boxes = await page.evaluate(async ([html, inPage]) => {

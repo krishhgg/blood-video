@@ -242,7 +242,7 @@ test "font and the view on the page around the video" {
 
 test "every rule that could change something is reported" {
     // On each of the two elements.
-    assert sheet_reports(".a { filter: blur(3px) } p { filter: blur(3px) }")? == "BV2001 .a { filter: blur(3px) } (1.css:1); BV2001 p { filter: blur(3px) } (1.css:1)"
+    assert sheet_reports(".a { background-blend-mode: multiply } p { background-blend-mode: multiply }")? == "BV2001 .a { background-blend-mode: multiply } (1.css:1); BV2001 p { background-blend-mode: multiply } (1.css:1)"
     assert sheet_reports(".a { width: 1zed }")? == "BV2002 .a { width: 1zed } (1.css:1)"
     assert sheet_reports(".a { colour: red; -moz-zed: 1 }")? == "BV2010 colour (1.css:1)"
     assert sheet_reports("@import url(b.css);")? == "BV2008 @import url(b.css) (1.css:1)"
@@ -510,7 +510,7 @@ test "a style element counts after the sheets that a project imports" {
     assert color_with("", with_styles([".a { color: $green }"], [("href", "a"), ("precedence", "low")]))? == "BV3021 <style href precedence>"
     assert color_with("", with_styles([".a { color: $green }"], [("title", "a")]))? == "BV3021 <style title>"
     // Reports name it. Its text can be displayed, and here it has no font.
-    assert color_with(".a { zed: 1 }", with_styles(["", "\n.a { filter: blur(1px) }"]))? == "BV2010 zed (1.css:1); BV2001 .a { filter: blur(1px) } (<style> 2:2)"
+    assert color_with(".a { zed: 1 }", with_styles(["", "\n.a { background-blend-mode: multiply }"]))? == "BV2010 zed (1.css:1); BV2001 .a { background-blend-mode: multiply } (<style> 2:2)"
     assert color_with("", with_styles(["style { display: block }"]))? == "BV4004 font-family"
 }
 

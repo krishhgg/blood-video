@@ -106,6 +106,20 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             if x != y || (!name.starts_with("grid-") && x != to) { fail BadValue {} }
             to = x
         },
+        // What is between two of these is not recorded, and neither is how a browser draws an element while they are animated.
+        "filter" | "backdrop-filter" | "mask-image" | "stop-color" | "stop-opacity" => {
+            let (x, y) = (to.clone(), to.clone())
+            copy_value(name, a, mut x)?
+            copy_value(name, b, mut y)?
+            if x != y || x != to { fail BadValue {} }
+        },
+        _ if name.starts_with("fill") || name.starts_with("stroke") => {
+            let (x, y) = (to.clone(), to.clone())
+            copy_value(name, a, mut x)?
+            copy_value(name, b, mut y)?
+            if x != y { fail BadValue {} }
+            to = x
+        },
         _ => copy_value(name, (if p < 0.5 { a } else { b }), mut to)?,
     }
 }
@@ -122,7 +136,7 @@ priv fn renew_colors(mut s: Style, old: bvideo.contract.Color) fails { BadValue 
     let color = s.text.color
     if color != old {
         // A gradient does not keep which of its colours that was.
-        if has_stop(s, old) { fail BadValue {} }
+        if has_stop(s, old) || has_color(s.mask, old) || drops_color(s, old) { fail BadValue {} }
         if s.background_is_current { s.background = color }
         for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     }

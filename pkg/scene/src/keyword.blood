@@ -18,7 +18,7 @@ priv fn keyword_of(value: str) -> Option<Keyword> {
 
 /// Properties whose value children take over, as each specification says under "Inherited".
 priv fn is_inherited(name: str) -> bool {
-    name is "color" | "-webkit-text-fill-color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "font-variant" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
+    name is "color" | "-webkit-text-fill-color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "font-variant" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "list-style" | "list-style-type" | "list-style-image" | "fill" | "fill-opacity" | "fill-rule" | "stroke" | "stroke-dasharray" | "stroke-dashoffset" | "stroke-linecap" | "stroke-linejoin" | "stroke-miterlimit" | "stroke-opacity" | "stroke-width" | "text-anchor" | "dominant-baseline"
 }
 
 /// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
@@ -58,11 +58,17 @@ priv fn follows_color(name: str, parent: Style) -> bool {
         "background-color" => parent.background == color,
         "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent, color),
         "box-shadow" => parent.shadows.any({ s => s.color == color }),
+        "filter" => drops_color(parent, color),
+        "mask" | "mask-image" => has_color(parent.mask, color),
         _ => name.starts_with("border") && [parent.sides.a, parent.sides.b, parent.sides.c, parent.sides.d].any({ s => s.color == .Some(color) }),
     }
 }
 
-priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { if s.gradient is .Some(g) { g.stops.any({ stop => stop.color == color }) } else { false } }
+priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { has_color(s.gradient, color) }
+priv fn has_color(g: Option<Gradient>, color: bvideo.contract.Color) -> bool { if g is .Some(one) { one.stops.any({ stop => stop.color == color }) } else { false } }
+
+/// Whether one of the shadows of `filter` has this colour.
+priv fn drops_color(s: Style, color: bvideo.contract.Color) -> bool { s.filters.any({ one => if one is .DropShadow { color: own, .. } { own == color } else { false } }) }
 
 /// Copies what one property says, also if it stands for several.
 priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownProperty } {
@@ -88,6 +94,21 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "letter-spacing" => to.text.letter_spacing = from.text.letter_spacing,
         "text-align" => to.text.align = from.text.align,
         "white-space" => to.text.wraps = from.text.wraps,
+        "fill" => to.text.shape.fill = from.text.shape.fill.clone(),
+        "fill-opacity" => to.text.shape.fill_opacity = from.text.shape.fill_opacity,
+        "fill-rule" => to.text.shape.rule = from.text.shape.rule,
+        "stroke" => to.text.shape.stroke = from.text.shape.stroke.clone(),
+        "stroke-dasharray" => to.text.shape.dashes = from.text.shape.dashes.clone(),
+        "stroke-dashoffset" => to.text.shape.dash_offset = from.text.shape.dash_offset,
+        "stroke-linecap" => to.text.shape.cap = from.text.shape.cap,
+        "stroke-linejoin" => to.text.shape.join = from.text.shape.join,
+        "stroke-miterlimit" => to.text.shape.miter_limit = from.text.shape.miter_limit,
+        "stroke-opacity" => to.text.shape.stroke_opacity = from.text.shape.stroke_opacity,
+        "stroke-width" => to.text.shape.stroke_width = from.text.shape.stroke_width,
+        "text-anchor" => to.text.shape.anchor = from.text.shape.anchor,
+        "dominant-baseline" => to.text.shape.baseline = from.text.shape.baseline,
+        "stop-color" => to.stop_color = from.stop_color,
+        "stop-opacity" => to.stop_opacity = from.stop_opacity,
         "display" => {
             to.display = from.display
             to.is_list_item = from.is_list_item
@@ -201,6 +222,9 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.clips_to_text = from.clips_to_text
         },
         "box-shadow" => to.shadows = from.shadows.clone(),
+        "filter" => to.filters = from.filters.clone(),
+        "backdrop-filter" => to.backdrop = from.backdrop.clone(),
+        "mask" | "mask-image" => to.mask = from.mask.clone(),
         "transform" => to.transform = from.transform.clone(),
         "transform-origin" => {
             to.origin_x = from.origin_x
@@ -225,18 +249,19 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 105] = [
+priv const EVERY: [str; 123] = [
+    "fill", "fill-opacity", "fill-rule", "stroke", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width", "text-anchor", "dominant-baseline", "stop-color", "stop-opacity",
     "color", "-webkit-text-fill-color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "aspect-ratio", "container-type", "container-name", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
     "grid-template-columns", "grid-template-rows", "grid-auto-columns", "grid-auto-rows", "grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end",
-    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "isolation", "will-change", "overflow", "clip-path", "clip", "opacity", "background-color", "background-image", "background-clip", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "transform", "transform-origin",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "isolation", "will-change", "overflow", "clip-path", "clip", "opacity", "background-color", "background-image", "background-clip", "background-size", "background-position-x", "background-position-y", "background-repeat", "box-shadow", "filter", "backdrop-filter", "mask-image", "transform", "transform-origin",
     "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode", "animation-delay", "animation-iteration-count", "animation-direction", "animation-play-state", "animation-timing-function", "animation-composition",
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "font-variant" | "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style" | "container"
+    name is "font-variant" | "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style" | "container" | "mask"
 }
 
 /// The two parts of `overflow` and of `white-space` are one value here.

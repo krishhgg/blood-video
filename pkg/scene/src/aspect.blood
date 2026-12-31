@@ -35,7 +35,7 @@ priv fn set_height_by_ratio(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, wi
         .Lines => lines(boxes, faces, at, inside, false, mut l)?.height,
         .Flex => flex(boxes, faces, at, inside, false, mut l)?.extent,
         // `open_box` refuses a grid with a ratio.
-        .Grid | .Image { .. } => 0,
+        .Grid | .Image { .. } | .Drawing { .. } => 0,
     }
     let grown = std.num.max(height, fit_height(s, content + frame.down(), space.base_height, frame.down()))
     if grown > height { refuse_growth(boxes, at, mut l) }
@@ -105,6 +105,11 @@ priv fn has_shares(boxes: Vec<LayoutBox>, at: u64) -> bool {
 
 /// Reports a ratio where the size of the box did not follow the rules above in the recordings.
 priv fn refuse_ratio(s: Style, content: Content, n: Node, mut found: Findings) {
+    if content is .Drawing { .. } {
+        // Not recorded.
+        found.error("BV5001", "aspect-ratio", "it is not supported on ${shown_name(n)}", n.source, "Give the element a `width` and a `height` instead.")
+        return
+    }
     let is_pulled = s.position == .Absolute && s.inset.a != .Auto && s.inset.c != .Auto
     if content is .Image { .. } {
         if s.border_box && (s.border != NO_BORDERS || s.padding != ZERO_LENGTHS) {
