@@ -23,7 +23,7 @@ async function build(root: string, options: Partial<BundleOptions> = {}) {
   const script = Buffer.from(result.files["bundle.js"]).toString();
   const lines = script.split("\n");
   assert.deepEqual(lines.slice(-2), ["//# sourceMappingURL=bundle.js.map", ""]);
-  const [, json] = /^Object\.defineProperty\(globalThis, "__bloodVideoLines", \{ value: (.*), configurable: true \}\);$/.exec(lines.at(-3) ?? "") ?? [];
+  const [, json] = /^bloodVideoDefine\(globalThis, "__bloodVideoLines", \{ value: (.*), configurable: true \}\);$/.exec(lines.at(-4) ?? "") ?? [];
   const table = JSON.parse(json ?? "null") as PackageLines[];
   let end = 0;
   for (const [first, last] of table) {
@@ -153,7 +153,7 @@ test("what is not sure counts as the project's", (t) => {
   assert.deepEqual(lines(";;AAAA;;;ACAA", [0, 4]), [[1, 2, null], [3, 3, "a"], [5, 5, null], [6, 6, "a"]]);
 });
 
-test("a package that is turned off for one importer only stays empty there, and its source map gives nobody a name", async (t) => {
+test("a package that is turned off for one importer only stays empty there, and its source map gives it no other name", async (t) => {
   const root = project(t, {
     "package.json": "{}",
     ...pkg("lodash", { "index.js": 'mark("lodash");\nexport {};\n' }),
@@ -161,7 +161,7 @@ test("a package that is turned off for one importer only stays empty there, and 
     ...pkg("off", { "index.js": withMap('exports.a = mark("off");\n', "../lodash/other.js") }),
     "src/index.js": 'import "lodash"; import { off } from "dep"; import { a } from "off"; if (off !== 0 || a !== 1) throw new Error("wrong file");\n',
   });
-  await check(root, { lodash: "lodash", off: "project" });
+  await check(root, { lodash: "lodash", off: "off" });
 });
 
 test("a file that a package turns off stays empty, although others have source maps", async (t) => {
@@ -239,4 +239,13 @@ test("the table can be deleted and is not in the way, and a frozen globalThis is
   await assert.rejects(engines.QuickJS("globalThis.out = [];", frozen, "typeof __bloodVideoLines"), /TypeError/);
   const { script: getter } = await build(project(t, { "package.json": "{}", "src/index.js": 'Object.defineProperty(globalThis, "__bloodVideoLines", { get: () => 1 });\n' }));
   for (const run of Object.values(engines)) await assert.rejects(run("globalThis.out = [];", getter, "1"), /TypeError|redefine|configurable/);
+});
+
+test("the table is set also if the project has replaced Object.defineProperty, and its function is not called", async (t) => {
+  const replaces = "globalThis.ran = 0;\nObject.defineProperty = () => { ran++; };\n";
+  // In the second, a loose file gives the bundle its other frame.
+  for (const files of [{ "src/index.js": replaces }, { "src/index.js": 'import "./loose.cjs";\n', "src/loose.cjs": replaces }]) {
+    const { script } = await build(project(t, { "package.json": "{}", ...files }));
+    for (const run of Object.values(engines)) assert.equal(await run("", script, "[Array.isArray(__bloodVideoLines), ran].join()"), "true,0");
+  }
 });
