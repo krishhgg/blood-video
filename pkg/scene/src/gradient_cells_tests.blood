@@ -1,0 +1,37 @@
+namespace bvideo.scene
+
+/// A page of 160 by 80 px with one box, from a line of `testdata/gradient-cells.tsv`.
+priv fn cell_page(line: str) -> str fails { std.Malformed, std.Overflow } {
+    let p = line.split("\t")
+    let b = [std.num.parse_i64(v)?.to_f64() / 64.0 for v in p[1].split(" ")]
+    let place = "position: absolute; left: ${b[0]}px; top: ${b[1]}px; width: ${b[2]}px; height: ${b[3]}px"
+    let look = "background-image: linear-gradient(${p[4]}deg, #ff0080, #7928ca, #0070f3, #38bdf8, #ff0080); background-size: ${p[2]}; background-position: ${p[3]}; background-repeat: ${p[5]}"
+    "<div id=\"root\" style=\"position: relative; width: 160px; height: 80px; background-color: #fff\"><div style=\"$place; $look\"></div></div></body>"
+}
+
+test "gradients with a size and a place of their own between two pixels are as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // A line that ends with `refused` has a place that we know no rule for. Recorded on Linux x86-64 with `pkg/draw/testdata/capture_gradient_places.mjs`.
+        let sheet = image.decode(std.sys.Fs.read("pkg/scene/testdata/gradient-cells.png")?, image.Caps.default())?.pixels
+        let (drawn, refused, wrong, i) = (0u64, 0u64, "", 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-cells.tsv")?.lines() {
+            let first = ((i / 10) * 80 * 1600 + (i % 10) * 160) * 4
+            i += 1
+            let is_refused = line.ends_with("refused")
+            let got = match draw_page([], [], [], cell_page(line)?, 160, 80, "")? {
+                .Ok(pixels) => pixels,
+                .Err(why) => { refused += 1; if !is_refused || why != "background-size" && why != "background-position" { wrong.push("$line: $why\n") }; continue },
+            }
+            if is_refused { wrong.push("$line: drawn\n") }
+            drawn += 1
+            let most = 0u8
+            for y in 0u64..80 { for x in 0u64..160 { for c in 0u64..3 {
+                let (theirs, ours) = (sheet[first + (y * 1600 + x) * 4 + c], got[(y * 160 + x) * 4 + c])
+                let off = if theirs > ours { theirs - ours } else { ours - theirs }
+                if off > most { most = off }
+            } } }
+            if most > 2 { wrong.push("$line: $most\n") }
+        }
+        assert "$drawn drawn, $refused refused\n$wrong" == "111 drawn, 9 refused\n"
+    }
+}

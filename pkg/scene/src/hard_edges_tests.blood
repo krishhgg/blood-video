@@ -1,0 +1,33 @@
+namespace bvideo.scene
+
+priv fn edge_page(form: str, angle: str, w: f64, h: f64, stop: str) -> str {
+    // A box that is half a pixel larger than its gradient is refused, so it is larger than that here.
+    let more = if form == "size" { 10.0 } else { 0.0 }
+    let size = if form == "size" { "${w}px ${h}px" } else { "auto" }
+    "<div id=\"root\" style=\"position: relative; width: 160px; height: 160px; background-color: #fff\"><div style=\"position: absolute; left: 8px; top: 8px; width: ${w.ceil() + more}px; height: ${h.ceil() + more}px; background: linear-gradient(${angle}deg, #f00 $stop, #00f $stop) 0 0/$size no-repeat\"></div></div></body>"
+}
+
+test "a hard edge on the centres of pixels gets a warning, and one between pixels is drawn as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (warned, right, wrong) = (0u64, 0u64, "")
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-edges.tsv")?.lines() {
+            let p = line.split("\t")
+            let (w, h) = (std.num.parse_f64(p[2]) ?? 0.0, std.num.parse_f64(p[3]) ?? 0.0)
+            let on_pixels = p[5] == "right"
+            let got = match draw_page([], [], [], edge_page(p[0], p[1], w, h, p[4]), 160, 160, if on_pixels { "" } else { "BV5013 background-image" })? {
+                .Ok(pixels) => pixels,
+                .Err(why) => { wrong.push("$line: $why\n"); continue },
+            }
+            if !on_pixels { warned += 1; continue }
+            // Where the colour changes, from the left or from above.
+            let long = if p[1] == "90" || p[1] == "270" { w } else { h }
+            let at = if p[4].ends_with("%") { long * (std.num.parse_f64(p[4][0..p[4].len() - 1]) ?? 0.0) / 100.0 } else { std.num.parse_f64(p[4][0..p[4].len() - 2]) ?? 0.0 }
+            let forward = p[1] == "90" || p[1] == "180"
+            let edge = (if forward { at } else { long - at }).round().to_u64()
+            let reds: Vec<bool> = [got[(if long == w && (p[1] == "90" || p[1] == "270") { 9 * 160 + 8 + k } else { (8 + k) * 160 + 9 }) * 4] == 255 for k in 0..long.to_u64()]
+            let changes = [k for k in 1..reds.len() if reds[k] != reds[k - 1]]
+            if changes == [edge] && reds[0] == forward { right += 1 } else { wrong.push("$line: $changes\n") }
+        }
+        assert "$warned $right\n$wrong" == "928 272\n"
+    }
+}

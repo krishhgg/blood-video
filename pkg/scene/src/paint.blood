@@ -556,6 +556,7 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if is_group { p.commands.push(.PushGroup) }
     if colour is .Some(c) { p.commands.push(c) }
     for l in drawn {
+        p.warn_of_hard_edge(at, l, "background-image")
         // What is cut already has square corners here.
         let shows_corners = filled.radii != SQUARE_RADII && (has_border || is_part)
         if shows_corners { p.push_clip(at, "background-image", filled) }
@@ -601,8 +602,8 @@ fn Painter.ring(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
         if p.is_box_on_page(at) { p.refuse(at, "background-clip", "a border made of two backgrounds is not supported in an element that is scaled, turned, or moved by a part of a pixel with a transform", "Remove the transform, move the element with `left` and `top`, or put one element inside of another.") }
         return
     }
-    if (is_thin_and_round || count == 3) && !p.lies_on_pixels(at) {
-        if p.is_box_on_page(at) { p.refuse(at, "background-clip", "a border of 1 px made of two backgrounds, and one made of three, is not supported in an element with round corners that starts or ends between two pixels", "Give the element a place and a size in whole pixels, or a border of 2 px made of two backgrounds.") }
+    if !p.lies_on_pixels(at) && (is_thin_and_round || (count == 3 && !(is_wide(layers[0]) && is_wide(layers[1]) && !p.grows_down(at)))) {
+        if p.is_box_on_page(at) { p.refuse(at, "background-clip", "a border of 1 px made of two backgrounds is not supported in an element with round corners that starts or ends between two pixels. One made of three is only supported there with `background-size: 200%` and a height that rounding does not make larger", "Give the element a place and a size in whole pixels.") }
         return
     }
     if is_thin_and_round && p.is_box_on_page(at) {
@@ -613,7 +614,7 @@ fn Painter.ring(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
     for i in 0..count - 1 { copies.push(p.copies(at, layers[i].lie, all)) }
     let is_alone = count == 2 && copies[0] == .Whole
     let drawn: Vec<bvideo.contract.Command> = []
-    for i in 0..count - 1 { if layers[i].image is .Gradient(g) { if p.gradient(at, if is_alone { shape } else { square(shape) }, NO_BORDERS, g, copies[i]) is .Some(c) { drawn.push(c) } } }
+    for i in 0..count - 1 { if layers[i].image is .Gradient(g) { if p.gradient(at, if is_alone { shape } else { square(shape) }, NO_BORDERS, g, copies[i]) is .Some(c) { p.warn_of_hard_edge(at, c, "background-image"); drawn.push(c) } } }
     // The corners cover all of these once: docs/contracts/display-list.md, "Layers with repeated gradients".
     let is_cut = is_round && !is_alone && drawn.len() > 0
     let is_group = is_cut && drawn.len() > 1
@@ -634,9 +635,15 @@ priv fn is_plain_line(l: BackLayer) -> bool { if l.image is .Gradient(g) { g.kin
 /// to the right, both twice as wide as the element. With round corners and other forms too many pixels were more than 3 steps off.
 priv fn is_button(layers: Vec<BackLayer>) -> bool {
     let turned: fn(BackLayer, f64) -> bool = { l, angle => if l.image is .Gradient(g) { g.kind is .Linear(.Angle(own)) && own == angle } else { false } }
-    let is_wide: fn(BackLayer) -> bool = { l => l.lie.size == .Set { width: .Set(.Percent(200.0)), height: .Auto } }
     turned(layers[0], 90.0) && turned(layers[1], 180.0) && is_wide(layers[0]) && is_wide(layers[1]) && (if layers[0].image is .Gradient(g) { is_opaque_gradient(g) } else { false })
 }
+
+/// Whether an image is twice as wide as the element and as high as it.
+priv fn is_wide(l: BackLayer) -> bool { l.lie.size == .Set { width: .Set(.Percent(200.0)), height: .Auto } }
+
+/// Whether the element is painted higher than it is, because both of its edges go to whole pixels. The last row of a gradient with a size
+/// is not known then.
+fn Painter.grows_down(p: Painter, at: u64) -> bool { extent(p.sites[at].y, p.placed[at].height) * PX > p.placed[at].height }
 
 /// Whether the border box starts and ends on whole pixels before anything is rounded.
 fn Painter.lies_on_pixels(p: Painter, at: u64) -> bool { [p.sites[at].x, p.sites[at].y, p.placed[at].width, p.placed[at].height].all({ v => v % PX == 0 }) }
@@ -665,22 +672,44 @@ fn Painter.padding_units(p: Painter, at: u64) -> (i64, i64, i64, i64) {
 
 /// How the gradient of a box repeats. `raw` is what its size and place count from, in layout units. What cannot be drawn is reported.
 fn Painter.copies(mut p: Painter, at: u64, lie: Lie, raw: (i64, i64, i64, i64)) -> Copies {
-    let on_pixels = raw.0 % PX == 0 && raw.1 % PX == 0 && raw.2 % PX == 0 && raw.3 % PX == 0
-    let found = copies_of(lie, raw.2, raw.3, on_pixels) catch {
+    let (width, height) = (side_of(raw.0, raw.2), side_of(raw.1, raw.3))
+    let found = copies_of(lie, width, height) catch {
         NoTiles { feature, why, fix } => {
             if p.is_box_on_page(at) { p.refuse(at, feature, why, fix) }
             return .Nowhere
         },
     }
+    let m = p.map()
+    let is_between = width.size != width.raw || width.after != 0 || height.size != height.raw || height.after != 0
+    if (found is .One { .. } | .Many { .. }) && is_between && !p.is_moved_strip(at, lie) && (m[0..4] != [1.0, 0.0, 0.0, 1.0] || m[4].floor() != m[4] || m[5].floor() != m[5]) && p.is_box_on_page(at) {
+        p.refuse(at, "background-size", "a gradient with a size or a place of its own is not supported on an element that starts or ends between two pixels, if a transform moves it by a part of a pixel or does more than move it", "Give the element a place and a size in whole pixels.")
+        return .Nowhere
+    }
     if found is .Many { .. } && !stays_upright(p.map()) && p.is_box_on_page(at) {
         p.refuse(at, "background-size", "a gradient that repeats is not supported in an element that is turned, skewed or mirrored", "Remove the turn, or let the gradient fill the element.")
         return .Nowhere
     }
-    if found is .One { x, y } && (x.has_part(raw.2) || y.has_part(raw.3)) && p.map()[0..4] != [1.0, 0.0, 0.0, 1.0] && p.is_box_on_page(at) {
+    if found is .One { x, y } && (x.has_part(width.size) || y.has_part(height.size)) && p.map()[0..4] != [1.0, 0.0, 0.0, 1.0] && p.is_box_on_page(at) {
         p.refuse(at, "background-size", "one copy of a gradient with a size between whole pixels is not supported in an element with a transform that does more than move it", "Give it a size in whole pixels.")
         return .Nowhere
     }
     found
+}
+
+/// Whether this is the only gradient of an element with square corners and without a border, twice as wide as it, and a transform moves it only to
+/// the side, or by whole pixels. That is how a light runs along something that is centred with `translateX(-50%)`. Recorded for docs/css.md, "Painting".
+fn Painter.is_moved_strip(p: Painter, at: u64, lie: Lie) -> bool {
+    let s = p.boxes[at].style
+    let m = p.map()
+    let is_plain = s.back.images.len() == 1 && lie.size == .Set { width: .Set(.Percent(200.0)), height: .Auto } && lie.repeat_x == .Always && lie.repeat_y == .Always
+    is_plain && m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[5].floor() == m[5] && s.corners == SQUARE && s.border == NO_BORDERS && !p.grows_down(at)
+}
+
+/// Warns if a hard edge can lie one pixel further along.
+fn Painter.warn_of_hard_edge(mut p: Painter, at: u64, c: bvideo.contract.Command, property: str) {
+    if has_edge_on_centres(c, p.map()) && p.is_box_on_page(at) {
+        p.found.warning("BV5013", property, "a gradient changes its colour at once, exactly in the middle of a row or column of pixels, so the picture may differ. That row or column can have the other colour", p.boxes[at].source.clone(), "Put the change on a whole pixel: use a stop in whole pixels, or an even size with `50%`.")
+    }
 }
 
 /// Whether a transform only moves and scales, and mirrors nothing.
