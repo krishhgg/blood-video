@@ -39,6 +39,10 @@ export function cancelRender(reason: unknown): never {
   throw error;
 }
 
+const ALL = Object.freeze({ delayRender, continueRender, cancelRender });
+/** Docs, use-delay-render: the three functions. There is only one render here, so they are the same ones, and the same in every frame. */
+export const useDelayRender = (): Readonly<typeof ALL> => ALL;
+
 export const openHolds = (): string[] => [...holds.values()].map(({ name }) => name);
 export const wasCancelled = (): boolean => cancelled;
 /** Called when a composition is mounted or thrown away. Every hold after the first call belongs to a frame. */

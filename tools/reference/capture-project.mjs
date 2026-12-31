@@ -14,6 +14,7 @@ import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { finishFolder, outputFolder, REPO, save, sha256 } from "./lib/files.mjs";
 import { decode } from "./lib/compare.mjs";
+import { checkSystem, system } from "./lib/system.mjs";
 import { proveLines, textLines } from "./lib/text-lines.mjs";
 
 const { values: args } = parseArgs({
@@ -23,6 +24,7 @@ if (!args.project || !args.composition) throw new Error("Give --project and --co
 if (!/^[\w-]+$/.test(args.project) || !existsSync(join(REPO, "fixtures", args.project, "src/Root.tsx"))) {
   throw new Error(`--project must be the name of a folder in fixtures/ with a src/Root.tsx, not "${args.project}". Projects in other places are not supported`);
 }
+checkSystem();
 const concurrency = Number(args.concurrency);
 if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a whole number from 1");
 const out = outputFolder(args.out, join("out/projects", `${args.project}-${args.composition}`));
@@ -85,7 +87,7 @@ try {
   save(join(out, "text.json"), { version: 0, source: `rectangles of the characters in ${version}`, width, height, frames });
   save(join(out, "environment.json"), {
     command: `node tools/reference/capture-project.mjs --project ${args.project} --composition ${args.composition}`,
-    ...lab.machine(),
+    ...system(),
     versions: lab.versions,
     browser: version,
     changedFromRemotionDefaults: ["--disable-lcd-text"],

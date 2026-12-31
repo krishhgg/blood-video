@@ -28,7 +28,7 @@ The same packets always give the same bytes, in whatever order the tracks arrive
 
 ## Sound and pictures together
 
-At the same time, sound comes before the picture. The sound that is heard when a key picture appears goes into that picture's cluster, because the guidelines ask for it. There is one exception: if another picture lies between the two, the sound stays in the cluster before. Times in a file must not go back, and that rule is the stronger one.
+At the same time, sound comes before the picture. The sound that is heard when a key picture appears goes into that picture's cluster, because the guidelines ask for it. There is one exception: if another picture lies between the two, the sound stays in the cluster before. Times in a file must not go back, and that rule is the stronger one. Sound that has ended when the picture appears stays before it, however long the pause is. A block says its time in its cluster with 15 bits, so at most 32,767 ms. The writer stops with an error if a time does not fit there, and never cuts it.
 
 **The first sound.** An Opus decoder drops some samples at the start, 312 of them with libopus at its usual settings. In the contract they come before time zero. WebM cannot say that. It stores the sound that much later and says so in `CodecDelay`, which a player takes off again.
 

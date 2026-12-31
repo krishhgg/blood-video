@@ -13,7 +13,7 @@ They are drafts. A v0 format can change in any pull request that also updates it
 | [Diagnostics](diagnostics.md) | every part | people and tools | text, JSON |
 | [Font lock file](font-lock.md) | project | bundler | JSON, written for people |
 
-[AudioTimeline](audio-timeline.md) and [pictures of a video](video.md) are provisional notes, not contracts.
+[Sound](audio-timeline.md) says what the audio records of SceneOps mean, and where a time is rounded to a sample. [Pictures of a video](video.md) is a provisional note, not a contract.
 
 ## Rules for the binary formats
 
