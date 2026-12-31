@@ -49,6 +49,9 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
     // With the colours compared, only the rest counts.
     let same = got.clone()
     same.text.color = c.style.text.color
+    same.text.wide = c.style.text.wide.clone()
+    same.has_new_color = c.style.has_new_color
+    same.mixes_current = c.style.mixes_current
     same.background = c.style.background
     same.border = c.style.border
     for i in 0..same.shadows.len() { same.shadows[i].color = c.style.shadows[i].color }
@@ -219,6 +222,18 @@ test "what an animation cannot do is reported" {
     assert reports("@keyframes a { from { transform: rotate(9deg) } to { transform: scale(2) } }", "animation: a 1s") == ["BV2006 @keyframes a: transform"]
     assert reports("@media (hover) { @keyframes a { to { top: 0 } } }", "animation: a 1s") == ["BV2006 @keyframes a"]
     assert reports("@keyframes a { to { top: 0 } }", "animation: a 1s; animation-composition: add") == ["BV2002 animation-composition: add"]
+    assert reports("@keyframes a { to { text-transform: uppercase } }", "animation: a 1s") == ["BV2006 @keyframes a { text-transform: uppercase } (1.css:1)"]
+    assert reports("@keyframes a { to { vertical-align: 3px } }", "animation: a 1s") == ["BV2006 @keyframes a { vertical-align: 3px } (1.css:1)"]
+    // Mixed in Oklab in a browser, if one of the two has a newer form.
+    let fade = "@keyframes a { from { background-color: #fff } to { background-color: #000 } }"
+    assert reports("@keyframes a { from { color: oklch(0.7 0.15 200) } to { color: #fff } }", "animation: a 1s") == ["BV2006 @keyframes a: color"]
+    assert reports("@keyframes a { to { color: #fff } }", "animation: a 1s; color: oklch(0.7 0.15 200)") == ["BV2006 @keyframes a: color"]
+    assert reports("@keyframes a { from { background-color: currentcolor } to { background-color: #000 } }", "animation: a 1s; color: oklch(0.7 0.15 200)") == ["BV2006 @keyframes a: background-color"]
+    assert reports("@keyframes a { from { background-color: oklch(0.7 0.15 200) } }", "animation: a 1s; background-color: #fff") == ["BV2006 @keyframes a: background-color"]
+    // The colour of the text is another one, as in most projects with Tailwind.
+    assert reports(fade, "animation: a 1s; color: oklch(0.7 0.15 200)") == [] && reports(fade, "animation: a 1s") == []
+    // A colour that is made from that of the text would move with it.
+    assert reports("@keyframes a { from { color: #f00 } to { color: #00f } }", "animation: a 1s; background-color: color-mix(in srgb, currentcolor, red)") == ["BV2006 @keyframes a: color"]
     // It never runs, so nothing in it counts.
     assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: none") == []
 }

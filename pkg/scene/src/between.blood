@@ -277,6 +277,7 @@ priv fn nothing_like(t: Transform) -> Transform fails { BadValue } {
         .Scale { .. } => .Scale { x: 1.0, y: 1.0 },
         .Rotate(_) => .Rotate(0.0),
         .Skew { .. } => .Skew { x: 0.0, y: 0.0 },
+        .Layer => .Layer,
         .Matrix(_) => fail BadValue {},
     }
 }

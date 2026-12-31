@@ -63,6 +63,17 @@ for (const [property, values] of Object.entries(pairs)) for (const a of values) 
 }
 // The text colour is part of other values.
 for (const property of ["background-color: currentcolor", "border-top: 2px solid", "box-shadow: 0 0 4px"]) add("@keyframes a { from { color: #f00 } to { color: #00f } }", `${property}; animation: a 2s linear`, property.split(":")[0] === "border-top" ? "border-top-color" : property.split(":")[0], short);
+// Read since then.
+const later = {
+  translate: ["none", "10px 40%", "-20% 8px", "0px"], rotate: ["none", "90deg", "-0.5turn", "720deg"], scale: ["none", "2", "0.5 3", "0"], "object-position": ["50% 50%", "10px 20px", "0% 100%", "right 10px top 5%"],
+  color: ["oklch(0.7 0.15 200)", "#fff", "rgb(100.4 20.2 0)", "#f00"], "background-color": ["oklch(0.7 0.15 200)", "#fff", "color-mix(in srgb, currentcolor, red)", "currentcolor"],
+};
+for (const [property, values] of Object.entries(later)) for (const a of values) for (const b of values) {
+  if (a === b) continue;
+  add(`@keyframes a { from { ${property}: ${a} } to { ${property}: ${b} } }`, "color: #336699; animation: a 2s linear", property, short);
+  if (values.indexOf(a) < 2) add(`@keyframes a { to { ${property}: ${b} } }`, `color: #336699; ${property}: ${a}; animation: a 2s cubic-bezier(0.5, -1, 0.5, 2)`, property, short);
+}
+for (const own of ["currentcolor", "color-mix(in srgb, currentcolor, red)", "oklch(0.7 0.15 200)"]) add("@keyframes a { from { color: #f00 } to { color: #00f } }", `background-color: ${own}; animation: a 2s linear`, "background-color", short);
 
 const browser = await launch();
 const page = await browser.newPage();
