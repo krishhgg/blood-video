@@ -148,3 +148,9 @@ export const READS = [
   ["transform", `translate3d(0, ${LONG}px, 0)`, `translate3d(0px, ${SHORT}px, 0px)`],
   ["transform", `translate3d(${LONG}px, 0, 0)`, `translate3d(${SHORT}px, 0px, 0px)`],
 ];
+
+/** Names that are asked for with `in`, to see which ways of writing a browser knows. */
+export const SPELLED = words("transform backgroundColor background-color BackgroundColor background-Color cx d r cssFloat float floot WebkitTransform webkitTransform -webkit-transform webkit-transform Webkit-transform MozTransform msTransform Transform nope --a cssText length setProperty toString constructor webkit Webkit");
+function words(text) {
+  return text.split(" ");
+}

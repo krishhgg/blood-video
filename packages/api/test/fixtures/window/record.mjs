@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import * as asked from "./questions.ts";
 
 const { HEARD, LOADING } = asked;
-const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING];
+const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING, ...asked.DETACHED];
 
 const [chrome, check] = process.argv.slice(2);
 if (chrome === undefined) throw new Error("Give the path of Chrome");

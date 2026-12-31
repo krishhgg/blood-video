@@ -2,10 +2,10 @@
 // If frames can come in any order, there is still no window: typeof window is "undefined", and any other part of it is BV3007. If the time
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
-import { isEvaluating, only, pageSize, videoTime } from "./environment.ts";
+import { addToDocument, isEvaluating, only, pageSize, videoTime } from "./environment.ts";
 import { AbortController, AbortSignal } from "./abort.ts";
 import { getComputedStyle } from "./computed-style.ts";
-import { elementOf } from "./element.ts";
+import { elementOf, MAKE, makeElement, makeElementNS } from "./element.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
 import { isStandIn, knowKinds, missingFunction } from "./missing-function.ts";
@@ -70,6 +70,7 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
+  addToDocument({ [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS });
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
   knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value), (value) => value === page);

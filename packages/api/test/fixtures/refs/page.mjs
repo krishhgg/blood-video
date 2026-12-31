@@ -1,7 +1,7 @@
 import { createElement, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { CASES, ONE_OF_TWO, READS, REFUSED } from "./cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED } from "./cases.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
 const childrenOf = (children) => (Array.isArray(children) ? children : children?.tag ? createElement(children.tag, null, children.children) : children);
@@ -66,7 +66,26 @@ function readBack(name, text) {
   return element.style.getPropertyValue(name);
 }
 const reads = [...READS, ...ONE_OF_TWO].map(([name, text, expected]) => [name, text, readBack(name, text), expected]).map(([name, text, back, expected]) => (expected === undefined || back === expected ? [name, text, back] : [name, text, back, { expected }]));
+// Every style that the browser has a name for, as CSS writes it, and names in it that these do not explain.
+const { style } = document.createElement("div");
+const inStyle = [];
+for (const name in style) if (typeof style[name] === "string" && name !== "cssText") inStyle.push(name);
+const names = [...new Set(inStyle.map((name) => (name === "cssFloat" ? "float" : name.replace(/^webkit/, "-webkit").replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`))))].sort();
+// What belongs together: setting one gives the other a value too, or one that does so has both. `all` would put everything into one group.
+const groups = new Map(names.map((name) => [name, [name]]));
+for (const name of names) {
+  if (name === "all") continue;
+  style.cssText = "";
+  style.setProperty(name, "inherit"); // Every property takes it. What is only for rules such as @font-face does not, and has no value here.
+  for (const other of names) {
+    if (other === "all" || style.getPropertyValue(other) === "" || groups.get(other) === groups.get(name)) continue;
+    const both = [...groups.get(name), ...groups.get(other)].sort();
+    for (const one of both) groups.set(one, both);
+  }
+}
+style.cssText = "";
+const spelled = SPELLED.map((name) => [name, name in style]);
 const [, browser] = /((?:Headless)?Chrome\/[\d.]+)/.exec(navigator.userAgent) ?? [];
 const out = document.body.appendChild(document.createElement("pre"));
 out.id = "out";
-out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, cases, reads }))));
+out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, cases, reads, groups: [...new Set(groups.values())], spelled, inStyle }))));

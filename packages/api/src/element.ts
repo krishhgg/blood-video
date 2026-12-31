@@ -6,7 +6,8 @@ import { refuse } from "./problem.ts";
 import { layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
-import { type HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
+import { STYLE_NAMES } from "./style-names.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
 const words = (text: string) => new Set(text.trim().split(/\s+/));
@@ -101,18 +102,20 @@ const FIX = "Calculate it from useCurrentFrame(), and give it to the element as 
 type Report = (part: string, why?: string, fix?: string) => never;
 const NOT_THERE = "this part of an element is not supported";
 const UNSURE = "a browser may write this value in another way, so it cannot be read back here";
+const TOGETHER = "another part of the style that is set may give it a value, or take it away";
 
 /**
  * An object that has the given parts and reports everything else. `other` is asked first about a name that is not in `parts`. A symbol, and what
- * a promise or JSON.stringify() asks for, is simply not there. Neither is what is in `absent`, because a browser has no such part.
+ * a promise or JSON.stringify() asks for, is simply not there. Neither is what is in `absent`, because a browser has no such part. `isThere`
+ * answers `in` where all names are known.
  */
-function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype): object {
+function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype, isThere: ((part: string) => boolean) | null = null): object {
   return new Proxy(
     Object.create(kind) as object,
     {
       get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : Object.hasOwn(parts, part) ? parts[part]!() : absent.includes(part) ? undefined : other(part)),
       set: (_, part, value) => (typeof part === "symbol" ? report(String(part)) : write(part, value), true),
-      has: (_, part) => typeof part !== "symbol" && !absent.includes(part) && (Object.hasOwn(parts, part) || report(`${JSON.stringify(part)} in`)),
+      has: (_, part) => typeof part !== "symbol" && !absent.includes(part) && (Object.hasOwn(parts, part) || (isThere === null ? report(`${JSON.stringify(part)} in`) : isThere(part))),
       ownKeys: () => report("the list of its parts"),
       defineProperty: (_, part) => report(String(part)),
       deleteProperty: (_, part) => report(`delete ${String(part)}`),
@@ -124,6 +127,22 @@ function reporting(report: Report, parts: Record<string, () => unknown>, other: 
 
 /** For a name in JavaScript, such as backgroundColor, webkitLineClamp or background-color. https://drafts.csswg.org/cssom/#css-property-to-idl-attribute */
 const nameOf = (part: string) => cssName(part.startsWith("webkit") ? part.replace(/^webkit(?=[A-Z])/, "Webkit") : part).name;
+let known: ReadonlySet<string> | null = null;
+const allNames = () => words(STYLE_NAMES.replaceAll("|", " "));
+let groups: ReadonlyMap<string, number> | null = null;
+/** Whether setting one of these two may give the other a value, if the table of short forms does not know both. */
+function belongTogether(name: string, other: string): boolean {
+  if (isKnown(name) && isKnown(other)) return false;
+  groups ??= new Map(STYLE_NAMES.split("|").slice(1).flatMap((group, index) => [...words(group)].map((one) => [one, index] as const)));
+  return groups.has(name) && groups.get(name) === groups.get(other);
+}
+/** Whether `name in element.style` is true, for a style. A browser knows background-color, backgroundColor, webkitTransform and WebkitTransform. */
+function isStyle(part: string): boolean {
+  known ??= allNames();
+  if (part === "cssFloat") return true;
+  if (part.includes("-")) return known.has(part) || (part.startsWith("webkit-") && known.has(`-${part}`));
+  return known.has(part.replace(/^[Ww]ebkit(?=[A-Z])/, "-webkit").replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
+}
 /** For setProperty() and the like. */
 const spelled = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
 const NO_STYLES = words("cssText length item parentRule getPropertyPriority");
@@ -132,9 +151,21 @@ function styleOf(node: HostElement, reportElement: Report): object {
   const report: Report = (part, why, fix) => reportElement(`style.${part}`, why, fix);
 
   const takeAway = (name: string, part: string) => {
+    if (node.writable.style.names.some((other) => other !== name && belongTogether(name, other))) report(part, TOGETHER, FIX);
     const less = withoutStyle(node.writable, name);
     if (less === null) report(part, `this is one part of a short form that is set too, such as margin-top of margin, and what is left of that has no text here`, "Set the other parts one by one, and not the short form.");
     else node.write(less);
+  };
+  /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext. Nothing of what was there stays. */
+  const writeAll = (text: string) => {
+    if (/[\\{}]|\/\*/.test(text)) report("cssText", "comments, escapes and blocks in it are not supported here", "Set the parts of .style one by one.");
+    node.write({ ...node.writable, written: null, style: { names: [], values: [] } });
+    // Not at a semicolon in brackets or quotes.
+    for (const one of text.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;])+/g) ?? []) {
+      const [, name, value] = /^\s*([\w-]+)\s*:([^]*)$/.exec(one) ?? [];
+      if (name === undefined || (!name.startsWith("--") && !isStyle(name.toLowerCase()))) continue; // A browser leaves it out.
+      if (value!.trim() !== "") write(spelled(name), value, "cssText");
+    }
   };
   const write = (name: string, value: unknown, part: string) => {
     const text = value === null ? "" : String(value).trim();
@@ -152,8 +183,8 @@ function styleOf(node: HostElement, reportElement: Report): object {
     const { names, values } = node.writable.style;
     const at = names.indexOf(name);
     // Another short form or part can have changed it.
-    if (names.some((other) => other !== name && (whenTaken(name, other) !== "stays" || whenTaken(other, name) !== "stays"))) report(part, UNSURE, FIX);
-    if (at === -1) return name.startsWith("--") || isKnown(name) ? "" : report(part, "this name is not known here, so it is not certain that a browser has it", FIX);
+    if (names.some((other) => other !== name && (whenTaken(name, other) !== "stays" || whenTaken(other, name) !== "stays" || belongTogether(name, other)))) report(part, at === -1 ? TOGETHER : UNSURE, FIX);
+    if (at === -1) return name.startsWith("--") || isStyle(name) || isKnown(name) ? "" : report(part, "this name is not known here, so it is not certain that a browser has it", FIX);
     return readBack(name, values[at]!) ?? report(part, UNSURE, FIX);
   };
 
@@ -162,7 +193,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
       const part = `setProperty(${JSON.stringify(String(name))})`;
       if (priority !== undefined && priority !== null && priority !== "") report(part, "a priority such as important is not supported here", "Remove it.");
       const inCamelCase = !String(name).startsWith("--") && cssName(String(name)).name !== spelled(String(name));
-      if (inCamelCase && isKnown(cssName(String(name)).name)) return; // A browser knows no such name, and does nothing.
+      if (inCamelCase && isStyle(String(name))) return; // A browser knows no such name, and does nothing.
       write(spelled(String(name)), value, part);
     },
     removeProperty(name: unknown): unknown {
@@ -183,11 +214,15 @@ function styleOf(node: HostElement, reportElement: Report): object {
   return reporting(
     report,
     parts,
-    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : read(nameOf(part), part)),
+    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
     (part, value) => {
+      if (part === "cssText") return writeAll(value === null ? "" : String(value));
       if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
       if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
     },
+    [],
+    Object.prototype,
+    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype,
   );
 }
 
@@ -293,3 +328,24 @@ class Behind extends Given {
 export const elementOfNode = (node: HostElement): object => (node.instance ??= new Behind(build(node), node));
 /** The node of an element that a project hands in, for example to an observer. Null for anything else. */
 export const elementOf = (value: unknown): HostElement | null => (Object(value) === value ? Behind.nodeOf(value as object) : null);
+
+// ---- Elements that the project makes itself. They are in no page, and nothing here puts them there, so nobody sees them.
+
+const [XHTML, SVG] = ["http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg"];
+const MADE_FIX = "Return the elements from the component instead.";
+/** Put together here, because the renderer takes the word in a bundle for code that makes style sheets. */
+export const MAKE = ["create", "Element"].join("");
+/** https://dom.spec.whatwg.org/#dom-document-createelement */
+export function makeElement(given: unknown, options?: unknown): object {
+  const name = String(given);
+  if (options !== undefined || !/^[a-z][a-z\d-]*$/i.test(name)) refuse("browserGlobal", `document.${MAKE}(${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+  return elementOfNode(new HostElement(name.toLowerCase(), {}));
+}
+/** https://dom.spec.whatwg.org/#dom-document-createelementns */
+export function makeElementNS(space: unknown, given: unknown, options?: unknown): object {
+  const name = String(given);
+  if (options !== undefined || (space !== XHTML && space !== SVG) || !(space === SVG ? /^[a-z][a-z\d-]*$/i : /^[a-z][a-z\d-]*$/).test(name)) {
+    refuse("browserGlobal", `document.${MAKE}NS(${JSON.stringify(space === null ? null : String(space))}, ${JSON.stringify(name)}${options === undefined ? "" : ", …"})`, "this is not supported", MADE_FIX);
+  }
+  return elementOfNode(new HostElement(name, {}, space === SVG));
+}
