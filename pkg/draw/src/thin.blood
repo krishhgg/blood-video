@@ -187,8 +187,9 @@ priv fn start_thin_walk(mut w: Walk, line: Thin) {
 }
 
 /// Writes the coverage of row `y`, as `cover_path` does, with `alpha` in it. Pieces in one pixel lie on top of each other, each
-/// with the alpha. So a line is darker where it crosses itself.
-priv fn cover_thin(line: Thin, pieces: Vec<Piece>, y: u64, alpha: u8, mut w: Walk, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
+/// with the alpha. So a line is darker where it crosses itself. A gradient has another alpha in each pixel: that is in
+/// `colors`, four bytes for each pixel. Else it is empty.
+priv fn cover_thin(line: Thin, pieces: Vec<Piece>, y: u64, alpha: u8, colors: [u8], mut w: Walk, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
     let kept = 0u64
     for k in 0..w.active.len() {
         let i = w.active[k]
@@ -213,8 +214,8 @@ priv fn cover_thin(line: Thin, pieces: Vec<Piece>, y: u64, alpha: u8, mut w: Wal
             let left = p.at + p.slope * (row + 0.5 - p.from) - 0.5
             let first = left.floor()
             let share = first + 1.0 - left
-            lay_over(first, share * part * strength, mut cells, mut touched, out.len())
-            lay_over(first + 1.0, (1.0 - share) * part * strength, mut cells, mut touched, out.len())
+            lay_over(first, share * part * strength, colors, mut cells, mut touched, out.len())
+            lay_over(first + 1.0, (1.0 - share) * part * strength, colors, mut cells, mut touched, out.len())
             continue
         }
         // The columns where the piece reaches into this row, and one more on each side.
@@ -229,7 +230,7 @@ priv fn cover_thin(line: Thin, pieces: Vec<Piece>, y: u64, alpha: u8, mut w: Wal
             let top = p.at + p.slope * (x + 0.5 - p.from) - 0.5
             let share = 1.0 - (top - row).abs()
             let part = std.f64.min(p.to, x + 1.0) - std.f64.max(p.from, x)
-            if share > 0.0 && part > 0.0 { lay_over(x, share * part * strength, mut cells, mut touched, out.len()) }
+            if share > 0.0 && part > 0.0 { lay_over(x, share * part * strength, colors, mut cells, mut touched, out.len()) }
             x += 1.0
         }
     }
@@ -243,9 +244,10 @@ priv fn cover_thin(line: Thin, pieces: Vec<Piece>, y: u64, alpha: u8, mut w: Wal
 
 /// Covers `part` of what is left of a pixel. `cells` has how much is covered, in 1/65536.
 @inline
-priv fn lay_over(x: f64, part: f64, mut cells: Vec<i64>, mut touched: Touched, columns: u64) {
+priv fn lay_over(x: f64, part: f64, colors: [u8], mut cells: Vec<i64>, mut touched: Touched, columns: u64) {
     if x < 0.0 || x >= columns.to_f64() { return }
     let i = x.to_u64()
-    cells[i] += (ONE - cells[i]) * to_fixed(part) / ONE
+    let own = if colors.is_empty() { part } else { part * colors[i * 4 + 3].to_f64() / 255.0 }
+    cells[i] += (ONE - cells[i]) * to_fixed(own) / ONE
     include_cells(mut touched, Touched { from: i, to: i + 1 })
 }

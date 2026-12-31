@@ -22,7 +22,7 @@ priv fn red_of(folder: str, n: u32) -> u8 needs { std.sys.Fs } fails { image.Err
 priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u64, output: str) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let stop = Stop.new()
     defer stop.close()
-    p.save_pngs(video, "{}", first, last, workers, stop, output)?
+    p.save_pngs(video, "{}", first, last, workers, stop, output, false)?
 }
 
 test "every frame has its own pixels and its place, also if some take longer" {
@@ -146,7 +146,7 @@ test "an error or a stop leaves nothing, and nothing takes the name of something
         let stop = Stop.new()
         defer stop.close()
         stop.ask()
-        match try p.save_pngs(video, "{}", 0, 6, 3, stop, out) { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV6021 -"] }
+        match try p.save_pngs(video, "{}", 0, 6, 3, stop, out, false) { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV6021 -"] }
         assert left_over(v)?.is_empty()
         std.sys.Fs.write(out, [7])?
         match try stored(p, video, 0, 6, 3, out) { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV6020 -"] }
@@ -184,7 +184,7 @@ test "a stop between the frames ends a render, and leaves nothing" {
                     while !over.load(.SeqCst) && !is_third_there(v) { let _ = pause.recv_timeout(1_000_000) }
                     its_stop.ask()
                 }
-                let done = try p.save_pngs(video, "{}", 0, 299, workers, stop, out)
+                let done = try p.save_pngs(video, "{}", 0, 299, workers, stop, out, false)
                 over.store(true, .SeqCst)
                 std.tasks.Task.join_ok(move asking)
                 done
