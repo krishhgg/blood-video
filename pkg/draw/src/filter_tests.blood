@@ -181,10 +181,11 @@ test "what stands in a mask is drawn as in a filter" {
 test "a blur of 0 is drawn when it is turned, and a shadow between two pixels is refused" {
     let (blur, shadow) = (bvideo.contract.Filter.Blur { deviation: 0.0 }, bvideo.contract.Filter.DropShadow { offset: at(3.0, 0.0), deviation: 0.0, color: hex(0xffffff, 1.0) })
     let turned = bvideo.contract.Transform { a: 0.96, b: 0.28, c: -0.28, d: 0.96, e: 6.0, f: -2.0 }
+    let skewed = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.3, d: 1.0, e: 0.0, f: 0.0 }
     let quarter = bvideo.contract.Transform { a: 0.0, b: 1.0, c: -1.0, d: 0.0, e: 40.0, f: 0.0 }
     let scaled: fn(f32, f32) -> bvideo.contract.Transform = { x, y => bvideo.contract.Transform { a: x, b: 0.0, c: 0.0, d: y, e: 20.0, f: 0.0 } }
     for (filter, matrix, drawn) in [
-        (blur, turned, true), (blur, quarter, true), (bvideo.contract.Filter.Blur { deviation: 0.5 }, turned, false), (blur, scaled(1.3, 1.3), true), (blur, scaled(-1.0, 1.0), true), (blur, scaled(-1.0, -1.0), true), (blur, scaled(0.0, 1.0), true)
+        (blur, turned, true), (blur, quarter, true), (bvideo.contract.Filter.Blur { deviation: 0.5 }, turned, true), (bvideo.contract.Filter.Blur { deviation: 0.5 }, skewed, false), (blur, scaled(1.3, 1.3), true), (blur, scaled(-1.0, 1.0), true), (blur, scaled(-1.0, -1.0), true), (blur, scaled(0.0, 1.0), true)
         (bvideo.contract.Filter.Grayscale { amount: 1.0 }, turned, true)
         (shadow, scaled(1.0, 1.0), true), (shadow, scaled(1.3, 1.0), false), (shadow, scaled(1.0, 1.3), true), (shadow, scaled(2.0, 2.0), true)
     ] {

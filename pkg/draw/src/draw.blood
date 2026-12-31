@@ -346,7 +346,9 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 if reaches_out(functions) && !flattens(matrix) && !is_empty(room) {
                     let turns = begin.turns + outer.len()
                     let faint = groups.len() > 0 && groups[groups.len() - 1].faint
-                    let (end, part) = prepare_part(mut d, list, mut plan, functions, .Filter, Start { at: i + 1, matrix, turns, width: w, height: h, filters: begin.filters + 1, faint }, room)?
+                    let inner = Start { at: i + 1, matrix, turns, width: w, height: h, filters: begin.filters + 1, faint }
+                    let lone: Option<bvideo.contract.Rect> = if only_turns(matrix) { lone_blurred_box(list, i) } else { .None }
+                    let (end, part) = if lone is .Some(rect) { prepare_turned_blur(mut d, list, mut plan, rect, functions, inner, room)? } else { prepare_part(mut d, list, mut plan, functions, .Filter, inner, room)? }
                     next = end + 1
                     if part is .Some((number, area)) { steps.push(Step.Part { part: number, area, weight: 256, plain: is_plain(sides_around(fences, fences.len(), groups), area, h.to_u64(), false), shape: .None }) }
                 } else {

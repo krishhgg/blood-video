@@ -43,6 +43,9 @@
 //   whole    end                       an element with `isolation: isolate`, which such an element cannot look out of
 //
 // `BLENDS=1 node capture_filters.mjs SEED` records 400 random ones.
+//
+// `node capture_filters.mjs turned-blurs` records turned-blurs.png and turned-blurs.tsv, a `blur()` in an element that is turned, around one box.
+// `TURNED=1 node capture_filters.mjs SEED` records 400 random ones. A `run` can have a radius at the end.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -195,6 +198,17 @@ const blends = () => [
   }).flatMap(([name, make]) => [...MODES.slice(0, 3), "darken"].map((m) => [`${name}, ${m}`, make(`blend ${m} 1`)])),
 ];
 
+// A blur in an element that is turned, around one box. Large ones reach far out of the page.
+const TURNS = { "5 degrees": [5, 1, 4, -2], "28 degrees": [28, 1, 16, -6], "-14 degrees": [-14, 1, -4, 9], "45 degrees": [45, 1, 28, -10], "a quarter": [90, 1, 46, 2], "half": [180, 1, 53, 42], "20 degrees, smaller": [20, 0.8, 16, 0], "-33 degrees, larger": [-33, 1.35, -12, 18], "7 degrees, half as large": [7, 0.5, 14, 9] };
+const turned = ([angle, scale, x, y]) => { const [c, s] = [Math.cos, Math.sin].map((f) => +(f(angle * Math.PI / 180) * scale).toFixed(6)); return `move ${c} ${s} ${-s || 0} ${c} ${x} ${y}`; };
+const BOXES = { "fill": A, "opaque fill": "fill 12 9 28 22 30,220,120,1 0", "round fill": "fill 9 6 34 28 200,40,90,0.9 9", "run": "run 8 6 36 30 255,128,0,1 0,128,255,0", "round run": "run 8 6 38 28 160,210,255,0.8 160,210,255,0 14", "yellow fill": "fill 11 9 28 20 250,240,60,1 0" };
+const turnedBlurs = () => [
+  ...Object.entries(BOXES).flatMap(([name, d]) => [0.6, 1, 1.7, 2.5, 4, 6, 9].map((v) => [`${name}, blur ${v}`, `${turned(TURNS["28 degrees"])};filter blur ${v};${d};end;end`])),
+  ...Object.entries(TURNS).flatMap(([name, t]) => ["opaque fill", "round run", "yellow fill"].flatMap((d) => [1.5, 5].map((v) => [`${d}, ${name}, blur ${v}`, `${turned(t)};filter blur ${v};${BOXES[d]};end;end`]))),
+  ...[["ray", "run -40 -60 160 500 160,210,255,0.14 160,210,255,0 80"], ["strong ray", "run 5 -6 180 300 255,240,90,1 40,90,255,0 90"], ["large fill", "fill 20 12 300 200 200,40,90,1 0"], ["large round fill", "fill 14 8 240 160 90,240,120,1 60"]].flatMap(([name, d]) => [12, 36].flatMap((v) => ["5 degrees", "28 degrees", "-14 degrees"].map((t) => [`${name}, ${t}, blur ${v}`, `${turned(TURNS[t])};filter blur ${v};${d};end;end`]))),
+  ...Object.entries({ "group around": "group 0.6", "mode around": "blend screen 1", "mode and opacity around": "blend screen 0.55", "multiply around": "blend multiply 1", "clip around": "clip 10 9 30 22 0", "round clip around": "clip 10 9 30 24 9" }).flatMap(([name, a]) => ["opaque fill", "round run"].flatMap((d) => [1.5, 5].map((v) => [`${d}, ${name}, blur ${v}`, `${a};${turned(TURNS["-14 degrees"])};filter blur ${v};${BOXES[d]};end;end;end`]))),
+];
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -224,6 +238,15 @@ const random = (seed) => {
     return [`move ${scale} 0 0 ${scale} ${part(-4, 4)} ${part(-3, 3)}`, pick([null, null, `group 0.${1 + below(9)}`]), `clip ${2 + below(12)} ${2 + below(9)} ${24 + below(20)} ${20 + below(14)} ${pick([0, 0, 0, 7])}`, pick([null, null, `group 0.${1 + below(9)}`])].filter(Boolean);
   };
   return Array.from({ length: 400 }, (_, i) => {
+    if (process.env.TURNED) {
+      // Every fourth box is much larger than the page. The others lie in it, more or less.
+      const large = !below(4), scale = pick([1, 1, 1, part(0.4, 1), part(1, 2)]), t = [pick([below(360), below(61) - 30]), scale, part(5, 50), part(5, 40)], size = large ? [80 + below(240), 80 + below(400)] : [6 + below(40), 6 + below(34)];
+      // CSS moves a box to whole pixels before it is drawn.
+      const at = size.map((n) => -below(n + 1)), radius = pick([0, 0, below(Math.min(...size) / 2 + 1), Math.floor(Math.min(...size) / 2)]), where = `${at.join(" ")} ${size.join(" ")}`;
+      const outer = pick([null, null, null, `group 0.${1 + below(9)}`, `blend ${pick(MODES)} ${pick([1, part(0.1, 1)])}`, `clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} ${pick([0, 0, 7])}`, `path ${part(2, 14)} ${part(2, 10)} ${part(20, 40)} ${part(16, 30)} ${pick([0, 6])}`]);
+      const all = [outer, turned(t), `filter blur ${large ? part(5, 40) : pick([part(0.5, 4), part(4, 14)])}`, below(2) ? `fill ${where} ${color()} ${radius}` : `run ${where} ${color()} ${color()} ${radius}`].filter(Boolean);
+      return [`random ${seed} ${i}`, [...all, ...all.slice(1).map(() => "end")].join(";")];
+    }
     if (process.env.BLENDS) {
       // A transform ends what an element mixes with. The list has a group for that, and CSS needs none.
       const scale = `0.${80 + below(20)}`, outer = pick([null, null, [`group 0.${1 + below(9)}`], ["whole"], [`move 1 0 0 1 ${part(-3, 3)} ${part(-3, 3)}`, "whole"], [`move ${scale} 0 0 ${scale} 3 2`, "whole"], [`move ${TURNED}`, "whole"], [`clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} ${pick([0, 0, 7])}`]]) ?? [];
@@ -254,7 +277,7 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "rounds" ? rounds() : wanted === "panes" ? panes() : wanted === "framed" ? framed() : wanted === "blends" ? blends() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "rounds" ? rounds() : wanted === "panes" ? panes() : wanted === "framed" ? framed() : wanted === "blends" ? blends() : wanted === "turned-blurs" ? turnedBlurs() : random(Number(wanted));
 
 const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "rounds" || wanted === "panes" || wanted === "framed" || wanted === "blends" || process.env.BLENDS || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
@@ -272,7 +295,7 @@ const html = (drawing) => drawing.split(";").map((part) => {
   switch (kind) {
     case "fill": return box(...v.slice(0, 4), `background:rgba(${v[4]});border-radius:${v[5]}px`, "</div>");
     case "ring": return box(...v.slice(0, 4), `box-sizing:border-box;border:${v[6]}px solid rgba(${v[4]});border-radius:${v[5]}px`, "</div>");
-    case "run": return box(...v.slice(0, 4), `background:linear-gradient(90deg,rgba(${v[4]}),rgba(${v[5]}))`, "</div>");
+    case "run": return box(...v.slice(0, 4), `background:linear-gradient(90deg,rgba(${v[4]}),rgba(${v[5]}));border-radius:${v[6] ?? 0}px`, "</div>");
     case "image": return `<img src="${picture(v[4])}" style="left:${v[0]}px;top:${v[1]}px;width:${v[2]}px;height:${v[3]}px">`;
     // The line is as high as Poppins needs, so that the baseline is where the file says.
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
@@ -311,7 +334,7 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "rounds", "panes", "framed", "blends"].includes(wanted) ? wanted : `${process.env.BLENDS ? "blends" : process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "rounds", "panes", "framed", "blends", "turned-blurs"].includes(wanted) ? wanted : `${process.env.TURNED ? "turned-blurs" : process.env.BLENDS ? "blends" : process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 // A text of 16 px gets its baseline at 26 on these pages, and not at 27: seen in the recording, whose picture was not changed.
 if (name === "rounds") for (const c of cases) c[1] = c[1].replace("text 10 27 16", "text 10 26 16");
