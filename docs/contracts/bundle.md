@@ -32,6 +32,8 @@ The file follows [the JSON rules](README.md#rules-for-json), so a bundle has exa
 - **bytes** is the file size, at most 2^53 − 1.
 - **sha256** is 64 lowercase hex digits. The DisplayList names images and fonts by this hash. Check it with `BundleFile.matches` when you load a file.
 
+`SheetMap` in `pkg/contract` reads the map of a style sheet. `SheetMap.read(json, sheet)` checks the whole map against the text of the sheet, and `find(at)` gives the `SourcePos` for a byte of the sheet, or none if the map has nothing there: for the bundler's own comments and for a source that is `null`. A segment counts up to the next one in its line. Only a line feed ends a line of the sheet, and columns in the map are UTF-16 units. The map is not trusted. A map over 16 MiB, one with other keys than `version`, `sources`, `names` and `mappings`, one with a position outside the sheet or out of order, or a source name that is not a path inside the project is an error, and so is a byte outside the sheet.
+
 The SHA-256 of `bundle.json` identifies the whole bundle.
 
 The reader does not open the listed files, so the loader must report a missing or changed one.
