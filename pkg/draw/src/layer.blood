@@ -75,10 +75,13 @@ priv struct Group {
     result: Option<u64>
     /// Its `PushLayer`, `PushFilter`, `PushMask` or `UseMask` in the list.
     command: u64
-    /// Where its steps begin.
+    /// Where its steps begin, and where those of its contents do.
     step: u64
+    inside: u64
     /// What the clips around it leave, and how many of those there are.
     room: Area
+    /// What a backdrop directly in it can see: `room`, or less in a filter.
+    sight: Area
     fences: u64
     /// Whether it or a group around it is so weak that nothing in it counts.
     faint: bool

@@ -146,9 +146,13 @@ They are elements with the CSS property `backdrop-filter`. What lies behind such
   - **The mask counts for the result and for the contents, for each by itself.** Both are first multiplied by the byte of `opacity`, `round(byte * opacity / 255)`. Then the alpha `m` of the mask counts like the share of each pixel that a shape covers, and the two round in different ways. The result: `ceil(byte * m / 256)`, then blended to the nearest step, `color + round(there * (255 - alpha) / 255)`. The contents: `floor(byte * (m + 1) / 256)`, then `color + floor(there * (256 - alpha) / 256)`. So with the alpha `m` of the mask, what lies behind `B`, the changed `R` and an opacity `o`, a pixel without contents is `B * (1 - m * o) + R * m * o`, and contents with the alpha `c` cover `c * m * o` of that. It is not one picture of both with one mask.
   - Where nothing of the mask is drawn, the element changes nothing.
   - **Without the flag** a PushMask in a backdrop is one of its contents. It says nothing about the result.
+- **In a PushFilter** with a `blur()` or a `drop-shadow()`:
+  - The surface is a clear picture, and the filter changes the picture with the backdrop in it. So a backdrop over nothing is clear and has no shadow.
+  - That picture is only as large as what is in it: the smallest upright box of whole pixels around all drawings and all boxes of backdrops inside of the PushFilter, each cut by the clips inside of it. It cuts the box of the backdrop like the page does, so the blur mirrors there. If something outside of a clip is drawn too, also before or after it, the backdrop in the clip sees further than the clip.
+  - The clips around the PushFilter and the page cut it too, but further out: three deviations of each blur and the length of the offset of each shadow, on each side, in whole pixels.
 - **The order in CSS** is `opacity`, then `backdrop-filter`. The writer sends one PushBackdrop with the opacity in place of a PushLayer, because a PushLayer around it would be the surface that it reads.
 
-`pkg/draw` refuses the command by name with `drop-shadow()` in it, under a turn, a skew, a mirror or a scale that is not the same in both directions, inside of a `blur()` or a `drop-shadow()`, and inside of another one whose contents are moved as a picture. With `masks_result` it also refuses round corners in `shape`, and a box, contents or a clip that begin or end between two pixels.
+`pkg/draw` refuses the command by name with `drop-shadow()` in it, under a turn, a skew, a mirror or a scale that is not the same in both directions, and inside of another one whose contents are moved as a picture. With `masks_result` it also refuses round corners in `shape`, and a box, contents or a clip that begin or end between two pixels.
 
 ## Paths
 

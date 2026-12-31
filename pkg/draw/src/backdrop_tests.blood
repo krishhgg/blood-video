@@ -102,6 +102,23 @@ test "backdrops with a mask on the same element look like in Chromium" {
     }
 }
 
+test "backdrops in an element with a blur or a shadow look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "backdrops-in-filters", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // docs/drawing.md has these: a scaled image that is alone, and boxes that a scale puts between two pixels.
+            let limit = if name.starts_with("right of the page") { 60 } else if name.starts_with("smaller around") { 74 } else if name.starts_with("smaller") { 27 } else if name.contains("round clip") { 5 } else { 3 }
+            if d.largest > limit || d.ssim < 0.985 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "55 45 31465 2adf26239c3a8321ef62e721ae504aad71930b48eca76b4d9fa248069761ba67"
+    }
+}
+
 test "cards that cut a backdrop between two pixels look like in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let all: Vec<u8> = []
@@ -152,8 +169,7 @@ test "backdrops that would differ from Chromium are refused" {
             ("move -1 0 0 1 50 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported in an element that is turned, skewed or mirrored")
             ("move 1.2 0 0 1 0 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported in an element that is scaled more in one direction than in the other")
             ("move 1.2 0 0 1.200001 0 0;backdrop 10 8 30 24 0 1 blur 2;end;end", "")
-            ("filter blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end", "`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels")
-            ("move 1 0 0 1 0.5 0;backdrop 10 8 30 24 0 1 blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end;end", "`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels")
+            ("move 1 0 0 1 0.5 0;backdrop 10 8 30 24 0 1 blur 2;backdrop 10 8 30 24 0 1 blur 2;end;end;end", "`backdrop-filter` is not supported inside of another `backdrop-filter` that lies between two pixels")
             ("backdrop 10 8 30 24 0 1 blur 201;end", "a blur of more than 200 pixels is not supported")
             // Nothing of it can be seen.
             ("move 1 0 0 0 9 9;backdrop 10 8 30 24 0 1 blur 2;end;end", ""), ("move 0 0 0 0 9 9;backdrop 10 8 30 24 0 1 blur 2;end;end", ""), ("move -1 0 0 1 50 0;backdrop 10 8 30 24 0 0 blur 2;end;end", ""), ("move -1 0 0 1 50 0;clip 90 90 9 9 0;backdrop 10 8 30 24 0 1 blur 2;end;end;end", "")

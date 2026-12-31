@@ -310,8 +310,6 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
             p.refuse(at, "backdrop-filter", "it is not supported in an element that is scaled more in one direction than in the other", "Use the same scale in both directions, or put it on an element inside of the one with the filter.")
         } else if !s.filters.is_empty() {
             p.refuse(at, "backdrop-filter", "it is not supported together with `filter` on the same element", "Put one of them on an element around it or in it.")
-        } else if !p.around.is_empty() {
-            p.refuse(at, "backdrop-filter", "it is not supported inside of an element with `blur()` or `drop-shadow()`", "Put the element beside the one with the filter.")
         } else if s.mask.is_some() && p.shape(at).radii != square(p.shape(at)).radii {
             p.refuse(at, "backdrop-filter", "it is not supported together with a mask on the same element if that has round corners", "Use square corners, or put the mask on an element inside of the one with `backdrop-filter`.")
         } else if s.mask.is_some() && (ends_between_pixels(p.placed(at)) || ends_between_pixels(p.cut().area)) {
@@ -323,7 +321,8 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
             }
         }
     }
-    if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "before it in the same group") }
+    if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first, p.commands.len()) { p.warn_of_lone_image(at, "before it in the same group") }
+    if s.opacity > 0.0 && !p.around.is_empty() && is_after_lone_image(p.commands) { p.warn_of_lone_image(at, "in a group before an element around it") }
     // This mask is one gradient over the whole box. Recordings show that it counts for the result too. Any other kind has to be refused.
     p.commands.push(.PushBackdrop { shape: p.shape(at), functions: s.backdrop.clone(), opacity: f(s.opacity), masks_result: s.mask.is_some() })
     let c = p.cut().area
@@ -381,10 +380,31 @@ priv fn begin_of_group(commands: Vec<bvideo.contract.Command>) -> Option<u64> {
     .None
 }
 
-/// Whether one image is all that is drawn from `first` on, and in another size than it has. Chromium then scales it in another way.
-priv fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64) -> bool {
+/// Whether an image is alone in that way between the beginning of a group and another group in it that is still open.
+priv fn is_after_lone_image(commands: Vec<bvideo.contract.Command>) -> bool {
+    let rest = commands.clone()
+    while begin_of_group(rest) is .Some(first) {
+        rest.truncate(first - 1)
+        // What the inner group is in does not change the image.
+        while rest.len() > 0 && (rest[rest.len() - 1] is .PushClip { .. } || rest[rest.len() - 1] is .PushTransform { .. }) { rest.truncate(rest.len() - 1) }
+        if is_lone_image(rest, begin_of_group(rest) ?? 0, rest.len()) { return true }
+    }
+    false
+}
+
+/// The same between the last backdrop in the innermost open group and the end.
+priv fn ends_with_lone_image(commands: Vec<bvideo.contract.Command>) -> bool {
+    let (first, at) = (begin_of_group(commands) ?? 0, commands.len())
+    while at > first && !(commands[at - 1] is .PopBackdrop) { at -= 1 }
+    if at == first { return false }
+    while at < commands.len() && (commands[at] is .PopClip || commands[at] is .PopTransform || commands[at] is .PopLayer) { at += 1 }
+    is_lone_image(commands, at, commands.len())
+}
+
+/// Whether one image is all that is drawn from `first` to `end`, and in another size than it has. Chromium then scales it in another way.
+priv fn is_lone_image(commands: Vec<bvideo.contract.Command>, first: u64, end: u64) -> bool {
     let (images, scaled) = (0u64, false)
-    for i in first..commands.len() {
+    for i in first..end {
         match commands[i] {
             .DrawImage { from, to, .. } => { images += 1; scaled = scaled || from.width != to.width || from.height != to.height },
             .PushTransform { matrix, .. } => scaled = scaled || matrix.a != 1.0 || matrix.d != 1.0,
@@ -403,6 +423,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         return
     }
     while p.open.len() > p.base { p.close_clip() }
+    if !p.around.is_empty() && ends_with_lone_image(p.commands) { p.warn_of_lone_image(at, "after the last `backdrop-filter` in this element") }
     if s.mask.is_some() || s.opacity < 1.0 { p.faded -= 1 }
     if !s.filters.is_empty() {
         p.commands.push(.PopFilter)
@@ -415,7 +436,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
         p.layers -= 2
     }
     if !s.backdrop.is_empty() {
-        if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "in this element") }
+        if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first, p.commands.len()) { p.warn_of_lone_image(at, "in this element") }
         p.commands.push(.PopBackdrop)
         p.layers -= 1
         if (try p.glasses.pop()) is .Ok((_, true)) { p.warn_of_cut_backdrop(at) }

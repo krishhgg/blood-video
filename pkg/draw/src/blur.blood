@@ -107,6 +107,23 @@ priv fn margin_of(functions: Vec<bvideo.contract.Filter>, scale: Spot) -> Margin
     all
 }
 
+/// How much more Chromium takes from the contents of such filters for a backdrop in them: three deviations of a blur, to whole pixels. The way
+/// that a shadow goes counts on both sides.
+priv fn sight_of(functions: Vec<bvideo.contract.Filter>, scale: Spot) -> Margin {
+    let all = Margin { left: 0, top: 0, right: 0, bottom: 0 }
+    for f in functions {
+        let (deviation, x, y) = match f {
+            .Blur { deviation } => (deviation, 0.0f64, 0.0f64),
+            .DropShadow { offset, deviation, .. } => (deviation, offset.x.to_f64() * scale.x, offset.y.to_f64() * scale.y),
+            _ => continue,
+        }
+        let (across, down) = (deviation.to_f64() * scale.x * 3.0, deviation.to_f64() * scale.y * 3.0)
+        let whole: fn(f64) -> i64 = { v => std.num.max(to_whole((v - NEAR).ceil()), 0) }
+        all = Margin { left: all.left + whole(across + x.abs()), top: all.top + whole(down + y.abs()), right: all.right + whole(across + x.abs()), bottom: all.bottom + whole(down + y.abs()) }
+    }
+    all
+}
+
 /// `a` moved and larger on all sides, as far as it is on a surface of this size.
 priv fn spread_out(a: Area, x: i64, y: i64, across: i64, down: i64, width: u64, height: u64) -> Area {
     let at: fn(u64, i64, u64) -> u64 = { v, by, most => std.num.clamp(v.to_i64() + by, 0, most.to_i64()).to_u64() }

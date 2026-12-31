@@ -39,12 +39,12 @@ priv fn pane_of(b: Bounds, m: Matrix) -> Option<Pane> {
 /// Two scales are the same if they differ by less than this part. The numbers of the list have 32 bits.
 priv const ALIKE: f64 = 0.00001
 
-/// Why a backdrop cannot be drawn like Chromium here. `inside` says that it is on a picture for a filter or for another backdrop.
+/// Why a backdrop cannot be drawn like Chromium here. `inside` says that it is in another backdrop whose contents are moved.
 priv fn reason_against_backdrop(functions: Vec<bvideo.contract.Filter>, m: Matrix, inside: bool) -> Option<str> {
     if functions.any({ f => f is .DropShadow { .. } }) { return .Some("`drop-shadow()` in `backdrop-filter` is not supported") }
     if m.b != 0.0 || m.c != 0.0 || m.a < 0.0 || m.d < 0.0 { return .Some("`backdrop-filter` is not supported in an element that is turned, skewed or mirrored") }
     if (m.a - m.d).abs() > ALIKE * std.f64.max(m.a, m.d) { return .Some("`backdrop-filter` is not supported in an element that is scaled more in one direction than in the other") }
-    if inside { return .Some("`backdrop-filter` is not supported inside of `blur()` or `drop-shadow()`, or inside of another `backdrop-filter` that lies between two pixels") }
+    if inside { return .Some("`backdrop-filter` is not supported inside of another `backdrop-filter` that lies between two pixels") }
     if functions.any({ f => if f is .Blur { deviation } { deviation.to_f64() * std.f64.max(m.a, m.d) > MAX_FILTER_BLUR } else { false } }) { return .Some("a blur of more than 200 pixels is not supported") }
     .None
 }
@@ -84,6 +84,7 @@ priv fn mask_result(mut steps: Vec<Step>, mut groups: Vec<Group>, mut plan: Plan
     steps.push(Step.PopLayer)
     groups[n].step = steps.len()
     steps.push(Step.Nothing)
+    groups[n].inside = steps.len()
     let next = steps.len()
     push_moved(mut steps, whole, from)
     next
@@ -104,7 +105,7 @@ priv fn push_moved(mut steps: Vec<Step>, more: Vec<Step>, from: u64) {
 priv fn prepare_behind(mut plan: Plan, steps: Vec<Step>, groups: Vec<Group>, clips: u64, functions: Vec<bvideo.contract.Filter>, pane: Pane, scale: Spot, room: Area, command: u64, w: u32, h: u32) -> Option<(u64, Area)> fails { Error } {
     let inside: fn(i64, u32) -> u64 = { v, side => std.num.clamp(v, 0, side.to_i64()).to_u64() }
     let (first, _) = root_of(groups)
-    let seen = if first > 0 { groups[first - 1].room } else { Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() } }
+    let seen = if first > 0 { groups[first - 1].sight } else { Area { left: 0, top: 0, right: w.to_u64(), bottom: h.to_u64() } }
     let box = common(seen, Area { left: inside(pane.left, w), top: inside(pane.top, h), right: inside(pane.left + pane.width, w), bottom: inside(pane.top + pane.height, h) })
     let kept = common(box, room)
     if is_empty(kept) { return .None }
@@ -212,7 +213,7 @@ priv fn pop_box(mut fences: Vec<Fence>, mut steps: Vec<Step>, groups: Vec<Group>
 priv fn root_of(groups: Vec<Group>) -> (u64, u64) {
     let first = groups.len()
     while first > 0 && !groups[first - 1].root { first -= 1 }
-    (first, if first > 0 { groups[first - 1].step + 1 } else { 0 })
+    (first, if first > 0 { groups[first - 1].inside } else { 0 })
 }
 
 /// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers it. Chromium draws that where it is.
@@ -266,7 +267,25 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
 
 /// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
 /// something sticks out of the box, it goes to a whole px.
-priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>) -> Bounds {
+priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>) -> Bounds { bounds_inside(list, at, box, false) }
+
+/// All that the contents of the PushFilter `at` draw, in its space, each part cut by the clips in the filter. None without a backdrop in it that
+/// can see them.
+priv fn bounds_in_filter(list: bvideo.contract.DisplayList, at: u64) -> Option<Bounds> {
+    let open = 0u64
+    for i in at + 1..list.commands.len() {
+        match list.commands[i] {
+            .PushBackdrop { .. } => if open == 0 { return .Some(bounds_inside(list, at, .None, true)) },
+            .PushFilter { .. } => open += 1,
+            .PopFilter => if open == 0 { return .None } else { open -= 1 },
+            _ => {},
+        }
+    }
+    .None
+}
+
+/// With `whole`, what is in a backdrop counts too, and so does the box of the backdrop.
+priv fn bounds_inside(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>, whole: bool) -> Bounds {
     let own: Option<Bounds> = if box is .Some(r) { .Some(bounds_of(r)) } else { .None }
     let all = own
     let inner = 0u64
@@ -288,7 +307,7 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
             .PushBackdrop { shape, .. } => {
                 open += 1
                 inner += 1
-                if own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
+                if whole || own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
             },
             .PopLayer => if open == 0 { break } else { open -= 1 },
             .PopBackdrop => if open == 0 { break } else {
@@ -296,7 +315,7 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
                 inner -= 1
             },
             .PushFilter { functions } => spread.push(margin_of(functions, Spot { x: 1.0, y: 1.0 })),
-            .PopFilter => spread.truncate(spread.len() - 1),
+            .PopFilter => if spread.is_empty() { break } else { spread.truncate(spread.len() - 1) },
             .DrawGlyphs { size, glyphs, .. } => {
                 // The list does not have the box of a text. Only letters that begin outside count for one.
                 for g in glyphs {
@@ -309,7 +328,7 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
             command => drawn = bounds_of_drawing(command, Step.Nothing, m),
         }
         // Without a box, what is in a backdrop does not count.
-        if own is .None && inner > 0 { continue }
+        if own is .None && inner > 0 && !whole { continue }
         if drawn is .Some(b) {
             let seen = within(cut, moved(b, m))
             if has_area(seen) {
