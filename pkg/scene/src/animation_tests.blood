@@ -242,6 +242,41 @@ test "what an animation cannot do is reported" {
     assert reports("@keyframes a { to { filter: blur(3px) } }", "animation: none") == []
 }
 
+test "currentcolor is the text colour that comes out of all animations" {
+    // Chromium has rgb(128, 0, 128) or a mix of it in the first ones, and black or a mix of it with `!important`.
+    let mixed = "color-mix(in srgb, currentcolor 50%, transparent)"
+    let red_to_blue = "@keyframes c { from { color: #f00 } to { color: #00f } }"
+    let ask: fn(str, str) -> (Vec<str>, bool, str) = { css, style =>
+        let found = Findings { list: [] }
+        let s = match try { styles_at(css, "color: #000; border-top: 1px solid; $style", [500.0], mut found)? } {
+            .Ok(list) => list[0].clone(),
+            .Err(_) => Style {},
+        }
+        (["${d.code} ${d.feature}" for d in found.list], s.background == s.text.color && s.shadows.all({ one => one.color == s.text.color }), "${s.text.color == BLACK}")
+    }
+    let all = "background-color: currentcolor; box-shadow: 0 0 3px"
+    for order in ["c 1s linear, a 1s linear", "a 1s linear, c 1s linear"] {
+        assert ask("$red_to_blue @keyframes a { from, to { $all } }", "animation: $order") == ([], true, "false")
+    }
+    assert ask("@keyframes a { from, to { color: #f00; $all } } div { color: #000 !important }", "animation: a 1s") == ([], true, "true")
+    // What is made from it stops with an error, whichever animation moves the text colour.
+    for (name, value) in [("background-color", mixed.clone()), ("border-top-color", mixed.clone()), ("box-shadow", "0 0 3px $mixed"), ("background-image", "linear-gradient(currentcolor, #fff)")] {
+        let still = "@keyframes a { from, to { $name: $value } }"
+        assert ask("$red_to_blue $still", "animation: c 1s linear, a 1s linear").0 == ["BV2006 @keyframes a: $name"]
+        assert ask("$red_to_blue $still", "animation: a 1s linear, c 1s linear").0 == ["BV2006 @keyframes c: color"]
+        assert ask("@keyframes a { from, to { color: #f00; $name: $value } } div { color: #000 !important }", "animation: a 1s").0 == ["BV2006 @keyframes a: $name"]
+        // Without another text colour nothing is wrong.
+        assert ask(still, "animation: a 1s").0 == []
+        assert ask(red_to_blue, "$name: $value; animation: c 1s linear").0 == ["BV2006 @keyframes c: color"]
+    }
+    for (name, from, to) in [("background-color", "currentcolor", "#fff"), ("border-top-color", "currentcolor", "#fff"), ("box-shadow", "0 0 3px", "0 0 3px #fff")] {
+        let half = "@keyframes a { from { $name: $from } to { $name: $to } }"
+        assert ask("$red_to_blue $half", "animation: c 1s linear, a 1s linear").0 == ["BV2006 @keyframes a: $name"]
+        assert ask("$red_to_blue $half", "animation: a 1s linear, c 1s linear").0 == ["BV2006 @keyframes c: color"]
+        assert ask(half, "animation: a 1s linear").0 == []
+    }
+}
+
 test "an animated transform holds and lifts its element also where it does nothing" {
     let found = Findings { list: [] }
     let s = styles_at("@keyframes a { 50%, to { transform: none } } @keyframes b { to { opacity: 1 } }", "animation: a 1s 1s", [500.0, 1500.0, 2500.0], mut found)?

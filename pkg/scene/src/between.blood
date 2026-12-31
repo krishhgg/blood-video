@@ -8,13 +8,16 @@ priv fn mix(a: f64, b: f64, p: f64) -> f64 { a * (1.0 - p) + b * p }
 /// them change in the middle. `colors_move` says whether the text colour is animated too. Fails if a browser has a value
 /// there that we do not compute.
 priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, mut to: Style) fails { BadValue, UnknownProperty } {
+    // `currentcolor` is the text colour that comes out of all animations and of what is `!important`: recorded. `a` and `b` can
+    // have been read with another one.
+    let is_other = colors_move || a.text.wide != to.text.wide || b.text.wide != to.text.wide
     if has_colors(name) || name == "color" {
         // A style does not say which of its colours is made from that of the text.
-        if colors_move && name != "color" && (a.mixes_current || b.mixes_current) { fail BadValue {} }
+        if is_other && name != "color" && (a.mixes_current || b.mixes_current) { fail BadValue {} }
         // Colours of the newer forms are mixed in Oklab: CSS Color Level 4, section 12.1.
         if (is_new(name, a) || is_new(name, b)) && !is_same(name, a, b) { fail BadValue {} }
         if name != "color" {
-            to.mixes_current = to.mixes_current || a.mixes_current || b.mixes_current
+            to.mixes_current = to.mixes_current || a.mixes_current || b.mixes_current || is_half_current(name, a, b)
             to.has_new_color = to.has_new_color || a.has_new_color || b.has_new_color
         }
     }
@@ -23,7 +26,7 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "font-size" => if a.text.size != b.text.size || a.text.size != to.text.size { fail BadValue {} },
         "display" => if a.display != b.display || a.display != to.display || a.is_list_item != to.is_list_item { fail BadValue {} },
         "background-image" => {
-            if a.gradient != b.gradient { fail BadValue {} }
+            if a.gradient != b.gradient || (is_other && (has_stop(a, a.text.color) || has_stop(b, b.text.color))) { fail BadValue {} }
             to.gradient = a.gradient.clone()
         },
         "color" => {
@@ -73,18 +76,18 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "opacity" => to.opacity = std.f64.clamp(mix(a.opacity, b.opacity, p), 0.0, 1.0),
         "background-color" => {
             to.background_is_current = a.background_is_current && b.background_is_current
-            if colors_move && a.background_is_current != b.background_is_current { fail BadValue {} }
+            if is_other && a.background_is_current != b.background_is_current { fail BadValue {} }
             to.background = mix_color(a.background, b.background, p)
         },
         "border-top-left-radius" => to.corners.a = mix_corner(a.corners.a, b.corners.a, p)?,
         "border-top-right-radius" => to.corners.b = mix_corner(a.corners.b, b.corners.b, p)?,
         "border-bottom-right-radius" => to.corners.c = mix_corner(a.corners.c, b.corners.c, p)?,
         "border-bottom-left-radius" => to.corners.d = mix_corner(a.corners.d, b.corners.d, p)?,
-        "border-top-width" | "border-top-color" => to.sides.a = mix_side(a.sides.a, b.sides.a, a.text.color, name, p, colors_move, to.sides.a)?,
-        "border-right-width" | "border-right-color" => to.sides.b = mix_side(a.sides.b, b.sides.b, a.text.color, name, p, colors_move, to.sides.b)?,
-        "border-bottom-width" | "border-bottom-color" => to.sides.c = mix_side(a.sides.c, b.sides.c, a.text.color, name, p, colors_move, to.sides.c)?,
-        "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, colors_move, to.sides.d)?,
-        "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, colors_move)?,
+        "border-top-width" | "border-top-color" => to.sides.a = mix_side(a.sides.a, b.sides.a, a.text.color, name, p, is_other, to.sides.a)?,
+        "border-right-width" | "border-right-color" => to.sides.b = mix_side(a.sides.b, b.sides.b, a.text.color, name, p, is_other, to.sides.b)?,
+        "border-bottom-width" | "border-bottom-color" => to.sides.c = mix_side(a.sides.c, b.sides.c, a.text.color, name, p, is_other, to.sides.c)?,
+        "border-left-width" | "border-left-color" => to.sides.d = mix_side(a.sides.d, b.sides.d, a.text.color, name, p, is_other, to.sides.d)?,
+        "box-shadow" => to.shadows = mix_shadows(a.shadows, b.shadows, p, is_other)?,
         "transform" => {
             to.moves.list = mix_transforms(a.moves.list, b.moves.list, p)?
             to.transform = to.moves.in_order()
@@ -111,6 +114,24 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             to.origin_y = mix_length(a.origin_y, b.origin_y, p, false)?
         },
         _ => copy_value(name, (if p < 0.5 { a } else { b }), mut to)?,
+    }
+}
+
+/// Whether one of two colours is `currentcolor` and the other one is not, so that what is between them is made from it.
+priv fn is_half_current(name: str, a: Style, b: Style) -> bool {
+    let differs: fn(Side, Side) -> bool = { x, y => x.color.is_none() != y.color.is_none() }
+    match name {
+        "background-color" => a.background_is_current != b.background_is_current,
+        "box-shadow" => {
+            let at: fn(Vec<Shadow>, u64) -> bool = { list, i => i < list.len() && list[i].is_current }
+            for i in 0..std.num.max(a.shadows.len(), b.shadows.len()) { if at(a.shadows, i) != at(b.shadows, i) { return true } }
+            false
+        },
+        "border-top-color" => differs(a.sides.a, b.sides.a),
+        "border-right-color" => differs(a.sides.b, b.sides.b),
+        "border-bottom-color" => differs(a.sides.c, b.sides.c),
+        "border-left-color" => differs(a.sides.d, b.sides.d),
+        _ => false,
     }
 }
 
@@ -152,9 +173,10 @@ priv fn renew_colors(mut s: Style, old: bvideo.contract.Color) fails { BadValue 
     if color != old {
         // A gradient does not keep which of its colours that was.
         if s.mixes_current || has_stop(s, old) { fail BadValue {} }
-        if s.background_is_current { s.background = color }
-        for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     }
+    // Also if it did not change: a keyframe can have a colour of its own that does not count.
+    if s.background_is_current { s.background = color }
+    for i in 0..s.shadows.len() { if s.shadows[i].is_current { s.shadows[i].color = color } }
     let sides = s.sides
     s.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
 }
