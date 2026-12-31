@@ -569,7 +569,14 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     // Recorded with `record_grid.mjs images`: the same for an image that a flex box or a grid in this one stretches, if its rows are not as
     // high as the contents of the item.
     for (n, image) in open_images(boxes, at, cells, true, true, false, mut l)? {
-        if !refused.contains(image) && area_of(rows, tops, cells.items[n].row, cells.items[n].rows) != needs[n].wide { refuse_image(boxes[image], mut l) }
+        if refused.contains(image) { continue }
+        let item = cells.items[n]
+        if area_of(rows, tops, item.row, item.rows) != needs[n].wide {
+            refuse_image(boxes[image], mut l)
+        } else if boxes[image].style.width is .Set(.Percent(_)) && cells.columns.any({ t => t.most is .Share(_) }) && cells.columns[item.column..item.column + item.columns].any({ t => t.most == .Auto }) {
+            // Here the height of the row does not tell the wrong ones from the right ones. All wrong ones that we recorded had such columns.
+            l.found.warning("BV5013", "an image in a grid", "it has a width in %, a flex box or a grid stretches it, and its column is `auto` beside one in `fr`, so the picture may differ. Look at the widths of the columns: a browser can make this one narrower", boxes[image].source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
+        }
     }
 
     let baseline: Option<i64> = .None

@@ -85,7 +85,10 @@ test "what a grid cannot lay out right is reported" {
         ("<div style=\"display: grid; grid-template-columns: auto; height: 80px\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div>", "BV5001"),
         ("<div style=\"display: grid; grid-template-columns: auto\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div>", ""),
         // The row is as high as the image, and the one beside it makes it higher.
-        ("<div style=\"display: grid; grid-template-columns: auto 1fr; height: 400px; align-content: start\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div></div>", ""),
+        ("<div style=\"display: grid; grid-template-columns: auto 1fr; height: 400px; align-content: start\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div></div>", "BV5013"),
+        ("<div style=\"display: grid; grid-template-columns: auto auto\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div></div>", ""),
+        ("<div style=\"display: grid; grid-template-columns: 1fr 1fr\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div></div>", ""),
+        ("<div style=\"display: grid; grid-template-columns: auto 1fr\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%; align-self: start\"/></div></div>", ""),
         ("<div style=\"display: grid; grid-template-columns: auto 1fr\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div><div style=\"height: 300px\"></div></div>", "BV5001"),
         // Three rows of one size without a name, two of them, three of two sizes, and three in enough space.
         ("<div style=\"display: grid; height: 60px; grid-template-rows: minmax(0, 10px); grid-auto-rows: minmax(0, 40px)\"><div style=\"grid-row: 4\"></div></div>", "BV5001"),
