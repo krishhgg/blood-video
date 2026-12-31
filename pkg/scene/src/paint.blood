@@ -1290,8 +1290,8 @@ fn Painter.items(mut p: Painter, at: u64, parts: Vec<u64>) -> Vec<LineItem> {
 // Where a moving element can look different in Chromium: a warning, because we do not know the rules of Chromium there. What was
 // measured is in `docs/css.md`.
 
-/// Whether an animation of a style sheet gives the element its `transform` or `translate`. A transition that starts is an error.
-priv fn moves_by_animation(s: Style) -> bool { !s.motion.is_empty() && !s.transform.is_empty() && s.motion[0].moved.any({ name => name == "transform" || name == "translate" }) }
+/// Whether an animation of a style sheet gives the element its transform. A transition that starts is an error.
+priv fn moves_by_animation(s: Style) -> bool { !s.motion.is_empty() && !s.transform.is_empty() && s.motion[0].moved.any({ name => name == "transform" || name == "translate" || name == "rotate" || name == "scale" }) }
 
 /// What is in a box.
 @derive(Copy)
@@ -1303,6 +1303,14 @@ priv struct HeldIn {
     /// Whether two painted edges lie on the same upright line, and on the same level one.
     shares_x: bool = false
     shares_y: bool = false
+    /// Whether something painted has corners that reach half its size.
+    has_round: bool = false
+}
+
+/// Whether a corner of a box of this size is round up to the middle of its shorter side, as in a circle.
+priv fn is_round_to_half(s: Style, w: f64, h: f64) -> bool {
+    let half = std.f64.min(w, h) / 2.0
+    half > 0.0 && [s.corners.a, s.corners.b, s.corners.c, s.corners.d].any({ c => part_of(c.x, w) >= half && part_of(c.y, h) >= half })
 }
 
 priv const NOWHERE: Extent = Extent { left: 1e12, top: 1e12, right: -1e12, bottom: -1e12 }
@@ -1345,6 +1353,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
         if is_decorated(s) || p.boxes[at].content is .Image { .. } {
             let (x, y, w, h) = p.edges(at)
             let area = Extent { left: x, top: y, right: x + w, bottom: y + h }
+            out[at].has_round = is_round_to_half(s, w, h)
             add_edges(group[at], area, mut edges)
             // A shadow without blur has edges too. One that lies exactly under the box shows nothing.
             for c in s.shadows {
@@ -1360,7 +1369,13 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
                 if s.background.a > 0.0 || s.gradient.is_some() { add_edges(group[at], area, mut edges) }
             }
         }
-        for one in p.lines[at].fragments { if is_decorated(p.boxes[at].paragraph.looks[one.look].style) { add_edges(group[at], p.place_of(at, one), mut edges) } }
+        for one in p.lines[at].fragments {
+            let look = p.boxes[at].paragraph.looks[one.look].style
+            if !is_decorated(look) { continue }
+            let place = p.place_of(at, one)
+            out[at].has_round = out[at].has_round || is_round_to_half(look, place.right - place.left, place.bottom - place.top)
+            add_edges(group[at], place, mut edges)
+        }
         // For the group around it, a box with a transform is one that lies where the transform puts it.
         if group[at] == at && next > 1 && (is_decorated(s) || p.boxes[at].content is .Image { .. }) {
             let (x, y, w, h) = p.edges(at)
@@ -1400,6 +1415,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             out[at].reach = around_both(out[at].reach, area)
             out[at].shares_x = out[at].shares_x || is_x
             out[at].shares_y = out[at].shares_y || is_y
+            out[at].has_round = out[at].has_round || out[child].has_round
         }
     }
     out
@@ -1413,15 +1429,22 @@ priv fn note_part_of_a_pixel(mut p: Painter, at: u64) {
     let inside = p.insides[at]
     let m = p.map()
     let (x, y, w, h) = p.edges(at)
-    let is_turned = m[1] != 0.0 || m[2] != 0.0
-    let is_off_x = is_turned || is_part(x * m[0] + m[4]) || is_part((x + w) * m[0] + m[4])
-    let is_off_y = is_turned || is_part(y * m[3] + m[5]) || is_part((y + h) * m[3] + m[5])
-    if !is_off_x && !is_off_y { return }
+    // The numbers of a quarter turn are exact, but not always those of several transforms in each other.
+    let (is_upright, is_quarter) = (m[1].abs() < 0.000001 && m[2].abs() < 0.000001, m[0].abs() < 0.000001 && m[3].abs() < 0.000001)
+    let is_tilted = !is_upright && !is_quarter
+    // After a quarter turn the upright edges of the box are level ones in the picture.
+    let (across, across_from, down, down_from) = if is_quarter { (m[1], m[5], m[2], m[4]) } else { (m[0], m[4], m[3], m[5]) }
+    let is_off_x = is_tilted || is_part(x * across + across_from) || is_part((x + w) * across + across_from)
+    let is_off_y = is_tilted || is_part(y * down + down_from) || is_part((y + h) * down + down_from)
+    let is_scaled = (across.abs() - 1.0).abs() > 0.000001 || (down.abs() - 1.0).abs() > 0.000001
+    let is_round = inside.has_round && (is_tilted || (is_quarter && is_scaled))
+    if !is_off_x && !is_off_y && !is_round { return }
     let area = mapped(m, inside.reach)
-    let reaches_out = !p.boxes[at].style.clips && inside.reach.left <= inside.reach.right && (area.left < p.page.left || area.right > p.page.right)
+    let reaches_out = !p.boxes[at].style.clips && inside.reach.left <= inside.reach.right && (area.left < p.page.left || area.right > p.page.right) && (is_off_x || is_off_y)
     let shares = (is_off_x && inside.shares_x) || (is_off_y && inside.shares_y)
-    if !reaches_out && !shares { return }
-    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else { "two painted edges in it lie on the same line, such as a border around a background" }
-    let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
-    p.found.warning("BV5013", "transform", "an animation moves this element by a part of a pixel, and $why, so the picture may differ. Look at the edges in it: they can be sharper or have another colour in Chromium", p.boxes[at].source.clone(), fix)
+    if !reaches_out && !shares && !is_round { return }
+    let how = if is_tilted { "turns this element" } else if is_round && !reaches_out && !shares { "turns and scales this element" } else { "moves this element by a part of a pixel" }
+    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else { "there is a circle or a round border in it" }
+    let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else if is_tilted || is_round { "Compare this frame with a browser." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
+    p.found.warning("BV5013", "transform", "an animation $how, and $why, so the picture may differ. Look at the edges in it: they can be sharper or have another colour in Chromium", p.boxes[at].source.clone(), fix)
 }
