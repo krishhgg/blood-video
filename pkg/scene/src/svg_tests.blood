@@ -178,7 +178,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
         ("<image style=\"transform: scale(2)\"></image>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
-        ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "height=\"-5%\"", "BV3021 height=\"-5%\""), ("", "height=\"2em\"", "BV3021 height=\"2em\"")
+        ("", "height=\"-5%\"", "BV3021 height=\"-5%\""), ("", "height=\"2em\"", "BV3021 height=\"2em\"")
     ] {
         let (_, reports) = drawn(inside, attributes)?
         assert reports == [wanted.clone()]
@@ -400,4 +400,18 @@ test "a transform of a style on a shape that we cannot follow is reported" {
         ("<g style=\"transform: scale(9000000) scale(9)\"></g>", "", "BV2002 transform of a <g>"), ("<g style=\"rotate: 9deg\"></g>", "", "BV2001 rotate: 9deg"),
         ("<text><tspan style=\"transform: scale(2)\">a</tspan></text>", "", "BV2001 transform: scale(2); BV4004 font-family"),
     ] { assert "$inside ${std.text.join(drawn(inside, attributes)?.1, "; ")}" == "$inside $wanted" }
+}
+
+test "an <svg> with `overflow: visible` cuts nothing off" {
+    let rect = "<rect x=\"-9\" y=\"30\" width=\"60\" height=\"60\"></rect>"
+    let cut = drawn(rect)?
+    let open = drawn(rect, "style=\"overflow: visible\"")?
+    assert cut.0.contains("clip(40 40)") && !open.0.contains("clip") && open == (cut.0.replace("clip(40 40) ", "").replace(" end", ""), [])
+    // Round corners cut nothing either, and an opacity still holds the shapes together.
+    assert !drawn(rect, "style=\"overflow: visible; border-radius: 9px; padding: 2.25px\"")?.0.contains("clip")
+    assert drawn("$rect$rect", "style=\"overflow: visible; opacity: 0.5\"")?.0.contains("layer(0.5)")
+    // The box can be cut away while a shape reaches into what is seen. The clip around the `<svg>` counts.
+    let beside: fn(str) -> str = { more => "style=\"margin-left: 25px; flex-shrink: 0; $more\"" }
+    assert drawn(rect, beside("overflow: visible"), "overflow: hidden; width: 20px")?.0.contains("rect(-9 30 60 60 a1)") && !drawn(rect, beside(""), "overflow: hidden; width: 20px")?.0.contains("rect")
+    assert drawn(rect, beside("overflow: visible"), "overflow: hidden; width: 20px")?.0.contains("clip(20 40)")
 }

@@ -390,7 +390,7 @@ The lowest SSIM is 0.9757, and flat areas are equal within 2 steps. The largest 
 An `<svg>` in a page has shadow, background, border and round corners like a `<div>`, and `pkg/scene` sends the same commands for both. For the drawing in it, with "border" and "padding" of one side:
 
 - It **starts** at the corner of the box, rounded to whole pixels, plus border and padding as they are. So with a padding of 2.25 px it starts between two pixels.
-- It is **cut off** at the inside of border and padding, rounded to whole pixels.
+- It is **cut off** at the inside of border and padding, rounded to whole pixels. With `overflow: visible` it is not, at round corners neither.
 - **Round corners** are a second cut: the round box, less border and padding as they are.
 
 We measured this in local Chrome (Linux arm64). The first two rules fit in 60 of 60 random places with square corners. The next best way to round fitted in 40 of them on one side, and in 4 on the other. The third one came from 60 places with round corners. It fits in 60 of 60 others, to 0.002 px.
