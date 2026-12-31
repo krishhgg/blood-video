@@ -1,0 +1,240 @@
+F box 400 all; F serif 400 all	F	400	👋	serif	133	120
+F box 400 all; F serif 400 all	F	400	A 👋A	serif	133	120
+F box 400 all; F serif 400 latin	F	400	👋	box	133	120
+F box 400 all; F serif 400 latin	F	400	A 👋A	box	133	120
+F box 400 all; F serif 400 emoji	F	400	👋	serif	133	120
+F box 400 all; F serif 400 emoji	F	400	A 👋A	serif	133	120
+F box 400 all; F serif 400 capitals	F	400	👋	box	110	120
+F box 400 all; F serif 400 capitals	F	400	A 👋A	box	133	120
+F box 400 all; F serif 400 space	F	400	👋	box	133	120
+F box 400 all; F serif 400 space	F	400	A 👋A	box	133	120
+F box 400 all; F serif 400 both	F	400	👋	serif	133	120
+F box 400 all; F serif 400 both	F	400	A 👋A	serif	133	120
+F box 400 latin; F serif 400 all	F	400	👋	serif	133	120
+F box 400 latin; F serif 400 all	F	400	A 👋A	serif	133	120
+F box 400 latin; F serif 400 latin	F	400	👋	computer	150	120
+F box 400 latin; F serif 400 latin	F	400	A 👋A	computer	150	120
+F box 400 latin; F serif 400 emoji	F	400	👋	serif	133	120
+F box 400 latin; F serif 400 emoji	F	400	A 👋A	serif	133	120
+F box 400 latin; F serif 400 capitals	F	400	👋	computer	150	120
+F box 400 latin; F serif 400 capitals	F	400	A 👋A	computer	150	120
+F box 400 latin; F serif 400 space	F	400	👋	computer	150	120
+F box 400 latin; F serif 400 space	F	400	A 👋A	computer	150	120
+F box 400 latin; F serif 400 both	F	400	👋	serif	133	120
+F box 400 latin; F serif 400 both	F	400	A 👋A	serif	133	120
+F box 400 emoji; F serif 400 all	F	400	👋	serif	133	120
+F box 400 emoji; F serif 400 all	F	400	A 👋A	serif	133	120
+F box 400 emoji; F serif 400 latin	F	400	👋	box	133	120
+F box 400 emoji; F serif 400 latin	F	400	A 👋A	box	133	120
+F box 400 emoji; F serif 400 emoji	F	400	👋	serif	150	120
+F box 400 emoji; F serif 400 emoji	F	400	A 👋A	serif	150	120
+F box 400 emoji; F serif 400 capitals	F	400	👋	box	150	120
+F box 400 emoji; F serif 400 capitals	F	400	A 👋A	box	150	120
+F box 400 emoji; F serif 400 space	F	400	👋	box	133	120
+F box 400 emoji; F serif 400 space	F	400	A 👋A	box	150	120
+F box 400 emoji; F serif 400 both	F	400	👋	serif	133	120
+F box 400 emoji; F serif 400 both	F	400	A 👋A	serif	133	120
+F box 400 capitals; F serif 400 all	F	400	👋	serif	133	120
+F box 400 capitals; F serif 400 all	F	400	A 👋A	serif	133	120
+F box 400 capitals; F serif 400 latin	F	400	👋	computer	150	120
+F box 400 capitals; F serif 400 latin	F	400	A 👋A	computer	150	120
+F box 400 capitals; F serif 400 emoji	F	400	👋	serif	150	120
+F box 400 capitals; F serif 400 emoji	F	400	A 👋A	serif	150	120
+F box 400 capitals; F serif 400 capitals	F	400	👋	computer	150	120
+F box 400 capitals; F serif 400 capitals	F	400	A 👋A	computer	150	120
+F box 400 capitals; F serif 400 space	F	400	👋	computer	150	120
+F box 400 capitals; F serif 400 space	F	400	A 👋A	computer	150	120
+F box 400 capitals; F serif 400 both	F	400	👋	serif	133	120
+F box 400 capitals; F serif 400 both	F	400	A 👋A	serif	133	120
+F box 400 space; F serif 400 all	F	400	👋	serif	133	120
+F box 400 space; F serif 400 all	F	400	A 👋A	serif	133	120
+F box 400 space; F serif 400 latin	F	400	👋	computer	150	120
+F box 400 space; F serif 400 latin	F	400	A 👋A	computer	150	120
+F box 400 space; F serif 400 emoji	F	400	👋	serif	133	120
+F box 400 space; F serif 400 emoji	F	400	A 👋A	serif	150	120
+F box 400 space; F serif 400 capitals	F	400	👋	computer	150	120
+F box 400 space; F serif 400 capitals	F	400	A 👋A	computer	150	120
+F box 400 space; F serif 400 space	F	400	👋	computer	150	120
+F box 400 space; F serif 400 space	F	400	A 👋A	computer	150	120
+F box 400 space; F serif 400 both	F	400	👋	serif	133	120
+F box 400 space; F serif 400 both	F	400	A 👋A	serif	133	120
+F box 400 both; F serif 400 all	F	400	👋	serif	133	120
+F box 400 both; F serif 400 all	F	400	A 👋A	serif	133	120
+F box 400 both; F serif 400 latin	F	400	👋	box	133	120
+F box 400 both; F serif 400 latin	F	400	A 👋A	box	133	120
+F box 400 both; F serif 400 emoji	F	400	👋	serif	133	120
+F box 400 both; F serif 400 emoji	F	400	A 👋A	serif	133	120
+F box 400 both; F serif 400 capitals	F	400	👋	box	110	120
+F box 400 both; F serif 400 capitals	F	400	A 👋A	box	133	120
+F box 400 both; F serif 400 space	F	400	👋	box	133	120
+F box 400 both; F serif 400 space	F	400	A 👋A	box	133	120
+F box 400 both; F serif 400 both	F	400	👋	serif	133	120
+F box 400 both; F serif 400 both	F	400	A 👋A	serif	133	120
+F box 400 latin; F empty 400 emoji; F serif 400 space	F	400	👋	empty	133	120
+F box 400 latin; F empty 400 emoji; F serif 400 space	F	400	A 👋A	empty	133	120
+F serif 400 latin; F box 400 emoji; F empty 400 space	F	400	👋	box	110	120
+F serif 400 latin; F box 400 emoji; F empty 400 space	F	400	A 👋A	box	133	120
+F box 400 space; F empty 400 latin; F serif 400 emoji	F	400	👋	serif	133	120
+F box 400 space; F empty 400 latin; F serif 400 emoji	F	400	A 👋A	serif	133	120
+F serif 400 space; F box 400 latin; F empty 400 emoji	F	400	👋	empty	110	120
+F serif 400 space; F box 400 latin; F empty 400 emoji	F	400	A 👋A	empty	110	120
+F box 400 emoji; F empty 400 space; F serif 400 latin	F	400	👋	box	133	120
+F box 400 emoji; F empty 400 space; F serif 400 latin	F	400	A 👋A	box	133	120
+F serif 400 emoji; F box 400 space; F empty 400 latin	F	400	👋	serif	133	120
+F serif 400 emoji; F box 400 space; F empty 400 latin	F	400	A 👋A	serif	133	120
+F box 400 emoji; F empty 400 capitals; F serif 400 all	F	400	👋	serif	133	120
+F box 400 emoji; F empty 400 capitals; F serif 400 all	F	400	A 👋A	serif	133	120
+F serif 400 emoji; F box 400 capitals; F empty 400 all	F	400	👋	empty	110	120
+F serif 400 emoji; F box 400 capitals; F empty 400 all	F	400	A 👋A	empty	110	120
+F box 400 capitals; F empty 400 emoji; F serif 400 emoji	F	400	👋	serif	150	120
+F box 400 capitals; F empty 400 emoji; F serif 400 emoji	F	400	A 👋A	serif	150	120
+F serif 400 capitals; F box 400 emoji; F empty 400 emoji	F	400	👋	empty	150	120
+F serif 400 capitals; F box 400 emoji; F empty 400 emoji	F	400	A 👋A	empty	150	120
+F box 400 all; F empty 400 latin; F serif 400 emoji	F	400	👋	serif	133	120
+F box 400 all; F empty 400 latin; F serif 400 emoji	F	400	A 👋A	serif	133	120
+F serif 400 all; F box 400 latin; F empty 400 emoji	F	400	👋	empty	110	120
+F serif 400 all; F box 400 latin; F empty 400 emoji	F	400	A 👋A	empty	110	120
+F box 400 emoji; F empty 400 all; F serif 400 capitals	F	400	👋	empty	110	120
+F box 400 emoji; F empty 400 all; F serif 400 capitals	F	400	A 👋A	empty	133	120
+F serif 400 emoji; F box 400 all; F empty 400 capitals	F	400	👋	box	110	120
+F serif 400 emoji; F box 400 all; F empty 400 capitals	F	400	A 👋A	box	110	120
+F box 400 all; G serif 400 all	F, G	400	👋	box	110	120
+F box 400 all; G serif 400 all	F, G	400	A 👋A	box	110	120
+F box 400 all; G serif 400 all	G, F	400	👋	serif	133	120
+F box 400 all; G serif 400 all	G, F	400	A 👋A	serif	133	120
+F box 400 all; G serif 400 all	Missing, F, G	400	👋	box	110	120
+F box 400 all; G serif 400 all	Missing, F, G	400	A 👋A	box	110	120
+F box 400 all; G serif 400 emoji	F, G	400	👋	box	110	120
+F box 400 all; G serif 400 emoji	F, G	400	A 👋A	box	110	120
+F box 400 all; G serif 400 emoji	G, F	400	👋	serif	133	120
+F box 400 all; G serif 400 emoji	G, F	400	A 👋A	serif	133	120
+F box 400 all; G serif 400 emoji	Missing, F, G	400	👋	box	110	120
+F box 400 all; G serif 400 emoji	Missing, F, G	400	A 👋A	box	110	120
+F box 400 all; G serif 400 latin	F, G	400	👋	box	110	120
+F box 400 all; G serif 400 latin	F, G	400	A 👋A	box	110	120
+F box 400 all; G serif 400 latin	G, F	400	👋	box	133	120
+F box 400 all; G serif 400 latin	G, F	400	A 👋A	box	133	120
+F box 400 all; G serif 400 latin	Missing, F, G	400	👋	box	110	120
+F box 400 all; G serif 400 latin	Missing, F, G	400	A 👋A	box	110	120
+F box 400 latin; G serif 400 all	F, G	400	👋	serif	133	120
+F box 400 latin; G serif 400 all	F, G	400	A 👋A	serif	133	120
+F box 400 latin; G serif 400 all	G, F	400	👋	serif	133	120
+F box 400 latin; G serif 400 all	G, F	400	A 👋A	serif	133	120
+F box 400 latin; G serif 400 all	Missing, F, G	400	👋	serif	133	120
+F box 400 latin; G serif 400 all	Missing, F, G	400	A 👋A	serif	133	120
+F box 400 latin; G serif 400 emoji	F, G	400	👋	serif	133	120
+F box 400 latin; G serif 400 emoji	F, G	400	A 👋A	serif	133	120
+F box 400 latin; G serif 400 emoji	G, F	400	👋	serif	133	120
+F box 400 latin; G serif 400 emoji	G, F	400	A 👋A	serif	133	120
+F box 400 latin; G serif 400 emoji	Missing, F, G	400	👋	serif	133	120
+F box 400 latin; G serif 400 emoji	Missing, F, G	400	A 👋A	serif	133	120
+F box 400 latin; G serif 400 latin	F, G	400	👋	computer	150	120
+F box 400 latin; G serif 400 latin	F, G	400	A 👋A	computer	150	120
+F box 400 latin; G serif 400 latin	G, F	400	👋	computer	150	120
+F box 400 latin; G serif 400 latin	G, F	400	A 👋A	computer	150	120
+F box 400 latin; G serif 400 latin	Missing, F, G	400	👋	computer	150	120
+F box 400 latin; G serif 400 latin	Missing, F, G	400	A 👋A	computer	150	120
+F box 400 emoji; G serif 400 all	F, G	400	👋	box	133	120
+F box 400 emoji; G serif 400 all	F, G	400	A 👋A	box	133	120
+F box 400 emoji; G serif 400 all	G, F	400	👋	serif	133	120
+F box 400 emoji; G serif 400 all	G, F	400	A 👋A	serif	133	120
+F box 400 emoji; G serif 400 all	Missing, F, G	400	👋	box	133	120
+F box 400 emoji; G serif 400 all	Missing, F, G	400	A 👋A	box	133	120
+F box 400 emoji; G serif 400 emoji	F, G	400	👋	box	150	120
+F box 400 emoji; G serif 400 emoji	F, G	400	A 👋A	box	150	120
+F box 400 emoji; G serif 400 emoji	G, F	400	👋	serif	150	120
+F box 400 emoji; G serif 400 emoji	G, F	400	A 👋A	serif	150	120
+F box 400 emoji; G serif 400 emoji	Missing, F, G	400	👋	box	150	120
+F box 400 emoji; G serif 400 emoji	Missing, F, G	400	A 👋A	box	150	120
+F box 400 emoji; G serif 400 latin	F, G	400	👋	box	133	120
+F box 400 emoji; G serif 400 latin	F, G	400	A 👋A	box	133	120
+F box 400 emoji; G serif 400 latin	G, F	400	👋	box	133	120
+F box 400 emoji; G serif 400 latin	G, F	400	A 👋A	box	133	120
+F box 400 emoji; G serif 400 latin	Missing, F, G	400	👋	box	133	120
+F box 400 emoji; G serif 400 latin	Missing, F, G	400	A 👋A	box	133	120
+F box 400 capitals; G serif 400 all	F, G	400	👋	serif	133	120
+F box 400 capitals; G serif 400 all	F, G	400	A 👋A	serif	133	120
+F box 400 capitals; G serif 400 all	G, F	400	👋	serif	133	120
+F box 400 capitals; G serif 400 all	G, F	400	A 👋A	serif	133	120
+F box 400 capitals; G serif 400 all	Missing, F, G	400	👋	serif	133	120
+F box 400 capitals; G serif 400 all	Missing, F, G	400	A 👋A	serif	133	120
+F box 400 capitals; G serif 400 emoji	F, G	400	👋	serif	150	120
+F box 400 capitals; G serif 400 emoji	F, G	400	A 👋A	serif	150	120
+F box 400 capitals; G serif 400 emoji	G, F	400	👋	serif	150	120
+F box 400 capitals; G serif 400 emoji	G, F	400	A 👋A	serif	150	120
+F box 400 capitals; G serif 400 emoji	Missing, F, G	400	👋	serif	150	120
+F box 400 capitals; G serif 400 emoji	Missing, F, G	400	A 👋A	serif	150	120
+F box 400 capitals; G serif 400 latin	F, G	400	👋	computer	150	120
+F box 400 capitals; G serif 400 latin	F, G	400	A 👋A	computer	150	120
+F box 400 capitals; G serif 400 latin	G, F	400	👋	computer	150	120
+F box 400 capitals; G serif 400 latin	G, F	400	A 👋A	computer	150	120
+F box 400 capitals; G serif 400 latin	Missing, F, G	400	👋	computer	150	120
+F box 400 capitals; G serif 400 latin	Missing, F, G	400	A 👋A	computer	150	120
+F box 400 space; G serif 400 all	F, G	400	👋	serif	133	120
+F box 400 space; G serif 400 all	F, G	400	A 👋A	serif	133	120
+F box 400 space; G serif 400 all	G, F	400	👋	serif	133	120
+F box 400 space; G serif 400 all	G, F	400	A 👋A	serif	133	120
+F box 400 space; G serif 400 all	Missing, F, G	400	👋	serif	133	120
+F box 400 space; G serif 400 all	Missing, F, G	400	A 👋A	serif	133	120
+F box 400 space; G serif 400 emoji	F, G	400	👋	serif	133	120
+F box 400 space; G serif 400 emoji	F, G	400	A 👋A	serif	150	120
+F box 400 space; G serif 400 emoji	G, F	400	👋	serif	133	120
+F box 400 space; G serif 400 emoji	G, F	400	A 👋A	serif	150	120
+F box 400 space; G serif 400 emoji	Missing, F, G	400	👋	serif	133	120
+F box 400 space; G serif 400 emoji	Missing, F, G	400	A 👋A	serif	150	120
+F box 400 space; G serif 400 latin	F, G	400	👋	computer	150	120
+F box 400 space; G serif 400 latin	F, G	400	A 👋A	computer	150	120
+F box 400 space; G serif 400 latin	G, F	400	👋	computer	150	120
+F box 400 space; G serif 400 latin	G, F	400	A 👋A	computer	150	120
+F box 400 space; G serif 400 latin	Missing, F, G	400	👋	computer	150	120
+F box 400 space; G serif 400 latin	Missing, F, G	400	A 👋A	computer	150	120
+F box 400 both; G serif 400 all	F, G	400	👋	box	110	120
+F box 400 both; G serif 400 all	F, G	400	A 👋A	box	110	120
+F box 400 both; G serif 400 all	G, F	400	👋	serif	133	120
+F box 400 both; G serif 400 all	G, F	400	A 👋A	serif	133	120
+F box 400 both; G serif 400 all	Missing, F, G	400	👋	box	110	120
+F box 400 both; G serif 400 all	Missing, F, G	400	A 👋A	box	110	120
+F box 400 both; G serif 400 emoji	F, G	400	👋	box	110	120
+F box 400 both; G serif 400 emoji	F, G	400	A 👋A	box	110	120
+F box 400 both; G serif 400 emoji	G, F	400	👋	serif	133	120
+F box 400 both; G serif 400 emoji	G, F	400	A 👋A	serif	133	120
+F box 400 both; G serif 400 emoji	Missing, F, G	400	👋	box	110	120
+F box 400 both; G serif 400 emoji	Missing, F, G	400	A 👋A	box	110	120
+F box 400 both; G serif 400 latin	F, G	400	👋	box	110	120
+F box 400 both; G serif 400 latin	F, G	400	A 👋A	box	110	120
+F box 400 both; G serif 400 latin	G, F	400	👋	box	133	120
+F box 400 both; G serif 400 latin	G, F	400	A 👋A	box	133	120
+F box 400 both; G serif 400 latin	Missing, F, G	400	👋	box	110	120
+F box 400 both; G serif 400 latin	Missing, F, G	400	A 👋A	box	110	120
+G serif 400 all	Missing, G	400	👋	serif	133	120
+G serif 400 all	Missing, G	400	A 👋A	serif	133	120
+G serif 400 all	Poppins, G	400	👋	computer	150	120
+G serif 400 all	Poppins, G	400	A 👋A	computer	150	120
+G serif 400 all	G, Poppins	400	👋	serif	133	120
+G serif 400 all	G, Poppins	400	A 👋A	serif	133	120
+G serif 400 all	Missing	400	👋	computer	150	120
+G serif 400 all	Missing	400	A 👋A	computer	150	120
+F box 400 all; F serif 700 all	F	400	👋	box	110	120
+F box 400 all; F serif 700 all	F	400	A 👋A	box	110	120
+F serif 700 all; F box 400 all	F	400	👋	box	110	120
+F serif 700 all; F box 400 all	F	400	A 👋A	box	110	120
+F box 400 all; F serif 700 latin	F	400	👋	box	110	120
+F box 400 all; F serif 700 latin	F	400	A 👋A	box	110	120
+F serif 700 all; F box 400 latin	F	400	👋	computer	150	120
+F serif 700 all; F box 400 latin	F	400	A 👋A	computer	150	120
+F box 400 all; F serif 700 emoji	F	400	👋	box	110	120
+F box 400 all; F serif 700 emoji	F	400	A 👋A	box	110	120
+F serif 700 all; F box 400 emoji	F	400	👋	box	150	120
+F serif 700 all; F box 400 emoji	F	400	A 👋A	box	150	120
+F box 400 all; F serif 700 all	F	700	👋	serif	133	120
+F box 400 all; F serif 700 all	F	700	A 👋A	serif	133	120
+F serif 700 all; F box 400 all	F	700	👋	serif	133	120
+F serif 700 all; F box 400 all	F	700	A 👋A	serif	133	120
+F box 400 all; F serif 700 latin	F	700	👋	computer	150	120
+F box 400 all; F serif 700 latin	F	700	A 👋A	computer	150	120
+F serif 700 all; F box 400 latin	F	700	👋	serif	133	120
+F serif 700 all; F box 400 latin	F	700	A 👋A	serif	133	120
+F box 400 all; F serif 700 emoji	F	700	👋	serif	150	120
+F box 400 all; F serif 700 emoji	F	700	A 👋A	serif	150	120
+F serif 700 all; F box 400 emoji	F	700	👋	serif	133	120
+F serif 700 all; F box 400 emoji	F	700	A 👋A	serif	133	120

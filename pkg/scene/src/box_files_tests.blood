@@ -1,0 +1,103 @@
+namespace bvideo.scene
+
+priv const WAVE: u32 = 0x1F44B
+
+/// The files of `testdata/record_box_files.mjs`, and Poppins as the only font of the computer, which was asked for the emoji.
+priv fn box_faces(files: str, families: Vec<str>, weight: u32, lack: Option<Lack>) -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow, font.Malformed, font.Unsupported } {
+    let out: Vec<Face> = []
+    for file in files.split("; ") {
+        if file.is_empty() { continue }
+        let p = [cell.clone() for cell in file.split(" ")]
+        let path = match p[1] { "box" => "pkg/font/testdata/box.ttf", "empty" => "pkg/font/testdata/box_empty.ttf", _ => "fixtures/fonts/ptserif/PT_Serif-Web-Regular.ttf" }
+        let ranges = match p[3] { "latin" => "U+0-FF", "emoji" => "U+1F000-1FFFF", "capitals" => "U+41-5A", "space" => "U+20", "both" => "U+0-FF, U+1F000-1FFFF", _ => "" }
+        out.push(Face { family: p[0].clone(), weight: std.num.parse_u64(p[2])?.to_u32(), italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read(path)?)?, ranges: if ranges == "" { [] } else { ranges_of(ranges) ?? [] } })
+    }
+    let nth = 0u64
+    while nth < families.len() && families[nth] != "Poppins" { nth += 1 }
+    let lacks: Vec<(u32, Lack)> = if lack is .Some(why) { [(WAVE, why.clone())] } else { [] }
+    out.push(Face { family: "Poppins", weight, italic: false, sha256: [1u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)?, answer: .Some(Answer { wish: FontWish { families: families.clone(), weight, italic: false }, nth, lacks }) })
+    out
+}
+
+test "the box for an emoji is that of the file that would have set it" {
+    provide { std.sys.Host } {
+        let (count, installed) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/box-files.tsv")?.lines() {
+            let c = [cell.clone() for cell in line.split("\t")]
+            let families = [name.clone() for name in c[1].split(", ")]
+            let faces = box_faces(c[0], families.clone(), std.num.parse_u64(c[2])?.to_u32(), .Some(.Nowhere))?
+            let k = Look { place: 1, parent: 0, source: .None, style: Style { text: TextStyle { families, weight: std.num.parse_u64(c[2])?.to_u32() } }, is_decorated: false }
+            let _ = add_files(faces, [], mut k)
+            let got = if box_file(faces, k, WAVE) is .Some(i) { i } else { faces.len() }
+            let wanted = faces.len()
+            if c[4] == "computer" {
+                wanted = faces.len() - 1
+                installed += 1
+            } else {
+                let files = [file.clone() for file in c[0].split("; ")]
+                for i in 0..files.len() { if files[i].contains(" ${c[4]} ") { wanted = i } }
+            }
+            if got != wanted { wrong.push("$line: $got") }
+            // A file that gives only a box makes room in the line too, unless the height is set.
+            for (height, at) in [("normal", 5u64), ("1.2", 6)] {
+                let (_, laid) = lay_out_page(faces, "<div style=\"font: ${c[2]} 100px ${c[1]}; line-height: $height; width: 600px\">${c[3]}</div>", 640, 360)?
+                let own = laid.placed[laid.placed.len() - 1].height.to_f64() / 64.0
+                if (own - std.num.parse_f64(c[at])?).abs() > 0.0 { wrong.push("$line: line-height $height is $own") }
+            }
+            count += 1
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert "$count $installed" == "240 44"
+    }
+}
+
+/// A box for a character that some font has would be a wrong picture. So there is one only if the computer has said that none has it.
+test "a box is drawn only if it is certain that no font has the emoji" {
+    provide { std.sys.Host } {
+        let page = "<div style=\"font: 100px F; width: 600px\">A👋A</div>"
+        for (lack, wanted) in [(Option.Some(Lack.Nowhere), "Severity.Warning BV4006 U+1F44B"), (.Some(.Unknown { why: "a font cannot be used" }), "Severity.Error BV4006 text \"A👋A\""), (.None, "Severity.Error BV4006 text \"A👋A\"")] {
+            let faces = box_faces("F serif 400 all", ["F"], 400, lack)?
+            let (_, laid) = lay_out_page(faces, page, 640, 360)?
+            assert std.text.join(["${d.severity} ${d.code} ${d.feature}" for d in laid.found.list], ", ") == wanted
+            assert laid.found.used == []
+        }
+        // Without an answer of the computer too.
+        let faces = box_faces("F serif 400 all", ["F"], 400, .None)?
+        let _ = faces.try_pop()
+        assert codes_of(lay_out_page(faces, page, 640, 360)?.1) == ["BV4006"]
+    }
+}
+
+/// The places are those of the recording in `pkg/font`: 70.9 px for the box of PT Serif at 100 px.
+test "the box is glyph 0 of its font, in the line with the letters" {
+    provide { std.sys.Host } {
+        let (_, laid) = lay_out_page(box_faces("F serif 400 all", ["F"], 400, .Some(.Nowhere))?, "<div style=\"font: 100px F; width: 600px\">A👋A</div>", 640, 360)?
+        let pieces = laid.lines[laid.lines.len() - 1].pieces.clone()
+        assert pieces.len() == 1 && [g.id for g in pieces[0].glyphs].len() == 3 && pieces[0].glyphs[1].id == 0 && pieces[0].glyphs[0].id != 0
+        assert ((pieces[0].glyphs[2].x - pieces[0].glyphs[1].x).to_f64() / 65536.0 - 70.9).abs() < 0.05
+        // The box of another file, here of the one that is for emoji.
+        let (_, two) = lay_out_page(box_faces("F serif 400 latin; F empty 400 emoji", ["F"], 400, .Some(.Nowhere))?, "<div style=\"font: 100px F; width: 600px\">A👋A</div>", 640, 360)?
+        assert [p.face for p in two.lines[two.lines.len() - 1].pieces] == [0, 1, 0]
+    }
+}
+
+/// Each of these can look different from one box for each character, or its place in the line is not measured.
+test "other characters without a font stay errors" {
+    provide { std.sys.Host } {
+        for (text, c) in [("✔", 0x2714u32), ("👋🏽", 0x1F3FD), ("🇩🇪", 0x1F1E9), ("👋\u{FE0F}", 0xFE0F), ("👋\u{200D}👋", 0x200D), ("漢", 0x6F22)] {
+            let faces = box_faces("F serif 400 all", ["F"], 400, .Some(.Nowhere))?
+            let answer = faces[1].answer.clone()
+            if answer is .Some(a) {
+                let own = a.clone()
+                for one in text.chars() { own.lacks.push((code(one), .Nowhere)) }
+                own.lacks.push((c, .Nowhere))
+                faces[1].answer = .Some(own)
+            }
+            let (_, laid) = lay_out_page(faces, "<div style=\"font: 100px F; width: 600px\">A$text</div>", 640, 360)?
+            assert "$text ${laid.found.list.any({ d => d.severity == .Error })}" == "$text true"
+            // No warning says that there is a box for it.
+            assert "$text ${laid.found.list.any({ d => d.severity == .Warning && d.feature != "U+1F44B" })}" == "$text false"
+        }
+    }
+}

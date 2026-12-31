@@ -109,7 +109,7 @@ Some reports are stricter than needed. Fonts with only one of the numr and dnom 
 
 ### The box for a missing emoji
 
-If no font has a character, a browser draws glyph 0 of the first font of the element, usually a box. `ShapeOptions.boxes` does this for emoji. The caller must know that no other font has them, those of the computer included, so without it the text fails with `MissingGlyph`. The scene does not set it yet.
+If no font has a character, a browser draws glyph 0 of the first font of the element, usually a box. `ShapeOptions.boxes` does this for emoji. The caller must know that no other font has them, those of the computer included, so without it the text fails with `MissingGlyph`. `pkg/scene` sets it, and asks the computer first.
 
 - **It works for the 1,204 emoji that Chromium sets apart from letters,** recorded one code point at a time in `box-kinds.tsv`. All other characters that the font lacks still fail, such as ✔, whose box takes part in the kerning of the letter before it. So do skin tones, flags, joiners and variation selectors, of which Chromium draws one picture or several boxes.
 - **No rule of the font sees an emoji together with a letter.** Emoji next to each other are set together, by the rules of the script around them. So kerning can move two boxes, also by class: glyph 0 is in no class, which makes it class 0.

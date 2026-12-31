@@ -23,6 +23,9 @@ priv const EMOJI: [(u32, u32); 82] = [
 /// together with letters. Tags of scripts are four ASCII letters, so this bit is free.
 priv const APART: u32 = 0x80000000
 
+/// Whether `ShapeOptions.boxes` gives a box for this character if the font lacks it.
+pub fn has_box(c: u32) -> bool { is_emoji(c) }
+
 priv fn is_emoji(c: u32) -> bool {
     if c < EMOJI[0].0 { return false }
     let lo = 0u64

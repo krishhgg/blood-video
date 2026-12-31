@@ -141,7 +141,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
 | BV4004 | The first font named for this text is not loaded, or none is named |
 | BV4005 | Bold or italic font file missing |
-| BV4006 | Text that the font cannot set |
+| BV4006 | Text that the font cannot set. As a warning: no font of the project or of the computer has an emoji, and its box is drawn, as in a browser on this computer |
 | BV4007 | Setting of a font not supported, such as a range of weights, or `unicodeRange` in `loadFont()` |
 | BV4008 | Font that the code adds although an `@font-face` in a style sheet has its family too |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
