@@ -1,6 +1,8 @@
 // getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value, and for `background-color`, which the
-// renderer is asked for, because it has the cascade and this does not. Everything else is an error with its name. Only if the time follows the video.
-// https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts.
+// renderer is asked for, because it has the cascade and this does not. Of <html> and <body> it knows `writing-mode`, `flex-direction` and
+// `direction`, which useScroll() of motion asks for, where nothing gives them a value. Everything else is an error with its name. Only if the
+// time follows the video.
+// https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts and page-cases.ts.
 import { elementOf, readBack } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
 import { sheetText } from "./host.ts";
@@ -12,6 +14,13 @@ import { hasStyleElement, type HostElement } from "./tree.ts";
 /** What sets each of the two, beside `all`. */
 const NAMES: Record<string, readonly string[]> = { transform: ["transform", "-webkit-transform"], opacity: ["opacity"] };
 const FIRST: Record<string, string> = { transform: "none", opacity: "1" };
+/** The same for <html> and <body>. The older names are in Chrome too. */
+const PAGE_NAMES: Record<string, readonly string[]> = {
+  "writing-mode": ["writing-mode", "-webkit-writing-mode", "-epub-writing-mode"],
+  "flex-direction": ["flex-direction", "flex-flow", "-webkit-flex-direction", "-webkit-flex-flow"],
+  direction: ["direction"],
+};
+const PAGE_FIRST: Record<string, string> = { "writing-mode": "horizontal-tb", "flex-direction": "row", direction: "ltr" };
 const ANIMATIONS = ["animation", "animation-name", "-webkit-animation", "-webkit-animation-name"];
 const TRANSITIONS = ["transition", "transition-property", "transition-duration", "-webkit-transition", "-webkit-transition-property", "-webkit-transition-duration"];
 const FIX = "Give the element the value in its style, and keep it in a variable.";
@@ -19,12 +28,15 @@ const FIX = "Give the element the value in its style, and keep it in a variable.
 const KNOWN = "only transform, opacity and background-color are known here";
 
 let read: SheetNames | null = null;
-const sheets = (text: string): SheetNames => (read ??= new SheetNames(text, [...Object.values(NAMES).flat(), "all", ...ANIMATIONS, ...TRANSITIONS]));
+const sheets = (text: string): SheetNames => (read ??= new SheetNames(text, [...Object.values(NAMES).flat(), ...Object.values(PAGE_NAMES).flat(), "all", ...ANIMATIONS, ...TRANSITIONS]));
+
+const NO_SHEETS = "whoever renders this video does not say which style sheets it has";
+const OWN_SHEET = "the project has an element named style, and what is in it is not known here";
 
 function valueOf(node: HostElement, name: string): string {
   const stop = (why: string) => refuse("browserGlobal", `getComputedStyle().${name}`, why, FIX, node.source);
-  if (sheetText === null) return stop("whoever renders this video does not say which style sheets it has");
-  if (hasStyleElement()) return stop("the project has an element named style, and what is in it is not known here");
+  if (sheetText === null) return stop(NO_SHEETS);
+  if (hasStyleElement()) return stop(OWN_SHEET);
   if (!node.isInPage) return stop("the element is not in the page");
   const known = sheets(sheetText);
   const { style, className, attributes } = node.writable;
@@ -45,11 +57,50 @@ function valueOf(node: HostElement, name: string): string {
   return (number >= 1 ? "1" : number <= 0 ? "0" : readBack(name, text)) ?? stop("it is not known here how a browser writes this value");
 }
 
+type PageTag = "html" | "body";
+const OF_PAGE: Record<PageTag, string> = { html: "getComputedStyle(document.documentElement)", body: "getComputedStyle(document.body)" };
+const PAGE_KNOWN = "of the page, only writing-mode, flex-direction and direction are known here";
+const PAGE_FIX = "Give the value to an element of the component, and keep it in a variable.";
+/** Nothing can change the two themselves. <html> has only a `lang` and <body> has nothing, so only a style sheet can give them a value. */
+function valueOfPage(tag: PageTag, name: string, asked: string): string {
+  const stop = (why: string) => refuse("browserGlobal", `${OF_PAGE[tag]}.${asked}`, why, PAGE_FIX);
+  if (sheetText === null) return stop(NO_SHEETS);
+  if (hasStyleElement()) return stop(OWN_SHEET);
+  const known = sheets(sheetText);
+  // https://drafts.csswg.org/css-writing-modes-4/: <body> inherits the other two.
+  const tags: PageTag[] = tag === "body" && name !== "flex-direction" ? ["html", "body"] : [tag];
+  const isGiven = (names: readonly string[]) => names.some((one) => tags.some((from) => known.mayGive(one, from, "")));
+  const names = PAGE_NAMES[name]!;
+  if (isGiven(["all", ...names])) return stop("a style sheet may give the page a value, and it is not known here which one");
+  if (names.some((one) => known.mayMove(one)) && isGiven(ANIMATIONS)) return stop("an animation may change it");
+  return PAGE_FIRST[name]!;
+}
+const pageStyle = (tag: PageTag): object =>
+  only(OF_PAGE[tag], {
+    get writingMode() {
+      return valueOfPage(tag, "writing-mode", "writingMode");
+    },
+    get flexDirection() {
+      return valueOfPage(tag, "flex-direction", "flexDirection");
+    },
+    get direction() {
+      return valueOfPage(tag, "direction", "direction");
+    },
+    getPropertyValue(given: unknown): string {
+      const [name, asked] = [String(given).toLowerCase(), `getPropertyValue(${JSON.stringify(String(given))})`];
+      return Object.hasOwn(PAGE_NAMES, name) ? valueOfPage(tag, name, asked) : refuse("browserGlobal", `${OF_PAGE[tag]}.${asked}`, PAGE_KNOWN, PAGE_FIX);
+    },
+  }, PAGE_KNOWN, PAGE_FIX);
+
 export function getComputedStyle(element: unknown, pseudo?: unknown): object {
   const stop = (feature: string, why: string) => refuse("browserGlobal", feature, why, FIX);
   const node = elementOf(element);
   if (node === null) {
     if (Object(element) !== element) throw new TypeError("getComputedStyle() needs an element");
+    const isPlain = pseudo === undefined || pseudo === null || pseudo === "";
+    const page = (globalThis as { document?: { documentElement: unknown; body: unknown } }).document;
+    if (isPlain && element === page?.documentElement) return pageStyle("html");
+    if (isPlain && element === page?.body) return pageStyle("body");
     if (isPagePart(element as object)) return only("getComputedStyle() of the page", {}, "it is only known for the element of a ref", FIX);
     return stop("getComputedStyle()", "it is only known for the element of a ref");
   }
