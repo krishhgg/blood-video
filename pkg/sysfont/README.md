@@ -95,7 +95,7 @@ arm64 and x86-64 chose the same fonts in all 4,260 rows of the one set that was 
 
 ### U+FE0F and U+FE0E
 
-`testdata/selectors.json` has 18 characters without a selector and with each of the two, for eight lists of families, in 400 and 700, upright and slanted, on arm64 with five sets of up to 54 free fonts. That makes 8,640 questions. The rule for U+FE0F was written down before the recording and all 2,880 of its questions followed it. For U+FE0E the first version was wrong 58 times, all in bold or slanted text whose first name is a font of pictures. That case has no claim now, so this part of the rule was made with the recording that checks it. Of all questions 8,496 are right, 144 have no claim and none is wrong. x86-64 is not measured.
+`testdata/selectors.json` has 18 characters without a selector and with each of the two, for eight lists of families, in 400 and 700, upright and slanted, on x86-64 with five sets of up to 54 free fonts. That makes 8,640 questions. The rule for U+FE0F was written down before the recording and all 2,880 of its questions followed it. For U+FE0E the first version was wrong 58 times, all in bold or slanted text whose first name is a font of pictures. That case has no claim now, so this part of the rule was made with the recording that checks it. Of all questions 8,496 are right, 144 have no claim and none is wrong. That was found on arm64, and then a run on x86-64 with the same font files gave the same font in all 8,640.
 
 ## Record again
 
