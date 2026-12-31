@@ -65,6 +65,22 @@ jobs:
           blood build bvideo.remux.main --release -o "$RUNNER_TEMP/remux"
           python3 pkg/remux/check.py "$RUNNER_TEMP/remux"
           python3 pkg/remux/check_webm.py "$RUNNER_TEMP/remux"
+      # Only the x86-64 code of libvpx needs nasm.
+      - name: Install nasm for libvpx
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: sudo apt-get install -y --no-install-recommends nasm
+      - uses: actions/cache@v4
+        if: runner.os == 'Linux'
+        with:
+          path: ${{ runner.temp }}/codec-sources
+          key: codec-sources-${{ hashFiles('pkg/codecs/build.sh') }}
+      - name: Build and check the VP9 and Opus libraries
+        if: runner.os == 'Linux'
+        env:
+          DOWNLOADS: ${{ runner.temp }}/codec-sources
+        run: |
+          bash pkg/codecs/build.sh
+          bash pkg/codecs/check.sh
       - name: Check that the JavaScript engine's C code gives the same results on every platform
         run: bash pkg/js/check-determinism.sh
       - name: Check the JavaScript engine for undefined behaviour and leaks
