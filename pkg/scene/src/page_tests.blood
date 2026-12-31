@@ -274,8 +274,22 @@ priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u6
 
 test "a min-height that follows from the contents is as in Chromium" {
     provide { std.sys.Host } {
-        assert compare("contents.txt")? == (113, 4)
+        assert compare("contents.txt")? == (114, 3)
         assert compare_texts("contents-text.txt")? == (400, 4, 0)
+    }
+}
+
+test "a column that wraps below the height of its contents is reported if min-height asks for that height" {
+    let column: fn(str, str) -> str = { style, inside => "<div style=\"display: flex; flex-direction: column; align-items: flex-start; align-content: flex-start; width: 300px; $style\">$inside</div>" }
+    for (heights, highest) in [("50 0", 50u32), ("25 25 50", 100), ("50 25 25", 100), ("10 10 50 30", 100)] {
+        let inside = std.text.join(["<div style=\"width: 50px; height: ${h}px\"></div>" for h in heights.split(" ")], "")
+        for word in ["min-content", "max-content", "fit-content"] {
+            assert page(column("flex-wrap: wrap; max-height: 30px; min-height: $word", inside), 640, 360)?.1 == ["BV5001"]
+            // Without a break, with enough height, and with a `min-height` that is a length, nothing is open.
+            for style in ["max-height: 30px; min-height: $word", "flex-wrap: wrap; max-height: ${highest}px; min-height: $word", "flex-wrap: wrap; min-height: $word", "flex-wrap: wrap; max-height: 30px; min-height: 50px"] {
+                assert page(column(style, inside), 640, 360)?.1 == []
+            }
+        }
     }
 }
 

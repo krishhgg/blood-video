@@ -176,6 +176,10 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     known_height = known_height.map({ move h => std.num.max(h, floor) })
     let least = std.num.max((outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? floor) - frame.down(), 0)
     let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
+    if write && s.min_height is .Content(_) && boxes[at].content == .Flex && s.direction.column && s.wrap != .NoWrap && most is .Some(m) && m < floor - frame.down() {
+        // Chromium breaks the column at the limit and makes the box higher afterwards. How the items lie then is not recorded.
+        l.found.error("BV5001", "min-height", "`min-content` and the like are not supported on a column that wraps if its `max-height` is lower than its contents", boxes[at].source, "Remove the `min-height`, the `max-height` or the `flex-wrap`.")
+    }
     let inside = Inside {
         x: frame.left
         y: frame.top
