@@ -283,6 +283,24 @@ test("a package that gives each style rule only once in a run leaves its error i
   assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
 });
 
+test("a style sheet that React keeps in the head of the page leaves its error in all later frames", async () => {
+  const script = await scriptOf(`
+    const first = (tag, props) => () => h("main", null, useCurrentFrame() === 0 && h(tag, props, tag === "style" ? ".a { color: red }" : undefined), h("p", { className: "a" }));
+    const link = { rel: "stylesheet", href: "a.css", precedence: "low" };
+    const scenes = {
+      Style: first("style", { href: "a", precedence: "low" }), Link: first("link", link),
+      Plain: first("style", {}), OnlyHref: first("style", { href: "a" }), NoOrder: first("link", { rel: "stylesheet", href: "a.css" }), Icon: first("link", { ...link, rel: "icon" }), Loads: first("link", { ...link, onLoad: () => {} }),
+    };
+  `);
+  const errorsOf = async (scene: string, frame: number) => (await viewer(await open(script))(scene, frame)).diagnostics.filter(({ code }) => code === "BV3021").map(({ feature, severity }) => `${severity} ${feature}`);
+  for (const [scene, feature] of [["Style", "<style href precedence>"], ["Link", "<link href precedence>"]] as const) for (const frame of [0, 3]) assert.deepEqual(await errorsOf(scene, frame), [`error ${feature}`], `${scene} ${frame}`);
+  // The words of the renderer (embedded.blood). With others, the same mistake would be there twice.
+  const said = (await viewer(await open(script))("Style", 0)).diagnostics.find(({ code }) => code === "BV3021")!;
+  assert.deepEqual([said.message, said.fix], ["React moves such an element out of the video, where it stays for later frames, and that is not supported", "Use a plain <style>, without `href` and `precedence`."]);
+  // React leaves these where they are, or takes them away again.
+  for (const scene of ["Plain", "OnlyHref", "NoOrder", "Icon", "Loads"]) assert.deepEqual(await errorsOf(scene, 3), [], scene);
+});
+
 test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
   const script = await scriptOf(`const Now = () => h("i", null, new Date().toISOString().slice(17, 19)); const scenes = { Alone: () => h(Now), Asks: () => { useCurrentFrame(); return h(Now); } };`);
   const alone = await viewer(await open(script))("Alone", 60);

@@ -35,6 +35,7 @@ export const CODES = {
   ownRandom: "BV3017",
   caughtBrowserGlobal: "BV3018",
   reactRemoved: "BV3019",
+  attribute: "BV3021",
   listIncomplete: "BV3032",
   timeFollows: "BV3033",
   randomRepeats: "BV3034",
