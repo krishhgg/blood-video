@@ -19,11 +19,12 @@ try {
   const run = (...options) => execFileSync(chrome, ["--headless", "--no-sandbox", "--disable-gpu", `--user-data-dir=${join(folder, "profile")}`, ...options], { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
   const [, encoded] = /<pre id="out">(.*?)<\/pre>/s.exec(run("--virtual-time-budget=20000", "--dump-dom", `file://${page}`)) ?? [];
   if (encoded === undefined) throw new Error("The page has not finished");
-  const { browser, cases, reads, names, spelled, inStyle } = JSON.parse(Buffer.from(encoded, "base64").toString());
+  const { browser, cases, reads, groups, spelled, inStyle } = JSON.parse(Buffer.from(encoded, "base64").toString());
   const what = `react-dom ${react} in ${browser} on ${process.platform} ${process.arch}. No pixels were compared.`;
   writeFileSync(join(here, "../../observed-refs.json"), `${JSON.stringify({ what, cases, reads: reads.map((read) => JSON.stringify(read)), spelled: spelled.map((one) => JSON.stringify(one)), inStyle: inStyle.join(" ") }, null, 1)}\n`);
+  const names = [...groups.filter((group) => group.length === 1).flat(), ...groups.filter((group) => group.length > 1).flatMap((group) => ["|", ...group])];
   const lines = names.reduce((all, name) => (all.at(-1).length + name.length < 175 ? all.with(-1, `${all.at(-1)} ${name}`.trim()) : [...all, name]), [""]);
-  const head = `// Every style that ${browser} has a name for. Written by test/fixtures/refs/record.mjs, not by hand.`;
+  const head = `// Every style that ${browser} has a name for. Written by test/fixtures/refs/record.mjs, not by hand.\n// Each | begins a group that belongs together: setting one gives others in it a value too, or one name sets them all.`;
   writeFileSync(join(here, "../../../src/style-names.ts"), `${head}\nexport const STYLE_NAMES = \`\n  ${lines.join("\n  ")}\n\`;\n`);
   console.log(what);
   for (const { name, steps } of cases) for (const [at, step] of steps.entries()) if (step.differs) console.log(`${name}, step ${at + 1}: ${JSON.stringify(step)}`);

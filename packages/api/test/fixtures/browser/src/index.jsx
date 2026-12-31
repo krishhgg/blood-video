@@ -65,8 +65,13 @@ const cases = {
   Prints: inEffect(() => window.addEventListener("beforeprint", () => {})),
   DocumentResize: inEffect(() => document.addEventListener("resize", () => {})),
   Transition: inEffect((element) => element.addEventListener("transitionend", () => {})),
-  ImageLoad: inEffect((element) => element.addEventListener("load", () => {})),
   DocumentUnknown: inEffect(() => document.addEventListener("made-up", () => {})),
+  /** Any event on any target. */
+  Listens: ({ target, name, capture }) => {
+    const ref = useRef(null);
+    useEffect(() => (target === "window" ? window.addEventListener(name, () => {}, capture) : { document, html: document.documentElement, ref: ref.current }[target].addEventListener(name, () => {}, capture)));
+    return <img ref={ref} />;
+  },
   LoadCapture: inEffect(() => document.addEventListener("load", () => {}, true)),
   LoadCaptureOption: inEffect(() => document.addEventListener("load", () => {}, { capture: true })),
   LoadOthers: () => {
@@ -81,6 +86,7 @@ const cases = {
   ObservesNothing: observes({}),
   ObservesNoOptions: observes(),
   ObservesFalse: observes({ attributes: false, attributeFilter: ["class"], childList: true }),
+  ObservesFalseAndFalse: observes({ childList: true, attributes: false, attributeOldValue: false, characterData: false, characterDataOldValue: false }),
   ObservesText: observes({ childList: true, characterData: false, characterDataOldValue: true }),
   ObservesOldValue: observes({ attributeOldValue: true }),
   ObservesInherited: observes(Object.create({ attributes: true })),
@@ -92,7 +98,6 @@ const cases = {
     const name = ["add", "EventListener"].join("");
     return <p>{typeof globalThis[name] + typeof globalThis.addEventListener}</p>;
   },
-  HtmlLoad: inEffect(() => document.documentElement.addEventListener("load", () => {})),
   HtmlStyle: inEffect(() => document.documentElement.style),
   ObservesRef: inEffect((element) => new MutationObserver(() => {}).observe(element, { attributes: true })),
   ObservesTree: inEffect((element) => new MutationObserver(() => {}).observe(document.documentElement, { attributes: true, subtree: true })),

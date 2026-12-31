@@ -3,6 +3,7 @@
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
+import { layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
 import { HostElement, type HostNode, HostText, PROBLEM, STAGE } from "./tree.ts";
@@ -41,10 +42,12 @@ const EVERY_NUMBER = new RegExp(`(^|[(, ])(${NUMBER})(?![xyz\\d(])`, "gi");
 
 /**
  * As Chrome writes a number: six digits that count, and an exponent if it is very small or large. Null if it is exactly between two numbers,
- * which Chrome does not always round the same way. This and what follows was recorded: test/observed-refs.json.
+ * which Chrome does not always round the same way, or if it is too large for a number, as 1e400 is. This and what follows was recorded:
+ * test/observed-refs.json.
  */
 function shortNumber(text: string): string | null {
   const given = Number(text);
+  if (!Number.isFinite(given)) return null;
   const number = Number(given.toPrecision(6));
   if (Number((given * (1 + 1e-12)).toPrecision(6)) !== Number((given * (1 - 1e-12)).toPrecision(6))) return null;
   const size = Math.abs(number);
@@ -63,8 +66,12 @@ function shortNumbers(text: string, cut: boolean): string | null {
   });
   return isCertain ? short : null;
 }
+const cutsWith = (angle: string) =>
+  new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${angle}\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
 /** A transform of nothing but these loses decimals, and with any other function beside them it does not. */
-const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${NUMBER}deg\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
+const CUTS = cutsWith(`${NUMBER}deg`);
+/** With rotate(0), without a unit, it depends on what is before it. */
+const MAY_CUT = cutsWith(ANGLE);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
 export function readBack(name: string, text: string): string | null {
@@ -80,7 +87,7 @@ export function readBack(name: string, text: string): string | null {
   if (NUMBERS.has(name) && IS_NUMBER.test(text)) return shortNumbers(text, false);
   if (name === "transform" && IS_TRANSFORM.test(text)) {
     const short = shortNumbers(text, CUTS.test(text));
-    if (short === null) return null;
+    if (short === null || (!CUTS.test(text) && MAY_CUT.test(text) && short !== shortNumbers(text, true))) return null;
     return short
       .replace(/, */g, ", ")
       .replace(/\) *(?=[a-z])/g, ") ")
@@ -95,6 +102,7 @@ const FIX = "Calculate it from useCurrentFrame(), and give it to the element as 
 type Report = (part: string, why?: string, fix?: string) => never;
 const NOT_THERE = "this part of an element is not supported";
 const UNSURE = "a browser may write this value in another way, so it cannot be read back here";
+const TOGETHER = "another part of the style that is set may give it a value, or take it away";
 
 /**
  * An object that has the given parts and reports everything else. `other` is asked first about a name that is not in `parts`. A symbol, and what
@@ -120,9 +128,17 @@ function reporting(report: Report, parts: Record<string, () => unknown>, other: 
 /** For a name in JavaScript, such as backgroundColor, webkitLineClamp or background-color. https://drafts.csswg.org/cssom/#css-property-to-idl-attribute */
 const nameOf = (part: string) => cssName(part.startsWith("webkit") ? part.replace(/^webkit(?=[A-Z])/, "Webkit") : part).name;
 let known: ReadonlySet<string> | null = null;
+const allNames = () => words(STYLE_NAMES.replaceAll("|", " "));
+let groups: ReadonlyMap<string, number> | null = null;
+/** Whether setting one of these two may give the other a value, if the table of short forms does not know both. */
+function belongTogether(name: string, other: string): boolean {
+  if (isKnown(name) && isKnown(other)) return false;
+  groups ??= new Map(STYLE_NAMES.split("|").slice(1).flatMap((group, index) => [...words(group)].map((one) => [one, index] as const)));
+  return groups.has(name) && groups.get(name) === groups.get(other);
+}
 /** Whether `name in element.style` is true, for a style. A browser knows background-color, backgroundColor, webkitTransform and WebkitTransform. */
 function isStyle(part: string): boolean {
-  known ??= words(STYLE_NAMES);
+  known ??= allNames();
   if (part === "cssFloat") return true;
   if (part.includes("-")) return known.has(part) || (part.startsWith("webkit-") && known.has(`-${part}`));
   return known.has(part.replace(/^[Ww]ebkit(?=[A-Z])/, "-webkit").replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
@@ -135,6 +151,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
   const report: Report = (part, why, fix) => reportElement(`style.${part}`, why, fix);
 
   const takeAway = (name: string, part: string) => {
+    if (node.writable.style.names.some((other) => other !== name && belongTogether(name, other))) report(part, TOGETHER, FIX);
     const less = withoutStyle(node.writable, name);
     if (less === null) report(part, `this is one part of a short form that is set too, such as margin-top of margin, and what is left of that has no text here`, "Set the other parts one by one, and not the short form.");
     else node.write(less);
@@ -166,8 +183,8 @@ function styleOf(node: HostElement, reportElement: Report): object {
     const { names, values } = node.writable.style;
     const at = names.indexOf(name);
     // Another short form or part can have changed it.
-    if (names.some((other) => other !== name && (whenTaken(name, other) !== "stays" || whenTaken(other, name) !== "stays"))) report(part, UNSURE, FIX);
-    if (at === -1) return name.startsWith("--") || isKnown(name) ? "" : report(part, "this name is not known here, so it is not certain that a browser has it", FIX);
+    if (names.some((other) => other !== name && (whenTaken(name, other) !== "stays" || whenTaken(other, name) !== "stays" || belongTogether(name, other)))) report(part, at === -1 ? TOGETHER : UNSURE, FIX);
+    if (at === -1) return name.startsWith("--") || isStyle(name) || isKnown(name) ? "" : report(part, "this name is not known here, so it is not certain that a browser has it", FIX);
     return readBack(name, values[at]!) ?? report(part, UNSURE, FIX);
   };
 
@@ -176,7 +193,7 @@ function styleOf(node: HostElement, reportElement: Report): object {
       const part = `setProperty(${JSON.stringify(String(name))})`;
       if (priority !== undefined && priority !== null && priority !== "") report(part, "a priority such as important is not supported here", "Remove it.");
       const inCamelCase = !String(name).startsWith("--") && cssName(String(name)).name !== spelled(String(name));
-      if (inCamelCase && isKnown(cssName(String(name)).name)) return; // A browser knows no such name, and does nothing.
+      if (inCamelCase && isStyle(String(name))) return; // A browser knows no such name, and does nothing.
       write(spelled(String(name)), value, part);
     },
     removeProperty(name: unknown): unknown {
@@ -211,9 +228,9 @@ function styleOf(node: HostElement, reportElement: Report): object {
 
 const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node instanceof HostText ? node.text : node.tag === PROBLEM ? "" : textOf(node.shownChildren))).join("");
 
-/** The nearest <svg> around an element. */
+/** The nearest <svg> around an element, in the same picture. What is in a <foreignObject> is in none, and an <svg> there begins a new one. */
 function ownerOf(node: HostElement): object | null {
-  for (let up = node.parent; up !== null; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
+  for (let up = node.parent; up !== null && up.isSvg && up.tag !== "foreignObject"; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
   return null;
 }
 
@@ -298,6 +315,10 @@ function build(node: HostElement): object {
     // Above the project there is more of the page in a browser.
     parentElement: () => (node.parent === null || node.parent.tag === STAGE ? report("parentElement", "it is outside of the project, or this element is no longer in the page", "Put another element around it.") : elementOfNode(node.parent)),
   };
+  const other = (part: string): unknown => {
+    const found = layoutPart(node, part);
+    return found === null ? report(part) : found.value;
+  };
   const write = (part: string, value: unknown) => {
     if (part !== "textContent") report(part);
     node.writeText(value === null || value === undefined ? "" : String(value));
@@ -308,7 +329,7 @@ function build(node: HostElement): object {
   else parts["isContentEditable"] = () => isEditable(node);
   // Packages ask for `length` to tell a list from an element. Only these two have one: https://html.spec.whatwg.org/multipage/forms.html#dom-form-length
   const absent = [...(node.isSvg ? [...SIZES, "isContentEditable"] : ["ownerSVGElement"]), ...(["form", "select"].includes(node.tag) ? [] : ["length"])];
-  return reporting(report, parts, (part) => report(part), write, absent, kindOf(node.isSvg).prototype, (part) => SIZES.includes(part) || report(`${JSON.stringify(part)} in`));
+  return reporting(report, parts, other, write, absent, kindOf(node.isSvg).prototype, (part) => SIZES.includes(part) || report(`${JSON.stringify(part)} in`));
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */
