@@ -99,7 +99,7 @@ const script = await (async () => {
         isDiv: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => { setAnswer(JSON.stringify([ref.current instanceof HTMLElement, ref.current instanceof NodeList, ref.current instanceof HTMLDivElement])); }, []); return h("div", { ref }, answer); },
         isTarget: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => setAnswer(JSON.stringify([ref.current instanceof EventTarget, ref.current instanceof NodeList])), []); return h("div", { ref }, answer); },
         /** What would show the element, or needs it in the page. */
-        shows: ({ what }) => { useEffect(() => { const e = document.createElement("canvas"); ({ getContext: () => e.getContext("2d"), appendChild: () => e.appendChild(document.createElement("p")), toBody: () => document.body.appendChild(e), size: () => e.offsetWidth, html: () => { e.innerHTML = "x"; }, comment: () => { e.style.cssText = "/* a */ top: 1px"; } })[what](); }, []); return h("p", null, "x"); },
+        shows: ({ what }) => { useEffect(() => { const e = document.createElement("canvas"); ({ getContext: () => e.getContext("2d").fillRect(0, 0, 9, 9), webgl: () => e.getContext("webgl"), appendChild: () => e.appendChild(document.createElement("p")), toBody: () => document.body.appendChild(e), size: () => e.offsetWidth, html: () => { e.innerHTML = "x"; }, comment: () => { e.style.cssText = "/* a */ top: 1px"; } })[what](); }, []); return h("p", null, "x"); },
         tells: () => { useEffect(() => reportError(new Error("mine")), []); return h("p", null, "x"); },
         /** The listener goes away with the signal, in frame 2. */
         stopsHearing: () => {
@@ -168,7 +168,9 @@ test("whatever would show an element outside of the page is an error", async () 
     const host = await load(bareRealm(), FOLLOWS + script);
     return (await ask(host, { kind: "frame", composition: "shows", props: JSON.stringify({ what }), frame: 0 })).diagnostics.filter(({ severity }) => severity === "error").map(({ code, feature }) => `${code} ${feature}`);
   };
-  assert.deepEqual(await show("getContext"), ["BV3006 canvas ref: getContext"]);
+  // What is drawn there is not seen, as in a browser.
+  assert.deepEqual(await show("getContext"), []);
+  assert.deepEqual(await show("webgl"), ['BV3006 canvas: getContext("webgl")']);
   assert.deepEqual(await show("appendChild"), ["BV3006 canvas ref: appendChild"]);
   assert.deepEqual(await show("toBody"), ["BV3007 document.body.appendChild"]);
   assert.deepEqual(await show("size"), ["BV3006 canvas ref: offsetWidth"]);
