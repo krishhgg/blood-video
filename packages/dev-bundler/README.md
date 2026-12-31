@@ -25,6 +25,8 @@ The output folder must be missing, empty, or hold exactly the files that its `bu
 
 The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
 
+No file of the bundle names a private folder outside the project. A file of a package that is linked from there has the path that leads to it through `node_modules`. If the project has no such path, as for a package that only the linked one can import, the script and the stylesheet call it `(outside 1)/node_modules/…`, and its source in the maps is `null`. Two kinds of paths may still start with `../`: `../node_modules/…` in a workspace, and files in a folder that is given with `--also-read`. That is on purpose and no leak: the first is part of the workspace, and the user has named the second.
+
 ### Assets
 
 `bundle.json` lists each asset by URL. It has no media type: a loader identifies a file by its content.
@@ -163,6 +165,7 @@ The public folder is `public/`, or the one that the config sets with `setPublicD
 - `import * as` differs from Node in two ways, as in every bundle that esbuild 0.28.2 makes. The object has what every object inherits, so `"toString" in all` is true. And two files that import the same CommonJS file this way mostly get two objects with the same values, so they are not `===`.
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
+- A multi-line string of the project loses the name of an outside folder too, if one of its lines is exactly the comment that esbuild writes for a file from there: `// ` and the path.
 - If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own. What the map names is not in `bundle.js.map` unless it is a file of the bundle with its real text: such a source is `null`, and errors in its code have no place. That is about scripts. A source map in a stylesheet is never followed.
 - If the project's own files ask for something that only a browser has, there is a warning, one for each file and name, because the code behind it is left out in silence. It finds `typeof navigator`, `"fetch" in globalThis` and `globalThis.matchMedia`, for the names in `packages/api/src/browser-names.ts` that are not here, unless one of the project's own files gives the name a value on `globalThis`. That counts for all files, also if the value comes later than the question or only under a condition. It does not find a name that is in a variable, `const { fetch } = globalThis`, `Object.assign(globalThis, …)` or `try { localStorage } catch {}`, and it does not know what a package puts on `globalThis`. Dependencies are not checked. Any other use of such a name fails when the code runs.
 - An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { toPosix } from "./assets.ts";
 import { realPath } from "./real-path.ts";
 
 /**
@@ -58,3 +59,6 @@ export function readApiPackage(path: string): ApiPackage {
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };
 }
+
+/** How a module that is made up here imports a file of the API package. Its text is in the source map, so it has no full path. */
+export const importOf = (api: ApiPackage, file: string): string => JSON.stringify(`./${toPosix(relative(api.folder, file))}`);

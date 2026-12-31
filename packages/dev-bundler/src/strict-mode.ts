@@ -21,7 +21,7 @@ export interface Place {
 
 const MODES = "bloodVideoModes";
 const NAMESPACE = "blood-video-modes";
-const OFF = "blood-video-off";
+export const OFF = "blood-video-off";
 /** What esbuild calls the start of the loose bundle. */
 export const LOOSE_ENTRY = `${NAMESPACE}:entry`;
 
