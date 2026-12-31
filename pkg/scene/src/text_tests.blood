@@ -27,11 +27,11 @@ priv fn joined(spots: Vec<Spot>) -> Vec<Spot> {
     out
 }
 
-/// Whether a text node is in a box that keeps its spaces.
+/// Whether a text node keeps its spaces.
 priv fn keeps_spaces(laid: Laid, node: u64) -> bool {
     for b in laid.boxes {
         for part in b.paragraph.parts {
-            if part is .Text { node: at, .. } && at == node { return b.paragraph.keeps }
+            if part is .Text { node: at, look, .. } && at == node { return is_keeping(b.paragraph.looks[look]) }
         }
     }
     false
@@ -295,6 +295,26 @@ test "absolute boxes in inline elements on one line are as in Chromium" {
 /// 62 of them have something that is reported, and 54 are off by up to 1/32 px.
 test "spaces and line feeds that white-space keeps are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 62, 54) }
+}
+
+/// 141 are reported because of the two kinds of spaces, and 24 because of a side of an element.
+test "texts in which some spaces collapse and others are kept are as in Chromium" {
+    provide { std.sys.Host } {
+        assert compare_texts("two-spaces.txt")? == (774, 165, 5)
+        let fonts = faces()?
+        let kept = "<span style=\"white-space: pre-wrap\">"
+        for (style, inner, report) in [
+            // One line, a line feed, a break after each kind of space, and a space that goes away before the other element.
+            ("", "a $kept b  c</span> d", ""), ("white-space: pre-wrap", "a <span style=\"white-space: normal\">b  c</span>", ""), ("", "a ${kept}\nb</span>", ""),
+            ("width: 20px", "a ${kept}b</span>", ""), ("width: 20px", "${kept}a </span>b", ""), ("width: 20px", "a$kept </span>b", ""),
+            // The errors that the pair brings, by name.
+            ("width: 20px", "${kept}ab </span> cd", "BV5001 white-space"), ("", "$kept </span>\nb", "BV5001 white-space"), ("text-align: right", "– ${kept}\nb</span>", "BV5001 white-space"), ("text-align: right; font-kerning: none", "– ${kept}\nb</span>", ""),
+            ("white-space: pre-wrap; width: 20px", "ab<span style=\"white-space: normal\"> </span>cd", "BV5001 white-space"),
+            ("text-wrap: balance; width: 40px", "ab cd ${kept}ef</span>", "BV5001 text-wrap: balance"),
+            // No other pair.
+            ("", "a <span style=\"white-space: pre-line\">b</span>", "BV5001 white-space or text-wrap"), ("white-space: pre-line", "a ${kept}b</span>", "BV5001 white-space or text-wrap"), ("", "a <span style=\"white-space: pre\">b</span>", "BV5001 white-space or text-wrap"),
+        ] { assert "$style $inner ${reports(fonts, style, inner)?}" == "$style $inner $report" }
+    }
 }
 
 /// 61 of them have something that is reported.

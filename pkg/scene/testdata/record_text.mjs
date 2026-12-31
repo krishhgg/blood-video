@@ -9,6 +9,7 @@
 //   node pkg/scene/testdata/record_text.mjs balance 7 400 > pkg/scene/testdata/balance.txt
 //   node pkg/scene/testdata/record_text.mjs balance-boxes 5 400 > pkg/scene/testdata/balance-boxes.txt
 //   node pkg/scene/testdata/record_text.mjs balance-ends 3 400 > pkg/scene/testdata/balance-ends.txt
+//   node pkg/scene/testdata/record_text.mjs two-spaces 917 600 > pkg/scene/testdata/two-spaces.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -22,6 +23,7 @@
 // recorded with those fonts, too. "balance" has `text-wrap: balance` on texts of one to about nine lines, with elements, forced
 // breaks and other fonts in them, and "balance-boxes" also has what takes room in a line without being text. "balance-ends" has what matters at the end of such a
 // line: elements with a side, with a space of their own or with nothing else, and absolute boxes.
+// "two-spaces" has `white-space: normal` and `pre-wrap` in one text, first at chosen borders between the two.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -334,11 +336,46 @@ function endLayouts() {
   return out;
 }
 
+/** Texts in which some elements keep their spaces and others do not: chosen borders between the two, then random ones. */
+function twoSpacesLayouts() {
+  const out = [];
+  const kept = (inner, style = "") => `<span style="white-space: pre-wrap${style}">${inner}</span>`;
+  const usual = (inner, style = "") => `<span style="white-space: normal${style}">${inner}</span>`;
+  const box = (css, inner) => out.push(`<div style="position: relative; width: 640px; height: 360px"><div style="${css}">${inner}</div></div>`.replaceAll("\n", "&#10;"));
+  // Wide enough for all of it, for the first word with a space or two, and for less than that.
+  const chosen = [`Ada ${kept("town")}`, `Ada ${kept(" town")}`, `${kept("Ada ")} town`, `${kept("Ada ")}town`, `Ada  ${kept("town  home")}  To`, `Ada ${kept("\ntown")}`, `${kept("Ada\n")} town`, `${kept("Ada\ntown")}`, `Ada${kept(" ")} town`, `Ada ${kept(" ")} town`, `Ada${kept("  ")}town`, `Ada ${kept("  town  ")} `, ` ${kept(" Ada ")} `];
+  for (const align of ["left", "center", "right"]) for (const inner of chosen) for (const width of [400, 90, 50, 43]) box(`font-family: 'PT Serif'; font-size: 20px; text-align: ${align}; width: ${width}px`, inner);
+  for (const inner of [`Ada ${usual("town")}`, `Ada ${usual(" town")}`, `${usual("Ada ")} town`, `${usual("Ada ")}town`, `Ada\n${usual(" town\nhome")}\nTo`, `Ada${usual(" ")} town`]) for (const width of [400, 90, 43]) box(`font-family: 'PT Serif'; font-size: 20px; white-space: pre-wrap; text-align: right; width: ${width}px`, inner);
+  const count = out.length + Number(process.argv[4] ?? 600);
+  while (out.length < count) {
+    const css = [`font-family: ${pick(["'Poppins'", "'PT Serif'"])}`, `font-size: ${pick(["20px", "16px", "13.3px", "27px", "33.7px"])}`, `text-align: ${pick(["left", "center", "right"])}`, `width: ${60 + Math.floor(next() * 380)}${pick(["", ".5", ".25", ".015625"])}px`];
+    const isKept = some(0.3);
+    if (isKept) css.push("white-space: pre-wrap");
+    if (some(0.15)) css.push(`letter-spacing: ${pick(["1px", "-0.4px", "0.07em"])}`);
+    const text = (most) => {
+      let line = pick(["", "", " ", "  ", "\n"]);
+      for (let n = 1 + Math.floor(next() * most); n > 0; n--) line += pick(words) + (n > 1 ? pick([" ", " ", " ", " ", "  ", "\n", " \n "]) : pick(["", "", " ", "  ", "\n"]));
+      return line;
+    };
+    const part = (depth) => {
+      const css = [some(0.75) ? `white-space: ${pick(["pre-wrap", "pre-wrap", "normal"])}` : "", some(0.2) ? `font-size: ${pick(["15px", "1.2em"])}` : "", some(0.15) ? "font-weight: 700" : "", some(0.1) ? "padding: 0 7px 0 3px" : ""].filter(Boolean).join("; ");
+      const inner = some(0.08) ? pick([" ", "  "]) : text(5) + (depth < 1 && some(0.25) ? part(depth + 1) + (some(0.5) ? text(3) : "") : "");
+      return `<span style="${css}">${inner}</span>`;
+    };
+    let inner = some(0.7) ? text(6) : "";
+    for (let n = 1 + Math.floor(next() * 2); n > 0; n--) inner += part(0) + (some(0.7) ? text(5) : "");
+    // Only texts with both kinds. The others are in the other files.
+    if (inner.includes(isKept ? "white-space: normal" : "white-space: pre-wrap")) box(css.join("; "), inner);
+  }
+  return out;
+}
+
 const layouts = [];
 if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "utf8").split("\n").filter((line) => line.startsWith("<")));
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());
+else if (process.argv[2] === "two-spaces") layouts.push(...twoSpacesLayouts());
 else if (process.argv[2] === "balance-ends") layouts.push(...endLayouts());
 else if (process.argv[2].startsWith("balance")) layouts.push(...balanceLayouts(process.argv[2] === "balance-boxes"));
 else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));

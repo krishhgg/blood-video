@@ -104,8 +104,15 @@ priv struct Paragraph {
     next_safe: Vec<u64> = []
     /// For each part with text, how much wider it is if nothing comes after it.
     ends: Vec<i64> = []
-    /// Whether spaces keep their places, as in `pre` and `pre-wrap`.
+    /// Whether spaces keep their places in the text of the box itself, as in `pre` and `pre-wrap`.
     keeps: bool = false
+    /// Whether each byte is a space that keeps its place. An inline element can have another `white-space` than the box.
+    kept: Vec<bool> = []
+    /// Line feeds that are kept and come after a space of another element that collapses. The space takes no room, but the
+    /// last letter can keep its kerning with it. Recorded in `testdata/two-spaces.txt`.
+    after_spaces: Vec<u64> = []
+    /// Whether the last text node keeps its spaces.
+    is_last_kept: bool = false
     /// Whether white space without a place of its own counts for nothing here: after text that ends with white space,
     /// after a `<br>` and at the start, but not at the start of an inline element or after one.
     is_after_space: bool = true
@@ -150,6 +157,7 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     let p = start_paragraph(b.boxes[at])
     p.texts = texts
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
+    mark_kept(mut p)
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
     p.after = after_elements(p.parts)
@@ -207,7 +215,42 @@ priv fn check_images(p: Paragraph, mut b: Builder) {
 }
 
 /// Whether there is a space that has no effect at the end of a line.
-priv fn is_space_at(p: Paragraph, at: u64) -> bool { !p.keeps && at < p.text.len() && p.text.byte(at) == ' ' }
+priv fn is_space_at(p: Paragraph, at: u64) -> bool { at < p.text.len() && p.text.byte(at) == ' ' && !p.kept[at] }
+
+/// Whether the text of this element keeps its spaces.
+priv fn is_keeping(k: Look) -> bool { k.style.text.spaces == .Keep }
+
+/// Whether the space that this text ends with goes away before another one: only one that collapses does, also in another
+/// element. CSS Text 3, section 4.1.1. `from` is where the text node of `look` starts that is read now.
+priv fn ends_collapsed(p: Paragraph, look: u64, from: u64) -> bool {
+    if !p.text.ends_with(" ") { return false }
+    if p.text.len() > from { return !is_keeping(p.looks[look]) }
+    !p.is_last_kept
+}
+
+/// Whether the line up to here has nothing but spaces, and has some. The first of them is kept then, as one that collapses
+/// goes away at the start of a line.
+priv fn begins_with_kept(p: Paragraph) -> bool {
+    let from = p.text.len()
+    while from > 0 && p.text.byte(from - 1) == ' ' { from -= 1 }
+    from < p.text.len() && (from == 0 || p.text.byte(from - 1) == '\n')
+}
+
+/// Finds out which spaces keep their places.
+priv fn mark_kept(mut p: Paragraph) {
+    p.kept = Vec.filled(p.text.len(), false)
+    for part in p.parts {
+        let .Text { look, from, to, .. } = part else { continue }
+        if !is_keeping(p.looks[look]) { continue }
+        for at in from..to { if p.text.byte(at) == ' ' { p.kept[at] = true } }
+    }
+}
+
+/// Whether the spaces at the end of a line that ends at `next` keep their places. Without a space there, the box decides.
+priv fn keeps_at_end(p: Paragraph, next: u64) -> bool {
+    let at = if next > 0 && p.text.byte(next - 1) == 0x0A { next - 1 } else { next }
+    if at > 0 && p.text.byte(at - 1) == ' ' { p.kept[at - 1] } else { p.keeps }
+}
 
 /// The elements with a side that takes room and is next to white space without text, or to an element with nothing in
 /// it, inside of the element. Also those with nothing in them after a space. Chromium does not break such lines in a simple order.
@@ -302,21 +345,25 @@ priv fn start_paragraph(b: LayoutBox) -> Paragraph {
 
 priv fn collect_text(place: u64, written: str, look: u64, mut p: Paragraph, mut b: Builder) {
     let (first, from) = (p.text.len(), p.text.len())
-    let spaces = p.looks[0].style.text.spaces
+    let spaces = p.looks[look].style.text.spaces
     if has_effect(written, spaces, false) { start_flow(mut p, mut b) }
     let text = change_case(written, p.looks[look], b.last, mut b.found)
     for c in text.chars() {
         if c == '\n' && spaces != .Collapse {
             // Like a <br>.
+            if spaces == .Keep && ends_collapsed(p, look, from) { p.after_spaces.push(p.text.len()) }
             add_text(place, look, from, mut p)
             p.text.push("\n")
             from = p.text.len()
-        } else if !collapses(c) || p.keeps {
+        } else if !collapses(c) || spaces == .Keep {
             if c == '\t' || c == '\r' {
                 b.found.error("BV5001", "white-space", "a tab or a carriage return that it keeps is not supported", p.looks[look].source, "Write spaces instead.")
                 p.text.push(" ")
             } else { p.text.push_char(c) }
-        } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
+        } else if c == '\n' && begins_with_kept(p) {
+            // Chromium leaves this one out at the start of the text, which the rule for spaces does not say.
+            b.found.error("BV5001", "white-space", "a line feed that collapses is not supported after spaces that are kept at the start of a line", p.looks[look].source, "Write a space instead of the line feed, or remove it.")
+        } else if !p.text.is_empty() && !ends_collapsed(p, look, from) && !p.text.ends_with("\n") { p.text.push(" ") }
     }
     add_text(place, look, from, mut p)
     if p.text.len() > first {
@@ -336,13 +383,14 @@ priv fn collect_text(place: u64, written: str, look: u64, mut p: Paragraph, mut 
 priv fn add_text(node: u64, look: u64, from: u64, mut p: Paragraph) {
     let to = p.text.len()
     let start = from
-    if p.keeps && p.looks[0].style.text.wraps && starts_line(p, from) {
+    if is_keeping(p.looks[look]) && p.looks[0].style.text.wraps && starts_line(p, from) {
         while start < to && p.text.byte(start) == ' ' { start += 1 }
         if start > from {
             p.parts.push(.Text { node, look, from, to: start, is_apart: p.is_apart })
             p.is_apart = true
         }
     }
+    if to > from { p.is_last_kept = is_keeping(p.looks[look]) }
     if start == to { return }
     p.parts.push(.Text { node, look, from: start, to, is_apart: p.is_apart })
     p.is_apart = false
@@ -410,7 +458,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     p.parts.push(.Open { look: own, at: from, is_empty: false })
     p.is_after_space = false
     for child in t.children(place) { collect(t, images, faces, at, child, own, mut p, mut b) }
-    if (if p.keeps { p.text.len() == from } else { p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") }) { p.looks[own].has_box = true }
+    if (if is_keeping(p.looks[own]) { p.text.len() == from } else { p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") }) { p.looks[own].has_box = true }
     p.parts[open] = .Open { look: own, at: from, is_empty: p.text.len() == from }
     p.parts.push(.Close { look: own, at: p.text.len() })
     p.is_after_space = false
@@ -437,7 +485,10 @@ priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bo
         return false
     }
     if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
-    if s.text.wraps != p.looks[0].style.text.wraps || s.text.spaces != p.looks[0].style.text.spaces {
+    let around = p.looks[0].style.text
+    // `normal` and `pre-wrap` can be in one text.
+    let is_pair = s.text.wraps && around.wraps && s.text.spaces != .KeepLines && around.spaces != .KeepLines
+    if s.text.wraps != around.wraps || (s.text.spaces != around.spaces && !is_pair) {
         found.error("BV5001", "white-space or text-wrap", "a part of a text that wraps in another way is not supported", n.source, "Set it on the element around the whole text.")
     }
     true
@@ -533,7 +584,7 @@ priv fn allow_before_forced(mut p: Paragraph) {
         let .Image { to, .. } = p.parts[i] else { continue }
         let at = to
         while at < p.text.len() && p.text.byte(at) == ' ' { at += 1 }
-        if at < p.text.len() && p.text.byte(at) == '\n' && ((p.keeps && at > to) || start_after(p, i + 1, at, true) is .Some(_)) { p.breaks[at] = true }
+        if at < p.text.len() && p.text.byte(at) == '\n' && ((at > to && p.kept[at - 1]) || start_after(p, i + 1, at, true) is .Some(_)) { p.breaks[at] = true }
     }
 }
 
