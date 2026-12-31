@@ -6,7 +6,7 @@ priv fn hex_of(c: bvideo.contract.Color) -> str {
     std.text.join(["${(v.to_f64() * 255.0 + 0.5).floor().to_i64()}" for v in [c.r, c.g, c.b, c.a]], ",")
 }
 
-/// The letters and lines that are painted, in their order: `letters` or the width of the line, the font, how many, the colour.
+/// The letters and lines that are painted, in their order, and `|` after a mask: `letters` or the width of the line, the font, how many, the colour.
 priv fn drawn(faces: Vec<Face>, html: str) -> Vec<str> fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html))?
@@ -17,6 +17,7 @@ priv fn drawn(faces: Vec<Face>, html: str) -> Vec<str> fails { BadScene } {
     for command in painted.list.commands {
         match command {
             .DrawGlyphs { font, color, glyphs, .. } => out.push("letters $font ${glyphs.len()} ${hex_of(color)}"),
+            .UseMask => out.push("|"),
             .StrokeGlyphs { font, width, color, glyphs, .. } => out.push("$width $font ${glyphs.len()} ${hex_of(color)}"),
             _ => {},
         }
@@ -55,6 +56,32 @@ test "an em in the shorthand for the line is the font size of the element" {
         let fonts = faces()?
         for own in ["-webkit-text-stroke: 0.15em #00f", "-webkit-text-stroke-width: 0.15em; -webkit-text-stroke-color: #00f"] {
             assert std.text.join(drawn(fonts, "<div style=\"font: 16px Poppins\"><div style=\"font-size: 40px; $own\">a</div></div>")?, "; ") == "letters 0 1 0,0,0,255; 6.0 0 1 0,0,255,255"
+        }
+    }
+}
+
+test "a background that the letters show is drawn under the lines around them too" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let (letters, black, none) = ("letters 0 2 0,0,0,255", "0 2 0,0,0,255", "letters 0 2 0,0,0,0")
+        for (style, inner, wanted) in [
+            // Half clear lines are opaque in the mask, and clear ones are only there. The channels of a colour are times its alpha.
+            ("color: #f00; -webkit-text-stroke: 2px rgba(0, 0, 255, 0.2)", "ab", [letters.clone(), "2.0 $black", "|", "letters 0 2 255,0,0,255", "2.0 0 2 0,0,51,51"].to_vec())
+            ("color: #f00; -webkit-text-stroke: 2px transparent", "ab", [letters.clone(), "2.0 $black", "|", "letters 0 2 255,0,0,255"].to_vec())
+            ("color: transparent; -webkit-text-stroke: 2px transparent", "ab", [letters.clone(), "2.0 $black", "|", none.clone()].to_vec())
+            // The order counts only for what comes after the mask.
+            ("color: #f00; -webkit-text-stroke: 2px #00f; paint-order: stroke", "ab", [letters.clone(), "2.0 $black", "|", "2.0 0 2 0,0,255,255", "letters 0 2 255,0,0,255"].to_vec())
+            // Each part of the text has its own width.
+            ("color: transparent; -webkit-text-stroke: 2px transparent", "ab<b style=\"-webkit-text-stroke-width: 5px\">ab</b><b style=\"-webkit-text-stroke-width: 0\">ab</b>", [letters.clone(), "2.0 $black", letters.clone(), "5.0 $black", letters.clone(), "|", none.clone(), none.clone(), none.clone()].to_vec())
+            ("color: transparent; -webkit-text-stroke: 2px transparent", "ab<br>ab", [letters.clone(), "2.0 $black", letters.clone(), "2.0 $black", "|", none.clone(), none.clone()].to_vec())
+        ] {
+            let html = "<div style=\"font: 40px Poppins; background: text #0f0; $style\">$inner</div>"
+            assert "$style $inner: ${std.text.join(drawn(fonts, html)?, "; ")}" == "$style $inner: ${std.text.join(wanted, "; ")}"
+        }
+        // The edge of a turned background is hard in a browser. A corner of a line reaches four times as far as its half.
+        for (style, wanted) in [("-webkit-text-stroke: 1px transparent", false), ("-webkit-text-stroke: 6px transparent", true)] {
+            let html = "<div style=\"font: 40px Poppins; width: 90px; padding: 9px; transform: rotate(5deg); background: text #0f0; $style\">o</div>"
+            assert "$style ${painted_reports(fonts, html)?}" == "$style ${if wanted { ["BV5013 background-clip"].to_vec() } else { [] }}"
         }
     }
 }
