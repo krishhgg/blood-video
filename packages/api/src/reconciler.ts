@@ -3,6 +3,7 @@ import createReconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants.js";
 import { elementOfNode } from "./element.ts";
 import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh, videoTime } from "./environment.ts";
+import { usesTime } from "./host.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
 import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
@@ -42,8 +43,10 @@ let priority = 0;
 function publicInstance(node: HostNode): object {
   const tag = node instanceof HostElement ? node.tag : "text";
   const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
-  const report = (part: string | symbol) =>
-    refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
+  const report = (part: string | symbol) => {
+    if (tag === "canvas") usesTime(); // It keeps what the frames before have drawn. So the host makes the frames again, in order.
+    return refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
+  };
   const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), null);
   return new Proxy({}, { get: (_, part) => part === "addEventListener" || part === "removeEventListener" ? listeners[part] : (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
 }

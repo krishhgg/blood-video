@@ -104,7 +104,7 @@ Remotion's page about [shared-memory capture](https://www.remotion.dev/docs/shar
 
 Some projects ask for the time, start a timer, wait for an animation frame or use random numbers. In the preview such a project moves by the clock of the computer. In a video, time is the number of the frame: in frame `n` exactly `n / fps` seconds have passed, and the video starts at 1 January 2026, 00:00 UTC. Random numbers are the same in every render. The [writing API](../packages/api/README.md#time-that-follows-the-video) has the rules.
 
-The check finds out whether a project needs this. It first goes through the frames as usual, and for `--frames 90-100` it also lets JavaScript make the frames 0 to 89, because one of them can be the one that starts a timer. If a frame uses the time, or already the start of the project does, the check begins again:
+The check finds out whether a project needs this. It first goes through the frames as usual, and for `--frames 90-100` it also lets JavaScript make the frames 0 to 89, because one of them can be the one that starts a timer. If a frame uses the time or the ref of a `<canvas>`, or already the start of the project does, the check begins again:
 
 - Every worker now lets JavaScript make every frame, from 0 on and in order. It lays out, checks and draws only its own. So the pictures still do not depend on the number of workers, but more workers save less time.
 - The video renders with a warning, BV3033 for the time and BV3034 for random numbers. Each is printed once, and does not change the exit code.
