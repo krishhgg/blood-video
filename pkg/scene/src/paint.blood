@@ -421,6 +421,20 @@ priv fn is_stretched(m: [f64; 6]) -> bool {
     area > 0.0 && m[0] * m[0] + m[1] * m[1] + m[2] * m[2] + m[3] * m[3] > 4.25 * area * 1.000001
 }
 
+/// Whether the blur of a shadow is so large for the shape that is blurred that Chromium's picture depends on the place of the
+/// box on the page. Ours does not. In a turned box the size of the shape does not matter. `testdata/large-blurs.tsv` has the
+/// boxes that the limits come from, and those that they were checked on.
+priv fn is_unsteady(m: [f64; 6], blur: f64, width: f64, height: f64) -> bool {
+    let (across, down) = ((m[0] * m[0] + m[1] * m[1]).sqrt(), (m[2] * m[2] + m[3] * m[3]).sqrt())
+    let wide = blur * (across * down).sqrt()
+    let side = std.f64.min(width * across, height * down)
+    // More than 256 px of blur look like 256.
+    wide >= 115.0 && side > 0.0 && (!is_upright(m) || side <= 3.0 * std.f64.min(wide, 256.0))
+}
+
+/// Whether upright edges stay upright, or lie level after a quarter turn.
+priv fn is_upright(m: [f64; 6]) -> bool { (m[1] == 0.0 && m[2] == 0.0) || (m[0] == 0.0 && m[3] == 0.0) }
+
 priv fn tangent(degrees: f64) -> f64 {
     let (s, c) = sin_cos(degrees)
     s / c
@@ -446,6 +460,9 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     let shape = p.shape(at)
     if s.shadows.any({ c => c.blur > 0.0 && c.color.a > 0.0 }) && is_stretched(p.map()) && p.is_on_page(p.reach(at)) {
         p.found.warning("BV5013", "box-shadow", "the element is stretched by more than 4 to 1, so the picture may differ. Look at the outer edge of the blurred shadow: it can end in another place", p.boxes[at].source.clone(), "Put the shadow on an element that is not stretched.")
+    }
+    if s.shadows.any({ c => c.color.a > 0.0 && is_unsteady(p.map(), c.blur, w + 2.0 * c.spread, h + 2.0 * c.spread) }) && p.is_on_page(p.reach(at)) {
+        p.found.warning("BV5013", "box-shadow", "the blur is large for this box, so the picture may differ. Look at the shadow: it can be lighter or darker", p.boxes[at].source.clone(), "Use a smaller blur, below 115px after all scales, or a box that is not turned and has both sides more than three times as long as the blur.")
     }
     // The first shadow is on top.
     for i in 0..s.shadows.len() {
