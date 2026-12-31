@@ -1,0 +1,233 @@
+namespace bvideo.scene
+
+@derive(std.Json)
+priv struct TransitionCase { around: str, before: str, after: str, starts: Vec<str> }
+
+test "the same transitions start as in Chromium" {
+    provide { std.sys.Host } {
+        let bad: Vec<str> = []
+        let (refused, right) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/transitions.jsonl")?.lines() {
+            let one: TransitionCase = std.json.decode(line)?
+            let found = Findings { list: [] }
+            let around = plain_style(Node { style: declarations(one.around), ..element("div", [], "") }, Style {}, false, mut found)
+            let before = plain_style(Node { style: declarations(one.before), ..element("div", [], "") }, around, false, mut found)
+            let after = plain_style(Node { style: declarations(one.after), ..element("div", [], "") }, around, false, mut found)
+            if !found.list.is_empty() {
+                refused += 1
+                continue
+            }
+            let got = started(before, after)
+            got.sort()
+            if got != one.starts { bad.push("$line\n$got") } else { right += 1 }
+        }
+        if bad.len() > 12 { bad.truncate(12) }
+        assert bad == []
+        // Of the refused ones, 4 are an `object-position` of four words and 4 a `max-height: fit-content`, both errors by name.
+        assert "$right $refused" == "1452 216"
+    }
+}
+
+/// What is reported for the way from one frame to the next one, with this style sheet.
+priv fn starts(css: str, before: Vec<bvideo.contract.Op>, after: Vec<bvideo.contract.Op>) -> str fails { BadScene } {
+    let sheets = Sheets.read([("1.css", css.clone())], false, 640, 360)
+    let t = Tree.new()
+    t.apply(before)?
+    let old = lay_out(t, [], [], 640, 360, sheets, true).styled(t)
+    t.apply(after)?
+    let laid = lay_out(t, [], [], 640, 360, sheets, true)
+    let list = laid.styled(t).transitions_from(old)
+    if !laid.has_transitions() { assert list == [] }
+    let reported = laid.found.list.clone()
+    for d in list { reported.push(d.clone()) }
+    std.text.join(["${d.code} ${d.feature}: ${d.message.split(" changed")[0]}" for d in reported], "; ")
+}
+
+priv fn all_of(lists: Vec<Vec<bvideo.contract.Op>>) -> Vec<bvideo.contract.Op> {
+    let out: Vec<bvideo.contract.Op> = []
+    for list in lists { for op in list { out.push(op.clone()) } }
+    out
+}
+
+/// A `<div>` with this inline style at the end of `parent`.
+priv fn div(parent: u32, id: u32, style: str) -> Vec<bvideo.contract.Op> {
+    let ops: Vec<bvideo.contract.Op> = [.Create { id, tag: "div", source: .None }]
+    for d in declarations(style) { ops.push(.SetStyle { id, name: d.name.clone(), value: d.value.clone() }) }
+    ops.push(.Insert { parent, id, before: 0 })
+    ops
+}
+
+test "only elements that stay and are displayed start a transition" {
+    // All of it recorded in Chromium. By CSS Transitions Level 1, section 3, an element needs a style before the change:
+    // it has to be in the page and displayed then.
+    let half: fn() -> bvideo.contract.Op = { => set(1, "opacity", "0.5") }
+    let one = div(0, 1, "transition: all 1s; opacity: 1")
+    let said = "BV2007 transition: all 1s: opacity"
+    assert starts("", one, [half()])? == said
+    assert starts("", one, [])? == ""
+    assert starts("", [], one)? == ""
+    // A sibling moves, then the element itself, and then what is around it.
+    let two = all_of([div(0, 1, "transition: all 1s; opacity: 1"), div(0, 2, "")])
+    assert starts("", two, [.Insert { parent: 0, id: 2, before: 1 }, half()])? == said
+    assert starts("", two, [.Insert { parent: 0, id: 1, before: 0 }, half()])? == ""
+    let inside = all_of([div(0, 3, ""), div(3, 1, "transition: all 1s; opacity: 1"), div(0, 2, "")])
+    assert starts("", inside, [half()])? == said
+    assert starts("", inside, [.Insert { parent: 0, id: 3, before: 0 }, half()])? == ""
+    // Its place in the tree is used again. One message cannot use an id again.
+    assert starts("", one, all_of([[.Remove { id: 1 }], div(0, 9, "transition: all 1s; opacity: 0.5")]))? == ""
+    // Not displayed.
+    let hidden = div(0, 1, "transition: all 1s; opacity: 1; display: none")
+    assert starts("", hidden, [half(), set(1, "display", "block")])? == ""
+    assert starts("", one, [half(), set(1, "display", "none")])? == ""
+    let below = all_of([div(0, 3, "display: none"), div(3, 1, "transition: all 1s; opacity: 1")])
+    assert starts("", below, [half(), set(3, "display", "block")])? == ""
+    // The reports are in the order of the page, also where the first element took a place that was free later.
+    let turned = all_of([div(0, 1, "transition: all 1s; opacity: 1"), [.Create { id: 2, tag: "div", source: .None }, set(2, "transition", "all 2s"), .Insert { parent: 0, id: 2, before: 1 }]])
+    assert starts("", turned, [half(), set(2, "opacity", "0.5")])? == "BV2007 transition: all 2s: opacity; $said"
+    // What the element has after the change counts.
+    assert starts("", one, [half(), .RemoveStyle { id: 1, name: "transition" }])? == ""
+    assert starts("", div(0, 1, "opacity: 1"), [half(), set(1, "transition", "opacity 2s")])? == "BV2007 transition: opacity 2s: opacity"
+    // Values that come from the element around it.
+    assert starts("", all_of([div(0, 3, "color: red"), div(3, 1, "transition: color 1s")]), [set(3, "color", "blue")])? == "BV2007 transition: color 1s: color"
+    assert starts("", all_of([div(0, 3, "font-size: 10px"), div(3, 1, "transition: margin-left 1s; margin-left: 1em")]), [set(3, "font-size", "20px")])? == "BV2007 transition: margin-left 1s: margin-left"
+    assert starts("", all_of([div(0, 3, "width: 100px"), div(3, 1, "transition: all 1s; width: 50%")]), [set(3, "width", "300px")])? == ""
+}
+
+test "an element that layout makes something else of starts its transitions too" {
+    let inside: Vec<bvideo.contract.Op> = [.Create { id: 2, tag: "div", source: .None }, .Insert { parent: 1, id: 2, before: 0 }]
+    for (display, holds_block) in [("inline", true), ("inline", false), ("inline-block", true), ("inline-flex", true)] {
+        let style = "display: $display; transition: all 1s; opacity: 1; width: 9px"
+        let one = all_of([div(0, 1, style), if holds_block { inside.clone() } else { [] }])
+        assert starts("", one, [set(1, "opacity", "0.5"), set(1, "width", "5px")])? == "BV2007 transition: all 1s: width, opacity"
+        assert starts("", one, [])? == ""
+        // A block that comes or goes is no change of the style.
+        if holds_block { assert starts("", one, [.Remove { id: 2 }])? == "" }
+        let t = Tree.new()
+        t.apply(one)?
+        assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2007"]
+    }
+}
+
+test "every way to another value starts a transition" {
+    // CSS Transitions Level 1, section 3: the computed values before and after count, whatever has changed them.
+    let css = ".a { transition: all 1s; width: var(--w, 1px) } .b { width: 5px } .c { --w: 5px }"
+    let box: fn(str) -> Vec<bvideo.contract.Op> = { class => all_of([div(0, 3, "width: 100px"), div(3, 1, ""), [.SetClass { id: 1, class: class.clone() }]]) }
+    let said = "BV2007 .a { transition: all 1s } (1.css:1): width"
+    // By a class, by `style`, by a custom property of its own, and by one of the element around it.
+    assert starts(css, box("a"), [.SetClass { id: 1, class: "a b" }])? == said
+    assert starts(css, box("a"), [set(1, "width", "5px")])? == said
+    assert starts(css, box("a"), [set(1, "--w", "5px")])? == said
+    assert starts(css, box("a"), [.SetClass { id: 3, class: "c" }])? == said
+    // By a value that it inherits.
+    assert starts("$css .d { width: inherit }", box("a d"), [set(3, "width", "200px")])? == said
+    // The same value in another way is no change.
+    assert starts("$css .e { width: calc(4px - 3px) }", box("a"), [.SetClass { id: 1, class: "a e" }])? == ""
+    assert starts(css, box("a"), [set(1, "--other", "5px")])? == ""
+    // The same section: an element that was not there has no style before the change, so nothing starts.
+    assert starts(css, div(0, 3, ""), all_of([div(3, 1, "--w: 5px"), [.SetClass { id: 1, class: "a" }]]))? == ""
+}
+
+/// The codes for one element, if nobody compares the frames.
+priv fn codes_alone(style: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(div(0, 1, style))?
+    [d.code.clone() for d in lay_out(t, [], [], 640, 360).found.list]
+}
+
+test "without a look at the frame before every transition is reported" {
+    for style in ["transition: opacity 1s", "transition: all 0s 1s", "display: flex; transition-duration: 1ms"] { assert codes_alone(style)? == ["BV2007"] }
+    for style in ["", "transition: none", "transition: opacity 0s", "transition-property: opacity", "display: none; transition: all 1s"] { assert codes_alone(style)? == [] }
+}
+
+test "transitions of style sheets are reported with their rule" {
+    let one = all_of([div(0, 1, "opacity: 1"), [.SetClass { id: 1, class: "a" }]])
+    assert starts(".a { transition: opacity 1s } .b { opacity: .5 !important }", one, [.SetClass { id: 1, class: "a b" }])? == "BV2007 .a { transition: opacity 1s } (1.css:1): opacity"
+    assert starts("* { transition: all 1s }", one, [])? == ""
+    assert starts(".a { transition: opacity 1s; transition-duration: 0s }", one, [set(1, "opacity", "0")])? == ""
+    assert starts(".a { transition: all 0s; transition-duration: 1s !important }", one, [set(1, "opacity", "0"), set(1, "width", "9px"), set(1, "top", "1px")])? == "BV2007 .a { transition-duration: 1s } (1.css:1): opacity"
+    // The page around the video, which a <style> can change.
+    let style = with_styles(["html { font-size: 10px }"])
+    assert starts("html { transition: all 1s }", style, [.SetText { id: 2, text: "html { font-size: 20px }" }])? == "BV2007 html { transition: all 1s } (1.css:1): font-size"
+    // It starts when the element appears.
+    for sheet in ["@starting-style { .a { opacity: 0 } }", ".a { @starting-style { opacity: 0 } }"] {
+        assert starts("$sheet .a { transition: opacity 1s }", one, [])? == "BV2007 .a { transition: opacity 1s } (1.css:1): with an `@starting-style` a browser can start this transition when the element appears, and that is not supported"
+        assert starts("$sheet .a { transition: opacity 0s }", one, [])? == ""
+    }
+    // Custom properties move only with a type, and only by their name.
+    for (syntax, property, count) in [("<length>", "--g", 1u64), ("<length>", "--G", 0), ("<length>", "all", 0), ("*", "--g", 0)] {
+        let css = "@property --g { syntax: \"$syntax\"; inherits: false; initial-value: 0px } .a { transition: $property 1s; width: var(--g) }"
+        assert starts(css, one, [])?.split("a transition of `--g`").len() - 1 == count
+    }
+}
+
+test "every animation that moves something in Chromium is reported" {
+    provide { std.sys.Host } {
+        let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/animations.tsv")?.lines()]
+        let (moving, careful) = (0u64, 0u64)
+        for line in lines[1..] {
+            let parts = line.split("\t")
+            let value = parts[0].clone()
+            let got = starts(lines[0], div(0, 1, "animation: $value"), [])?
+            if parts[1] == "moves" {
+                moving += 1
+                assert got == "BV2006 animation: $value: an animation of a style sheet is not supported, because it runs by the clock of the browser"
+            } else if got != "" {
+                // Reported though it does nothing: one that is over, one without a round, and a fill that nobody sees.
+                careful += 1
+            }
+        }
+        assert "$moving $careful" == "86 24"
+    }
+}
+
+test "animations of a style sheet and those that are not known" {
+    let css = "@keyframes k { from { opacity: 0 } }"
+    assert starts("$css .a { animation-name: k; animation-duration: auto, 1s }", all_of([div(0, 1, ""), [.SetClass { id: 1, class: "a" }]]), [])? == ""
+    // A sheet that is not known can have the `@keyframes`.
+    let t = Tree.new()
+    t.apply(div(0, 1, "animation: k 1s"))?
+    assert [d.code.clone() for d in lay_out(t, [], [], 640, 360, .MayHaveRules).found.list] == ["BV2006"]
+}
+
+/// The way of a small scene to `frame`, from what is in the tree. Box 1 is always there, and box 2 in every third part of
+/// ten frames.
+priv fn go_to(mut t: Tree, frame: u64, from: Option<u64>) fails { BadScene } {
+    let is_there: fn(u64) -> bool = { f => f / 10 % 3 == 1 }
+    let ops: Vec<bvideo.contract.Op> = if from.is_none() { div(0, 1, "transition: opacity 1s") } else { [] }
+    let had = if from is .Some(f) { is_there(f) } else { false }
+    if had && !is_there(frame) { ops.push(.Remove { id: 2 }) }
+    if !had && is_there(frame) { for op in div(0, 2, "transition: width 1s") { ops.push(op.clone()) } }
+    if is_there(frame) { ops.push(set(2, "width", "${frame / 4}px")) }
+    ops.push(set(1, "opacity", if frame > 25 { "0.5" } else { "1" }))
+    t.apply(ops)?
+}
+
+/// The reports for each frame. Each worker takes blocks of frames, and looks at the frame before a block too.
+priv fn reports_of(frames: u64, size: u64, workers: u64, backwards: bool) -> Vec<str> fails { BadScene } {
+    let out = ["" for _ in 0..frames]
+    for worker in 0..workers {
+        let t = Tree.new()
+        let last: Option<u64> = .None
+        let blocks = [b for b in 0..(frames + size - 1) / size if b % workers == worker]
+        if backwards { blocks.reverse() }
+        for block in blocks {
+            let kept: Option<Styled> = .None
+            for frame in std.num.max(block * size, 1) - 1..std.num.min((block + 1) * size, frames) {
+                go_to(mut t, frame, last)?
+                last = .Some(frame)
+                let laid = lay_out(t, [], [], 640, 360, .WithoutRules, true)
+                let now = laid.styled(t)
+                if kept is .Some(before) { out[frame] = std.text.join(["${d.feature} ${d.message}" for d in now.transitions_from(before)], "; ") }
+                kept = .Some(now)
+            }
+        }
+    }
+    out
+}
+
+test "the reports do not depend on the workers and the order of the frames" {
+    let frames = 60u64
+    let first = reports_of(frames, frames, 1, false)?
+    assert [i for i in 0..frames if !first[i].is_empty()] == [12, 16, 26, 44, 48]
+    for (size, workers, backwards) in [(30u64, 2u64, false), (7, 3, false), (1, 8, false), (5, 1, true), (4, 8, true)] { assert reports_of(frames, size, workers, backwards)? == first }
+}

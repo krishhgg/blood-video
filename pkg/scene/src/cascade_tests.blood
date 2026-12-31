@@ -253,7 +253,8 @@ test "every rule that could change something is reported" {
     assert sheet_reports(".a { width: 1zed }")? == "BV2002 .a { width: 1zed } (1.css:1)"
     assert sheet_reports(".a { colour: red; -moz-zed: 1 }")? == "BV2010 colour (1.css:1)"
     assert sheet_reports("@import url(b.css);")? == "BV2008 @import url(b.css) (1.css:1)"
-    assert sheet_reports(".a { animation: b 2s linear; transition: opacity 1s }")? == "BV2006 .a { animation: b 2s linear } (1.css:1); BV2007 .a { transition: opacity 1s } (1.css:1)"
+    // Without its `@keyframes` it does nothing, and a transition is reported between two frames: see `motion_tests.blood`.
+    assert sheet_reports(".a { animation: b 2s linear; transition: opacity 1s } @keyframes b { to { top: 0 } }")? == "BV2006 .a { animation: b 2s linear } (1.css:1)"
     assert sheet_reports("@media (hover) {\n  .a,\n  .b { color: red; top: 0 } }")? == "BV2012 @media (hover) (1.css:2)"
     assert sheet_reports(".a::after { content: \"x\" }")? == "BV2011 .a::after { content: \"x\" } (1.css:1)"
     // The page around the video.

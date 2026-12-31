@@ -102,8 +102,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV2003 | Class on an element in a frame that has a style sheet that is not read |
 | BV2004 | Classes in a project where no style sheet has a rule, so they have no effect. A warning. |
 | BV2005 | Style sheet in a bundle, while style sheets are not applied |
-| BV2006 | Animation of a style sheet |
-| BV2007 | Transition |
+| BV2006 | Animation of a style sheet that does something |
+| BV2007 | Transition that starts between two frames |
 | BV2008 | Style sheet on another server, not loaded |
 | BV2009 | Too large or too many style sheets, or too much work to find the rules for a frame |
 | BV2010 | Name that a browser does not know. A warning. |

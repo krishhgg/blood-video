@@ -90,16 +90,18 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let returns = comes_back(style_beside(away_node, away, around[1], mut m, mut usual))
     let last = PAGE.len() - 1
     // The last four change only an image.
-    let plain = Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, vertical_align: .Baseline, shows_overflow: false, fit: .Fill, fit_x: HALF, fit_y: HALF, ..around[last].clone() }
+    let plain = Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], vertical_align: .Baseline, shows_overflow: false, fit: .Fill, fit_x: HALF, fit_y: HALF, ..around[last].clone() }
     let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && plain == page_style()
     if is_usual {
         for d in usual.list { found.list.push(d.clone()) }
         m.page = around[last].clone()
+        m.outside = move around
         return
     }
     around = read_around(nodes, winners, true, mut m, mut found)
     empty = style_beside(nodes[2], beside, around[1], mut m, mut found)
     m.page = around[last].clone()
+    m.outside = around.clone()
     for at in 0..2 {
         if around[at].background.a > 0.0 || around[at].gradient.is_some() {
             let count = report_rules(winners[at], m, { name => name.starts_with("background") || name == "all" }, "the background of `html` or `body` would fill the whole picture, and that is not supported", mut found)

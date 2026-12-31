@@ -417,13 +417,21 @@ pub struct Laid {
     pub found: Findings
     /// How many steps the layout took, see `spend`.
     priv work: u64
+    priv outside: Vec<Style>
 }
 
 /// Lays out a tree in a frame of this size, in pixels.
 ///
 /// With `MayHaveRules` a class is an error, because no style sheet is applied. So it is always if the tree has a
 /// style sheet of its own.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, sheets, false) }
+///
+/// A transition that could start is an error, unless `compares_frames` says that the caller looks at every frame and the
+/// one before it with [[Styled.transitions_from]].
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules, compares_frames: bool = false) -> Laid {
+    let laid = lay_out_in(t, images, faces, width, height, sheets, false)
+    if !compares_frames { laid.report_transitions() }
+    laid
+}
 
 priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
     report_notes(styles, mut found)
@@ -440,6 +448,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
             _ => match_all(t, bvideo.css.Styles.new(width, height), width, height, mut first),
         }
     }
+    let outside = std.mem.take(mut matches.outside)
     if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
     let Builder { boxes, found, matches: Matches { if_above, .. }, .. } = build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first)
     let n = boxes.len()
@@ -471,7 +480,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
         l.found.error("BV5002", "layout", "flex boxes are nested in a way that takes too long to lay out", .None, "Use fewer flex boxes inside each other.")
     }
     let Layout { placed, lines, found, work, .. } = move l
-    Laid { boxes, placed, lines, found, work: most - work }
+    Laid { boxes, placed, lines, found, work: most - work, outside }
 }
 
 /// Where a line starts that leaves `free` empty.

@@ -1,0 +1,331 @@
+@keyframes k { from { opacity: 0.2 } to { opacity: 0.6 } } @media print { @keyframes p { from { opacity: 0.2 } } } @layer a { @keyframes "l" { from { opacity: 0.2 } } }
+none	still
+k	still
+k 0s infinite	still
+k 1s 5s	moves
+2 k 1s ease-in alternate	moves
+forwards k 0s	moves
+zed 1s, k 0s	still
+zed 1s, k 1s	moves
+none 1s, l 1s	moves
+k 1s -2s	still
+0 k 1s	still
+0 k 1s both	moves
+k paused	still
+k forwards	moves
+k forwards paused	moves
+k backwards	still
+k backwards paused	still
+k both	moves
+k both paused	moves
+k 0s	still
+k 0s paused	still
+k 0s forwards	moves
+k 0s forwards paused	moves
+k 0s backwards	still
+k 0s backwards paused	still
+k 0s both	moves
+k 0s both paused	moves
+k 0s 1s	still
+k 0s 1s paused	still
+k 0s 1s forwards	moves
+k 0s 1s forwards paused	moves
+k 0s 1s backwards	moves
+k 0s 1s backwards paused	moves
+k 0s 1s both	moves
+k 0s 1s both paused	moves
+k 1s	moves
+k 1s paused	moves
+k 1s forwards	moves
+k 1s forwards paused	moves
+k 1s backwards	moves
+k 1s backwards paused	moves
+k 1s both	moves
+k 1s both paused	moves
+k 1s 1s	moves
+k 1s 1s paused	moves
+k 1s 1s forwards	moves
+k 1s 1s forwards paused	moves
+k 1s 1s backwards	moves
+k 1s 1s backwards paused	moves
+k 1s 1s both	moves
+k 1s 1s both paused	moves
+K	still
+K paused	still
+K forwards	still
+K forwards paused	still
+K backwards	still
+K backwards paused	still
+K both	still
+K both paused	still
+K 0s	still
+K 0s paused	still
+K 0s forwards	still
+K 0s forwards paused	still
+K 0s backwards	still
+K 0s backwards paused	still
+K 0s both	still
+K 0s both paused	still
+K 0s 1s	still
+K 0s 1s paused	still
+K 0s 1s forwards	still
+K 0s 1s forwards paused	still
+K 0s 1s backwards	still
+K 0s 1s backwards paused	still
+K 0s 1s both	still
+K 0s 1s both paused	still
+K 1s	still
+K 1s paused	still
+K 1s forwards	still
+K 1s forwards paused	still
+K 1s backwards	still
+K 1s backwards paused	still
+K 1s both	still
+K 1s both paused	still
+K 1s 1s	still
+K 1s 1s paused	still
+K 1s 1s forwards	still
+K 1s 1s forwards paused	still
+K 1s 1s backwards	still
+K 1s 1s backwards paused	still
+K 1s 1s both	still
+K 1s 1s both paused	still
+none paused	still
+none forwards	still
+none forwards paused	still
+none backwards	still
+none backwards paused	still
+none both	still
+none both paused	still
+none 0s	still
+none 0s paused	still
+none 0s forwards	still
+none 0s forwards paused	still
+none 0s backwards	still
+none 0s backwards paused	still
+none 0s both	still
+none 0s both paused	still
+none 0s 1s	still
+none 0s 1s paused	still
+none 0s 1s forwards	still
+none 0s 1s forwards paused	still
+none 0s 1s backwards	still
+none 0s 1s backwards paused	still
+none 0s 1s both	still
+none 0s 1s both paused	still
+none 1s	still
+none 1s paused	still
+none 1s forwards	still
+none 1s forwards paused	still
+none 1s backwards	still
+none 1s backwards paused	still
+none 1s both	still
+none 1s both paused	still
+none 1s 1s	still
+none 1s 1s paused	still
+none 1s 1s forwards	still
+none 1s 1s forwards paused	still
+none 1s 1s backwards	still
+none 1s 1s backwards paused	still
+none 1s 1s both	still
+none 1s 1s both paused	still
+zed	still
+zed paused	still
+zed forwards	still
+zed forwards paused	still
+zed backwards	still
+zed backwards paused	still
+zed both	still
+zed both paused	still
+zed 0s	still
+zed 0s paused	still
+zed 0s forwards	still
+zed 0s forwards paused	still
+zed 0s backwards	still
+zed 0s backwards paused	still
+zed 0s both	still
+zed 0s both paused	still
+zed 0s 1s	still
+zed 0s 1s paused	still
+zed 0s 1s forwards	still
+zed 0s 1s forwards paused	still
+zed 0s 1s backwards	still
+zed 0s 1s backwards paused	still
+zed 0s 1s both	still
+zed 0s 1s both paused	still
+zed 1s	still
+zed 1s paused	still
+zed 1s forwards	still
+zed 1s forwards paused	still
+zed 1s backwards	still
+zed 1s backwards paused	still
+zed 1s both	still
+zed 1s both paused	still
+zed 1s 1s	still
+zed 1s 1s paused	still
+zed 1s 1s forwards	still
+zed 1s 1s forwards paused	still
+zed 1s 1s backwards	still
+zed 1s 1s backwards paused	still
+zed 1s 1s both	still
+zed 1s 1s both paused	still
+p	still
+p paused	still
+p forwards	still
+p forwards paused	still
+p backwards	still
+p backwards paused	still
+p both	still
+p both paused	still
+p 0s	still
+p 0s paused	still
+p 0s forwards	still
+p 0s forwards paused	still
+p 0s backwards	still
+p 0s backwards paused	still
+p 0s both	still
+p 0s both paused	still
+p 0s 1s	still
+p 0s 1s paused	still
+p 0s 1s forwards	still
+p 0s 1s forwards paused	still
+p 0s 1s backwards	still
+p 0s 1s backwards paused	still
+p 0s 1s both	still
+p 0s 1s both paused	still
+p 1s	still
+p 1s paused	still
+p 1s forwards	still
+p 1s forwards paused	still
+p 1s backwards	still
+p 1s backwards paused	still
+p 1s both	still
+p 1s both paused	still
+p 1s 1s	still
+p 1s 1s paused	still
+p 1s 1s forwards	still
+p 1s 1s forwards paused	still
+p 1s 1s backwards	still
+p 1s 1s backwards paused	still
+p 1s 1s both	still
+p 1s 1s both paused	still
+l	still
+l paused	still
+l forwards	still
+l forwards paused	still
+l backwards	still
+l backwards paused	still
+l both	still
+l both paused	still
+l 0s	still
+l 0s paused	still
+l 0s forwards	still
+l 0s forwards paused	still
+l 0s backwards	still
+l 0s backwards paused	still
+l 0s both	still
+l 0s both paused	still
+l 0s 1s	still
+l 0s 1s paused	still
+l 0s 1s forwards	still
+l 0s 1s forwards paused	still
+l 0s 1s backwards	moves
+l 0s 1s backwards paused	moves
+l 0s 1s both	moves
+l 0s 1s both paused	moves
+l 1s	moves
+l 1s paused	moves
+l 1s forwards	moves
+l 1s forwards paused	moves
+l 1s backwards	moves
+l 1s backwards paused	moves
+l 1s both	moves
+l 1s both paused	moves
+l 1s 1s	moves
+l 1s 1s paused	moves
+l 1s 1s forwards	moves
+l 1s 1s forwards paused	moves
+l 1s 1s backwards	moves
+l 1s 1s backwards paused	moves
+l 1s 1s both	moves
+l 1s 1s both paused	moves
+'k'	still
+'k' paused	still
+'k' forwards	moves
+'k' forwards paused	moves
+'k' backwards	still
+'k' backwards paused	still
+'k' both	moves
+'k' both paused	moves
+'k' 0s	still
+'k' 0s paused	still
+'k' 0s forwards	moves
+'k' 0s forwards paused	moves
+'k' 0s backwards	still
+'k' 0s backwards paused	still
+'k' 0s both	moves
+'k' 0s both paused	moves
+'k' 0s 1s	still
+'k' 0s 1s paused	still
+'k' 0s 1s forwards	moves
+'k' 0s 1s forwards paused	moves
+'k' 0s 1s backwards	moves
+'k' 0s 1s backwards paused	moves
+'k' 0s 1s both	moves
+'k' 0s 1s both paused	moves
+'k' 1s	moves
+'k' 1s paused	moves
+'k' 1s forwards	moves
+'k' 1s forwards paused	moves
+'k' 1s backwards	moves
+'k' 1s backwards paused	moves
+'k' 1s both	moves
+'k' 1s both paused	moves
+'k' 1s 1s	moves
+'k' 1s 1s paused	moves
+'k' 1s 1s forwards	moves
+'k' 1s 1s forwards paused	moves
+'k' 1s 1s backwards	moves
+'k' 1s 1s backwards paused	moves
+'k' 1s 1s both	moves
+'k' 1s 1s both paused	moves
+'zed'	still
+'zed' paused	still
+'zed' forwards	still
+'zed' forwards paused	still
+'zed' backwards	still
+'zed' backwards paused	still
+'zed' both	still
+'zed' both paused	still
+'zed' 0s	still
+'zed' 0s paused	still
+'zed' 0s forwards	still
+'zed' 0s forwards paused	still
+'zed' 0s backwards	still
+'zed' 0s backwards paused	still
+'zed' 0s both	still
+'zed' 0s both paused	still
+'zed' 0s 1s	still
+'zed' 0s 1s paused	still
+'zed' 0s 1s forwards	still
+'zed' 0s 1s forwards paused	still
+'zed' 0s 1s backwards	still
+'zed' 0s 1s backwards paused	still
+'zed' 0s 1s both	still
+'zed' 0s 1s both paused	still
+'zed' 1s	still
+'zed' 1s paused	still
+'zed' 1s forwards	still
+'zed' 1s forwards paused	still
+'zed' 1s backwards	still
+'zed' 1s backwards paused	still
+'zed' 1s both	still
+'zed' 1s both paused	still
+'zed' 1s 1s	still
+'zed' 1s 1s paused	still
+'zed' 1s 1s forwards	still
+'zed' 1s 1s forwards paused	still
+'zed' 1s 1s backwards	still
+'zed' 1s 1s backwards paused	still
+'zed' 1s 1s both	still
+'zed' 1s 1s both paused	still

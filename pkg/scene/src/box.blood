@@ -129,6 +129,9 @@ priv fn is_blank(text: str) -> bool {
 /// An element or a text that will be a box, or a part of a line. For `computed` see `LayoutBox`.
 priv struct Made { place: u64, style: Style, computed: Vec<Style> = [] }
 
+/// The computed style. In that of the box, an inline element with a block in it has lost its transitions and more.
+priv fn own_style(b: LayoutBox) -> Style { if b.computed.is_empty() { b.style.clone() } else { b.computed[0].clone() } }
+
 /// The style of an element in the box at `parent`. What it inherits is what the project wrote there. That is not always the
 /// style of the box: an inline block is a block in layout, and an inline element with blocks in it loses its width.
 priv fn child_style(n: Node, place: u64, parent: u64, mut b: Builder) -> Style {
