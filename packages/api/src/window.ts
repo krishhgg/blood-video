@@ -3,11 +3,12 @@
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
 import { isEvaluating, only, pageSize, videoTime } from "./environment.ts";
+import { AbortController, AbortSignal } from "./abort.ts";
 import { getComputedStyle } from "./computed-style.ts";
 import { elementOf } from "./element.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
-import { isStandIn, knowElements, missingFunction } from "./missing-function.ts";
+import { isStandIn, knowKinds, missingFunction } from "./missing-function.ts";
 import { addPageListener, removePageListener } from "./page-events.ts";
 import { refuse } from "./problem.ts";
 import { WINDOW_ATTRIBUTES, WINDOW_FUNCTIONS, WINDOW_READ_ONLY, WINDOW_VALUES } from "./window-names.ts";
@@ -69,7 +70,9 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
-  knowElements((value) => elementOf(value) !== null);
+  // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
+  const isElement = (value: unknown) => elementOf(value) !== null;
+  knowKinds(isElement, (value) => isElement(value) || value === page || AbortSignal.isSignal(value));
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */
@@ -78,7 +81,7 @@ function openWindow(): object {
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
-  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle] as const]);
+  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle], ["AbortController", () => AbortController], ["AbortSignal", () => AbortSignal]] as [string, () => unknown][]);
   // Nobody scrolls the page.
   for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset"]) ours.set(name, () => 0);
   for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
