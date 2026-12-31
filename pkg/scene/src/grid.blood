@@ -7,7 +7,8 @@ namespace bvideo.scene
 priv struct GridItem { at: u64, column: u64, columns: u64, row: u64, rows: u64 }
 
 /// Where all items are. `before_columns` and `before_rows` tracks come before the first one that has a name.
-priv struct Cells { items: Vec<GridItem>, columns: Vec<Track>, rows: Vec<Track> }
+/// `columns_repeat` and `rows_repeat` are from `repeats`.
+priv struct Cells { items: Vec<GridItem>, columns: Vec<Track>, rows: Vec<Track>, columns_repeat: bool = false, rows_repeat: bool = false }
 
 /// What an item asks of its tracks, with its margins: the least size, and those of `min-content` and `max-content`. If the least one follows
 /// from the contents, `frame` is what it cannot go below, see `held`.
@@ -110,7 +111,14 @@ priv fn place_items(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> Cells fail
     for item in items { bottom = std.num.max(bottom, item.row + item.rows) }
     // Without named rows there are only those that an item goes over. Recorded in `testdata/grid.txt`.
     if !g.rows.is_empty() { bottom = std.num.max(bottom, (-top).to_u64() + g.rows.len()) }
-    Cells { items, columns: with_more(g.columns, g.more_columns, (-left).to_u64(), (right - left).to_u64()), rows: with_more(g.rows, g.more_rows, (-top).to_u64(), bottom) }
+    let (before, wide, above) = ((-left).to_u64(), (right - left).to_u64(), (-top).to_u64())
+    Cells {
+        items,
+        columns: with_more(g.columns, g.more_columns, before, wide),
+        rows: with_more(g.rows, g.more_rows, above, bottom),
+        columns_repeat: repeats(g.columns, g.more_columns, before, wide),
+        rows_repeat: repeats(g.rows, g.more_rows, above, bottom),
+    }
 }
 
 /// The named tracks with `before` others in front, and as many behind as it takes to have `count`. The first one behind
@@ -123,13 +131,16 @@ priv fn with_more(named: Vec<Track>, more: Vec<Track>, before: u64, count: u64) 
             named[i - before]
         } else if n == 0 {
             Track {}
-        } else if i < before {
-            more[n - 1 - (before - 1 - i) % n]
         } else {
-            more[(i - before - named.len()) % n]
+            more[if i < before { n - 1 - (before - 1 - i) % n } else { (i - before - named.len()) % n }]
         })
     }
     out
+}
+
+/// Whether a grid that names tracks has at least two more without a name on one side than sizes in `grid-auto-rows` or `grid-auto-columns`.
+priv fn repeats(named: Vec<Track>, more: Vec<Track>, before: u64, count: u64) -> bool {
+    !named.is_empty() && std.num.max(before, count - before - named.len()) >= std.num.max(more.len(), 1) + 2
 }
 
 /// Which size of an item a side of a track asks for: 1 the least one, 2 `min-content`, 3 `max-content`, and 0 none.
@@ -159,7 +170,7 @@ priv fn share_equally(room: i64, tracks: Vec<u64>, sizes: Vec<i64>, limits: Vec<
 }
 
 /// The sizes of the tracks in one direction, from section 12.3 on. `stretches` if `auto` tracks fill what is left.
-priv fn size_tracks(tracks: Vec<Track>, asked: Vec<Need>, room: GridRoom, gap: i64, stretches: bool, mut l: Layout) -> Vec<i64> fails { TooComplex } {
+priv fn size_tracks(tracks: Vec<Track>, asked: Vec<Need>, room: GridRoom, gap: i64, stretches: bool, repeats: bool, source: Option<bvideo.contract.SourcePos>, mut l: Layout) -> Vec<i64> fails { TooComplex } {
     let n = tracks.len()
     spend(mut l, 1 + n * (1 + asked.len()) / 16)?
     let space: Option<i64> = if room is .Known(size) { .Some(size) } else { .None }
@@ -207,6 +218,13 @@ priv fn size_tracks(tracks: Vec<Track>, asked: Vec<Need>, room: GridRoom, gap: i
             let open: Vec<u64> = [i for i in 0..n if !is_share[i]]
             if free > 0 {
                 let now = sizes.clone()
+                // Recorded with `record_grid.mjs shared`: Chromium then does not always give what one track leaves to the next ones, and we
+                // know no rule for it. It cannot matter if all reach their limit, or none does.
+                let wants = [limits[i] - sizes[i] for i in open if limits[i] > sizes[i]]
+                let part = free / std.num.max(wants.len().to_i64(), 1)
+                if repeats && wants.any({ w => w > part }) && wants.any({ w => w < part }) {
+                    l.found.error("BV5001", "tracks without a name in a grid", "this grid has several more rows or columns than it names, and its space is enough for some of them only. How a browser then shares it is not supported", source, "Name all of them in `grid-template-rows` and `grid-template-columns`, or give the grid more space.")
+                }
                 share_equally(free, open, now, limits, [], mut sizes)
             }
         },
@@ -401,32 +419,52 @@ priv fn column_needs(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, cells: Ce
 
 /// Refuses images whose width follows from a height that they only get from the grid, where a column is as wide as its
 /// contents. Chromium then computes the columns once more, and we do not know the rule: 47 of 2,000 recorded grids differed.
-/// If the width of the grid is not known, columns in `fr` follow from their contents too.
-priv fn refuse_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: bool, mut l: Layout) -> () fails { TooComplex } {
-    for item in cells.items {
+/// If the width of the grid is not known, columns in `fr` follow from their contents too. Gives the images.
+priv fn refuse_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: bool, mut l: Layout) -> Vec<u64> fails { TooComplex } {
+    let images = [image for (_, image) in open_images(boxes, at, cells, knows_width, false, false, mut l)?]
+    for image in images { refuse_image(boxes[image], mut l) }
+    images
+}
+
+priv fn refuse_image(b: LayoutBox, mut l: Layout) {
+    l.found.error("BV5001", "an image in a grid", "its width follows from a height that it gets from the grid, and the column is as wide as its contents. That is not supported", b.source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does in a grid with a width.")
+}
+
+/// The images whose height is one that they only get from the grid, in columns that are as wide as their contents: the first of each item, with the place of the item.
+/// Those with a width in px only `with_px`, and those that a flex box or a grid in this one stretches only if it `nests`.
+priv fn open_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: bool, nests: bool, with_px: bool, mut l: Layout) -> Vec<(u64, u64)> fails { TooComplex } {
+    let out: Vec<(u64, u64)> = []
+    for n in 0..cells.items.len() {
+        let item = cells.items[n]
         let asks = false
         for i in item.column..item.column + item.columns {
             let t = cells.columns[i]
             if !(t.least is .Set(_) && (t.most is .Set(_) || (knows_width && t.most is .Share(_)))) { asks = true }
         }
         let s = boxes[item.at].style
-        let is_normal = if s.align_self.is_some() { s.self_is_normal } else { boxes[at].style.items_are_normal }
-        let is_stretched = s.height == .Auto && !is_normal && (s.align_self ?? boxes[at].style.align_items) == .Stretch
+        let is_stretched = is_image_stretched(s, boxes[at])
         // An item that is as wide as its contents asks for them too.
         let how = justify_of(s, boxes[at].style)
         if s.width is .Content(_) || (s.width == .Auto && (s.margin.b == .Auto || s.margin.d == .Auto || (how != .Stretch && how != .Normal))) { asks = true }
         if !asks { continue }
-        if (find_open_image(boxes, item.at, is_stretched, mut l)?) is .Some(image) {
-            l.found.error("BV5001", "an image in a grid", "its width follows from a height that it gets from the grid, and the column is as wide as its contents. That is not supported", boxes[image].source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does in a grid with a width.")
-        }
+        if (find_open_image(boxes, item.at, is_stretched, nests, with_px, mut l)?) is .Some(image) { out.push((n, image)) }
     }
+    out
 }
 
-/// An image in this box, or itself, whose height is a share of that of the box, and whose width follows from it.
-priv fn find_open_image(boxes: Vec<LayoutBox>, at: u64, is_stretched: bool, mut l: Layout) -> Option<u64> fails { TooComplex } {
+/// Whether an image gets its height from the flex box or the grid that it is an item of. `normal` stretches it only in a flex box, from
+/// CSS Box Alignment 3, section 6.2.
+priv fn is_image_stretched(s: Style, parent: LayoutBox) -> bool {
+    let is_normal = if s.align_self.is_some() { s.self_is_normal } else { parent.style.items_are_normal }
+    let how = s.align_self ?? parent.style.align_items
+    s.height == .Auto && how == .Stretch && match parent.content { .Grid => !is_normal, .Flex => !parent.style.direction.column, _ => false }
+}
+
+/// An image in this box, or itself, whose height is a share of that of the box, and whose width follows from it, or is in px `with_px`.
+priv fn find_open_image(boxes: Vec<LayoutBox>, at: u64, is_stretched: bool, nests: bool, with_px: bool, mut l: Layout) -> Option<u64> fails { TooComplex } {
     spend(mut l, 1)?
     let s = boxes[at].style
-    if s.width is .Set(.Px(_)) { return .None }
+    if !with_px && s.width is .Set(.Px(_)) { return .None }
     if boxes[at].content is .Image { .. } {
         if is_stretched || s.height is .Set(.Percent(_)) || s.min_height is .Set(.Percent(_)) || s.max_height is .Set(.Percent(_)) { return .Some(at) }
         return .None
@@ -434,7 +472,9 @@ priv fn find_open_image(boxes: Vec<LayoutBox>, at: u64, is_stretched: bool, mut 
     if s.height is .Set(.Px(_)) { return .None }
     for child in boxes[at].children {
         if boxes[child].style.position == .Absolute { continue }
-        if (find_open_image(boxes, child, false, mut l)?) is .Some(image) { return .Some(image) }
+        // Recorded: an item in this box that is stretched gets its height from the grid too.
+        let is_item = nests && is_image_stretched(boxes[child].style, boxes[at])
+        if (find_open_image(boxes, child, is_item, nests, with_px, mut l)?) is .Some(image) { return .Some(image) }
     }
     .None
 }
@@ -511,8 +551,8 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     let s = boxes[at].style
     let cells = place_items(boxes, at, mut l)?
     let column_gap = resolve(s.column_gap, inside.width)
-    refuse_images(boxes, at, cells, true, mut l)?
-    let columns = size_tracks(cells.columns, column_needs(boxes, faces, at, cells, mut l)?, .Known(inside.width), column_gap, s.justify_stretches, mut l)?
+    let refused = refuse_images(boxes, at, cells, true, mut l)?
+    let columns = size_tracks(cells.columns, column_needs(boxes, faces, at, cells, mut l)?, .Known(inside.width), column_gap, s.justify_stretches, cells.columns_repeat, boxes[at].source, mut l)?
     let lefts = track_starts(columns, inside.width, column_gap, s.justify)
     let widths = [area_of(columns, lefts, item.column, item.columns) for item in cells.items]
 
@@ -520,17 +560,36 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     let stretches = (s.align_content ?? .Stretch) == .Stretch
     let down = inside.height ?? 0
     let row_gap = resolve_in(s.row_gap, inside.height) ?? 0
-    let rows = size_tracks(cells.rows, needs, if inside.height is .Some(h) { .Known(h) } else { .Widest }, row_gap, stretches, mut l)?
+    let rows = size_tracks(cells.rows, needs, if inside.height is .Some(h) { .Known(h) } else { .Widest }, row_gap, stretches, cells.rows_repeat, boxes[at].source, mut l)?
     if inside.height.is_none() {
-        // Without a height the rows give the grid one. Those in `fr` and %, and all with a gap in %, are then computed
+        // Without a height the rows give the grid one. Those in `fr` and %, and all with a gap in %, also a single row, are then computed
         // again with it. `auto` rows fill what `min-height` adds.
         down = between(sum_of(rows) + row_gap * std.num.max(rows.len().to_i64() - 1, 0), .Some(inside.least), inside.most)
         row_gap = resolve(s.row_gap, down)
-        if (rows.len() > 1 && s.row_gap is .Percent(_)) || cells.rows.any({ t => t.most is .Share(_) || t.most is .Set(.Percent(_)) || t.least is .Set(.Percent(_)) }) {
-            rows = size_tracks(cells.rows, needs, .Known(down), row_gap, stretches, mut l)?
-        } else if stretches { fill_auto(cells.rows, down - sum_of(rows) - row_gap * std.num.max(rows.len().to_i64() - 1, 0), mut rows) }
+        if s.row_gap is .Percent(_) || cells.rows.any({ t => t.most is .Share(_) || t.most is .Set(.Percent(_)) || t.least is .Set(.Percent(_)) }) {
+            rows = size_tracks(cells.rows, needs, .Known(down), row_gap, stretches, cells.rows_repeat, boxes[at].source, mut l)?
+        } else {
+            if stretches { fill_auto(cells.rows, down - sum_of(rows) - row_gap * std.num.max(rows.len().to_i64() - 1, 0), mut rows) }
+            // Recorded: with such an image Chromium computes the rows again with the height of the grid, and without one it does not.
+            let images: Vec<(u64, u64)> = if sum_of(rows) + row_gap * std.num.max(rows.len().to_i64() - 1, 0) > down { open_images(boxes, at, cells, true, true, true, mut l)? } else { [] }
+            if !images.is_empty() && rows != size_tracks(cells.rows, needs, .Known(down), row_gap, stretches, cells.rows_repeat, boxes[at].source, mut l)? {
+                l.found.error("BV5001", "an image in a grid", "its height follows from that of the grid, which has a `max-height` that is too small for its rows. How a browser then sizes the rows is not supported", boxes[images[0].1].source, "Give the grid a `height` in place of `max-height`, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
+            }
+        }
     }
     let tops = track_starts(rows, down, row_gap, s.align_content ?? .Stretch)
+    // Recorded with `record_grid.mjs images`: the same for an image that a flex box or a grid in this one stretches, if its rows are not as
+    // high as the contents of the item.
+    for (n, image) in open_images(boxes, at, cells, true, true, false, mut l)? {
+        if refused.contains(image) { continue }
+        let item = cells.items[n]
+        if area_of(rows, tops, item.row, item.rows) != needs[n].wide {
+            refuse_image(boxes[image], mut l)
+        } else if boxes[image].style.width is .Set(.Percent(_)) && cells.columns.any({ t => t.most is .Share(_) }) && cells.columns[item.column..item.column + item.columns].any({ t => t.most == .Auto }) {
+            // Here the height of the row does not tell the wrong ones from the right ones. All wrong ones that we recorded had such columns.
+            l.found.warning("BV5013", "an image in a grid", "it has a width in %, a flex box or a grid stretches it, and its column is `auto` beside one in `fr`, so the picture may differ. Look at the widths of the columns: a browser can make this one narrower", boxes[image].source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
+        }
+    }
 
     let baseline: Option<i64> = .None
     let first: Option<(u64, u64)> = .None
@@ -580,10 +639,13 @@ priv fn area_of(sizes: Vec<i64>, starts: Vec<i64>, from: u64, count: u64) -> i64
 
 /// Widths of the contents of a grid: those of its columns, when each is as narrow or as wide as its contents.
 priv fn grid_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> (i64, i64) fails { TooComplex } {
-    let cells = place_items(boxes, at, mut l)?
-    refuse_images(boxes, at, cells, false, mut l)?
+    let s = boxes[at].style
+    let is_empty = s.contained != .No
+    // A contained grid counts as one without items, which has only its named columns: CSS Containment 2, section 3.1.
+    let cells = if is_empty { Cells { items: [], columns: s.grid.columns, rows: [] } } else { place_items(boxes, at, mut l)? }
+    if !is_empty { let _ = refuse_images(boxes, at, cells, false, mut l)? }
     let needs = column_needs(boxes, faces, at, cells, mut l)?
-    let gap = resolve(boxes[at].style.column_gap, 0)
+    let gap = resolve(s.column_gap, 0)
     let gaps = gap * std.num.max(cells.columns.len().to_i64() - 1, 0)
-    (sum_of(size_tracks(cells.columns, needs, .Narrowest, gap, false, mut l)?) + gaps, sum_of(size_tracks(cells.columns, needs, .Widest, gap, false, mut l)?) + gaps)
+    (sum_of(size_tracks(cells.columns, needs, .Narrowest, gap, false, cells.columns_repeat, boxes[at].source, mut l)?) + gaps, sum_of(size_tracks(cells.columns, needs, .Widest, gap, false, cells.columns_repeat, boxes[at].source, mut l)?) + gaps)
 }

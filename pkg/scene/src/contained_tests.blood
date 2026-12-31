@@ -7,6 +7,38 @@ test "layouts with container-type are as in Chromium" {
     }
 }
 
+test "grids and their items with container-type are as in Chromium" {
+    provide { std.sys.Host } {
+        // The last 71 have `cqh` and `cqb`. In 11 of those Chromium counts from 0 and not from the `min-height`, and all 11 are refused.
+        let (exact, close, wrong, refused) = compare_grids("grid-contained.txt", 1.0, faces()?)?
+        assert std.text.join(wrong, "\n") == ""
+        assert "$exact $close ${refused.len()}" == "206 0 55"
+    }
+}
+
+/// The boxes in whole px, or the codes.
+priv fn all_boxes(html: str) -> str fails { BadScene } {
+    let (boxes, codes) = page(html, 640, 360)?
+    if !codes.is_empty() { return std.text.join(codes, " ") }
+    let shown = [match b { .Some((x, y, w, h)) => "${x / 64},${y / 64},${w / 64},${h / 64}", .None => "-" } for b in boxes]
+    std.text.join(shown, " ")
+}
+
+test "a container on a grid counts as one without items" {
+    let row: fn(str) -> str = { css => "<div style=\"display: flex; align-items: start\"><div style=\"display: grid; $css\"><div style=\"width: 50px; height: 9px\"></div></div></div>" }
+    // Its named columns and the gaps between them stay, and those that only an item makes do not. The row is as high as the item.
+    assert all_boxes(row("container-type: inline-size"))?.split(" ")[1] == "0,0,0,9"
+    assert all_boxes(row("container-type: inline-size; grid-template-columns: 20px auto 30px; gap: 4px"))?.split(" ")[1] == "0,0,58,9"
+    assert all_boxes(row("grid-template-columns: 20px auto 30px; gap: 4px"))?.split(" ")[1] == "0,0,58,9"
+    assert all_boxes(row("container-type: size"))? == "BV5001"
+}
+
+test "a column takes no width from an item that is a container, and a cqw in it counts from its width" {
+    let grid: fn(str) -> str = { css => "<div style=\"display: grid; width: 200px; grid-template-columns: auto minmax(0, 1fr); justify-items: stretch\"><div style=\"$css\"><div style=\"width: 50cqw; height: 20cqw\"></div></div><div style=\"container-type: inline-size\"><div style=\"width: 50cqw; height: 20cqw\"></div></div></div>" }
+    // The first column has only the padding, so the second one gets 180 px, and half of it is 90.
+    assert all_boxes(grid("container-type: inline-size; padding: 0 10px"))? == "0,0,200,36 0,0,20,36 10,0,0,0 20,0,180,36 20,0,90,36"
+}
+
 priv fn contained(style: str) -> Contained { styled(style).contained }
 
 test "containers" {
@@ -106,6 +138,16 @@ test "the size of a container that gets it late is refused" {
     assert innermost([row.clone(), low.clone(), "height: 50cqh"])?.1 == "BV5001"
     assert innermost(["$row; align-items: center", low.clone(), "height: 50cqh"])?.1 == ""
     assert innermost([row, "$low; height: 40px", "height: 50cqh"])?.1 == ""
+    // In Chromium the inner box is 0 high in the first grid and in the second one, and 50 in the last one.
+    let grid = "display: grid; width: 200px"
+    assert innermost([grid.clone(), low.clone(), "height: 50cqh"])?.1 == "BV5001"
+    assert innermost(["$grid; grid-auto-rows: minmax(10px, auto)", low.clone(), "height: 50cqb"])?.1 == "BV5001"
+    assert innermost(["$grid; align-items: start", low.clone(), "height: 50cqh"])?.1 == ""
+    assert innermost([grid.clone(), low.clone(), "width: 50cqw"])?.1 == "BV5001"
+    assert innermost([grid.clone(), low.clone(), "height: 5px"])?.1 == ""
+    assert innermost([grid.clone(), "$low; height: 50%; align-self: start", "height: 50cqh"])?.1 == "BV5001"
+    assert innermost([grid.clone(), "$low; height: 50px", "height: 50cqh"])?.1 == ""
+    assert innermost(["$grid; grid-template-rows: 100px", low.replace("min-height: 30px", ""), "height: 50cqh"])?.1 == ""
     // And in a column, where it is the size that the column gives.
     let stack = "display: flex; flex-direction: column; width: 200px"
     assert innermost([stack.clone(), "$low; flex-basis: 30%", "height: 50cqh"])?.1 == "BV5001"
