@@ -82,7 +82,7 @@ fn Worker.prove(mut w: Worker, p: Content, painted: bvideo.scene.Painted, n: u32
             w.numbers.insert(bvideo.contract.DigestKey.of(image.sha256), number)
             w.pictures.push(Tried { wrong })
         }
-        for d in w.pictures[number].wrong { found.push(at_frame(n, if d.code == "BV5012" { bvideo.contract.Diagnostic { feature: feature_of(image.url), source: s.source.clone(), ..d.clone() } } else { d.clone() })) }
+        for d in w.pictures[number].wrong { found.push(at_frame(n, if d.code == "BV5012" { bvideo.contract.Diagnostic { feature: if s.is_background { bvideo.scene.background_picture(image.url) } else { feature_of(image.url) }, source: s.source.clone(), ..d.clone() } } else { d.clone() })) }
     }
     w.drawer.check(painted.list) catch { e => found.push(at_frame(n, cannot_draw(e))) }
 }

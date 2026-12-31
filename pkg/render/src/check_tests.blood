@@ -134,6 +134,34 @@ test "a picture that is damaged after its start is found by the check" {
     }
 }
 
+test "a picture that cannot be read is reported with its reason, also as a background" {
+    let whole = image.png_encode(image.Image { w: 8, h: 8, pixels: Vec.filled(256, 90) })?
+    let damaged = whole.clone()
+    let at = damaged.len() - 22
+    damaged[at] = damaged[at] ^ 0xff
+    let files = [("a.svg", std.bytes.of_str("<svg xmlns='http://www.w3.org/2000/svg'/>")), ("cut.png", whole[0..20].to_vec()), ("damaged.png", damaged), ("good.png", whole.clone())]
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        for (name, why) in [
+            ("a.svg", "BV5012 not supported: this kind of file"), ("cut.png", "BV5012 the file is damaged or cut off"), ("damaged.png", "BV5012 the file is damaged or cut off")
+            ("none.png", "BV5003 the image is not among the loaded files"), ("good.png", "")
+        ] {
+            let as_image = element(1, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", name.clone())])
+            let as_background = element(1, "div", [("position", "absolute"), ("width", "8px"), ("height", "8px"), ("background-image", "url($name)"), ("background-size", "cover")], [])
+            for (build, feature) in [(as_image, "<img src=\"$name\">"), (as_background, "background-image: url($name)")] {
+                write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), files.to_vec())?
+                let p = open_project(dir.path())?
+                defer Project.close(move p)
+                let found = looked(p, film(6)?, 0, 5, 2)?
+                assert [f.diagnostic.feature.clone() for f in found] == (if name == "good.png" { [] } else { [feature.clone()].to_vec() })
+                // Both say the same.
+                for f in found { assert "$name ${f.diagnostic.code} ${f.diagnostic.message}" == "$name $why" }
+            }
+        }
+    }
+}
+
 /// `n` pictures of one colour each, and as many damaged ones, as `good0.png`, `bad0.png` and so on.
 priv fn some_pictures(n: u64) -> Vec<(str, Vec<u8>)> fails { std.NotFound } {
     let out: Vec<(str, Vec<u8>)> = []

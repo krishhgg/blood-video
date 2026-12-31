@@ -77,8 +77,9 @@ fn feature_of(url: str) -> str { "<img src=\"$url\">" }
 priv fn say_why(p: Content, d: bvideo.contract.Diagnostic) -> bvideo.contract.Diagnostic {
     if d.code == "BV5003" {
         for u in p.unreadable {
-            let better = as_problem(u)
-            if better.feature == d.feature { return bvideo.contract.Diagnostic { source: d.source.clone(), ..better } }
+            if d.feature == feature_of(u.url) || d.feature == bvideo.scene.background_picture(u.url) {
+                return bvideo.contract.Diagnostic { feature: d.feature.clone(), source: d.source.clone(), ..as_problem(u) }
+            }
         }
     }
     d.clone()

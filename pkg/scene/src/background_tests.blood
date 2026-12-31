@@ -152,6 +152,13 @@ test "a picture as a background that cannot be drawn is reported" {
                 assert "$style ${shown.len()} ${list.resources.len()}" == "$style $drawn"
              }
         }
+        // Without room inside of the border a translucent one still shows the picture, and an opaque one hides it.
+        for (style, wanted) in [("width: 24px", "BV5010 background-image"), ("height: 24px", "BV5010 background-image"), ("width: 24px; height: 24px", "BV5010 background-image"), ("width: 24px; left: 700px", ""), ("width: 24px; border-color: #000", ""), ("width: 24px; border-color: transparent", "BV5010 background-image")] {
+            let html = "<div style=\"box-sizing: border-box; position: absolute; width: 90px; height: 60px; border: 12px solid rgba(0, 0, 0, 0.5); background: #ff0000 url(a.png) center / cover; $style\"></div>"
+            let t = Tree.new()
+            t.apply(operations(html))?
+            assert "$style ${std.text.join(["${d.code} ${d.feature}" for d in paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).found.list], ", ")}" == "$style $wanted"
+        }
         assert picture_reports("", images)? == ["BV5003 the address is empty"] && picture_reports("b.png", images)? == ["BV5003 the image is not among the loaded files"]
         // The box around it cuts it off, or does not.
         for (outside, wanted) in [("border-radius: 9px; overflow: hidden", "BV5010 border-radius"), ("border-radius: 9px", ""), ("overflow: hidden", ""), ("border-radius: 0; overflow: hidden", "")] {

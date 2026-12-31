@@ -12,7 +12,10 @@ pub struct Painted {
 
 /// One of the images that `paint` was given, and the first element in the list that shows it. The list itself knows only
 /// digests, and two files can have the same one.
-pub struct ShownImage { pub image: u64, pub source: Option<bvideo.contract.SourcePos> }
+pub struct ShownImage { pub image: u64, pub source: Option<bvideo.contract.SourcePos>, pub is_background: bool = false }
+
+/// How reports name a picture that is a background.
+pub fn background_picture(url: str) -> str { shortened("background-image: url(${shortened(url)})") }
 
 /// Where a box is, and what cuts it off.
 priv struct Site {
@@ -901,7 +904,11 @@ fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, url: str) {
     let (_, _, raw_w, raw_h) = p.padding_units(at)
     let (x, y, w, h) = p.edges(at)
     let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
-    if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return }
+    if across <= 0.0 || down <= 0.0 || p.has_no_room(at) {
+        // Chromium paints it, or the colour behind it, under the border also where nothing is inside of that.
+        if !has_solid_border(s) && p.is_box_on_page(at) { p.refuse(at, "background-image", "a picture under a translucent border is not supported", "Make the border opaque, or put the picture on an element inside.") }
+        return
+    }
     if p.is_box_on_page(at) {
         let repeats: fn(Repeat) -> bool = { r => r == .Always || r == .Never }
         if s.lie.size != .Cover || !repeats(s.lie.repeat_x) || !repeats(s.lie.repeat_y) {
@@ -917,7 +924,7 @@ fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, url: str) {
         }
     }
     let .Some(image) = image_at(images, url) else {
-        p.found.error("BV5003", "background-image: url(${shortened(url)})", if url == "" { "the address is empty" } else { "the image is not among the loaded files" }, p.boxes[at].source.clone(), "Check the path, and that the file is in the public folder.")
+        p.found.error("BV5003", background_picture(url), if url == "" { "the address is empty" } else { "the image is not among the loaded files" }, p.boxes[at].source.clone(), "Check the path, and that the file is in the public folder.")
         return
     }
     let (own_w, own_h) = (images[image].width.to_i64(), images[image].height.to_i64())
@@ -937,7 +944,7 @@ fn Painter.picture(mut p: Painter, images: Vec<ImageFacts>, at: u64, url: str) {
     // Recorded: under round corners Chromium sometimes cuts the picture out in another way, and we do not know when.
     if p.is_picture_cut(at) { return }
     let number = p.resource(.Image, images[image].sha256)
-    if p.is_shown.insert(image) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone() }) }
+    if p.is_shown.insert(image) { p.shown.push(ShownImage { image, source: p.boxes[at].source.clone(), is_background: true }) }
     // A copy that does not repeat goes on under the border behind the box.
     let end_x = std.num.min(over.start + tile_w, room_w + (if s.lie.repeat_x == .Never { b.b.width.to_i64() * PX } else { 0 }))
     let end_y = std.num.min(down_there.start + tile_h, room_h + (if s.lie.repeat_y == .Never { b.c.width.to_i64() * PX } else { 0 }))
