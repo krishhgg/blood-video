@@ -53,6 +53,9 @@ const CORNERS: WipeDirection[] = ["from-top-left", "from-top-right", "from-botto
 const CORNER_WIPES: [progress: number, enters: Partial<Record<WipeDirection, string>>, leaves: Partial<Record<WipeDirection, string>>][] = [
   [0, { "from-top-left": "0% 0%, 0% 0%, 0% 0%", "from-top-right": "100% 0%, 100% 0%, 100% 0%", "from-bottom-right": "100% 100%, 100% 100%, 100% 100%", "from-bottom-left": "0% 100%, 0% 100%, 0% 100%" }, { "from-top-left": "100% 100%, -100% 100%, 100% -100%", "from-top-right": "0% 100%, 200% 100%, 0% -100%", "from-bottom-right": "0% 0%, 200% 0%, 0% 200%", "from-bottom-left": "100% 0%, -100% 0%, 100% 200%" }],
   [0.25, { "from-top-left": "0% 0%, 50% 0%, 0% 50%", "from-top-right": "100% 0%, 50% 0%, 100% 50%", "from-bottom-right": "100% 100%, 50% 100%, 100% 50%", "from-bottom-left": "0% 100%, 50% 100%, 0% 50%" }, { "from-top-left": "100% 100%, -50% 100%, 100% -50%", "from-top-right": "0% 100%, 150% 100%, 0% -50%", "from-bottom-right": "0% 0%, 150% 0%, 0% 150%", "from-bottom-left": "100% 0%, -50% 0%, 100% 150%" }],
+  [1, { "from-top-left": "0% 0%, 200% 0%, 0% 200%", "from-top-right": "100% 0%, -100% 0%, 100% 200%", "from-bottom-right": "100% 100%, -100% 100%, 100% -100%", "from-bottom-left": "0% 100%, 200% 100%, 0% -100%" }, { "from-top-left": "100% 100%, 100% 100%, 100% 100%", "from-top-right": "0% 100%, 0% 100%, 0% 100%", "from-bottom-right": "0% 0%, 0% 0%, 0% 0%", "from-bottom-left": "100% 0%, 100% 0%, 100% 0%" }],
+  [-0.125, { "from-top-left": "0% 0%, -25% 0%, 0% -25%", "from-top-right": "100% 0%, 125% 0%, 100% -25%", "from-bottom-right": "100% 100%, 125% 100%, 100% 125%", "from-bottom-left": "0% 100%, -25% 100%, 0% 125%" }, { "from-top-left": "100% 100%, -125% 100%, 100% -125%", "from-top-right": "0% 100%, 225% 100%, 0% -125%", "from-bottom-right": "0% 0%, 225% 0%, 0% 225%", "from-bottom-left": "100% 0%, -125% 0%, 100% 225%" }],
+  [1.125, { "from-top-left": "0% 0%, 225% 0%, 0% 225%", "from-top-right": "100% 0%, -125% 0%, 100% 225%", "from-bottom-right": "100% 100%, -125% 100%, 100% -125%", "from-bottom-left": "0% 100%, 225% 100%, 0% -125%" }, { "from-top-left": "100% 100%, 125% 100%, 100% 125%", "from-top-right": "0% 100%, -25% 100%, 0% 125%", "from-bottom-right": "0% 0%, -25% 0%, 0% -25%", "from-bottom-left": "100% 0%, 125% 0%, 100% -25%" }],
 ];
 for (const direction of CORNERS) for (const [progress] of CORNER_WIPES) shows[`Corner-${direction}${progress * 1000}`] = series(() => wipe({ direction }), progress);
 shows["CornerStyles"] = series(() => wipe({ direction: "from-top-left", ...styles }), 0.5);
@@ -131,7 +134,7 @@ test("the styles of the project go to the outer and the inner element, and win",
 
 test("what is not supported is an error by name that says what works, and wrong options are errors", async () => {
   for (const [id, code, feature, message] of [
-    ["Clock", "BV3003", "clockWipe()", /not supported yet.*wipe\(\) from one of the four sides, iris\(\)/] as const,
+    ["Clock", "BV3003", "clockWipe()", /not supported yet.*wipe\(\) from a side or a corner, iris\(\)/] as const,
     ["Flip", "BV3003", "flip()", /three dimensions.*wipe\(\)/] as const,
     ["WrongWay", "BV3001", null, /wipe\(\) goes from-top, .*from-bottom-left, but not "left"/] as const,
     ["NoSize", "BV3001", null, /iris\(\) needs the height of the video as a number, but got undefined/] as const,
