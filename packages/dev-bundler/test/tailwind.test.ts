@@ -3,7 +3,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, w
 import { createRequire, SourceMap } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
+import { build, type PluginBuild } from "esbuild";
 import { type BundleOptions, type BundleResult, bundle } from "../src/bundle.ts";
+import { Tailwind } from "../src/tailwind.ts";
 import { patternOf, searchedFiles, type Source } from "../src/tailwind-files.ts";
 import { addWords } from "../src/tailwind-words.ts";
 import { engines, project } from "./run-bundle.ts";
@@ -25,6 +27,19 @@ function good(result: BundleResult) {
   assert.ok(result.ok, JSON.stringify(result.diagnostics, null, 2));
   assert.deepEqual(result.diagnostics, []);
   return { ...result, css: Buffer.from(result.files["styles.css"]).toString(), map: JSON.parse(Buffer.from(result.files["styles.css.map"]).toString()) };
+}
+/** What Tailwind makes of src/in.css, before esbuild reads it. */
+async function compiled(root: string): Promise<string> {
+  let made = "";
+  const setup = (build: PluginBuild) => {
+    const tailwind = new Tailwind(root, [root], [], new Set(), "Compile it before.", Symbol("resolving"));
+    build.onLoad({ filter: /in\.css$/ }, async ({ path }) => {
+      made = String((await tailwind.load(build, path))!.contents);
+      return { contents: "" };
+    });
+  };
+  await build({ entryPoints: [join(root, "src/in.css")], write: false, plugins: [{ name: "compiled", setup }] });
+  return made;
 }
 const errors = (result: BundleResult) => result.diagnostics.map(({ code, feature, source }) => [code, feature, source && `${source.file}:${source.line}:${source.column}`]);
 
@@ -135,6 +150,33 @@ test("a rule for a word that is no real class is left out, and a mistake of the 
   assert.deepEqual(errors(await run(film(t, '@import "tailwindcss";\n@import "./b.css";\n', wrong))), [["BV1004", "./gone.png", "src/b.css:3:18"]]);
 });
 
+test("a wrong rule of the project is an error in a sheet that takes nothing of Tailwind in, and no rule goes with it", async (t) => {
+  const word = { "src/Film.tsx": '// [open=yes]:p-1\nexport const Film = () => <b className="own">x</b>;\n' };
+  const wrong: [css: string, place: string][] = [
+    [".mine:is(a=b) { top: 0 }\n.own {\n  @apply flex;\n}\n", "1:11"],
+    [".mine:is(a=b) {\n  top: 0;\n}\n@theme { --color-brand: red; }\n", "1:11"],
+    [".mine:is(a=b) { top: 0 }\n@utility tall { height: 9px }\n", "1:11"],
+    ['@reference "tailwindcss";\n.mine:is(a=b) { top: 0 }\n.own { @apply flex; }\n', "2:11"],
+    // A class with a bracket can be the project's own too.
+    ['@import "tailwindcss";\n.mine\\[a\\]:is(a=b) { top: 0 }\n', "2:16"],
+    // Behind rules from words, good and wrong ones.
+    ['@import "tailwindcss";\n@media print { .mine:is(a=b) { top: 0 } }\n', "2:26"],
+  ];
+  for (const [css, place] of wrong) {
+    const root = film(t, css, word);
+    assert.deepEqual(errors(await run(root)), [["BV1017", "=", `src/in.css:${place}`]], css);
+    // A bundle with an error has no files, so this looks at what esbuild gets.
+    const sheet = await compiled(root);
+    assert.ok(sheet.includes(":is(a=b) {"), css);
+    assert.equal(sheet.includes(".own {\n  display: flex"), css.includes("@apply"), css);
+    assert.ok(!sheet.includes("is(open=yes)"), css);
+  }
+  // The rules around a rule from a word stay.
+  const around = '.first { top: 1px }\n@import "tailwindcss";\n.own {\n  @apply flex;\n}\n';
+  const { css } = good(await run(film(t, around, word)));
+  assert.deepEqual([".first {", ".own {\n  display: flex", "is(open=yes)"].map((text) => css.includes(text)), [true, true, false]);
+});
+
 test("a class that is put together while the video runs has no rule, and stays on the element", async (t) => {
   const root = film(t, '@import "tailwindcss";\n', { "src/Film.tsx": 'const size = 7;\nexport const Film = () => <b className={`p-[${size}px] flex`}>x</b>;\n' });
   const { css, files } = good(await run(root));
@@ -191,6 +233,11 @@ test("Tailwind's files are searched: all of the project but styles, packages and
   writeFileSync(join(root, ".gitignore"), "out\n!out/g.js\n");
   assert.deepEqual(files(null), [...usual, "out/g.js", "x.gen.ts"].sort());
   assert.ok(existsSync(resolve(root, "out/g.js")));
+  // A line for the file and one for a folder of that name: the file stays out.
+  for (const lines of ["/a.html\n/a.html/\n", "/a.html/\n/a.html\n"]) {
+    writeFileSync(join(root, ".gitignore"), lines);
+    assert.ok(!files(null).includes("a.html"), lines);
+  }
 
   for (const [glob, yes, no] of [["*.ts", "a.ts", "b/a.ts"], ["**/a", "a", "ab"], ["**/a", "b/c/a", "b/ca"], ["{a,b{c,d}}/*", "bd/x", "b/x"], ["a?.[jt]s", "ab.ts", "a.ts"], ["a.b", "a.b", "axb"], ["x{1..3}", "x2", "y2"]] as const) {
     assert.deepEqual([yes, no].map((path) => patternOf(glob).fits.test(path)), [true, false], glob);

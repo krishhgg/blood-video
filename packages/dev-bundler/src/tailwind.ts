@@ -99,18 +99,27 @@ function withUrlsFrom(css: string, prefix: string): string {
 
 /**
  * The lines of rules for classes such as [state=open]:flex, whose selector is no CSS. Tailwind writes them for each such word in a
- * text, and a browser leaves them out. esbuild would call them an error of the project.
+ * text, and a browser leaves them out. esbuild would call them an error of the project. `own` is what the project has written.
  */
-async function unreadable(build: PluginBuild, css: string): Promise<Set<number>> {
+async function unreadable(build: PluginBuild, css: string, own: string): Promise<Set<number>> {
   const { warnings } = await build.esbuild.transform(css, { loader: "css", logLevel: "silent", logLimit: 0 });
   const lines = css.split("\n");
   const found = new Set<number>();
+  const dense = (text: string) => text.replace(/\s/g, "");
+  const written = dense(own);
+  const indentOf = (line: number) => /^\s*/.exec(lines[line]!)![0];
   for (const { id, location } of warnings) {
     if (id !== "css-syntax-error" || location === null) continue;
-    let start = location.line - 1;
     // The class of a rule from a word has a bracket in it. No other rule may go without a message.
-    while (start > 0 && !/^\s*\.\S*\\[[(].*\{$/.test(lines[start]!)) start -= 1;
-    const end = lines.indexOf(`${/^\s*/.exec(lines[start]!)![0]}}`, start);
+    const isMade = (line: number) => /^\s*\.\S*\\[[(].*\{$/.test(lines[line]!);
+    let start = location.line - 1;
+    // A brace at the start of a line ends a rule before this one. What is around both stands further left.
+    let limit = Infinity;
+    for (; start >= 0 && !(isMade(start) && indentOf(start).length < limit); start--) {
+      if (start < location.line - 1 && lines[start]!.trimStart().startsWith("}")) limit = Math.min(limit, indentOf(start).length);
+    }
+    if (start < 0 || written.includes(dense(lines[start]!))) continue;
+    const end = lines.indexOf(`${indentOf(start)}}`, start);
     if (end >= location.line - 1) for (let line = start; line <= end; line++) found.add(line);
   }
   return found;
@@ -300,7 +309,7 @@ export class Tailwind {
       throw new Refused([message]);
     }
     for (const [path, real] of sheets) if (isInside(this.#root, realPath(real))) this.#taken.add(path);
-    return this.#withMap(css, compiled, sheets, file, await unreadable(build, css));
+    return this.#withMap(css, compiled, sheets, file, await unreadable(build, css, [...sheets.values()].map((path) => withoutComments(decoded(readFileSync(path, "utf8")))).join("\n")));
   }
 
   #wordsOf(path: string): Set<string> {

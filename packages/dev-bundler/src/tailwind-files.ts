@@ -68,7 +68,10 @@ function ignoredBy(root: string): (path: string, isFolder: boolean) => boolean {
   for (const line of lines) {
     const [, slash, name, folder] = /^(\/?)([\w.-]+(?:\/[\w.-]+)*)(\/?)\s*$/.exec(line) ?? [];
     // Without a slash before its end, it means every file or folder of this name.
-    if (name !== undefined) names.set(slash === "" && !name.includes("/") ? name : join(root, name), folder !== "" && names.get(name) !== false);
+    if (name !== undefined) {
+      const key = slash === "" && !name.includes("/") ? name : join(root, name);
+      names.set(key, folder !== "" && names.get(key) !== false);
+    }
     const ending = /^\*(\.[\w.]+)\s*$/.exec(line)?.[1];
     if (ending !== undefined) endings.push(ending);
   }
