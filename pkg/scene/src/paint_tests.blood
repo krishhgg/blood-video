@@ -145,7 +145,7 @@ test "the first half of the painted pages is as in Chromium" { provide { std.sys
 
 test "the second half of the painted pages is as in Chromium" { provide { std.sys.Host, std.tasks.PoolTasks } { compare_pages(PAGES[PAGES.len() / 2..PAGES.len()])? } }
 
-priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, bvideo.picture.Error, image.Error, std.json.Bad, BadScene } {
+priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, bvideo.picture.Error, image.Error, std.json.Bad, BadScene, bvideo.svg.BadDocument } {
     let files: Vec<(str, Vec<u8>)> = []
     let fonts = faces()?
     for (i, file) in [(0u64, "poppins/Poppins-Regular"), (1, "poppins/Poppins-Bold"), (2, "ptserif/PT_Serif-Web-Regular"), (3, "ptserif/PT_Serif-Web-Bold")] {
@@ -153,7 +153,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         fonts[i].sha256 = std.crypto.sha256(bytes)
         files.push((file.clone(), move bytes))
     }
-    let images: Vec<ImageFacts> = []
+    let images = svg_files()?
     for (url, path) in [("../title-card/public/river.png", "fixtures/title-card/public/river.png"), ("lantern.png", "fixtures/layout/lantern.png")] {
         let bytes = std.sys.Fs.read(path)?
         let info = bvideo.picture.image_info(bytes)?

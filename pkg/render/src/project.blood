@@ -65,6 +65,19 @@ priv fn unreadable_picture(url: str, e: bvideo.picture.Error) -> Unreadable {
     Unreadable { url: url.clone(), why, fix }
 }
 
+/// A browser shows nothing for a file that is no XML or no SVG. Recorded with `capture_svg_file_sizes.mjs`.
+priv fn unreadable_svg(url: str, bytes: [u8], e: bvideo.svg.BadDocument) -> Unreadable {
+    let line = 1u64
+    for i in 0..std.num.min(e.at, bytes.len()) { if bytes[i] == '\n' { line += 1 } }
+    let (why, fix) = match e.mistake {
+        .NotXml => ("line $line breaks a rule of XML, and a browser shows nothing for such a file", "Correct the file, or export it again."),
+        .NotSvg => ("line $line: the first element is not an <svg> with xmlns=\"http://www.w3.org/2000/svg\", and a browser shows nothing for such a file", "Add the `xmlns`, or use a picture."),
+        .Unsupported => ("line $line: the file defines entities of its own, or is not in UTF-8", "Save it as plain SVG in UTF-8."),
+        .TooLarge => ("line $line: the file is too large, has too many elements or attributes, or they are nested too deep", "Simplify the file, or save it as a PNG."),
+    }
+    Unreadable { url: url.clone(), why, fix }
+}
+
 priv fn as_problem(u: Unreadable) -> bvideo.contract.Diagnostic { problem("BV5012", feature_of(u.url), u.why, .Some(u.fix.clone())) }
 
 /// How reports name an image.
@@ -157,6 +170,13 @@ priv fn read_facts(folder: str, assets: Vec<bvideo.contract.Asset>) -> (Vec<bvid
     let unreadable: Vec<Unreadable> = []
     for a in assets {
         let bytes = read_listed(folder, a.file)?
+        if bvideo.scene.is_svg(bytes) {
+            match try bvideo.scene.read_svg(a.url, bytes) {
+                .Ok(facts) => images.push(facts),
+                .Err(e) => unreadable.push(unreadable_svg(a.url, bytes, e)),
+            }
+            continue
+        }
         match try bvideo.picture.image_info(bytes) {
             .Ok(i) => images.push(bvideo.scene.ImageFacts { url: a.url.clone(), width: i.width, height: i.height, opaque: i.opaque, sha256: std.crypto.sha256(bytes) }),
             .Err(e) => unreadable.push(unreadable_picture(a.url, e)),

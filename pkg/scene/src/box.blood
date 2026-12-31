@@ -3,7 +3,6 @@
 namespace bvideo.scene
 
 /// What layout has to know about an image file.
-@derive(Eq, Show)
 pub struct ImageFacts {
     /// The `src` that names it.
     pub url: str
@@ -13,6 +12,8 @@ pub struct ImageFacts {
     pub opaque: bool = false
     /// Of the bytes of the file. The display list names images by it.
     pub sha256: [u8; 32] = [0; 32]
+    /// What an SVG file draws. It is no image in the display list.
+    pub art: Option<Artwork> = .None
 }
 
 @derive(Copy, Eq, Show)
@@ -23,7 +24,7 @@ priv enum Content {
     /// Text and what is among it.
     Lines,
     /// The natural size of the image, and its place in the list of images.
-    Image { width: i64, height: i64, image: u64 },
+    Image { width: i64, height: i64, image: u64, sides: Sides },
     /// An `<svg>`, and its natural size.
     Drawing { width: i64, height: i64, sides: Sides },
 }
@@ -42,7 +43,7 @@ priv enum Sides {
 }
 
 /// How the sides of what is in this box depend on each other.
-priv fn sides_of(c: Content) -> Sides { if c is .Drawing { sides, .. } { sides } else { .Sized } }
+priv fn sides_of(c: Content) -> Sides { if c is .Drawing { sides, .. } | .Image { sides, .. } { sides } else { .Sized } }
 
 /// The natural size of an image or a drawing. Their boxes have the same rules.
 priv fn natural_size(c: Content) -> Option<(i64, i64)> {
@@ -90,7 +91,7 @@ priv fn page_style() -> Style {
 
 /// The box at 0 has the style `host`, and is as large as the frame.
 priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, move host: Style, move found: Findings) -> Builder {
-    let b = Builder { boxes: [], found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 }, links: Links { images: images.clone() } }
+    let b = Builder { boxes: [], found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 }, links: Links { images: [ImageFacts { url: i.url.clone(), width: i.width, height: i.height, sha256: i.sha256, art: if i.art.is_some() { .Some(Artwork {}) } else { .None } } for i in images] } }
     let root = LayoutBox {
         place: ROOT, is_anonymous: false, was_inline: false, source: .None, content: if host.display == .Flex { Content.Flex } else { Content.Blocks }, style: host, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
@@ -205,13 +206,18 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
         if a.name != "src" { continue }
         for place in 0..images.len() {
             let image = images[place]
-            if image.url == a.value { return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place } }
+            if image.url != a.value { continue }
+            if image.art is .Some(art) {
+                name_file(art.problems, a.value, n.source, mut found)
+                return .Image { width: art.across, height: art.down, image: place, sides: art.sides }
+            }
+            return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place, sides: .Sized }
         }
         found.error("BV5003", "<img src=\"${a.value}\">", "the image is not among the loaded files", n.source, "Check the path, and that the file is in the public folder.")
-        return .Image { width: 0, height: 0, image: 0 }
+        return .Image { width: 0, height: 0, image: 0, sides: .Sized }
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
-    .Image { width: 0, height: 0, image: 0 }
+    .Image { width: 0, height: 0, image: 0, sides: .Sized }
 }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,

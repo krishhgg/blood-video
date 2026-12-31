@@ -107,17 +107,19 @@ test "a project opens, and its script runs with the props" {
     provide { std.sys.MemFs, bvideo.js.Engine } {
         let picture = image.png_encode(image.Image { w: 3, h: 2, pixels: Vec.filled<u8>(24, 128) })?
         let opaque = image.png_encode(image.Image { w: 2, h: 5, pixels: Vec.filled<u8>(40, 255) })?
+        let drawing = b"<svg xmlns='http://www.w3.org/2000/svg' width='7' height='9'/>".to_vec()
         // The kind of pixels: 6 has alpha, and 2 has none.
         assert picture[25] == 6 && opaque[25] == 2
         let script = project_with(r#"[{ id: "A", width: props.width ?? 8, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
-        write_bundle("/b", std.bytes.of_str(script), [("a.png", picture.clone()), ("b.ttf", b"no picture".to_vec()), ("cut.png", picture[0..20].to_vec()), ("d.png", opaque.clone())])?
+        write_bundle("/b", std.bytes.of_str(script), [("a.png", picture.clone()), ("b.ttf", b"no picture".to_vec()), ("cut.png", picture[0..20].to_vec()), ("d.png", opaque.clone()), ("e.svg", drawing.clone()), ("f.svg", b"\n<svg/>".to_vec())])?
         let p = open_project("/b")?
         defer Project.close(move p)
-        assert p.content.images == [
-            bvideo.scene.ImageFacts { url: "a.png", width: 3, height: 2, opaque: false, sha256: std.crypto.sha256(picture) }
-            bvideo.scene.ImageFacts { url: "d.png", width: 2, height: 5, opaque: true, sha256: std.crypto.sha256(opaque) }
+        assert [((i.url.clone(), i.width, i.height), (i.opaque, i.sha256, i.art.is_some())) for i in p.content.images] == [
+            (("a.png", 3, 2), (false, std.crypto.sha256(picture), false))
+            (("d.png", 2, 5), (true, std.crypto.sha256(opaque), false))
+            (("e.svg", 7, 9), (false, std.crypto.sha256(drawing), true))
         ]
-        assert ["${u.url}: ${u.why}" for u in p.content.unreadable] == ["b.ttf: not supported: this kind of file", "cut.png: the file is damaged or cut off"]
+        assert ["${u.url}: ${u.why}" for u in p.content.unreadable] == ["b.ttf: not supported: this kind of file", "cut.png: the file is damaged or cut off", "f.svg: line 2: the first element is not an <svg> with xmlns=\"http://www.w3.org/2000/svg\", and a browser shows nothing for such a file"]
         for (props, width) in [("{}", 8u32), ("{\"width\":20}", 20)] { assert p.composition(props, "A")?.width == width }
         assert match try p.composition("{}", "B") { .Ok(_) => "", .Err(s) => reports(s) }.starts_with("BV3010 B")
     }

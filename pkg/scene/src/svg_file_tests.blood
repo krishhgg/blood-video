@@ -1,0 +1,125 @@
+namespace bvideo.scene
+
+priv const XMLNS: str = "xmlns=\"http://www.w3.org/2000/svg\""
+
+/// A file with these attributes on its `<svg>` and these elements.
+priv fn file_of(attributes: str, inside: str) -> ImageFacts fails { bvideo.svg.BadDocument } { read_svg("a.svg", std.bytes.of_str("<svg $XMLNS $attributes>\n$inside</svg>"))? }
+
+/// What a page with an `<img>` of this file and style paints, and its reports.
+priv fn shown_file(file: ImageFacts, style: str, around: str = "display: flex; align-items: flex-start") -> Painted fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"$around\"><img src=\"a.svg\" style=\"$style\"></div>"))?
+    let files: Vec<ImageFacts> = [ImageFacts { url: "b.png", width: 5, height: 5 }, file.clone()]
+    paint(lay_out(t, files, [], 640, 360), files, [], 640, 360)
+}
+
+priv fn reports_of(p: Painted) -> str { std.text.join(["${d.code} ${d.feature}" for d in p.found.list], "; ") }
+
+test "an SVG file is laid out in the size of its <img> and drawn as shapes" {
+    let box = "<rect width=\"8\" height=\"4\"/>"
+    for (attributes, style, wanted) in [
+        // The clip, the stretch to whole pixels, and the matrix from the file to the <img>.
+        ("width=\"16\" height=\"8\"", "", "clip 0.0 0.0 16.0 8.0 | 1.0 1.0 0.0 0.0 | 1.0 1.0 0.0 0.0"), ("width=\"16\" height=\"8\"", "width: 32px", "clip 0.0 0.0 32.0 16.0 | 1.0 1.0 0.0 0.0 | 2.0 2.0 0.0 0.0")
+        ("width=\"16\" height=\"8\"", "width: 32px; height: 40px", "clip 0.0 0.0 32.0 40.0 | 1.0 1.0 0.0 0.0 | 2.0 5.0 0.0 0.0")
+        ("width=\"16\" height=\"8\" viewBox=\"0 0 16 8\"", "width: 32px; height: 40px", "clip 0.0 0.0 32.0 40.0 | 1.0 1.0 0.0 0.0 | 2.0 2.0 0.0 12.0")
+        ("viewBox=\"4 0 16 8\"", "height: 24px", "clip 0.0 0.0 48.0 24.0 | 1.0 1.0 0.0 0.0 | 3.0 3.0 -12.0 0.0"), ("width=\"100%\" height=\"auto\" viewBox=\"0 0 16 8\"", "width: 16px", "clip 0.0 0.0 16.0 8.0 | 1.0 1.0 0.0 0.0 | 1.0 1.0 0.0 0.0")
+        ("height=\"16\" viewBox=\"0 0 16 8\"", "", "clip 0.0 0.0 32.0 16.0 | 1.0 1.0 0.0 0.0 | 2.0 2.0 0.0 0.0")
+        // Without a side it is not stretched that way.
+        ("width=\"16\"", "width: 32px; height: 40px", "clip 0.0 0.0 32.0 40.0 | 1.0 1.0 0.0 0.0 | 2.0 1.0 0.0 0.0"), ("height=\"8\"", "width: 32px; height: 40px", "clip 0.0 0.0 32.0 40.0 | 1.0 1.0 0.0 0.0 | 1.0 5.0 0.0 0.0"), ("", "width: 32px; height: 40px", "clip 0.0 0.0 32.0 40.0 | 1.0 1.0 0.0 0.0 | 1.0 1.0 0.0 0.0")
+        ("width=\"16\" height=\"8\"", "width: 12.5px; height: 8px", "clip 0.0 0.0 13.0 8.0 | 1.04 1.0 0.0 0.0 | 0.78125 1.0 0.0 0.0")
+    ] {
+        let painted = shown_file(file_of(attributes, box)?, style)?
+        let out: Vec<str> = []
+        for command in painted.list.commands {
+            if command is .PushClip { shape } { out.push("clip ${shape.rect.x} ${shape.rect.y} ${shape.rect.width} ${shape.rect.height}") }
+            if command is .PushTransform { matrix: m, .. } { out.push("${m.a} ${m.d} ${m.e} ${m.f}") }
+        }
+        assert "$attributes $style: ${std.text.join(out, " | ")}" == "$attributes $style: $wanted"
+        // It is no image of the display list, so nobody looks for its pixels.
+        assert painted.list.resources.is_empty() && painted.shown.is_empty() && reports_of(painted) == ""
+    }
+}
+
+test "nothing of the page reaches into an SVG file" {
+    let file = file_of("width=\"16\" height=\"8\"", "<rect width=\"8\" height=\"4\" fill=\"currentColor\"/><rect width=\"100%\" height=\"4\" style=\"fill : #f00 ; stroke:none;;\" class=\"x\"/>")?
+    let painted = shown_file(file, "", "display: flex; color: #0f0; fill: #00f")?
+    let colors: Vec<str> = []
+    for command in painted.list.commands { if command is .FillRect { rect, color } { colors.push("${rect.width} ${color.r} ${color.g} ${color.b}") } }
+    assert colors == ["8.0 0.0 0.0 0.0", "16.0 1.0 0.0 0.0"] && reports_of(painted) == ""
+}
+
+test "what a file cannot have is reported with its name and line" {
+    let sized = "width=\"16\" height=\"8\""
+    for (attributes, inside, style, wanted) in [
+        (sized.clone(), "<text>a</text>", "", "BV3020 <text> in a.svg, line 2"), (sized.clone(), "\n<style>.a{fill:red}</style>", "", "BV3020 <style> in a.svg, line 3"), (sized.clone(), "<image href=\"b.png\"/>", "", "BV3020 <image> in a.svg, line 2")
+        (sized.clone(), "<use href=\"#a\"/>", "", "BV3020 <use> in an <svg> in a.svg, line 2"), (sized.clone(), "<rect rx=\"1em\"/>", "", "BV3021 rx=\"1em\" in a.svg, line 2"), (sized.clone(), "<g style=\"fill\"/>", "", "BV2001 style=\"fill\" in a.svg, line 2")
+        (sized.clone(), "<g style=\"mix-blend-mode: screen\"/>", "", "BV2001 mix-blend-mode: screen in a.svg, line 2"), ("width=\"1em\" height=\"8\" viewBox=\"0 0 2 1\"", "", "", "BV3021 width=\"1em\" in a.svg, line 1")
+        ("opacity=\".5\" $sized", "", "", "BV5010 opacity or display on the outer <svg> in a.svg, line 1")
+        ("width=\"0\" height=\"8\"", "<rect width=\"9\" height=\"9\"/>", "width: 9px", "BV5010 width=\"0.0\" on the outer <svg> in a.svg, line 1"), ("width=\"8\" height=\"1e-30\" viewBox=\"0 0 9 9\"", "", "width: 9px; height: 9px", "BV5010 height=\"1e-30\" on the outer <svg> in a.svg, line 1")
+        ("$sized viewBox=\"0 0 1e-40 1e-40\"", "<rect width=\"9\" height=\"9\"/>", "", "BV5010 viewBox in a.svg"), ("onload=\"a()\" $sized", "<g onclick=\"b()\"/>", "", "")
+        (sized.clone(), "<script>x</script><g class=\"a\" enable-background=\"new\" style=\"enable-background: new 0 0 9 9\"/>", "", ""), (sized.clone(), "<defs><script/></defs>", "display: none", "")
+        (sized.clone(), "<text>a</text>", "display: none", "")
+    ] { assert "$attributes $inside $style: ${reports_of(shown_file(file_of(attributes, inside)?, style)?)}" == "$attributes $inside $style: $wanted" }
+    // How the edge looks between two pixels of the page is not known.
+    let whole = file_of(sized, "<rect width=\"9\" height=\"9\"/>")?
+    for (transform, wanted) in [("scale(2)", ""), ("translate(3px, 4px)", ""), ("rotate(90deg)", ""), ("scale(1.3)", "BV5013 <img src=\"a.svg\">"), ("rotate(8deg)", "BV5013 <img src=\"a.svg\">"), ("translate(0.5px)", "BV5013 <img src=\"a.svg\">")] {
+        assert "$transform ${reports_of(shown_file(whole, "", "display: flex; width: 16px; height: 8px; margin: 40px; transform: $transform")?)}" == "$transform $wanted"
+    }
+    // An <image> cannot show one yet.
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex\"><svg width=\"9\" height=\"9\"><image href=\"a.svg\"></image></svg></div>"))?
+    let files: Vec<ImageFacts> = [file_of(sized, "")?]
+    assert reports_of(paint(lay_out(t, files, [], 640, 360), files, [], 640, 360)) == "BV5010 <image href=\"a.svg\">"
+}
+
+test "a style attribute is read in its declarations" {
+    for (text, wanted) in [
+        ("", ""), (" ; ;", ""), ("Fill:red", "fill=red"), ("fill:url(\"a;b:c\"); --A : x:y ", "fill=url(\"a;b:c\") --A=x:y"), ("a:b(c;d);e:'f)'", "a=b(c;d) e='f)'")
+    ] {
+        let list = declarations_in(text) ?? [("none", "")]
+        assert std.text.join(["$name=$value" for (name, value) in list], " ") == wanted
+    }
+    for text in ["fill", "fill:", ":red", "a:b(", "a:b)", "a:'b", "a:b/*c*/", "a:\\62"] { assert declarations_in(text).is_none() }
+}
+
+test "only what starts with a < can be an SVG file" {
+    for (bytes, wanted) in [("<svg", true), ("\n\t <?xml", true), ("", false), ("  ", false), ("GIF89a<", false)] { assert is_svg(std.bytes.of_str(bytes)) == wanted }
+    assert is_svg([239, 187, 191, 60]) && !is_svg([239, 187, 191])
+}
+
+test "an <img> with an SVG file is as large as in Chromium" {
+    provide { std.sys.Host } {
+        let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/svg-file-sizes.txt")?.lines()]
+        // First the attributes of each file, whose number is its name.
+        let images: Vec<ImageFacts> = []
+        while !lines[images.len()].starts_with("<") {
+            let line = lines[images.len()].clone()
+            let end = line.find(" ")?
+            let name: str = line[0..end].clone()
+            images.push(read_svg(name, std.bytes.of_str("<svg $XMLNS ${line[end..]}></svg>"))?)
+        }
+        let first = images.len()
+        let (refused, inexact) = (0u64, 0u64)
+        for i in 0..(lines.len() - first) / 2 {
+            let html = lines[first + 2 * i].clone()
+            let t = Tree.new()
+            t.apply(operations(html))?
+            let laid = lay_out_in_block(t, images, [], 640, 360)
+            if !laid.found.list.is_empty() { refused += 1; continue }
+            let got = boxes_of(t, laid)
+            let boxes = [b.clone() for b in lines[first + 2 * i + 1].split(" ")]
+            assert got.len() == boxes.len()
+            let worst = 0.0f64
+            for k in 0..got.len() {
+                let n = [std.num.parse_f64(v)? for v in boxes[k].split(",")]
+                let off = miss(got[k], .Some((n[0], n[1], n[2], n[3]))) ?? 1000000.0
+                // Chromium rounds some shares the other way, so 1/32 px is allowed.
+                if off > 2.0 { assert "$html box $k: ${boxes[k]}" == "${got[k]}" }
+                worst = std.f64.max(worst, off)
+            }
+            if worst > 0.0 { inexact += 1 }
+        }
+        assert first == 14
+        assert "refused $refused, inexact $inexact of ${(lines.len() - first) / 2}" == "refused 0, inexact 89 of 761"
+    }
+}
