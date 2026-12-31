@@ -1,8 +1,7 @@
 namespace font
 
-// Browsers replace some glyphs by default. This file does not replace anything. It only finds out
-// whether the font would, so that such text is reported and never drawn with the wrong glyphs.
-// Since any replacement stops the run, every rule can be tested against the original glyphs.
+// Browsers replace some glyphs by default. Of these rules, only ligatures are applied. All others are
+// tested, so that text they would change is reported and never drawn with the wrong glyphs.
 
 /// Place in the text of the first glyph a rule changes, and the rule's feature.
 @derive(Copy)
@@ -18,44 +17,109 @@ priv enum Outcome {
     /// The rule matches and leaves the glyphs alone. Later rules of the lookup are skipped.
     Keeps
     Replaces
+    /// The rule puts one glyph in the place of `parts` glyphs.
+    Joins { parts: u64, glyph: u64 }
 }
 
-priv fn find_substitution(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], line: Runs, mut starters: Starters, mut work: u64) -> Option<Hit> fails { Malformed } {
+/// Glyphs of the line that become one: `parts` of them, starting at index `from`.
+@derive(Copy)
+priv struct Join {
+    from: u64
+    parts: u64
+    glyph: u64
+}
+
+/// Applies the ligatures of the font to the line, in the order of its lookups. Returns the first rule
+/// that would change glyphs in another way, or that only another language has.
+priv fn substitute(d: [u8], t: Table, gdef: Option<Table>, rules: [Rule], mut line: Runs, mut starters: Starters, mut work: u64) -> Option<(Hit, Feature)> fails { Malformed } {
     for r in rules {
         let l = read_lookup(d, t, r.lookup, mut work)?
         find_starters(mut starters, d, t, l, 7, 5, mut work)?
         if starters.list.is_empty() { continue }
+        let joins: Vec<Join> = []
         let found = if l.flags & 6 == 0 {
-            replaced(d, t, l, line, starters, mut work)?
+            replaced(d, t, gdef, l, line, line, starters, mut joins, mut work)?
         } else {
-            replaced(d, t, l, seen_by(d, t, gdef, l.flags, line, mut work)?, starters, mut work)?
+            replaced(d, t, gdef, l, seen_by(d, t, gdef, l.flags, line, mut work)?, line, starters, mut joins, mut work)?
         }
-        if found is .Some(place) { return .Some(Hit { glyph: place, feature: r.feature }) }
+        if r.system != 0 {
+            // Up to here the line is the same in both languages.
+            let place = found ?? if joins.is_empty() { continue } else { line.places[joins[0].from] }
+            return .Some((Hit { glyph: place, feature: r.system }, .Language))
+        }
+        if found is .Some(place) { return .Some((Hit { glyph: place, feature: r.feature }, .Substitution)) }
+        if joins.is_empty() { continue }
+        spend(mut work, 16 * line.ids.len(), t, l.at)?
+        put_ligatures(mut line, joins)
+        starters = starters_of(mut line)
     }
     .None
 }
 
-/// The first place where the lookup replaces a glyph.
-priv fn replaced(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, mut work: u64) -> Option<u64> fails { Malformed } {
-    for (start, end) in line.spans {
-        let ids = line.ids.view_of()[start..end]
+/// Finds the ligatures of a lookup. `seen` is the part of the line that the lookup sees. Returns the
+/// first place where it changes glyphs in a way that this package does not apply.
+priv fn replaced(d: [u8], t: Table, gdef: Option<Table>, l: Lookup, seen: Runs, line: Runs, starters: Starters, mut joins: Vec<Join>, mut work: u64) -> Option<u64> fails { Malformed } {
+    for (start, end) in seen.spans {
+        let ids = seen.ids.view_of()[start..end]
         spend(mut work, 1 + ids.len(), t, l.at)?
-        for i in 0..ids.len() {
-            let next = starters.heads[line.slots[start + i]]
+        let i = 0u64
+        while i < ids.len() {
+            let step = 1u64
+            let place = seen.places[start + i]
+            let next = starters.heads[seen.slots[start + i]]
             while next != NONE {
                 let starter = starters.list[next.to_u64()]
                 next = starter.next
                 let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 7)?
                 spend(mut work, 4, t, sub.at)?
+                // A lookup has rules of one kind. In a damaged one, other rules would have to see the
+                // ligatures that are not in the line yet.
+                if sub.kind != 4 && !joins.is_empty() { return .Some(place) }
                 match try_rule(d, t, sub, ids, i, mut work)? {
                     .Differs => {},
                     .Keeps => break,
-                    .Replaces => { return .Some(line.places[start + i]) },
+                    .Replaces => { return .Some(place) },
+                    .Joins { parts, glyph } => {
+                        spend(mut work, 32, t, sub.at)?
+                        let from = first_not_below(line.places, place)
+                        let last = first_not_below(line.places, seen.places[start + i + parts - 1])
+                        // Glyphs that the lookup passes over would end up after the ligature.
+                        if last - from != parts - 1 || glyph_kind(d, gdef, glyph, mut work)? == 3 { return .Some(place) }
+                        joins.push(Join { from, parts, glyph })
+                        step = parts
+                        break
+                    },
                 }
             }
+            i += step
         }
     }
     .None
+}
+
+/// Puts the ligatures into the line, each at the place of its first glyph. `joins` are in order.
+priv fn put_ligatures(mut line: Runs, joins: [Join]) {
+    let old = move line
+    line = Runs { ids: [], places: [], slots: [], joined: [], spans: [] }
+    let next = 0u64
+    for (start, end) in old.spans {
+        let from = line.ids.len()
+        let i = start
+        while i < end {
+            line.places.push(old.places[i])
+            if next < joins.len() && joins[next].from == i {
+                line.ids.push(joins[next].glyph)
+                line.joined.push(joins[next].parts > 1)
+                i += joins[next].parts
+                next += 1
+            } else {
+                line.ids.push(old.ids[i])
+                line.joined.push(old.joined[i])
+                i += 1
+            }
+        }
+        line.spans.push((from, line.ids.len()))
+    }
 }
 
 priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
@@ -81,7 +145,9 @@ priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work:
                 spend(mut work, 4, t, set)?
                 let ligature = part_at(d, t, set, set + 2 + j * 2)?
                 let parts = u16_at(d, t, ligature + 2)?
-                if parts > 0 && follows(d, t, ligature + 4, parts - 1, ids, i + 1, mut work)? { return .Replaces }
+                if parts > 0 && follows(d, t, ligature + 4, parts - 1, ids, i + 1, mut work)? {
+                    return .Joins { parts, glyph: u16_at(d, t, ligature)? }
+                }
             }
             .Differs
         }

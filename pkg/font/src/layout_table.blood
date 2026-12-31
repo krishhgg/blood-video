@@ -7,7 +7,16 @@ namespace font
 priv struct Rule {
     feature: u32
     lookup: u64
+    /// Set if the rule is not in use, but would be in this language system, and we do not know which
+    /// one a browser takes.
+    system: u32 = 0
 }
+
+/// Rules for the default variation go first. All others follow in the order of the font's lookups,
+/// whatever their features are. Measured like the list of features.
+priv fn order_of(r: Rule) -> u64 { if r.feature == VARIATION { r.lookup } else { 65536 + r.lookup } }
+
+priv const VARIATION: u32 = 0x7276726E
 
 priv const KERN_FEATURE: u32 = 0x6B65726E
 
@@ -94,7 +103,7 @@ priv fn active_rules(d: [u8], t: Table, script: u32, language: Language, wanted:
     for i in 0..u16_at(d, t, system + 4)? {
         add_rules(d, t, features, u16_at(d, t, system + 6 + i * 2)?, wanted, swap, mut rules, mut work)?
     }
-    rules.sort_by { a, b => a.lookup.cmp(b.lookup) }
+    rules.sort_by { a, b => order_of(a).cmp(order_of(b)) }
     rules
 }
 
@@ -109,7 +118,8 @@ priv fn add_rules(d: [u8], t: Table, features: u64, index: u64, wanted: [u32], s
     for j in 0..u16_at(d, t, feature + 2)? {
         let lookup = u16_at(d, t, feature + 4 + j * 2)?
         spend(mut work, rules.len() + 1, t, feature)?
-        if !rules.any({ r => r.lookup == lookup }) { rules.push(Rule { feature: tag, lookup }) }
+        let new = Rule { feature: tag, lookup }
+        if !rules.any({ r => order_of(r) == order_of(new) }) { rules.push(new) }
     }
 }
 

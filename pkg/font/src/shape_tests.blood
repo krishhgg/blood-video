@@ -58,9 +58,10 @@ test "the first matching pair rule wins" {
     assert width_of(sample_with("GPOS", move both), "AB", ShapeOptions {}) == "950"
 }
 
-test "ligatures are reported where they start" {
+test "ligatures take the place of their letters" {
     let f = sample_with("GSUB", layout_table("liga", 4, 0, [ligature()]))
-    assert width_of(f, "AAB", ShapeOptions {}) == "Feature.Substitution 1 liga"
+    let run = parse(f.clone())?.shape("AABA", EM, ShapeOptions {})?
+    assert [(g.id, g.at, g.x / FONT_UNIT, g.advance / FONT_UNIT) for g in run.glyphs] == [(1u32, 0u64, 0, 600), (3, 1, 600, 450), (1, 3, 1050, 600)]
     assert width_of(f, "BA", ShapeOptions {}) == "1000"
     assert width_of(f, "AB", ShapeOptions { ligatures: false }) == "1000"
 }

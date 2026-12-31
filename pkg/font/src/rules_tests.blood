@@ -219,7 +219,7 @@ test "absurd distances are refused" {
 
 /// A line of one run. Only the glyph ids count.
 priv fn one_run(ids: [u64]) -> Runs {
-    Runs { ids: ids.to_vec(), places: Vec.filled(ids.len(), 0u64), slots: Vec.filled(ids.len(), 0u64), spans: [(0u64, ids.len())] }
+    Runs { ids: ids.to_vec(), places: Vec.filled(ids.len(), 0u64), slots: Vec.filled(ids.len(), 0u64), joined: Vec.filled(ids.len(), false), spans: [(0u64, ids.len())] }
 }
 
 /// How much of a large budget the reading took.

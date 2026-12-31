@@ -38,11 +38,14 @@ priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fa
         if t.node(place).kind != .Text { continue }
         let pieces = if recorded[n] == "-" { [] } else { [w.clone() for w in recorded[n].split("+")] }
         n += 1
-        if pieces.len() != spots[place].len() { return .None }
+        // The browser reports no letter without a width: the rest of a ligature that started in the
+        // node before.
+        let shown: Vec<Spot> = [s.clone() for s in spots[place] if !s.piece.glyphs.is_empty()]
+        if pieces.len() != shown.len() { return .None }
         for k in 0..pieces.len() {
             let v = [w.clone() for w in pieces[k].split(",")]
-            let s = spots[place][k]
-            if s.piece.text != seen_text(t.node(place).text, std.num.parse_u64(v[0])?, std.num.parse_u64(v[1])?) { return .None }
+            let s = shown[k]
+            if s.piece.text[s.piece.glyphs[0].at..] != seen_text(t.node(place).text, std.num.parse_u64(v[0])?, std.num.parse_u64(v[1])?) { return .None }
             got.push("${s.x},${s.baseline - s.piece.ascent},${s.piece.width},${s.piece.ascent + s.piece.descent}")
             wanted.push("${v[2]},${v[3]},${v[4]},${v[5]}")
         }
@@ -182,7 +185,7 @@ test "the place of a character that cannot be set counts from the start of the t
     provide { std.sys.Host } {
         let fonts = faces()?
         for (inner, place) in [
-            ("abcfi", "at byte 3, U+0066"), ("fiabc", "at byte 0, U+0066"), ("ab бв fi", "at byte 8, U+0066"),
+            ("abc⁄2", "at byte 3, U+2044"), ("⁄2abc", "at byte 0, U+2044"), ("ab бв ⁄2", "at byte 8, U+2044"),
             // No file has it.
             ("abcα", "at byte 3, U+03B1"), ("αabc", "at byte 0, U+03B1"), ("ab бв α", "at byte 8, U+03B1"), ("α", "\"PT Serif\" has no file with it")
         ] {
@@ -195,9 +198,39 @@ test "the place of a character that cannot be set counts from the start of the t
 
 test "the place of a character counts from the start of the text also if another file sets it" {
     provide { std.sys.Host } {
-        let (_, laid) = lay_out_page(range_faces()?, "<div style=\"font-family: 'Own Serif'; font-size: 20px; width: 300px\">AB fi</div>", 640, 360)?
+        let (_, laid) = lay_out_page(range_faces()?, "<div style=\"font-family: 'Own Serif'; font-size: 20px; width: 300px\">AB ⁄2</div>", 640, 360)?
         let shown = std.text.join([d.message.clone() for d in laid.found.list], ", ")
-        assert shown.contains("at byte 3, U+0066")
+        assert shown.contains("at byte 3, U+2044")
+    }
+}
+
+test "ligatures are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("ligatures.txt")? == (31, 0, 0) }
+}
+
+test "a line that could break inside of a ligature is refused" {
+    provide { std.sys.Host } {
+        let data = std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-Regular.ttf")?
+        // The ligature of "f" and "i" becomes one of "f" and a dash, before which a line can break.
+        assert data[21384] == 0 && data[21385] == 76
+        data[21384] = 2
+        data[21385] = 32
+        let fonts: Vec<Face> = [Face { family: "PT Serif", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(move data)? }]
+        for (style, inner, report) in [
+            ("", "a—b", ""), ("", "of—", "BV5001 text \"of\""), ("white-space: nowrap", "of—", ""), ("letter-spacing: 1px", "of—", "")
+        ] {
+            assert reports(fonts, style, inner)? == report
+        }
+    }
+}
+
+test "the text after a line counts up to the end of a ligature" {
+    provide { std.sys.Host } {
+        let (_, laid) = lay_out_page(faces()?, "<div style=\"font-family: 'PT Serif'\"><span>A </span>final</div>", 640, 360)?
+        let p = laid.boxes[1].paragraph
+        assert p.starts == [true, true, true, false, true, true, true]
+        assert p.is_safe[2..5] == [true, false, true]
+        assert past_of(p, 0, 0, 1, 2, true, false, false) == 4
     }
 }
 
@@ -224,7 +257,7 @@ test "text that we cannot set as Chromium does is refused" {
             ("font-family: Arial, Georgia", "Text", "BV4004 font-family: Arial, Georgia"),
             ("font-family: Arial", " <br style=\"display: none\" /> ", ""),
             ("", "fine <span style=\"font-family: Arial\">Text</span>", "BV4004 font-family: Arial"),
-            ("", "a 漢", "BV4006 text \"a 漢\""), ("", "a ´", "BV5001 text with U+00B4"), ("", "office", "BV4006 text \"office\""), ("letter-spacing: 1px", "office", ""),
+            ("", "a 漢", "BV4006 text \"a 漢\""), ("", "a ´", "BV5001 text with U+00B4"), ("", "office", ""), ("letter-spacing: 1px", "office", ""),
             ("", "a <span style=\"padding: 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"margin: 0 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
             ("", "a <span style=\"border: 1px solid red\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),

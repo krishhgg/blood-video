@@ -60,6 +60,8 @@ priv fn script_of(c: u32) -> Result<u32, Feature> {
         let latin = c == 0x212A || c == 0x212B || c == 0x2132 || c == 0x214E || (c >= 0x2160 && c <= 0x2188)
         return .Ok(if latin { LATN } else { COMMON })
     }
+    // Letters such as the "fi" that is one character.
+    if c >= 0xFB00 && c <= 0xFB06 { return .Ok(LATN) }
     // Geometric shapes, without the two that browsers draw as emoji.
     if c >= 0x25A0 && c < 0x2600 && c != 0x25FD && c != 0x25FE { return .Ok(COMMON) }
     .Err(.Script)

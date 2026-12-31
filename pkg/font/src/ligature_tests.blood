@@ -1,0 +1,143 @@
+namespace font
+
+// Ligatures. The rules that are not in the specification were recorded in Chromium with the fonts of
+// testdata/ligature_fonts.py: the order of features and the kinds of glyph in a font without a table of kinds.
+
+priv fn glyphs_of(f: Font, text: str, options: ShapeOptions) -> Vec<u32> fails { Malformed, Unsupported, OutOfRange } {
+    [g.id for g in f.shape(text, 16 * ONE, options)?.glyphs]
+}
+
+/// Ligatures that all start with glyph 1: for each its glyph and the glyphs after the first.
+priv fn ligatures(list: Vec<(i64, Vec<i64>)>) -> Vec<u8> {
+    let count = list.len().to_i64()
+    let set: Vec<i64> = [count]
+    let bodies: Vec<i64> = []
+    for (glyph, rest) in list {
+        set.push(2 + 2 * count + 2 * bodies.len().to_i64())
+        bodies.push(glyph)
+        bodies.push(rest.len().to_i64() + 1)
+        for g in rest { bodies.push(g) }
+    }
+    join([words([1, 8, 1, 14, 1, 1, 1]), words(set), words(bodies)])
+}
+
+/// A font with one lookup for each body, all in the feature `liga`.
+priv fn with_lookups(bodies: Vec<(i64, Vec<u8>)>) -> Vec<Part> {
+    let lookups = [TestLookup { kind: 4, flags, body: body.clone() } for (flags, body) in bodies]
+    let all = [i.to_i64() for i in 0..bodies.len()]
+    replace(sample_parts(), "GSUB", rules([TestFeature { tag: "liga", lookups: move all }], lookups, NO_FEATURE))
+}
+
+priv fn shaped(parts: Vec<Part>, text: str) -> Vec<u32> fails { Malformed, Unsupported, OutOfRange } { glyphs_of(parse(assemble(parts))?, text, ShapeOptions {})? }
+
+test "the first ligature in the font's order wins" {
+    assert shaped(with_lookups([(0, ligatures([(3, [2]), (4, [2, 2])]))]), "ABB")? == [3, 2]
+    assert shaped(with_lookups([(0, ligatures([(4, [2, 2]), (3, [2])]))]), "ABBAB")? == [4, 3]
+    // Lookups come one after the other, so the second one no longer finds its glyphs.
+    assert shaped(with_lookups([(0, ligatures([(3, [2])])), (0, ligatures([(4, [2, 2])]))]), "ABB")? == [3, 2]
+}
+
+test "a ligature is seen by later lookups but not by its own" {
+    let again = ligatures([(1, [2])])
+    assert shaped(with_lookups([(0, again.clone())]), "ABBB")? == [1, 2, 2]
+    let f = parse(assemble(with_lookups([(0, again.clone()), (0, ligatures([(3, [2])]))])))?
+    let run = f.shape("ABBBAB", EM, ShapeOptions {})?
+    assert [(g.id, g.at) for g in run.glyphs] == [(3u32, 0u64), (2, 3), (1, 4)]
+}
+
+test "ligatures can hold spaces and single glyphs" {
+    assert shaped(with_lookups([(0, ligatures([(3, [4, 2])]))]), "A BA B")? == [3, 3]
+    assert shaped(with_lookups([(0, ligatures([(3, [])]))]), "AAB")? == [3, 3, 2]
+    // Neither the end of the text nor another script is part of one.
+    assert shaped(with_lookups([(0, ligatures([(3, [2, 2])]))]), "AB")? == [1, 2]
+}
+
+test "ligatures are kerned like other glyphs" {
+    // Glyph 3 before glyph 2.
+    let gpos = rule("kern", 2, 0, words([1, 18, 4, 0, 1, 12, 1, 2, -50, 1, 1, 3]))
+    let f = parse(assemble(replace(with_lookups([(0, ligatures([(3, [2])]))]), "GPOS", move gpos)))?
+    let run = f.shape("ABB", EM, ShapeOptions {})?
+    assert [g.advance / FONT_UNIT for g in run.glyphs] == [400, 400]
+    assert run.width == 800 * FONT_UNIT
+}
+
+/// Lookup 0 makes glyph 3 of 1 and 2, for the feature `first`. Lookup 1 makes glyph 1 of them.
+priv fn two_features(first: str, second: str) -> Vec<u8> {
+    let three = TestLookup { kind: 4, flags: 0, body: ligatures([(3, [2])]) }
+    let one = TestLookup { kind: 4, flags: 0, body: ligatures([(1, [2])]) }
+    rules([TestFeature { tag: first.clone(), lookups: [0] }, TestFeature { tag: second.clone(), lookups: [1] }], [move three, move one], NO_FEATURE)
+}
+
+test "rules for the default variation go before all others" {
+    assert shaped(replace(sample_parts(), "GSUB", two_features("liga", "ccmp")), "ABB")? == [3, 2]
+    assert shaped(replace(sample_parts(), "GSUB", two_features("ccmp", "liga")), "ABB")? == [3, 2]
+    assert shaped(replace(sample_parts(), "GSUB", two_features("rvrn", "liga")), "ABB")? == [3, 2]
+    assert shaped(replace(sample_parts(), "GSUB", two_features("liga", "rvrn")), "ABB")? == [3]
+}
+
+/// "ABB" where 1 and 2 become 3, and then 3 and 2 become 4 in a lookup with the flags.
+priv fn after(flags: i64, gdef: Option<Vec<u8>>) -> str {
+    let next = words([1, 8, 1, 14, 1, 1, 3, 1, 4, 4, 2, 2])
+    let parts = with_lookups([(0, ligatures([(3, [2])])), (flags, move next)])
+    if gdef is .Some(g) { parts = replace(parts, "GDEF", g.clone()) }
+    width_of(assemble(parts), "ABB", ShapeOptions {})
+}
+
+test "a ligature has the kind that the font gives it" {
+    // Glyph 3 is a base, a ligature, a mark, or not listed. 450 is one glyph 4, 850 are 3 and 2.
+    for (kind, flags, width) in [(1i64, 2i64, "850"), (1, 4, "450"), (2, 2, "450"), (2, 4, "850"), (0, 2, "450"), (0, 4, "450"), (3, 0, "Feature.Substitution 0 liga")] {
+        assert after(flags, .Some(words([1, 0, 12, 0, 0, 0, 1, 3, 1, kind]))) == width
+    }
+    // Without a table of kinds, the ligatures that were made are ligatures and all other glyphs bases.
+    assert after(0, .None) == "450" && after(8, .None) == "450"
+    assert after(2, .None) == "850" && after(4, .None) == "850"
+    assert after(2, .Some(words([1, 0, 0, 0, 0, 0]))) == "850"
+}
+
+test "a ligature around glyphs that its lookup passes over is reported" {
+    // The space is a base and the letters are not listed. Chromium moves it behind the ligature.
+    let gdef = words([1, 0, 12, 0, 0, 0, 2, 1, 4, 4, 1])
+    let f = assemble(replace(with_lookups([(2, ligatures([(3, [2])]))]), "GDEF", move gdef))
+    assert width_of(f, "A B", ShapeOptions {}) == "Feature.Substitution 0 liga"
+    assert width_of(f, " AB ", ShapeOptions {}) == "1350"
+}
+
+test "damaged ligatures are refused" {
+    // A glyph that the font does not have.
+    assert width_of(assemble(with_lookups([(0, ligatures([(5, [2])]))])), "AB", ShapeOptions {}) == "GSUB Problem.BadValue"
+    // A lookup with ligatures and then rules of another kind, which only extensions can have.
+    let single = words([1, 6, 1, 1, 1, 2])
+    let mixed = join([words([1, 4, 7, 0, 2, 10, 18, 1, 4, 0, 16, 1, 1]), words([0, 8 + ligature().len().to_i64()]), ligature(), move single])
+    let gsub = join([words([1, 0, 10, 30, 44, 1, 0x6C61, 0x746E, 8, 4, 0, 0, 0xFFFF, 1, 0, 1]), std.bytes.of_str("liga"), words([8, 0, 1, 0]), move mixed])
+    let f = sample_with("GSUB", move gsub)
+    assert width_of(f, "AB", ShapeOptions {}) == "450"
+    assert width_of(f, "ABB", ShapeOptions {}) == "Feature.Substitution 2 liga"
+}
+
+test "making ligatures is paid for" {
+    // Each of these lookups changes the line, so its glyphs have to be sorted again each time.
+    let bodies = [(0i64, ligatures([(1, [2])])) for _ in 0..2000]
+    let f = parse(assemble(with_lookups(bodies)))?
+    let text = "A${"B".repeat(3000)}"
+    let run: Option<Run> = try f.shape(text, EM, ShapeOptions {})
+    assert run.is_none()
+    assert shaped(with_lookups([(0i64, ligatures([(1, [2])])) for _ in 0..200]), text)?.len() == 2801
+}
+
+test "text is refused only where another language makes a ligature" {
+    // English makes 3 of 1 and 2. Some other language would make 4 of 3 and 2.
+    let next = words([1, 8, 1, 14, 1, 1, 3, 1, 4, 4, 2, 2])
+    let scripts = words([1, 0x6C61, 0x746E, 8, 10, 1, 0x524F, 0x4D20, 18, 0, 0xFFFF, 1, 0, 0, 0xFFFF, 2, 0, 1])
+    let feature_list = join([words([2]), std.bytes.of_str("liga"), words([14]), std.bytes.of_str("ccmp"), words([20, 0, 1, 0, 0, 1, 1])])
+    let start = 10 + scripts.len().to_i64()
+    let at = start + feature_list.len().to_i64()
+    let first = join([words([4, 0, 1, 8]), ligatures([(3, [2])])])
+    let lookups = join([words([2, 6, 6 + first.len().to_i64()]), first.clone(), words([4, 0, 1, 8]), move next])
+    let gsub = join([words([1, 0, 10, start, at]), move scripts, move feature_list, move lookups])
+    let f = parse(sample_with("GSUB", move gsub))?
+    let unknown = ShapeOptions { language: .Some(Language.of("ron")) }
+    assert glyphs_of(f, "AB", unknown)? == [3]
+    assert refused(f, "ABB", unknown)? == .Some(.Language)
+    assert glyphs_of(f, "ABB", ShapeOptions {})? == [3, 2]
+    assert glyphs_of(f, "ABB", ShapeOptions { language: .Some(Language.of("ro")) })? == [4]
+}

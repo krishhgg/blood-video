@@ -82,6 +82,8 @@ priv struct Paragraph {
     scripts: Vec<font.Script> = []
     /// Where each byte is if everything is on one line, in 1/65536 px.
     pen: Vec<i64> = []
+    /// Whether a glyph starts at each byte. A <br> counts as one, and a ligature is one glyph.
+    starts: Vec<bool> = []
     /// Whether the glyphs before each byte are the same if the text ends there.
     is_safe: Vec<bool> = []
     /// Whether each byte belongs to a character without letter spacing after it.
@@ -228,6 +230,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
     p.is_safe = Vec.filled(p.text.len() + 1, true)
     p.next_safe = [at for at in 0..p.text.len() + 1]
     let pen = 0i64
+    p.starts = [b == 0x0A for b in std.bytes.of_str(p.text)]
     let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
     if !has_scripts(p, p.looks[0].source, mut found) { return false }
     for s in shaped {
@@ -236,6 +239,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
         for g in s.glyphs {
             for _ in p.pen.len()..s.from + g.at + 1 { p.pen.push(pen) }
             pen += g.advance
+            p.starts[s.from + g.at] = true
         }
     }
     while p.pen.len() <= p.text.len() { p.pen.push(pen) }
@@ -243,6 +247,13 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
         // Most of these are refused by the font already.
         found.error("BV5001", "text with U+${hex(c)}", "we do not know where a line may break at this character", p.looks[0].source, "Remove the character.")
         return false
+    }
+    // A line could break inside of a ligature. Chromium sets both sides again then.
+    for at in 1..n {
+        if p.breaks[at] && !p.starts[at] && p.looks[0].style.text.wraps {
+            found.error("BV5001", "text \"${p.text[0..at].trim_view()}\"", "a line can break inside of a ligature here", p.looks[p.owners[at].to_u64()].source, "Set `letter-spacing: 0.001px`, which turns ligatures off, or change the text.")
+            return false
+        }
     }
     find_safe(faces, mut p)
     find_ends(faces, mut p)
@@ -472,8 +483,15 @@ priv fn find_ends(faces: Vec<Face>, mut p: Paragraph) {
     }
 }
 
+/// Where the glyph ends that starts at `at`.
+priv fn glyph_end(p: Paragraph, at: u64) -> u64 {
+    let end = at + 1
+    while end < p.text.len() && !p.starts[end] { end += 1 }
+    end
+}
+
 /// Finds out for each byte whether the glyphs before it are the same if the text ends there. That
-/// is so if the character before it is as wide as alone.
+/// is so if the glyph before it is as wide as alone. It is never so inside of a ligature.
 priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
     p.is_safe = Vec.filled(p.text.len() + 1, false)
     p.is_safe[0] = true
@@ -481,23 +499,28 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
     // knows no others.
     let widths: Vec<(u32, i64)> = Vec.filled(0x2600, (0xFFFF_FFFF, 0))
     let at = 0u64
-    for char in p.text.chars() {
-        let c = code(char).to_u64()
+    while at < p.text.len() {
         let from = at
-        at = char_end(p.text, from)
-        if c == 0x0A {
+        let end = char_end(p.text, from)
+        at = glyph_end(p, from)
+        if p.text.byte(from) == 0x0A {
             p.is_safe[at] = true
             continue
         }
         let look = p.owners[from]
         let k = p.looks[look.to_u64()]
-        let key = look * 2 + if p.is_joined[from] { 1 } else { 0 }
-        if widths[c].0 != key {
-            // -1 is never the width: alone the font cannot set it, so the text around it matters.
-            let width = width_between(faces, p, k, from, at) ?? -1
-            widths[c] = (key, width)
+        // -1 is never the width: alone the font cannot set it, so the text around it matters.
+        let width = -1i64
+        if at > end {
+            width = width_between(faces, p, k, from, at) ?? -1
+        } else {
+            let c = 0u64
+            for char in p.text[from..end].chars() { c = code(char).to_u64() }
+            let key = look * 2 + if p.is_joined[from] { 1 } else { 0 }
+            if widths[c].0 != key { widths[c] = (key, width_between(faces, p, k, from, at) ?? -1) }
+            width = widths[c].1
         }
-        p.is_safe[at] = widths[c].1 == p.pen[at] - p.pen[from]
+        p.is_safe[at] = width == p.pen[at] - p.pen[from]
     }
     let next = p.is_safe.len()
     while at > 0 {
