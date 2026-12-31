@@ -146,7 +146,13 @@ priv struct TextLine { x: f64, y: f64, width: f64, height: f64, baseline: f64, t
 priv struct TextNode { lines: Vec<TextLine> }
 
 @derive(std.Json)
-priv struct Element { path: str, box: Bounds, text: Vec<TextNode> = [] }
+priv struct Element {
+    path: str
+    box: Bounds
+    text: Vec<TextNode> = []
+    /// The upright box around it on the page, if a transform changes it. `box` and `text` are without any transform.
+    paintedBounds: Option<Bounds> = .None
+}
 
 @derive(std.Json)
 priv struct Reference { width: u32, height: u32, elements: Vec<Element> }
