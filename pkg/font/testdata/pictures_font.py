@@ -1,4 +1,4 @@
-"""Builds small fonts for `capture_pictures.mjs`, `capture_rows.mjs` and `capture_signs.mjs`: with colour pictures (CBDT and
+"""Builds small fonts for `capture_pictures.mjs` and `capture_rows.mjs`: with colour pictures (CBDT and
 CBLC), and "plain" with outlines.
 
 The pictures are made here: noise from a seed, and a drawn face. The tables follow the OpenType
