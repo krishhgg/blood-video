@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images and opacity layers.
+Every command of the display list: solid fills, linear gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, and groups with the functions of `filter`.
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 

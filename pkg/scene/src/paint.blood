@@ -72,6 +72,8 @@ priv struct Painter {
     /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
     /// cut only the result, so something outside of them can still show.
     around: Vec<(u64, Extent)> = []
+    /// For each open filter: how many times stronger it and those around it make a difference between two colours.
+    strengths: Vec<f64> = []
     /// How often something was painted that can be seen.
     seen: u64 = 0
 }
@@ -264,8 +266,12 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
 }
 
 fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.Filter>) {
-    if strength_of(functions) > MOST_STRENGTH {
-        p.found.warning("BV5013", "filter", "together, these functions make differences between colours more than ten times stronger, also the small ones between our picture and that of Chromium", p.boxes[at].source.clone(), "Use smaller amounts for `brightness()` and `saturate()`.")
+    let outside = if p.strengths.is_empty() { 1.0 } else { p.strengths[p.strengths.len() - 1] }
+    let all = outside * strength_of(functions)
+    p.strengths.push(all)
+    // Once for filters inside of each other.
+    if all > MOST_STRENGTH && outside <= MOST_STRENGTH {
+        p.found.warning("BV5013", "filter", "together with the filters around it, this one makes differences between colours more than ten times stronger, also the small ones between our picture and that of Chromium", p.boxes[at].source.clone(), "Use smaller amounts for `brightness()` and `saturate()`.")
     }
     let reach = reach_of(functions)
     let m = p.map()
@@ -291,6 +297,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     if !s.filters.is_empty() {
         p.commands.push(.PopFilter)
         p.layers -= 1
+        p.strengths.truncate(p.strengths.len() - 1)
         if reach_of(s.filters) > 0.0 && (try p.around.pop()) is .Ok((_, page)) { p.page = page }
     }
     if s.opacity < 1.0 {

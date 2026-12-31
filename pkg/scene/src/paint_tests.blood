@@ -263,6 +263,14 @@ test "filters that make colours very much stronger have a warning" {
         ("saturate(1.95) saturate(1.925) saturate(2.15)", true), ("brightness(3) brightness(0.1) brightness(4)", true)
         ("saturate(2) brightness(3)", false), ("grayscale(1) blur(9px) brightness(0.1) drop-shadow(0 4px 9px #000)", false)
     ] { assert "$filter ${painted_reports([], "<div style=\"$box; filter: $filter\"></div>")?}" == "$filter ${if wanted { ["BV5013 filter"].to_vec() } else { [] }}" }
+    // Filters inside of each other count together. Those beside each other do not. Equal warnings are kept once.
+    for (outer, first, second, wanted) in [
+        ("brightness(5)", "brightness(5)", "none", 1u64), ("brightness(5)", "brightness(1.9)", "brightness(1.9)", 0), ("brightness(5)", "brightness(5)", "brightness(5)", 1)
+        ("brightness(11)", "brightness(5)", "none", 1), ("brightness(5)", "blur(1px)", "none", 0), ("blur(1px)", "brightness(9)", "saturate(6)", 1)
+    ] {
+        let found = painted_reports([], "<div style=\"$box; filter: $outer\"><div style=\"$box; filter: $first\"></div><div style=\"$box; filter: $second\"></div></div>")?
+        assert "$outer $first $second ${std.text.join(found, ", ")}" == "$outer $first $second ${std.text.join(Vec.filled<str>(wanted, "BV5013 filter"), ", ")}"
+    }
 }
 
 /// What a page draws and cuts off, as one word for each command.
