@@ -1,0 +1,167 @@
+/// Turns the audio records of the frames into samples, by `docs/contracts/audio-timeline.md`. It opens no file.
+namespace bvideo.sound
+
+/// The memory for all decoded files together, about 46 minutes of stereo at 48,000 samples a second.
+pub const MAX_BYTES: u64 = 1073741824
+/// Samples of a file for one sample of the film, at most: a file with 192,000 samples a second, 16 times as fast.
+priv const MAX_STEP: f64 = 64.0
+/// Our own choice, not a rule of the original. With at most this volume, no sum of sounds is too large for an `f64`, because a sample is less than 1e39.
+priv const MAX_VOLUME: f64 = 1.0e200
+
+/// Holds the files of one film. The samples of a frame depend on its own records and the files, and on nothing before.
+pub struct Mixer {
+    priv rate: timeline.Timebase
+    priv filter: Kernel
+    priv files: Map<str, Sound>
+    priv bytes: u64
+    priv limit: u64
+}
+
+pub fn Mixer.new(rate: timeline.Timebase) -> Mixer { Mixer { rate, filter: new_kernel(), files: Map.new(), bytes: 0, limit: MAX_BYTES } }
+
+/// The asset of a sound whose address has the whole file in it. The record does not hold that file.
+priv const INSIDE: str = "data:"
+
+/// Whether the file of a record is still to be added. A sound inside its address has none, and `mix` refuses it.
+pub fn Mixer.lacks(m: Mixer, asset: str) -> bool { asset != INSIDE && !m.files.contains(asset) }
+
+/// Decodes a file and keeps it, under the name that the records use.
+pub fn Mixer.add_file(mut m: Mixer, asset: str, file: [u8]) -> () fails { Error } {
+    if m.files.contains(asset) { fail invalid("the file is there already") }
+    let sound = read_sound(file)?
+    let bytes = sound.samples.len() * 4
+    if bytes > m.limit - m.bytes { fail unsupported("all sounds together would need more than ${m.limit / 1048576} MiB of memory") }
+    m.bytes += bytes
+    m.files.insert(asset.clone(), move sound)
+}
+
+/// What a record plays: a row of samples that starts with the sound itself, in which the rounds of a loop follow each
+/// other. Before and after it is silence.
+@derive(Copy)
+priv struct Row {
+    /// The first sample of the row, in the file.
+    priv base: u64
+    /// Where the file or the part that is heard ends.
+    priv end: u64
+    /// The length of a round, or 0 without a loop.
+    priv length: f64
+    /// The round that is read, from where to where it goes in the row, and the place of the next sample there.
+    priv k: u64
+    priv from: u64
+    priv until: u64
+    priv at: u64
+}
+
+priv fn row_of(clip: bvideo.contract.AudioClip, file: Sound, rate: timeline.Timebase) -> Row fails { Error } {
+    let base = bvideo.file_sample(clip.trim_start, rate, file.rate)
+    if !clip.looped {
+        let end = if clip.trim_end is .Some(t) { std.num.min(bvideo.file_sample(t, rate, file.rate), file.len()) } else { file.len() }
+        return Row { base, end, length: 0.0, k: 0, from: 0, until: std.u64.MAX, at: 0 }
+    }
+    let last = file.len().to_f64()
+    if clip.trim_end is .Some(t) { last = std.num.min(last, bvideo.file_place(t, rate, file.rate)) }
+    let length = last - bvideo.file_place(clip.trim_start, rate, file.rate)
+    if length < 1.0 { fail setting("loop", "a round of the loop is shorter than one sample") }
+    Row { base, end: file.len(), length, k: 0, from: 0, until: 0, at: 0 }
+}
+
+/// Goes to sample `i` of the row.
+priv fn Row.seek(mut r: Row, i: u64) {
+    r.at = i
+    if r.length == 0.0 || (i >= r.from && i < r.until) { return }
+    r.k = bvideo.round_at(i.to_f64(), r.length)
+    r.from = bvideo.round_start(r.k, r.length)
+    r.until = bvideo.round_start(r.k + 1, r.length)
+}
+
+/// The place of the next sample in the file, or nothing where the row is silent.
+priv fn Row.next(mut r: Row) -> Option<u64> {
+    if r.at >= r.until {
+        r.k += 1
+        r.from = r.until
+        r.until = bvideo.round_start(r.k + 1, r.length)
+    }
+    let place = r.base + (r.at - r.from)
+    r.at += 1
+    if place < r.end { .Some(place) } else { .None }
+}
+
+/// Appends the samples of one frame to `out`: left and right in turn, each from -1 to 1. If this fails, `out` is as
+/// it was. It cannot fail if every file was added and `check` accepted every record.
+pub fn Mixer.mix(m: Mixer, frame: u32, clips: [bvideo.contract.AudioClip], mut out: Vec<f32>) -> () fails { Error } {
+    let (first, count) = m.span(frame)?
+    let sum = Vec.filled<f64>(count * 2, 0.0)
+    for clip in clips {
+        m.add(clip, frame, first, mut sum) catch {
+            Error.Damaged { why } => fail damaged("\"${clip.asset}\": $why"),
+            Error.Unsupported { why } => fail unsupported("\"${clip.asset}\": $why"),
+            Error.Setting { feature, why } => fail setting(feature, "\"${clip.asset}\": $why"),
+            Error.Invalid { why } => fail invalid("\"${clip.asset}\": $why"),
+        }
+    }
+    for v in sum { out.push(std.num.clamp(v, -1.0, 1.0).to_f32()) }
+}
+
+/// The first sample of a frame, and how many it has.
+priv fn Mixer.span(m: Mixer, frame: u32) -> (u64, u64) fails { Error } {
+    let first = samples_until(frame.to_u64(), m.rate)?
+    (first, samples_until(frame.to_u64() + 1, m.rate)? - first)
+}
+
+priv fn samples_until(frame: u64, rate: timeline.Timebase) -> u64 fails { Error } {
+    bvideo.samples_before(frame, rate, bvideo.SAMPLE_RATE) catch { std.DivByZero | std.Overflow => fail invalid("frame $frame is too late") }
+}
+
+/// What `mix` needs to know of a record.
+priv struct Plan {
+    priv volume: f64
+    priv row: Row
+    /// The sample of the film at which the sound begins, below 0 if it began before the film.
+    priv start: i64
+    /// Samples of the file for one of the film.
+    priv step: f64
+}
+
+priv fn Mixer.plan(m: Mixer, frame: u32, clip: bvideo.contract.AudioClip) -> Plan fails { Error } {
+    if clip.asset == INSIDE { fail unsupported("a sound inside its address is not supported, only one in a file of its own") }
+    let .Some(file) = m.files.get_view(clip.asset) else { fail invalid("the file was not added") }
+    if !clip.volume.is_finite() || !clip.mono_volume.is_finite() || !clip.playback_rate.is_finite() || clip.playback_rate <= 0.0 { fail invalid("its volume or speed is not a number that can be used") }
+    let volume = if file.channels == 2 { clip.volume } else { clip.volume * clip.mono_volume }
+    if volume.abs() > MAX_VOLUME { fail setting("volume", "its volume is more than 1e200") }
+    let row = row_of(clip, file, m.rate)?
+    let start = bvideo.sound_start(frame, clip.local_frame, m.rate) catch { std.DivByZero | std.Overflow => fail invalid("it began too early") }
+    let step = file.rate.to_f64() / bvideo.SAMPLE_RATE.to_f64() * clip.playback_rate
+    if step > MAX_STEP { fail setting("playbackRate", "it is played too fast: this file can be played at most ${(MAX_STEP * bvideo.SAMPLE_RATE.to_f64() / file.rate.to_f64()).floor().to_u64()} times as fast") }
+    Plan { volume, row, start, step }
+}
+
+/// Fails if `mix` would refuse this record of a frame, without mixing. The file has to be there already.
+pub fn Mixer.check(m: Mixer, frame: u32, clip: bvideo.contract.AudioClip) -> () fails { Error } {
+    let _ = m.span(frame)?
+    let _ = m.plan(frame, clip)?
+}
+
+priv fn Mixer.add(m: Mixer, clip: bvideo.contract.AudioClip, frame: u32, first: u64, mut sum: Vec<f64>) -> () fails { Error } {
+    let Plan { volume, row, start, step } = m.plan(frame, clip)?
+    let .Some(file) = m.files.get_view(clip.asset) else { fail invalid("the file was not added") }
+    let stereo = file.channels == 2
+    // If the film has fewer samples than the file, the filter has to be wider and to let less through. Otherwise tones
+    // that are too high for the film come back as others.
+    let scale = if step > 1.0 { 1.0 / step } else { 1.0 }
+    let reach = ZEROS.to_f64() / scale
+    for i in 0..sum.len() / 2 {
+        let t = ((first + i).to_i64() - start).to_f64() * file.rate.to_f64() / bvideo.SAMPLE_RATE.to_f64() * clip.playback_rate
+        let (from, to) = (std.num.max((t - reach).ceil(), 0.0).to_u64(), (t + reach).floor().to_u64())
+        let (left, right) = (0.0f64, 0.0f64)
+        row.seek(from)
+        for j in from..to + 1 {
+            if row.next() is .Some(at) {
+                let weight = weight_at(m.filter, (t - j.to_f64()).abs() * scale) * scale
+                left += file.samples[at * file.channels].to_f64() * weight
+                if stereo { right += file.samples[at * 2 + 1].to_f64() * weight }
+            }
+        }
+        sum[i * 2] += left * volume
+        sum[i * 2 + 1] += (if stereo { right } else { left }) * volume
+    }
+}
