@@ -5,8 +5,18 @@
 - **BV2001:** the property is not supported.
 - **BV2002:** the property is, but not with this value. Values that a browser would ignore are reported too.
 - **BV2003:** an element has a class. Style sheets are not applied.
+- **BV2004:** a warning, once for a whole video. It has classes, but nothing that could have a rule for them, so BV2003 is not reported.
 
-There is one exception. These have no effect, so they are allowed: custom properties such as `--accent`, and properties such as `filter: none` or `visibility: visible`, where the value is what every element has anyway. `WITHOUT_EFFECT` in `declaration.blood` lists them.
+The caller decides between the last two with `Sheets.of`. A class stays BV2003 in three cases:
+
+- A style sheet of the project has a rule. Comments and `@font-face` are none.
+- The script has something with which a package in it can make or change style sheets. Some packages leave their rules out without an error when they find no browser.
+  - **Found:** the names of the [CSS Object Model](https://www.w3.org/TR/cssom-1/) that lead to a rule, such as `styleSheets`, `.sheet`, `insertRule`, `addRule`, `cssRules`, `replaceSync` and `adoptedStyleSheets`. HTML in a text: `<style`, `<link`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` and the like. A search such as `querySelector("style")`. And each `createElement` that is not of React, also with a tag from a variable, as in `createElement(tag)`, and code that hands the function on. Only `createElement("div")` and the like do not count, with another tag than `style` and `link` written out in the call. A name counts as React only if the bundler gave it to React and nothing else in the script has it or sets it.
+  - **Does not count:** `replace`, `rules`, `CSSStyleSheet` and `cssText`. The first three do nothing to a page without one of the names above, and a `cssText` without them is that of an element.
+  - **Not found:** names and tags that are put together from pieces, and a `<style>` of the page that is found without its name, as in `document.head.firstChild` or `querySelector(name)`. A text that has all of the bundler's code around React, in a script without React, would give its name to something else.
+- The frame has a `<style>` or a `<link>`.
+
+There is one exception. These have no effect, so they are allowed: custom properties such as `--accent`, and properties such as `float: none` or `visibility: visible`, where the value is what every element has anyway. `WITHOUT_EFFECT` in `declaration.blood` lists them.
 
 Reading a value does not mean that it can be laid out or drawn. Layout and drawing report their own limits.
 
@@ -34,7 +44,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
 | `border-radius` and its corners | length, `%`, two radii with `/` |
-| `overflow` | `visible`, `hidden` |
+| `overflow` | `visible`, `hidden`. An image without `overflow` cuts off what `object-fit` moves out of its content box, and with `visible` it shows it, also at round corners. |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex` | all but `flex-flow` and content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
@@ -45,9 +55,11 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `opacity` | number, `%` |
 | `filter` | `none`, `blur()`, `brightness()`, `drop-shadow()`, `grayscale()`, `saturate()`, any number of them |
 | `backdrop-filter` | `none`, `blur()`, `brightness()`, `grayscale()`, `saturate()`, any number of them. With `-webkit-` it has no effect, as in Chromium. |
-| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image` |
+| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image`. Not on an element with a `border-radius`: put the mask on an element of the same size around it |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
-| `transform-origin` | one or two values |
+| `transform-origin` | one or two values, and a third one that is 0, such as `50% 50% 0`. Another depth is reported. |
+| `object-fit` | `fill`, `contain`, `cover`, `none`, `scale-down` |
+| `object-position` | one or two values. Chromium also takes four, such as `right 10px bottom 20px`. |
 | `color` | colour |
 | `font-family` | list of names. `inherit`, `initial`, `unset`, `revert` and the like need quotes to be a name. |
 | `font-size` | length, `%`, `smaller`, `larger` |
@@ -85,7 +97,9 @@ Two results differ from what one may expect, and follow Chromium:
 - An absolute image between `top` and `bottom` keeps its shape with `align-self: normal`, and `stretch` stretches it. For all other boxes the two words are the same.
 - `flex: 1 1 0px` does not always give equal widths. With `border-box`, an item with 40 px of padding and one without get 120 and 80 px of 200. By the specification each would get 100.
 
-In random layouts all others are at most 1/32 px off, except for a few flex layouts that are 3/64 px off, because Chromium rounds a share of the free space another way. We have not found the rule. The recorded layouts have none of these.
+Items of a flex box that share too much or too little space get whole units. The specification leaves the rounding open. In Chromium the last item takes its part first, rounded to 1/64 px with halves away from zero, then the one before it takes its part of what is left, and so on. The factors are numbers of 32 bits. This was found from recordings only: with it, all of 3,000 random rows and columns are exact, 900 shares on half a unit among them.
+
+In random layouts all others are at most 1/64 px off. We have not found the reason for these. In 6,013 layouts up to 4 levels deep it was 133, and 863 were refused.
 
 ## Text
 
@@ -112,9 +126,9 @@ These are refused with BV5001:
 | Refused | What to do |
 |---|---|
 | Images, blocks and flex boxes in a line of text | Put the text next to them into an element of its own, for example as flex items. |
-| Margin, padding, border, or a position other than `static`, on an inline element | Make it a flex item, or remove the style. |
+| Margin, padding, border, or `position: relative`, on an inline element | Make it a flex item, or remove the style. |
 | An absolute box among text without `top` and `bottom`, or without `left` and `right`, because its place depends on the text | Set one of each. |
-| An absolute box between two pieces of text or inside an inline element, if the text needs more than one line | Put the box before or after the text, and not into an inline element. |
+| An absolute box between a word and the space after it, if the line has no room for that space. At the end of the text and before a `<br>` it is fine. | Put the box before the word, or after the space. |
 | `letter-spacing` so far below 0 that a letter would end before it starts, or so large that a letter would be 32,768 px wide or more. Chromium has limits of its own there, and then breaks lines in other places. Values that headings use, such as -0.05em, are fine. | Use a value nearer to 0. |
 | `white-space` on an inline element that differs from the text around it | Set it on the element around the whole text. |
 | A character for which we have not measured where Chromium breaks lines, for example Hebrew, Chinese and emoji. Known are Latin, Greek and Cyrillic letters, and the usual punctuation, currency signs, arrows and symbols. | Remove the character. |
@@ -131,7 +145,7 @@ Chromium itself does not always give the same answer. It remembers how it set th
 
 `paint` turns the page into a display list, in the order of CSS 2.2, appendix E. An element with a transform, a `filter`, a `backdrop-filter`, a mask or an opacity below 1 holds its layers together. If its own transform only scales it, `pure_scale` tells the drawing to put these layers together before a clip cuts them. A half turn is such a scale too, by -1. Lengths in `translate()` are added with 64 bits here and with 32 in Chromium, so `translate(0.1px) translate(0.2px) translate(-0.3px) scale(1.2)` is only a scale there and not here. At a clip between two pixels that was up to 60 of 255. Edges of boxes move to whole pixels, as in Chromium. A box of more than 4/64 px is at least one pixel wide and high.
 
-`overflow: hidden` cuts off what is in a box, its own text too, but not its background, border and shadow. It cuts at whole pixels, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
+`overflow: hidden` cuts off what is in a box, its own text too, but not its background, border and shadow. Nor does it cut a `blur()` of the box itself, which reaches out of it, while a blur of something inside ends at the box: `pkg/scene/testdata/blur-clip.tsv`, recorded on Linux x86-64. It cuts at whole pixels, but what does not reach into the box before its edges move is not drawn at all. So a box that starts at 0.6 px and is 0.2 px wide shows the second pixel of a photo in it, but no plain background that starts at the same place. A shadow, a gradient, an image and a border count with every pixel that they touch, and a single fill with the whole pixels that it fills. `Painter.is_seen` has the rule.
 
 A background is left out if something opaque in the box covers it: an image, a colour or a gradient, at most four levels deep, that is not positioned, has no round corners and does not cut off its own content. It is painted if the box has a shadow. A gradient ends inside the border. In a box with round corners, a colour with a gradient or a border that is not opaque is painted with square corners into a clip with the shape of the box, and so is the background of an image. The edges of such a box are lighter if it lies between two pixels.
 
@@ -161,13 +175,15 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |
 | A gradient, a radius with a background, a shadow, an opacity, a `filter`, a `backdrop-filter`, a mask or a `z-index` on an inline element. The opacity also if only an absolute box is in the element, and the filters or a mask also if nothing of it can be seen. | Make the element a flex item. |
-| `blur()` or `drop-shadow()` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
+| `blur()` or `drop-shadow()` on an element that is turned, skewed or mirrored, or in one. A blur of 0 is drawn, see below. | Put the turn on an element inside of the one with the filter. |
+| `drop-shadow()` without a blur on an element that is scaled, or in one, if the scale moves the shadow by a part of a pixel | Give the shadow a blur. |
 | `backdrop-filter` on an element that is scaled more in one direction than in the other, or in one. Of 37 random drawings, 30 were up to 110 of 255 off. | Use the same scale in both directions, or put it on an element inside of the one with the filter. |
 | `backdrop-filter` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
 | `backdrop-filter` in an element with `blur()` or `drop-shadow()` | Put the element beside the one with the filter. |
 | `backdrop-filter` together with `filter` on the same element | Put one of them on an element around it or in it. |
-| `backdrop-filter` together with a mask on the same element, if that has round corners or lies between two pixels, or if a box with `overflow: hidden` around it ends between two pixels | Use square corners and whole pixels, or put the mask on an element inside of the one with `backdrop-filter`. |
+| `backdrop-filter` together with a mask on the same element, if that has round corners or lies between two pixels, if the filter ends in another pixel than the background, or if a box with `overflow: hidden` around it has round corners or ends between two pixels | Use square corners and whole pixels, or put the mask on an element inside of the one with `backdrop-filter`. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
+| A character that is a picture in colour, if it is mirrored to the side, stretched or skewed. 7 of 32 recorded rows were too far off, see [fonts.md](fonts.md#colour-pictures-of-glyphs). | Use an image instead of the character. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |
 
 Drawn with the warning BV5013:
@@ -176,12 +192,17 @@ Drawn with the warning BV5013:
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. The warning also covers borders whose sides have different widths: 17 boxes on the two `border-widths` pages have it although their pixels stay within the limits. A side that is less than a millionth of a pixel too thin has no warning, because that can come from rounding. |
-| A `filter` whose functions together make a difference between two colours more than 10 times stronger. `brightness(b)` counts `b` times, and `saturate(s)` `1.856 s - 0.856` times. Small differences between our picture and that of Chromium grow as well. The 10 is our own limit. | One of 400 random drawings has an SSIM of 0.9848, below our line of 0.985. Its filters count 24 times, and it is 7 of 255 off at most. |
+| A `filter` whose functions, together with the filters around the element, make a difference between two colours more than 10 times stronger. `brightness(b)` counts `b` times, and `saturate(s)` `1.856 s - 0.856` times. Small differences between our picture and that of Chromium grow as well. The 10 is our own limit. | One of 400 random drawings has an SSIM of 0.9848, below our line of 0.985. Its filters count 24 times, and it is 7 of 255 off at most. |
 | A scaled image that is the only thing in an element with `backdrop-filter`, or the only thing before it in the same group. A background behind the image is enough to end it. Chromium scales such an image in another way, and we did not find how. | A smooth image: up to 84 of 255 in single pixels, and up to 1.9 in the mean. An image of noise: up to 123, and up to 15 in the mean. The numbers are those of Linux x86-64, and arm64 has the same up to 1. In 106 small random cards that lie between two pixels, single pixels were up to 255 off, and the lowest SSIM was 0.781. |
 | An element with `backdrop-filter`, if a box with `overflow: hidden` that lies between two pixels cuts off a part of it or of what is in it. We found the rules for most of these cases, but not for all. | In 340 random cards of 56 by 44 px on Linux x86-64, 18 have an SSIM below 0.99, with 0.966 as the lowest, and single pixels are up to 206 of 255 off. |
+| An element with `backdrop-filter` in several boxes with `overflow: hidden`, if one of them has round corners and one lies between two pixels. A square box on whole pixels does not count. | In 64 such drawings on Linux x86-64, 15 miss our bounds, with 0.955 as the lowest SSIM, and single pixels are up to 186 of 255 off. |
 | An element with `backdrop-filter` that is scaled, with all transforms around it, if one of its edges lies between two pixels. **Most of them look right.** | In 540 random cards on Linux x86-64, 29 have an SSIM below 0.99, with 0.917 as the lowest, and single pixels are up to 255 of 255 off. Without a scale none of 548 such cards is below 0.994. |
 | `blur()` in the `backdrop-filter` of an element with a mask, inside of an element that has a mask or an opacity below 1. **Most of them look right.** | In 233 drawings of 56 by 44 px on Linux x86-64, 31 have pixels that are 4 steps of 255 off or more, up to 18. The lowest SSIM of all is 0.997. [Backdrops with a mask](drawing.md#backdrops-with-a-mask) has more. |
+| An element with `backdrop-filter` whose place and size are parts of a pixel, if something in it reaches its right or lower edge or sticks out. Only if its size, rounded, ends later than its background, and not with `overflow: hidden`. **Many of them look right.** | One column or row is missing or too many. Seen on Linux arm64 in single drawings, up to 96 of 255. |
+| An element with `backdrop-filter` that is less than half a pixel wide or high | Chromium changes one column or row of pixels, and we change none. Seen on Linux arm64, up to 151 of 255. |
 | An upright clip whose edge rounding may move: `overflow: hidden`, or a background, border or image that is cut off. Each transform around it adds to what rounding can change, so it is mostly for several transforms inside each other, also if they change nothing. One possible reason is an edge half way between two quarters of a pixel. | A straight edge can be up to a quarter of a pixel elsewhere. That changes what it covers of a pixel by up to 64 of 255. Drawings over each other, or two edges in one pixel, can make the difference larger. The curve of a round corner is not looked at. With very many transforms, or with sizes that an `f32` cannot hold, we cannot tell how far. This is a bound, so many clips with the warning are right. Of 3,601 edges in made-up cases that lay exactly half way between two quarters, 265 were wrong. See [the last digit of a clip](drawing.md#known-differences). |
+| A character that is a picture in colour (from the tables `CBDT` and `CBLC` of a font), if it is turned, or if only its height is changed | In 52 rows of text on Linux x86-64 the SSIM was at least 0.987. Single pixels at the edge were up to 251 off. Of 12 rows turned by 90, 180 or 270 degrees, two missed their line: one picture has one column of pixels too many at one edge, up to 171 off. Turned and scaled at once was not recorded. |
+| `blur(0)` on an element that is turned or skewed, or in one, also by 90 degrees, if something is drawn in it. The blur changes nothing, but Chromium draws the element upright and turns the finished picture, and we draw it turned. Mirrored or turned by 180 degrees both are the same, except for a few pixels at round corners. | Two pages with a line of 60 px text on Linux x86-64: the worst block of 32 by 32 px has an SSIM of 0.958 under `rotate(-5deg)` and 0.948 under `skewX(5deg)`. On Linux arm64 single pixels were up to 45 of 255 off at the edges of boxes, 130 in an image and 146 in a text. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
 
@@ -227,9 +248,9 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 69 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/64 px in a few of them, because Chromium rounds some places the other way. `flex-rounding.txt` has 300 rows and columns whose items share space, and all must be exact. All 74 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
 
-`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
+`record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `inside.txt` has absolute boxes among text that wraps. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
@@ -249,4 +270,4 @@ blood test -k "random flex"
 git checkout pkg/scene/testdata/flex.txt
 ```
 
-The test stops at the first layout that is off by more than 1/32 px, and shows its HTML. If there is none, only the expected numbers of refused and rounded layouts differ.
+The test stops at the first layout that is off by more than 1/64 px, and shows its HTML. If there is none, only the expected numbers of refused and rounded layouts differ.

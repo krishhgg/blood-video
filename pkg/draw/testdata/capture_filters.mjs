@@ -21,9 +21,19 @@
 //
 // `node capture_filters.mjs cards` records cards.png and cards.tsv, such elements in boxes with `overflow: hidden` between two pixels.
 //
+// `node capture_filters.mjs rounds` records rounds.png and rounds.tsv, such elements in several round boxes with `overflow: hidden` inside each other.
+//
 // `node capture_filters.mjs backdrops` records backdrops.png and backdrops.tsv, elements with the CSS property `backdrop-filter`:
 //
 //   backdrop 6 6 40 30 8 0.5 blur 2 saturate 1.5    end     a box, its radius, its opacity, and the functions
+//
+// `node capture_filters.mjs panes` records panes.png and panes.tsv, such elements whose place and size are parts of a pixel:
+//
+//   pane 6.25 6 40.5 30 8 0.5 255,255,255,0.4 blur 2    end     as before, with the colour of its background, or - for none
+//
+// `node capture_filters.mjs framed` records framed.png and framed.tsv, the same with more than a background colour. LOOKS has the kinds:
+//
+//   framed 6.25 6 40.5 30 0 border grayscale 1    end     as before, without an opacity
 //
 // `BACKDROPS=1 node capture_filters.mjs SEED` records 400 random ones. With CONTROL=1 there is no `backdrop-filter`.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -120,6 +130,13 @@ const backdrops = () => [
 ];
 
 // Cards that cut what is in them, between two pixels, with glass in them.
+const rounds = () => Object.entries({ "still": "move 1 0 0 1 0 0", "moved": "move 1 0 0 1 0.3 0.6", "moved back": "move 1 0 0 1 -0.9 -0.4" }).flatMap(([how, move]) => Object.entries({
+  "9 around 3": ["8 7 38 28 9", "8 7 38 28 3"], "3 around 9": ["8 7 38 28 3", "8 7 38 28 9"], "9 around 9": ["8 7 38 28 9", "8 7 38 28 9"], "14 around 6": ["8 7 38 28 14", "8 7 38 28 6"],
+  "9 around a smaller 5": ["8 7 38 28 9", "11 9 30 21 5"], "4 around a smaller 10": ["8 7 38 28 4", "11 9 30 21 10"], "3 around 7 around 12": ["8 7 38 28 3", "8 7 38 28 7", "8 7 38 28 12"],
+  "4 around a square around 11": ["8 7 38 28 4", "10 7 32 28 0", "8 7 38 28 11"],
+}).flatMap(([which, clips]) => Object.entries({ "fill": ["fill 8 7 38 28 255,255,255,0.7 0"], "two things": ["fill 8 7 38 28 255,255,255,0.4 0", "fill 10 8 14 12 200,40,90,1 0"], "nothing": [], "text": ["fill 8 7 38 28 255,255,255,0.4 0", "text 10 27 16 0,0,0,1 Hago"] })
+  .map(([what, things]) => [`${how}, ${which}, ${what}`, [move, ...clips.map((c) => `clip ${c}`), "backdrop 8 7 38 28 0 1 blur 3", ...things, "end", ...clips.map(() => "end"), "end"].join(";")])));
+
 const cards = () => Object.entries({ "moved": "move 1 0 0 1 0.3 0.6", "moved back": "move 1 0 0 1 -0.9 -0.4", "smaller": "move 0.9 0 0 0.9 1 2", "larger": "move 1.13 0 0 1.13 -4 -3" }).flatMap(([how, move]) => [0, 7, -1].flatMap((radius) => Object.entries({
   "glass fills it": "backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;end", "glass fills it, two things": "backdrop 10 8 32 24 0 1 blur 3;fill 10 8 32 24 255,255,255,0.4 0;fill 14 12 10 10 200,40,90,1 0;end", "glass at the right": "fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;end",
   "glass at the right, text": "fill 10 8 6 24 200,40,90,1 0;backdrop 16 8 26 24 0 1 blur 3;fill 16 8 26 24 255,255,255,0.4 0;text 14 28 20 0,0,0,1 H;end", "glass inside": "fill 10 8 32 24 200,40,90,0.7 0;backdrop 15 13 20 12 0 1 blur 3;fill 15 13 20 12 255,255,255,0.4 0;end", "empty glass": "fill 10 8 32 24 200,40,90,0.7 0;backdrop 10 8 32 24 0 1 blur 3;end", "glass sticks out": "backdrop 4 4 48 34 0 1 blur 3;fill 4 4 48 34 255,255,255,0.4 0;end",
@@ -129,6 +146,32 @@ const cards = () => Object.entries({ "moved": "move 1 0 0 1 0.3 0.6", "moved bac
 }).flatMap(([what, d]) => {
   const name = `${how}, ${radius < 0 ? "open" : radius ? "round" : "square"}, ${what}`, [cut, end] = radius < 0 ? ["", ""] : [`clip 10 8 32 24 ${radius};`, ";end"];
   return [[name, `${move};${cut}${d}${end};end`], ...(/group/.test(what) || how === "moved back" ? [] : [[`${name}, group around`, `${move};group 0.7;${cut}${d}${end};end;end`]])];
+})));
+
+// Boxes at ten parts of a pixel, and as many for their size. The upper edge and the height take the same parts in another order.
+const PARTS = [0, 0.125, 0.25, 0.375, 0.484375, 0.5, 0.515625, 0.625, 0.75, 0.875];
+const panes = () => {
+  const every = PARTS.flatMap((_, i) => PARTS.map((_, j) => [i, j])), look = (n) => ["-", "255,255,255,0.4", "200,40,90,0.7"][n % 3];
+  const pane = (i, j, n) => `pane ${8 + PARTS[i]} ${6 + PARTS[(i * 3 + j + 1) % 10]} ${30 + PARTS[j]} ${24 + PARTS[(j * 7 + i + 2) % 10]} ${n % 4 === 3 ? 7 : 0} ${n % 5 === 4 ? 0.6 : 1} ${look(n)} ${(i + j) % 2 ? "blur 3" : "grayscale 1"}`;
+  const at = (i, j) => `${PARTS[i]} ${PARTS[j]}`;
+  // Round corners are in the name, because they also differ without a backdrop.
+  const named = (how, i, j, n, before, inside = "") => [`${how}, ${n % 4 === 3 ? "round" : "square"}, ${at(i, j)}`, `${before}${pane(i, j, n)}${inside};end${before && ";end"}`];
+  return [
+    ...every.map(([i, j]) => (i % 2 ? named("still", i, j, i * 3 + j, "") : named("moved", i, j, i * 3 + j, "move 1 0 0 1 3 2;"))),
+    ...every.map(([i, j]) => ((i + j) % 4 < 2 ? named("moved by parts", i, j, i + j * 3, "move 1 0 0 1 0.3 0.6;") : (i + j) % 4 === 2 ? named("smaller", i, j, i + j * 3, "move 0.9 0 0 0.9 1 2;") : named("larger", i, j, i + j * 3, "move 1.25 0 0 1.25 -4 -3;"))),
+    ...every.filter(([i, j]) => (i * 7 + j) % 5 < 2).map(([i, j], n) => named(["child at the right", "child below", "child at the left", "child inside"][n % 4], i, j, n, "", `;fill ${["30 12 16 8", "14 24 9 14", "2 12 16 8", "14 12 9 8"][n % 4]} 0,120,60,1 0`)),
+  ];
+};
+
+// What such an element draws itself. Two of them draw nothing that can be seen.
+const LOOKS = {
+  "clear-border": "border:2px solid transparent", "clear-shadow": "box-shadow:inset 0 0 4px rgba(0,0,0,0)", border: "border:2px solid rgba(255,255,255,0.4)", lines: "border:solid rgb(200,40,90);border-width:2px 0",
+  line: "border-right:2px solid rgb(200,40,90)", "faint-line": "border-right:2px solid rgba(200,40,90,0.5)", "line-on-colour": "border-right:2px solid rgb(200,40,90);background:rgba(255,255,255,0.4)", gradient: "background:linear-gradient(90deg,rgba(255,255,255,0.1),rgba(200,40,90,0.7))",
+};
+const framed = () => PARTS.flatMap((_, i) => PARTS.flatMap((_, j) => [0, 1].map((k) => {
+  const look = [...Object.keys(LOOKS), "round"][(i + j * 3 + k * 4) % 9], move = (i + j + k) % 2 ? "move 1 0 0 1 3 2;" : "";
+  const place = `${8 + PARTS[i]} ${6 + PARTS[(i * 3 + j + 1) % 10]} ${30 + PARTS[j]} ${24 + PARTS[(j * 7 + i + 2) % 10]}`;
+  return [`${move ? "moved" : "still"}, ${look}, ${PARTS[i]} ${PARTS[j]}`, `${move}framed ${place} ${look === "round" ? 7 : 0} ${look === "round" ? "border" : look} ${(i + k) % 2 ? "blur 3" : "grayscale 1"};end${move && ";end"}`];
 })));
 
 // Random drawings, to check a rule that is finished.
@@ -182,9 +225,9 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "rounds" ? rounds() : wanted === "panes" ? panes() : wanted === "framed" ? framed() : random(Number(wanted));
 
-const behindThings = wanted === "backdrops" || wanted === "cards" || process.env.BACKDROPS;
+const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "rounds" || wanted === "panes" || wanted === "framed" || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
@@ -194,6 +237,7 @@ const values = (name, value) => {
   const v = value.split(",");
   return `${v[0]}px ${v[1]}px ${v[2]}px rgba(${v.slice(3)})`;
 };
+const functions = (v) => v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ");
 const html = (drawing) => drawing.split(";").map((part) => {
   const [kind, ...v] = part.split(" ");
   switch (kind) {
@@ -204,12 +248,14 @@ const html = (drawing) => drawing.split(";").map((part) => {
     // The line is as high as Poppins needs, so that the baseline is where the file says.
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
-    case "filter": return box(0, 0, 0, 0, `filter:${v.map((w, i) => (i % 2 ? "" : `${w}(${values(w, v[i + 1])})`)).join(" ")}`);
+    case "filter": return box(0, 0, 0, 0, `filter:${functions(v)}`);
     // Chromium loses digits in `matrix(0.9, ...)` that it keeps in `scale(0.9)`, and a backdrop can then be one pixel off.
     case "move": return box(0, 0, 0, 0, `transform-origin:0 0;transform:${behindThings && +v[1] === 0 && +v[2] === 0 ? `translate(${v[4]}px,${v[5]}px) scale(${v[0]},${v[3]})` : `matrix(${v})`}`);
     // Inside, everything still counts from the corner of the page. A clip or a mask is two boxes, so its end closes two.
     case "mask": return box(...v.slice(0, 4), `mask-image:linear-gradient(${v[4]}deg,rgba(${v[5]}),rgba(${v[6]}))`, box(-v[0], -v[1], 0, 0, ""));
-    case "backdrop": return box(...v.slice(0, 4), `opacity:${v[5]};border-radius:${v[4]}px;backdrop-filter:${v.slice(6).map((w, i, all) => (i % 2 ? "" : `${w}(${values(w, all[i + 1])})`)).join(" ")}`, box(-v[0], -v[1], 0, 0, ""));
+    case "backdrop": return box(...v.slice(0, 4), `opacity:${v[5]};border-radius:${v[4]}px;backdrop-filter:${functions(v.slice(6))}`, box(-v[0], -v[1], 0, 0, ""));
+    case "pane": return box(...v.slice(0, 4), `opacity:${v[5]};border-radius:${v[4]}px;backdrop-filter:${functions(v.slice(7))}${v[6] === "-" ? "" : `;background:rgba(${v[6]})`}`, box(-v[0], -v[1], 0, 0, ""));
+    case "framed": return box(...v.slice(0, 4), `box-sizing:border-box;border-radius:${v[4]}px;backdrop-filter:${functions(v.slice(6))};${LOOKS[v[5]]}`, box(-v[0], -v[1], 0, 0, ""));
     case "clip": return box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`, box(-v[0], -v[1], 0, 0, ""));
     default: return "</div>";
   }
@@ -218,8 +264,8 @@ const close = (drawing) => {
   const open = [];
   return drawing.split(";").flatMap((part) => {
     const kind = part.split(" ")[0];
-    if (["group", "filter", "move", "clip", "mask", "backdrop"].includes(kind)) open.push(kind);
-    return kind === "end" && ["clip", "mask", "backdrop"].includes(open.pop()) ? ["end", "end"] : [part];
+    if (["group", "filter", "move", "clip", "mask", "backdrop", "pane", "framed"].includes(kind)) open.push(kind);
+    return kind === "end" && ["clip", "mask", "backdrop", "pane", "framed"].includes(open.pop()) ? ["end", "end"] : [part];
   }).join(";");
 };
 
@@ -234,6 +280,8 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "rounds", "panes", "framed"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
+// A text of 16 px gets its baseline at 26 on these pages, and not at 27: seen in the recording, whose picture was not changed.
+if (name === "rounds") for (const c of cases) c[1] = c[1].replace("text 10 27 16", "text 10 26 16");
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

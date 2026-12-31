@@ -76,6 +76,8 @@ priv struct Difference {
     flat: u32
     /// Pixels with any difference.
     pixels: u64
+    /// Pixels with a difference of more than 20.
+    far: u64
 }
 
 priv fn channel_gap(a: [u8], b: [u8], i: u64) -> u32 {
@@ -98,13 +100,14 @@ priv fn is_flat(a: [u8], i: u64, stride: u64) -> bool {
 
 priv fn compare(a: [u8], b: [u8], width: u64, height: u64) -> Difference {
     assert a.len() == b.len() && a.len() == width * height * 4
-    let out = Difference { ssim: 1.0, largest: 0, flat: 0, pixels: 0 }
+    let out = Difference { ssim: 1.0, largest: 0, flat: 0, pixels: 0, far: 0 }
     for y in 0..height {
         for x in 0..width {
             let i = (y * width + x) * 4
             let gap = channel_gap(a, b, i)
             if gap == 0 { continue }
             out.pixels += 1
+            if gap > 20 { out.far += 1 }
             out.largest = std.num.max(out.largest, gap)
             if gap <= out.flat || x < 2 || y < 2 || x + 2 >= width || y + 2 >= height { continue }
             if is_flat(a, i, width * 4) && is_flat(b, i, width * 4) { out.flat = gap }
