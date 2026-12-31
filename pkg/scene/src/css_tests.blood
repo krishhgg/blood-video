@@ -55,7 +55,7 @@ test "values are read as Chromium reads them" {
         }
         assert wrong == []
         // The only gaps, and each of them is reported.
-        let gaps = [0u64, 0, 0, 0, 0]
+        let gaps = [0u64, 0, 0, 0, 0, 0]
         for line in missed {
             if line.contains("hsl") { gaps[0] += 1 }
             if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
@@ -63,9 +63,11 @@ test "values are read as Chromium reads them" {
             if line.starts_with("font-family\t") && line.lower().contains("monospace") { gaps[3] += 1 }
             // Two sides, each with a distance.
             if line.starts_with("object-position\t") && line.split(" ").len() == 4 { gaps[4] += 1 }
+            // Other shapes, boxes, a middle that counts from an edge, and no end.
+            if line.starts_with("clip-path\t") && (line.contains("-box") || line.contains("at left 5px top") || line.contains("circle(5px\t") || ["polygon(", "path(", "url(", "rect(", "xywh("].any({ k => line.contains(k) })) { gaps[5] += 1 }
         }
-        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] == missed.len()
-        assert gaps == [0, 4, 1, 3, 2]
+        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] + gaps[5] == missed.len()
+        assert gaps == [0, 4, 1, 3, 2, 11]
     }
 }
 
@@ -416,6 +418,8 @@ test "an origin can have a depth of 0" {
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
+    // A word that ends the sides of `inset()`, but nothing here.
+    assert styled("font-family: Foo round, round").text.families == ["Foo round", "round"]
     assert styled("font-weight: bold").text.weight == 700 && styled("font-weight: 350").text.weight == 350
     assert styled("opacity: 50%").opacity == 0.5 && styled("opacity: 7").opacity == 1.0 && styled("opacity: -1").opacity == 0.0
     assert styled("z-index: 99999999999").layer.is_none() && styled("z-index: 9999999999").layer == .Some(2147483647)

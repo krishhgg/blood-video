@@ -136,7 +136,7 @@ priv fn part_of(l: Length, size: f64) -> f64 { l.of(size) }
 priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() }
 
 /// Whether a box and all that is in it are painted as one group.
-priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() }
+priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() }
 
 priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     let out = [Site { x: 0, y: 0, clips: [], is_turned: false } for _ in boxes]
@@ -194,6 +194,8 @@ fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, Raised)>) {
 }
 
 fn Painter.add_raised(p: Painter, child: u64, mut out: Vec<(i64, Raised)>) {
+    // Boxes in it that belong to this context are cut away too.
+    if p.rect_leaves(child) is .Some(false) { return }
     if p.is_raised(child) { out.push((p.layer(child) ?? 0, .Box { at: child })) }
     if !p.is_context(child) { p.raised(child, mut out) }
 }
@@ -253,10 +255,32 @@ fn Painter.own_parts(mut p: Painter, at: u64, element: Option<u64>) -> Vec<u64> 
     out
 }
 
+/// Whether `clip` leaves something of a box. None if it has none, or if it does nothing there.
+fn Painter.rect_leaves(p: Painter, at: u64) -> Option<bool> {
+    let s = p.boxes[at].style
+    if s.rect.is_empty() || s.position != .Absolute { return .None }
+    let (x, y, w, h) = p.edges(at)
+    let left = left_by_rect(s.rect[0], x, y, w, h)
+    .Some(left.width > 0.0 && left.height > 0.0)
+}
+
+fn Painter.check_rect(mut p: Painter, at: u64) {
+    if p.rect_leaves(at) is .Some(true) { p.refuse(at, "clip", "a rectangle that leaves something of the element is not supported", "Remove it, or cut the element with `overflow: hidden`.") }
+}
+
 /// A stacking context.
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
+    if !p.boxes[at].style.clip.is_empty() {
+        // The shape counts from the box before its edges go to whole pixels, unlike `clip`.
+        let (w, h) = p.exact_size(at)
+        let left = p.boxes[at].style.clip[0].outline(0.0, 0.0, w, h).rect
+        if left.width == 0.0 || left.height == 0.0 { return }
+        p.refuse(at, "clip-path", "a shape that leaves something of the element is not supported", "Remove it, or cut the element with `overflow: hidden` and `border-radius`.")
+    }
+    if p.rect_leaves(at) is .Some(false) { return }
+    p.check_rect(at)
     let outer = p.enter(at)
     p.decorate(images, at)
     let raised: Vec<(i64, Raised)> = []
@@ -271,7 +295,10 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
 
 fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, what: Raised) {
     match what {
-        .Box { at } => if p.is_context(at) { p.context(images, faces, at) } else { p.atom(images, faces, at) },
+        .Box { at } => if p.is_context(at) { p.context(images, faces, at) } else {
+            p.check_rect(at)
+            p.atom(images, faces, at)
+        },
         .Element { at, part } => p.element(images, faces, at, part),
     }
 }

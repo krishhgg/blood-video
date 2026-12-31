@@ -123,7 +123,7 @@ priv fn outside_node(at: u64, width: u32, height: u32) -> Node {
 }
 
 /// Whether one of the outer elements would show something, or hide or move what is in it.
-priv fn is_seen(s: Style) -> bool { is_decorated(s) || s.opacity < 1.0 || !s.transform.is_empty() || s.position != .Static || s.display == .None }
+priv fn is_seen(s: Style) -> bool { is_decorated(s) || s.opacity < 1.0 || !s.clip.is_empty() || !s.transform.is_empty() || s.position != .Static || s.display == .None }
 
 /// Whether an empty element has a size, or keeps others away.
 priv fn takes_room(s: Style) -> bool {
