@@ -56,6 +56,14 @@ test("new third-party parts need a notice that names them", () => {
   }
 });
 
+test("a Python script next to another one is no third-party part, but what it brings in is", () => {
+  const withFiles = (...added: [string, string][]) => noticeProblems(new Map([...files, ...added]));
+  assert.deepEqual(withFiles(["pkg/yuv/make.py", "from shapes import box"], ["pkg/yuv/shapes.py", "import math"]), []);
+  assert.deepEqual(withFiles(["pkg/yuv/make.py", "from shapes import box"], ["pkg/yuv/shapes.py", "import scipy"]), [`pkg/${NAME}: does not name scipy, which pkg/yuv/shapes.py uses.`]);
+  // One in another folder is not what Python takes.
+  assert.deepEqual(withFiles(["pkg/yuv/make.py", "from shapes import box"], ["pkg/font/shapes.py", ""]), [`pkg/${NAME}: does not name shapes, which pkg/yuv/make.py uses.`]);
+});
+
 test("the list at the top must be complete and hold no licence text", () => {
   const index = files.get(NAME)!;
   const change = (text: string) => noticeProblems(new Map([...files, [NAME, text]]));
