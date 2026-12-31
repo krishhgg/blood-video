@@ -104,6 +104,7 @@ test("the override that only turns on Tailwind 4 is no error, and any other stil
   const found = async (config: string, files: Record<string, string> = {}) => (await run(film(t, '@import "tailwindcss";\n', { "remotion.config.ts": config, "postcss.config.js": "throw new Error();\n", ...files }))).diagnostics.map(({ severity, code, source }) => [severity, code, source?.file]);
   for (const text of [
     `${HEAD}Config.overrideWebpackConfig(enableTailwind);`,
+    `${HEAD}{\n  Config.overrideWebpackConfig(enableTailwind);\n}`,
     `${HEAD}Config.setCodec("h264");\n// Config.overrideWebpackConfig((c) => c);\nConfig.overrideWebpackConfig((c) => enableTailwind(c));`,
     `${HEAD}Config.overrideBundlerConfig((currentConfiguration) => {\n  return enableTailwind(currentConfiguration);\n});`,
     `${HEAD.replace("enableTailwind", "enableTailwind as on")}Config.overrideWebpackConfig(on);`,
@@ -118,6 +119,8 @@ test("the override that only turns on Tailwind 4 is no error, and any other stil
     `${HEAD}Config.overrideWebpackConfig(enableTailwind);\nConfig.overrideWebpackConfig((c) => c);`,
     `${HEAD}Config.overrideWebpackConfig(enableTailwind);\nconst set = Config.overrideWebpackConfig;\nset((c) => c);`,
     `${HEAD}Config.overrideWebpackConfig((c) => enableTailwind);`,
+    // Nobody knows whether these are called.
+    ...["if (process.env.NOPE) @", "process.env.NOPE && @", "export function f() {\n@\n}", "export const f = () => @", "for (const a of [1]) @", "class A { static {\n@\n} }", "try {\n@\n} catch {}", "const s = `\n${@\n}`"].map((around) => `${HEAD}${around.replace("@", around.includes("${@") ? "Config.overrideWebpackConfig(enableTailwind)" : "Config.overrideWebpackConfig(enableTailwind);")}`),
     `${HEAD}const c = {}; Config.overrideWebpackConfig((d) => enableTailwind(c));`,
     `${HEAD.replace("tailwind-v4", "tailwind")}Config.overrideWebpackConfig(enableTailwind);`,
     `${HEAD.split("\n")[0]}\nconst enableTailwind = (c) => c;\nConfig.overrideWebpackConfig(enableTailwind);`,

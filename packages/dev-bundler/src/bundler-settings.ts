@@ -98,7 +98,7 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
     });
     const [output = "", map = "{}"] = [".js", ".js.map"].map((ending) => outputFiles.find(({ path }) => path.endsWith(ending))?.text);
     publicFolders.push(...otherPublicFolders(root, config, files, name, output, JSON.parse(map) as SourceMapPayload));
-    isOnlyTailwind = hasOnlyTailwind(name, output);
+    isOnlyTailwind = hasOnlyTailwind(name, await statementsOf(output));
     for (const { detail, location } of warnings) if (detail === MADE_UP && location) publicFolders.push(uncertainFolder(positionOf(location)));
     for (const { id, location } of warnings) if (/^(unsupported-(dynamic-import|require-call)|indirect-require)$/.test(id)) unknown.add(`loads something in ${location?.file}:${location?.line}, and it cannot be told what`);
   } catch (error) {
@@ -128,8 +128,18 @@ async function read(root: string, config: string, others: ReadonlyMap<string, st
 const OVERRIDE = /\boverride(Webpack|Rspack|Bundler)Config\b/;
 
 /**
- * Whether the only override is enableTailwind, given as it is or in a function that does nothing else. `output` is the code of the
- * config as esbuild prints it, with `name` for every use of Config. Recorded with Remotion 4.0.550: this override does not read
+ * The same code, in which a line at the left edge is the start or the end of a statement outside of functions, blocks and conditions.
+ * esbuild writes it so if there are no comments, and the first pass takes them out.
+ */
+async function statementsOf(output: string): Promise<string> {
+  const print = async (code: string, minifyWhitespace: boolean) => (await esbuild.transform(code, { format: "esm", charset: "utf8", logLevel: "silent", minifyWhitespace })).code;
+  return print(await print(output, true), false);
+}
+
+/**
+ * Whether the only override is enableTailwind, given as it is or in a function that does nothing else. It has to be a
+ * statement of its own, because nobody knows whether one in a function or behind a condition is called. `output` is from statementsOf(),
+ * with `name` for every use of Config. Recorded with Remotion 4.0.550: this override does not read
  * the project's settings for PostCSS either.
  */
 function hasOnlyTailwind(name: string, output: string): boolean {
@@ -140,7 +150,7 @@ function hasOnlyTailwind(name: string, output: string): boolean {
       const [found, renamed = "enableTailwind"] = /^\s*enableTailwind(?: as ([\w$]+))?\s*$/.exec(one) ?? [];
       if (found !== undefined) {
         const own = renamed.replaceAll("$", "\\$");
-        rest = rest.replace(new RegExp(`${name}\\.${OVERRIDE.source}\\((?:${own}|\\(([\\w$]+)\\) => ${own}\\(\\2\\))\\);`, "g"), "");
+        rest = rest.replace(new RegExp(`^${name}\\.${OVERRIDE.source}\\((?:${own}|\\(([\\w$]+)\\) => ${own}\\(\\2\\))\\);$`, "gm"), "");
       }
     }
   }
