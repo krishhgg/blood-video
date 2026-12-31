@@ -1,0 +1,139 @@
+/// Reads WAV files, by Microsoft's public description of RIFF, `WAVEFORMATEX` and `WAVEFORMATEXTENSIBLE`.
+namespace bvideo.sound
+
+/// Why a sound cannot be heard. The text is for the user.
+@derive(Eq, Show)
+pub enum Error {
+    /// The file contradicts itself or ends too early.
+    Damaged { why: str },
+    /// The file or the wish is in order, but cannot be done here.
+    Unsupported { why: str },
+    /// A setting in the project, by its name in the writing API, that cannot be used with this file.
+    Setting { feature: str, why: str },
+    /// The caller broke a rule, or a record breaks the contract.
+    Invalid { why: str },
+}
+
+/// A decoded file.
+pub struct Sound {
+    /// Samples a second.
+    pub rate: u32
+    /// 1 or 2.
+    pub channels: u64
+    /// Every number is finite. One sample of each channel in turn.
+    pub samples: Vec<f32>
+}
+
+/// Samples of each channel.
+pub fn Sound.len(s: Sound) -> u64 { s.samples.len() / s.channels }
+
+priv const MAX_RATE: u32 = 192000
+/// Our own choice, not a rule for files. Without a lowest rate, a file of 1 MB could last for days and keep everybody
+/// busy who goes through its samples at 48,000 a second. With it, a sample of the file becomes at most 16.
+///
+/// The number is from the W3C Working Draft "Web Audio API 1.1" of 22 September 2026, section 2.4, "Supported Sample Rates":
+/// "Implementations MUST support sample rates between 3000 Hz and 768000 Hz, inclusive."
+/// https://www.w3.org/TR/2026/WD-webaudio-1.1-20260922/#sample-rates
+///
+/// The Recommendation 1.0 of 17 June 2021 asks for less, in `createBuffer()`: "An implementation MUST support sample
+/// rates in at least the range 8000 to 96000." https://www.w3.org/TR/webaudio-1.0/#dom-baseaudiocontext-createbuffer
+priv const MIN_RATE: u32 = 3000
+/// The bytes 2 to 15 of the format in the longer header. The first two hold the short number.
+priv const FORMAT_TAIL: [u8; 14] = [0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]
+
+@derive(Copy)
+priv struct Format { priv is_float: bool, priv channels: u64, priv rate: u32, priv bytes: u64 }
+
+/// Reads a file of any supported kind. Whoever needs only its length asks here too, so that everybody counts the same
+/// samples: `len` and `rate` of the answer are exact.
+pub fn read_sound(file: [u8]) -> Sound needs { bvideo.mp3.Decoder } fails { Error } {
+    if file.starts_with(b"RIFF") { return read_wav(file)? }
+    if !bvideo.mp3.is_mp3(file) { fail unsupported("it is neither a WAV file nor an MP3 file") }
+    let bvideo.mp3.Decoded { rate, channels, samples } = bvideo.mp3.read_mp3(file, MAX_BYTES / 4) catch {
+        bvideo.mp3.Error.Damaged { why } => fail damaged(why),
+        bvideo.mp3.Error.Unsupported { why } => fail unsupported(why),
+    }
+    Sound { rate, channels, samples }
+}
+
+/// PCM with 8, 16, 24 or 32 bits, or 32-bit float, with one or two channels.
+priv fn read_wav(file: [u8]) -> Sound fails { Error } {
+    if file.len() < 12 || file[0..4] != b"RIFF" || file[8..12] != b"WAVE" { fail damaged("it does not start like a WAV file") }
+    let format: Option<Format> = .None
+    let at: u64 = 12
+    while file.len() - at >= 8 {
+        let name = file[at..at + 4]
+        let size = u32_at(file, at + 4)
+        at += 8
+        let rest = file.len() - at
+        if name == b"data" {
+            let .Some(f) = format else { fail damaged("its samples come before their format") }
+            // Programs that write into a pipe do not know the length, and leave the largest number there.
+            let len = if size == 0xFFFFFFFF { rest } else { size }
+            if len > rest { fail damaged("it ends before its last sample") }
+            return read_samples(file[at..at + len], f)?
+        }
+        if size > rest { fail damaged("a part of it is longer than the file") }
+        if name == b"fmt " { format = .Some(read_format(file[at..at + size])?) }
+        // A part of odd length has one more byte behind it.
+        at += std.num.min(size + size % 2, rest)
+    }
+    fail damaged("it has no samples")
+}
+
+priv fn read_format(b: [u8]) -> Format fails { Error } {
+    if b.len() < 16 { fail damaged("the description of its format is too short") }
+    let (tag, channels, rate) = (u16_at(b, 0), u16_at(b, 2), u32_at(b, 4))
+    let (block, bits) = (u16_at(b, 12), u16_at(b, 14))
+    if tag == 0xFFFE {
+        if b.len() < 40 { fail damaged("the description of its format is too short") }
+        if b[26..40] != FORMAT_TAIL { fail unsupported("its samples are in a format that is not known") }
+        tag = u16_at(b, 24)
+    }
+    if channels == 0 || rate == 0 { fail damaged("it has no channel or no sample rate") }
+    let known = match tag { 1 => bits == 8 || bits == 16 || bits == 24 || bits == 32, 3 => bits == 32, _ => false }
+    if !known { fail unsupported("WAV format $tag with $bits bits is not supported, only PCM with 8, 16, 24 or 32 bits and 32-bit float") }
+    if channels > 2 { fail unsupported("it has $channels channels, and at most 2 are supported") }
+    if rate > MAX_RATE.to_u64() { fail unsupported("it has $rate samples a second, and at most $MAX_RATE are supported") }
+    if rate < MIN_RATE.to_u64() { fail unsupported("it has $rate samples a second, and at least $MIN_RATE are supported") }
+    if block != channels * bits / 8 { fail damaged("the size of its samples contradicts their format") }
+    Format { is_float: tag == 3, channels, rate: rate.to_u32(), bytes: bits / 8 }
+}
+
+priv fn read_samples(b: [u8], f: Format) -> Sound fails { Error } {
+    if b.len() % (f.channels * f.bytes) != 0 { fail damaged("it ends inside a sample") }
+    let samples = Vec.with_capacity<f32>(b.len() / f.bytes)
+    let at: u64 = 0
+    while at < b.len() {
+        let v: f32 = match f.bytes {
+            // Only 8 bits count from 0, with silence at 128.
+            1 => (b[at].to_f32() - 128.0) / 128.0,
+            2 => signed(u16_at(b, at), 16),
+            3 => signed(u16_at(b, at) + b[at + 2].to_u64() * 65536, 24),
+            _ => if f.is_float { std.f32.from_bits(u32_at(b, at).to_u32()) } else { signed(u32_at(b, at), 32) },
+        }
+        if !v.is_finite() { fail damaged("sample ${at / (f.channels * f.bytes)} is not a number") }
+        samples.push(v)
+        at += f.bytes
+    }
+    Sound { rate: f.rate, channels: f.channels, samples }
+}
+
+/// A number of `bits` bits in two's complement, as a part of the largest one.
+priv fn signed(v: u64, bits: u64) -> f32 {
+    let half = 1u64 << (bits - 1)
+    let n = if v >= half { v.to_i64() - (half * 2).to_i64() } else { v.to_i64() }
+    (n.to_f64() / half.to_f64()).to_f32()
+}
+
+priv fn u16_at(b: [u8], at: u64) -> u64 { b[at].to_u64() + b[at + 1].to_u64() * 256 }
+
+priv fn u32_at(b: [u8], at: u64) -> u64 { u16_at(b, at) + u16_at(b, at + 2) * 65536 }
+
+priv fn damaged(why: str) -> Error { Error.Damaged { why: why.clone() } }
+
+priv fn unsupported(why: str) -> Error { Error.Unsupported { why: why.clone() } }
+
+priv fn setting(feature: str, why: str) -> Error { Error.Setting { feature: feature.clone(), why: why.clone() } }
+
+priv fn invalid(why: str) -> Error { Error.Invalid { why: why.clone() } }

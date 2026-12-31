@@ -14,7 +14,7 @@ priv fn taken(mut frames: Frames) -> (Vec<u8>, Vec<str>) {
 }
 
 test "frames come in their order and with the same bytes, with any number of workers" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         // Every third frame is late.
@@ -39,7 +39,7 @@ test "frames come in their order and with the same bytes, with any number of wor
 test "if the check finds that the time follows the video, the frames for an encoder do so too" {
     let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px")], [])
     let body = "globalThis.made = (globalThis.made ?? 0) + 1; if (frame === 3) bloodVideo.usesTime(); writer.setStyle(1, 'background-color', 'rgb(' + made + ', 0, 0)')"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str(scripted(build, body)), [])?
@@ -61,7 +61,7 @@ test "if the check finds that the time follows the video, the frames for an enco
 
 test "an animation of a style sheet follows the video, also for an encoder" {
     let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px"), ("animation", "redder 1s linear")], [])
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), [], [std.bytes.of_str("@keyframes redder { from { background-color: rgb(0, 0, 0) } to { background-color: rgb(30, 0, 0) } }")])?
@@ -82,7 +82,7 @@ test "an animation of a style sheet follows the video, also for an encoder" {
 }
 
 test "the frames before an error come, and of several errors the first one counts" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         // The first one that is wrong takes longest.
@@ -100,7 +100,7 @@ test "the frames before an error come, and of several errors the first one count
 }
 
 test "frames can be left before the last one, and a stop ends them" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let p = red_project(dir.path(), "")?
@@ -126,7 +126,7 @@ test "frames can be left before the last one, and a stop ends them" {
 }
 
 test "without threads there are no frames, and nothing waits for them" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Denied } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Denied } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let p = red_project(dir.path(), "")?
@@ -141,7 +141,7 @@ test "without threads there are no frames, and nothing waits for them" {
 }
 
 test "a frame that one can see through gets a black ground" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let p = red_project(dir.path(), "writer.setStyle(1, 'background-color', ['rgba(255, 0, 0, 0.5)', 'rgba(0, 0, 0, 0)', 'rgb(9, 8, 7)'][frame])")?

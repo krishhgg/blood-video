@@ -1,0 +1,104 @@
+namespace bvideo.sound
+
+priv fn holding(file: [u8]) -> Mixer needs { bvideo.mp3.Decoder } fails { Error } {
+    let m = Mixer.new(NTSC)
+    m.add_file("a", file)?
+    m
+}
+
+/// All samples of a channel.
+priv fn whole(m: Mixer, channel: u64) -> Vec<f32> fails { Error } {
+    let out: Vec<f32> = []
+    m.samples("a", channel, 0, m.count("a")?, mut out)?
+    out
+}
+
+test "a file keeps its own length, and mixers side by side share one limit" {
+    provide { bvideo.mp3.Decoder } {
+        let m = holding(floats(2, 44100, Vec.filled<f32>(2002, 0.5)))?
+        assert m.length("a")? == Length { samples: 1001, rate: 44100, channels: 2 } && m.held() == 8008
+        let next = Mixer.new_beside(NTSC, MAX_BYTES - 40)
+        assert (try next.add_file("b", floats(1, 48000, Vec.filled<f32>(11, 0.5)))).err() == .Some(Error.Unsupported { why: "all sounds together would need more than 1024 MiB of memory" })
+        next.add_file("b", floats(1, 48000, Vec.filled<f32>(10, 0.5)))?
+        assert next.held() == MAX_BYTES
+    }
+}
+
+test "a length at 48,000 is rounded down" {
+    provide { bvideo.mp3.Decoder } {
+        // Recorded in Chromium 161 on Linux x86-64. 32,000 with 1,001 samples would be 1501.5.
+        for (rate, samples, want) in [(32000u32, 1001u64, 1501u64), (44100, 8820, 9600), (44100, 10368, 11284), (48000, 1001, 1001), (96000, 1001, 500), (8000, 1, 6), (192000, 3, 0), (44100, 0, 0)] {
+            for channels in [1u16, 2] {
+                let m = holding(floats(channels, rate, Vec.filled<f32>(samples * channels.to_u64(), 0.5)))?
+                assert m.count("a")? == want
+            }
+        }
+    }
+}
+
+test "the samples are those that a film gets, for every rate and side" {
+    provide { bvideo.mp3.Decoder } {
+        for rate in [48000u32, 44100, 22050, 8000, 96000, 192000] {
+            let count = rate.to_u64() / 2
+            let (left, right) = (tone(rate, 440.0, count), tone(rate, 997.0, count))
+            let both: Vec<f32> = []
+            for i in 0..count {
+                both.push(left[i])
+                both.push(right[i] * 0.5)
+            }
+            let m = holding(floats(2, rate, both))?
+            let film = one_frame(slow()?, [("a", floats(2, rate, both))], [clip("a", 0)])?
+            assert m.count("a")? == 24000
+            for channel in 0u64..2 { assert whole(m, channel)? == side(film, channel)[0..24000] }
+            let one = holding(floats(1, rate, left))?
+            assert whole(one, 0)? == side(one_frame(slow()?, [("a", floats(1, rate, left))], [clip("a", 0)])?, 0)[0..24000]
+        }
+    }
+}
+
+test "a piece has the same bits as that part of the whole, and is put behind what is there" {
+    provide { bvideo.mp3.Decoder } {
+        let m = holding(floats(2, 44100, steps(6000)))?
+        let all = whole(m, 1)?
+        for (start, count) in [(0u64, 1u64), (0, 700), (1, 64), (1700, 900), (all.len() - 5, 5), (all.len(), 0), (40, 0)] {
+            let out: Vec<f32> = [7.0]
+            m.samples("a", 1, start, count, mut out)?
+            assert out[0] == 7.0 && out[1..out.len()] == all[start..start + count]
+        }
+    }
+}
+
+test "samples over 1 are not cut, and the range has them" {
+    provide { bvideo.mp3.Decoder } {
+        let m = holding(floats(2, 48000, [0.25, 0.5, 1.5, 0.75, -2.0, 0.625]))?
+        assert whole(m, 0)? == [0.25f32, 1.5, -2.0] && whole(m, 1)? == [0.5f32, 0.75, 0.625]
+        // The second channel never comes to 0.
+        assert m.range("a", 0)? == (-2.0f32, 1.5f32) && m.range("a", 1)? == (0.5f32, 0.75f32)
+        assert holding(floats(1, 48000, []))?.range("a", 0)? == (0.0f32, 0.0f32)
+        // Between two samples of the file the sound can be higher than each of them.
+        let n = holding(floats(1, 44100, [if i % 4 < 2 { 0.9 } else { -0.9 } for i in 0u64..4000]))?
+        let (low, high) = n.range("a", 0)?
+        let all = whole(n, 0)?
+        assert high > 1.0 && low < -1.0
+        assert all.all({ v => v >= low && v <= high }) && all.contains(low) && all.contains(high)
+    }
+}
+
+test "what is not there cannot be asked for" {
+    provide { bvideo.mp3.Decoder } {
+        let m = holding(floats(1, 48000, steps(2000000)))?
+        for (asset, channel, start, count, why) in [
+            ("b", 0u64, 0u64, 1u64, "invalid: the file was not added"), ("data:", 0, 0, 1, "unsupported: a sound inside its address is not supported, only one in a file of its own"),
+            ("a", 1, 0, 1, "invalid: the file has 1 channels with 2000000 samples"), ("a", 0, 2000000, 1, "invalid: the file has 1 channels with 2000000 samples"),
+            ("a", 0, 1999990, 11, "invalid: the file has 1 channels with 2000000 samples"), ("a", 0, std.u64.MAX, 1, "invalid: the file has 1 channels with 2000000 samples"),
+            ("a", 0, 0, 1048577, "invalid: more than 1048576 samples at once"), ("a", 0, 0, 1048576, "mixed"),
+        ] {
+            let out: Vec<f32> = [7.0]
+            assert why_not(try m.samples(asset, channel, start, count, mut out)) == why
+            assert out.len() == if why == "mixed" { count + 1 } else { 1 }
+        }
+        assert (try m.count("b")).err() == .Some(Error.Invalid { why: "the file was not added" })
+        assert (try m.range("b", 0)).err() == .Some(Error.Invalid { why: "the file was not added" })
+        assert (try m.range("a", 1)).err() == .Some(Error.Invalid { why: "the file has 1 channels" })
+    }
+}

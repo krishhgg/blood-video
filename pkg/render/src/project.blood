@@ -14,6 +14,8 @@ pub linear struct Project {
     /// The script, compiled by this process. It never comes from a file, because the engine trusts it.
     priv compiled: bvideo.js.Cache
     priv content: Content
+    /// What scripts ask about sounds. The check and the frames after it share them.
+    priv sounds: SoundFiles
 }
 
 /// What each worker has of a project. Nothing in it changes during a render.
@@ -131,11 +133,12 @@ pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs
     let (images, unreadable) = read_facts(folder, assets)?
     let compiled = compile(script) catch { e => fail Stopped { list: [explain(e)] } }
     let content = Content { folder: folder.clone(), script: compiled.key(), assets, images, unreadable, makes_sheets: bvideo.scene.makes_sheets(script), sheets }
-    Project { compiled, content }
+    Project { compiled, content, sounds: SoundFiles.new() }
 }
 
 pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
-    let Project { compiled, .. } = move p
+    let Project { compiled, sounds, .. } = move p
+    sounds.close()
     bvideo.js.Cache.close(move compiled)
 }
 

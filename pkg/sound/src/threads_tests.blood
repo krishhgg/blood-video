@@ -1,0 +1,60 @@
+namespace bvideo.sound
+
+/// What one thread asks for: pieces at places of its own, the range, and the sound of some frames.
+priv struct Asked { k: u64, mixer: std.sync.Shared<Mixer>, go: std.sync.Shared<std.sync.Atomic<bool>> }
+
+priv const THREADS: u64 = 8
+
+priv fn answers(m: Mixer, k: u64) -> Vec<u32> fails { Error } {
+    let out: Vec<f32> = []
+    for asset in ["a", "b", "c", "d"] {
+        let all = m.count(asset)?
+        for round in 0u64..12 {
+            let start = (k * 1009 + round * 4099) % (all - 4096)
+            m.samples(asset, (k + round) % 2, start, 4096, mut out)?
+        }
+        let (low, high) = m.range(asset, k % 2)?
+        out.push(low)
+        out.push(high)
+    }
+    for n in 0u32..6 { m.mix(n + k.to_u32(), [clip("a", 0), clip("b", 0), clip("c", 0), clip("d", 0)], mut out)? }
+    [f.to_bits() for f in out]
+}
+
+priv fn asked(move a: Asked) -> Option<Vec<u32>> {
+    let Asked { k, mixer, go } = move a
+    // All begin at the same moment.
+    while !go.with({ g => g.load(.Acquire) }) {}
+    let got: Option<Vec<u32>> = mixer.with({ m => match (try answers(m, k)) { .Ok(v) => .Some(v), .Err(_) => .None } })
+    std.sync.Shared.release_atomic(move go)
+    std.sync.Shared.release(move mixer)
+    move got
+}
+
+test "eight threads read one mixer at the same time and get what one alone gets" {
+    provide { std.sys.Host, bvideo.mp3.Decoder, std.sys.Threads.Live } {
+        let m = Mixer.new(NTSC)
+        m.add_file("a", floats(2, 44100, steps(60000)))?
+        m.add_file("b", floats(2, 48000, steps(60000)))?
+        m.add_file("c", floats(2, 22050, steps(60000)))?
+        m.add_file("d", std.sys.Fs.read("pkg/mp3/testdata/stereo-44100-cbr.mp3")?)?
+        let want = [answers(m, k)? for k in 0..THREADS]
+        let shared = std.sync.Shared.new(move m)
+        let go = std.sync.Shared.new_atomic(false)
+        let threads: Vec<std.sys.Thread<Option<Vec<u32>>>> = []
+        for k in 0..THREADS {
+            match std.sys.Thread.spawn(Asked { k, mixer: shared.share(), go: go.share() }, std.sys.Thread.Options {}, { move a => asked(move a) }) {
+                .Ok(t) => threads.push(move t),
+                .Err(e) => { let std.sys.Thread.SpawnError { arg, .. } = move e; let Asked { mixer, go: g, .. } = move arg; std.sync.Shared.release(move mixer); std.sync.Shared.release_atomic(move g) },
+            }
+        }
+        go.with({ g => g.store(true, .Release) })
+        let got: Vec<Option<Vec<u32>>> = []
+        for t in move threads { got.push(std.sys.Thread.join(move t)) }
+        std.sync.Shared.release_atomic(move go)
+        std.sync.Shared.release(move shared)
+        // A thread that did not start is missing here.
+        assert got.len() == THREADS
+        for k in 0..THREADS { assert got[k] == .Some(want[k].clone()) }
+    }
+}

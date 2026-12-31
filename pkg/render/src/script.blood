@@ -18,10 +18,10 @@ priv linear struct Helper { thread: std.sys.Thread<()>, page: std.sync.Shared<st
 /// helper hears the next question only after it.
 priv struct Page { w: Worker, is_lent: bool = false, n: u32, time: Option<f64>, found: Vec<Found> }
 
-priv linear struct Help { desk: bvideo.js.Desk, page: std.sync.Shared<std.sync.Mutex<Page>>, project: Content, width: u32, height: u32 }
+priv linear struct Help { desk: bvideo.js.Desk, page: std.sync.Shared<std.sync.Mutex<Page>>, project: Content, sounds: SoundFiles, width: u32, height: u32 }
 
 /// Loads the project. `asks_time` is as for [[Content.open_runtime]].
-fn Job.open_script(job: Job, mut asks_time: bool) -> Script needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+fn Job.open_script(job: Job, mut asks_time: bool) -> Script needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let p = job.project
     if job.engine.time != .FollowsVideo {
         let rt = p.open_runtime(job.engine, job.props, job.video.metadata, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
@@ -79,9 +79,9 @@ fn Worker.evaluate(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: V
     out?
 }
 
-priv fn start_helper(move desk: bvideo.js.Desk, job: Job) -> Helper needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+priv fn start_helper(move desk: bvideo.js.Desk, job: Job) -> Helper needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let page = std.sync.Shared.new_mutex(Page { w: new_worker(), n: job.first, time: .None, found: [] })
-    let help = Help { desk: move desk, page: page.share(), project: job.project.to_owned(), width: job.video.width, height: job.video.height }
+    let help = Help { desk: move desk, page: page.share(), project: job.project.to_owned(), sounds: job.sounds.share(), width: job.video.width, height: job.video.height }
     match std.sys.Thread.spawn(move help, std.sys.Thread.Options { name: .Some("sizes"), stack_bytes: .Some(STACK) }, { move h => answer_all(move h) }) {
         .Ok(thread) => Helper { thread: move thread, page: move page }
         .Err(e) => {
@@ -94,18 +94,25 @@ priv fn start_helper(move desk: bvideo.js.Desk, job: Job) -> Helper needs { bvid
 }
 
 priv fn end_help(move h: Help) needs { bvideo.js.Engine } {
-    let Help { desk, page, .. } = move h
+    let Help { desk, page, sounds, .. } = move h
+    sounds.close()
     bvideo.js.Desk.close(move desk)
     std.sync.Shared.release_mutex(move page)
 }
 
 /// Until the runtime is closed.
-priv fn answer_all(move h: Help) needs { bvideo.js.Engine, std.sys.Fs } {
+priv fn answer_all(move h: Help) needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs } {
     while true {
         match h.desk.next() {
-            .Asked(q) => match std.sync.Shared.with_mutex(h.page, { mut page => try page.answer(h.project, h.width, h.height, move q) }) {
-                .Ok(numbers) => h.desk.answer(numbers)
-                .Err(no) => h.desk.refuse(no.reason)
+            .Asked(q) => {
+                // A sound does not depend on the page, so this needs no lock, and it can be asked while the script loads.
+                let is_sound = q.about == .SoundLength || q.about == .SoundRange || q.about == .SoundSamples
+                let answer = if is_sound { try h.sounds.answer(h.project, q) } else { std.sync.Shared.with_mutex(h.page, { mut page => try page.answer(h.project, h.width, h.height, move q) }) }
+                match answer {
+                    .Ok(.Numbers(numbers)) => h.desk.answer(numbers)
+                    .Ok(.Bytes(bytes)) => h.desk.answer_bytes(bytes)
+                    .Err(no) => h.desk.refuse(no.reason)
+                }
             }
             .CallEnded => ()
             .Left => break
@@ -117,18 +124,18 @@ priv fn answer_all(move h: Help) needs { bvideo.js.Engine, std.sys.Fs } {
 @derive(Copy)
 priv enum About { Sizes, VisiblePart }
 
-/// Why a script gets no answer. It is part of a sentence, so it has no dot at its end.
-priv struct NoAnswer { reason: str }
+/// Why a script gets no answer: a part of a sentence, so without a dot at its end, or for a sound a report as JSON.
+struct NoAnswer { reason: str }
 
 /// The numbers of one element, in the order that the writing API expects: see `Size` and `visiblePart` in packages/api/src. What is wrong
 /// with the page so far is also wrong with the frame, because its picture can depend on the answer.
-priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q: bvideo.js.Question) -> Vec<f64> needs { std.sys.Fs } fails { NoAnswer } {
+priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q: bvideo.js.Question) -> Answer needs { std.sys.Fs } fails { NoAnswer } {
     // Every other question has no answer in the render command yet.
     let about = match q.about {
         .Sizes => About.Sizes
         .VisiblePart => About.VisiblePart
         .Computed => fail NoAnswer { reason: "the render command cannot give a computed style yet" }
-        .SoundLength | .SoundRange | .SoundSamples => fail NoAnswer { reason: "the render command cannot read a sound for the script yet" }
+        .SoundLength | .SoundRange | .SoundSamples => fail NoAnswer { reason: "a sound is not a question about the page" }
         .Fetch | .Body => fail NoAnswer { reason: "the render command cannot load anything for the script yet" }
         .Rule => fail NoAnswer { reason: "the render command cannot say yet whether a browser takes a CSS rule" }
     }
@@ -167,14 +174,14 @@ priv fn Page.answer(mut page: Page, p: Content, width: u32, height: u32, move q:
     match about {
         .Sizes => {
             let size = sizes.of(node) catch { bvideo.scene.NoSize { reason } => fail NoAnswer { reason } }
-            numbers_of(size ?? fail NoAnswer { reason: unknown })
+            .Numbers(numbers_of(size ?? fail NoAnswer { reason: unknown }))
         }
         .VisiblePart => {
             let part = sizes.visible(node) catch { bvideo.scene.NoSize { reason } => fail NoAnswer { reason } }
             let known = part ?? fail NoAnswer { reason: unknown }
             match known {
-                .Nothing => [0.0f64, 0.0, -1.0, -1.0].to_vec()
-                .Part(r) => [r.x, r.y, r.width, r.height].to_vec()
+                .Nothing => .Numbers([0.0f64, 0.0, -1.0, -1.0].to_vec())
+                .Part(r) => .Numbers([r.x, r.y, r.width, r.height].to_vec())
             }
         }
     }

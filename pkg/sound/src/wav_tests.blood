@@ -1,0 +1,160 @@
+namespace bvideo.sound
+
+/// A part of a WAV file: its name, its length and its bytes.
+priv fn part(name: str, bytes: [u8]) -> Vec<u8> {
+    let b: Vec<u8> = []
+    b.push_str(name)
+    b.push_u32_le(bytes.len().to_u32())
+    b.push_bytes(bytes)
+    if bytes.len() % 2 == 1 { b.push(0) }
+    b
+}
+
+priv fn format(tag: u16, channels: u16, rate: u32, bits: u16) -> Vec<u8> {
+    let b: Vec<u8> = []
+    let block = channels.to_u32() * bits.to_u32() / 8
+    b.push_u16_le(tag)
+    b.push_u16_le(channels)
+    b.push_u32_le(rate)
+    b.push_u32_le(rate.wrapping_mul(block))
+    b.push_u16_le(block.to_u16())
+    b.push_u16_le(bits)
+    b
+}
+
+priv fn riff(parts: Vec<Vec<u8>>) -> Vec<u8> {
+    let b: Vec<u8> = []
+    let size: u64 = 4
+    for p in parts { size += p.len() }
+    b.push_str("RIFF")
+    b.push_u32_le(size.to_u32())
+    b.push_str("WAVE")
+    for p in parts { b.push_bytes(p) }
+    b
+}
+
+/// A whole file.
+priv fn wav(tag: u16, channels: u16, rate: u32, bits: u16, data: [u8]) -> Vec<u8> { riff([part("fmt ", format(tag, channels, rate, bits)), part("data", data)]) }
+
+/// A file of 32-bit float samples.
+priv fn floats(channels: u16, rate: u32, samples: [f32]) -> Vec<u8> {
+    let b: Vec<u8> = []
+    for s in samples { b.push_u32_le(s.to_bits()) }
+    wav(3, channels, rate, 32, b)
+}
+
+priv fn read_error(file: [u8]) -> str {
+    try {
+        let _ = read_wav(file)?
+        "read"
+    } catch {
+        Error.Damaged { why } => "damaged: $why",
+        Error.Unsupported { why } => "unsupported: $why",
+        Error.Setting { feature, why } => "$feature: $why",
+        Error.Invalid { why } => "invalid: $why",
+    }
+}
+
+test "every format gives its samples, from -1 to almost 1" {
+    let want: [f32] = [-1.0, 0.0, 0.5]
+    let formats: Vec<(u16, u16, Vec<u8>)> = [
+        (1, 8, [0, 128, 192]),
+        (1, 16, [0, 0x80, 0, 0, 0, 0x40]),
+        (1, 24, [0, 0, 0x80, 0, 0, 0, 0, 0, 0x40]),
+        (1, 32, [0, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0x40]),
+        (3, 32, [0, 0, 0x80, 0xBF, 0, 0, 0, 0, 0, 0, 0, 0x3F]),
+    ]
+    for (tag, bits, data) in formats {
+        let s = read_wav(wav(tag, 1, 44100, bits, data))?
+        assert s.rate == 44100 && s.channels == 1 && s.len() == 3 && s.samples[0..3] == want
+    }
+    // The smallest steps, and which byte is which.
+    assert read_wav(wav(1, 2, 8000, 16, [1, 0, 0xFF, 0xFF]))?.samples == [1.0f32 / 32768.0, -1.0f32 / 32768.0]
+    assert read_wav(wav(1, 1, 8000, 24, [1, 2, 3]))?.samples == [(197121.0f64 / 8388608.0).to_f32()]
+    assert read_wav(wav(1, 1, 8000, 32, [0, 1, 2, 3]))?.samples == [(50462976.0f64 / 2147483648.0).to_f32()]
+}
+
+test "the longer header, other parts and an unknown length are read" {
+    let both: Vec<(u8, u16, Vec<u8>)> = [(1, 16, [0, 0x40, 0, 0xC0]), (3, 32, [0, 0, 0, 0x3F, 0, 0, 0, 0xBF])]
+    for (tag, bits, data) in both {
+        let long = format(0xFFFE, 2, 48000, bits)
+        long.push_bytes([22, 0, bits.to_u8(), 0, 3, 0, 0, 0, tag, 0])
+        long.push_bytes(FORMAT_TAIL)
+        let s = read_wav(riff([part("LIST", [1, 2, 3]), part("fmt ", long), part("fact", [0, 0, 0, 0]), part("data", data), part("id3 ", [9])]))?
+        assert s.channels == 2 && s.rate == 48000 && s.len() == 1 && s.samples == [0.5f32, -0.5]
+    }
+
+    let piped = wav(1, 1, 48000, 16, [0, 0x40])
+    for i in 40u64..44 { piped[i] = 0xFF }
+    assert read_wav(piped)?.samples == [0.5f32]
+    assert read_wav(wav(1, 1, 48000, 16, []))?.len() == 0
+}
+
+test "a WAV file and an MP3 file are told apart" {
+    provide { std.sys.Host, bvideo.mp3.Decoder } {
+        let length = read_sound(wav(1, 2, 8000, 16, [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]))?
+        assert length.len() == 3 && length.rate == 8000
+        let tone = read_sound(std.sys.Fs.read("pkg/mp3/testdata/mono-32000-cbr.mp3")?)?
+        assert tone.len() == 6400 && tone.rate == 32000 && tone.channels == 1
+        let tag: Vec<u8> = [0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]
+        for file in [std.bytes.of_str("OggS"), []] {
+            assert (try read_sound(file)).err() == .Some(Error.Unsupported { why: "it is neither a WAV file nor an MP3 file" })
+        }
+        assert (try read_sound(tag)).err() == .Some(Error.Damaged { why: "it has no MP3 frame" })
+        assert (try read_sound(b"RIFF")).err() == .Some(Error.Damaged { why: "it does not start like a WAV file" })
+    }
+}
+
+test "each fault of a file has its own message" {
+    let two: [u8] = [0, 0]
+    let long = format(0xFFFE, 1, 48000, 16)
+    long.push_bytes(Vec.filled<u8>(24, 0))
+    let cut = wav(1, 1, 48000, 16, two)
+    let _ = cut.pop()?
+    let odd = part("fmt ", format(1, 1, 48000, 16))
+    odd[4] = 200
+    let wrong_block = format(1, 1, 48000, 16)
+    wrong_block[12] = 4
+    let cases: Vec<(Vec<u8>, str)> = [
+        ([], "damaged: it does not start like a WAV file"),
+        (std.bytes.of_str("RIFX____WAVE"), "damaged: it does not start like a WAV file"),
+        (std.bytes.of_str("RIFF____AVI "), "damaged: it does not start like a WAV file"),
+        (riff([]), "damaged: it has no samples"),
+        (riff([part("fmt ", format(1, 1, 48000, 16))]), "damaged: it has no samples"),
+        (riff([part("data", two)]), "damaged: its samples come before their format"),
+        (riff([odd]), "damaged: a part of it is longer than the file"),
+        (cut, "damaged: it ends before its last sample"),
+        (riff([part("fmt ", [1, 0])]), "damaged: the description of its format is too short"),
+        (riff([part("fmt ", format(0xFFFE, 1, 48000, 16))]), "damaged: the description of its format is too short"),
+        (riff([part("fmt ", long)]), "unsupported: its samples are in a format that is not known"),
+        (wav(1, 0, 48000, 16, two), "damaged: it has no channel or no sample rate"),
+        (wav(1, 1, 0, 16, two), "damaged: it has no channel or no sample rate"),
+        (wav(1, 3, 48000, 16, two), "unsupported: it has 3 channels, and at most 2 are supported"),
+        (wav(1, 1, 192001, 16, two), "unsupported: it has 192001 samples a second, and at most 192000 are supported"),
+        (wav(1, 1, 2999, 16, two), "unsupported: it has 2999 samples a second, and at least 3000 are supported"),
+        (wav(1, 1, 1, 16, two), "unsupported: it has 1 samples a second, and at least 3000 are supported"),
+        (riff([part("fmt ", wrong_block)]), "damaged: the size of its samples contradicts their format"),
+        (wav(1, 2, 48000, 16, two), "damaged: it ends inside a sample"),
+        (floats(2, 48000, [0.0, 0.0, 0.0, std.f32.from_bits(0x7FC00000)]), "damaged: sample 1 is not a number"),
+        (floats(1, 48000, [std.f32.from_bits(0xFF800000)]), "damaged: sample 0 is not a number"),
+    ]
+    for (file, why) in cases { assert read_error(file) == why }
+    for (tag, bits) in [(1u16, 12u16), (1, 64), (3, 64), (3, 16), (2, 4), (6, 8), (85, 0)] {
+        assert read_error(wav(tag, 1, 48000, bits, two)) == "unsupported: WAV format $tag with $bits bits is not supported, only PCM with 8, 16, 24 or 32 bits and 32-bit float"
+    }
+    for rate in [3000u32, 192000] { assert read_error(wav(1, 1, rate, 16, two)) == "read" }
+}
+
+test "damaged files are refused or read, never a crash" {
+    let good = floats(2, 44100, [0.0, 0.25, 0.5, -0.5])
+    for cut in 0..good.len() { let _ = read_error(good[0..cut]) }
+    verify.property(seed: 61, trials: 2000) { mut t =>
+        let file = good.clone()
+        for _ in 0..1 + t.pick(4) { file[t.pick(file.len())] = t.pick(256).to_u8() }
+        let read = try read_wav(file)
+        match move read {
+            .Ok(s) => s.samples.len() % s.channels == 0 && !s.samples.find_index({ v => !v.is_finite() }).is_some(),
+            .Err(_) => true,
+        }
+    }
+}

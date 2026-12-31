@@ -25,6 +25,7 @@ struct Job {
     last: u32
     workers: u64
     stop: view Stop
+    sounds: view SoundFiles
     engine: bvideo.js.Config = ENGINE
     /// `PICTURE_CACHE`, or less in a test. It changes no pixel.
     pictures: u64 = PICTURE_CACHE
@@ -256,7 +257,7 @@ fn Worker.check(mut w: Worker, mut js: Script, job: Job, k: u64, from: u32, mut 
 
 /// Checks the frames of worker `k`, with a new runtime after each error. A new runtime needs a new tree,
 /// because its first message builds one.
-priv fn check_part(job: Job, k: u64) -> Checked needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } {
+priv fn check_part(job: Job, k: u64) -> Checked needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } {
     let w = new_worker()
     let found = check_with(mut w, job, k)
     let Worker { classes, asks_time, needs_start, .. } = move w
@@ -266,7 +267,7 @@ priv fn check_part(job: Job, k: u64) -> Checked needs { bvideo.js.Engine, std.sy
 /// What a worker found, and why the check has to begin again.
 priv struct Checked { found: Vec<Found>, asks_time: bool, needs_start: bool, classes: bvideo.scene.Classes }
 
-priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } {
+priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } {
     let found: Vec<Found> = []
     // A frame before the first one can be the one that asks for the time, and then all later ones can depend on it.
     let rest: Option<u32> = .Some(if job.builds_up() { 0 } else if job.engine.time == .Asks { k.to_u32() } else { (job.first.to_u64() + k).to_u32() })
@@ -299,19 +300,21 @@ linear struct Seat {
     moves: bool
     k: u64
     stop: Stop
+    sounds: SoundFiles
     /// The first frame known to fail while drawing. Those after it do not matter.
     failed: std.sync.Shared<std.sync.Atomic<u64>>
     /// Where the pictures go, if they are stored.
     folder: str
 }
 
-fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, pictures: job.pictures, moves: job.moves, k, stop: job.stop.share(), failed: failed.share(), folder: folder.clone() } }
+fn Job.seat(job: Job, k: u64, folder: str, failed: std.sync.Shared<std.sync.Atomic<u64>>) -> Seat { Seat { project: job.project.to_owned(), video: job.video.to_owned(), props: job.props.to_owned(), first: job.first, last: job.last, workers: job.workers, engine: job.engine, pictures: job.pictures, moves: job.moves, k, stop: job.stop.share(), sounds: job.sounds.share(), failed: failed.share(), folder: folder.clone() } }
 
-fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, engine: s.engine, pictures: s.pictures, moves: s.moves } }
+fn Seat.job(s: Seat) -> Job { Job { project: s.project, video: s.video, props: s.props, first: s.first, last: s.last, workers: s.workers, stop: s.stop, sounds: s.sounds, engine: s.engine, pictures: s.pictures, moves: s.moves } }
 
 fn Seat.close(move s: Seat) {
-    let Seat { stop, failed, .. } = move s
+    let Seat { stop, sounds, failed, .. } = move s
     stop.close()
+    sounds.close()
     std.sync.Shared.release_atomic(move failed)
 }
 
@@ -348,8 +351,8 @@ fn Job.on_threads<T: std.Portable>(job: Job, folder: str, start: |move Seat, std
 /// long as every frame was checked. `props` is JSON. Warnings alone do not stop a render. If the project uses the time or
 /// random numbers and `video.time` allows it, the check begins again with a time that follows the video, and `video.time`
 /// says so afterwards, for [[Project.start_frames]]. The same goes for an animation or a transition of a style sheet, and `video.moves`.
-pub fn Project.check(p: Project, mut video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
-    let job = Job { project: p.content, video: video.clone(), props, first, last, workers: useful(workers, first, last), stop, engine: engine_with(video.time), moves: video.moves }
+pub fn Project.check(p: Project, mut video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    let job = Job { project: p.content, video: video.clone(), props, first, last, workers: useful(workers, first, last), stop, sounds: p.sounds, engine: engine_with(video.time), moves: video.moves }
     let found = job.check()?
     video.time = job.engine.time
     video.moves = job.moves
@@ -360,7 +363,7 @@ pub fn Project.check(p: Project, mut video: Composition, props: str, first: u32,
 priv fn useful(workers: u64, first: u32, last: u32) -> u64 { std.num.clamp(workers, 1, std.num.max(last, first).to_u64() - first.to_u64() + 1) }
 
 /// Afterwards `engine` and `moves` say how the frames have to be drawn.
-fn Job.check(mut job: Job) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+fn Job.check(mut job: Job) -> Vec<Found> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     // One reason can hide the other one, because a check ends where it finds the first. So it can begin again twice.
     loop {
         let (found, asks_time, needs_start) = job.check_all()?
@@ -369,7 +372,7 @@ fn Job.check(mut job: Job) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, s
 }
 
 /// The other values say whether the project has asked for the time, and whether a style sheet needs the frames from the first one on.
-fn Job.check_all(job: Job) -> (Vec<Found>, bool, bool) needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+fn Job.check_all(job: Job) -> (Vec<Found>, bool, bool) needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let parts = job.on_threads("", { move seat, options => std.sys.Thread.spawn(move seat, options, { move s => {
         let found = check_part(s.job(), s.k)
         Seat.close(move s)

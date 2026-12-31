@@ -24,7 +24,7 @@ priv fn film(duration: u32) -> Composition fails { std.NotFound } {
 priv fn short(found: Vec<Found>) -> Vec<str> { ["${f.diagnostic.code} ${f.diagnostic.feature} ${if f.frame is .Some(n) { "$n" } else { "-" }}/${f.frames}" for f in found] }
 
 /// What is wrong in the frames, if nobody asks for a stop.
-fn looked(p: Project, video: Composition, first: u32, last: u32, workers: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+fn looked(p: Project, video: Composition, first: u32, last: u32, workers: u64) -> Vec<Found> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } fails { Stopped } {
     let stop = Stop.new()
     defer stop.close()
     let found = video.clone()
@@ -32,7 +32,7 @@ fn looked(p: Project, video: Composition, first: u32, last: u32, workers: u64) -
 }
 
 /// What one worker with little memory and time finds in 30 frames.
-priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
     let dir = std.test.TempDir.new()?
     defer dir.close_quiet()
     let bundle = dir.join("bundle")?
@@ -42,12 +42,12 @@ priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Env
     let video = film(30)?
     let stop = Stop.new()
     defer stop.close()
-    let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, stop, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
+    let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, stop, sounds: p.sounds, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
     ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0).found]
 }
 
 test "the check goes on after an error, and stops at a limit of time or memory or after twenty problems" {
-    provide { std.sys.Host, bvideo.js.Engine, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Threads.Live } {
         assert found_alone("")? == []
         assert found_alone("if (frame === 3) throw new Error('a'); if (frame === 9 || frame === 12) throw new Error('b')")? == ["BV3030 3", "BV3030 9"]
         assert found_alone("if (frame === 3) throw new Error('a'); if (frame === 5) for (;;) {} if (frame === 9) throw new Error('b')")? == ["BV3030 3", "BV3030 5", "BV3032 0"]
@@ -68,7 +68,7 @@ test "the check goes on after an error, and stops at a limit of time or memory o
 
 test "every worker loads the project with the props of the render" {
     let body = "if (JSON.parse(given).title !== 'Hi') throw new Error('frame ' + frame + ' got ' + given)"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let script = scripted("", body)
@@ -88,7 +88,7 @@ test "every worker loads the project with the props of the render" {
 test "each worker gives the project its props and metadata before it loads" {
     let given = "const given = String(bloodVideo.metadata) + ' and ' + bloodVideo.inputProps; "
     let body = "if (frame > 0) diagnostics.push({ code: 'BV3001', severity: 'warning', feature: given, message: 'a', source: null, fix: '' })"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str("$given${scripted("", body)}"), [])?
@@ -104,7 +104,7 @@ test "each worker gives the project its props and metadata before it loads" {
 test "a warning about the whole video comes once, as in its first frame, with any number of workers" {
     // As from the real runtime: once there, the warning stays, and names what was first in this worker.
     let body = "if (frame >= 5) { globalThis.first ??= frame; for (const [code, feature] of [['BV3017', 'random()'], ['BV3008', 'the time in a'], ['BV3008', 'the time in b']]) diagnostics.push({ code, severity: 'warning', feature, message: 'first seed ' + first, source: null, fix: '' }); } if (frame >= 9) for (const line of [1, 2]) diagnostics.push({ code: 'BV3003', severity: 'warning', feature: 'style', message: 'no', source: { file: 'src/a.tsx', line, column: 1 }, fix: '' });"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str(scripted("", body)), [])?
@@ -137,7 +137,7 @@ test "every part of a frame is checked, in every frame, with any number of worke
         element(5, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "none.png")])
     ], "")
     let body = "if (frame === 7) throw new Error('seven'); if (frame >= 12) diagnostics.push({ code: 'BV3003', severity: 'error', feature: 'late', message: 'no', source: null, fix: '' }); if (frame === 5) fonts.push({ id: 1, family: 'Own', url: 'own.ttf', weight: '400', style: 'normal', stretch: 'normal', unicodeRange: 'U+0-10FFFF' })"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str(scripted(build, body)), [("damaged.png", damaged), ("good.png", whole), ("moving.png", std.bytes.of_str("GIF89a"))])?
@@ -161,7 +161,7 @@ test "a picture that is damaged after its start is found by the check" {
     let damaged = whole.clone()
     let at = damaged.len() - 22
     damaged[at] = damaged[at] ^ 0xff
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         for (bytes, want) in [(whole, Vec.new<str>()), (damaged, ["BV5012 <img src=\"a.png\"> 0/6"].to_vec())] {
@@ -191,7 +191,7 @@ priv fn some_pictures(n: u64) -> Vec<(str, Vec<u8>)> fails { std.NotFound } {
 test "each damaged picture of a frame is named, and each limit of the drawer is found" {
     let picture: fn(u64, str) -> str = { id, src => element(id, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", src.clone())]) }
     let clips: fn(u64) -> str = { n => "for (let i = 1; i <= $n; i++) { const id = 9 + i; writer.create(id, 'div', { file: 'src/a.tsx', line: id, column: 1 }); for (const [name, value] of [['position', 'absolute'], ['width', '32000px'], ['height', '30px'], ['overflow', 'hidden']]) writer.setStyle(id, name, value); writer.insert(id, i === 1 ? 0 : id - 1, 0) } writer.create(99, 'div', { file: 'src/a.tsx', line: 99, column: 1 }); for (const [name, value] of [['width', '9px'], ['height', '9px'], ['background-color', 'red']]) writer.setStyle(99, name, value); writer.insert(99, ${9 + n}, 0);" }
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let video = film(6)?
         video.width = 32768
         let bad = ["BV5012 <img src=\"bad0.png\"> 0/6", "BV5012 <img src=\"bad1.png\"> 0/6"]
@@ -218,7 +218,7 @@ test "files with the same bytes are named by the address that a frame uses" {
     let (a, b) = ("BV5012 <img src=\"a.png\">", "BV5012 <img src=\"b.png\">")
     let show = "writer.setAttribute(1, 'src', frame < 2 ? 'a.png' : 'b.png');"
     let hidden = "writer.setStyle(1, 'display', 'none');"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let bytes = some_pictures(1)?[0].1.clone()
         let cases: Vec<(str, str, Vec<(str, Option<u32>)>)> = [
             (picture(2), "", [("$b 0/4", .Some(2u32))])
@@ -243,7 +243,7 @@ test "files with the same bytes are named by the address that a frame uses" {
 }
 
 test "the check keeps no pixels of pictures, and decodes each of them once" {
-    provide { std.sys.Host, bvideo.js.Engine, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         // Another picture in each of the first five frames, then the same ones again.
@@ -254,7 +254,7 @@ test "the check keeps no pixels of pictures, and decodes each of them once" {
         let video = film(10)?
         let stop = Stop.new()
         defer stop.close()
-        let job = Job { project: p.content, video, props: "{}", first: 0, last: 9, workers: 1, stop }
+        let job = Job { project: p.content, video, props: "{}", first: 0, last: 9, workers: 1, stop, sounds: p.sounds }
         let w = new_worker()
         assert check_with(mut w, job, 0).is_empty()
         assert w.pictures.len() == 5 && w.drawer.picture_bytes() == 0
@@ -262,7 +262,7 @@ test "the check keeps no pixels of pictures, and decodes each of them once" {
 }
 
 test "a project that cannot be loaded says that no frame was checked" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str("throw new Error('at the start')"), [])?
@@ -277,18 +277,20 @@ test "a project that cannot be loaded says that no frame was checked" {
 }
 
 /// What four workers find in twelve frames.
-priv fn found_by_four(content: Content) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } {
+priv fn found_by_four(content: Content) -> Vec<str> needs { bvideo.js.Engine, bvideo.mp3.Decoder, std.sys.Fs, std.sys.Threads } {
     let video = film(12) catch { std.NotFound {} => return ["no film"].to_vec() }
     let stop = Stop.new()
     defer stop.close()
-    let job = Job { project: content, video, props: "{}", first: 0, last: 11, workers: 4, stop }
+    let sounds = SoundFiles.new()
+    defer sounds.close()
+    let job = Job { project: content, video, props: "{}", first: 0, last: 11, workers: 4, stop, sounds }
     short(Job.check(mut job) catch { Stopped { list } => list })
 }
 
 test "a hundred boxes inside each other fit, whatever stack the caller has" {
     // `flex` boxes need most, because layout measures each more than once.
     let build = "for (let i = 1; i <= 100; i++) { writer.create(i, 'div', { file: 'src/a.tsx', line: i, column: 1 }); writer.setStyle(i, 'display', 'flex'); writer.setStyle(i, 'padding', '1px'); writer.insert(i, i - 1, 0) }"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), [])?
@@ -302,7 +304,7 @@ test "a hundred boxes inside each other fit, whatever stack the caller has" {
 }
 
 test "a thread that cannot start is an error with a name" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str(scripted("", "")), [])?
@@ -322,7 +324,7 @@ priv fn recorded(workers: u64) -> str needs { std.sys.Fs } fails { std.sys.IoErr
 
 test "a frame that was not made is not looked at, and the next one is as if nothing had failed" {
     // Compares the reports by their order and their short form, not every field of each. The display lists are compared whole.
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let damaged = some_pictures(1)?[0].1.clone()
         let video = film(16)?
         // With 16 workers each frame is alone in its runtime and tree.
@@ -341,7 +343,7 @@ test "a frame that was not made is not looked at, and the next one is as if noth
             ]
             let stop = Stop.new()
             defer stop.close()
-            let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers, stop }
+            let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers, stop, sounds: p.sounds }
             for k in 0..workers {
                 let asks_time = false
                 let js = job.open_script(mut asks_time)?
@@ -362,7 +364,7 @@ test "a frame that was not made is not looked at, and the next one is as if noth
 }
 
 test "a bundle that does not say whether it made a frame is from another version" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for (from, to, want) in [("made: true, ", "", "BV1030 bundle.js 0/6"), ("made: true", "made: false", "BV9004 frame 0/6")] {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
@@ -389,7 +391,7 @@ priv fn counting(at: u32, fails: u32) -> str {
 }
 
 test "if a frame uses the time, the check begins again and goes through every frame" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for (first, last, at, fails, wanted) in [
             (0u32, 19u32, 7u32, 99u32, ["BV3033 Date.now() 7/0"].to_vec())
             // The frame that asks is before those that are wanted, or never comes.
@@ -408,7 +410,7 @@ test "if a frame uses the time, the check begins again and goes through every fr
 }
 
 test "if nobody asks for another way, the time stays an error" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         write_bundle(dir.path(), std.bytes.of_str(counting(7, 99)), [])?
@@ -442,7 +444,7 @@ test "a composition whose numbers come from the time is read with the time of th
 
 test "a transition is an error only if a value changes from one frame to the next, at any number of workers" {
     let box = element(1, "div", [("position", "absolute"), ("width", "64px"), ("height", "36px"), ("transition", "opacity 1s")], [])
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.mp3.Decoder, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for (change, first, last, wanted) in [
             // There and back between two frames of one block.
             ("if (frame === 7) writer.setStyle(1, 'opacity', '0.5'); if (frame === 8) writer.setStyle(1, 'opacity', '1');", 0u32, 19u32, ["7/2"].to_vec())
