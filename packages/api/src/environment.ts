@@ -609,7 +609,7 @@ const LOOKS = {
   /** underscore asks whether it is a function. https://dom.spec.whatwg.org/#dom-node-childnodes: a NodeList, which is an object. */
   childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
-const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document");
+const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document");
 const html = only("document.documentElement", listenersOf("document.documentElement"), NO_BROWSER, USE_ELEMENTS);
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;

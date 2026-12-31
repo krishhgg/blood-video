@@ -20,9 +20,14 @@ const NEVER = new Set(
 /** They come once for each tab, before the first effect. So a listener that a component adds is never called. */
 const BEFORE_COMPONENTS = new Set(words("load pageshow DOMContentLoaded readystatechange"));
 
-const WHY: Record<string, string> = { resize: "in Remotion this event comes in every frame, also if the size stays the same" };
+/** Only for window. */
+const WHY_RESIZE = "in Remotion this event comes in every frame, also if the size stays the same";
+/** Only for window and document, while the modules load. */
 const WHY_BEFORE = "in Remotion this event comes once for each browser tab, after the modules have loaded";
 const WHY_IMAGES = "with `capture` it also hears every image that loads";
+/** For an element, also <html>. A browser sends `load` to an image, and the others to window or document. */
+const WHY_LOAD = "a browser sends this event to what has loaded, such as an image, and it never comes here";
+const WHY_ELSEWHERE = "a browser sends this event to the window or the document, and it never comes here";
 const WHY_OTHER = "this event may come in a browser, and it never does here";
 
 export interface Listeners {
@@ -33,15 +38,21 @@ export interface Listeners {
 const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
 
 /**
- * The two methods of a page or an element. `report` stops the frame. `isPage` is true for window and document. `hasImages` is true for
- * document: the `load` of an image passes through it, but not through window (https://dom.spec.whatwg.org/#interface-document, "get the parent").
+ * The two methods of a page or an element. `report` stops the frame. `isRunning` says for window and document whether the modules
+ * have loaded, and is null for an element. `hasImages` is true for document: the `load` of an image passes through it, but not through window (https://dom.spec.whatwg.org/#interface-document, "get the parent").
  */
-export function quietListeners(report: (part: string, why: string) => never, isPage: () => boolean, hasImages = false): Listeners {
+export function quietListeners(report: (part: string, why: string) => never, isRunning: (() => boolean) | null, hasImages = false): Listeners {
+  const isPage = isRunning !== null;
+  const whyNot = (name: string): string => {
+    if (name === "resize") return isPage && !hasImages ? WHY_RESIZE : WHY_ELSEWHERE;
+    if (!BEFORE_COMPONENTS.has(name)) return WHY_OTHER;
+    return isPage ? WHY_BEFORE : name === "load" ? WHY_LOAD : WHY_ELSEWHERE;
+  };
   const addEventListener = (type: unknown, _listener?: unknown, options?: unknown): void => {
     const name = String(type);
     if (hasImages && name === "load" && captures(options)) report('addEventListener("load")', WHY_IMAGES);
-    if (NEVER.has(name) || (BEFORE_COMPONENTS.has(name) && isPage())) return;
-    report(`addEventListener(${JSON.stringify(name)})`, WHY[name] ?? (BEFORE_COMPONENTS.has(name) ? WHY_BEFORE : WHY_OTHER));
+    if (NEVER.has(name) || (BEFORE_COMPONENTS.has(name) && isRunning?.() === true)) return;
+    report(`addEventListener(${JSON.stringify(name)})`, whyNot(name));
   };
   // Nothing that could be added is ever called, so nothing has to be taken away.
   const removeEventListener = (): void => {};
