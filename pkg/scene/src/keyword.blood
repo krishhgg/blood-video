@@ -104,8 +104,12 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "stroke-opacity" => to.text.shape.stroke_opacity = from.text.shape.stroke_opacity,
         "stroke-width" => to.text.shape.stroke_width = from.text.shape.stroke_width,
         "stroke-dasharray" => to.text.shape.has_dashes = from.text.shape.has_dashes,
-        // They change nothing of what is drawn so far.
-        "fill-rule" | "stroke-dashoffset" | "stroke-linecap" | "stroke-linejoin" | "stroke-miterlimit" => {},
+        // It changes nothing of what is drawn so far.
+        "stroke-dashoffset" => {},
+        "stroke-linecap" => to.text.shape.cap = from.text.shape.cap,
+        "stroke-linejoin" => to.text.shape.join = from.text.shape.join,
+        "stroke-miterlimit" => to.text.shape.miter_limit = from.text.shape.miter_limit,
+        "fill-rule" => to.text.shape.rule = from.text.shape.rule,
         "display" => {
             to.display = from.display
             to.is_list_item = from.is_list_item

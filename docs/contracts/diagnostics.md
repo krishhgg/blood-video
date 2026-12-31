@@ -132,6 +132,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3019 | Something that React 19 took away without an error, such as `defaultProps` of a function component. A warning: with React 19 the picture is the same in Remotion, but the project may have been written for React 18. |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
+| BV3022 | Mistake in the path or the points of an SVG shape. A warning: what comes before the mistake is drawn, as in a browser |
 | BV3030 | The code of the project failed |
 | BV3031 | `--props` is not valid |
 | BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. One frame reports up to 255 different problems of layout and painting, and then this one. |

@@ -100,7 +100,7 @@ test "a style sheet cannot move a shape or change its size without a report" {
     let at = "x: 1; y: 1; width: 5; height: 5"
     for (css, name) in [
         (".c { width: revert }", "width"), ("rect { x: revert }", "x"), ("rect { inline-size: revert }", "width"), (".c { height: var(--none, revert) }", "height"), ("@layer l { .c { y: revert } }", "y")
-        (".c { all: revert }", "x"), ("svg * { all: var(--none, revert) }", "x")
+        (".c { all: revert }", "x"), (".c { x: none }", "x"), ("svg * { all: var(--none, revert) }", "x")
     ] {
         let (_, reports) = rect_style(css, "", at, "")?
         assert "$css ${reports.contains("the attribute `$name` of a <rect>")}" == "$css true"
