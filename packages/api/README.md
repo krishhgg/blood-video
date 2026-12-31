@@ -155,16 +155,16 @@ Anything else in this table's right column is reported when it is used. Other na
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
 - **Refs** have no DOM element. Reading anything from one is an error, except `addEventListener` and `removeEventListener`.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
-- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS:
+- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS, with the counts in [`observed-listeners.json`](test/observed-listeners.json):
 
   | In Remotion | Events | Here |
   | --- | --- | --- |
-  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that. | Never |
-  | Once for each browser tab, before the first effect | `load`, `pageshow`, `DOMContentLoaded`, `readystatechange` on `window` and `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
+  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that, and so does `scrollend`, because nothing scrolls. | Never |
+  | For each browser tab, before the first effect | `load` and `pageshow` on `window`, `DOMContentLoaded` on both, `readystatechange` on `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
   | In every frame | `resize` on `window` | In every frame, [see below](#resize) |
   | By real time | `transitionend`, `animationend` and the like | An error |
 
-  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. An element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
+  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. `window` and `document` get `mouseover`, and an element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
 - **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. If [the time follows the video](#time-that-follows-the-video), it also works for the attributes of an element behind a ref. Any other use is an error.
 - **Parts of the page answer as recorded in Remotion 4.0.550** on Linux x64 and macOS:
 
@@ -272,7 +272,7 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 
 ### Time that follows the video
 
-**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. No host in this repository sets it yet. With it, `n / fps` seconds have passed in frame `n`:
+**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. `pkg/js` does this with `Config.time`, and its default is not to. With it, `n / fps` seconds have passed in frame `n`:
 
 - `performance.now()` is 0 in frame 0. `Date.now()` and `new Date()` start at 1 January 2026, 00:00 UTC, on every day and every computer.
 - `setTimeout()` and `setInterval()` run when the video gets there, each at its own time. As in the [HTML standard](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html), a timer at the end of a long chain of timers waits at least 4 ms.
@@ -285,7 +285,7 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 
 The start date, the number of animation frames, the seed and the limits below are our own choices.
 
-**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
+**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. HTML text in a `<style>` is an exception: some packages for styles give each rule only once in a run, so that error (BV3012) stays for all later frames. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
 
 These are errors: more than 2000 timers and animation frames in one frame (BV3009), and a frame after the first 18,000 (BV3035).
 
@@ -296,11 +296,12 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
 | `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for events. Of `style`, only `setAttribute()`, which replaces all of it |
 | `textContent` | The text goes in place of the children |
-| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
+| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here. A style that nothing has set is `""`, for all 758 names of Chrome 161. If something is set that may give it a value too, such as `wordWrap` for `overflowWrap`, that is an error |
 | `"x" in style` | For the 758 styles that Chrome 161 has a name for, in `src/style-names.ts`. Any other name is not there, also when it is read |
 | `ownerDocument`, `getRootNode()` | The `document`, and for an element that is not in the page, the topmost element around it. As everywhere, what `document` does not have is an error with its name |
 | `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
-| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Not the class of one tag, such as `HTMLDivElement`, and nothing of their `prototype` |
+| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Also for `document` and `document.documentElement`. Not the class of one tag, such as `HTMLDivElement` |
+| Constants of `Node`, such as `Node.DOCUMENT_POSITION_FOLLOWING` | Also on the other three classes and on their `prototype`. Anything else there is BV3007, also if code only asks whether it is there |
 
 - **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
 - **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
@@ -329,7 +330,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `innerWidth`, `innerHeight`, `devicePixelRatio`, `matchMedia()`, `addEventListener()`, `removeEventListener()` | As in the table above, with or without `window.`. An error at the top of a module stays one |
 | A name that a browser does not have, such as `window.global` | `undefined` |
 | A function or class that a browser has and we do not, such as `fetch` or `document.createTextNode` | `typeof` says `"function"`. Every use is BV3007 with its name: a call, `new`, or reading a part of it. Many packages only look, to find out where they are |
-| `x instanceof` such a class | `false` if we did not make `x`, otherwise BV3007. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
+| `x instanceof` such a class | The window is a `Window` and an `EventTarget`. Otherwise `false` if we did not make `x`, and BV3007 if we did. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `scrollX`, `scrollY`, `pageXOffset`, `pageYOffset`, and `scrollTop` and `scrollLeft` of `document.scrollingElement` | 0, because nobody scrolls the page. How far it could be scrolled depends on the layout, so `scrollHeight` is an error, and so is scrolling |
 | `AbortController`, `AbortSignal` | As in a browser, also as the option `signal` of `addEventListener()`. `AbortSignal.timeout()` and `AbortSignal.any()` are errors |
 | `ResizeObserver`, `IntersectionObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
@@ -360,6 +361,8 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.
 
 **Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. Because there is a `window`, `motion` also starts its clock for components that stand still. So nearly all of them are errors for now.
+
+Most projects never ask for the time, and their frames can be made in any order. So a host can first use `time: "asks"`. As long as the project does not ask, every frame is as without it. The API calls `bloodVideo.usesTime()` once the project asks for the time, a timer or a random number, also inside `try`. The call also comes if the project only looks whether `requestAnimationFrame` exists. It is `undefined` then, so an error about it does not name the missing part (BV3007). **The answer holds only for the frames that were made.** If frame 40 starts a timer, somebody who wants frame 90 has to ask frames 0 to 90. If any of them asks, start again from frame 0 with `time: "video"`, because a project can also keep state that has nothing to do with the time.
 
 ### Google Fonts
 

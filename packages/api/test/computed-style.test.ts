@@ -35,6 +35,18 @@ const script = await (async () => {
         nothing: Says(plain, () => getComputedStyle(null).opacity),
         live: Says(plain, (element) => { const computed = getComputedStyle(element); const before = computed.opacity; element.style.opacity = "0.25"; const after = computed.opacity; element.style.opacity = ""; return [before, after, computed.opacity]; }),
         moves: Says((_, ref) => h("div", { ref, className: "t" }), (element) => { const first = getComputedStyle(element).opacity; element.style.opacity = "0.25"; element.style.opacity = ""; return [first, getComputedStyle(element).opacity]; }),
+        /** It has no value of its own first, and gets one in frame 1, or in an effect that writes before it reads. */
+        begins: ({ name, value, writes }) => {
+          const frame = useCurrentFrame(); const ref = useRef(null); const [text, setText] = useState("nothing");
+          useLayoutEffect(() => { let said; try { if (writes) ref.current.style[name] = value; said = getComputedStyle(ref.current)[name]; } catch (error) { said = error.name; } setText(said); }, [frame]);
+          return h("div", null, h("div", { ref, className: "t", style: writes || frame === 0 ? {} : { [name]: value } }), h("p", null, text));
+        },
+        /** An attribute of SVG gives it a value, which is gone in frame 1. */
+        loses: () => {
+          const frame = useCurrentFrame(); const ref = useRef(null); const [text, setText] = useState("nothing");
+          useLayoutEffect(() => { let said; try { said = getComputedStyle(ref.current).opacity; } catch (error) { said = error.name; } setText(said); }, [frame]);
+          return h("div", null, h("svg", null, h("circle", { ref, className: "t", ...(frame === 0 ? { opacity: 0.5 } : {}) })), h("p", null, text));
+        },
         withStyle: Says((_, ref) => [h("style", { key: 1 }, "div { opacity: 0.5 }"), h("div", { key: 2, ref })], (element) => getComputedStyle(element).opacity),
         /** It is gone from the page when it is asked. */
         gone: () => { const frame = useCurrentFrame(); const ref = useRef(null), last = useRef(null); useLayoutEffect(() => { if (frame === 0) last.current = ref.current; else getComputedStyle(last.current).opacity; }); return frame === 0 ? h("div", { ref }) : h("p", null, "x"); },
@@ -92,6 +104,27 @@ test("it says what holds at the moment", async () => assert.equal((await show(ba
 test("with a transition, a value that has changed is an error", async () => {
   assert.equal((await show(bareRealm(), ".t { color: red }", "moves")).text, '["1","1"]');
   assert.deepEqual((await show(bareRealm(), ".t { transition: all 1s }", "moves")).said, ["BV3007 getComputedStyle().opacity"]);
+});
+test("with a transition, the first value of its own is an error too", async () => {
+  // A transform from the style is known here only as "none", so without a transition there is another reason for the same error.
+  for (const [name, value, first] of [["opacity", "0.25", "1"], ["transform", "none", "none"]] as const) {
+    for (const writes of [false, true]) {
+      const ask = (sheet: string, frame: number) => show(bareRealm(), sheet, "begins", { name, value, writes }, frame);
+      const changed = writes ? 0 : 1;
+      const { text, said, why } = await ask(`.t { transition: ${name} 1s }`, changed);
+      assert.deepEqual({ text, said, why }, { text: "Refusal", said: [`BV3007 getComputedStyle().${name}`], why: "a transition may change it" }, `${name}, ${writes}`);
+      const still = await ask(".t { color: red }", changed);
+      assert.deepEqual([still.text, still.said], [value, []], `${name}, ${writes}`);
+      if (!writes) assert.equal((await ask(`.t { transition: ${name} 1s }`, 0)).text, first);
+    }
+  }
+});
+test("with a transition, a value that was an attribute before is an error too", async () => {
+  const { text, why } = await show(bareRealm(), ".t { transition: opacity 1s }", "loses", {}, 1);
+  assert.equal(text, "Refusal");
+  // The first reason is that of frame 0, where the attribute was still there.
+  assert.match(why, /,a transition may change it$/);
+  assert.equal((await show(bareRealm(), ".t { color: red }", "loses", {}, 1)).text, "1");
 });
 test("a <style> in the project, or a host that says nothing of its sheets, is an error", async () => {
   const own = await show(bareRealm(), "", "withStyle");

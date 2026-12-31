@@ -47,7 +47,7 @@ function publicInstance(node: HostNode): object {
   const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
   const report = (part: string | symbol) =>
     refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
-  const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), () => false);
+  const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), null);
   return new Proxy({}, { get: (_, part) => part === "addEventListener" || part === "removeEventListener" ? listeners[part] : (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
 }
 const instances = new WeakMap<HostNode, object>();

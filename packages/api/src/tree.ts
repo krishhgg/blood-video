@@ -38,14 +38,14 @@ interface Written {
   text: readonly HostText[] | null;
 }
 
-const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
-let styleElements = false;
-/** Whether React has made a <style> since the project was loaded. */
-export const hasStyleElement = (): boolean => styleElements;
 let writes = 0;
 /** Grows each time a project writes to an element through a ref. */
 export const writeCount = (): number => writes;
 
+const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
+let styleElements = false;
+/** Whether React has made a <style> since the project was loaded. */
+export const hasStyleElement = (): boolean => styleElements;
 const NO_WATCHERS: readonly never[] = Object.freeze([]);
 
 export class HostElement {
@@ -65,7 +65,7 @@ export class HostElement {
   parent: HostElement | null = null;
   /** At the top of what React renders. False once React has taken it away. */
   isAtTop = false;
-  /** Whether it may have had another transform or opacity before, from which a transition would come. */
+  /** Whether it may have had another transform or opacity before, from which a transition would come. Not what it was made with. */
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
@@ -130,7 +130,10 @@ export class HostElement {
     const content = this.written?.shown ?? contentOf(this.tag, this.props, this.source, this.content);
     const before = this.content;
     this.content = this.hidden ? hiddenContent(content) : content;
-    this.mayComeFromValue ||= before.className !== content.className || MOVED.some((name) => before.style.names.includes(name));
+    // The first value of its own counts too: a transition then comes from what the element has without one, such as an opacity of 1. So does
+    // an attribute of SVG. https://drafts.csswg.org/css-transitions-1/#starting
+    const has = ({ style, attributes }: Content) => MOVED.some((name) => style.names.includes(name) || attributes.has(name));
+    this.mayComeFromValue ||= before.className !== content.className || has(before) || has(content);
   }
 
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */

@@ -12,8 +12,10 @@ import { environment, launch } from "./lib/browser.mjs";
 import { checkFonts } from "./lib/fonts.mjs";
 import { outputFolder, REPO, save, sha256, saveHashList } from "./lib/files.mjs";
 import { measure } from "./lib/measure.mjs";
+import { checkSystem } from "./lib/system.mjs";
 import { hideUntilSettled, settle } from "./lib/settle.mjs";
 
+checkSystem();
 const { values: args } = parseArgs({ options: { out: { type: "string" }, only: { type: "string" } } });
 const source = join(REPO, "fixtures/layout");
 const names = readdirSync(source)

@@ -21,6 +21,7 @@ Check the licence before adding any dependency, font, image, video or sound. Rec
 
 - Keep each one small enough to verify alone.
 - After cloning, run `blood pkg fetch` once to get the packages pinned in `package.lock`.
+- On Linux, also run `bash pkg/codecs/build.sh` once in each clone or worktree. It builds the VP9 and Opus libraries, or takes the finished ones from an earlier run. Without them, the tests in `pkg/codecs` and `pkg/video_file` are refused and `pkg/encode_frames` cannot be built. A Mac does not need it.
 - Run `blood check`, `blood lint` and `blood test`.
 - Say what you ran and what you saw. Report measurements with the machine, the number of runs and the spread, including results where we lose.
 - A feature is supported only when a test compares it with a reference. Otherwise the pre-render check must report it as unsupported.
