@@ -1,0 +1,18 @@
+{
+  "remotion": "4.0.550",
+  "systems": ["Linux x64", "macOS"],
+  "how": "A project of our own with a composition of 60 frames, rendered with one and with four tabs. It adds the listeners at the top of a module and in an effect, and logs each call. This is a summary of its output, with the names of the events and how often each came.",
+  "never": {
+    "window": ["pagehide", "focus", "blur", "online", "offline", "storage", "popstate", "hashchange", "message", "scroll", "pointermove", "mousemove", "keydown"],
+    "document": ["visibilitychange", "scroll", "pointermove", "selectionchange", "fullscreenchange"],
+    "element": ["pointermove", "mousemove", "scroll", "focus", "blur"]
+  },
+  "beforeTheFirstEffect": {
+    "window": { "load": "once for each tab", "pageshow": "once for each tab" },
+    "document": { "DOMContentLoaded": "once for each tab", "readystatechange": "twice for each tab" }
+  },
+  "inEveryFrame": { "window": ["resize"] },
+  "byRealTime": { "element": ["transitionrun", "transitionstart", "transitionend", "animationstart", "animationend"] },
+  "onlyOnLinux": "A mouse stands at the corner 0,0. window and document get mouseover, and an element that covers the corner gets pointerenter, mouseenter and mouseover, in the first frame of each tab.",
+  "mutationObserver": "Never called for the attributes of document.documentElement."
+}

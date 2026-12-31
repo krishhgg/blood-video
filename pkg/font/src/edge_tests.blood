@@ -1,0 +1,79 @@
+namespace font
+
+// Straight edges under a scale and a turn, against Chromium on Linux x86-64. `testdata/edges_font.py` builds the
+// fonts and `testdata/capture_edges.mjs` records them. docs/fonts.md has the rule, "Step 1: rounding the outline".
+
+/// The heights of the 8 steps of a glyph above the baseline, in quarters of a pixel. `down` is where the
+/// baseline is between two rows.
+priv fn stairs(f: Font, glyph: u32, turn: Turn, down: i64, step: f64) -> Vec<i64> fails { Malformed, OutOfRange } {
+    let m = draw_turned(f, glyph, Weight.fixed(), turn, 0, down, Tone { curve: 0 }, Look { contrast: false })?
+    let out: Vec<i64> = []
+    for k in 0..8 {
+        let x = (((k.to_f64() + 0.5) * step).floor().to_i64() - m.left).to_u64()
+        let sum = 0i64
+        for y in 0..m.height { sum += m.coverage[y * m.width + x].to_i64() }
+        out.push((sum * 4 + 127) / 255)
+    }
+    out
+}
+
+test "the steps of staircases are as high as in Chromium at every size and scale" {
+    provide { std.sys.Host } {
+        // Setups, steps, and steps in the top 2% of the em that are too low in Chromium. The line box cuts them: in
+        // a font whose line is half an em higher, all 1,540 steps above 95.5% of the em are as high as here.
+        let (setups, checked, top) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/font/testdata/edges.tsv")?.lines() {
+            let field = line.split("\t")
+            let f = parse(testdata("${field[0]}.ttf")?)?
+            let scale = std.num.parse_f64(field[2])?
+            let size = to_px(page_size(std.num.parse_f64(field[1])?))
+            let turn = Turn.of(size, scale, 0.0, 0.0, scale)
+            let want = numbers(field[3])
+            // Text that is not small is not moved to a whole row. The line is one em above the baseline.
+            let place = px(size * scale)
+            let down = if turn.is_small() || scale == 1.0 { 0 } else { place - floor_div(place, ONE) * ONE }
+            for g in 0..want.len() / 8 {
+                let glyph = f.glyph_id(0xE000 + g.to_u32())?
+                let got = stairs(f, glyph, turn, down, 0.16 * size * scale)?
+                for k in 0..8u64 {
+                    if got[k] != want[g * 8 + k] {
+                        if want[g * 8 + k].to_f64() / 4.0 > 0.98 * size * scale { top += 1 } else { wrong.push("${field[1]} ${field[2]} $g $k: ${got[k]}, not ${want[g * 8 + k]}") }
+                    }
+                    checked += 1
+                }
+            }
+            setups += 1
+        }
+        let some = "${wrong.len()}"
+        for i in 0..std.num.min(wrong.len(), 40) { some = "$some; ${wrong[i]}" }
+        assert some == "0"
+        assert (setups, checked, top) == (47, 44464, 24)
+    }
+}
+
+test "letters under a matrix have the edges of Chromium" {
+    provide { std.sys.Host } {
+        let d = testdata("edges.bin")?
+        let f = reference_font(0)?
+        let (at, letters, far, most) = (0u64, 0u64, 0u64, 0u64)
+        while at < d.len() {
+            let n = [u32_le(d, at + i * 4).to_i32().to_i64() for i in 0u64..9]
+            let m = [n[i].to_f64() / 100000000.0 for i in 0u64..4]
+            let (left, top, width, height) = (n[5], n[6], n[7], n[8])
+            let shown = d[at + 36..at + 36 + (width * height).to_u64()]
+            at += 36 + shown.len()
+            let ours = f.mask_turned(f.glyph_id(n[4].to_u32())?, Weight.fixed(), Turn.of(44.0, m[0], m[1], m[2], m[3]), 0, 0, Tone.of(0, 0, 0))?
+            let (w, h) = (ours.width.to_i64(), ours.height.to_i64())
+            for y in std.num.min(top, ours.top)..std.num.max(top + height, ours.top + h) {
+                for x in std.num.min(left, ours.left)..std.num.max(left + width, ours.left + w) {
+                    let gap = (sample_at(ours.coverage, ours.left, ours.top, w, h, x, y) - sample_at(shown, left, top, width, height, x, y)).abs().to_u64()
+                    if gap > 20 { far += 1 }
+                    most = std.num.max(most, gap)
+                }
+            }
+            letters += 1
+        }
+        assert (letters, far, most) == (70, 0, 13)
+    }
+}

@@ -10,10 +10,15 @@ pub struct Bundle {
     pub script: BundleFile
     pub source_map: BundleFile
     /// In cascade order.
-    pub stylesheets: Vec<BundleFile>
+    pub stylesheets: Vec<Stylesheet>
     /// Sorted by the UTF-8 bytes of `url`, each URL once.
     pub assets: Vec<Asset>
 }
+
+/// A style sheet, and the source map that leads from it to the user's files.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields: true)
+pub struct Stylesheet { pub file: BundleFile, pub source_map: BundleFile }
 
 /// A file inside the bundle folder.
 @derive(Eq, Show, std.Json)
@@ -72,7 +77,7 @@ priv fn check_bundle(b: Bundle) -> () fails { Error } {
     if b.version != VERSION { fail Error.UnsupportedVersion { found: b.version } }
     if !b.script.is_valid() || !b.source_map.is_valid() { fail invalid(0, "script or source map entry breaks a rule") }
     for sheet in b.stylesheets {
-        if !sheet.is_valid() { fail invalid(0, "stylesheet entry breaks a rule") }
+        if !sheet.file.is_valid() || !sheet.source_map.is_valid() { fail invalid(0, "stylesheet entry breaks a rule") }
     }
     for i in 0..b.assets.len() {
         if b.assets[i].url.is_empty() || !b.assets[i].file.is_valid() { fail invalid(0, "asset entry breaks a rule") }
