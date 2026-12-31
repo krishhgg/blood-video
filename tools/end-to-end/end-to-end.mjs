@@ -7,7 +7,7 @@
 //  - The title card stops with exactly the problems in its unsupported.json, or renders all of its frames if that
 //    list is empty, without a warning. --update writes the list.
 //  - Ctrl-C while frames are written leaves the older frames as they were, and a whole render replaces them. A name that is in use by something else than frames is refused.
-//  - With a remotion.config.ts, older frames are replaced only with --overwrite.
+//  - setOverwriteOutput(false) in remotion.config.ts keeps older frames, --overwrite replaces them all the same, and so does a config without it.
 //  - The name of a video stops before any work, and so does a wrong argument.
 //
 // Exit code: 0 passed, 1 failed.
@@ -174,24 +174,29 @@ async function inUse() {
   return problems;
 }
 
-/** A config could say that older frames have to stay, and the bundler does not read that. */
+/** The bundler reads whether remotion.config.ts lets older frames be replaced. */
 async function withConfig() {
   const at = join(folder, "config");
   const project = join(at, "project");
   cpSync(join(root, "fixtures/title-card"), project, { recursive: true });
-  writeFileSync(join(project, "remotion.config.ts"), 'import { Config } from "@remotion/cli/config";\nConfig.setOverwriteOutput(false);\n');
+  const config = (line) => writeFileSync(join(project, "remotion.config.ts"), `import { Config } from "@remotion/cli/config";\n${line}\n`);
   const out = join(at, "frames");
   const old = join(out, "000150.png");
   mkdirSync(out);
   writeFileSync(old, "from before");
   const problems = [];
-  const kept = await render(join(project, "src/index.ts"), "TitleCard", `${out}/`, "--frames=0");
-  if (kept.status !== 1 || !kept.stderr.includes("BV6020") || !kept.stderr.includes("--overwrite")) problems.push(`the exit code is ${kept.status}, with this text: ${kept.stderr}`);
+  const frame = (...more) => render(join(project, "src/index.ts"), "TitleCard", `${out}/`, "--frames=0", ...more);
+  config("Config.setOverwriteOutput(false);");
+  const kept = await frame();
+  if (kept.status !== 1 || !kept.stderr.includes("BV6020")) problems.push(`the exit code is ${kept.status}, with this text: ${kept.stderr}`);
   if (!isDeepStrictEqual(readdirSync(out), ["000150.png"]) || readFileSync(old, "utf8") !== "from before") problems.push("the older frames did not stay as they were");
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) return problems;
-  for (const [name, ...more] of [["frames", "--overwrite"], ["new"]]) {
-    const { status, stderr } = await render(join(project, "src/index.ts"), "TitleCard", `${join(at, name)}/`, "--frames=0", ...more);
-    if (status !== 0 || !isDeepStrictEqual(readdirSync(join(at, name)), ["000000.png"])) problems.push(`${name}: the exit code is ${status}, with this text: ${stderr}`);
+  // The argument comes before the config. A config that does not say it lets them be replaced.
+  for (const [line, ...more] of [["Config.setOverwriteOutput(false);", "--overwrite"], ["Config.setConcurrency(1);"]]) {
+    config(line);
+    writeFileSync(old, "from before");
+    const { status, stderr } = await frame(...more);
+    if (status !== 0 || !isDeepStrictEqual(readdirSync(out), ["000000.png"])) problems.push(`${line} ${more}: the exit code is ${status}, with this text: ${stderr}`);
   }
   return problems;
 }
