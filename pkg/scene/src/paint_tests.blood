@@ -241,6 +241,17 @@ priv fn painted_reports(faces: Vec<Face>, html: str) -> Vec<str> fails { BadScen
     ["${d.code} ${d.feature}" for d in paint(move laid, [], faces, 640, 360).found.list]
 }
 
+/// The places are those of Chromium on Linux x86-64, as `testdata/record_bare_lines.mjs` records them.
+test "a cursor with nothing in it is painted" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let cursor: fn(str) -> str = { style => "<span style=\"$style; border-right: 3px solid #f00\"></span>" }
+        for (html, wanted) in [
+            (cursor("opacity: 1"), "rect 0.0,3.0 3.0x23.0"), ("AV<br>${cursor("opacity: 1")}", "rect 0.0,33.0 3.0x23.0"), (cursor("opacity: 0"), ""), (cursor("line-height: 50px"), "rect 0.0,13.0 3.0x23.0"),
+        ] { assert "$html: ${std.text.join(painted_shapes(fonts, "<div style=\"position: absolute; font: 16px/30px Poppins\">$html</div>")?, ", ")}" == "$html: $wanted" }
+    }
+}
+
 test "what cannot be painted is reported" {
     provide { std.sys.Host } {
         let fonts = faces()?

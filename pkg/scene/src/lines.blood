@@ -361,8 +361,11 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
     let last: Option<i64> = .None
     let out = Lines {}
     let line = Cursor { filled: Vec.filled(p.looks.len(), 0) }
-    while line.start < p.text.len() {
-        let end = line_end(p, images, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)?
+    let is_bare = p.bare.is_some()
+    while line.start < p.text.len() || is_bare {
+        // The last one can have no text.
+        if line.start == p.text.len() { is_bare = false }
+        let end = if line.start == p.text.len() { end_of_all(p) } else { line_end(p, images, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)? }
         let (piece, fragment, image, beside) = (out.pieces.len(), out.fragments.len(), out.images.len(), out.boxes.len())
         if write && box_in_way(p, line.part, end) is .Some(source) {
             l.found.error("BV5001", "position: absolute", "a box between a word and the space after it is not supported if the space does not fit on the line", p.box_sources[source], "Put the box before the word, or after the space.")
@@ -440,7 +443,7 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         for (x, _, width, _) in out.rows { fill_to(mut l, at, x + width, inside.y + y) }
         l.lines[at] = move out
     }
-    Filled { height: y, baseline, last, is_through: p.text.is_empty() }
+    Filled { height: y, baseline, last, is_through: p.text.is_empty() && p.bare.is_none() }
 }
 
 /// Where an absolute box goes that no inset places, from CSS 2.2 section 10.3.7: where it would be without `position`.
@@ -505,9 +508,29 @@ priv fn longest(p: Paragraph, images: Images, faces: Vec<Face>, room: Option<i64
         }
         width = std.num.max(width, own)
         line.start = end.next
-        while line.part < p.parts.len() && end_of(p.parts[line.part]) <= end.next { line.part += 1 }
+        let is_forced = p.text.byte(end.next - 1) == 0x0A
+        while line.part < p.parts.len() && end_of(p.parts[line.part]) <= end.next {
+            // An element with nothing in it after a forced break belongs to the next line: `testdata/bare-lines.txt`.
+            if is_forced && p.parts[line.part] is .Open { at, is_empty: true, .. } && at == end.next { break }
+            line.part += 1
+        }
     }
-    width
+    let .Some(bare) = p.bare else { return width }
+    let own = 0i64
+    for part in p.parts[bare..] {
+        own += match part {
+            .Open { look, .. } => images.frame(look).margin.left + images.frame(look).inner.left,
+            .Close { look, .. } => images.frame(look).margin.right + images.frame(look).inner.right,
+            _ => 0,
+        }
+    }
+    std.num.max(width, own)
+}
+
+/// The end of a line at the end of the text, with nothing in it but elements.
+priv fn end_of_all(p: Paragraph) -> End {
+    let n = p.text.len()
+    End { seen: n, past: n, next: n, stop: p.parts.len(), reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }
 }
 
 /// The end of the node that a line starts in, if a line can also end there and nothing before the text takes room.
@@ -989,7 +1012,7 @@ fn Row.fit(mut r: Row, edges: Vec<EdgeImage>, mut out: Lines) {
 /// Puts the parts of a line next to each other, and moves on to the next line.
 priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut line: Cursor, mut out: Lines, mut l: Layout) -> Row fails { TooComplex } {
     let row = Row { up: p.looks[0].up, down: p.looks[0].down }
-    let is_forced = p.text.byte(end.next - 1) == 0x0A
+    let is_forced = end.next > line.start && p.text.byte(end.next - 1) == 0x0A
     // If Chromium finds no earlier break, it goes back to a place in front of the space. The next line
     // has all of the elements that did not end before. It is never set alone if one starts there.
     let back: Option<u64> = .None
@@ -1301,7 +1324,7 @@ priv fn side_in_way(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor
 priv fn box_stop(p: Paragraph, first: u64, end: End, mut l: Layout) -> Option<u64> fails { TooComplex } {
     let start = first
     // At the end of the text a box can also be in front of the space.
-    let is_forced = p.text.byte(end.next - 1) == 0x0A
+    let is_forced = end.next > 0 && p.text.byte(end.next - 1) == 0x0A
     let is_end = end.next == p.text.len() && !is_forced
     let from = if is_end && end.is_over { end.seen } else { end.next }
     while start < p.parts.len() && end_of(p.parts[start]) < from { start += 1 }
