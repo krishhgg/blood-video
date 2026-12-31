@@ -49,6 +49,7 @@ priv fn way_out(laid: Laid) -> WayOut {
 /// Whether the width and the height of each box follow no rule that we know. The first and the last are recorded in `testdata/scroll-more.txt`:
 /// - A flex box in reverse order that clips has its contents reach out at the other end.
 /// - A grid that clips: nothing is recorded for it.
+/// - An `<svg>` with `overflow: visible`: whether its shapes count is not recorded.
 /// - Kept spaces that do not fit on their line do not count, so a line with them reaches less far than it is long.
 priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
     let out: Vec<(bool, bool)> = Vec.filled(laid.boxes.len(), (false, false))
@@ -59,6 +60,10 @@ priv fn doubts_of(laid: Laid, way: WayOut) -> Vec<(bool, bool)> {
         if laid.boxes[at].paragraph.keeps && s.text.wraps {
             let end = p.width - p.border.right - p.padding.right
             for (x, _, width, _) in laid.lines[at].rows { if x + width > end { wide = true } }
+        }
+        if laid.boxes[at].content is .Drawing { .. } && !s.clips {
+            wide = true
+            high = true
         }
         // What is in a box that clips does not count further out.
         if at != 0 && !s.clips && (wide || high) {

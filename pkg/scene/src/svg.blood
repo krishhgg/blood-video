@@ -569,14 +569,16 @@ priv fn placed(path: Vec<bvideo.contract.Segment>, rect: Option<bvideo.contract.
 }
 
 /// Paints the contents of an `<svg>`. They start at the corner of its box in whole pixels, and then border and padding as they are.
-/// They are cut off at whole pixels. Recorded, see "The box of an `<svg>`" in docs/drawing.md.
+/// They are cut off at whole pixels, unless the `<svg>` has `overflow: visible`. Recorded, see "The box of an `<svg>`" in docs/drawing.md.
 fn Painter.drawing(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     let d = std.mem.take(mut p.boxes[at].drawing)
     if d.marks.is_empty() { return }
     let (x, y, w, h) = p.content_box(at)
     if w == 0 || h == 0 { return }
     p.clip_to(p.sites[at].clips.clone(), at)
-    let whole = Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() }
+    // Without a clip the shapes can be anywhere, also if the box itself is not on the page.
+    let clips = p.boxes[at].style.clips
+    let whole = if clips { Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() } } else { EVERYWHERE }
     if !p.is_seen(at, whole) { return }
     let is_on_page = p.is_on_page(whole)
     if is_on_page { p.seen += 1 }
@@ -602,9 +604,9 @@ fn Painter.drawing(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     let shape = p.shape(at)
     let is_round = shape.radii != SQUARE_RADII
     let curve = if is_round { p.under_padding(at, shape, start_x, start_y) } else { edge }
-    let is_double = is_round && curve.rect != edge.rect
+    let is_double = clips && is_round && curve.rect != edge.rect
     if is_double { p.push_clip(at, "<svg>", edge) }
-    p.push_clip(at, "<svg>", curve)
+    if clips { p.push_clip(at, "<svg>", curve) }
     let page = times(p.map(), start)
     let before = p.layers
     if is_double {
@@ -615,7 +617,7 @@ fn Painter.drawing(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     p.marks(images, faces, at, d.marks, d.html, d.tiles, d.fades, m, page, (whole_width, whole_height), is_on_page)
     p.layers = before
     if is_double { p.commands.push(.PopClip) }
-    p.commands.push(.PopClip)
+    if clips { p.commands.push(.PopClip) }
     p.commands.push(.PopTransform)
 }
 
