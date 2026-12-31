@@ -160,7 +160,7 @@ These are reported:
 | `background-size` | a list of `cover`, `contain`, or one or two of length, `%` and `auto` |
 | `background-position`, `-x`, `-y` | a list of one or two values. Chromium also takes three or four, such as `right 10px bottom 20px`. |
 | `background-repeat` | a list of all words. For what is drawn, see [Painting](#painting) |
-| `background-clip`, `-webkit-background-clip` | `text`, and a list of `border-box` and `padding-box`. Of the lists only those for a border made of backgrounds are drawn, see [Painting](#painting) |
+| `background-clip`, `-webkit-background-clip` | `text`, and a list of `border-box` and `padding-box`. Of the lists only those for a border made of backgrounds are drawn, see [Painting](#painting). In an element without a border both boxes are the same, so all lists are fine |
 | `background-origin` | a list of `padding-box` and `border-box`, for the same |
 | `-webkit-text-fill-color` | one colour. The letters have it instead of `color`, and `currentcolor` still means `color`. |
 | `box-shadow` | any number of outer shadows |
