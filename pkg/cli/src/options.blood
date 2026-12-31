@@ -1,6 +1,6 @@
 /// The command line of `render`. It takes the arguments that Remotion's command takes, and names each one that it does
 /// not follow: https://www.remotion.dev/docs/cli/render.
-namespace bvideo.render
+namespace bvideo.cli
 
 pub const USAGE: str = r#"Renders a video project to PNG files.
 
@@ -29,7 +29,7 @@ a warning if the video is the same film without them, and an error if it is not.
 
 /// Every argument that is wrong or not supported.
 @derive(Show)
-pub struct BadUsage { pub wrong: Vec<Found> }
+pub struct BadUsage { pub wrong: Vec<bvideo.render.Found> }
 
 @derive(Copy, Eq, Show)
 pub enum Kind { Mp4, Webm, Png }
@@ -60,7 +60,7 @@ pub struct Options {
     pub ignore_settings: bool = false
     pub json: bool = false
     /// Arguments that are not applied, while the video is still the right film.
-    pub warnings: Vec<Found> = []
+    pub warnings: Vec<bvideo.render.Found> = []
     /// The same command with a folder of PNG files as its output.
     pub with_pictures: str = ""
 }
@@ -103,7 +103,7 @@ priv const WRONG: [(str, str, str); 9] = [
     ("--config", "remotion.config.ts would be read", ""),
 ]
 
-priv fn bad(name: str, message: str, fix: str) -> Found { Found { frame: .None, diagnostic: problem("BV6023", name, message, .Some(fix.clone())) } }
+priv fn bad(name: str, message: str, fix: str) -> bvideo.render.Found { bvideo.render.Found { frame: .None, diagnostic: bvideo.render.problem("BV6023", name, message, .Some(fix.clone())) } }
 
 priv fn text_in(list: [(str, str)], name: str) -> Option<str> {
     for (known, text) in list { if known == name { return .Some(text.clone()) } }
@@ -151,7 +151,7 @@ priv fn is_path(text: str) -> bool { text.contains(".") || text.contains("/") }
 priv fn is_bundle(path: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists(std.path.join(path, "bundle.json")) catch { std.sys.IoError { .. } => false } }
 
 /// What is read so far.
-priv struct Reading { o: Options, plain: Vec<str> = [], output: Option<str> = .None, codec: Option<str> = .None, wrong: Vec<Found> = [], is_unknown: bool = false }
+priv struct Reading { o: Options, plain: Vec<str> = [], output: Option<str> = .None, codec: Option<str> = .None, wrong: Vec<bvideo.render.Found> = [], is_unknown: bool = false }
 
 /// A switch. `value` is what comes after `=`. Says whether there is one with this name.
 fn Reading.switch(mut r: Reading, name: str, value: Option<str>) -> bool {
@@ -292,7 +292,7 @@ priv fn with_output(args: Vec<str>, old: Option<str>, new: str) -> str {
 }
 
 /// The kind of output that a name stands for, and the name without slashes at its end.
-priv fn kind_of(output: str) -> Result<(Kind, str), Found> {
+priv fn kind_of(output: str) -> Result<(Kind, str), bvideo.render.Found> {
     if output.ends_with("/") {
         let name = output.clone()
         while name.len() > 1 && name.ends_with("/") { name = name[0..name.len() - 1].clone() }

@@ -28,6 +28,8 @@ export interface ApiManifest {
 
 export interface ApiPackage extends ApiManifest {
   folder: string;
+  /** The packages that it needs, with their exact versions. */
+  dependencies: Record<string, string>;
 }
 
 /** Throws on a bad manifest: that is a mistake in this repository, not in the user's project. */
@@ -35,7 +37,7 @@ export function readApiPackage(path: string): ApiPackage {
   const manifestPath = join(path, "package.json");
   if (!existsSync(manifestPath)) throw new Error(`No API package at ${path}: package.json is missing.`);
   const folder = realPath(path);
-  const manifest = (JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest> }).bloodVideo;
+  const { bloodVideo: manifest, dependencies = {} } = JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest>; dependencies?: Record<string, string> };
   if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.reactDomClient || !manifest.needsPage || !manifest.window || !manifest.provides?.["remotion"]) {
     throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom", "reactDomClient", "needsPage", "window" and "provides" with an entry for "remotion".`);
   }
@@ -46,6 +48,7 @@ export function readApiPackage(path: string): ApiPackage {
   };
   return {
     folder,
+    dependencies,
     setup: absolute(manifest.setup),
     jsxRuntime: absolute(manifest.jsxRuntime),
     reactDom: absolute(manifest.reactDom),

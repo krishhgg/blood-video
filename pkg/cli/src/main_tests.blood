@@ -1,4 +1,4 @@
-namespace bvideo.render
+namespace bvideo.cli
 
 /// `yes` or `no`, or what is reported.
 priv fn replaces(output: str, entry: str, argument: Option<bool>, command: Option<ForCommand>) -> str needs { std.sys.Fs } {
