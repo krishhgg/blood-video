@@ -141,7 +141,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
     // The text nodes before the last box in the flow ended.
     let texts = b.texts
     for i in 0..made.len() {
-        let is_out = made[i].style.position == .Absolute
+        let is_out = made[i].style.position.is_out()
         if is_out && !is_flex && has_line { refuse_in_text(made[i].style, t.node(made[i].place).source, mut b.found) }
         // In a flex box, text before and after an absolute box is two items.
         if if is_out { !is_flex && !run.is_empty() } else { made[i].style.display.is_in_line() } {
@@ -178,14 +178,14 @@ priv fn styles_in(t: Tree, at: u64, mut b: Builder) -> (Vec<Made>, bool, Vec<u64
         let style = child_style(n, place, at, mut b)
         let computed: Vec<Style> = []
         if style.display == .None { continue }
-        if is_flex && n.text != "br" && style.position != .Absolute { style.display = style.display.out_of_line() }
-        if !is_flex && style.position != .Absolute && is_inline_element(n, style) && holds_block(mut b.holders, t, b.matches, place, style) {
+        if is_flex && n.text != "br" && !style.position.is_out() { style.display = style.display.out_of_line() }
+        if !is_flex && !style.position.is_out() && is_inline_element(n, style) && holds_block(mut b.holders, t, b.matches, place, style) {
             let has_text = holds_line(mut b.holders, t, b.matches, place, style)
             computed.push(style.clone())
             style = as_block(move style, b.boxes[around].style.text, has_text, n.source, mut b.found)
             holders.push(place)
         }
-        if style.position != .Absolute {
+        if !style.position.is_out() {
             if style.display.is_in_line() { has_line = true } else { has_block = true }
         }
         made.push(Made { place, style, computed })
@@ -205,12 +205,12 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     let inline: Vec<u64> = []
     for i in run {
         let n = t.node(made[i].place)
-        if made[i].style.position != .Absolute && (n.kind != .Text || has_effect(n.text, b.boxes[at].style.text.spaces, b.boxes[at].content == .Flex)) { blank = false }
+        if !made[i].style.position.is_out() && (n.kind != .Text || has_effect(n.text, b.boxes[at].style.text.spaces, b.boxes[at].content == .Flex)) { blank = false }
         inline.push(made[i].place)
     }
     if blank {
         for i in run {
-            if made[i].style.position == .Absolute { add(t, images, faces, at, mut made[i], mut b) }
+            if made[i].style.position.is_out() { add(t, images, faces, at, mut made[i], mut b) }
         }
         return
     }
@@ -237,7 +237,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     // Every absolute box is a block, but its place in the flow is still that of what it was.
     let was_inline = style.display.is_in_line()
     // Of an absolute box that is also the computed value: CSS Display 3, section 2.7.
-    if was_inline && style.position != .Absolute { computed.push(style.clone()) }
+    if was_inline && !style.position.is_out() { computed.push(style.clone()) }
     style.display = style.display.out_of_line()
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
@@ -251,17 +251,17 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
         b.found.error("BV5001", "justify-items", "it is supported only on a flex box, where it does nothing", n.source, "Add `display: flex` and use `justify-content`, or remove it. `place-items` sets it too.")
     }
     // As recorded in `testdata/places.txt`. An absolute box that has a place of its own on one side stays there.
-    let moves = if style.position == .Absolute { (style.inset.b != .Auto && style.inset.d != .Auto) || (style.inset.b == .Auto && style.inset.d == .Auto && !is_in_flex) } else { !is_in_flex }
+    let moves = if style.position.is_out() { (style.inset.b != .Auto && style.inset.d != .Auto) || (style.inset.b == .Auto && style.inset.d == .Auto && !is_in_flex) } else { !is_in_flex }
     if style.justifies_self && moves {
         b.found.error("BV5001", "justify-self", "it is supported only where it does nothing, as on a flex item", n.source, "Use margins or `justify-content` to move the box, or remove it. `place-self` sets it too.")
     }
-    let isolated = style.clips || was_inline || style.position == .Absolute || is_in_flex
+    let isolated = style.clips || was_inline || style.position.is_out() || is_in_flex
     let at = b.boxes.len()
     let holds_blocks = std.mem.take(mut b.holds_blocks)
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
-    if style.position != .Absolute { b.last = 0 }
+    if !style.position.is_out() { b.last = 0 }
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, computed, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_flex_item: is_in_flex && !style.position.is_out(), is_decorated: is_decorated(style), source: n.source.clone(), style, computed, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
     at
 }
 
@@ -307,7 +307,7 @@ priv fn mark_beside(at: u64, children: Vec<u64>, mut boxes: Vec<LayoutBox>) {
     let is_beside = is_inside
     let last: Option<u64> = .None
     for child in children {
-        if boxes[child].style.position == .Absolute { continue }
+        if boxes[child].style.position.is_out() { continue }
         if boxes[child].is_anonymous && last is .Some(before) { boxes[before].has_lines = true }
         if is_beside { boxes[child].has_lines = true }
         is_beside = boxes[child].is_anonymous
@@ -318,12 +318,12 @@ priv fn mark_beside(at: u64, children: Vec<u64>, mut boxes: Vec<LayoutBox>) {
 
 priv fn knows_width(s: Style, parent: LayoutBox, has_image: bool) -> bool {
     let p = parent.style
-    let is_column = parent.content == .Flex && p.direction.column && s.position != .Absolute
+    let is_column = parent.content == .Flex && p.direction.column && !s.position.is_out()
     if !parent.knows_width || (is_column && p.wrap != .NoWrap) {
         let shares = s.min_width.is_share() || s.max_width.is_share() || (s.border_box && (s.padding.b.is_share() || s.padding.d.is_share()))
         return s.width is .Set(.Px(_)) && !shares
     }
     if s.width != .Auto || !has_image { return true }
-    if s.position == .Absolute { return s.inset.b != .Auto && s.inset.d != .Auto }
+    if s.position.is_out() { return s.inset.b != .Auto && s.inset.d != .Auto }
     !is_column || ((s.align_self ?? p.align_items) == .Stretch && s.margin.b != .Auto && s.margin.d != .Auto)
 }

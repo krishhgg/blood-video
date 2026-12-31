@@ -1,0 +1,103 @@
+/// `position: fixed` against what Chromium does.
+namespace bvideo.scene
+
+test "a fixed box refers to the frame, or to the element that holds it in Chromium" {
+    provide { std.sys.Host } {
+        let (same, refused) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/fixed-holders.tsv")?.lines() {
+            let row = line.split("\t")
+            // It stands in a line, so its place is not the one that is set only if something holds it.
+            let (got, codes) = page("<div style=\"position: absolute; left: 100px; top: 50px; width: 400px; height: 200px\"><${row[0]} style=\"${row[1]}\"><i style=\"position: fixed; left: 10px; top: 5px; width: 20px; height: 8px\"></i></${row[0]}></div>", 640, 360)?
+            if !codes.is_empty() {
+                refused += 1
+                continue
+            }
+            let place = match got[got.len() - 1] { .Some((640, 320, 1280, 512)) => "frame", .Some((7040, 3520, 1280, 512)) => "element", _ => "neither" }
+            if place == row[2] { same += 1 } else { wrong.push("$line GOT $place") }
+        }
+        assert wrong == []
+        // The others have a property that is refused.
+        assert (same, refused) == (34, 98)
+    }
+}
+
+test "fixed boxes are where Chromium puts them" {
+    provide { std.sys.Host } {
+        assert compare("fixed.txt")? == (0, 0)
+        assert compare_texts("fixed-in-text.txt")? == (150, 7, 0)
+    }
+}
+
+/// Compares recorded pictures of `record_fixed_pictures.mjs`: how many are the same, and how many are refused.
+priv fn compare_cells(file: str) -> (u64, u64) needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, BadScene } {
+    let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
+    let (same, refused) = (0u64, 0u64)
+    let wrong: Vec<str> = []
+    for i in 0..lines.len() / 2 {
+        let html = lines[2 * i]
+        match draw_page([], [], [], html, 160, 96, "")? {
+            .Err(why) => {
+                // Only this may stop one, not a warning or a fault further on.
+                if why == "position: fixed" || why == "position: absolute" { refused += 1 } else { wrong.push("$html\n$why") }
+            },
+            .Ok(pixels) => {
+                let parts = lines[2 * i + 1].split(" ")
+                let colors = [from_hex(c) for c in parts[0].split(",")]
+                let letters = std.bytes.of_str(parts[1])
+                let limit = if html.contains("opacity") { 3u8 } else { 1 }
+                let is_same = letters.len() == 240 && pixels.len() == 160 * 96 * 4
+                for cell in 0..letters.len() {
+                    let rgb = colors[(letters[cell] - '0').to_u64()]
+                    let color = [(rgb >> 16).to_u8(), (rgb >> 8 & 255).to_u8(), (rgb & 255).to_u8()]
+                    // Every pixel of the cell. Colours that are mixed more than once can be up to 3 steps off.
+                    for k in 0..64u64 {
+                        let at = ((cell / 20 * 8 + k / 8) * 160 + cell % 20 * 8 + k % 8) * 4
+                        for c in 0..3u64 { if std.num.max(pixels[at + c], color[c]) - std.num.min(pixels[at + c], color[c]) > limit { is_same = false } }
+                    }
+                }
+                if is_same { same += 1 } else { wrong.push(html.clone()) }
+            },
+        }
+    }
+    assert std.text.join([w.clone() for w in wrong[0..std.num.min(wrong.len(), 3)]], "\n") == ""
+    (same, refused)
+}
+
+test "fixed boxes are cut off and lie on each other as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (same, refused) = compare_cells("fixed-pictures.txt")?
+        assert "$same alike, $refused refused" == "77 alike, 23 refused"
+    }
+}
+
+test "a fixed box that leaves a clip from inside a box with opacity is reported" {
+    let clip = "width: 50px; height: 50px; overflow: hidden"
+    let box = "<div style=\"position: fixed; left: 0; top: 0; width: 20px; height: 20px; background-color: red\"></div>"
+    assert painted_reports([], "<div style=\"$clip\"><div style=\"opacity: 0.5\">$box</div></div>")? == ["BV5010 position: fixed"]
+    // Without the opacity it leaves the clip, and without the clip there is nothing to leave.
+    assert painted_reports([], "<div style=\"$clip\">$box</div>")? == [] && painted_reports([], "<div style=\"opacity: 0.5\">$box</div>")? == []
+}
+
+test "a fixed box among text without a place is reported by its name" {
+    provide { std.sys.Host } {
+        for (style, count) in [("", 1u64), ("left: 0", 1), ("top: 0", 1), ("left: 0; top: 0", 0), ("right: 0; bottom: 0", 0), ("inset: 0", 0)] {
+            let laid = lay_out_page(faces()?, "<div style=\"font-family: 'PT Serif'\">river <span style=\"position: fixed; $style\">x</span> bank</div>", 640, 360)?.1
+            assert laid.found.list.len() == count && laid.found.list.all({ r => r.code == "BV5001" && r.feature == "position: fixed" })
+        }
+    }
+}
+
+/// The rules are as Tailwind CSS 4 writes these classes.
+test "the classes of Tailwind for fixed boxes do the same as a style" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"width: 200px; height: 100px\"><div style=\"height: 300px\"></div><div></div><div></div></div>"))?
+    for (id, class) in [(3u32, "fixed inset-0 z-50"), (4, "fixed right-4 bottom-4 h-8 w-8")] { t.apply([.SetClass { id, class: class.clone() }])? }
+    let css = ":root, :host { --spacing: 0.25rem } .fixed { position: fixed } .inset-0 { inset: calc(var(--spacing) * 0) } .right-4 { right: calc(var(--spacing) * 4) } .bottom-4 { bottom: calc(var(--spacing) * 4) } .z-50 { z-index: 50 } .h-8 { height: calc(var(--spacing) * 8) } .w-8 { width: calc(var(--spacing) * 8) }"
+    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("a.css", css)], false, 640, 360))
+    assert codes_of(laid) == []
+    let boxes = boxes_of(t, laid)
+    assert boxes[2] == .Some((0, 0, 640 * 64, 360 * 64)) && boxes[3] == .Some((592 * 64, 312 * 64, 32 * 64, 32 * 64))
+    let layers = [b.style.layer for b in laid.boxes if b.style.position == .Fixed]
+    assert layers == [.Some(50), .None]
+}

@@ -2137,3 +2137,4 @@ object-position	right bottom right center	0
 object-position	right 10px bottom 20px	1	
 object-position	top 3px left 10%	1	
 object-position	left 1em center	0	
+position	fixed	1	

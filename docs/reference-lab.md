@@ -171,7 +171,7 @@ The image and blend captures are from Linux x86-64, where two Intel and six AMD 
 All numbers are CSS pixels from the top left of `#root`. The browser reports layout in steps of 1/64 px.
 
 - `path`: the child indexes from `#root`, counting elements only and including `<br>`.
-- `box`: the border box before transforms. `padding` and `border` are top, right, bottom, left.
+- `box`: the border box before transforms. An element with a `transform` still holds the boxes with `position: fixed` in it. `padding` and `border` are top, right, bottom, left.
 - `transform`, `transformOrigin`, `paintedBounds`: present when a transform changes the element. `paintedBounds` is the upright rectangle around the transformed box.
 - `fragments`: one rectangle per line for an inline element.
 - `text[].lines[]`: the pieces of one text node, one entry per line. `y` and `height` cover the font's ascent and descent, not the CSS line height. The browser does not expose the line box itself.

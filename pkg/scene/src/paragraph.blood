@@ -133,7 +133,7 @@ priv fn stays_in_flow(s: Style) -> bool {
 
 priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
     if stays_in_flow(s) {
-        found.error("BV5001", "position: absolute", "a box among text whose place depends on that text is not supported", source, "Set `top` or `bottom`, and `left` or `right`.")
+        found.error("BV5001", if s.position == .Fixed { "position: fixed" } else { "position: absolute" }, "a box among text whose place depends on that text is not supported", source, "Set `top` or `bottom`, and `left` or `right`.")
     }
 }
 
@@ -408,7 +408,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     if n.kind == .Text { return collect_text(place, n.text, look, mut p, mut b) }
     let made = style_in_line(n, place, at, look, p, mut b)
     if made[0].style.display == .None { return }
-    if made[0].style.position == .Absolute {
+    if made[0].style.position.is_out() {
         refuse_in_text(made[0].style, n.source, mut b.found)
         let box = b.boxes.len()
         place_box(n, box, mut p)
