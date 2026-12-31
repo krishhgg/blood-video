@@ -188,10 +188,16 @@ function between(from: Part, to: Part, segment: Segment, notes: { odd: boolean }
   return null;
 }
 
+/** For a message. An address can hold a whole picture. An emoji is not cut in half. */
+function shown(value: unknown): string {
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > 200 ? `${text.slice(0, 200).replace(/[\ud800-\udbff]$/, "")}…` : text;
+}
+
 function valueBetween(key: string, from: unknown, to: unknown, segment: Segment): unknown {
   if (to === undefined || to === null) return from; // Recorded: also if the next style does not have the property.
   if (typeof from === "number" && typeof to === "number") return segment.number(from, to);
-  const name = `${key}: ${JSON.stringify(from)} to ${JSON.stringify(to)}`;
+  const name = `${key}: ${shown(from)} to ${shown(to)}`;
   const readable = (value: unknown) => typeof value === "number" || typeof value === "string";
   if (from !== undefined && from !== null && !(readable(from) && readable(to))) {
     refuse("apiPart", "interpolateStyles()", `${name} is not between numbers or texts`, "Remotion makes 0 of it. Leave the property out, and set it beside the result.");
@@ -208,13 +214,13 @@ function valueBetween(key: string, from: unknown, to: unknown, segment: Segment)
       const value = plain(a) && plain(b) ? Number(parts[0] ?? 0) : parts.join(" ");
       // Recorded in observed-animation-utils-urls.json: url("a,b.png") becomes url("a, b.png"), which is another file.
       if (typeof from === "string" && fixedTexts(from) !== fixedTexts(String(value))) {
-        refuse("apiPart", "interpolateStyles()", `${name} has a text in quotes or an address, and Remotion returns another one: ${JSON.stringify(value)}`, "Leave the property out, and set it beside the result.");
+        refuse("apiPart", "interpolateStyles()", `${name} has a text in quotes or an address, and Remotion returns another one: ${shown(value)}`, "Leave the property out, and set it beside the result.");
       }
       return value;
     }
     if (notes.odd) refuse("apiPart", "interpolateStyles()", `${name} has a number where the other has a word, a colour or a function`, "Remotion goes to 0 there. Give both styles the same form.");
   }
-  throw new TypeError(`interpolateStyles() cannot go from ${JSON.stringify(from)} to ${JSON.stringify(to)} in ${JSON.stringify(key)}. Both need the same units, functions and words in the same order`);
+  throw new TypeError(`interpolateStyles() cannot go from ${shown(from)} to ${shown(to)} in ${JSON.stringify(key)}. Both need the same units, functions and words in the same order`);
 }
 
 export function interpolateStyles(input: number, inputRange: readonly number[], outputStylesRange: readonly CSSProperties[], options?: InterpolateStylesOptions): CSSProperties {

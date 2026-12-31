@@ -77,6 +77,12 @@ test("an address or a text in quotes stays as it is, or is an error by name", ()
   for (const value of ['url("a.png")', "url(a.png)", 'url("a  b.png")', 'url("a, b.png")', "linear-gradient(red, blue)"]) assert.equal(same(value), value);
   assert.equal(same("url( a.png )"), "url(a.png)");
   assert.equal(takeNoted().length, 6);
+  // A message does not repeat a whole picture.
+  const picture = (letter: string) => `url("data:image/png;base64,${letter.repeat(200_000)}")`;
+  assert.throws(() => same(picture("A")), (error: Error) => error.message.length < 1000 && error.message.includes("AAA…"));
+  assert.throws(() => interpolateStyles(0.5, [0, 1], [{ backgroundImage: picture("A") }, { backgroundImage: picture("B") }]), (error: Error) => error.message.length < 1000 && error.message.includes("BBB…"));
+  for (const space of ["", " "]) assert.throws(() => same(`"${space}  ${"👋".repeat(200)}"`), (error: Error) => error.message.isWellFormed());
+  assert.ok(takeNoted().every(({ message }) => message.length < 1000));
   // Reading a long one takes time that grows with its length.
   const start = performance.now();
   for (const value of [`url("data:image/png;base64, ${"A".repeat(3e6)}")`, `"${'\\"'.repeat(3e5)}`]) assert.equal(same(value), value);
