@@ -1,0 +1,36 @@
+namespace bvideo.contract
+
+/// Oklab for linear light. The numbers of `oklab_light` the other way round, for these tests only.
+priv fn oklab_of(red: f64, green: f64, blue: f64) -> [f64; 3] {
+    let p = cube_root(0.412221469470763 * red + 0.5363325372617349 * green + 0.051445993267502196 * blue)
+    let q = cube_root(0.21190349581782528 * red + 0.6806995506452345 * green + 0.10739695353694055 * blue)
+    let r = cube_root(0.08830245919005647 * red + 0.28171883913612156 * green + 0.6299787016738223 * blue)
+    [
+        0.210454268309314 * p + 0.7936177747023054 * q - 0.0040720430116193 * r
+        1.9779985324311684 * p - 2.42859224204858 * q + 0.450593709617411 * r
+        0.0259040424655478 * p + 0.7827717124575296 * q - 0.8086757549230774 * r
+    ]
+}
+
+test "every colour of sRGB can be a stop in Oklab" {
+    for i in 0..32768u64 {
+        // Steps of 8, and 255 instead of 248.
+        let step: fn(u64) -> f64 = { n => srgb_linear((if n == 31 { 255u64 } else { n * 8 }).to_f64() / 255.0) }
+        let c = oklab_of(step(i % 32), step(i / 32 % 32), step(i / 1024))
+        assert !is_unsure_stop(c[0].to_f32().to_f64(), c[1].to_f32().to_f64(), c[2].to_f32().to_f64())
+    }
+}
+
+test "a stop outside of sRGB is unsure if one of its three numbers is almost 0" {
+    // `p`, `q` and `r` in turn, on both sides of the limit, with a colour outside of sRGB.
+    for (l, a, b, want) in [(0.1732f64, -0.2815f64, -0.2245f64, true), (0.1779, 0.0528, 0.1338, true), (0.0, 0.1, 0.1, true), (0.75, -0.2, 0.14, false), (0.243, 0.0, 0.2, true)] {
+        assert is_unsure_stop(l, a, b) == want
+    }
+    // `r` is 0.0999 and 0.1001.
+    for (r, want) in [(0.0999f64, true), (0.1001, false), (-0.0999, true), (-0.1001, false)] {
+        let l = 0.3f64
+        assert is_unsure_stop(l, 0.0, (l - r) / 1.2914855480194092) == want
+    }
+    // Black and almost black.
+    for l in [0.0f64, 0.05, 0.09] { assert !is_unsure_stop(l, 0.0, 0.0) }
+}
