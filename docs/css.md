@@ -145,7 +145,7 @@ BV5001 names `aspect-ratio` where we do not know the rule: contents that are hig
 
 ### Containers
 
-With `container-type: inline-size` the contents of a box count as nothing for its own least and greatest width. So in a row, or in a box that is as wide as its contents, it can get narrow, and what is in it reaches out. With `size` the height does not come from the contents either. The margins of its children stay inside. `container-effects.tsv` has what does *not* change, as recorded: what lies on top of what, where absolute and `position: fixed` children refer to, and baselines.
+With `container-type: inline-size` the contents of a box count as nothing for its own least and greatest width. So in a row, or in a box that is as wide as its contents, it can get narrow, and what is in it reaches out. With `size` the height does not come from the contents either. The margins of its children stay inside. An empty `::before` or `::after` is different: margins go through it as if it were no container (`container-parts.tsv`, 432 layouts from Chromium on arm64). `container-effects.tsv` has what does *not* change, as recorded: what lies on top of what, where absolute and `position: fixed` children refer to, and baselines.
 
 `container-name` alone changes nothing. A container is only there to be asked: `@container` is BV2012, and the units `cqw`, `cqh`, `cqi`, `cqb`, `cqmin` and `cqmax` are errors. `scroll-state` is BV2002, a container on an image or around the video BV5001 or BV2013, and so is `size` on a button or together with `aspect-ratio`.
 

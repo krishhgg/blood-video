@@ -1,0 +1,432 @@
+#c::before { content: ''; display: block; container-type: normal;  }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: normal;  }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: normal;  }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: normal;  }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: normal;  }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: normal;  }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: normal; width: 50px }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: normal; width: 50px }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: normal; width: 50px }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: normal; width: 50px }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: normal; width: 50px }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: normal; width: 50px }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: normal; height: 0 }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: normal; height: 0 }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: normal; height: 0 }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: normal; height: 0 }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::before { content: ''; display: block; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: block; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: block; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: block; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: block; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: block; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: block; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: block; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: block; container-type: normal; min-height: 5px }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: block; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: block; container-type: normal; min-height: 5px }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ' '; display: block; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: 'x'; display: block; container-type: normal; padding-top: 1px }	0,36	0,21	27,9
+#c::after { content: ''; display: block; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ' '; display: block; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: 'x'; display: block; container-type: normal; padding-top: 1px }	0,36	0,21	27,9
+#c::before { content: ''; display: block; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ' '; display: block; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: 'x'; display: block; container-type: normal; border-top: 1px solid red }	0,36	0,21	27,9
+#c::after { content: ''; display: block; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ' '; display: block; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: 'x'; display: block; container-type: normal; border-top: 1px solid red }	0,36	0,21	27,9
+#c::before { content: ''; display: block; container-type: normal; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::before { content: ' '; display: block; container-type: normal; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::before { content: 'x'; display: block; container-type: normal; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::after { content: ''; display: block; container-type: normal; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::after { content: ' '; display: block; container-type: normal; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::after { content: 'x'; display: block; container-type: normal; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::before { content: ''; display: block; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ' '; display: block; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: 'x'; display: block; container-type: normal; overflow: hidden }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ' '; display: block; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: 'x'; display: block; container-type: normal; overflow: hidden }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::after { content: ''; display: block; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::before { content: ''; display: block; container-type: normal; position: relative }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: normal; position: relative }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: normal; position: relative }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: normal; position: relative }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: normal; position: relative }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: normal; position: relative }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: normal; white-space: pre }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::before { content: 'x'; display: block; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: normal; white-space: pre }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::after { content: 'x'; display: block; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: normal;  }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: normal;  }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: normal;  }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: normal;  }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: normal;  }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: normal;  }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: normal; width: 50px }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: normal; width: 50px }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: normal; width: 50px }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: normal; width: 50px }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: normal; width: 50px }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: normal; width: 50px }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: normal; height: 0 }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: flex; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: flex; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: flex; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: flex; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: flex; container-type: normal; height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: flex; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: flex; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: flex; container-type: normal; min-height: 5px }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: flex; container-type: normal; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: flex; container-type: normal; min-height: 5px }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ' '; display: flex; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: 'x'; display: flex; container-type: normal; padding-top: 1px }	0,36	0,21	27,9
+#c::after { content: ''; display: flex; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ' '; display: flex; container-type: normal; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: 'x'; display: flex; container-type: normal; padding-top: 1px }	0,36	0,21	27,9
+#c::before { content: ''; display: flex; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ' '; display: flex; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: 'x'; display: flex; container-type: normal; border-top: 1px solid red }	0,36	0,21	27,9
+#c::after { content: ''; display: flex; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ' '; display: flex; container-type: normal; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: 'x'; display: flex; container-type: normal; border-top: 1px solid red }	0,36	0,21	27,9
+#c::before { content: ''; display: flex; container-type: normal; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: ' '; display: flex; container-type: normal; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: 'x'; display: flex; container-type: normal; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::after { content: ''; display: flex; container-type: normal; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: ' '; display: flex; container-type: normal; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: 'x'; display: flex; container-type: normal; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::before { content: ''; display: flex; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: normal; overflow: hidden }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: normal; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: normal; overflow: hidden }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::before { content: ' '; display: flex; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::before { content: 'x'; display: flex; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::after { content: ''; display: flex; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::after { content: ' '; display: flex; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::after { content: 'x'; display: flex; container-type: normal; position: absolute }	6,9	6,0	6,9
+#c::before { content: ''; display: flex; container-type: normal; position: relative }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: normal; position: relative }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: normal; position: relative }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: normal; position: relative }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: normal; position: relative }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: normal; position: relative }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: normal; white-space: pre }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::before { content: 'x'; display: flex; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: normal; white-space: pre }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::after { content: 'x'; display: flex; container-type: normal; white-space: pre }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: inline-size;  }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: inline-size;  }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: inline-size;  }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: inline-size;  }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: inline-size;  }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: inline-size;  }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: inline-size; width: 50px }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: inline-size; width: 50px }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: inline-size; width: 50px }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: inline-size; width: 50px }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: inline-size; width: 50px }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: inline-size; width: 50px }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: inline-size; height: 0 }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: inline-size; height: 0 }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: inline-size; height: 0 }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: inline-size; height: 0 }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::before { content: ''; display: block; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: block; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: block; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: block; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: block; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: block; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: block; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: block; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: block; container-type: inline-size; min-height: 5px }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: block; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: block; container-type: inline-size; min-height: 5px }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ' '; display: block; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: 'x'; display: block; container-type: inline-size; padding-top: 1px }	0,36	0,21	27,9
+#c::after { content: ''; display: block; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ' '; display: block; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: 'x'; display: block; container-type: inline-size; padding-top: 1px }	0,36	0,21	27,9
+#c::before { content: ''; display: block; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ' '; display: block; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: 'x'; display: block; container-type: inline-size; border-top: 1px solid red }	0,36	0,21	27,9
+#c::after { content: ''; display: block; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ' '; display: block; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: 'x'; display: block; container-type: inline-size; border-top: 1px solid red }	0,36	0,21	27,9
+#c::before { content: ''; display: block; container-type: inline-size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::before { content: ' '; display: block; container-type: inline-size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::before { content: 'x'; display: block; container-type: inline-size; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::after { content: ''; display: block; container-type: inline-size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::after { content: ' '; display: block; container-type: inline-size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::after { content: 'x'; display: block; container-type: inline-size; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::before { content: ''; display: block; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ' '; display: block; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: 'x'; display: block; container-type: inline-size; overflow: hidden }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ' '; display: block; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: 'x'; display: block; container-type: inline-size; overflow: hidden }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ''; display: block; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ''; display: block; container-type: inline-size; position: relative }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: inline-size; position: relative }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: inline-size; position: relative }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: inline-size; position: relative }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: inline-size; position: relative }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: inline-size; position: relative }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: inline-size; white-space: pre }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::before { content: 'x'; display: block; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::after { content: ''; display: block; container-type: inline-size; white-space: pre }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::after { content: 'x'; display: block; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: inline-size;  }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: inline-size;  }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: inline-size;  }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: inline-size;  }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: inline-size;  }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: inline-size;  }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: inline-size; width: 50px }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: inline-size; width: 50px }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; width: 50px }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: inline-size; width: 50px }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: inline-size; width: 50px }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; width: 50px }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; height: 0 }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: flex; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: flex; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: flex; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: flex; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: flex; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; min-height: 5px }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: flex; container-type: inline-size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; min-height: 5px }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ' '; display: flex; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; padding-top: 1px }	0,36	0,21	27,9
+#c::after { content: ''; display: flex; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ' '; display: flex; container-type: inline-size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; padding-top: 1px }	0,36	0,21	27,9
+#c::before { content: ''; display: flex; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ' '; display: flex; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; border-top: 1px solid red }	0,36	0,21	27,9
+#c::after { content: ''; display: flex; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ' '; display: flex; container-type: inline-size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; border-top: 1px solid red }	0,36	0,21	27,9
+#c::before { content: ''; display: flex; container-type: inline-size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: ' '; display: flex; container-type: inline-size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::after { content: ''; display: flex; container-type: inline-size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: ' '; display: flex; container-type: inline-size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; margin: 3px 0 8px }	3,37	3,20	31,9
+#c::before { content: ''; display: flex; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; overflow: hidden }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: inline-size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; overflow: hidden }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ' '; display: flex; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ''; display: flex; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ' '; display: flex; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ''; display: flex; container-type: inline-size; position: relative }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: inline-size; position: relative }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; position: relative }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: inline-size; position: relative }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: inline-size; position: relative }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; position: relative }	0,35	0,20	26,9
+#c::before { content: ''; display: flex; container-type: inline-size; white-space: pre }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::before { content: 'x'; display: flex; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::after { content: ''; display: flex; container-type: inline-size; white-space: pre }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::after { content: 'x'; display: flex; container-type: inline-size; white-space: pre }	0,35	0,20	26,9
+#c::before { content: ''; display: block; container-type: size;  }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: size;  }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: size;  }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: size;  }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: size;  }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: size;  }	0,15	0,0	6,9
+#c::before { content: ''; display: block; container-type: size; width: 50px }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: size; width: 50px }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: size; width: 50px }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: size; width: 50px }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::before { content: ''; display: block; container-type: size; height: 0 }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: size; height: 0 }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: size; height: 0 }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: size; height: 0 }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::before { content: ''; display: block; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: block; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: block; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: block; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: block; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: block; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: block; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: block; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: block; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: block; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: block; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: block; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: block; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ' '; display: block; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: 'x'; display: block; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ''; display: block; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ' '; display: block; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: 'x'; display: block; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ''; display: block; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ' '; display: block; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: 'x'; display: block; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ''; display: block; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ' '; display: block; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: 'x'; display: block; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ''; display: block; container-type: size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::before { content: ' '; display: block; container-type: size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::before { content: 'x'; display: block; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: ''; display: block; container-type: size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::after { content: ' '; display: block; container-type: size; margin: 3px 0 8px }	8,9	8,0	8,9
+#c::after { content: 'x'; display: block; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: ''; display: block; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ' '; display: block; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: 'x'; display: block; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ' '; display: block; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: 'x'; display: block; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ''; display: block; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ''; display: block; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ''; display: block; container-type: size; position: relative }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: size; position: relative }	6,9	6,0	6,9
+#c::before { content: 'x'; display: block; container-type: size; position: relative }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: size; position: relative }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: size; position: relative }	6,9	6,0	6,9
+#c::after { content: 'x'; display: block; container-type: size; position: relative }	0,15	0,0	6,9
+#c::before { content: ''; display: block; container-type: size; white-space: pre }	6,9	6,0	6,9
+#c::before { content: ' '; display: block; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::before { content: 'x'; display: block; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::after { content: ''; display: block; container-type: size; white-space: pre }	6,9	6,0	6,9
+#c::after { content: ' '; display: block; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::after { content: 'x'; display: block; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: size;  }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: size;  }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: size;  }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: size;  }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: size;  }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: size;  }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: size; width: 50px }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: size; height: 0 }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: flex; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: flex; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: flex; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: flex; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: flex; container-type: size; height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: flex; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ' '; display: flex; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: 'x'; display: flex; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ''; display: flex; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: ' '; display: flex; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::after { content: 'x'; display: flex; container-type: size; min-height: 5px }	0,20	0,5	11,9
+#c::before { content: ''; display: flex; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ' '; display: flex; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: 'x'; display: flex; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ''; display: flex; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: ' '; display: flex; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::after { content: 'x'; display: flex; container-type: size; padding-top: 1px }	0,16	0,1	7,9
+#c::before { content: ''; display: flex; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ' '; display: flex; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: 'x'; display: flex; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ''; display: flex; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: ' '; display: flex; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::after { content: 'x'; display: flex; container-type: size; border-top: 1px solid red }	0,16	0,1	7,9
+#c::before { content: ''; display: flex; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: ' '; display: flex; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: 'x'; display: flex; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: ''; display: flex; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: ' '; display: flex; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::after { content: 'x'; display: flex; container-type: size; margin: 3px 0 8px }	3,17	3,0	11,9
+#c::before { content: ''; display: flex; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: size; overflow: hidden }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ' '; display: flex; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::before { content: 'x'; display: flex; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ''; display: flex; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::after { content: ' '; display: flex; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::after { content: 'x'; display: flex; container-type: size; position: absolute }	6,9	6,0	6,9
+#c::before { content: ''; display: flex; container-type: size; position: relative }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: size; position: relative }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: size; position: relative }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: size; position: relative }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: size; position: relative }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: size; position: relative }	0,15	0,0	6,9
+#c::before { content: ''; display: flex; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::before { content: ' '; display: flex; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::before { content: 'x'; display: flex; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::after { content: ''; display: flex; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::after { content: ' '; display: flex; container-type: size; white-space: pre }	0,15	0,0	6,9
+#c::after { content: 'x'; display: flex; container-type: size; white-space: pre }	0,15	0,0	6,9
