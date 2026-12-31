@@ -376,6 +376,12 @@ test("a listener for resize may put off its work with a timer, and then has to d
       SizeNeverAtRest: size((id, run) => { clearTimeout(id.current); id.current = setTimeout(run, 100); }),
       SizeFrame: size((id, run) => { cancelAnimationFrame(id.current); id.current = requestAnimationFrame(run); }),
       SizeFrameNotStopped: size((id, run) => { requestAnimationFrame(run); }),
+      // The same width each time, straight into the element and into a variable of a module.
+      WritesWidth: () => {
+        const at = useRef(null);
+        useEffect(() => { let id; const run = () => { clearTimeout(id); id = setTimeout(() => { inModule = window.innerWidth; at.current.style.width = inModule + "px"; }, 10); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+        return h("p", { ref: at }, useCurrentFrame() + " " + inModule);
+      },
       // Starts one only if there is a reason, and later there is none.
       OnlyIfNew: own((set) => { let seen = 0; return () => { if (seen === window.innerWidth) return; seen = window.innerWidth; setTimeout(() => set(seen), 10); }; }),
       // More than the simple form: two in one call.
@@ -418,6 +424,16 @@ test("a listener for resize may put off its work with a timer, and then has to d
         return h("p", null, useCurrentFrame() + " " + n);
       },
       TakesItselfAway: own((set) => { const run = () => { setTimeout(() => { window.removeEventListener("resize", run); set((n) => n + 1); }, 10); }; return run; }),
+      // What these write is no state of a component: straight into the element, and into a variable that is only read.
+      Writes: () => {
+        const at = useRef(null);
+        useEffect(() => { let id, k = 0; const run = () => { clearTimeout(id); id = setTimeout(() => { at.current.style.width = ++k + "px"; }, 10); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+        return h("p", { ref: at }, useCurrentFrame());
+      },
+      WritesModule: () => {
+        useEffect(() => { let id; const run = () => { clearTimeout(id); id = setTimeout(() => { inModule++; }, 10); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+        return h("p", null, useCurrentFrame() + " " + inModule);
+      },
       OtherInClosure: own((set) => { let id, k = 0; return () => { clearTimeout(id); k = 1 - k; id = setTimeout(() => set(window.innerWidth), 10 + k); }; }),
       // These count how often they were called.
       Short: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 10); }),
@@ -433,7 +449,7 @@ test("a listener for resize may put off its work with a timer, and then has to d
       AllInClosure: own((set) => { let k = 0, id; const show = () => set(k); return () => { clearTimeout(id); k++; id = setTimeout(show, 10); }; }),
       CountsBeforeItWaits: own((set) => { let k = 0, waits = false; return () => { k++; if (waits) return; waits = true; requestAnimationFrame(() => { waits = false; set(k); }); }; }),
     };`);
-  const same = { SizeTimer: "6 6x4", SizeTimerNotStopped: "6 6x4", SizeFrame: "6 6x4", SizeFrameNotStopped: "6 6x4", SizeNeverAtRest: "6 0x0", Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", OnlyIfNew: "6 6", TwoListeners: "6 6,6" };
+  const same = { SizeTimer: "6 6x4", SizeTimerNotStopped: "6 6x4", SizeFrame: "6 6x4", SizeFrameNotStopped: "6 6x4", SizeNeverAtRest: "6 0x0", Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", WritesWidth: "6 6", OnlyIfNew: "6 6", TwoListeners: "6 6,6" };
   for (const [scene, wanted] of Object.entries(same)) {
     // A new realm for each: the time does not go back.
     for (const [engine, realm] of await engines(t)) {
@@ -441,7 +457,7 @@ test("a listener for resize may put off its work with a timer, and then has to d
       assert.deepEqual([text, errors(diagnostics)], [wanted, []], `${scene}, ${engine}`);
     }
   }
-  for (const scene of ["Two", "TwoFrames", "Ticks", "Chain", "LooksAtTheTime", "WorkLooksAtTheTime", "StopsAnother", "AddedAgain", "Hides", "AddedInEachRender", "TakesItselfAway", "OtherInClosure", "Short", "Frame", "Stacks", "Longer", "Counts", "Other", "InClosure", "InModule", "InClosureFrame", "Toggles", "AllInClosure", "CountsBeforeItWaits"]) {
+  for (const scene of ["Two", "TwoFrames", "Ticks", "Chain", "LooksAtTheTime", "WorkLooksAtTheTime", "StopsAnother", "AddedAgain", "Hides", "AddedInEachRender", "TakesItselfAway", "Writes", "WritesModule", "OtherInClosure", "Short", "Frame", "Stacks", "Longer", "Counts", "Other", "InClosure", "InModule", "InClosureFrame", "Toggles", "AllInClosure", "CountsBeforeItWaits"]) {
     for (const [engine, realm] of await engines(t)) assert.deepEqual(errors((await viewer(await load(realm, FOLLOWS + script))(scene, 6)).diagnostics), scene === "Longer" || scene === "Other" ? ["BV3008", "BV3008"] : ["BV3008"], `${scene}, ${engine}`); // Those two do two things wrong.
   }
 });

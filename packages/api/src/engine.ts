@@ -15,7 +15,7 @@ import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
-import { MOST_FRAMES_IN_ORDER, type PutOff } from "./video-time.ts";
+import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
 
 /** `props` is a JSON object. */
 export type Request = { kind: "list"; props?: string } | { kind: "frame"; composition: string; props: string; frame: number };
@@ -115,9 +115,7 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
   } else if (pictured !== null && heardAgain.length > 0) {
     if (!isRenderedAgain) return renderEverything(order!.frame);
     if (!isSameSnapshot(pictured, pictureOf(stage.children))) {
-      const found = problem("notRepeatable", listenerFor(heardAgain), "it was called again, and then the same frame gave another picture, so the picture depends on how often the event came. In Remotion that differs with the number of tabs", "Let it write the same each time, such as size = window.innerWidth, or use width and height from useVideoConfig().");
-      addNew(diagnostics, found);
-      addNew(order!.soFar, found);
+      reportPicture(heardAgain);
     }
   }
   // Compared once. If the time follows the video, timers run after this. retryPutOff() looks at those that a listener has started.
@@ -129,6 +127,9 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
 function tell(found: Diagnostic): void {
   addNew(diagnostics, found);
   if (order !== null) addNew(order.soFar, found);
+}
+function reportPicture(events: string[]): void {
+  tell(problem("notRepeatable", listenerFor(events), "it was called again, and then the same frame gave another picture, so the picture depends on how often the event came. In Remotion that differs with the number of tabs", "Let it write the same each time, such as size = window.innerWidth, or use width and height from useVideoConfig()."));
 }
 function reportChange(name: string, isLarge: boolean): void {
   const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
@@ -142,34 +143,47 @@ function listen(one: Heard, run: () => void): void {
   if (wrong !== null) reportUnsure(one, wrong);
   else if (never !== null && one.type === "resize") tell(problem("timerLeft", listenerFor([one.type]), `${one.name} stops its timer of ${never} ms and starts it again in every frame, because the event comes in every frame. So what it waits for never happens, and the picture may differ`, "Write the size at once, without a timer, or use width and height from useVideoConfig().", null, "warning"));
 }
-/** The work that has run, what the components remembered after it, and what the listener has put off when it was called again. */
-let retried: { ran: PutOff; before: unknown[] | null; next: PutOff | undefined } | null = null;
+/** What is still to do for a listener whose work has run. React works after each. */
+let retried: (() => void)[] = [];
 /**
  * What a listener has put off must not change anything either when the event comes again. So once it has run, the listener is called again, and
- * what it puts off then runs at once. Returns false when there is nothing left to do.
+ * what it puts off then runs at once. What it writes to an element or to a variable of a module is only in the picture, so everything is
+ * rendered again before and after that. Returns false when there is nothing left to do.
  */
 function retryPutOff(mount: Mount): boolean {
-  if (retried === null) {
-    const ran = videoTime!.takeRun();
-    if (ran === undefined) return false;
-    const one = ran.by as Heard;
-    if (ran.wrong !== null) return (reportUnsure(one, ran.wrong), true);
-    const before = mount.snapshot();
-    let isThere = false;
-    const { wrong, started } = videoTime!.again(ran, () => void (isThere = callPageListener(one)));
-    if (!isThere) reportUnsure(one, "is taken away, or added again, before that has run");
-    else if (wrong !== null) reportUnsure(one, wrong);
-    else retried = { ran, before, next: started[0] };
-    return true;
-  }
-  const { ran, before, next } = retried;
-  if (next !== undefined) {
-    retried.next = undefined;
-    videoTime!.runNow(next);
-    return true;
-  }
-  retried = null;
-  if (!isSameSnapshot(before, mount.snapshot(), videoTime!.isRestarted)) reportChange(listenerFor([(ran.by as Heard).type]), before === null);
+  const step = retried.shift();
+  if (step !== undefined) return (step(), true);
+  const ran = videoTime!.takeRun();
+  if (ran === undefined) return false;
+  const one = ran.by as Heard;
+  if (ran.wrong !== null) return (reportUnsure(one, ran.wrong), true);
+  const [stage] = find(mount.container, STAGE);
+  if (stage === undefined) return true;
+  const showAll = () => {
+    renderEverything(stage.props["frame"] as number);
+    isRenderedAgain = false; // That is for the event itself.
+  };
+  let [before, picture]: [unknown[] | null, unknown[]] = [null, []];
+  retried = [
+    showAll,
+    () => {
+      [before, picture] = [mount.snapshot(), pictureOf(stage.children)];
+      let isThere = false;
+      const { wrong, started } = videoTime!.again(ran, () => void (isThere = callPageListener(one)));
+      const unsure = isThere ? wrong : "is taken away, or added again, before that has run";
+      if (unsure !== null) reportUnsure(one, unsure);
+      if (unsure !== null || started.length === 0) retried = [];
+      else videoTime!.runNow(started[0]!);
+    },
+    () => {
+      if (isSameSnapshot(before, mount.snapshot(), videoTime!.isRestarted)) return showAll();
+      retried = [];
+      reportChange(listenerFor([one.type]), before === null);
+    },
+    () => {
+      if (!isSameSnapshot(picture, pictureOf(stage.children))) reportPicture([one.type]);
+    },
+  ];
   return true;
 }
 /**
@@ -304,7 +318,7 @@ function copyOf(given: Request): Request {
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
 function callsBegin(): void {
-  retried = null;
+  retried = [];
   calls = 0;
   heardAgain = [];
   heard = new Set();
