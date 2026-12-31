@@ -70,6 +70,8 @@ priv struct Progress {
     /// Whether it is not over yet, or still has an effect. A browser then treats the element as with `will-change`: Web
     /// Animations Level 1, section 5.6.
     is_there: bool
+    /// The "before flag" of section 4.10: `steps()` has not made the step that is exactly here.
+    is_early: bool
 }
 
 /// Web Animations Level 1, sections 4.6 to 4.10. `local` is the time since the start, in ms.
@@ -78,7 +80,7 @@ priv fn progress(local: f64, delay: f64, duration: f64, count: f64, fill: Fill, 
     let inside = settled(local - delay)
     let is_before = inside < 0.0
     let is_after = !is_before && inside >= length
-    if (is_before && !(fill is .Backwards | .Both)) || (is_after && !(fill is .Forwards | .Both)) { return Progress { at: .None, is_there: is_before } }
+    if (is_before && !(fill is .Backwards | .Both)) || (is_after && !(fill is .Forwards | .Both)) { return Progress { at: .None, is_there: is_before, is_early: false } }
     let active = std.f64.clamp(inside, 0.0, length)
     let overall = if duration == 0.0 { if is_before { 0.0 } else { count } } else { active / duration }
     let round = overall.floor()
@@ -93,7 +95,10 @@ priv fn progress(local: f64, delay: f64, duration: f64, count: f64, fill: Fill, 
     }
     let is_odd = round % 2.0 == 1.0
     let goes_back = match turn { .Normal => false, .Reverse => true, .Alternate => is_odd, .AlternateReverse => !is_odd }
-    Progress { at: .Some(if goes_back { 1.0 - part } else { part }), is_there: true }
+    // Chromium computes a value anew only if the progress changes. So what counts before the start still counts exactly at the
+    // start, and also later if the count is 0: recorded.
+    let is_as_before = is_before || (delay > 0.0 && fill is .Backwards | .Both && (inside == 0.0 || count == 0.0))
+    Progress { at: .Some(if goes_back { 1.0 - part } else { part }), is_there: true, is_early: if is_as_before { !goes_back } else { is_after && goes_back } }
 }
 
 /// Moves the element to where its animations are. The later ones in the list count more: CSS Animations Level 1, section 4.2.
@@ -168,7 +173,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
         let easing = o.easing.clone()
         if from.1 is .Some(i) && stops[i].easing is .Some(own) { easing = own.clone() }
         // Section 5.3.4 of Web Animations. Where a place has no keyframe, the value under the animation counts.
-        let part = output_of(easing, (p - from.0) / (to.0 - from.0))
+        let part = output_of(easing, (p - from.0) / (to.0 - from.0), now.is_early)
         let (a, b) = (if from.1 is .Some(i) { stops[i].style.clone() } else { under.clone() }, if to.1 is .Some(i) { stops[i].style.clone() } else { under.clone() })
         let done = try {
             mix_property(name, a, b, part, colors_move, mut s)?

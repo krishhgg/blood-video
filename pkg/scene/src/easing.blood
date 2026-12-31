@@ -115,14 +115,16 @@ priv fn read_points(mut v: Values) -> Easing fails { BadValue } {
     .Points(out)
 }
 
-/// The output for an input from 0 to 1.
-priv fn output_of(e: Easing, x: f64) -> f64 {
+/// The output for an input from 0 to 1. `is_early` is the "before flag" of the step functions.
+priv fn output_of(e: Easing, x: f64, is_early: bool) -> f64 {
     match e {
         .Curve { x1, y1, x2, y2 } => if (x1 == y1 && x2 == y2) || x <= 0.0 || x >= 1.0 { x } else { on_curve(y1, y2, curve_place(x1, x2, x)) },
         .Steps { count, from_start, to_end } => {
-            // Section 2.3.1. The input is never below 0 or before the start here. A third of the time times 3 can be just below 1,
-            // and Chromium takes the next step then too: recorded.
-            let step = ((x * count * 1_000_000.0).round() / 1_000_000.0).floor() + if from_start { 0.0 } else { 1.0 }
+            // Section 2.3.1. The input is never below 0 here. A third of the time times 3 can be just below 1, and Chromium takes
+            // the next step then too: recorded.
+            let place = (x * count * 1_000_000.0).round() / 1_000_000.0
+            let step = place.floor() + if from_start { 0.0 } else { 1.0 }
+            if is_early && place == place.floor() { step = std.f64.max(step - 1.0, 0.0) }
             let jumps = count + if from_start == to_end { if to_end { -1.0 } else { 1.0 } } else { 0.0 }
             std.f64.min(step, jumps) / jumps
         },
