@@ -352,7 +352,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 end_group(mut groups, mut steps, list, matrix, fences, w, h)?
                 if list.commands[i] is .PopBackdrop { for _ in 0..extra.pop() ?? 0 { pop_box(mut fences, mut steps, groups) } }
             },
-            .PushBackdrop { shape, functions, opacity } => {
+            .PushBackdrop { shape, box, functions, opacity } => {
                 let edges = edges_of_clips(fences, groups, w, h)
                 let clips = clips_of_group(fences, steps, groups, w, h)
                 let rounds = clips.filter({ c => c.1 }).len()
@@ -361,7 +361,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 if edges is .Some(b) { push_box(mut fences, mut steps, b, .Whole, groups, i, w, h)? }
                 before = steps.len()
                 let boxes = if edges is .Some(_) { 1u64 } else { 0 }
-                let all = bounds_with_contents(list, i, .Some(shape.rect))
+                let all = bounds_with_contents(list, i, .Some(box))
                 let room = room_of(fences, fences.len(), w, h)
                 let between: Option<Pane> = .None
                 let weight = weight_of(opacity) ?? 0
@@ -380,6 +380,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                         let clips_before = fences.len()
                         push_shapes(mut fences, mut steps, kept, if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }, groups, i, w, h)?
                         let sight = room_of(fences, fences.len(), w, h)
+                        // On whole pixels it is only seen where the element is, or what sticks out of it.
+                        if is_move(matrix) && rest.x == 0.0 && rest.y == 0.0 { sight = common(sight, area_around(all, matrix, w, h)) }
                         before = steps.len()
                         if prepare_behind(mut plan, steps, groups, fences.len(), functions, pane, Spot { x: matrix.a, y: matrix.d }, sight, i, w, h)? is .Some((number, area)) {
                             // Like a clip with this box, moved back to where the picture begins.
@@ -397,7 +399,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                         before = steps.len()
                     }
                 }
-                if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && !is_one_box(list, i, shape.rect) && !has_text(list, i, matrix, w, h) {
+                if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && !is_one_box(list, i, box) && !has_text(list, i, matrix, w, h) {
                     let around = Matrix { e: matrix.e - pane.rest.x, f: matrix.f - pane.rest.y, ..matrix }
                     let faint = groups.len() > 0 && groups[groups.len() - 1].faint
                     let cut = is_cut(pane, room)
@@ -420,7 +422,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                         before = steps.len()
                     }
                 } else {
-                    if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && is_move(matrix) && !is_one_box(list, i, shape.rect) && box_of_clips(fences, groups, w, h) is .Some(b) {
+                    if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && is_move(matrix) && !is_one_box(list, i, box) && box_of_clips(fences, groups, w, h) is .Some(b) {
                         // With a text the contents stay where they are, but their edge counts once more. This clip takes the place of all others.
                         let whole = shared(moved(all, matrix), b)
                         if has_area(whole) {

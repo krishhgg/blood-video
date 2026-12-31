@@ -128,8 +128,9 @@ pub enum Command {
     PopMask,
     /// An element that changes what lies behind it. That is what the surface around it has so far in the box `shape`. It
     /// goes through `functions`, is cut by `shape`, and is drawn with `opacity`. What follows up to `PopBackdrop` is drawn
-    /// to a clear surface and composited once with `opacity`. `shape` does not cut that.
-    PushBackdrop { shape: RoundedRect, functions: Vec<Filter>, opacity: f32 },
+    /// to a clear surface and composited once with `opacity`. `shape` does not cut that. `box` is the border box as the
+    /// element's own background fills it. It can be a pixel larger or smaller than `shape`.
+    PushBackdrop { shape: RoundedRect, box: Rect, functions: Vec<Filter>, opacity: f32 },
     PopBackdrop,
 }
 
@@ -247,8 +248,8 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             s.push(.Masked, at)?
         },
         .PopMask => s.pop(.Masked, at)?,
-        .PushBackdrop { shape, functions, opacity } => {
-            if !shape_is_valid(shape) { fail invalid(at, "size is negative, or radii are negative or overlap") }
+        .PushBackdrop { shape, box, functions, opacity } => {
+            if !shape_is_valid(shape) || !rect_is_valid(box) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if functions.is_empty() { fail invalid(at, "a filter has no function") }
             for f in functions { check_filter(f, at)? }
             if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
@@ -682,9 +683,10 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
         .PushMask => out.push_u16_le(130),
         .UseMask => out.push_u16_le(131),
         .PopMask => out.push_u16_le(132),
-        .PushBackdrop { shape, functions, opacity } => {
+        .PushBackdrop { shape, box, functions, opacity } => {
             out.push_u16_le(133)
             put_shape(mut out, shape)?
+            put_rect(mut out, box)?
             put_count(mut out, functions.len())?
             for f in functions { put_filter(mut out, f)? }
             put_f32(mut out, opacity)?
@@ -852,10 +854,11 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         132 => Command.PopMask,
         133 => {
             let shape = get_shape(mut r)?
+            let box = get_rect(mut r)?
             let functions: Vec<Filter> = []
             for _ in 0..get_count(mut r, 5)? { functions.push(get_filter(mut r)?) }
             let opacity = get_f32(mut r)?
-            Command.PushBackdrop { shape, functions, opacity }
+            Command.PushBackdrop { shape, box, functions, opacity }
         },
         134 => Command.PopBackdrop,
         _ => fail invalid(at, "unknown command number"),

@@ -624,12 +624,13 @@ test "a mask has two parts, and each is closed before the next" {
 }
 
 test "a backdrop has a box, functions and an opacity" {
-    let behind: fn(f32, f32) -> Command = { deviation, opacity => .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: Radii { top_left: Point { x: 4.0, y: 4.0 }, top_right: Point { x: 0.0, y: 0.0 }, bottom_right: Point { x: 0.0, y: 0.0 }, bottom_left: Point { x: 0.0, y: 0.0 } } }, functions: if deviation == 9.0 { [] } else { [.Blur { deviation }] }, opacity } }
+    let behind: fn(f32, f32, f32) -> Command = { deviation, opacity, width => .PushBackdrop { shape: RoundedRect { rect: Rect { x: 0.0, y: 0.0, width: 8.0, height: 8.0 }, radii: Radii { top_left: Point { x: 4.0, y: 4.0 }, top_right: Point { x: 0.0, y: 0.0 }, bottom_right: Point { x: 0.0, y: 0.0 }, bottom_left: Point { x: 0.0, y: 0.0 } } }, box: Rect { x: 0.0, y: 0.0, width, height: 8.0 }, functions: if deviation == 9.0 { [] } else { [.Blur { deviation }] }, opacity } }
     // 9 stands for no function at all.
     let cases: Vec<(Vec<Command>, str)> = [
-        ([behind(2.0, 1.0), behind(2.0, 0.0), .PopBackdrop, .PopBackdrop], "ok"), ([behind(9.0, 1.0), .PopBackdrop], "a filter has no function")
-        ([behind(-1.0, 1.0), .PopBackdrop], "the amount of a filter is out of range"), ([behind(2.0, 1.5), .PopBackdrop], "opacity is outside 0 to 1")
-        ([behind(2.0, 1.0)], "a push has no pop"), ([behind(2.0, 1.0), .PopFilter], "pop does not match the last push"), ([.PushMask, behind(2.0, 1.0), .UseMask, .PopBackdrop, .PopMask], "pop does not match the last push")
+        ([behind(2.0, 1.0, 7.0), behind(2.0, 0.0, 7.0), .PopBackdrop, .PopBackdrop], "ok"), ([behind(9.0, 1.0, 7.0), .PopBackdrop], "a filter has no function")
+        ([behind(-1.0, 1.0, 7.0), .PopBackdrop], "the amount of a filter is out of range"), ([behind(2.0, 1.5, 7.0), .PopBackdrop], "opacity is outside 0 to 1")
+        ([behind(2.0, 1.0, 0.0), .PopBackdrop], "ok"), ([behind(2.0, 1.0, -1.0), .PopBackdrop], "size is negative, or radii are negative or overlap")
+        ([behind(2.0, 1.0, 7.0)], "a push has no pop"), ([behind(2.0, 1.0, 7.0), .PopFilter], "pop does not match the last push"), ([.PushMask, behind(2.0, 1.0, 7.0), .UseMask, .PopBackdrop, .PopMask], "pop does not match the last push")
     ]
     for (commands, want) in cases { assert "$commands: ${list_verdict([], commands)?}" == "$commands: $want" }
 }

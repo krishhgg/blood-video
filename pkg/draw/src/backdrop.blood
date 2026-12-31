@@ -204,7 +204,7 @@ priv fn root_of(groups: Vec<Group>) -> (u64, u64) {
     (first, if first > 0 { groups[first - 1].step + 1 } else { 0 })
 }
 
-/// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers it. Chromium draws that where it is.
+/// Whether the only drawing in the PushBackdrop `at` is one box in one colour that covers the box of the element, `own`. Chromium draws that where it is.
 priv fn is_one_box(list: bvideo.contract.DisplayList, at: u64, own: bvideo.contract.Rect) -> bool {
     let only: Option<bvideo.contract.Rect> = match list.commands[at + 1] {
         .FillRect { rect, .. } => .Some(rect),
@@ -253,10 +253,10 @@ priv fn has_text(list: bvideo.contract.DisplayList, at: u64, m: Matrix, w: u32, 
     false
 }
 
-/// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `box` if it has one. Where
+/// All that the contents of the PushBackdrop, PushLayer or PushClip `at` draw, in its space, together with its `border_box` if it has one. Where
 /// something sticks out of the box, it goes to a whole px.
-priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Option<bvideo.contract.Rect>) -> Bounds {
-    let own: Option<Bounds> = if box is .Some(r) { .Some(bounds_of(r)) } else { .None }
+priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, border_box: Option<bvideo.contract.Rect>) -> Bounds {
+    let own: Option<Bounds> = if border_box is .Some(r) { .Some(bounds_of(r)) } else { .None }
     let all = own
     let inner = 0u64
     let states: Vec<(Matrix, Option<Bounds>)> = [(IDENTITY, .None)]
@@ -274,10 +274,10 @@ priv fn bounds_with_contents(list: bvideo.contract.DisplayList, at: u64, box: Op
                 states.truncate(states.len() - 1)
             },
             .PushLayer { .. } | .PushGroup => open += 1,
-            .PushBackdrop { shape, .. } => {
+            .PushBackdrop { box, .. } => {
                 open += 1
                 inner += 1
-                if own is .Some(_) { drawn = .Some(bounds_of(shape.rect)) }
+                if own is .Some(_) { drawn = .Some(bounds_of(box)) }
             },
             .PopLayer => if open == 0 { break } else { open -= 1 },
             .PopBackdrop => if open == 0 { break } else {

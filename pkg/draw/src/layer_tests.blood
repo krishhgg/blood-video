@@ -37,6 +37,21 @@ priv fn corners(rect: bvideo.contract.Rect, field: str) -> bvideo.contract.Round
     if r.len() == 4 { rounded(rect, r[0], r[1], r[2], r[3]) } else { rounded(rect, r[0], r[0], r[0], r[0]) }
 }
 
+/// The functions of a backdrop from this word on.
+priv fn functions_of(word: Vec<str>, from: u64) -> Vec<bvideo.contract.Filter> {
+    let out: Vec<bvideo.contract.Filter> = []
+    for i in 0..(word.len() - from) / 2 {
+        let amount = (std.num.parse_f64(word[from + 1 + i * 2]) ?? 0.0).to_f32()
+        out.push(match word[from + i * 2] {
+            "brightness" => bvideo.contract.Filter.Brightness { amount },
+            "blur" => .Blur { deviation: amount },
+            "grayscale" => .Grayscale { amount },
+            _ => .Saturate { amount },
+        })
+    }
+    out
+}
+
 /// Adds one part of a drawing as testdata/capture_layers.mjs writes it. `open` has what `end` closes.
 priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>) needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
     let word = part.split(" ")
@@ -69,17 +84,17 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
         },
         // The box and its radius, the opacity, and the functions. What follows is drawn in the element.
         "backdrop" => {
-            let functions: Vec<bvideo.contract.Filter> = []
-            for i in 0..(v.len() - 6) / 2 {
-                let amount = v[i * 2 + 7]
-                functions.push(match word[7 + i * 2] {
-                    "brightness" => bvideo.contract.Filter.Brightness { amount },
-                    "blur" => .Blur { deviation: amount },
-                    "grayscale" => .Grayscale { amount },
-                    _ => .Saturate { amount },
-                })
-            }
-            add(mut s, .PushBackdrop { shape: corners(box(v[0], v[1], v[2], v[3]), word[5]), functions, opacity: v[5] })
+            let own = box(v[0], v[1], v[2], v[3])
+            add(mut s, .PushBackdrop { shape: corners(own, word[5]), box: own, functions: functions_of(word, 7), opacity: v[5] })
+            open.push(.PopBackdrop)
+        },
+        // The same at any place, with a colour for its background. `pkg/scene` puts it on whole pixels like this.
+        "pane" => {
+            let nearest: fn(f32) -> f32 = { n => (n + 0.5).floor() }
+            let (x, y) = (nearest(v[0]), nearest(v[1]))
+            let own = box(x, y, nearest(v[0] + v[2]) - x, nearest(v[1] + v[3]) - y)
+            add(mut s, .PushBackdrop { shape: corners(box(x, y, nearest(v[2]), nearest(v[3])), word[5]), box: own, functions: functions_of(word, 8), opacity: v[5] })
+            if word[7] != "-" { add(mut s, .FillRoundedRect { shape: corners(own, word[5]), color: rgba_of(word[7]) }) }
             open.push(.PopBackdrop)
         },
         "mask" => {

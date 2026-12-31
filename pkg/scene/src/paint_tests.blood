@@ -398,6 +398,22 @@ test "a scaled backdrop with an edge between two pixels gets a warning" {
     }
 }
 
+test "a backdrop is as large as the size of the element, rounded by itself" {
+    let sides: fn(bvideo.contract.Rect) -> str = { r => "${r.x} ${r.y} ${r.width} ${r.height}" }
+    for (style, pane, box) in [
+        ("left: 40.25px; top: 40px; width: 100.25px; height: 80px", "40.0 40.0 100.0 80.0", "40.0 40.0 101.0 80.0")
+        ("left: 40px; top: 40.5px; width: 80px; height: 100.5px", "40.0 41.0 80.0 101.0", "40.0 41.0 80.0 100.0")
+        ("left: 40.25px; top: 40.75px; width: 100.5px; height: 80.5px", "40.0 41.0 101.0 81.0", "40.0 41.0 101.0 80.0")
+        ("left: 40px; top: 40px; width: 100.4px; height: 80.6px", "40.0 40.0 100.0 81.0", "40.0 40.0 100.0 81.0")
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; $style; background-color: #123; backdrop-filter: blur(2px)\"></div>"))?
+        let commands = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands
+        let found = [if command is .PushBackdrop { shape, box, .. } { "${sides(shape.rect)}, ${sides(box)}" } else { "none" } for command in commands]
+        assert "$style: ${found[0]}" == "$style: $pane, $box"
+    }
+}
+
 test "a backdrop takes the place of the group for the opacity" {
     let box = "width: 40px; height: 30px; background-color: #000; backdrop-filter: blur(2px)"
     for (style, wanted) in [("", "behind fill end"), ("opacity: 0.5; transform: scale(2); overflow: hidden", "move behind fill end back"), ("height: 0", "behind end")] {

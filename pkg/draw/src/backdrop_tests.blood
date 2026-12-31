@@ -85,6 +85,26 @@ test "backdrops look like in Chromium" {
     }
 }
 
+test "backdrops whose place and size are parts of a pixel look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, missed, pixels, wrong) = (0u64, 0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "panes", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // These bounds were written down before the recording.
+            let is_scaled = name.starts_with("smaller") || name.starts_with("larger")
+            if d.largest <= (if name.contains("round") { 40 } else if is_scaled { 10 } else { 2 }) && d.ssim >= 0.99 { continue }
+            // Only scaled ones with an edge between two pixels miss them. They have a warning, and docs/drawing.md has them.
+            missed += 1
+            if !name.starts_with("larger") || d.largest > 54 || d.ssim < 0.995 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $missed $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "240 192 8 45255 adfce42c610ebc645749e3217a30f1550740f7777d8e13e028b6937f8bdedfa5"
+    }
+}
+
 test "cards that cut a backdrop between two pixels look like in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let all: Vec<u8> = []
@@ -124,7 +144,7 @@ test "a backdrop in several round boxes looks like in Chromium" {
 priv fn covered(side: u32, boxes: u64, count: u64) -> bvideo.contract.DisplayList {
     let commands = [fill(box(0.0, 0.0, 1.0, side.to_f32()), WHITE) for _ in 0..boxes]
     for _ in 0..count {
-        commands.push(.PushBackdrop { shape: rounded(box(0.0, 0.0, side.to_f32(), side.to_f32()), 0.0, 0.0, 0.0, 0.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 })
+        commands.push(.PushBackdrop { shape: rounded(box(0.0, 0.0, side.to_f32(), side.to_f32()), 0.0, 0.0, 0.0, 0.0), box: box(0.0, 0.0, side.to_f32(), side.to_f32()), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 })
         commands.push(.PopBackdrop)
     }
     small(side, side, commands)
@@ -142,7 +162,7 @@ test "backdrops have limits for their memory and for what is drawn again" {
 
 test "the end of a group is not the end of what is around it" {
     let pane = rounded(box(5.0, 5.0, 10.0, 10.0), 0.0, 0.0, 0.0, 0.0)
-    let glass: bvideo.contract.Command = .PushBackdrop { shape: pane, functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }
+    let glass: bvideo.contract.Command = .PushBackdrop { shape: pane, box: pane.rect, functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }
     let first = fill(box(6.0, 6.0, 2.0, 2.0), WHITE)
     let text: bvideo.contract.Command = .DrawGlyphs { font: 0, size: 10.0, color: hex(0, 1.0), glyphs: [bvideo.contract.Glyph { id: 1, x: 8.0, y: 12.0 }] }
     // A layer with a backdrop after the group.
@@ -209,8 +229,8 @@ priv fn on_page(page: Vec<bvideo.contract.Command>, parts: Vec<Vec<bvideo.contra
 
 test "a backdrop sees paths, thin lines and gradient tiles, and draws them" {
     provide { std.tasks.PoolTasks } {
-        let still: fn(f32) -> bvideo.contract.Command = { opacity => .PushBackdrop { shape: rounded(box(0.0, 0.0, 64.0, 48.0), 0.0, 0.0, 0.0, 0.0), functions: [.Brightness { amount: 1.0 }], opacity } }
-        let grey: bvideo.contract.Command = .PushBackdrop { shape: rounded(box(0.0, 0.0, 64.0, 48.0), 0.0, 0.0, 0.0, 0.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }
+        let still: fn(f32) -> bvideo.contract.Command = { opacity => .PushBackdrop { shape: rounded(box(0.0, 0.0, 64.0, 48.0), 0.0, 0.0, 0.0, 0.0), box: box(0.0, 0.0, 64.0, 48.0), functions: [.Brightness { amount: 1.0 }], opacity } }
+        let grey: bvideo.contract.Command = .PushBackdrop { shape: rounded(box(0.0, 0.0, 64.0, 48.0), 0.0, 0.0, 0.0, 0.0), box: box(0.0, 0.0, 64.0, 48.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }
         let page: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 64.0, 48.0), 0xf0e8d0), tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0))]
         for c in one_of_each() {
             let alone = with_tile(on_page(page, [[c.clone()]]))?
@@ -236,12 +256,12 @@ test "a group for one box counts in a backdrop as one for a scale" {
         for is_group in [true, false] {
             let list: Vec<bvideo.contract.Command> = [page.clone(), tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0)), .PushClip { shape: rounded(box(4.4, 3.3, 50.0, 40.0), 0.0, 0.0, 0.0, 0.0) }, .PushLayer { opacity: 0.6 }]
             for around in [true, false] {
-                if around { list.push(.PushBackdrop { shape: rounded(box(6.0, 5.0, 30.0, 24.0), 4.0, 4.0, 4.0, 4.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }) }
+                if around { list.push(.PushBackdrop { shape: rounded(box(6.0, 5.0, 30.0, 24.0), 4.0, 4.0, 4.0, 4.0), box: box(6.0, 5.0, 30.0, 24.0), functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }) }
                 list.push(.PushTransform { matrix: larger, pure_scale: !is_group })
                 if is_group { list.push(.PushGroup) }
                 for c in one_of_each()[..2] { list.push(c.clone()) }
                 // It is no end of what this one sees.
-                list.push(.PushBackdrop { shape: rounded(box(20.0, 9.0, 30.0, 24.0), 0.0, 0.0, 0.0, 0.0), functions: [.Saturate { amount: 0.3 }], opacity: 1.0 })
+                list.push(.PushBackdrop { shape: rounded(box(20.0, 9.0, 30.0, 24.0), 0.0, 0.0, 0.0, 0.0), box: box(20.0, 9.0, 30.0, 24.0), functions: [.Saturate { amount: 0.3 }], opacity: 1.0 })
                 list.push(.PopBackdrop)
                 if is_group { list.push(.PopLayer) }
                 list.push(.PopTransform)

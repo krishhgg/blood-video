@@ -320,12 +320,12 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
             p.refuse(at, "backdrop-filter", "it is not supported together with `filter` or a mask on the same element", "Put one of them on an element around it or in it.")
         } else if !p.around.is_empty() {
             p.refuse(at, "backdrop-filter", "it is not supported inside of an element with `blur()` or `drop-shadow()`", "Put the element beside the one with the filter.")
-        } else if (m[0] - 1.0).abs() > 0.00001 && ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) {
+        } else if (m[0] - 1.0).abs() > 0.00001 && (ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) || ends_between_pixels(mapped(m, extent_of(p.pane(at).rect)))) {
             p.warn_of_scaled_backdrop(at)
         }
     }
     if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "before it in the same group") }
-    p.commands.push(.PushBackdrop { shape: p.shape(at), functions: s.backdrop.clone(), opacity: f(s.opacity) })
+    p.commands.push(.PushBackdrop { shape: p.pane(at), box: p.shape(at).rect, functions: s.backdrop.clone(), opacity: f(s.opacity) })
     let c = p.cut()
     if s.opacity > 0.0 && c.soft > 1 && c.is_round && c.is_between { p.warn_of_round_clips(at) }
     p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c.area) { .Some(c.area) } else { .None }, false))
@@ -358,6 +358,11 @@ fn Painter.warn_of_scaled_backdrop(mut p: Painter, at: u64) {
 
 fn Painter.warn_of_round_clips(mut p: Painter, at: u64) {
     p.found.warning("BV5013", "backdrop-filter", "several boxes with `overflow: hidden` are around this element, with round corners, and one of them lies between two pixels here, so the picture may differ. Look at the corners and edges of those boxes", p.boxes[at].source.clone(), "Use one box with `overflow: hidden`, or move the boxes to whole pixels.")
+}
+
+priv fn extent_of(r: bvideo.contract.Rect) -> Extent {
+    let (x, y) = (r.x.to_f64(), r.y.to_f64())
+    Extent { left: x, top: y, right: x + r.width.to_f64(), bottom: y + r.height.to_f64() }
 }
 
 /// Whether a side is not on a whole pixel.
@@ -494,8 +499,18 @@ fn Painter.edges(p: Painter, at: u64) -> (f64, f64, f64, f64) {
 priv fn radius(c: Corner, width: f64, height: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: f(part_of(c.x, width)), y: f(part_of(c.y, height)) } }
 
 /// The border box with its round corners.
-fn Painter.shape(p: Painter, at: u64) -> bvideo.contract.RoundedRect {
-    let (x, y, w, h) = p.edges(at)
+fn Painter.shape(p: Painter, at: u64) -> bvideo.contract.RoundedRect { p.rounded(at, p.edges(at)) }
+
+/// The box in which `backdrop-filter` changes what lies behind the element. It begins like the border box, but its size is that of the
+/// element, rounded by itself. So it can end a pixel before the border box or after it.
+fn Painter.pane(p: Painter, at: u64) -> bvideo.contract.RoundedRect {
+    let (x, y, _, _) = p.edges(at)
+    p.rounded(at, (x, y, snap(p.placed[at].width).to_f64(), snap(p.placed[at].height).to_f64()))
+}
+
+/// A box in whole pixels with the round corners of the element.
+fn Painter.rounded(p: Painter, at: u64, edges: (f64, f64, f64, f64)) -> bvideo.contract.RoundedRect {
+    let (x, y, w, h) = edges
     let c = p.boxes[at].style.corners
     // Percentages are of the size before it is rounded to pixels.
     let (width, height) = (p.placed[at].width.to_f64() / 64.0, p.placed[at].height.to_f64() / 64.0)

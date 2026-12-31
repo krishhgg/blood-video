@@ -81,7 +81,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 130 | PushMask | |
 | 131 | UseMask | |
 | 132 | PopMask | |
-| 133 | PushBackdrop | `shape: RoundedRect`, `functions: Filter[]`, `opacity: f32` |
+| 133 | PushBackdrop | `shape: RoundedRect`, `box: Rect`, `functions: Filter[]`, `opacity: f32` |
 | 134 | PopBackdrop | |
 
 Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–127 text, 128–159 filters and effects. The rest are unassigned.
@@ -140,18 +140,18 @@ What is drawn between PushMask and UseMask is the mask, and what is drawn betwee
 They are elements with the CSS property `backdrop-filter`. What lies behind such an element is changed and put on top of itself, and then the element is drawn over it.
 
 1. **What lies behind it** is all that the surface around it has so far. That surface begins at the innermost PushLayer with an opacity below 1, PushFilter, PushMask, UseMask or PushBackdrop that is still open, or it is the page. These are the [backdrop roots](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2 that the list has. PushTransform and PushClip are none, also not a [pure scale](#pure-scales), and neither is a PushLayer with an opacity of 1. A writer that opens another kind of group for a reason that is not in CSS needs a mark for it, and a later command for `clip-path` has to be a root.
-2. **The box.** Chromium takes whole pixels: from `floor` of the left and upper edge of `shape` on the surface, `ceil` of its width and height. The page cuts the box, and so do the clips around a group that is the surface. The clips inside that group only cut what is drawn.
+2. **The box.** `shape` begins at the whole pixel nearest to the element's border box, and its width and height are those of the element, each rounded by itself. `box` is the border box as the background fills it: both of its edges are rounded. So `shape` can end one pixel before `box` or after it. Chromium takes whole pixels: from `floor` of the left and upper edge of `shape` on the surface, `ceil` of its width and height. The page cuts the box, and so do the clips around a group that is the surface. The clips inside that group only cut what is drawn.
 3. **The functions** are those of a [filter](#filters), with the same averages and the same rounding. A blur reads nothing outside of the box. It mirrors the pixels at its edges, and those at the edge count twice: `c b a | a b c`. Where the box is cut, it mirrors there.
-4. **The result** is cut like by a PushClip with `shape`, moved back to the whole pixel where the box begins. The open clips cut it too. It is drawn once with `opacity`.
+4. **The result** is cut like by a PushClip with `shape`, moved back to the whole pixel where the box begins. If nothing is scaled and the box begins at a whole pixel, only that part is drawn that lies in the whole pixels around `box` and all that sticks out of it. A blur still mirrors at the end of `shape`. The open clips cut it too. It is drawn once with `opacity`.
 5. **The contents** are drawn to a clear surface and composited with `opacity` too, after the result and not together with it. `shape` does not cut them.
 
 - **A group that changes nothing** is still a root, such as `blur(0)` or an opaque mask. The writer must not leave it out if a PushBackdrop is in it.
 - **Between two pixels.** If the box does not begin at a whole pixel, Chromium draws the contents as if it did, and then moves the finished picture.
-  - The picture has the whole pixels of the box and of all that sticks out of it. It is clear where nothing is drawn. Where something sticks out, it goes to the next whole px of the space that the PushBackdrop is in.
+  - The picture has the whole pixels of `box` and of all that sticks out of it. It is clear where nothing is drawn. Where something sticks out, it goes to the next whole px of the space that the PushBackdrop is in.
   - A part `f` of a pixel gives `(k * own + (16 - k) * before) / 16` with `k = floor(16 * (1 - f))`. At its two ends the picture repeats its last pixel, and covers as much of the pixel there as its exact place does. If the surface or an open clip cuts off a whole column or row of the picture, it covers such a pixel fully or not at all: the middle of the pixel decides.
-  - The last column and row are left out if `shape` itself does not reach them.
-  - Everything is drawn where it is, as in any other group, if a DrawGlyphs in the contents can be seen, or if they are only one square box in one colour that covers `shape`. A DrawGlyphs in a PushBackdrop inside does not count.
-  - With such a DrawGlyphs, and without a scale or a round clip, the contents are cut once more at the exact edges of the box and of all that sticks out of it. An edge there counts twice. If a whole column or row is cut off, the middle of the pixel decides here too.
+  - The last column and row are left out if `box` itself does not reach them.
+  - Everything is drawn where it is, as in any other group, if a DrawGlyphs in the contents can be seen, or if they are only one square box in one colour that covers `box`. A DrawGlyphs in a PushBackdrop inside does not count.
+  - With such a DrawGlyphs, and without a scale or a round clip, the contents are cut once more at the exact edges of `box` and of all that sticks out of it. An edge there counts twice. If a whole column or row is cut off, the middle of the pixel decides here too.
 - **Clips with round corners** in the same group as the PushBackdrop:
   - One, with corners that are parts of circles: it cuts the contents twice, and the result once. With elliptical corners it cuts both once.
   - Several: each cuts the contents once. Only the outermost round one cuts the result with its corners. Of the others the result keeps all pixels that their boxes touch.
