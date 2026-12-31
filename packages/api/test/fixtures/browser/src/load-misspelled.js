@@ -1,0 +1,1 @@
+globalThis.width = windw.innerWidth;
