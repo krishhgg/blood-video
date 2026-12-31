@@ -270,16 +270,43 @@ priv fn reports_of(page: str) -> Vec<str> fails { BadScene } {
 
 priv fn icon_with(style: str) -> str { "<svg width=\"20\" height=\"20\" style=\"$style\"><rect width=\"9\" height=\"9\" fill=\"red\"></rect></svg>" }
 
-test "an <svg> in a line of text is an error by name, whatever is around it" {
-    // The search for blocks in a line must not go into the drawing, whose attributes are no styles of HTML.
-    for style in ["", "display: inline-block", "display: inline-flex", "vertical-align: middle"] {
-        let one = icon_with(style)
-        for html in [one.clone(), "<span>$one</span>", "<span><b>$one</b></span>", "<span>$one<div></div></span>"] {
-            assert reports_of("<div>$html</div>")? == ["BV5001 <svg> among text"]
+/// The width and height of each `<svg>` in a line of 20 px text, in px, and what is reported.
+priv fn icon_sizes(html: str, css: str = "") -> (Vec<(f64, f64)>, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, BadScene, font.Malformed, font.Unsupported } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: block; font-family: Poppins; font-size: 20px\">$html</div>"))?
+    for i in 1..t.nodes.len() { t.nodes[i].class = "c$i" }
+    let laid = lay_out(t, [], faces()?, 640, 360, Sheets.read([("a.css", css.clone())], false, 640, 360))
+    ([(laid.placed[i].width.to_f64() / 64.0, laid.placed[i].height.to_f64() / 64.0) for i in 0..laid.boxes.len() if laid.boxes[i].content is .Drawing { .. }], ["${d.code} ${d.feature}" for d in laid.found.list])
+}
+
+test "an <svg> in a line of text is a box in the line, whatever is around it" {
+    provide { std.sys.Host } {
+        // The search for blocks in a line must not go into the drawing, whose attributes are no styles of HTML.
+        for style in ["", "display: inline-block", "display: inline-flex", "vertical-align: middle", "display: block", "position: absolute; left: 0; top: 0"] {
+            let one = icon_with(style)
+            for html in [one.clone(), "a $one b", "<span>$one</span>", "<span>a <b>$one</b></span>", "<span>$one<div></div></span>"] {
+                let (sizes, found) = icon_sizes(html)?
+                // As a block between words it is refused by name, like every other block there.
+                let wanted: Vec<str> = if style == "display: block" && html.starts_with("<span>a") { ["BV5001 a block in an inline element"] } else { [] }
+                assert "$html ${sizes.len()} $found" == "$html 1 $wanted" && sizes[0] == (20.0, 20.0)
+            }
         }
+        assert icon_sizes("a ${icon_with("display: none")}")? == ([], [])
+        // SVG 2, 7.2: `width` and `height` are properties, so `em` is that of the `<svg>` itself. A rule wins over them, and `style` over a rule.
+        let sized: fn(str) -> str = { more => "a <svg $more></svg>" }
+        assert icon_sizes(sized("width=\"1em\" height=\"1.5em\""))? == ([(20.0, 30.0)], []) && icon_sizes(sized("width=\"1rem\" height=\"0em\""))? == ([(16.0, 0.0)], [])
+        assert icon_sizes(sized("width=\"1em\" height=\"2em\" style=\"font-size: 10px\""))? == ([(10.0, 20.0)], [])
+        assert icon_sizes(sized("width=\"1em\" height=\"1em\""), "svg { width: 2em; height: 7px }")? == ([(40.0, 7.0)], []) && icon_sizes(sized("style=\"width: 9px; height: 9px\""), "svg { width: 2em; height: 7px }")? == ([(9.0, 9.0)], [])
+        // The size that is left if the style takes one away is not known.
+        assert icon_sizes(sized("width=\"1em\" height=\"1em\" style=\"width: auto\""))?.1 == ["BV5001 <svg> without a size"]
+        for bad in ["-1em", "1ex", "50%", "1em 2em", "em"] { assert icon_sizes(sized("width=\"$bad\" height=\"9\""))?.1.contains("BV3021 width=\"$bad\"") }
+        // Only on the outer one. An `<svg>` in it has no size here at all.
+        assert icon_sizes("<svg width=\"9\" height=\"9\"><rect width=\"1em\" height=\"9\"></rect></svg>")?.1 == ["BV3021 width=\"1em\""]
     }
-    let block = icon_with("display: block")
-    for html in [block.clone(), "<span>$block</span>", icon_with("position: absolute; left: 0; top: 0"), icon_with("display: none")] { assert reports_of("<div>$html</div>")? == [] }
+}
+
+test "random lines with an <svg> are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("svg-in-lines.txt")? == (200, 0, 0) }
 }
 
 test "an inline block takes no baseline from an <svg> in it, as in Chromium" {

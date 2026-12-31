@@ -7,6 +7,7 @@
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs isolates 901 400 > new.txt
+//   node pkg/scene/testdata/record_text.mjs icons 20261231 200 > pkg/scene/testdata/svg-in-lines.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -20,6 +21,8 @@
 // recorded with those fonts, too. "isolates" has the layouts of "random" and of "edges" in turn, in which some of the
 // <span> are an element with `unicode-bidi: isolate`: a block element with `display: inline`, or one with `dir`.
 // isolates.txt has 124 layouts from its seeds 901 and 902, among them all that differ, and 12 chosen ones.
+// "icons" is "random" with an empty <svg> in the lines: sizes from attributes and `style`, every `vertical-align`, margins
+// and `position: relative`.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -62,12 +65,33 @@ function look(isBlock) {
   return out;
 }
 
+const isIcons = process.argv[2] === "icons";
+
+function icon() {
+  const side = () => pick(["16", "24", "20", "13.3", "33px", "1em", "1.2em", "1rem", "0"]);
+  const css = () => pick(["12px", "0.8em", "18.4px", "1em", "40px"]);
+  const out = [];
+  const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
+  // Both sides are always known: from the attributes, or from the style, which wins.
+  const inStyle = some(0.35);
+  if (inStyle) out.push(`width: ${css()}`, `height: ${css()}`);
+  add(0.6, "vertical-align", ["baseline", "middle", "super", "sub", "text-top", "text-bottom", "top", "bottom", "-0.125em", "-2px", "3.3px", "-0.2em"]);
+  add(0.3, "margin", ["0 4px", "0 0 0 0.4em", "3px 0", "-2px 1px", "0 auto"]);
+  add(0.15, "margin-right", ["6px", "0.25em", "-3px"]);
+  add(0.2, "display", ["inline", "inline-block", "inline-flex"]);
+  add(0.1, "font-size", ["10px", "1.5em"]);
+  if (some(0.15)) out.push("position: relative", `top: ${pick(["1px", "-0.1em", "2.5px"])}`);
+  const attributes = !inStyle || some(0.5) ? `width="${side()}" height="${side()}" ` : "";
+  return `<svg ${some(0.5) ? 'viewBox="0 0 24 24" ' : ""}${attributes}style="${out.join("; ")}"></svg>`;
+}
+
 function inline(depth) {
   let out = "";
   for (let n = Math.floor(next() * 5); n > 0; n--) {
     const kind = next();
     if (kind < 0.25 && depth < 3) out += `<span style="${look(false).join("; ")}">${inline(depth + 1)}</span>`;
     else if (kind < 0.3) out += "<br />";
+    else if (isIcons && kind < 0.65) out += gap() + icon() + gap();
     else if (kind < 0.33) out += "<!---->";
     else for (let k = Math.floor(next() * 6); k > 0; k--) out += gap() + pick(words) + (some(0.3) ? gap() : "");
   }

@@ -423,11 +423,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
         b.last = 0
         return
     }
-    if n.text == "svg" {
-        b.found.error("BV5001", "<svg> among text", "an <svg> in a line of text is not supported yet", n.source, "Put the text beside it in an element of its own, or give the <svg> `display: block`.")
-        return
-    }
-    if made[0].style.display == .InlineBlock || made[0].style.display == .InlineFlex || (n.text == "img" && made[0].style.display == .Inline) {
+    if made[0].style.display == .InlineBlock || made[0].style.display == .InlineFlex || ((n.text == "img" || n.text == "svg") && made[0].style.display == .Inline) {
         let box = b.boxes.len()
         place_image(box, look, mut p)
         add(t, images, faces, at, mut made[0], mut b)
