@@ -111,6 +111,12 @@ const cases: Record<string, ComponentType> = {
     useEffect(() => void animate(x, 100), [x]);
     return <motion.div style={{ x }} />;
   },
+  // Neither asks for the time. The second makes a new component for each frame.
+  MotionStyle: () => <motion.div style={{ x: useCurrentFrame() }} />,
+  MotionKeyed: () => {
+    const frame = useCurrentFrame();
+    return <motion.div key={frame} style={{ x: frame }} />;
+  },
   // Asks, and then shows what the project has set for its stacks.
   Settings: () => {
     const settings = Error as unknown as { stackTraceLimit: number; prepareStackTrace: () => string };

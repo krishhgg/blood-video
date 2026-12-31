@@ -1,0 +1,38 @@
+namespace bvideo.render
+
+/// `yes` or `no`, or what is reported.
+priv fn replaces(output: str, entry: str, argument: Option<bool>, command: Option<ForCommand>) -> str needs { std.sys.Fs } {
+    match try may_replace(output, entry, argument, command) {
+        .Ok(yes) => if yes { "yes" } else { "no" },
+        .Err(s) => "${s.list[0].diagnostic.code} ${s.list[0].diagnostic.fix}",
+    }
+}
+
+test "older frames stay if there is a config and nobody has read whether it keeps them" {
+    let ask = "BV6020 Give --overwrite to replace it, or the name of a new folder."
+    provide { std.sys.MemFs } {
+        for folder in ["/config/src", "/plain/src", "/old"] { std.sys.Fs.make_dir_all(folder)? }
+        for path in ["/config/remotion.config.ts", "/config/src/index.ts", "/plain/src/index.ts", "/old/000000.png"] { std.sys.Fs.write(path, [])? }
+        let (config, plain) = ("/config/src/index.ts", "/plain/src/index.ts")
+        assert replaces("/old", config, .None, .None) == ask
+        assert replaces("/old", plain, .None, .None) == "yes"
+        // Nothing is there, and what appears meanwhile stays too.
+        assert replaces("/new", config, .None, .None) == "no"
+        // The argument decides, and then what the bundler has read.
+        for command in [Option<ForCommand>.None, .Some(ForCommand {}), .Some(ForCommand { overwrite: .Some(false) }), .Some(ForCommand { overwrite: .Some(true) })] {
+            assert replaces("/old", config, .Some(true), command) == "yes" && replaces("/old", config, .Some(false), command) == "no"
+        }
+        for (overwrite, answer) in [(Option<bool>.None, "yes"), (.Some(true), "yes"), (.Some(false), "no")] {
+            assert replaces("/old", config, .None, .Some(ForCommand { overwrite })) == answer
+        }
+        // A bundle inside the project has the same config above it.
+        std.sys.Fs.make_dir_all("/config/build")?
+        assert replaces("/old", "/config/build", .None, .None) == ask
+        for end in ["js", "mts", "mjs", "cts", "cjs"] {
+            std.sys.Fs.make_dir_all("/$end/src")?
+            std.sys.Fs.write("/$end/remotion.config.$end", [])?
+            std.sys.Fs.write("/$end/src/index.ts", [])?
+            assert (end.clone(), replaces("/old", "/$end/src/index.ts", .None, .None)) == (end.clone(), ask.clone())
+        }
+    }
+}

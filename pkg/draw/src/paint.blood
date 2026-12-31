@@ -26,13 +26,20 @@ priv fn rgba(c: bvideo.contract.Color, opacity: f32) -> Rgba {
     Rgba { r: to_byte(c.r.to_f64() * scale), g: to_byte(c.g.to_f64() * scale), b: to_byte(c.b.to_f64() * scale), a }
 }
 
-priv enum Paint {
-    Solid { color: Rgba },
-    Linear { gradient: Gradient },
+/// The colour as if its alpha were 1.
+priv fn without_alpha(c: bvideo.contract.Color) -> Rgba {
+    if c.a == 0.0 { return Rgba { r: 0, g: 0, b: 0, a: 255 } }
+    let scale = 255.0 / c.a.to_f64()
+    Rgba { r: to_byte(c.r.to_f64() * scale), g: to_byte(c.g.to_f64() * scale), b: to_byte(c.b.to_f64() * scale), a: 255 }
 }
 
-/// Colours along a line, already in surface coordinates: the offset at a point is `x * p.x + y * p.y + c`.
-priv struct Gradient { x: f64, y: f64, c: f64, parts: Vec<Part> }
+priv enum Paint {
+    Solid { color: Rgba },
+    /// A gradient.
+    Mixed { blend: Blend },
+}
+
+priv const CLEAR: Rgba = Rgba { r: 0, g: 0, b: 0, a: 0 }
 
 /// From offset `from` to the next part, the colour is `start + slope * (offset - from)`, in 1/255.
 priv struct Part { from: f64, start: [f64; 4], slope: [f64; 4] }
@@ -47,7 +54,8 @@ priv const FLAT: [f64; 4] = [0.0; 4]
 /// Far from the end of f64, and far above every gradient whose colours can be told apart.
 priv const STEEPEST: f64 = 1.0e200
 
-/// The paint for a gradient from `start` to `end` in the coordinates that `m` maps to the surface.
+/// The paint of a `FillLinearGradient`, in the coordinates that `m` maps to the surface. It is the short form of a
+/// `FillPaint`, but its offsets may lie outside of 0 to 1, and it has a colour also without a length.
 priv fn linear_paint(start: bvideo.contract.Point, end: bvideo.contract.Point, stops: Vec<bvideo.contract.Stop>, m: Matrix, opacity: f32) -> Paint {
     let last = stops[stops.len() - 1]
     if start == end { return Paint.Solid { color: rgba(last.color, opacity) } }
@@ -74,7 +82,7 @@ priv fn linear_paint(start: bvideo.contract.Point, end: bvideo.contract.Point, s
         parts.push(Part { from, start: a, slope })
     }
     parts.push(Part { from: last.offset.to_f64(), start: channels(last.color, opacity), slope: FLAT })
-    Paint.Linear { gradient: Gradient { x, y, c, parts } }
+    Paint.Mixed { blend: Blend { way: .Straight { x, y, c }, spread: .Pad, mix: .Premultiplied, parts, curve: [] } }
 }
 
 /// The last part that starts at or before `t`, so that at a hard edge the later colour counts. The first
@@ -88,24 +96,13 @@ priv fn part_at(parts: Vec<Part>, t: f64) -> u64 {
     low
 }
 
-/// Writes the colours of the pixels `from..to` of row `y`.
-priv fn shade(g: Gradient, y: u64, from: u64, to: u64, mut out: Vec<u8>) {
-    let row = g.y * (y.to_f64() + 0.5) + g.c
-    let k = 0u64
-    let n = g.parts.len()
-    for x in from..to {
-        let t = g.x * (x.to_f64() + 0.5) + row
-        if (k + 1 < n && t >= g.parts[k + 1].from) || (k > 0 && t < g.parts[k].from) { k = part_at(g.parts, t) }
-        let p = g.parts[k]
-        let d = t - p.from
-        let alpha = to_byte(p.start[3] + p.slope[3] * d)
-        out[x * 4 + 3] = alpha
-        for c in 0..3u64 {
-            // f64 rounding could leave a colour one step stronger than its alpha, and blending it would overflow.
-            // No test shows it, because it needs a difference below 1e-13 right at the rounding point.
-            out[x * 4 + c] = std.num.min(to_byte(p.start[c] + p.slope[c] * d), alpha)
-        }
+/// Draws `paint` over the pixels of row `y`, which begins at `start`, each weighted by its coverage. `colors` is space for a row.
+priv fn blend_paint(mut rows: [u8], start: u64, y: u64, paint: Paint, coverage: Vec<u8>, span: Span, mut colors: Vec<u8>) {
+    match paint {
+        .Solid { color } => return blend_solid(mut rows, start, color, coverage, span),
+        .Mixed { blend } => shade(blend, y, span.from, span.to, true, mut colors),
     }
+    blend_row(mut rows, start, colors, coverage, span)
 }
 
 /// Draws one colour over the pixels of the row that begins at `start`, each weighted by its coverage.
