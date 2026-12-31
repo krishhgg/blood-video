@@ -2,6 +2,7 @@
 // an empty <div> over the page or beside it, as code makes one that later draws something on a click. Before each picture they are looked
 // at again, because a style or a text can come at any time. "It cannot be seen" has to be certain, and "it could be" can be wrong.
 // What Chrome answers is in test/fixtures/window/questions.ts, and which styles stay unseen there in test/fixtures/body/styles.ts.
+import { SPACE, trimmed, isImportant, withoutImportant } from "./css-text.ts";
 import { exception } from "./exception.ts";
 import { elementOf } from "./element.ts";
 import { addToBody, isPagePart } from "./environment.ts";
@@ -62,9 +63,11 @@ const UNSEEN = new Set(
 );
 const UNSEEN_FAMILY = /^(?:--|(?:inset|margin|padding|font|text|flex|grid|transition)(?:-|$)|border-(?:[a-z]+-){1,2}(?:color|radius)$)/;
 const NONE = /^none$/i;
-const NO_LINE = /^(?:0(?:px)?|none)(?:\s+(?:solid|dashed|dotted|double))?$/i;
-const NO_WIDTH = /^0(?:px)?(?:\s+0(?:px)?){0,3}$/;
-const CUT = /^(?:hidden|visible|clip)(?:\s+(?:hidden|visible|clip))?$/i;
+const NO_LINE = new RegExp(`^(?:0(?:px)?|none)(?:${SPACE}+(?:solid|dashed|dotted|double))?$`, "i");
+const NO_WIDTH = new RegExp(`^0(?:px)?(?:${SPACE}+0(?:px)?){0,3}$`);
+const CUT = new RegExp(`^(?:hidden|visible|clip)(?:${SPACE}+(?:hidden|visible|clip))?$`, "i");
+/** Something with :has() on <html>, <body> or any element. */
+const HAS = new RegExp(String.raw`(?:^|[\t\n\f\r >+~,()])(?:html|body|\*)?(?:[:[#&][^\t\n\f\r >+~,().]*)?:has\(`, "i");
 /** With these values too. */
 const HARMLESS: readonly (readonly [name: RegExp, value: RegExp])[] = [
   [/^display$/, /^(?:none|contents|block|inline|inline-block|flex|inline-flex|grid|inline-grid)$/i],
@@ -86,8 +89,8 @@ function paintedBySheet(css: string): string | null {
   const loadsMore = readSheet(css, {
     declaration(name, text, needs, inKeyframes) {
       if (found !== null || inKeyframes) return; // An animation is only seen if something names it.
-      const value = text.replace(/\s*!\s*important\s*$/i, "").trim();
-      const isForced = value !== text.trim();
+      const value = withoutImportant(text);
+      const isForced = isImportant(text);
       // Without `content` there is no ::before, whatever else it is given.
       const isBad = ({ isPseudo }: Need) => (isPseudo ? name === "content" && !isUnseen(name, value) : !isUnseen(name, value) || (name === "position" && isForced));
       if (needs.some((need) => mayMatch(need) && isBad(need))) found = `${name}: ${value}`;
@@ -95,7 +98,7 @@ function paintedBySheet(css: string): string | null {
     selector(text, around) {
       // `html:has(#box) p` is about an element of the project, and the renderer does not know the box. Around the box are only <html> and <body>.
       const inside = around.length > 0 && around.every(({ classes }) => classes.length > 0) ? text.replace(/&:has\(/gi, "") : text;
-      if (/(?:^|[\s>+~,()])(?:html|body|\*)?(?:[:[#&][^\s>+~,().]*)?:has\(/i.test(inside)) found ??= "something through a selector with :has()";
+      if (HAS.test(inside)) found ??= "something through a selector with :has()";
     },
   });
   return loadsMore ? "another sheet, which @import loads" : found;
@@ -108,7 +111,7 @@ function reasonFor(box: HostElement): string | null {
   if (box.shownChildren.length > 0) return "it has a text";
   if (className !== "") return "it has a class";
   for (const name of attributes.keys()) if (!/^(?:id|role|(?:aria|data)-.*)$/.test(name)) return `it has the attribute ${name}`;
-  for (const [at, name] of style.names.entries()) if (!isUnseen(name, style.values[at]!.trim())) return `its style has ${name}: ${style.values[at]!}`;
+  for (const [at, name] of style.names.entries()) if (!isUnseen(name, trimmed(style.values[at]!))) return `its style has ${name}: ${style.values[at]!}`;
   // In the flow it would make the page longer, or move what is beside it.
   if (!/^(?:fixed|absolute)$/i.test(style.values[style.names.indexOf("position")] ?? "")) return "its style has neither position: fixed nor position: absolute, so it could move something";
   if (sheetText === null) return "whoever renders this video does not say which style sheets it has";

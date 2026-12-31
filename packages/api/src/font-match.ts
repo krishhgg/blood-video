@@ -1,23 +1,24 @@
 // Which faces of document.fonts a browser takes for a font: https://drafts.csswg.org/css-font-loading/#font-face-set-load. The answers of a
 // browser are in test/observed-fonts-load.json. What we cannot answer is a reason in words.
 import { readFont } from "./canvas-font.ts";
+import { trimmed, wordsIn, withSingleSpaces } from "./css-text.ts";
 
 interface Face { readonly family: string; readonly weight: string; readonly style: string; readonly stretch: string; readonly unicodeRange: string }
 type Range = readonly [from: number, to: number];
 
-const ONE_NAME = /"([^"]*)"|'([^']*)'|[^\s,][^,]*/g;
+const ONE_NAME = /"([^"]*)"|'([^']*)'|[^\t\n\f\r ,][^,]*/g;
 /** They are never the name of a face: https://drafts.csswg.org/css-fonts-4/#generic-font-families. */
 const GENERIC = /^(?:(?:ui-)?(?:serif|sans-serif|monospace)|ui-rounded|system-ui|cursive|fantasy|math|fangsong)$/i;
 
 /** `400`, `bold` or `100 900`. */
 function weightsOf(text: string): Range | null {
-  const [from, to = from, more] = text.trim().split(/\s+/).map((one) => (/^normal$/i.test(one) ? 400 : /^bold$/i.test(one) ? 700 : /^\d{1,4}$/.test(one) ? Number(one) : NaN));
+  const [from, to = from, more] = wordsIn(text).map((one) => (/^normal$/i.test(one) ? 400 : /^bold$/i.test(one) ? 700 : /^\d{1,4}$/.test(one) ? Number(one) : NaN));
   return more === undefined && from! >= 1 && to! <= 1000 && from! <= to! ? [from!, to!] : null;
 }
 /** https://drafts.csswg.org/css-syntax-3/#urange-syntax: `U+41`, `U+0-FF` or `U+4??`, with commas between them. */
 function rangesOf(text: string): Range[] | null {
   const ranges = text.split(",").map((one): Range | null => {
-    const [, from, to] = /^\s*u\+([\da-f]{1,6}|(?=.{1,6}\s*$)[\da-f]*\?+)(?:-([\da-f]{1,6}))?\s*$/i.exec(one) ?? [];
+    const [, from, to] = /^u\+([\da-f]{1,6}|(?=.{1,6}$)[\da-f]*\?+)(?:-([\da-f]{1,6}))?$/i.exec(trimmed(one)) ?? [];
     if (from === undefined || (to !== undefined && from.includes("?"))) return null;
     const range = [parseInt(from.replaceAll("?", "0"), 16), parseInt(to ?? from.replaceAll("?", "f"), 16)] as const;
     return range[0] <= range[1] && range[1] <= 0x10ffff ? range : null;
@@ -39,7 +40,7 @@ export function facesFor<F extends Face>(added: readonly F[], font: string, text
   const signs = [...text].map((sign) => sign.codePointAt(0)!);
   const found: F[] = [];
   for (const [all, double, single] of wanted.family.matchAll(ONE_NAME)) {
-    const name = double ?? single ?? all.trim().replace(/\s+/g, " ");
+    const name = double ?? single ?? withSingleSpaces(all);
     const known = added.filter(({ family }) => family.toLowerCase() === name.toLowerCase());
     const isGeneric = (double ?? single) === undefined && GENERIC.test(name);
     if (isGeneric && known.length === 0) continue;
@@ -47,8 +48,8 @@ export function facesFor<F extends Face>(added: readonly F[], font: string, text
     if (isGeneric || known.length === 0) return `the project has not added a font with the name ${name} to document.fonts, and we do not know if a style sheet has one`;
     const faces = [];
     for (const face of known) {
-      const [weights, ranges, style] = [weightsOf(face.weight), rangesOf(face.unicodeRange), face.style.trim().toLowerCase()];
-      if (weights === null || ranges === null || !["normal", "italic"].includes(style) || !/^\s*(?:normal|100%)\s*$/i.test(face.stretch)) return `the FontFace ${name} has a weight, style, stretch or range that we do not compare`;
+      const [weights, ranges, style] = [weightsOf(face.weight), rangesOf(face.unicodeRange), trimmed(face.style).toLowerCase()];
+      if (weights === null || ranges === null || !["normal", "italic"].includes(style) || !/^(?:normal|100%)$/i.test(trimmed(face.stretch))) return `the FontFace ${name} has a weight, style, stretch or range that we do not compare`;
       faces.push({ face, weights, ranges, isItalic: style === "italic" });
     }
     // The style comes before the weight. If there is none of the wanted one, it is the other.

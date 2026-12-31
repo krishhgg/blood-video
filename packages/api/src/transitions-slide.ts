@@ -1,4 +1,5 @@
 import { createElement, Fragment, type ReactNode, useMemo } from "react";
+import { trimmed, wordsIn } from "./css-text.ts";
 import { type Diagnostic, problem } from "./problem.ts";
 import type { TransitionPresentation, TransitionPresentationComponentProps } from "./transitions.ts";
 import { around, type ContainerStyles } from "./transitions-none.ts";
@@ -30,17 +31,17 @@ const SIDES: Record<string, readonly string[]> = { inset: ["top", "right", "bott
 function sidesOf(name: string, value: string): [side: string, value: string][] {
   const sides = SIDES[name];
   if (sides === undefined) return [[name, value]];
-  const values = value.trim().match(/(?:[^\s(]|\((?:[^()]|\([^()]*\))*\))+/g) ?? [];
+  const values = value.match(/(?:[^\t\n\f\r (]|\((?:[^()]|\([^()]*\))*\))+/g) ?? [];
   return sides.map((side, at) => [side, values[at] ?? values[at - 2] ?? values[0] ?? "auto"]);
 }
 
 /** "placed": its own style says where it is in both directions. "full": as large as the scene. Both are at the same place in a centered element. */
 function placeOf(node: HostNode): "nothing" | "placed" | "full" | "moves" {
-  if (node instanceof HostText) return node.text.trim() === "" ? "nothing" : "moves";
+  if (node instanceof HostText) return trimmed(node.text) === "" ? "nothing" : "moves";
   if (node.tag === PROBLEM) return "nothing";
   const { className, style } = node.content;
   const has = new Map<string, string>();
-  for (const name of className.split(/\s+/)) {
+  for (const name of wordsIn(className)) {
     if (name === "absolute" || name === "fixed") has.set("position", name);
     for (const [pattern, names] of CLASSES) if (pattern.test(name)) for (const one of names) has.set(one, name.endsWith("-auto") ? "auto" : "100%");
   }

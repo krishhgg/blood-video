@@ -597,6 +597,46 @@
    ]
   },
   {
+   "name": "a space that is none in CSS, around a style of React",
+   "steps": [
+    {
+     "style": "width: 5px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 7px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a space that is none in CSS, written by the project",
+   "steps": [
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 20px; --a:  x;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a space that is none in CSS, in a name of its own",
+   "steps": [
+    {
+     "style": "--a:  x;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
    "name": "important in setProperty()",
    "steps": [
     {
