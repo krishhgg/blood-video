@@ -12,6 +12,6 @@ Only `pkg/mp3/c/mp3.c` and the search program `pkg/mp3/fuzz.c` include it.
 
 ## Test sounds
 
-ffmpeg 6.1.1 with libmp3lame made the files in `pkg/mp3/testdata/` from tones that it computed. They hold no code and no sound of others.
+ffmpeg 6.1.1 made the files in `pkg/mp3/testdata/` from tones that it computed: `place-shine-plain.mp3` with libshine, all others with libmp3lame. They hold no code and no sound of others.
 
 `verify`, for tests, is one of Blood's standard packages. Its notice is in [pkg/THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).

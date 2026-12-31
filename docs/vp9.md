@@ -26,7 +26,7 @@ let report = v.finish()?
 - Pictures come in order, from the first one, and must be opaque.
 - `VideoConfig.check` refuses what the encoder cannot take, such as an odd size, before any picture is drawn.
 - With `channels: 2`, `add_sound` takes samples as [opus.md](opus.md) describes them.
-- The file has its name only after `finish`. `close` without it deletes the temporary files, and an old file with that name stays. `finish_new` fails if the name is taken by then, and `finish` replaces what has it.
+- The file has its name only after `finish`. `close` without it deletes the temporary files, and an old file with that name stays. `finish_new` fails if the name is taken by then, and `finish` replaces what has it. On a disk without second names, such as one with FAT, `finish_new` can still replace a file that appears at the last moment. [mp4.md](mp4.md#a-failed-video-leaves-no-video) has the reason.
 
 ## Settings
 
