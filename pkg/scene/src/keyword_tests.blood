@@ -124,3 +124,49 @@ test "loose text beside a block does not hide the parent" {
         assert boxes[1] == .Some((0, 0, 12800, 5760)) && boxes[2] == boxes[1]
     }
 }
+
+/// The computed style of the element at `place`, from its box or from the line that it is in.
+priv fn style_at(b: Builder, place: u64) -> Option<Style> {
+    for one in b.boxes {
+        if !one.is_anonymous && one.place == place { return .Some(if one.computed.is_empty() { one.style.clone() } else { one.computed[0].clone() }) }
+        for look in one.paragraph.looks { if look.place == place { return .Some(look.style.clone()) } }
+    }
+    .None
+}
+
+test "every property is inherited as it was written, also from what layout makes something else of" {
+    provide { std.sys.Host } {
+        let styles: Vec<str> = []
+        let (bad, names): (Vec<str>, Vec<str>) = ([], [])
+        let rows = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/keywords.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] == "style" { styles.push(p[1].clone()) }
+            if p[0] == "style" || !p[3].lower().ends_with("inherit") || p[4] == "-" { continue }
+            let (outside, own) = (styles[std.num.parse_u64(p[1])?].clone(), "${styles[std.num.parse_u64(p[2])?]}; ${p[3]}")
+            let name = p[3][..p[3].find(":") ?? 0].clone()
+            if !names.contains(name) { names.push(name) }
+            rows += 1
+            // An inline block, and an inline element that holds a block.
+            for display in ["inline-block", "inline-flex", "inline"] {
+                let t = Tree.new()
+                t.apply(operations("<div><span><${p[0]}></${p[0]}><section></section></span></div>"))?
+                t.nodes[2].style = declarations("$outside; display: $display")
+                t.nodes[3].style = declarations(own)
+                let ignored = Findings { list: [] }
+                let parent = style_of(t.nodes[2], Style {}, true, true, mut ignored)
+                let wanted = style_of(t.nodes[3], parent, true, true, mut ignored)
+                if display == "inline-flex" { wanted.display = wanted.display.out_of_line() }
+                let b = build(t, [], [], true, Style {}, Findings { list: [] })
+                if style_at(b, 3) != .Some(wanted) { bad.push("$display ${p[3]}") }
+            }
+        }
+        assert std.text.join(bad, ", ") == ""
+        assert (names.len(), rows) == (77, 276)
+    }
+}
+
+test "the first text of an inline element with a block in it is found with what it inherits" {
+    let codes: fn(str) -> str = { display => std.text.join((page("<div>a<span><b style=\"display: $display\">b</b><div></div></span></div>", 640, 360) catch { BadScene { .. } => return "bad" }).1, " ") }
+    assert codes("inherit").contains("BV5001") && codes("inherit") == codes("inline")
+}
