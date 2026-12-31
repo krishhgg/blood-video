@@ -6,9 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
+import { elementOfNode } from "../src/element.ts";
+import { HostElement } from "../src/tree.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 // @ts-expect-error A plain script, because record.mjs gives it to Chrome too.
-import { CASES, REFUSED } from "./fixtures/refs/cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED } from "./fixtures/refs/cases.mjs";
+// @ts-expect-error The same.
+import { OWNERS, QUESTIONS, TREE } from "./fixtures/kinds/questions.mjs";
 
 type Shown = { style?: string; attributes?: Record<string, string>; text?: string };
 type Case = { name: string; tag?: string; steps: [unknown[], Shown | typeof REFUSED][] };
@@ -146,6 +150,30 @@ test("the recording has a step for each one here", () => {
   assert.deepEqual(recorded.cases.map(({ name, steps }) => [name, steps.length]), cases.map(({ name, steps }) => [name, steps.length]));
 });
 
+type Read = [name: string, written: string, back: string, wrong?: { expected: string }];
+test("reading a style back gives what Chrome gives, or an error if that is not certain", async () => {
+  const { reads } = JSON.parse(readFileSync(new URL("observed-refs.json", import.meta.url), "utf8")) as { reads: string[] };
+  const recorded = reads.map((read) => JSON.parse(read) as Read);
+  assert.deepEqual(recorded.map(([name, written]) => [name, written]), [...READS, ...ONE_OF_TWO].map(([name, written]) => [name, written]));
+  assert.deepEqual(recorded.filter((read) => read.length > 3), [], "all is as it was expected");
+  const element = elementOfNode(new HostElement("div", {})) as { style: { setProperty(name: string, value: string): void; getPropertyValue(name: string): string } };
+  const refused = new Set<string>();
+  for (const [name, written, back] of recorded) {
+    element.style.setProperty(name, written);
+    let own;
+    try {
+      own = element.style.getPropertyValue(name);
+    } catch {
+      refused.add(`${name}: ${written}`);
+      continue;
+    }
+    assert.equal(own, back, `${name}: ${written}`);
+  }
+  // Only a length whose decimals may be lost, a number exactly between two, and rotate(0) where it depends on its place.
+  assert.deepEqual([...refused].filter((read) => !/0\.0\d{7}|0\.0{4}|0\.00\d+|1\.0000050000001|0\.1234565|100000\.5/.test(read) || (read.startsWith("transform") && !/1\.0000050000001|0\.1234565|rotateZ?\(0\)/.test(read))), []);
+  for (const [name, written] of ONE_OF_TWO as [string, string][]) assert.ok(refused.has(`${name}: ${written}`), written);
+});
+
 test("without the switch, a ref refuses the first use as before", async () => {
   const at = cases.findIndex(({ steps }) => steps[1]![0][0] === "assign");
   const { status, errors } = await viewer(await load(bareRealm(), STEPS))(`case${at}`, 1);
@@ -198,10 +226,52 @@ const MORE = await scriptOf(`
       return [["Listens" + name, listening(Text)], ["Listens" + name + "Memo", listening(InMemo)]];
     })),
     Svg: () => { const ref = useRef(null); const inner = useRef(null); useLayoutEffect(() => { ref.current.setAttribute("viewBox", "0 0 5 5"); inner.current.setAttribute("DATA-X", "1"); }, []); return h("svg", { ref, viewBox: "0 0 1 1" }, h("foreignObject", null, h("p", { ref: inner }))); },
+    Kinds: () => {
+      const refs = useRef({});
+      const [text, set] = useState("");
+      const to = (name) => (element) => { if (element) refs.current[name] = element; };
+      useLayoutEffect(() => {
+        const { div, svg, g, path, p } = refs.current;
+        const kinds = (x) => [x instanceof Node, x instanceof Element, x instanceof HTMLElement, x instanceof SVGElement].map(Number).join("");
+        const thrown = (run) => { try { run(); return "nothing"; } catch (error) { return error.constructor.name; } };
+        set(JSON.stringify([kinds(div), kinds(svg), kinds(p), kinds({}), kinds(null), div.tagName, svg.tagName, path.tagName, p.tagName, "ownerSVGElement" in div, div.ownerSVGElement === undefined, "ownerSVGElement" in svg, svg.ownerSVGElement, path.ownerSVGElement === svg, "ownerSVGElement" in p, "tagName" in p, Object.getPrototypeOf(HTMLElement) === Element, thrown(() => new HTMLElement())]));
+      }, []);
+      return h("div", { ref: to("div") }, h("p", null, text), h("svg", { ref: to("svg") }, h("g", { ref: to("g") }, h("path", { ref: to("path") })), h("foreignObject", null, h("p", { ref: to("p") }))));
+    },
+    KindQuestions: () => h("p", null, JSON.stringify([${(QUESTIONS as [string, unknown][]).map(([code]) => code).join(", ")}])),
+    /** As packages ask it. */
+    Follows: () => { const [a, b] = [useRef(null), useRef(null)]; const [text, set] = useState(""); useLayoutEffect(() => set([a.current.compareDocumentPosition(b.current) & Node.DOCUMENT_POSITION_FOLLOWING, b.current.compareDocumentPosition(a.current) & Node.DOCUMENT_POSITION_FOLLOWING, a.current instanceof Object].join(" ")), []); return h("main", null, h("i", { ref: a }), h("p", { ref: b }, text)); },
+    Owners: () => {
+      const refs = useRef({}); const [text, set] = useState("");
+      const make = ([tag, id, children = []]) => h(tag, { key: id, ref: (element) => { if (element) refs.current[id] = element; } }, ...children.map(make));
+      useLayoutEffect(() => { const all = refs.current; set(JSON.stringify(Object.keys(all).sort().map((id) => [id, "ownerSVGElement" in all[id] ? Object.keys(all).find((one) => all[one] === all[id].ownerSVGElement) ?? null : "undefined"]))); }, []);
+      return h("main", null, h("p", null, text), make(${JSON.stringify(TREE)}));
+    },
+    /** From frame 1 on, the element is no longer there. */
+    OrderOfGone: () => { const frame = useCurrentFrame(); const ref = useRef(null); const old = useRef(null); const own = useRef(null); useLayoutEffect(() => { old.current ??= ref.current; own.current.compareDocumentPosition(old.current); }, [frame]); return h("main", null, h("b", { ref: own }), frame < 1 ? h("i", { ref }) : null); },
+    /** Taken away from an <svg> in frame 1, together with what is in it. */
+    OwnerOfGone: () => {
+      const frame = useCurrentFrame(); const [svg, g, path] = [useRef(null), useRef(null), useRef(null)]; const old = useRef(null); const [text, set] = useState("");
+      useLayoutEffect(() => { old.current ??= [g.current, path.current]; set(old.current.map((one) => one.ownerSVGElement === svg.current ? "svg" : String(one.ownerSVGElement)).join(" ")); }, [frame]);
+      return h("main", null, h("p", null, text), h("svg", { ref: svg }, frame < 1 ? h("g", { ref: g }, h("path", { ref: path })) : null));
+    },
+    /** Which element comes first: 2 before, 4 after, 8 around, 16 inside. The last two change places in frame 1. */
+    Order: () => {
+      const frame = useCurrentFrame();
+      const refs = useRef({});
+      const [text, set] = useState("");
+      const to = (name) => (element) => { if (element) refs.current[name] = element; };
+      useLayoutEffect(() => {
+        const { all, a, inA, b, c } = refs.current;
+        set([a.compareDocumentPosition(a), a.compareDocumentPosition(b), b.compareDocumentPosition(a), all.compareDocumentPosition(inA), inA.compareDocumentPosition(all), inA.compareDocumentPosition(c), c.compareDocumentPosition(inA), b.compareDocumentPosition(c)].join(" "));
+      }, [frame]);
+      return h("main", { ref: to("all") }, h("p", { key: "p" }, text), h("div", { key: "a", ref: to("a") }, "text", h("i", { ref: to("inA") })), ...(frame ? ["c", "b"] : ["b", "c"]).map((key) => h("div", { key, ref: to(key) })));
+    },
     ...Object.fromEntries(Object.entries({
-      innerHTML: (el) => { el.innerHTML = "x"; }, offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), cssText: (el) => { el.style.cssText = "x"; },
+      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.add("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click,
+      looksInClass: () => "closest" in Element.prototype, describes: () => Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style"), listsClass: () => Object.keys(Node.prototype), unknownStatic: () => SVGElement.DOCUMENT_POSITION_BEFORE, looksStatic: () => "observedAttributes" in HTMLElement, writesStatic: () => { Node.TEXT_NODE = 4; }, endless: (el) => { el.style.opacity = "1e400"; return el.style.opacity; }, endlessTurn: (el) => { el.style.transform = "rotate(1e400deg)"; return el.style.transform; }, cssText: (el) => { el.style.cssText = "x"; },
       style: (el) => { el.style = "color: red"; }, looksFor: (el) => "transform" in el.style, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.noSuchName, color: (el) => { el.style.color = "#fff"; return el.style.color; },
-      digits: (el) => { el.style.width = "33.3333333px"; return el.style.width; }, zeros: (el) => { el.style.width = "1.50px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
+      digits: (el) => { el.style.width = "0.012345678px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
       caught: (el) => { try { el.innerHTML = "x"; } catch {} }, oldValue: (el) => { el.style.color = "#fff"; return String(el.style.removeProperty("color").length); },
     }).map(([name, use]) => ["refuses-" + name, on(use)])),
@@ -223,9 +293,9 @@ test("reading gives what a browser gives", async () => {
 });
 
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
-  for (const name of ["innerHTML", "offsetWidth", "classList", "cssText", "style", "looksFor", "lists", "unknownStyle", "color", "digits", "zeros", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
+  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "looksInClass", "describes", "listsClass", "unknownStatic", "looksStatic", "writesStatic", "endless", "endlessTurn", "style", "looksFor", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
-    assert.match(errors.join(), /^BV3006 div ref: /, name);
+    assert.match(errors.join(), /^(BV3006 div ref: |BV3007 (the list of what is in )?(Node|(HTML|SVG)?Element)\b)[^,]*$/, name);
   }
   assert.deepEqual((await (await more())("Removes", 0)).errors, []);
 });
@@ -262,6 +332,56 @@ test("after React has hidden an element, its own display is back and other write
   const styles = [];
   for (const frame of [0, 1, 2]) styles.push(Object.fromEntries((await show("Hides", frame)).top!.style!));
   assert.deepEqual(styles, [{ display: "flex" }, { display: "grid", opacity: "0.5" }, { display: "flex", opacity: "0.5" }]);
+});
+
+test("an element knows what it is, as in a browser", async (t) => {
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const realm of [bareRealm(), quickjs]) {
+    const { top, errors } = await viewer(await load(realm, FOLLOWS + MORE))("Kinds", 0);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(JSON.parse(textOf(top!.children![0]!)), ["1110", "1101", "1110", "0000", "0000", "DIV", "svg", "path", "P", false, true, true, null, true, false, true, true, "TypeError"]);
+  }
+  // Without the switch the names are missing, as before.
+  const without = await viewer(await load(bareRealm(), MORE))("Kinds", 0);
+  assert.deepEqual(without.errors, ["BV3007 Node"]);
+});
+
+test("the classes answer what Chrome answered, in both engines", async () => {
+  const wantedOwners = Object.entries({ ...(OWNERS as Record<string, unknown>) }).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, owner]) => [id, owner === undefined ? "undefined" : owner]);
+  for (const isQuick of [false, true]) {
+    const textIn = async (scene: string, place: (top: ReplayedNode) => ReplayedNode) => {
+      const quickjs = isQuick ? await quickJsRealm() : null;
+      try {
+        const { top, errors } = await viewer(await load(quickjs ?? bareRealm(), FOLLOWS + MORE))(scene, 0);
+        assert.deepEqual(errors, []);
+        return textOf(place(top!));
+      } finally {
+        quickjs?.dispose();
+      }
+    };
+    assert.deepEqual(JSON.parse(await textIn("KindQuestions", (top) => top)), (QUESTIONS as [string, unknown][]).map(([, answer]) => answer));
+    assert.equal(await textIn("Follows", (top) => top), "4 0 true");
+    assert.deepEqual(JSON.parse(await textIn("Owners", (top) => top.children![0]!)), wantedOwners);
+  }
+});
+
+test("what React has taken away from an <svg> has no owner any more", async () => {
+  const show = await more();
+  const owners = [];
+  for (const frame of [0, 1]) owners.push(textOf((await show("OwnerOfGone", frame)).top!.children![0]!));
+  assert.deepEqual(owners, ["svg svg", "null null"]);
+});
+
+test("two elements know which one comes first, also after React has moved them", async () => {
+  // https://dom.spec.whatwg.org/#dom-node-comparedocumentposition
+  const show = await more();
+  for (const [frame, order] of [[0, "0 4 2 20 10 4 2 4"], [1, "0 4 2 20 10 4 2 2"]] as const) {
+    const { top, errors } = await show("Order", frame);
+    assert.deepEqual([errors, textOf(top!.children![0]!)], [[], order], `frame ${frame}`);
+  }
+  const gone = await more();
+  assert.deepEqual([(await gone("OrderOfGone", 0)).errors, (await gone("OrderOfGone", 1)).errors], [[], ["BV3006 b ref: compareDocumentPosition()"]]);
 });
 
 test("SVG keeps the letters of a name, and HTML inside it does not", async () => {

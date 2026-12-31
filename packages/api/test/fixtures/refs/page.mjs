@@ -1,7 +1,7 @@
 import { createElement, createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { CASES, REFUSED } from "./cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED } from "./cases.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
 const childrenOf = (children) => (Array.isArray(children) ? children : children?.tag ? createElement(children.tag, null, children.children) : children);
@@ -59,7 +59,14 @@ const cases = CASES.map(({ name, tag = "div", steps }) => {
     }),
   };
 });
+/** On an element of its own for each. */
+function readBack(name, text) {
+  const element = document.createElement("div");
+  element.style.setProperty(name, text);
+  return element.style.getPropertyValue(name);
+}
+const reads = [...READS, ...ONE_OF_TWO].map(([name, text, expected]) => [name, text, readBack(name, text), expected]).map(([name, text, back, expected]) => (expected === undefined || back === expected ? [name, text, back] : [name, text, back, { expected }]));
 const [, browser] = /((?:Headless)?Chrome\/[\d.]+)/.exec(navigator.userAgent) ?? [];
 const out = document.body.appendChild(document.createElement("pre"));
 out.id = "out";
-out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, cases }))));
+out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, cases, reads }))));
