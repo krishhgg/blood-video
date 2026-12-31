@@ -72,6 +72,9 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   freezes: ["(Object.freeze(window), 1)", "Object.freeze(), Object.seal() or Object.preventExtensions() on window"],
   described: ["Object.getOwnPropertyDescriptor(window, 'fetch')", "window.fetch"],
   bare: ["location", "location"],
+  canvasPrototype: ["HTMLCanvasElement.prototype.toBlob", "HTMLCanvasElement.prototype.toBlob"],
+  offscreenPart: ["new OffscreenCanvas(1, 1).convertToBlob()", "OffscreenCanvas.convertToBlob"],
+  offscreenKind: ["new OffscreenCanvas(1, 1).getContext('webgl')", "OffscreenCanvas.getContext()"],
   navigatorPart: ["navigator.permissions.query({ name: 'midi' })", "navigator.permissions.query"],
   navigatorCall: ["navigator.sendBeacon('/a')", "navigator.sendBeacon()"],
   navigatorAbsent: ["navigator.clipboard.writeText('a')", "navigator.clipboard"],
@@ -150,6 +153,7 @@ const script = await (async () => {
           useEffect(() => { const done = []; for (const [level, name] of [[LowPriority, "low"], [NormalPriority, "normal"], [ImmediatePriority, "now"]]) scheduleCallback(level, () => { done.push(name); if (done.length === 3) setText(done.join()); }); }, []);
           return h("p", null, text);
         },
+        asksOffscreen: () => h("p", null, String(HTMLCanvasElement.prototype.transferControlToOffscreen) + !!HTMLCanvasElement.prototype.transferControlToOffscreen),
         asksTwice: () => h("p", null, ["gpu" in navigator, "gpu" in navigator, navigator.clipboard, navigator.madeUp, useCurrentFrame() > 3 && navigator.usb].join()),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
@@ -291,6 +295,15 @@ test("asking for what navigator has only in a secure context is one warning with
     if ("dispose" in realm) (realm as { dispose(): void }).dispose();
   }
 });
+test("a package that asks for a canvas in a worker hears that there is none, with one warning", async () => {
+  for (const realm of [bareRealm(), await quickJsRealm()]) {
+    const { status, diagnostics } = await ask(await load(realm, FOLLOWS + script), { kind: "frame", composition: "asksOffscreen", props: "{}", frame: 0 });
+    assert.equal(status, "frame");
+    assert.deepEqual(diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3018", "warning", "HTMLCanvasElement.prototype.transferControlToOffscreen"]]);
+    if ("dispose" in realm) (realm as { dispose(): void }).dispose();
+  }
+});
+
 test("without the time of the video there is no window, as before", async () => {
   const show = await viewer(bareRealm(), "");
   assert.deepEqual(await show("inPackage"), { text: null, said: ["BV3007 window"] });
