@@ -28,3 +28,11 @@ OpusEncoder *bvopus_open(int32_t channels, int32_t bitrate, int32_t *skip, int32
 
 // Encodes 20 ms, which are 960 samples of each channel. Gives the number of bytes, or a status below 0.
 int32_t bvopus_encode(OpusEncoder *e, const float *samples, uint8_t *out, uint64_t room) { return opus_encode_float(e, samples, 960, out, (opus_int32)room); }
+
+void bvopus_close_decoder(OpusDecoder *d) { opus_decoder_destroy(d); }
+
+// Gives NULL and a status if libopus refuses the number of channels.
+OpusDecoder *bvopus_open_decoder(int32_t channels, int32_t *status) { return opus_decoder_create(48000, channels, status); }
+
+// Decodes a packet of at least one byte. `room` is in samples of each channel. Gives how many there are, or a status below 0.
+int32_t bvopus_decode(OpusDecoder *d, const uint8_t *packet, uint64_t size, float *out, int32_t room) { return opus_decode_float(d, packet, (opus_int32)size, out, room, 0); }

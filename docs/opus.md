@@ -1,6 +1,6 @@
 # Opus sound on Linux
 
-`pkg/codecs` makes Opus with libopus on Linux. A Mac makes AAC with its own encoder and needs none of this. [vp9.md](vp9.md) says how the library gets into the program, and [webm.md](webm.md) describes the file.
+`pkg/codecs` makes and reads Opus with libopus on Linux. A Mac makes AAC with its own encoder and needs none of this. [vp9.md](vp9.md) says how the library gets into the program, and [webm.md](webm.md) describes the file.
 
 `OpusEncoder` takes samples and gives packets. The first sample is heard at time zero.
 
@@ -30,6 +30,18 @@ A sample that is not a finite number, sound that ends between two channels, and 
 | Kind of sound | `OPUS_APPLICATION_AUDIO`, which is for music and mixed sound | no |
 
 [RFC 6716](https://www.rfc-editor.org/rfc/rfc6716#section-2.1.1), section 2.1.1, names 64 to 128 kbit/s for stereo music and 48 to 64 for mono. We use the upper end. We have not done a listening test.
+
+## From packets to samples
+
+`OpusDecoder` takes one packet after the other and gives its samples, at 48,000 a second, one of each channel in turn. Nothing uses it yet. It knows no file: the samples before the first real one and after the last are among them, and whoever reads the file has to drop them.
+
+| Function | What it does |
+|---|---|
+| `open` | starts a decoder for one or two channels, as the header of the track says. A packet with the other number is turned into it by the library |
+| `decode` | adds the samples of the next packet to a list. After an error the decoder refuses every call, because each packet builds on the one before |
+| `close` | frees the library's memory. The compiler asks for it |
+
+`opus_samples` says how many samples a packet has, from its first bytes. So the length of a whole sound is known before anything is decoded. It checks the seven requirements of [RFC 6716](https://www.rfc-editor.org/rfc/rfc6716#section-3.4), section 3.4, among them at most 120 ms, and refuses a packet of more than 61,440 bytes, the size that [RFC 7845](https://www.rfc-editor.org/rfc/rfc7845#section-6), section 6, asks every decoder to take. The library never sees a packet that fails here.
 
 ## How the library is built
 

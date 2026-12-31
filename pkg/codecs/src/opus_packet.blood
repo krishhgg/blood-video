@@ -1,0 +1,95 @@
+/// The shape of an Opus packet: RFC 6716, section 3. The first bytes say how long the sound is and where its frames lie.
+/// So a packet is checked, and its samples are counted, before the library sees it and before memory is taken for them.
+namespace bvideo.codecs
+
+/// Every decoder has to take a packet of this size: RFC 7845, section 6. For one or two channels it may refuse a larger one.
+pub const MAX_OPUS_PACKET: u64 = 61_440
+/// 120 ms of each channel, the most in a packet: RFC 6716, requirement 5 of section 3.4.
+pub const MAX_OPUS_SAMPLES: u64 = 5760
+/// Most bytes of a frame: requirement 2.
+priv const MAX_FRAME: u64 = 1275
+
+/// How many samples of each channel a packet holds, at 48,000 a second. It fails if the packet breaks one of the seven
+/// requirements of section 3.4.
+pub fn opus_samples(packet: [u8]) -> u64 fails { bvideo.contract.MediaError } {
+    if packet.is_empty() { fail invalid("an Opus packet has no bytes") }
+    if packet.len() > MAX_OPUS_PACKET { fail unsupported("an Opus packet has more than $MAX_OPUS_PACKET bytes") }
+    let frame = frame_samples(packet[0] >> 3)
+    let body = packet[1..packet.len()]
+    match packet[0] & 3 {
+        0 => {
+            if body.len() > MAX_FRAME { fail broken() }
+            frame
+        },
+        // Two frames of the same size.
+        1 => {
+            if body.len() % 2 != 0 || body.len() / 2 > MAX_FRAME { fail broken() }
+            frame * 2
+        },
+        2 => {
+            let (size, at) = frame_size(body, 0)?
+            if size > body.len() - at || body.len() - at - size > MAX_FRAME { fail broken() }
+            frame * 2
+        },
+        _ => {
+            let count = check_many(body)?
+            if count * frame > MAX_OPUS_SAMPLES { fail broken() }
+            count * frame
+        },
+    }
+}
+
+/// Table 2 of section 3.1: the length of a frame by the first five bits.
+priv fn frame_samples(config: u8) -> u64 {
+    let speech: [u64; 4] = [480, 960, 1920, 2880]
+    let music: [u64; 4] = [120, 240, 480, 960]
+    let n = (config & 3).to_u64()
+    if config < 12 { speech[n] } else if config < 16 { speech[n & 1] } else { music[n] }
+}
+
+/// A size at `b[at]`, in one or two bytes, and the place after it: section 3.2.1.
+priv fn frame_size(b: [u8], at: u64) -> (u64, u64) fails { bvideo.contract.MediaError } {
+    if at >= b.len() { fail broken() }
+    let first = b[at].to_u64()
+    if first < 252 { return (first, at + 1) }
+    if at + 1 >= b.len() { fail broken() }
+    (b[at + 1].to_u64() * 4 + first, at + 2)
+}
+
+/// Any number of frames, all of one size or each with its own, and perhaps filling at the end: section 3.2.5.
+priv fn check_many(b: [u8]) -> u64 fails { bvideo.contract.MediaError } {
+    if b.is_empty() { fail broken() }
+    let count = (b[0] & 63).to_u64()
+    if count == 0 { fail broken() }
+    let at: u64 = 1
+    let filling: u64 = 0
+    if b[0] & 64 != 0 {
+        // 255 stands for 254 bytes, and another number follows.
+        let more = 255u8
+        while more == 255 {
+            if at >= b.len() { fail broken() }
+            more = b[at]
+            at += 1
+            filling += if more == 255 { 254 } else { more.to_u64() }
+        }
+    }
+    let end = b.len()
+    if filling > end - at { fail broken() }
+    end -= filling
+    if b[0] & 128 == 0 {
+        let left = end - at
+        if left % count != 0 || left / count > MAX_FRAME { fail broken() }
+        return count
+    }
+    // Each frame but the last has its size in front of all frames.
+    let sum: u64 = 0
+    for _ in 1..count {
+        let (size, next) = frame_size(b[0..end], at)?
+        sum += size
+        at = next
+    }
+    if sum > end - at || end - at - sum > MAX_FRAME { fail broken() }
+    count
+}
+
+priv fn broken() -> bvideo.contract.MediaError { invalid("an Opus packet contradicts itself") }
