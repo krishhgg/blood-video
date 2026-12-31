@@ -1,10 +1,29 @@
 # Fonts of the computer
 
-A project can ask for a font that it does not bring along: `font-family: Menlo, monospace`. A browser then takes one that is installed. This folder has the rules by which Chromium does that on Linux, and the recordings that check them. The renderer does not use them yet: such a text is still an error.
+A project can ask for a font that it does not bring along: `font-family: Menlo, monospace`. A browser then takes one that is installed. This package chooses one by the rules of Chromium on Linux. The renderer does not use it yet: such a text is still an error.
+
+## Use
+
+```blood
+provide { bvideo.sysfont.Library } {
+    let fonts = bvideo.sysfont.Fonts.open()?       // reads the list once
+    defer bvideo.sysfont.Fonts.close(move fonts)
+    match fonts.choose(question)? {
+        .Has { place } => ..,         // a font of the project, or `fonts.all()[font]` with its path and index
+        .Lacking => ..,               // no font of the list has the character: report it
+        .Unsure { font, why } => ..,  // the rules name no font: report it
+        .NoFont => ..,
+    }
+}
+```
+
+fontconfig is the library that knows the installed fonts on Linux. `c/fonts.c` loads the computer's own one while the program runs. Nothing of it is in a build. If it is missing, `open` fails and says so. The same holds on macOS, where we have no rules yet. One lock guards all calls, so several threads may ask.
+
+The answer can name a font that our font code cannot read, such as one with CFF outlines or a variable one. That is for the caller to report.
 
 ## The rules
 
-`testdata/rules.mjs` has them as code. fontconfig is the library that knows the installed fonts on Linux. We ask it, as Chromium does, and never guess its answer.
+`testdata/rules.mjs` has all of them, for the recorder. `src/choose.blood` has them for the renderer, but of rules 5 and 6 only the first point of rule 5: the fonts of the list and the one of rule 4. If none of them has a character, the answer is `Lacking`, and the caller has to stop with an error. It never means a box. The tests of both compare them with the same recording. We ask fontconfig, as Chromium does, and never guess its answer.
 
 1. **A name.** fontconfig is asked for the name with weight and slant. Its answer counts only if it is a font of that family, or of a twin with the same widths: Arial, Helvetica, Arimo and Liberation Sans; Times New Roman, Times, Tinos and Liberation Serif; Courier New, Courier, Cousine and Liberation Mono; Calibri and Carlito; Cambria and Caladea. Otherwise the next name is asked. For `monospace`, `sans` and `serif`, also in quotes, each answer counts.
 2. **Weights** between two that fontconfig knows lie on a straight line and are rounded down.
@@ -22,13 +41,16 @@ A project can ask for a font that it does not bring along: `font-family: Menlo, 
 
 The language of the page changes nothing (4,260 texts with fonts for Chinese, Japanese and Korean, as `en`, `ja`, `zh-CN`, `zh-TW` and `ko`).
 
-**No claim.** In five cases the rules name no font, and the renderer has to stop with an error there:
+**No claim.** In six cases the rules name no font, and the renderer has to stop with an error there:
 
 - A font of the list lacks the character but has its parts, such as `U` and an accent for `Ủ`. Chromium may write it with them.
 - A family has some weights or slants only as Type 1. Once Chromium has asked for such a one, the whole family is missing for all later text of the page.
 - The names of two families differ only in spaces, such as `Cabin Sketch` and `CabinSketch`. fontconfig takes one for the other, Chromium does not, and then the same happens.
 - Rule 5 leads to a slanted font that does not call itself slanted in its file, such as the Caslon of the package `fonts-georgewilliams`. fontconfig takes it for slanted. In the three recorded texts Chromium did not.
 - The list comes to `cursive`, `fantasy` or `math`, in quotes or not, and no font before it has the character. For these words Chromium has fonts of its own: with a font of the right name installed, it took that one. The recordings here have no such font. The same holds for `Sans-Serif` without quotes and `'System-UI'` in quotes, when they have a capital letter: Chromium did not take them for what they are in small letters.
+- The font would be one that we cannot use: without a file or family name, with more than 64 family names, or with a name or path that is longer than 4,096 bytes or not UTF-8. Chromium can still take it; it did with a path that is not UTF-8.
+
+A font that we cannot use does not touch the others. `count_unusable` counts them, and `has_unusable` tells whether one is of a family. Fonts with a damaged name table mostly do not belong to them: fontconfig 2.15.0 names those after their file, and leaves out files that are no font.
 
 **Known difference.** Rarely, Chromium gives a text the font of another text on the same page; alone on a page it follows the rules. All recorded cases have the weights 631, 815, 839 or 933.
 
@@ -45,7 +67,7 @@ The first version was general knowledge, source unknown. It was wrong in several
 - fontconfig's user manual: patterns, names of the weights, sorted lists
 - fontconfig's settings file `30-metric-aliases.conf`: which families are twins
 - CSS Fonts 4: weights and generic names
-- Unicode: the two emoji properties, and what a character is made of
+- Unicode: the two emoji properties, and what a character is made of. `rules.mjs` takes both from the JavaScript engine that runs it
 
 ## The checks
 
@@ -74,7 +96,7 @@ arm64 and x86-64 chose the same fonts in all 4,260 rows of the one set that was 
 
 "By family only" are variable fonts. On Fedora they are the usual ones: `sans-serif`, `serif`, `monospace` and `Arial` all lead to a variable Noto font there. The packages on Debian were DejaVu, Liberation, FreeFont, Noto without Chinese, Japanese and Korean, and Noto Color Emoji.
 
-`testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` compares it with the rules.
+`testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` and `src/choose_tests.blood` compare it with the rules.
 
 The counts in both tables are from before `cursive` and the other words above lost their rule. That only takes claims away: the recording of the reference machine now has 4,196 right and 64 without a claim, Debian 4,179 and 81, Fedora 2,822 and 1,351 by family and 87, and nothing is wrong.
 

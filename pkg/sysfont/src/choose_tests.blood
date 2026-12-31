@@ -1,0 +1,185 @@
+/// Compares the rules with what Chromium chose on the reference machine: `testdata/reference.json`, see README.md.
+namespace bvideo.sysfont
+
+@derive(std.Json)
+priv struct SeenFont {
+    families: Vec<str>
+    postscript: str
+    file: str
+    index: u32
+    /// None for a variable font.
+    weight: Option<f64>
+    slant: i32
+    format: str
+    color: bool
+    variable: bool
+}
+
+@derive(std.Json)
+priv struct SeenAnswer { name: str, file: str, index: u32 }
+
+@derive(std.Json)
+priv struct Chosen { name: str }
+
+@derive(std.Json)
+priv struct SeenChoice { family: str, weight: f64, style: str, text: str, chosen: Vec<Chosen> }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Recording {
+    fonts: Vec<SeenFont>
+    /// Fontconfig's best font for each pattern that `rules.mjs` asked.
+    answers: Map<str, Option<SeenAnswer>>
+    /// By file and index: which of the asked characters the font has.
+    characters: Map<str, str>
+    choices: Vec<SeenChoice>
+}
+
+priv struct Replay {
+    fonts: Vec<Font>
+    /// A font's number by file and index.
+    numbers: Map<str, u32>
+    /// None if fontconfig has no answer.
+    answers: Map<str, Option<u32>>
+    /// The characters of each font, None for one that no answer names.
+    characters: Vec<Option<Set<u32>>>
+}
+
+priv fn chars_of(text: str) -> Set<u32> {
+    let out = Set.new<u32>()
+    for char in text.chars() {
+        let c: u32 = char
+        let _ = out.insert(c)
+    }
+    out
+}
+
+priv fn replay_of(rec: Recording) -> Replay fails { std.NotFound } {
+    let fonts = Vec.new<Font>()
+    let numbers = Map.new<str, u32>()
+    let characters = Vec.new<Option<Set<u32>>>()
+    for f in rec.fonts {
+        let key = "${f.file} ${f.index}"
+        characters.push(match rec.characters.get_view(key) { .Some(text) => .Some(chars_of(text)), .None => .None })
+        numbers.insert(key, fonts.len().to_u32())
+        fonts.push(Font {
+            families: f.families.clone(), name: f.postscript.clone(), format: f.format.clone(), path: f.file.clone(), index: f.index,
+            weight: f.weight ?? -1.0, slant: f.slant, is_coloured: f.color, is_variable: f.variable, problem: .None,
+        })
+    }
+    let answers = Map.new<str, Option<u32>>()
+    for pattern in rec.answers.keys_view() {
+        let number = match rec.answers.get(pattern)? {
+            .Some(a) => Option.Some(numbers.get("${a.file} ${a.index}")?),
+            .None => Option.None<u32>,
+        }
+        answers.insert(pattern.clone(), number)
+    }
+    Replay { fonts, numbers, answers, characters }
+}
+
+/// Answers from the recording. A question that is not in it stops the test.
+layer Source.Recorded(replay: Replay): Source {
+    fn best(family: str, weight: i32, slant: i32) -> Option<u32> fails { Error } {
+        // As `rules.mjs` writes a pattern for `fc-match`.
+        let name = family.replace("\\", "\\\\").replace("-", "\\-").replace(":", "\\:")
+        let pattern = "$name:weight=$weight:slant=$slant:scalable=true"
+        try { replay.answers.get(pattern)? } catch { std.NotFound => fail Error.BadList { reason: "not recorded: $pattern" } }
+    }
+    fn best_emoji() -> Option<u32> fails { Error } {
+        try { replay.answers.get("emoji:scalable=true:color=true")? } catch { std.NotFound => fail Error.BadList { reason: "not recorded: emoji" } }
+    }
+    fn has(font: u32, character: u32) -> bool {
+        match replay.characters.get_view(font.to_u64()) {
+            .Some(.Some(set)) => set.contains(character),
+            _ => false,
+        }
+    }
+}
+
+/// The entries of a `font-family` in the recording. The project has loaded Poppins.
+priv fn listed(families: str, poppins: Set<u32>, c: u32, made_of: Vec<Vec<u32>>) -> Vec<Listed> {
+    let out = Vec.new<Listed>()
+    for part in families.split(",") {
+        let name = part.trim()
+        if name == "" { continue }
+        if name.starts_with("'") {
+            out.push(.Name { name: name.replace("'", "") })
+        } else if name == "Poppins" {
+            let has_parts = made_of.any({ parts => parts.all({ p => poppins.contains(p) }) })
+            out.push(.Project { has: poppins.contains(c), has_parts })
+        } else if name == "serif" || name == "sans-serif" || name == "monospace" || name == "system-ui" || name == "emoji" {
+            out.push(.Generic { name: name.clone() })
+        } else {
+            out.push(.Name { name: name.clone() })
+        }
+    }
+    out
+}
+
+/// The letters with marks in the recording that a later font of a list has and an earlier one has only in parts.
+priv const IN_PARTS: [(str, str); 6] = [("ẑ", "z\u{302}"), ("ǵ", "g\u{301}"), ("Ṓ", "O\u{304}\u{301}"), ("ĕ", "e\u{306}"), ("Ǜ", "U\u{308}\u{300}"), ("ẉ", "w\u{323}")]
+
+test "the rules for a list choose the fonts that Chromium chose on the reference machine" {
+    provide { std.sys.Host } {
+        let rec = std.json.decode<Recording>(std.sys.Fs.read_text("pkg/sysfont/testdata/reference.json")?)?
+        let replay = replay_of(rec)?
+        let poppins = chars_of(rec.characters.get("Poppins-Regular.ttf 0")?)
+        let (right, unsure, lacking, wrong) = (0u64, 0u64, 0u64, Vec.new<str>())
+        provide { Source.Recorded(replay) } {
+            for row in rec.choices {
+                let names = Vec.new<str>()
+                let (is_unsure, is_lacking) = (false, false)
+                let seen = Set.new<u32>()
+                for char in row.text.chars() {
+                    let c: u32 = char
+                    if !seen.insert(c) { continue }
+                    let made_of = Vec.new<Vec<u32>>()
+                    let one = ""
+                    std.text.push_char(mut one, char)
+                    for (letter, way) in IN_PARTS {
+                        if letter != one { continue }
+                        let parts = Vec.new<u32>()
+                        for part in way.chars() {
+                            let p: u32 = part
+                            parts.push(p)
+                        }
+                        made_of.push(parts)
+                    }
+                    let families = listed(row.family, poppins, c, made_of)
+                    let q = Question { families, weight: row.weight, is_slanted: row.style == "italic", character: c, made_of }
+                    let place = match choose(q, replay.fonts)? {
+                        .Has { place } => place,
+                        .Unsure { .. } => { is_unsure = true; continue },
+                        .Lacking => { is_lacking = true; continue },
+                        .NoFont => { names.push("no font"); continue },
+                    }
+                    let name = match place {
+                        .Project { .. } => "Poppins-Regular",
+                        .Computer { font } => replay.fonts[font.to_u64()].name.clone(),
+                    }
+                    if !names.contains(name) { names.push(name) }
+                }
+                if is_unsure { unsure += 1; continue }
+                if is_lacking { lacking += 1; continue }
+                // fontconfig leaves out the spaces in a PostScript name.
+                let expected = Vec.new<str>()
+                for f in row.chosen { expected.push(f.name.replace(" ", "")) }
+                names.sort()
+                expected.sort()
+                if names == expected { right += 1 } else { wrong.push("${row.family} ${row.weight} ${row.style} ${row.text}: ${std.text.join(names, "+")}, Chromium ${std.text.join(expected, "+")}") }
+            }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert (right, unsure, lacking) == (2745u64, 59u64, 1456u64)
+    }
+}
+
+test "CSS weights on fontconfig's scale" {
+    assert weight_of(1.0) == 0
+    assert weight_of(400.0) == 80
+    assert weight_of(550.0) == 140
+    // 200.05 is rounded down.
+    assert weight_of(701.0) == 200
+    assert weight_of(1000.0) == 215
+}
