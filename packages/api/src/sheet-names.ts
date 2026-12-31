@@ -2,6 +2,7 @@
 // asked before getComputedStyle() says that a property has its first value, so "no" has to be certain, and "may be" can be wrong.
 // Tokens and rules: https://drafts.csswg.org/css-syntax-3/. Selectors: https://drafts.csswg.org/selectors-4/. Nesting:
 // https://drafts.csswg.org/css-nesting-1/. Conditions such as @media are taken as true.
+import { trimmed } from "./css-text.ts";
 
 /** What an element must have, at least. Everything else that a selector asks for is taken as true. */
 export interface Need {
@@ -13,7 +14,7 @@ export interface Need {
 type Needs = readonly Need[];
 const ANY: Needs = [{ tag: null, classes: [], isPseudo: false }];
 
-const TOKEN = /\/\*[^]*?(?:\*\/|$)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|url\(\s*(?!["'\s])(?:\\[^]|[^)\\])*\)?|\\(?:[\da-f]{1,6}(?:\r\n|\s)?|[^])|[^]/gi;
+const TOKEN = /\/\*[^]*?(?:\*\/|$)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|url\([\t\n\f\r ]*(?!["'\t\n\f\r ])(?:\\[^]|[^)\\])*\)?|\\(?:[\da-f]{1,6}(?:\r\n|[\t\n\f\r ])?|[^])|[^]/gi;
 /** An escaped sign must not be read as one of CSS, so it gets a place of its own. Letters and digits stay what they are. */
 const apart = (sign: string): string => (/^[\w-]$/.test(sign) || sign >= "\x80" ? sign : String.fromCharCode(0xe000 + sign.charCodeAt(0)));
 function unescaped(token: string): string {
@@ -56,7 +57,7 @@ const PSEUDO_ELEMENT = /::|:(?:before|after|first-line|first-letter)(?![\w-])/i;
 function needsOf(selectors: string, around: Needs): Needs {
   return split(selectors, /,/).flatMap((selector) => {
     if (NEVER.test(withoutBrackets(selector))) return [];
-    const last = withoutBrackets(split(selector.trim(), /[\s>+~]/).at(-1)!);
+    const last = withoutBrackets(split(trimmed(selector), /[\t\n\f\r >+~]/).at(-1)!);
     const isPseudo = BEFORE_OR_AFTER.test(last);
     if (NOT_OURS.test(last) || (PSEUDO_ELEMENT.test(last) && !isPseudo)) return [];
     const classes = [...last.matchAll(/\.([\w\-\x80-\uffff]+)/g)].map(([, name]) => name!);
@@ -78,8 +79,9 @@ export function readSheet(css: string, see: Reader): boolean {
   const open: Block[] = [{ needs: [], inKeyframes: false }];
   let [text, depth] = ["", 0];
   const endOfPart = () => {
-    if (/^\s*@import(?![\w-])/i.test(text)) loadsMore = true;
-    const name = /^\s*([\w-]+)\s*:/.exec(text)?.[1]?.toLowerCase();
+    const inside = trimmed(text);
+    if (/^@import(?![\w-])/i.test(inside)) loadsMore = true;
+    const name = /^([\w-]+)[\t\n\f\r ]*:/.exec(inside)?.[1]?.toLowerCase();
     const { needs, inKeyframes } = open.at(-1)!;
     if (name !== undefined) see.declaration(name, text.slice(text.indexOf(":") + 1), needs, inKeyframes);
     text = "";
@@ -90,7 +92,7 @@ export function readSheet(css: string, see: Reader): boolean {
     else if (token.length > 1 || token === '"' || token === "'") text += '""';
     else if (token === "{") {
       const { needs, inKeyframes } = open.at(-1)!;
-      const rule = /^\s*@([\w-]+)/.exec(text)?.[1]?.toLowerCase();
+      const rule = /^@([\w-]+)/.exec(trimmed(text))?.[1]?.toLowerCase();
       if (rule === undefined && !inKeyframes) see.selector?.(text, needs);
       if (rule === undefined) open.push({ needs: inKeyframes ? [] : needsOf(text, needs), inKeyframes });
       // A declaration directly in @scope is for its root.

@@ -2,6 +2,7 @@
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
 import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { setFaceSource } from "./canvas-font.ts";
+import { SPACE } from "./css-text.ts";
 import { utcDates } from "./dates.ts";
 import { facesFor } from "./font-match.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
@@ -620,6 +621,8 @@ export function settleFont(id: number, error: string | null): boolean {
 /** The request of a face, and whether its font can be drawn. Not on the class, where a project could change it. */
 let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boolean };
 
+/** A source of one url(). An escape in it is not read here. */
+const FONT_SOURCE = new RegExp(String.raw`^${SPACE}*url\(${SPACE}*(?:"([^"\\]*)"|'([^'\\]*)'|([^"'()\\\t\n\f\r ]+))${SPACE}*\)(${SPACE}*format\([^)]*\))?${SPACE}*$`);
 export class FontFace {
   static {
     // Only a font has these, and not the prototype. There they are for whoever looks whether a browser knows them.
@@ -650,7 +653,7 @@ export class FontFace {
   constructor(family: string, source: unknown, { weight = "normal", style = "normal", stretch = "normal", unicodeRange = "U+0-10FFFF" }: Record<string, string> = {}) {
     this.family = String(family).replace(/^(["'])(.*)\1$/, "$2");
     [this.weight, this.style, this.stretch, this.unicodeRange] = [String(weight), String(style), String(stretch), String(unicodeRange)];
-    const url = typeof source === "string" ? /^\s*url\(\s*(?:"([^"]*)"|'([^']*)'|([^"')\s]+))\s*\)(\s*format\([^)]*\))?\s*$/.exec(source) : null;
+    const url = typeof source === "string" ? FONT_SOURCE.exec(source) : null;
     if (!url) refuse("fontSource", `FontFace ${this.family}`, "only a font from one url() is supported", "Put the font file in public/ and use url() with staticFile().");
     this.#url = url[1] ?? url[2] ?? url[3] ?? "";
     this.#unload();

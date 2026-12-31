@@ -3,6 +3,7 @@
 // Changes are found by comparing the two trees once per frame, not by recording what React did. React may build elements that it
 // throws away, or commit several times before a frame is complete, and none of that may reach the message.
 import { type Drawing, LARGEST } from "./canvas.ts";
+import { trimmed } from "./css-text.ts";
 import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
@@ -324,8 +325,8 @@ export function find(parent: Container, tag: string): HostElement[] {
 const plain = (text: string) => text.toLowerCase().replace(/["']/g, " ").replace(/\s+/g, " ").trim();
 // Only what is certainly valid and certainly names a family. Anything else could leave the choice to a stylesheet.
 const isFamilyList = (value: string) =>
-  value.split(",").every((one) => /^\s*("[^"]+"|'[^']+'|(?!(inherit|initial|unset|revert|revert-layer|default)\s*$)-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*(\s+-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*)*)\s*$/i.test(one));
-const FONT_BEFORE_FAMILY = /^\s*((normal|italic|oblique|small-caps|bold|bolder|lighter|[1-9]00)\s+)*\d*\.?\d+(px|em|rem|%|pt|vw|vh)(\s*\/\s*\d*\.?\d+(px|em|rem|%|pt|vw|vh)?)?(\s+|(?=["']))/i;
+  value.split(",").every((one) => /^[\t\n\f\r ]*("[^"]+"|'[^']+'|(?!(inherit|initial|unset|revert|revert-layer|default)[\t\n\f\r ]*$)-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*([\t\n\f\r ]+-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*)*)[\t\n\f\r ]*$/i.test(one));
+const FONT_BEFORE_FAMILY = /^[\t\n\f\r ]*((normal|italic|oblique|small-caps|bold|bolder|lighter|[1-9]00)[\t\n\f\r ]+)*\d*\.?\d+(px|em|rem|%|pt|vw|vh)([\t\n\f\r ]*\/[\t\n\f\r ]*\d*\.?\d+(px|em|rem|%|pt|vw|vh)?)?([\t\n\f\r ]+|(?=["']))/i;
 /** Whether an element's own style decides its family. Of "font" and "font-family", the later one counts. */
 function setsFamily({ names, values }: Texts): boolean {
   let sets = false;
@@ -348,7 +349,7 @@ export function couldUse(parent: Container, families: readonly string[]): boolea
   const isFont = (name: string) => name === "font-family" || name === "font" || name.startsWith("--");
   const inside = (node: HostElement, setsFont: boolean): boolean =>
     (node instanceof HostElement ? node.shownChildren : (node as Container).children).some((child) => {
-      if (child instanceof HostText) return !setsFont && child.text.trim() !== "";
+      if (child instanceof HostText) return !setsFont && trimmed(child.text) !== "";
       if (child.tag === PROBLEM) return false;
       const { className, style, attributes } = child.content;
       if (className !== "" || mentions("font-family", attributes.get("font-family") ?? "")) return true;

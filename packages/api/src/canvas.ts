@@ -2,6 +2,7 @@
 // can draw them. So it knows whole rectangles, circles and ellipses, shapes with four corners and lines of text, and everything else is an error with its name.
 // Sections are those of https://html.spec.whatwg.org/multipage/canvas.html.
 import { type CanvasFont, FIRST_FONT, readFont, usableFaces } from "./canvas-font.ts";
+import { SPACE, NUMBER, trimmed } from "./css-text.ts";
 import { madeAs } from "./kinds.ts";
 import { patternOf } from "./offscreen-canvas.ts";
 import { refuse } from "./problem.ts";
@@ -134,14 +135,9 @@ export function sizeText(side: Side, value: unknown): string {
   return String(whole > MOST_WHOLE ? FIRST[side] : whole);
 }
 
-/** https://drafts.csswg.org/css-syntax-3/#whitespace, and less than the `\\s` of JavaScript. */
-const SPACE = String.raw`[\t\n\f\r ]`;
-/** #consume-number: a digit has to follow the dot. */
-const NUMBER = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
 const WHOLE = `${SPACE}*([+-]?\\d+)${SPACE}*`;
 const OLD = new RegExp(`^rgba?\\(${WHOLE},${WHOLE},${WHOLE}(?:,${SPACE}*(${NUMBER})${SPACE}*)?\\)$`, "i");
 const NEW = new RegExp(`^rgba?\\(${SPACE}*([+-]?\\d+)${SPACE}+([+-]?\\d+)${SPACE}+([+-]?\\d+)${SPACE}*(?:/${SPACE}*(${NUMBER})${SPACE}*)?\\)$`, "i");
-const AROUND = new RegExp(`^${SPACE}+|${SPACE}+$`, "g");
 const NAMES: Record<string, number> = { black: 0xff000000, white: 0xffffffff, transparent: 0 };
 const pack = (red: number, green: number, blue: number, alpha: number) => (red | (green << 8) | (blue << 16) | (alpha << 24)) >>> 0;
 const byte = (value: number) => Math.round(Math.min(255, Math.max(0, value)));
@@ -155,7 +151,7 @@ function alphaOf(text: string): number | null {
 }
 /** Null for a text that is not certainly a colour that we know. A browser holds these forms in 8 bits each. */
 export function colorOf(given: string): number | null {
-  const text = given.replace(AROUND, "");
+  const text = trimmed(given);
   // Only letters from a to z, because toLowerCase() also makes a k of the sign for kelvin.
   const name = /^[a-z]+$/i.test(text) ? text.toLowerCase() : "";
   if (Object.hasOwn(NAMES, name)) return NAMES[name]!;

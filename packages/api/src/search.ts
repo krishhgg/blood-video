@@ -3,6 +3,7 @@
 // the project. Around them a page has others, such as <body> and some <div>. So a search that could find one of those, or needs to know which
 // ones there are, is an error, and so is every other selector. An empty list always means that there is nothing.
 import { boxesInBody } from "./body.ts";
+import { SPACE, trimmed, wordsIn } from "./css-text.ts";
 import { inPage } from "./sizes.ts";
 import { type HostElement, type HostNode, HostText, PROBLEM, STAGE } from "./tree.ts";
 
@@ -25,8 +26,9 @@ interface Compound {
 type Refuse = (why: string) => never;
 
 const NAME = String.raw`-?[A-Za-z_\u0080-\uffff][\w\u0080-\uffff-]*|--[\w\u0080-\uffff-]*`;
-const PART = new RegExp(String.raw`(\*)|(${NAME})|#(${NAME})|\.(${NAME})|\[\s*(${NAME})\s*(?:([~|^$*]?=)\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|(${NAME}))\s*([iI]?)\s*)?\]`, "y");
-const JOINT = /\s*([>+~,])\s*|\s+/y;
+const PART = new RegExp(String.raw`(\*)|(${NAME})|#(${NAME})|\.(${NAME})|\[${SPACE}*(${NAME})${SPACE}*(?:([~|^$*]?=)${SPACE}*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|(${NAME}))${SPACE}*([iI]?)${SPACE}*)?\]`, "y");
+const JOINT = new RegExp(`${SPACE}*([>+~,])${SPACE}*|${SPACE}+`, "y");
+const HAS_SPACE = new RegExp(SPACE);
 /** What a page has that is not from the project. An attribute such as data-… or a class is taken as one of the project. */
 const AROUND = new Set(["html", "head", "body", "div", "script", "style", "meta", "link", "title", "base", "noscript"]);
 /** The attributes of HTML whose values are compared without regard to case: https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors */
@@ -40,7 +42,7 @@ const WITHOUT_CASE = new Set(
 function parse(text: string): Compound[][] | null {
   const lists: Compound[][] = [[]];
   let [at, joint] = [0, ""];
-  const source = text.trim();
+  const source = trimmed(text);
   while (at < source.length) {
     const one: Compound = { tag: null, ids: [], classes: [], attributes: [], joint };
     const start = at;
@@ -79,7 +81,7 @@ function holds(value: string, how: string, wanted: string): boolean {
   switch (how) {
     case "": return true;
     case "=": return value === wanted;
-    case "~=": return wanted !== "" && !/\s/.test(wanted) && value.split(/[\t\n\f\r ]+/).includes(wanted);
+    case "~=": return wanted !== "" && !HAS_SPACE.test(wanted) && wordsIn(value).includes(wanted);
     case "|=": return value === wanted || value.startsWith(`${wanted}-`);
     case "^=": return wanted !== "" && value.startsWith(wanted);
     case "$=": return wanted !== "" && value.endsWith(wanted);

@@ -1,6 +1,7 @@
 // The element behind a ref, if the time follows the video. Then every frame is made after the one before, so what a project writes to an
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
+import { SPACE, NUMBER, trimmed, withSingleSpaces, isImportant } from "./css-text.ts";
 import { kindOf } from "./element-kinds.ts";
 import { madeAs } from "./kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
@@ -36,8 +37,10 @@ const WORDS = words(`
 const isPlainValue = (name: string) => LENGTHS.has(name) || NUMBERS.has(name) || WORDS.has(name);
 const isKnown = (name: string) => isPlainValue(name) || NAMES_IN_TABLE.has(name);
 
-const IS_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
-const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
+const IS_NUMBER = new RegExp(`^${NUMBER}$`, "i");
+/** Its dot has no digit behind it, so it is no number for a browser, with or without a unit. */
+const ENDS_IN_DOT = /^[+-]?\d+\.(?:[a-z]+|%)?$/i;
+const PART_OF_TEXT = new RegExp(`^${SPACE}*([\\w-]+)${SPACE}*:([^]*)$`);
 const LENGTH = `(?:${NUMBER}(?:px|%|em|rem|vw|vh)|[+-]?0(?![\\d.]))`;
 const PIXELS = `(?:${NUMBER}px|[+-]?0(?![\\d.]))`;
 const ANGLE = `(?:${NUMBER}deg|[+-]?0(?![\\d.]))`;
@@ -80,8 +83,10 @@ const CUTS = cutsWith(`${NUMBER}deg`);
 const MAY_CUT = cutsWith(ANGLE);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
-export function readBack(name: string, text: string): string | null {
-  if (name.startsWith("--")) return text;
+export function readBack(name: string, written: string): string | null {
+  if (name.startsWith("--")) return written;
+  // A transform is often written on several lines, and has no text in quotes.
+  const text = name === "transform" ? withSingleSpaces(written) : written;
   if (LENGTHS.has(name)) {
     if (text === "auto") return text;
     if (IS_LENGTH.test(text)) {
@@ -176,20 +181,21 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
     node.write({ ...node.writable, written: null, style: { names: [], values: [] } });
     // Not at a semicolon in brackets or quotes.
     for (const one of text.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;])+/g) ?? []) {
-      const [, name, value] = /^\s*([\w-]+)\s*:([^]*)$/.exec(one) ?? [];
+      const [, name, value] = PART_OF_TEXT.exec(one) ?? [];
       if (name === undefined || (!name.startsWith("--") && !isStyle(name.toLowerCase()))) continue; // A browser leaves it out.
-      if (value!.trim() !== "") write(spelled(name), value, by);
+      if (trimmed(value!) !== "") write(spelled(name), value, by);
     }
   };
   const write = (name: string, value: unknown, part: string) => {
-    const text = value === null ? "" : String(value).trim();
+    const text = value === null ? "" : trimmed(String(value));
     if (text === "") return takeAway(name, part);
     if (!name.startsWith("--")) {
       if (text === "undefined" && isPlainValue(name)) return; // No value of these properties, so a browser keeps what was there.
       if (text === "undefined" || (text.includes("NaN") && /\bNaN\b/.test(text))) report(part, `it is set to ${text}, which is hardly meant`, "Check the calculation that gives this value.");
-      if (text.includes("!") && /!\s*important$/i.test(text)) report(part, "a value with !important is not supported here", "Remove !important.");
+      if (isImportant(text)) report(part, "a value with !important is not supported here", "Remove !important.");
       // A browser needs a unit here, and keeps what was there. Any other text that it cannot read stops the frame later, in the renderer.
       if (LENGTHS.has(name) && IS_NUMBER.test(text) && Number(text) !== 0) return;
+      if ((LENGTHS.has(name) || NUMBERS.has(name)) && ENDS_IN_DOT.test(text)) return;
     }
     writeStyle(withStyle(node.writable, name, text));
   };

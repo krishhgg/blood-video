@@ -1,4 +1,5 @@
 // React's props to CSS text and HTML attributes. The rules are React's own, and test/content.test.ts compares them with react-dom.
+import { trimmed, isImportant } from "./css-text.ts";
 import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
 import { listKey } from "./text.ts";
 
@@ -69,9 +70,10 @@ export function styleText(key: string, value: unknown, content: Content | null, 
     if (content !== null) addProblem(content, problem("styleValue", `${key}: ${value}`, "this is not a number that CSS can use", "Check the calculation that gives this value.", source));
     return null;
   }
-  const text = String(value).trim();
+  // react-dom calls trim() too, but not for a name of the project's own, as the recording in test/observed-refs.json shows.
+  const text = key.startsWith("--") ? trimmed(String(value)) : String(value).trim();
   if (text === "") return null;
-  if (text.includes("!") && /!\s*important$/i.test(text)) {
+  if (isImportant(text)) {
     if (content !== null) addProblem(content, problem("styleValue", `${key}: ${text}`, "browsers ignore a style prop with !important, so it is left out", "Remove !important.", source, "warning"));
     return null;
   }

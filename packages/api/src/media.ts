@@ -1,6 +1,7 @@
 // window.matchMedia(). The answers are those that Remotion 4.0.550 gave on Linux x64: no pointer that can hover, a light page, no wish for less motion.
 // On macOS it said that there is a mouse. That depends on the machine, so we take one of the two.
 
+import { SPACE, trimmed } from "./css-text.ts";
 import type { Size } from "./environment.ts";
 
 /**
@@ -26,8 +27,12 @@ interface Part {
   matches: (page: () => Size) => boolean;
 }
 
+const PART = new RegExp(String.raw`^\(${SPACE}*([a-z-]+)${SPACE}*(?::${SPACE}*([^()]+?)${SPACE}*)?\)$`);
+const AND = new RegExp(`${SPACE}+and${SPACE}+`);
+const SCREEN = new RegExp(`^(?:only${SPACE}+)?(?:screen|all)$`);
+
 function partOf(text: string): Part | null {
-  const [, feature, value = ""] = /^\(\s*([a-z-]+)\s*(?::\s*([^()]+?)\s*)?\)$/.exec(text) ?? [];
+  const [, feature, value = ""] = PART.exec(text) ?? [];
   if (feature === undefined) return null;
   if (Object.hasOwn(FIXED, feature)) {
     const answers = FIXED[feature]!;
@@ -52,8 +57,8 @@ function partOf(text: string): Part | null {
 export function readQuery(text: string): Query | null {
   const lists: Part[][] = [];
   for (const one of text.toLowerCase().split(",")) {
-    const pieces = one.trim().split(/\s+and\s+/);
-    if (/^(?:only\s+)?(?:screen|all)$/.test(pieces[0]!)) pieces.shift();
+    const pieces = trimmed(one).split(AND);
+    if (SCREEN.test(pieces[0]!)) pieces.shift();
     const parts = pieces.map(partOf);
     if (parts.some((part) => part === null)) return null;
     lists.push(parts as Part[]);
