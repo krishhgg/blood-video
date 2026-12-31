@@ -20,7 +20,9 @@
 // 30.0000008. Three cases are fixed, and 60 have scales from 0.3 to 1.5 and whole and half places by chance, 30 at the right side and 30 at the left.
 // "digits in" has the same pages with the layer moved into the clip by 1 unit, and shows that an answer can be seen on each page.
 // Expected, written before the recording: no layer of "digits" counts, and every one of "digits in" does.
-// "beyond" has 24 clips that really end beyond a whole number, by 1e-8 to 1e-3. Nothing was expected of these.
+// That was missed: 5 of "digits" count, all at the left side. One of "digits in" shows nothing, so its partner (scale 0.9, right side at 40) proves
+// nothing. Of the other 62, 57 are as with the doubt of `doubt_inside`, and 5 as with plain floor and ceil.
+// "beyond" has 24 clips that really end beyond a whole number, by 1e-8 to 1e-3. Nothing was expected of these, and we differ in 4.
 //
 // The stored file is from Linux x86-64.
 import { writeFileSync } from "node:fs";

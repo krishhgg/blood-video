@@ -190,8 +190,9 @@ priv fn moved(b: Bounds, m: Matrix) -> Bounds {
 }
 
 /// A box in the space around a transform `m`, seen from inside of it, with its sides moved outwards to whole numbers. One that is on
-/// a whole number stays there, as far as the `f32` of a list can say so. A box without an area stays empty, and one with an area
-/// never becomes empty.
+/// a whole number stays there, as far as the `f32` of a list can say so. **So this box can lie inside of the clip that the list has, by up to the
+/// doubt.** A drawing that shares only that much with the clip does not use it. Chromium does the same in 57 of 62 recorded cases, and only 5
+/// are as without the doubt: "digits" in `testdata/clip-boxes.tsv`. A box without an area stays empty, and one with an area never becomes empty.
 priv fn whole_inside(outer: Bounds, m: Matrix) -> Bounds {
     let back = inverse(m)
     let b = moved(outer, back)
