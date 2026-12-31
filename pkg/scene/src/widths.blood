@@ -4,7 +4,7 @@ namespace bvideo.scene
 /// Widths of the content box: when every possible line break is taken, and when none is.
 /// `height` is the height of the content box, if it is known without them.
 priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
-    if boxes[at].style.contained != .No { return (0, 0) }
+    if boxes[at].style.contained != .No && boxes[at].content != .Grid { return (0, 0) }
     if l.widths[at] is .Some((known, widths)) && known == height { return widths }
     spend(mut l, 1)?
     let (least, most) = match boxes[at].content {
@@ -88,5 +88,7 @@ priv fn height_for(boxes: Vec<LayoutBox>, parent: u64, at: u64, base_height: Opt
     let s = boxes[at].style
     let down = borders(s).down() + paddings(s, base).down()
     if outer(s.height, base_height, s.border_box, down) is .Some(h) { return .Some(fit_height(s, h, base_height, down) - down) }
-    if boxes[parent].content == .Flex { stretched_height(s, boxes[parent].style, base_height, base) } else { .None }
+    if boxes[parent].content == .Flex { return stretched_height(s, boxes[parent].style, base_height, base) }
+    if natural_size(boxes[at].content).is_none() || s.position == .Absolute || !is_image_stretched(s, boxes[parent]) || s.margin.a == .Auto || s.margin.c == .Auto { return .None }
+    base_height.map({ move h => fit_height(s, h - margins(s, base).down(), base_height, down) - down })
 }

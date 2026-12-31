@@ -521,15 +521,23 @@ priv fn box_of(n: Node) -> Option<bvideo.contract.Rect> {
 /// All of it is recorded in `testdata/svg-sizes.txt`.
 priv fn svg_size(n: Node, d: Drawing) -> (i64, i64, Sides) {
     let (width, height) = (number_in(n, "width"), number_in(n, "height"))
-    if width is .Some(w) && height is .Some(h) { return (units(w), units(h), .Sized) }
+    // Only the ratio of the two numbers counts, so they are made large enough to keep it. A power of 2 changes no digit of them.
+    let ratio_of: fn(f64, f64) -> (i64, i64) = { across, down =>
+        let (most, scale) = (std.f64.max(across, down), 1.0f64)
+        while most * scale > 8388608.0 { scale /= 2.0 }
+        while most * scale <= 4194304.0 { scale *= 2.0 }
+        (units(across * scale), units(down * scale))
+    }
+    if width is .Some(w) && height is .Some(h) {
+        if units(w) == 0 || units(h) == 0 { return (units(w), units(h), .Sized) }
+        // Recorded in `testdata/svg-grids.txt`: the ratio is that of the numbers in the attributes, and not of the rounded size.
+        let (across, down) = ratio_of(w, h)
+        return (units(w), units(h), .Ratio { width: across, height: down })
+    }
     let Option.Some(v) = d.view else { return (units(width ?? 300.0), units(height ?? 150.0), .Loose) }
-    // Only the ratio of these two counts, so they are made large enough to keep it. A power of 2 changes no digit of them.
-    let (most, scale) = (std.f64.max(v[2], v[3]), 1.0f64)
-    while most * scale > 8388608.0 { scale /= 2.0 }
-    while most * scale <= 4194304.0 { scale *= 2.0 }
-    let (across, down) = (units(v[2] * scale), units(v[3] * scale))
+    let (across, down) = ratio_of(v[2], v[3])
     if width is .Some(w) { return (units(w), units(w * v[3] / v[2]), .Ratio { width: across, height: down }) }
-    if height is .Some(h) { return (units(h * v[2] / v[3]), units(h), .Ratio { width: across, height: down }) }
+    if height is .Some(h) { return (scaled(units(h), down, across), units(h), .Ratio { width: across, height: down }) }
     (across, down, .Open)
 }
 

@@ -363,7 +363,7 @@ test "boxes that justify-items and justify-self would move are refused" {
 test "an <svg> has the size and the place of Chromium" {
     // Some have two reasons. Reported are `align-content` 24 times, `align-self` 9, `flex-wrap` in a column 3 and a margin in % 3, as in the
     // files that these layouts come from.
-    provide { std.sys.Host } { assert compare("svg-boxes.txt")? == (39, 5) }
+    provide { std.sys.Host } { assert compare("svg-boxes.txt")? == (39, 4) }
 }
 
 test "an <svg> takes its size from attributes, viewBox and style as in Chromium" {

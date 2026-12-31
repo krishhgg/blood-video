@@ -244,11 +244,14 @@ test "the paint of a shape comes from a style sheet, and wins over an attribute"
     }
 }
 
-test "an <svg> as the item of a grid is an error by name" {
-    for (style, wanted) in [("", true), ("position: absolute", false)] {
-        let t = Tree.new()
-        t.apply(operations("<div style=\"display: grid; position: relative\"><svg width=\"40\" height=\"40\" style=\"$style\"></svg></div>"))?
-        assert lay_out(t, [], [], 640, 360).found.list.any({ d => d.feature == "<svg> in a grid" }) == wanted
+test "an <svg> is an item of a grid like an image" {
+    // From CSS Grid Layout 2, section 6.2, and recorded in `testdata/svg-grids.txt`.
+    for (own, wanted) in [
+        ("width=\"24\" height=\"16\"", "0,0,24,16"), ("width=\"24\" height=\"16\" style=\"place-self: center\"", "38,32,24,16"), ("viewBox=\"0 0 20 10\"", "0,0,100,50"),
+        ("viewBox=\"0 0 10 10\" style=\"height: 100%\"", "0,0,80,80"), ("viewBox=\"0 0 10 10\" style=\"width: 50%\"", "0,0,50,50"), ("width=\"9\" height=\"9\" style=\"position: absolute; left: 7px; top: 3px\"", "7,3,9,9"),
+    ] {
+        let boxes = all_boxes("<div style=\"display: grid; position: relative; width: 100px; height: 80px\"><svg $own></svg></div>")?
+        assert "$own $boxes" == "$own 0,0,100,80 $wanted"
     }
 }
 

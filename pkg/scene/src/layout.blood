@@ -70,6 +70,8 @@ priv struct Layout {
     /// It is an inline element with blocks in it, and Chromium gives its absolute boxes another area than its box: if
     /// there is text in it or beside it, or a margin at its start or end, or if it is empty.
     is_uncertain: Vec<bool>
+    /// Of a grid: its width was asked of its contents, so also columns in `fr` can follow from them.
+    follows_contents: Vec<bool>
     work: u64
     /// How many lines a column with flex-wrap had when its contents were measured.
     columns: Vec<u64>
@@ -285,6 +287,7 @@ priv fn wrap_height(s: Style, space: Space, frame: i64) -> Option<i64> {
 }
 
 /// The content box, from the top left of the border box.
+@derive(Copy)
 priv struct Inside {
     x: i64
     y: i64
@@ -350,6 +353,10 @@ priv fn image_size(s: Style, is_limited: bool, given_width: i64, given_height: i
         // As wide as the space, and in a box that is as wide as its contents as narrow as possible. There a share of the
         // width counts as 300 px, the width of an `<svg>` without any size.
         natural_width = if base is .Some(room) { std.num.max(room - margins(s, room).across() - across, 0) } else if s.width is .Set(.Percent(_)) { 300 * 64 } else { 0 }
+        natural_height = scaled(natural_width, ratio_width, ratio_height)
+    } else if sides is .Ratio { .. } {
+        // The height follows from the width in whole units, also where an attribute names the height. The width then follows
+        // from that height once more, below. It fits all of 120 recorded boxes, and `testdata/svg-grids.txt` has more of them.
         natural_height = scaled(natural_width, ratio_width, ratio_height)
     }
     // Both sides are free. If a limit changes one, the other changes with it as far as its limits
@@ -527,7 +534,7 @@ priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u3
         let whole = if with_parts is .Some(tree) { tree } else { t }
         let next = around_each(whole, sizes)
         if next == containers {
-            if asks_late(whole, laid) { laid.found.error("BV5001", "container units", "this container gets its size too late, because it is in an item of a column with `flex-wrap`, in one with an `aspect-ratio` that is not stretched, or stretched in a row and has only a `min-height`", .None, "Give the item a `width` or a `height` and remove `flex-wrap` from a column, or write the lengths without `cqw` and the like.") }
+            if asks_late(whole, laid) { laid.found.error("BV5001", "container units", "this container gets its size too late, because it is in an item of a column with `flex-wrap`, in one with an `aspect-ratio` that is not stretched, or stretched in a row or a grid and has only a `min-height`, or in a grid and has a `min-height` and a height in %", .None, "Give the item a `width` or a `height` and remove `flex-wrap` from a column, or write the lengths without `cqw` and the like.") }
             return laid
         }
         containers = move next
@@ -560,19 +567,23 @@ priv fn around_each(t: Tree, sizes: Map<u64, (i64, Option<i64>)>) -> Vec<(Option
 /// Whether an element asks for the size of a container that gets it late. Chromium measures some items of a column
 /// with one width and then gives them another one, and does not always lay out what is in containers again. These are the
 /// items of a column with several lines, and those with an `aspect-ratio` that no width is set for and that are not stretched.
+/// A height that only `min-height` gives comes late too, if a row or a grid stretches the item: `grid-contained.txt` has some.
 /// Found by writing the lengths in px instead, which should change nothing: it did only for these, in thousands of layouts.
 priv fn asks_late(t: Tree, laid: Laid) -> bool {
     let late: Vec<u64> = []
     for b in laid.boxes {
-        if b.content != .Flex { continue }
+        if b.content != .Flex && b.content != .Grid { continue }
+        let is_column = b.content == .Flex && b.style.direction.column
         for child in b.children {
             let s = laid.boxes[child].style
             if s.position == .Absolute { continue }
             // Its height is only that of `min-height`. What is in it can count from 0 or from that.
             let is_low = s.contained == .Size && s.height == .Auto && s.min_height != .Auto
-            let (before, after) = if b.style.direction.column { (s.margin.b, s.margin.d) } else { (s.margin.a, s.margin.c) }
+            let (before, after) = if is_column { (s.margin.b, s.margin.d) } else { (s.margin.a, s.margin.c) }
             let is_stretched = (s.align_self ?? b.style.align_items) == .Stretch && before != .Auto && after != .Auto
-            let is_late = if b.style.direction.column { is_low || b.style.wrap != .NoWrap || (s.ratio.is_some() && s.width == .Auto && !is_stretched) } else { is_low && is_stretched }
+            // In a grid also one with a height in %, however it is aligned: 11 of 2,500 recorded grids differed, and 4 did not.
+            let is_share = b.content == .Grid && s.contained == .Size && s.min_height != .Auto && s.height.is_share()
+            let is_late = is_share || if is_column { is_low || b.style.wrap != .NoWrap || (s.ratio.is_some() && s.width == .Auto && !is_stretched) } else { is_low && is_stretched }
             if is_late { late.push(laid.boxes[child].place) }
         }
     }
@@ -601,7 +612,7 @@ priv fn place_boxes(move built: Builder, move outside: Vec<Style>, move own_shee
     let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), areas: Vec.filled(n, (0, 0)), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n], filled: Vec.filled(n, .None)
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), areas: Vec.filled(n, (0, 0)), is_uncertain: Vec.filled(n, false), follows_contents: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n], filled: Vec.filled(n, .None)
         work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)
