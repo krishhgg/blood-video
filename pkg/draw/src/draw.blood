@@ -204,8 +204,14 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             },
             .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: Paint.Solid { color: rgba(color, 1.0) } }),
             .FillRing { outer: around, inner, color } => {
-                let (outside, hole) = outlines_of_ring(around, inner, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
-                steps.push(Step.Ring { outer: outside, inner: hole, color: rgba(color, 1.0) })
+                if rgba(color, 1.0).a > 0 && line_of_ring(around, inner, matrix) is .Some((path, width)) {
+                    // The path is closed, and its arcs go on from its sides. So no cap or join can be seen.
+                    let stroke = Stroke { width: width.to_f64(), cap: .Butt, join: .Miter, miter_limit: 4.0 }
+                    steps.push(step_of_line(path, width, stroke, color, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?)
+                } else {
+                    let (outside, hole) = outlines_of_ring(around, inner, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
+                    steps.push(Step.Ring { outer: outside, inner: hole, color: rgba(color, 1.0) })
+                }
             },
             .FillLinearGradient { shape, start, end, stops } => {
                 steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: linear_paint(start, end, stops, matrix, 1.0) })
@@ -243,19 +249,9 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
             .StrokePath { path, width, cap, join, miter_limit, dashes, smooth, paint, .. } => {
                 if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
                 if !dashes.is_empty() { fail Error.Unsupported { command: i, why: "dashes are not drawn yet" } }
-                // Under a transform that flattens nothing is drawn.
-                let is_flat = flattens(matrix)
-                if !is_flat && is_thin(width, matrix) {
-                    if is_unsure_width(width, matrix) { fail Error.Unsupported { command: i, why: "thin lines under a transform that stretches are not drawn yet" } }
-                    let line = trace_thin(path, width, cap, matrix, w, h, mut edges, i)?
-                    let .Solid { color } = paint
-                    steps.push(Step.Thin { line, color: without_alpha(color), alpha: rgba(color, 1.0).a })
-                } else {
-                    let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
-                    let line = if is_flat { [] } else { outline_of_stroke(path, stroke, matrix, edges.pieces, i)? }
-                    let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
-                    steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
-                }
+                let .Solid { color } = paint
+                let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
+                steps.push(step_of_line(path, width, stroke, color, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?)
             },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
@@ -330,6 +326,19 @@ priv fn sides_around(fences: Vec<Fence>, count: u64, groups: Vec<Group>) -> Side
     if count == base { NO_SIDES } else { fences[count - 1].sides }
 }
 
+/// Draws the line along `path`: a thin one by its pieces, and a wider one by its outline.
+priv fn step_of_line(path: Vec<bvideo.contract.Segment>, width: f32, stroke: Stroke, color: bvideo.contract.Color, m: Matrix, w: u32, h: u32, room: Area, mut edges: Edges, command: u64) -> Step fails { Error } {
+    // Under a transform that flattens nothing is drawn.
+    let is_flat = flattens(m)
+    if !is_flat && is_thin(width, m) {
+        if is_unsure_width(width, m) { fail Error.Unsupported { command, why: "thin lines under a transform that stretches are not drawn yet" } }
+        let line = trace_thin(path, width, stroke.cap, m, w, h, mut edges, command)?
+        return Step.Thin { line, color: without_alpha(color), alpha: rgba(color, 1.0).a }
+    }
+    let line = if is_flat { [] } else { outline_of_stroke(path, stroke, m, edges.pieces, command)? }
+    Step.Path { path: trace_path(line, .NonZero, m, w, h, room, mut edges, command)?, color: rgba(color, 1.0) }
+}
+
 /// Counts the last step for the group that it is in, if any of it can be seen.
 priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds>, m: Matrix, width: u32, height: u32) {
     let at = steps.len() - 1
@@ -376,8 +385,8 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
-        .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else { color } },
-        .Thin { line, color, alpha } => Step.Thin { line, color, alpha: if list.commands[command] is .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity).a } } else { alpha } },
+        .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
+        .Thin { line, color, alpha } => Step.Thin { line, color, alpha: if list.commands[command] is .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity).a } } else if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity).a } else { alpha } },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, list.height.to_u64(), true) },
         _ => return 0
     }

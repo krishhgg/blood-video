@@ -7,7 +7,7 @@
 // width of the border on each side, the radius, the opacity of the border, the matrix (its middle is that of the box), and the opacity of the
 // background. The last column names the kind.
 //
-// What is compared: today a border is a FillRing. The other way is a StrokePath along its middle, with the thin lines as they are, no new
+// What was compared: until then a border was a ring, and the other way is a StrokePath along its middle, with the thin lines as they are, no new
 // rule and no new number. The path is four sides and four arcs of a quarter, closed, in the colour of the border.
 //
 // The line, written before the set was recorded. It is judged once, on Linux x86-64. The other way counts only if all of this holds:
@@ -19,6 +19,8 @@
 // - No box of either has an SSIM below 0.95 with the other way.
 //
 // The kinds are listed one by one too, but do not count by themselves. If it fails, the numbers are reported, and nothing is tried after it.
+//
+// It held, and FillRing draws that line now. The stored files are from `capture_thin_rings.mjs 9101 480`; docs/drawing.md has the numbers.
 import { writeFileSync } from "node:fs"; import { createRequire } from "node:module"; import { resolve } from "node:path";
 const require = createRequire(resolve("tools/reference/package.json")), { chromium } = require("playwright");
 const FLAGS = ["--font-render-hinting=none", "--force-device-scale-factor=1", "--force-color-profile=srgb", "--disable-lcd-text"], [CELL, COLUMNS] = [240, 8];

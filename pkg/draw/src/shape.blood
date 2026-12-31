@@ -13,6 +13,9 @@ priv const FULL: i64 = 8589934592
 priv const BEND: f64 = 4.0
 /// A piece of a curve that is at least this high ends on a whole row, a lower one on a quarter of a row.
 priv const LONG: f64 = 2.0
+/// The weight of a quarter of a circle: the cosine of 45 degrees.
+priv const QUARTER: f32 = 0.70710677
+
 /// Lengths that differ by less are the same, because `f32` rounds the sides of a box.
 priv const SAME: f64 = 0.00390625
 /// Curves for a quarter of an ellipse: one if `P0 - 2 P1 + P2` is at most this long, where P1 is the
@@ -86,6 +89,42 @@ priv fn outlines_of_ring(outer: bvideo.contract.RoundedRect, inner: bvideo.contr
     let line: Option<f64> = if line_width(outer, inner) * scale > 1.0 + SAME { .Some(scale) } else { .None }
     let fine = !is_uneven(outer, inner)
     (trace(frame_of(outer), m, width, height, fine, line, room), trace(frame_of(inner), m, width, height, fine, line, room))
+}
+
+/// The line along the middle of a ring, and its width, if the ring is at most 1 px wide on the surface and has only round corners. Chromium draws
+/// it as this line. Rings that a transform stretches were not recorded, and stay rings. So do those too far away for a path.
+priv fn line_of_ring(outer: bvideo.contract.RoundedRect, inner: bvideo.contract.RoundedRect, m: Matrix) -> Option<(Vec<bvideo.contract.Segment>, f32)> {
+    let r = outer.radii
+    if is_square(r.top_left) || is_square(r.top_right) || is_square(r.bottom_right) || is_square(r.bottom_left) { return .None }
+    let wide = line_width(outer, inner)
+    if !(wide > 0.0) || flattens(m) || wide * largest_scale(m) > 1.0 + SAME { return .None }
+    // Borders have whole widths, which the `f32` of the two boxes can lose.
+    let whole = (wide + 0.5).floor()
+    let width = (if (wide - whole).abs() < SAME && whole > 0.0 { whole } else { wide }).to_f32()
+    if is_unsure_width(width, m) { return .None }
+    let (b, half) = (outer.rect, width / 2.0)
+    let (left, top, right, bottom) = (b.x + half, b.y + half, b.x + b.width - half, b.y + b.height - half)
+    let (p, q, s, t) = (r.top_left.x - half, r.top_right.x - half, r.bottom_right.x - half, r.bottom_left.x - half)
+    let point: fn(f32, f32) -> bvideo.contract.Point = { x, y => bvideo.contract.Point { x, y } }
+    let path: Vec<bvideo.contract.Segment> = [
+        .Move { to: point(left + p, top) }
+        .Line { to: point(right - q, top) }
+        .Conic { control: point(right, top), to: point(right, top + q), weight: QUARTER }
+        .Line { to: point(right, bottom - s) }
+        .Conic { control: point(right, bottom), to: point(right - s, bottom), weight: QUARTER }
+        .Line { to: point(left + t, bottom) }
+        .Conic { control: point(left, bottom), to: point(left, bottom - t), weight: QUARTER }
+        .Line { to: point(left, top + p) }
+        .Conic { control: point(left, top), to: point(left + p, top), weight: QUARTER }
+        .Close
+    ]
+    for segment in path {
+        for at in points_of(segment) {
+            let on = place(m, at)
+            if !(on.x.abs() < MAX_REACH - 2.0 && on.y.abs() < MAX_REACH - 2.0) { return .None }
+        }
+    }
+    .Some((path, width))
 }
 
 /// Whether this ring has square corners and at least two sides, and not four of the same width. That the corners are on
