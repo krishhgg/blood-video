@@ -112,6 +112,7 @@ test("what cannot be animated here is an error with its name", async () => {
     `if (!Object.hasOwn(Element.prototype, "animate") || e.animate !== Element.prototype.animate) throw new Error("animate is not where it is in a browser")`,
     // An animation frame has come at 50 ms, although nobody asked for one.
     `const a = e.animate({ opacity: [0, 1] }, 900); setTimeout(() => { if (Math.round(a.currentTime) !== 50) throw new Error("it is at " + a.currentTime); }, 60)`,
+    `const a = e.animate({ opacity: ["20%", 0.7] }, { duration: 100, fill: "both" }); if (getComputedStyle(e).opacity !== "0.2") throw new Error(getComputedStyle(e).opacity)`,
     `const a = e.animate({ opacity: [0.2, 0.7] }, { duration: 100, fill: "both" }); if (getComputedStyle(e).opacity !== "0.2" || e.style.opacity !== "") throw new Error(getComputedStyle(e).opacity + " " + e.style.opacity); a.cancel(); if (getComputedStyle(e).opacity !== "1" || a.playState !== "idle") throw new Error("not cancelled")`,
   ];
   try {
@@ -129,6 +130,27 @@ test("what cannot be animated here is an error with its name", async () => {
       assert.ok(errors[0]?.includes(said), `${code}: ${errors.join(" | ")}`);
     }
     for (const [i, code] of fine.entries()) assert.deepEqual((await framesOf(project, `Case-${cases.length + i}`, 3)).errors, [], code);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("an opacity in percent is the same as one from 0 to 1", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "opacity-"));
+  try {
+    writeFileSync(join(folder, "package.json"), "{}");
+    writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
+      import { createElement as h, useEffect, useRef } from "react";
+      import { Composition, registerRoot } from "remotion";
+      const all = { Numbers: [0, 0.5, 1.2, 0.25], Percent: ["0%", "50%", "120%", "25%"], Both: ["0%", 0.5, " 120% ", 0.25] };
+      const Scene = (opacity) => () => { const ref = useRef(null); useEffect(() => void ref.current.animate({ opacity }, { duration: 200, fill: "forwards" }), []); return h("p", { ref }); };
+      registerRoot(() => Object.entries(all).map(([id, opacity]) => h(Composition, { key: id, id, component: Scene(opacity), width: 6, height: 4, fps: 30, durationInFrames: 9 })));
+    `);
+    const project = VIDEO + (await bundled(join(folder, "index.ts")));
+    const numbers = await framesOf(project, "Numbers", 9);
+    const seen = numbers.all.map(([, opacity]) => opacity);
+    assert.deepEqual([numbers.errors, seen[0], seen.at(-1), new Set(seen).size > 5], [[], 0, 0.25, true], String(seen));
+    for (const scene of ["Percent", "Both"]) assert.deepEqual(await framesOf(project, scene, 9), numbers, scene);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

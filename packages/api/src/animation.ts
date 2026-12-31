@@ -44,6 +44,8 @@ function curveOf(given: unknown): Curve {
 
 /** Those that `motion` gives to a browser. */
 const PROPERTIES = ["opacity", "transform", "filter", "clip-path"];
+/** A share in percent is the same as a number: https://www.w3.org/TR/css-color-4/#transparency */
+const opacityOf = (text: string): string => (new RegExp(`^${NUMBER}%$`, "i").test(text) ? written(Number(text.slice(0, -1)) / 100) : text);
 interface Keyframe {
   at: number;
   value: string;
@@ -64,7 +66,7 @@ function keyframesOf(given: unknown): Map<string, Keyframe[]> {
       const places = offset === undefined || offset === null ? values.map((_, i) => (values.length === 1 ? 1 : i / (values.length - 1))) : listOf(offset).map(Number);
       const isRising = places.every((at, i) => at >= (places[i - 1] ?? 0) && at <= 1);
       if (places.length !== values.length || !isRising) stop(`offset: ${String(offset)}`, "each keyframe needs an offset from 0 to 1, in rising order");
-      return [name, values.map((one, i) => ({ at: places[i]!, value: String(one).trim(), curve: curves[i % curves.length]! }))];
+      return [name, values.map((one, i) => ({ at: places[i]!, value: name === "opacity" ? opacityOf(String(one).trim()) : String(one).trim(), curve: curves[i % curves.length]! }))];
     }),
   );
 }
