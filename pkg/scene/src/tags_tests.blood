@@ -48,7 +48,7 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         // This style is reported.
         "border-top-style" | "border-right-style" | "border-bottom-style" | "border-left-style" => value == "outset",
         // The same as above, and what no picture shows.
-        "appearance" | "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
+        "appearance" | "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" => return .None,
         _ if name.starts_with("border-block-") || name.starts_with("border-inline-") => return .None,
         // `isolates_text` knows these.
         "unicode-bidi" if value == "isolate" => return .None,
