@@ -29,6 +29,8 @@ pub struct Node {
     pub style: Vec<Named>
     pub attributes: Vec<Named>
     pub source: Option<bvideo.contract.SourcePos>
+    /// What the animations of scripts move on it. Their values now are in `style`.
+    pub moves: Vec<bvideo.contract.ScriptMove>
     priv parent: u64
     priv first: u64
     priv last: u64
@@ -109,7 +111,7 @@ pub fn Tree.new() -> Tree {
 
 priv fn new_node(id: u32, kind: Kind, text: str, source: Option<bvideo.contract.SourcePos>) -> Node {
     Node {
-        id, kind, text: text.clone(), class: "", style: [], attributes: [], source: source.clone()
+        id, kind, text: text.clone(), class: "", style: [], attributes: [], source: source.clone(), moves: []
         parent: NONE, first: NONE, last: NONE, before: NONE, after: NONE, since: 0
     }
 }
@@ -225,6 +227,10 @@ priv fn apply_op(mut t: Tree, op: bvideo.contract.Op) -> () fails { Problem } {
         .SetSource { id, source } => {
             let at = place_of_kind(t, id, .Element)?
             t.nodes[at].source = source.clone()
+        },
+        .SetAnimations { id, moves } => {
+            let at = place_of_kind(t, id, .Element)?
+            t.nodes[at].moves = moves.clone()
         },
         .SetStyle { id, name, value } => {
             let at = place_of_kind(t, id, .Element)?

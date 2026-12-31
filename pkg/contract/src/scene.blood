@@ -35,7 +35,23 @@ pub enum Op {
     RemoveAttribute { id: u32, name: str },
     /// Replaces the source position, when another JSX element now renders this node.
     SetSource { id: u32, source: Option<SourcePos> },
+    /// What the animations of scripts move on this element now. Replaces what was said before.
+    SetAnimations { id: u32, moves: Vec<ScriptMove> },
 }
+
+/// One property that animations of scripts move.
+@derive(Eq, Show)
+pub struct ScriptMove {
+    /// One of `MOVED_BY_SCRIPTS`.
+    pub name: str
+    /// Whether all of these animations have ended, and only their last values still hold.
+    pub is_over: bool
+    /// The value of each keyframe, as CSS text.
+    pub values: Vec<str>
+}
+
+/// The properties that `SetAnimations` names. A browser draws an element by itself while one of them moves.
+pub const MOVED_BY_SCRIPTS: [str; 6] = ["filter", "opacity", "rotate", "scale", "transform", "translate"]
 
 /// One clip heard during this frame. Provisional: see `docs/contracts/audio-timeline.md`.
 @derive(Eq, Show)
@@ -107,7 +123,20 @@ priv fn op_is_valid(op: Op) -> bool {
         .CreateText { id, .. } | .Remove { id } | .SetText { id, .. } | .SetClass { id, .. } => id != 0,
         .SetStyle { id, name, .. } | .RemoveStyle { id, name } => id != 0 && !name.is_empty(),
         .SetAttribute { id, name, .. } | .RemoveAttribute { id, name } => id != 0 && !name.is_empty(),
+        .SetAnimations { id, moves } => id != 0 && moves_are_valid(moves),
     }
+}
+
+priv fn moves_are_valid(moves: Vec<ScriptMove>) -> bool {
+    // Each at most once and in the order of the alphabet, so that the same frame has the same bytes.
+    let next = 0u64
+    for m in moves {
+        if m.values.is_empty() || m.values.any({ v => v.is_empty() }) { return false }
+        while next < MOVED_BY_SCRIPTS.len() && MOVED_BY_SCRIPTS[next] != m.name { next += 1 }
+        if next == MOVED_BY_SCRIPTS.len() { return false }
+        next += 1
+    }
+    true
 }
 
 priv fn source_is_valid(source: Option<SourcePos>) -> bool { if source is .Some(p) { p.is_valid() } else { true } }
@@ -163,6 +192,16 @@ priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
         .SetSource { id, source } => {
             put_code(mut out, 38, id)
             put_source(mut out, source)
+        },
+        .SetAnimations { id, moves } => {
+            put_code(mut out, 40, id)
+            out.push_u32_le(moves.len().to_u32())
+            for m in moves {
+                put_str(mut out, m.name)
+                put_bool(mut out, m.is_over)
+                out.push_u32_le(m.values.len().to_u32())
+                for value in m.values { put_str(mut out, value) }
+            }
         },
     }
 }
@@ -221,6 +260,17 @@ priv fn get_op(mut r: std.bytes.Reader) -> Op fails { Error } {
         },
         37 => Op.RemoveAttribute { id, name: get_str(mut r)? },
         38 => Op.SetSource { id, source: get_source(mut r)? },
+        40 => {
+            let moves: Vec<ScriptMove> = []
+            for _ in 0..get_count(mut r, 9)? {
+                let name = get_str(mut r)?
+                let is_over = get_bool(mut r)?
+                let values: Vec<str> = []
+                for _ in 0..get_count(mut r, 4)? { values.push(get_str(mut r)?) }
+                moves.push(ScriptMove { name, is_over, values })
+            }
+            Op.SetAnimations { id, moves }
+        },
         _ => fail invalid(at, "unknown operation number"),
     }
 }

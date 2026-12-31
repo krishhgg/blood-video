@@ -95,6 +95,7 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
     }
     let lines = Findings { list: [] }
     let s = read_style(own ?? [], n.style, m.elements[place], m, move start, parent, mut found, mut lines, n.source)
+    note_script_moves(n.moves, mut s)
     if !s.motion.is_empty() { look_at_motion(n, place, m, parent, allows_classes, mut s, mut found) }
     for d in n.style {
         // Projects write this one beside `backdrop-filter`, for other browsers.

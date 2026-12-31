@@ -154,6 +154,7 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
                 if now.is_drawn_apart {
                     s.is_drawn_apart = true
                     s.own_picture.add(name)
+                    if name == "transform" { for stop in stops { if stop.names.contains(name) { s.own_picture.pass(stop.style.transform) } } }
                 }
             }
             if moves { s.holds_children = true }
