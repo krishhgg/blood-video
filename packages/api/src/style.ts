@@ -1,6 +1,5 @@
 // React's props to CSS text and HTML attributes. The rules are React's own, and test/content.test.ts compares them with react-dom.
-import { timeFollowsVideo } from "./host.ts";
-import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
+import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
 import { listKey } from "./text.ts";
 
 /** Names and their values, side by side. They never change once they are in a Content. */
