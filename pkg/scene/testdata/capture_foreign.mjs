@@ -1,14 +1,19 @@
 // Records how Chromium draws a <foreignObject> in an <svg>, for foreign.blood. What we expected is in foreign-expected.md.
 //
 //   npm install playwright@1.66.1 && npx playwright install chromium-headless-shell
-//   SEED=6203 N=160 ALONE=24 node pkg/scene/testdata/capture_foreign.mjs OUT.txt    (from the root of the repository)
+//   GENERATOR=short SEED=6203 N=160 ALONE=24 node pkg/scene/testdata/capture_foreign.mjs OUT.txt    (from the root of the repository)
 //
 // Every line compares two pictures: the largest difference of a channel, and the pixels that differ.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const lines = []; const say = (...l) => lines.push(l.join(' '));
 const { chromium } = createRequire(process.env.REQ ?? process.cwd() + '/')('playwright');
-let s = Number(process.env.SEED ?? 5); const R = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+// The generator `short` runs into one cycle of 10,466 numbers from any seed, so two seeds give many of the same drawings.
+// `foreign.txt` was recorded with it: GENERATOR=short SEED=6203 gives those again.
+let s = Number(process.env.SEED ?? 5);
+const short = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+const long = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const R = process.env.GENERATOR === 'short' ? short : long;
 const q = (a, b, n = 2) => +(a + R() * (b - a)).toFixed(n); const pick = (l) => l[Math.floor(R() * l.length)];
 const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text'] }); const p = await b.newPage({ viewport: { width: 300, height: 300 } });
 const font = readFileSync('fixtures/fonts/poppins/Poppins-Regular.ttf').toString('base64');
