@@ -156,7 +156,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 
 | Refused | What to do |
 |---|---|
-| Sides of a border with different colours, together with round corners, translucent colours, or a rotation, scale or skew of the element or of one around it | Use one colour. |
+| Sides of a border with different colours, together with round corners, translucent colours, or a rotation, scale or skew of the element or of one around it. A circle is drawn if its border has one width on all sides and leaves a hole, as in a loading spinner. | Use one colour. |
 | Round corners on a border whose sides have different widths, or whose curves do not fit into the box | Use one width, and a smaller radius. |
 | Content of a box with `overflow: hidden` that is thinner than half a pixel, if it has both a border and round corners, or if a box ends exactly at its edge under a scale or rotation | Round its size to whole pixels. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |

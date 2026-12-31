@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 73 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 74 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -106,6 +106,19 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `one-way-borders.html` has 60 such boxes with a border, a few scaled in both directions. Every side is at least one pixel wide after the scale. The same limit applies.
 
 `near-one-scales.html` has 60 boxes under scales next to 1 in one direction. Chromium takes a scale as 1 if it is 1 after rounding to 32 bits, so 1.00000001 counts as 1 and 1.000005 does not. **Between 0.999999 and 1.000005 Chromium has two answers.** The first time that it paints a box, only 1 in 32 bits counts as 1. In a second picture after the window has got another size, 0.9999995 to 1.000002 count too, and an edge between two pixels can move by one pixel. This was measured on arm64. On x86-64 the second picture also differs from the first, but the limits were not recorded. We always do what it does the first time. The page has only scales with one answer.
+
+### Circles with borders of several colours
+
+`round-sides.html` has 60 circles of 16 to 48 px with a border of 2 to 8 px, as in a loading spinner. Their sides have different colours, some of them translucent or clear. Some circles have a background, are turned, or lie between two pixels. Besides the usual limits, each block of 32 by 32 pixels must have an SSIM of at least 0.97.
+
+[CSS Backgrounds and Borders 3](https://www.w3.org/TR/css-backgrounds-3/#corner-transitions) only says in which area one side may end and the next begin. So we recorded it: `pkg/scene/testdata/round-sides.tsv` has all 2,401 ways to give four sides one of seven colours, with the four pixels in which two sides meet. These are the rules that we read from it:
+
+- Two sides meet on the diagonal through the middle of the circle, and both cover a part of a pixel on it.
+- Sides with the same opacity are drawn opaque and get the opacity together. Those that are less opaque are drawn first, inside the group of the next ones.
+- In such a group the top and the bottom come before the left and the right. Two sides of one colour that touch are one piece.
+- The background and the border are cut at the edge of the circle together. So the background does not show there under an opaque side.
+
+Of the 9,604 pixels in the table, ours are within 8 of 255 in 9,125 and within 36 in 467. The other 12 are further off, all in one kind of border: two sides that touch have one colour, and the other two have another one. No order of the two pieces is right at both places where they meet there, so one of the two has the wrong colour on top. The table is the same on Linux x86-64 and arm64.
 
 ### Images in groups with an opacity
 
