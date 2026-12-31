@@ -7,7 +7,7 @@ import { addToDocument, isEvaluating, only, pageSize, videoTime } from "./enviro
 import { AbortController, AbortSignal } from "./abort.ts";
 import { MessageChannel, MessagePort } from "./message-channel.ts";
 import { getComputedStyle } from "./computed-style.ts";
-import { elementById, elementOf, MAKE, makeElement, makeElementNS } from "./element.ts";
+import { elementById, elementOf, MAKE, makeElement, makeElementNS, searchesOf } from "./element.ts";
 import { IntersectionObserver } from "./intersection-observer.ts";
 import { DOMTokenList, NodeList, prototypeOfList } from "./lists.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
@@ -76,7 +76,7 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 const NOT_HERE = "this part of the browser does not exist here";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
-  addToDocument({ getElementById: elementById, [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS, all: undefined });
+  addToDocument({ getElementById: elementById, [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS, all: undefined, ...searchesOf(null, (part, why, fix) => refuse("browserGlobal", `document.${part}`, why, fix)) });
   openBody();
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
