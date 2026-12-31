@@ -135,4 +135,7 @@ export const READS = [
   ["transform", "scale(2, 2)", "scale(2, 2)"],
   ["transform", "translate(5px, 0px)", "translate(5px, 0px)"],
   ["transform", "none", "none"],
+  // A 0 without a unit is an angle too, so rotate(0) is one of CUT. Written before the fifth recording.
+  ...["rotate(0)", "rotateZ(0)"].flatMap((zero) => [[`${zero} translateX(${LONG}px)`, `${zero.replace("0)", "0deg)")} translateX(${SHORT}px)`], [`translateX(${LONG}px) ${zero}`, `translateX(${SHORT}px) ${zero.replace("0)", "0deg)")}`]]).map(([text, back]) => ["transform", text, back]),
+  ["transform", `skewX(0) translateX(${LONG}px)`, `skewX(0deg) translateX(${KEPT}px)`],
 ];
