@@ -10,9 +10,19 @@ export interface Machine {
 }
 
 export const SYSTEMS = ["linux-x64", "linux-arm64", "darwin-arm64"] as const;
+/**
+ * The newest version that our programs ask for if they are built on Ubuntu 22.04 with Clang 18, for x64 and for arm64:
+ *   objdump -T PROGRAM | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+ * A build on Ubuntu 24.04 asks for 2.38. So the release has to be built on 22.04, or this number has to change.
+ */
 const GLIBC = "2.34";
-/** x86-64-v3, by the names of /proc/cpuinfo: the programs are built for it. */
-const X64_V3 = ["avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe"];
+/**
+ * Blood builds programs for x86-64-v3 if nothing else is asked for, and we ask for nothing else:
+ *   https://github.com/anomalyco/blood/blob/v0.0.23/docs/blood-defaults.md#cpu
+ * What that is: https://clang.llvm.org/docs/UsersManual.html#x86. Here are the names that /proc/cpuinfo has for it. LZCNT
+ * is "abm" there, and "lzcnt" is taken too. XSAVE is left out, because AVX does not work without it.
+ */
+const X64_V3 = ["avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "lzcnt", "movbe"];
 
 const older = (version: string, than: string): boolean => {
   const [a, b] = [version, than].map((text) => text.split(".").map(Number)) as [number[], number[]];
@@ -29,7 +39,7 @@ export function refusal(name: string, node: string, machine: Machine): string | 
   if (platform !== "linux") return undefined;
   if (glibc === undefined) return `${name} needs a Linux with glibc, and this one has another C library, as Alpine does. Use a system or an image with glibc, for example Debian 12 or Ubuntu 22.04.`;
   if (older(glibc, GLIBC)) return `${name} needs glibc ${GLIBC} or newer, and this system has ${glibc}. Use a newer system, for example Debian 12 or Ubuntu 22.04.`;
-  const missing = arch === "x64" && flags !== undefined ? X64_V3.filter((flag) => !flags.includes(flag)) : [];
+  const missing = arch === "x64" && flags !== undefined ? X64_V3.filter((flag) => !flags.includes(flag) && !(flag === "lzcnt" && flags.includes("abm"))) : [];
   if (missing.length > 0) return `${name} needs a processor with AVX2 and the rest of x86-64-v3, and this one does not show: ${missing.join(", ")}. Use another computer. A virtual machine can hide what its processor can do, and its settings can change that.`;
   return undefined;
 }

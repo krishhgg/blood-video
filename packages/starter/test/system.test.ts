@@ -7,7 +7,7 @@ const linux: Machine = { node: "24.3.0", platform: "linux", arch: "x64", glibc: 
 const said = (change: Partial<Machine>) => refusal("film", "22.18.0", { ...linux, ...change });
 
 test("nothing is said where the program runs", () => {
-  const good: Partial<Machine>[] = [{}, { node: "22.18.0" }, { node: "26.0.0" }, { glibc: "2.41" }, { glibc: "3.0" }, { arch: "arm64", flags: ["neon"] }, { flags: undefined }, { platform: "darwin", arch: "arm64", glibc: undefined, flags: undefined }];
+  const good: Partial<Machine>[] = [{}, { node: "22.18.0" }, { node: "26.0.0" }, { glibc: "2.41" }, { glibc: "3.0" }, { arch: "arm64", flags: ["neon"] }, { flags: undefined }, { flags: ["lzcnt", ...V3.filter((flag) => flag !== "abm")] }, { platform: "darwin", arch: "arm64", glibc: undefined, flags: undefined }];
   for (const change of good) assert.equal(said(change), undefined, JSON.stringify(change));
 });
 
@@ -23,6 +23,7 @@ test("each other machine gets its own sentence", () => {
     // As a number, 2.4 would be newer than 2.34.
     [{ glibc: "2.4" }, /this system has 2\.4\./],
     [{ flags: ["sse2", ...V3.filter((flag) => flag !== "avx2" && flag !== "fma")] }, /AVX2.*does not show: avx2, fma\./],
+    [{ flags: V3.filter((flag) => flag !== "abm") }, /does not show: lzcnt\./],
   ];
   for (const [change, sentence] of bad) assert.match(said(change) ?? "", sentence);
 });

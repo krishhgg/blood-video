@@ -43,6 +43,7 @@ function start(name: string, path: string): void {
   // The program starts the bundler with `node`, and that has to be the Node that was checked here.
   const PATH = [dirname(process.execPath), process.env["PATH"]].filter(Boolean).join(delimiter);
   // Before the program starts: a signal in between would end only the starter, and the program would go on alone.
+  // Node calls a listener only after this function has ended, so `child` is always there.
   const pass = (signal: NodeJS.Signals) => void child.kill(signal);
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
   for (const signal of signals) process.on(signal, pass);
