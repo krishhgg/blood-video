@@ -135,7 +135,7 @@ export function visualizeAudioWaveform({ audioData, frame, fps, windowInSeconds,
   // Recorded: a value has the same number of samples as every other, and what is left at the end does not count.
   const size = Math.floor((end - from) / numberOfSamples);
   const values: number[] = [];
-  // Recorded: an empty list if a number for the place or the window is missing or not finite, and if the rounding leaves less than one sample for each value.
+  // Recorded: an empty list if the place or the length of the window comes out as no finite number, and if the rounding leaves less than one sample for each value.
   if (!Number.isFinite(from) || !Number.isFinite(end) || size === 0) return values;
   for (let i = 0; i < numberOfSamples; i++) {
     let sum = 0;
