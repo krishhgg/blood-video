@@ -49,7 +49,7 @@ export interface TrackProps extends TimingProps {
 
 /** Docs, track: a row in the Studio, with the timing of a Sequence and no element of its own. */
 export function Track(props: TrackProps): ReactNode {
-  for (const name of ["layout", "style", "className"]) if (name in props) throw new Error(`A <Track> has no element of its own, so it cannot have "${name}".`);
+  for (const name of ["layout", "style", "className"]) if (props[name as keyof TrackProps] !== undefined) throw new Error(`A <Track> has no element of its own, so it cannot have "${name}".`);
   return container("Track", props, {}, "none");
 }
 

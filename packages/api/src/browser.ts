@@ -11,16 +11,27 @@ const OwnReferenceError = ReferenceError;
 // From before the project loads, because it can replace them.
 const { exec } = RegExp.prototype;
 const { includes } = Array.prototype;
-const { apply } = Reflect;
+const { apply, defineProperty } = Reflect;
 
 /** Whether a browser has a global with this name, and there is none here. Not for a misspelled variable. */
 export const isMissingPart = (name: string): boolean => !(name in globalThis) && apply(includes, BROWSER_NAMES, [name]);
+
+/** null if it is no text, or throws when it is read. */
+function messageOf(error: Error): string | null {
+  try {
+    const { message } = error;
+    return typeof message === "string" ? message : null;
+  } catch {
+    return null;
+  }
+}
 
 /** If the error comes from a global that only a browser has. Null for every other error, also for a misspelled variable. */
 export function missingBrowserPart(error: unknown): Diagnostic | null {
   if (!(error instanceof OwnReferenceError)) return null;
   // V8 writes: x is not defined. QuickJS: 'x' is not defined.
-  const name = apply(exec, /^'?([\w$]+)'? is not defined$/, [error.message])?.[1];
+  const message = messageOf(error);
+  const name = message === null ? undefined : apply(exec, /^'?([\w$]+)'? is not defined$/, [message])?.[1];
   if (name === undefined || !isMissingPart(name)) return null;
   const by = throwerOf(error);
   const moves = typeof by !== "string" && (name === "requestAnimationFrame" || name === "cancelAnimationFrame");
@@ -37,5 +48,7 @@ export function loadProblem(error: unknown): Diagnostic | null {
 /** For a host that has only the message of the error, so that gets the whole report. */
 export function explainLoadError(error: unknown): void {
   const found = loadProblem(error);
-  if (found !== null) Reflect.set(error as Error, "message", `${found.code}: ${found.feature}: ${found.message}${found.fix === "" ? "" : `. ${found.fix}`}`);
+  if (found === null) return;
+  const value = `${found.code}: ${found.feature}: ${found.message}${found.fix === "" ? "" : `. ${found.fix}`}`;
+  defineProperty(error as Error, "message", { __proto__: null, value, writable: true, enumerable: false, configurable: true } as PropertyDescriptor);
 }

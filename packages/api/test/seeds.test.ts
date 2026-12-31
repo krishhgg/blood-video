@@ -19,6 +19,11 @@ test("the same hash as Node's for every length around a block, and for all kinds
   for (const text of ["é", "中文", "👩‍🚀 star", "\ud800", "a\udc00b", "\0", "\u07ff\u0800\uffff\u{10ffff}"]) assert.equal(hex(text), nodes(text), JSON.stringify(text));
 });
 
+test("a long seed gives its own number, and only its beginning is in the warning", () => {
+  const long = "x".repeat(5000);
+  for (const seed of [long, `${long}y`, long]) assert.equal(random(seed), Number(BigInt(`0x${nodes(`s:${seed}`)}`) >> 203n) / 2 ** 53);
+});
+
 test("a seed gives the first 53 bits of its hash", () => {
   for (const seed of ["", "a", "1", 1, 0, -0, -7.5, 1e21, NaN, Infinity, "star-12", ...Array.from({ length: 500 }, (_, index) => index)]) {
     const value = random(seed);
@@ -38,4 +43,5 @@ test("a seed of another type is an error, and all calls together give one warnin
   for (const seed of [undefined, true, {}, 1n]) assert.throws(() => random(seed as never), /random\(\) needs a number or a text as its seed/);
   const found = problemsWhileLoading().filter(({ code }) => code === "BV3017");
   assert.deepEqual(found.map(({ severity, feature, source }) => [severity, feature, source]), [["warning", "random()", null]]);
+  assert.match(found[0]!.message, /with the seed "x{200}" and 4800 characters more$/, "the first call of this file");
 });

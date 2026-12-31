@@ -124,8 +124,19 @@ const cases = {
   OwnStack: gives(() => {
     throw Object.defineProperty(new ReferenceError("window is not defined"), "stack", { get() { throw new Error("secondary"); } });
   }),
+  // Neither can what these throw.
+  OwnMessage: gives(() => {
+    throw Object.defineProperty(new ReferenceError("window is not defined"), "message", { get() { throw new Error("secondary"); } });
+  }),
+  OwnSymbol: gives(() => {
+    throw Object.defineProperty(new ReferenceError("window is not defined"), "message", { value: Symbol("window") });
+  }),
+  OwnNothing: gives(() => {
+    throw Object.create(null);
+  }),
   Assembly: gives(() => WebAssembly.compile),
 };
+if (globalThis.stopsLoading) Reflect.set = Reflect.defineProperty = () => { throw new Error("replaced"); };
 if (globalThis.stopsLoading) throw Object.defineProperty(new ReferenceError("window is not defined"), "stack", { get() { throw new Error("secondary"); } });
 if (globalThis.timerAsks) setTimeout(() => void navigator.userAgent, 0);
 

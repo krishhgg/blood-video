@@ -82,7 +82,7 @@ test("what moves by real time is an error at its place, however it is written", 
 });
 
 test("the report shows the line to write instead, with the numbers of the project if it has two", async () => {
-  const cases = { "initial and animate": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}", "from -20 to 5": "style={{ x: interpolate(frame, [0, 30], [-20, 5]) }}", "from a text": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}", "variants on a child": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}" };
+  const cases = { "initial and animate": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}", "from -20 to 5": "style={{ x: interpolate(frame, [0, 30], [-20, 5]) }}", "from 0 to 0 and 3 to 7": "style={{ y: interpolate(frame, [0, 30], [3, 7]) }}", "from a text": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}", "variants on a child": "style={{ opacity: interpolate(frame, [0, 30], [0, 1]) }}" };
   for (const [name, line] of Object.entries(cases)) assert.ok((await drawn(name, 0)).found[0]!.fix.includes(line), name);
 });
 

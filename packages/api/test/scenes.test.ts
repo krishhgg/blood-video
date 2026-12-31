@@ -32,6 +32,7 @@ const cases: Record<string, { show: ComponentType; text?: string; error?: RegExp
   SceneText: { show: () => h(Series, null, "words"), error: /but has text/ },
   SceneAlone: { show: () => scene({}), error: /must be directly inside a <Series>/ },
   FreezeNoFrame: { show: () => h(Freeze, { children: "x" } as never), error: /<Freeze> needs a finite number as its "frame", but got undefined/ },
+  TrackNothing: { show: () => h(Track, { style: undefined, className: undefined, children: "x" } as never), text: "x" },
   TrackStyle: { show: () => h(Track, { style: {} } as never), error: /A <Track> has no element of its own, so it cannot have "style"/ },
 };
 
@@ -46,6 +47,14 @@ const Hooks = () => {
   useEffect(() => void changed++, [hooks, here]);
   useEffect(() => (setText(JSON.stringify(here)), continueRender(handle)), []);
   return `${frame} ${text}`;
+};
+
+/** Two holds from two calls of the hook. The first is continued twice, the second never. */
+const Twice = () => {
+  const [first, second] = [useDelayRender(), useDelayRender()];
+  const [handles] = useState(() => [first.delayRender("first"), second.delayRender("second")] as const);
+  useEffect(() => (first.continueRender(handles[0]), first.continueRender(handles[0])), []);
+  return "x";
 };
 
 /** Shows at which frame it was built, and the frame now. */
@@ -65,7 +74,7 @@ const video = { ...size, fps: 30, durationInFrames: 12 };
 let folder = "Inner-1";
 registerRoot(() => [
   h(Folder, { key: "outer", name: "Outer" }, h(Folder, { name: folder }, h(Still, { id: "Still", component: Config, ...size, defaultProps: { a: 1 } }), at(Still, { id: "Odd", component: Config, ...size, fps: 25, durationInFrames: 50, lazyComponent: () => {} }, 9))),
-  ...Object.entries({ ...Object.fromEntries(Object.entries(cases).map(([id, { show }]) => [id, show])), Scenes, Config, Hooks }).map(([id, component]): ReactNode => h(Composition, { key: id, id, component, ...video })),
+  ...Object.entries({ ...Object.fromEntries(Object.entries(cases).map(([id, { show }]) => [id, show])), Scenes, Config, Hooks, Twice }).map(([id, component]): ReactNode => h(Composition, { key: id, id, component, ...video })),
 ]);
 
 const host = { engine, runJobs };
@@ -125,4 +134,8 @@ test("useDelayRender() and useRemotionEnvironment()", async () => {
   await show("Scenes", 0);
   for (const frame of [0, 1, 2]) assert.equal((await show("Hooks", frame)).text, `${frame} ${JSON.stringify(here)}`);
   assert.equal(changed, 1, "the same objects in every frame, for the dependencies of an effect");
+});
+
+test("continuing one hold twice does not continue another", async () => {
+  assert.deepEqual(brief((await show("Twice")).diagnostics), [["BV3009", "second", undefined]]);
 });

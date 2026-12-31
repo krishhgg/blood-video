@@ -76,6 +76,9 @@ export function sha256(text: string): number[] {
 
 /** Most films ask for the same seeds in every frame. A new one takes about 30 µs in our engine, and a known one less than 1 µs. */
 const known = new Map<string, number>();
+const MOST_KNOWN = 10_000;
+/** Of a seed that is kept, and of one in a message. */
+const LONGEST_SEED = 200;
 
 /** At least 0 and below 1, and always the same for the same seed. Docs, random: a seed is a number, a text, or null for another number each time. */
 export function random(seed: number | string | null): number {
@@ -83,7 +86,7 @@ export function random(seed: number | string | null): number {
   if (typeof seed !== "number" && typeof seed !== "string") throw new TypeError(`random() needs a number or a text as its seed, but got ${String(seed)}`);
   warnOnce("random()", (name) => {
     // The bundle does not know its source files, so the seed has to do for finding the first place.
-    const first = `The first call was ${name === null ? "" : `in the package ${name}, `}with the seed ${typeof seed === "string" ? JSON.stringify(seed) : seed}`;
+    const first = `The first call was ${name === null ? "" : `in the package ${name}, `}with the seed ${typeof seed !== "string" ? seed : seed.length > LONGEST_SEED ? `${JSON.stringify(seed.slice(0, LONGEST_SEED))} and ${seed.length - LONGEST_SEED} characters more` : JSON.stringify(seed)}`;
     const message = `the numbers for a seed are the same in every frame and every render, but they are not the ones that Remotion gives, so the picture may differ. Look at everything that is placed, sized, coloured or chosen with random(). ${first}`;
     return problem("ownRandom", "random()", message, "If you do not like the picture, choose other seeds.", null, "warning");
   });
@@ -92,8 +95,8 @@ export function random(seed: number | string | null): number {
   if (value === undefined) {
     const [high, low] = sha256(input) as [number, number];
     value = ((high >>> 0) * 0x200000 + (low >>> 11)) / 0x20000000000000; // The first 53 bits, divided by 2 ** 53.
-    if (known.size >= 10_000) known.clear();
-    known.set(input, value);
+    if (known.size >= MOST_KNOWN) known.clear();
+    if (input.length <= LONGEST_SEED) known.set(input, value);
   }
   return value;
 }
