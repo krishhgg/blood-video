@@ -133,7 +133,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
 | `useDelayRender` | The three functions above |
 | `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
-| `getInputProps` | In components, also in the root component. An error at the top of a module, where the props are not known yet. |
+| `getInputProps` | In components, also in the root component. At the top of a module only with a host that gives [`bloodVideo.inputProps`](#input-props), otherwise an error there. |
 | `random` | Everything, but [with other numbers](#random-numbers) |
 | `Audio` | Always refused, at the place where it is written |
 | `TransitionSeries` | What `Sequence` has |
@@ -313,10 +313,18 @@ It may also bring `bloodVideo.loaded()`. The bundle calls it once, in the first 
 
 It may also bring `bloodVideo.onFailedLoad(explain)`. The bundle calls it before any module of the project runs. If the project then throws while it loads, the host can call `explain(error)` and gets `{ diagnostics, explained }`: everything noted so far, each once, and whether the error is one of them. If it is, it is the last one, and names the npm package or the project as the one that caused it. The text of the error stays as it was. If `explained` is `false`, the project threw something else, and the host has to report that too. No frame can come from such a bundle.
 
+<a id="input-props"></a>**`bloodVideo.inputProps` gives the props of the render before the bundle loads**, so that `getInputProps()` also works at the top of a module, as in Remotion.
+
+- It is the JSON text of an object: what the user passed to the render, without any `defaultProps`. If the user passed nothing, it is `"{}"`. Anything else is a TypeError when the bundle loads.
+- It must be there before the bundle runs. The bundle reads it once and removes it with the global.
+- It holds as long as this bundle runs, because a module may keep what it has read. Every request must bring the same props, in the same order of names. With others, `start()` throws, and `compositions()` and `evaluate()` reject. The bundle could then go on with the right props, but a host may end the context after any such error, as `pkg/js` does. For other props, run the bundle in a new context.
+- The bundle writes the text anew before it keeps or compares it. So `-0` becomes `0`, and a number that is too large for JavaScript, such as `1e999`, becomes `null`. The `props` of a frame request go to the component as they were sent.
+- Without it, everything works as before, only that `getInputProps()` at the top of a module is BV3003.
+
 **Any other host** uses the global `bloodVideo`:
 
 1. Run the bundle in a context of its own, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again. Fonts that the project asked for while loading come with the first request.
-2. Call `start({ kind: "list", props })` or `start({ kind: "frame", composition, props, frame })`. `props` is JSON text.
+2. Call `start({ kind: "list", props })` or `start({ kind: "frame", composition, props, frame })`. `props` is the JSON text of an object, and anything else is a TypeError. Only a list may leave it out. Every field is read once.
 3. Run the promise jobs until there are none, then call `poll()`.
 4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for. `poll()` may be called again only after at least one of the listed fonts has an answer. One at a time is fine. Calling it on a timer while a file is still being read is a mistake: with no new answer, the request fails with BV4002. A font keeps its `id`, so a later request for it can be answered without reading the file again.
 5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.

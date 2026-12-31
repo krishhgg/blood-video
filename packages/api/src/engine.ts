@@ -1,7 +1,7 @@
 // The interface between the JavaScript engine's host and a bundle. The README describes how a host uses it.
 import { createElement, type ReactElement } from "react";
 import { missingBrowserPart } from "./browser.ts";
-import { setInputProps } from "./input-props.ts";
+import { checkInputProps, setInputProps } from "./input-props.ts";
 import { type CompositionInfo, Playhead, rootComponent, Selected } from "./composition.ts";
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges } from "./environment.ts";
@@ -10,7 +10,7 @@ import { callPageListeners, hasPageListeners } from "./page-events.ts";
 import { commitCount, finishReactWork, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE } from "./tree.ts";
 import { isSameSnapshot } from "./snapshot.ts";
-import { tellLoaded } from "./host.ts";
+import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
 
 /** `props` is a JSON object. */
@@ -163,8 +163,11 @@ function collect() {
 }
 
 /** Begins a request. Then run the engine's promise jobs and call poll(). */
-function start(next: Request): void {
+function start(given: Request): void {
   check();
+  const next = copyOf(given);
+  // Before anything changes. Only the list may leave them out.
+  if (next.kind !== "list" || next.props !== undefined) checkInputProps(next.props);
   request = next;
   diagnostics = [];
   thrown = null;
@@ -174,6 +177,15 @@ function start(next: Request): void {
   if (mounted && mounted.key !== keyOf(next)) unmount();
   if (stillLoading || leaving) finished = false;
   else begin(next);
+}
+/** Reads each field once. A getter could give the check one value and the frame another. */
+function copyOf(given: Request): Request {
+  if (given.kind === "list") {
+    const { props } = given;
+    return props === undefined ? { kind: "list" } : { kind: "list", props };
+  }
+  const { composition, props, frame } = given;
+  return { kind: "frame", composition, props, frame };
 }
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
@@ -197,7 +209,7 @@ function begin(next: Request): void {
   if (!mounted) {
     resetHolds();
     setPageSize(null);
-    setInputProps(next.props ?? "{}");
+    if (inputProps === null) setInputProps(next.props ?? "{}");
     mounted = { key: keyOf(next), mount: new Mount((error, name) => (thrown ??= { error, name })), commits: commitCount() };
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
