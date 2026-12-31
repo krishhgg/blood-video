@@ -59,3 +59,45 @@ test "blurs and shadows of a group are within 2 steps of Chromium" {
         assert std.enc.hex_str(std.crypto.sha256(all)) == "4068deb735b0390074c3a61e0606641782381e30645473ba4d71d65d89ca1070"
     }
 }
+
+priv fn bent_line(move dashes: Vec<f32>, width: f32, move paint: bvideo.contract.Paint) -> bvideo.contract.Command {
+    .StrokePath { path: segments_of(["M2,3", "L30,12", "L8,20"]), width, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes, dash_offset: 0.0, smooth: true, paint }
+}
+
+/// A picture for `with_tile`, the command, and then the same in a clip, a scale and between two others. So that one is not the
+/// first of its kind in the frame. The second transform changes nothing, but makes every group draw to a layer.
+priv fn held_by(first: bvideo.contract.Command, c: bvideo.contract.Command, last: bvideo.contract.Command) -> Vec<bvideo.contract.Command> {
+    // The clip holds all of it. A curve that leaves it is cut there, and in a filter only where the blur ends.
+    let scale: fn(f32, f32, f32) -> bvideo.contract.Command = { by, x, y => transform(bvideo.contract.Transform { a: by, b: 0.0, c: 0.0, d: by, e: x, f: y }) }
+    [
+        tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0)), c.clone(), .PushClip { shape: rounded(box(11.0, 6.0, 50.0, 40.0), 0.0, 0.0, 0.0, 0.0) }
+        scale(1.4, 12.0, 8.0), first.clone(), scale(1.0, 0.0, 0.0), c.clone(), .PopTransform, last.clone(), .PopTransform, .PopClip
+    ]
+}
+
+test "what stands in a blur or a shadow is drawn as in a group" {
+    provide { std.tasks.PoolTasks } {
+        let square = box(3.0, 2.0, 24.0, 18.0)
+        let shades: bvideo.contract.Paint = colours_of("linear:0,0,10,20:srgb:pad:0,1,0,0,1/1,0,0,1,0.4")
+        let plain: bvideo.contract.Paint = .Solid { color: hex(0x3b6ea5, 0.75) }
+        let kinds: Vec<bvideo.contract.Command> = [
+            filled_path(["M2,3", "C30,-8,34,30,4,20", "Z"], .NonZero, 0xc0566a, 0.8), line_along(["M2,3", "L30,12", "L8,20"], 4.0, .Round, .Round), bent_line([6.0, 3.5], 3.0, plain.clone()), bent_line([], 0.5, plain), bent_line([], 0.5, shades.clone())
+            .FillPaint { shape: rounded(square, 5.0, 0.0, 5.0, 0.0), paint: shades.clone() }
+            .FillTiles { rect: square, tile: box(1.0, 1.0, 5.0, 7.0), repeat_x: true, repeat_y: true, paint: shades.clone() }
+            tiled(box(1.0, 1.0, 5.0, 7.0), square)
+        ]
+        // A clear shadow at the same place changes nothing, but needs a picture of the contents.
+        let clear: bvideo.contract.Command = .PushFilter { functions: [.DropShadow { offset: at(0.0, 0.0), deviation: 0.0, color: hex(0, 0.0) }] }
+        // All of them together too, so that each finds its own edges and tiles.
+        let (all, want): (Vec<bvideo.contract.Command>, Vec<bvideo.contract.Command>) = ([], [])
+        for c in kinds {
+            let (own, group) = (held_by(clear, c, .PopFilter), held_by(.PushGroup, c, .PopLayer))
+            for one in own { all.push(one.clone()) }
+            for one in group { want.push(one.clone()) }
+            let got = with_tile(own)?
+            assert got == with_tile(group)?
+            assert got != with_tile([tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0)), c.clone()])?
+        }
+        assert with_tile(all)? == with_tile(want)?
+    }
+}
