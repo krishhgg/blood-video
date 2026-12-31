@@ -159,6 +159,7 @@ priv fn run(o: Options) -> Vec<bvideo.render.Found> needs { bvideo.js.Engine, st
 }
 
 pub fn main() -> u8 {
+    provide { MemoryLib } { let _ = free_large_blocks() }
     provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine } {
         let args = std.os.args()
         if args.is_empty() { std.sys.Stdio.eprintln(USAGE); return 2 }

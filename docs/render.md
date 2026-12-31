@@ -81,6 +81,8 @@ Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 a
 
 **Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. So at most, pictures take about 1 GiB plus 256 MiB for each worker, and their smaller copies up to 256 MiB more, but only if a frame needs that much. The number of workers is not chosen by the free memory.
 
+**Memory that was freed.** On Linux with glibc, the program sets two values of the C library at its start: blocks of 10 MiB and more go back to the system when they are freed (`M_MMAP_THRESHOLD`), and the end of a heap goes back when 64 MiB of it are free (`M_TRIM_THRESHOLD`). It changes no picture. On other systems nothing is set. With clips of 3840x2160, 600 frames and 4 workers, the most memory was 998 instead of 1,306 MB, the middle of three runs each on Linux arm64.
+
 ### See-through places in a video
 
 A video in `yuv420p` has no transparency, so what one can see through lies on black. Nothing writes a video yet, but the frames for one are prepared like this. A folder of PNG files keeps the transparency.

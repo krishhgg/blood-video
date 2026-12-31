@@ -7,4 +7,11 @@ Package {
         Dep { name: "bvideo.render", allow_ffi: true, caps: [.Fs, .Stdio, .Scheduler] }
     ]
     caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
+    ffi: Ffi {
+        symbols: ["bvcli_*"]
+        common: Link {
+            c_sources: ["c/memory.c"]
+            c_flags: ["-std=c11", "-O2", "-Wall", "-Wextra", "-Werror"]
+        }
+    }
 }
