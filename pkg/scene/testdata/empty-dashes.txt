@@ -1,0 +1,166 @@
+line: butt, no length, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, no length, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: butt, no length, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, no length, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: butt, no length, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: butt, no length, 4 4 : nothing 3/20, without dashes 3/20
+line: butt, no length, closed, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, no length, closed, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: butt, no length, closed, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, no length, closed, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: butt, no length, closed, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: butt, no length, closed, 4 4 : nothing 0/0, without dashes 0/0
+line: butt, only a start, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, only a start, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: butt, only a start, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, only a start, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: butt, only a start, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: butt, only a start, 4 4 : nothing 0/0, without dashes 0/0
+line: butt, only a start, closed, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, only a start, closed, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: butt, only a start, closed, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, only a start, closed, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: butt, only a start, closed, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: butt, only a start, closed, 4 4 : nothing 0/0, without dashes 0/0
+line: butt, 0.0000001 px, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, 0.0000001 px, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: butt, 0.0000001 px, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, 0.0000001 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: butt, 0.0000001 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: butt, 0.0000001 px, 4 4 : nothing 3/20, without dashes 3/20
+line: butt, 0.001 px, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, 0.001 px, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: butt, 0.001 px, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, 0.001 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: butt, 0.001 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: butt, 0.001 px, 4 4 : nothing 0/0, without dashes 0/0
+line: butt, 0.01 px, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 2/20
+line: butt, 0.01 px, 30 70 pathLength="100": nothing 0/0, without dashes 2/20
+line: butt, 0.01 px, 0 1 pathLength="1": nothing 0/0, without dashes 2/20
+line: butt, 0.01 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 2/20
+line: butt, 0.01 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 1/20, without dashes 1/20
+line: butt, 0.01 px, 4 4 : nothing 2/20, without dashes 0/0
+line: butt, 1 px, 0.3 0.7 pathLength="1": nothing 76/20, without dashes 179/20
+line: butt, 1 px, 30 70 pathLength="100": nothing 76/20, without dashes 179/20
+line: butt, 1 px, 0 1 pathLength="1": nothing 0/0, without dashes 255/20
+line: butt, 1 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 255/20
+line: butt, 1 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 128/20, without dashes 127/20
+line: butt, 1 px, 4 4 : nothing 255/20, without dashes 0/0
+line: butt, two points, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, two points, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: butt, two points, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: butt, two points, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: butt, two points, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: butt, two points, 4 4 : nothing 0/0, without dashes 0/0
+line: round, no length, 0.3 0.7 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, no length, 30 70 pathLength="100": nothing 255/338, without dashes 0/0
+line: round, no length, 0 1 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, no length, 1 pathLength="1" stroke-dashoffset="1": nothing 255/338, without dashes 0/0
+line: round, no length, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/338, without dashes 0/0
+line: round, no length, 4 4 : nothing 255/338, without dashes 11/6
+line: round, no length, closed, 0.3 0.7 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, no length, closed, 30 70 pathLength="100": nothing 255/338, without dashes 0/0
+line: round, no length, closed, 0 1 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, no length, closed, 1 pathLength="1" stroke-dashoffset="1": nothing 255/338, without dashes 0/0
+line: round, no length, closed, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/338, without dashes 0/0
+line: round, no length, closed, 4 4 : nothing 0/0, without dashes 255/338
+line: round, only a start, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: round, only a start, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: round, only a start, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: round, only a start, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: round, only a start, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: round, only a start, 4 4 : nothing 0/0, without dashes 0/0
+line: round, only a start, closed, 0.3 0.7 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, only a start, closed, 30 70 pathLength="100": nothing 255/338, without dashes 0/0
+line: round, only a start, closed, 0 1 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, only a start, closed, 1 pathLength="1" stroke-dashoffset="1": nothing 255/338, without dashes 0/0
+line: round, only a start, closed, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/338, without dashes 0/0
+line: round, only a start, closed, 4 4 : nothing 0/0, without dashes 255/338
+line: round, 0.0000001 px, 0.3 0.7 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, 0.0000001 px, 30 70 pathLength="100": nothing 255/338, without dashes 0/0
+line: round, 0.0000001 px, 0 1 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, 0.0000001 px, 1 pathLength="1" stroke-dashoffset="1": nothing 255/338, without dashes 0/0
+line: round, 0.0000001 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/338, without dashes 0/0
+line: round, 0.0000001 px, 4 4 : nothing 255/338, without dashes 11/6
+line: round, 0.001 px, 0.3 0.7 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, 0.001 px, 30 70 pathLength="100": nothing 255/338, without dashes 7/49
+line: round, 0.001 px, 0 1 pathLength="1": nothing 255/338, without dashes 0/0
+line: round, 0.001 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 255/338
+line: round, 0.001 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/338, without dashes 0/0
+line: round, 0.001 px, 4 4 : nothing 255/338, without dashes 0/0
+line: round, 0.01 px, 0.3 0.7 pathLength="1": nothing 255/338, without dashes 11/6
+line: round, 0.01 px, 30 70 pathLength="100": nothing 255/338, without dashes 25/55
+line: round, 0.01 px, 0 1 pathLength="1": nothing 255/338, without dashes 11/6
+line: round, 0.01 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 255/338
+line: round, 0.01 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/338, without dashes 8/3
+line: round, 0.01 px, 4 4 : nothing 255/338, without dashes 0/0
+line: round, 1 px, 0.3 0.7 pathLength="1": nothing 255/345, without dashes 176/50
+line: round, 1 px, 30 70 pathLength="100": nothing 255/358, without dashes 9/50
+line: round, 1 px, 0 1 pathLength="1": nothing 255/338, without dashes 232/55
+line: round, 1 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 255/358
+line: round, 1 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/350, without dashes 128/45
+line: round, 1 px, 4 4 : nothing 255/358, without dashes 0/0
+line: round, two points, 0.3 0.7 pathLength="1": nothing 255/672, without dashes 0/0
+line: round, two points, 30 70 pathLength="100": nothing 255/672, without dashes 0/0
+line: round, two points, 0 1 pathLength="1": nothing 255/672, without dashes 0/0
+line: round, two points, 1 pathLength="1" stroke-dashoffset="1": nothing 255/672, without dashes 0/0
+line: round, two points, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/672, without dashes 0/0
+line: round, two points, 4 4 : nothing 0/0, without dashes 255/672
+line: square, no length, 0.3 0.7 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, no length, 30 70 pathLength="100": nothing 255/400, without dashes 0/0
+line: square, no length, 0 1 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, no length, 1 pathLength="1" stroke-dashoffset="1": nothing 255/400, without dashes 0/0
+line: square, no length, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/400, without dashes 0/0
+line: square, no length, 4 4 : nothing 255/400, without dashes 0/0
+line: square, no length, closed, 0.3 0.7 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, no length, closed, 30 70 pathLength="100": nothing 255/400, without dashes 0/0
+line: square, no length, closed, 0 1 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, no length, closed, 1 pathLength="1" stroke-dashoffset="1": nothing 255/400, without dashes 0/0
+line: square, no length, closed, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/400, without dashes 0/0
+line: square, no length, closed, 4 4 : nothing 0/0, without dashes 255/400
+line: square, only a start, 0.3 0.7 pathLength="1": nothing 0/0, without dashes 0/0
+line: square, only a start, 30 70 pathLength="100": nothing 0/0, without dashes 0/0
+line: square, only a start, 0 1 pathLength="1": nothing 0/0, without dashes 0/0
+line: square, only a start, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 0/0
+line: square, only a start, 1 pathLength="1" stroke-dashoffset="0.5": nothing 0/0, without dashes 0/0
+line: square, only a start, 4 4 : nothing 0/0, without dashes 0/0
+line: square, only a start, closed, 0.3 0.7 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, only a start, closed, 30 70 pathLength="100": nothing 255/400, without dashes 0/0
+line: square, only a start, closed, 0 1 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, only a start, closed, 1 pathLength="1" stroke-dashoffset="1": nothing 255/400, without dashes 0/0
+line: square, only a start, closed, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/400, without dashes 0/0
+line: square, only a start, closed, 4 4 : nothing 0/0, without dashes 255/400
+line: square, 0.0000001 px, 0.3 0.7 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, 0.0000001 px, 30 70 pathLength="100": nothing 255/400, without dashes 0/0
+line: square, 0.0000001 px, 0 1 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, 0.0000001 px, 1 pathLength="1" stroke-dashoffset="1": nothing 255/400, without dashes 0/0
+line: square, 0.0000001 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/400, without dashes 0/0
+line: square, 0.0000001 px, 4 4 : nothing 255/400, without dashes 0/0
+line: square, 0.001 px, 0.3 0.7 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, 0.001 px, 30 70 pathLength="100": nothing 255/400, without dashes 0/0
+line: square, 0.001 px, 0 1 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, 0.001 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 255/400
+line: square, 0.001 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/400, without dashes 0/0
+line: square, 0.001 px, 4 4 : nothing 255/400, without dashes 0/0
+line: square, 0.01 px, 0.3 0.7 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, 0.01 px, 30 70 pathLength="100": nothing 255/420, without dashes 2/20
+line: square, 0.01 px, 0 1 pathLength="1": nothing 255/400, without dashes 0/0
+line: square, 0.01 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 255/400
+line: square, 0.01 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/400, without dashes 0/0
+line: square, 0.01 px, 4 4 : nothing 255/400, without dashes 0/0
+line: square, 1 px, 0.3 0.7 pathLength="1": nothing 255/420, without dashes 179/20
+line: square, 1 px, 30 70 pathLength="100": nothing 255/420, without dashes 0/0
+line: square, 1 px, 0 1 pathLength="1": nothing 255/400, without dashes 255/20
+line: square, 1 px, 1 pathLength="1" stroke-dashoffset="1": nothing 0/0, without dashes 255/420
+line: square, 1 px, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/420, without dashes 128/20
+line: square, 1 px, 4 4 : nothing 255/420, without dashes 0/0
+line: square, two points, 0.3 0.7 pathLength="1": nothing 255/800, without dashes 0/0
+line: square, two points, 30 70 pathLength="100": nothing 255/800, without dashes 0/0
+line: square, two points, 0 1 pathLength="1": nothing 255/800, without dashes 0/0
+line: square, two points, 1 pathLength="1" stroke-dashoffset="1": nothing 255/800, without dashes 0/0
+line: square, two points, 1 pathLength="1" stroke-dashoffset="0.5": nothing 255/800, without dashes 0/0
+line: square, two points, 4 4 : nothing 0/0, without dashes 255/800
+line: <line>: nothing 255/338, without dashes 0/0
+line: <polyline>: nothing 255/338, without dashes 0/0
+line: <rect> without width and height: nothing 0/0, without dashes 0/0
+line: <circle> without radius: nothing 0/0, without dashes 0/0

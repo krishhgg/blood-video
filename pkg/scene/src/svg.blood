@@ -516,7 +516,10 @@ fn Painter.drawing(mut p: Painter, at: u64) {
                 let width = f(s.stroke_width)
                 // SVG 2, 9.6.1: dashes count in parts of `pathLength`. With 0 the line is whole, also if the list begins with a dash of 0. Recorded.
                 let share = if path_length is .Some(v) && v > 0.0 && !s.dashes.is_empty() { bvideo.draw.length_of_path(path) / v } else { 1.0 }
-                let lengths: Vec<f64> = if path_length == .Some(0.0) { [] } else { [v * share for v in s.dashes] }
+                let parts: Vec<f64> = if path_length == .Some(0.0) { [] } else { [v * share for v in s.dashes] }
+                // If the line has no length, all these dashes are 0, and it is drawn as if it had none. Recorded in `testdata/empty-dashes.txt`.
+                let is_whole = path_length.is_some() && [v for v in parts if f(v) > 0.0].is_empty()
+                let lengths: Vec<f64> = if is_whole { [] } else { parts }
                 let (dashes, dash_offset) = ([f(v) for v in lengths], dash_start(lengths, s.dash_offset * share))
                 if stroke.a > 0.0 && bvideo.draw.is_thin_and_stretched(width, map) {
                     if is_on_page { p.found.error("BV5010", "<$tag>", "lines of at most 1 px are not drawn yet if a transform stretches them", source, "Make the line wider, or use the same scale in both directions.") }

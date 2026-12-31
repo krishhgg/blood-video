@@ -87,6 +87,14 @@ test "dashes count in parts of pathLength" {
     for wrong in ["-1", "", "a", "50%", "4px", "1 1"] { assert shapes("<line x2=\"40\" pathLength=\"$wrong\"></line>", dashed)? == "line(0,0:ML w1 Butt Miter 4 [0.25, 0.75] 0.5 a1)" }
     assert shapes("<line x2=\"40\" pathLength=\"0\"></line>", dashed)? == "line(0,0:ML w1 Butt Miter 4 [] 0 a1)"
     assert drawn("<line x2=\"40\" pathLength=\"1e-9\"></line>", dashed)?.1 == ["BV3021 pathLength=\"1e-9\""]
+    // Without a length all dashes are 0, and the line is whole. So it is at the start of a line that grows from one point.
+    for empty in ["<line x1=\"5\" x2=\"5\" pathLength=\"1\"></line>", "<path d=\"M5 0L5 0\" pathLength=\"100\"></path>", "<polyline points=\"5 0 5 0\" pathLength=\"1\"></polyline>", "<line x1=\"5\" x2=\"5.0000001\" pathLength=\"1\"></line>"] {
+        let (words, reports) = drawn(empty, dashed)?
+        assert "$empty: ${words.contains("line(5,0:ML w1 Butt Miter 4 [] 0 a1)")}, $reports" == "$empty: true, []"
+    }
+    assert shapes("<path d=\"M5 0L5 0Z\" pathLength=\"1\"></path>", dashed)? == "line(5,0:MLZ w1 Butt Miter 4 [] 0 a1)"
+    // As soon as it has one, the dashes count.
+    assert shapes("<line x2=\"0.5\" pathLength=\"1\"></line>", dashed)? == "line(0,0:ML w1 Butt Miter 4 [0.125, 0.375] 0.25 a1)"
 }
 
 test "shapes take over their style, also from the elements of HTML" {
