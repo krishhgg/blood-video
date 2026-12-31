@@ -428,7 +428,7 @@ test("a project without loose files has one bundle in a strict function", async 
   const result = succeeded(await build(project(t, { "package.json": "{}", "src/index.js": "out.push(1);\nexport {};\n" })));
   const script = text(result.files["bundle.js"]);
   assert.doesNotMatch(script, /bloodVideoModes/);
-  assert.match(script, /^.*\(\(\) => \{ "use strict"; let bloodVideoKeyedJsx;\n\(\(\) => \{\n/);
+  assert.match(script, /^.*\(\(\) => \{ "use strict"; let bloodVideoKeyedJsx, bloodVideoWindow;\n\(\(\) => \{\n/);
 });
 
 test("a CommonJS project and a package can have JSX, with and without a key after a spread", async (t) => {

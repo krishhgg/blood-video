@@ -47,8 +47,9 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
         }
         items.push(start_item(boxes, faces, at, child, inside, mut l)?)
     }
-    let main_gap = resolve_in(if column { s.row_gap } else { s.column_gap }, if column { base_height(inside) } else { .Some(inside.width) }) ?? 0
-    let cross_gap = resolve_in(if column { s.column_gap } else { s.row_gap }, if column { .Some(inside.width) } else { base_height(inside) }) ?? 0
+    // CSS Box Alignment 3, section 8.3: a share of a height that is not known is 0.
+    let main_gap = if column { resolve(s.row_gap, base_height(inside) ?? 0) } else { resolve(s.column_gap, inside.width) }
+    let cross_gap = if column { resolve(s.column_gap, inside.width) } else { resolve(s.row_gap, base_height(inside) ?? 0) }
 
     // Lines, and the size of the container along them.
     let room: Option<i64> = if column { inside.room } else { .Some(inside.width) }
@@ -159,14 +160,14 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
     } else if !column {
         let (a, b) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
         narrow = a
-        wide = b
+        wide = if s.width is .Content(fit) { by_contents(fit, (a, b), inside.width - margin.left - margin.right) } else { b }
     }
     item.base = std.num.max(from_basis ?? wide, frame)
     if is_loose {
         // An item does not shrink below its contents, or below its own size if that is less.
         item.least = std.num.max(std.num.min(between(std.num.min(narrow, set ?? narrow), .None, most), MAX_UNITS), frame)
     } else {
-        item.least = std.num.max(outer(limit_size, room, s.border_box, frame) ?? 0, frame)
+        item.least = std.num.max(least_outer(limit_size, room, s.border_box, frame) ?? 0, frame)
     }
     item.wanted = between(item.base, .Some(item.least), item.most)
     item
@@ -179,9 +180,10 @@ priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item:
     let frame = borders(s).across() + paddings(s, inside.width).across()
     let free = room - item.cross_margin.0 - item.cross_margin.1
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
-    if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
+    if s.width == .Auto && boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
     if natural_size(boxes[item.at].content).is_some() { return .None }
-    .Some(fit_width(s, shrink_to_fit(child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), frame))
+    let widths = child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?
+    .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(inside.width), frame))
 }
 
 priv fn split(items: Vec<Item>, room: Option<i64>, gap: i64) -> Vec<Line> {
@@ -208,67 +210,69 @@ priv fn length_of(items: Vec<Item>, line: Line, gap: i64) -> i64 {
     sum
 }
 
+/// Larger factors count as this one, so that no sum of them is infinite.
+priv const LARGEST_FACTOR: f64 = 1e30
+
 /// Section 9.7: makes the items of a line longer or shorter so that they fill it.
 priv fn share(boxes: Vec<LayoutBox>, faces: Vec<Face>, mut items: Vec<Item>, line: Line, main: i64, gap: i64, mut l: Layout) -> () fails { TooComplex } {
     let grows = length_of(items, line, gap) < main
     let room = main - gap * (line.to - line.from - 1).to_i64()
     for i in line.from..line.to { room -= items[i].main_margin.0 + items[i].main_margin.1 }
-    // Exact sizes, before they are rounded together at the end.
-    let sizes: Vec<f64> = []
+    let sizes: Vec<i64> = []
     let open: Vec<bool> = []
+    // The factors have 32 bits in Chromium. That decides whether some shares end on half a unit.
+    let factors: Vec<f64> = []
+    let weights: Vec<f64> = []
     for i in line.from..line.to {
         let item = items[i]
         let s = boxes[item.at].style
-        let stays = if grows { s.grow == 0.0 || item.base > item.wanted } else { s.shrink == 0.0 || item.base < item.wanted }
-        sizes.push(item.wanted.to_f64())
+        let factor = single(std.f64.min(if grows { s.grow } else { s.shrink }, LARGEST_FACTOR))
+        let stays = factor == 0.0 || if grows { item.base > item.wanted } else { item.base < item.wanted }
+        sizes.push(item.wanted)
         open.push(!stays)
+        factors.push(factor)
+        weights.push(if grows { factor } else { factor * (item.base - item.frame).to_f64() })
     }
     let first_free: Option<f64> = .None
     while open.contains(true) {
         spend(mut l, open.len())?
-        let free = room.to_f64()
-        let factors = 0.0f64
-        let weights = 0.0f64
+        let left = room
+        let (sum, rest) = (0.0f64, 0.0f64)
         for i in 0..open.len() {
-            let item = items[line.from + i]
-            let s = boxes[item.at].style
-            free -= if open[i] { item.base.to_f64() } else { sizes[i] }
+            left -= if open[i] { items[line.from + i].base } else { sizes[i] }
             if open[i] {
-                factors += if grows { s.grow } else { s.shrink }
-                weights += if grows { s.grow } else { s.shrink * (item.base - item.frame).to_f64() }
+                sum += factors[i]
+                rest += weights[i]
             }
         }
+        let free = left.to_f64()
         let first = first_free ?? free
         first_free = .Some(first)
-        if factors < 1.0 && (first * factors).abs() < free.abs() { free = (first * factors).trunc() }
-        let excess = 0.0f64
-        let kinds: Vec<i64> = []
-        for i in 0..open.len() {
-            kinds.push(0)
+        if sum < 1.0 && (first * sum).abs() < free.abs() { free = (first * sum).trunc() }
+        let excess = 0i64
+        let kinds: Vec<i64> = Vec.filled(open.len(), 0)
+        // From the last item to the first, each takes its part of what is left, in whole units, with halves away from
+        // zero. The specification leaves the rounding open. This was found from recordings of 3,000 random rows and
+        // columns, and all are exact. `testdata/flex-rounding.txt` has 300 of them.
+        for n in 0..open.len() {
+            let i = open.len() - 1 - n
             if !open[i] { continue }
             let item = items[line.from + i]
-            let s = boxes[item.at].style
-            let weight = if grows { s.grow } else { s.shrink * (item.base - item.frame).to_f64() }
-            let size = item.base.to_f64() + if weights > 0.0 { free * (weight / weights) } else { 0.0 }
-            let low = item.least.to_f64()
-            let high = if item.most is .Some(m) { std.f64.max(m.to_f64(), low) } else { size }
-            let held = std.f64.max(std.f64.min(size, high), low)
+            let part = if rest > 0.0 { (free * weights[i] / rest).round() } else { 0.0 }
+            free -= part
+            rest -= weights[i]
+            let size = item.base + part.to_i64()
+            let high = if item.most is .Some(m) { std.num.max(m, item.least) } else { size }
+            let held = std.num.max(std.num.min(size, high), item.least)
             kinds[i] = if held > size { 1 } else if held < size { -1 } else { 0 }
             excess += held - size
             sizes[i] = held
         }
         for i in 0..open.len() {
-            if excess == 0.0 || (excess > 0.0 && kinds[i] == 1) || (excess < 0.0 && kinds[i] == -1) { open[i] = false }
+            if excess == 0 || (excess > 0 && kinds[i] == 1) || (excess < 0 && kinds[i] == -1) { open[i] = false }
         }
     }
-    let exact = 0.0f64
-    let done = 0i64
-    for i in 0..sizes.len() {
-        exact += sizes[i]
-        let size = (exact + 0.5).floor().to_i64() - done
-        items[line.from + i].main = std.num.clamp(size, 0, MAX_UNITS)
-        done += size
-    }
+    for i in 0..sizes.len() { items[line.from + i].main = std.num.clamp(sizes[i], 0, MAX_UNITS) }
 }
 
 /// The size across the line that an item has by itself.
@@ -415,7 +419,7 @@ priv fn has_image_share(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool f
         let c = boxes[child].style
         if c.position == .Absolute { continue }
         if natural_size(boxes[child].content).is_some() {
-            if c.height is .Set(.Percent(_)) || c.min_height is .Set(.Percent(_)) || c.max_height is .Set(.Percent(_)) { return true }
+            if c.height.is_share() || c.min_height.is_share() || c.max_height.is_share() { return true }
         } else if has_image_share(boxes, child, mut l)? { return true }
     }
     false
@@ -433,26 +437,26 @@ priv fn has_plain_columns(boxes: Vec<LayoutBox>, at: u64, columns: u64, mut l: L
         count += 1
         if (c.align_self ?? s.align_items) == .Baseline || natural_size(boxes[child].content).is_some() { return false }
         for size in [c.width, c.min_width, c.max_width, c.height, c.min_height, c.max_height, c.margin.a, c.margin.b, c.margin.c, c.margin.d] {
-            if size is .Set(.Percent(_)) { return false }
+            if size.is_share() { return false }
         }
         for side in [c.padding.a, c.padding.b, c.padding.c, c.padding.d] {
-            if side is .Percent(_) { return false }
+            if side.is_share() { return false }
         }
     }
-    let has_gap = count > 1 && (s.row_gap is .Percent(_) || s.column_gap is .Percent(_))
+    let has_gap = count > 1 && (s.row_gap.is_share() || s.column_gap.is_share())
     !has_gap && l.columns[at] == columns && !has_image_share(boxes, at, mut l)?
 }
 
 /// Whether an item has a size across that is a share of the width of this box.
 priv fn shares_width(boxes: Vec<LayoutBox>, at: u64) -> bool {
-    if boxes[at].style.column_gap is .Percent(_) { return true }
+    if boxes[at].style.column_gap.is_share() { return true }
     for child in boxes[at].children {
         let c = boxes[child].style
         if c.position == .Absolute { continue }
         for size in [c.width, c.min_width, c.max_width, c.margin.b, c.margin.d] {
-            if size is .Set(.Percent(_)) { return true }
+            if size.is_share() { return true }
         }
-        if c.padding.b is .Percent(_) || c.padding.d is .Percent(_) { return true }
+        if c.padding.b.is_share() || c.padding.d.is_share() { return true }
     }
     false
 }
@@ -464,8 +468,8 @@ priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fa
     for child in boxes[at].children {
         let c = boxes[child].style
         let only_moves = if c.position == .Absolute { c.inset.a == .Auto || c.inset.c == .Auto || c.height != .Auto } else { boxes[at].content == .Blocks }
-        if !only_moves && (c.margin.a is .Set(.Percent(_)) || c.margin.c is .Set(.Percent(_))) { return true }
-        if natural_size(boxes[child].content).is_some() && (c.padding.a is .Percent(_) || c.padding.c is .Percent(_)) { return true }
+        if !only_moves && (c.margin.a.is_share() || c.margin.c.is_share()) { return true }
+        if natural_size(boxes[child].content).is_some() && (c.padding.a.is_share() || c.padding.c.is_share()) { return true }
         if has_share_down(boxes, child, mut l)? { return true }
     }
     false
@@ -553,7 +557,7 @@ priv fn as_item(s: Style, wrap: Wrap, least: i64, most: i64, set: Option<i64>, h
     // It keeps its size if it may not shrink, unless it starts from nothing.
     let start = if s.basis == .Auto { set } else { basis }
     let can_vanish = gives && !(wrap == .NoWrap && s.shrink == 0.0 && (start ?? 0) > frame)
-    let low = outer(s.min_width, .None, s.border_box, frame)
+    let low = least_outer(s.min_width, .None, s.border_box, frame)
     let lower = low
     let is_loose = s.min_width == .Auto && !s.clips
     if is_loose {

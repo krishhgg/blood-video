@@ -49,6 +49,23 @@ priv fn operations(html: str) -> Vec<bvideo.contract.Op> {
     ops
 }
 
+/// The inline elements with blocks in them. A browser gives them a box around the letters of the text and the blocks,
+/// and ours is around the lines. Nothing shows either, so these boxes are not compared. What is in them is. This fails if
+/// one shows: if it has text at any depth, and a background, a shadow or a border.
+priv fn split_elements(t: Tree, laid: Laid) -> Vec<u64> {
+    let has_text = Vec.filled(laid.boxes.len(), false)
+    let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut Findings { list: [] })
+    for i in 0..laid.boxes.len() {
+        let at = laid.boxes.len() - 1 - i
+        let b = laid.boxes[at]
+        if !b.holds_blocks { continue }
+        has_text[at] = b.children.any({ child => laid.boxes[child].is_anonymous || has_text[child] })
+        let s = style_of(t.node(b.place), b.place, matches, Style {}, true, mut Findings { list: [] })
+        assert !has_text[at] || !laid.found.list.is_empty() || !(is_decorated(s) || s.border != NO_BORDERS)
+    }
+    [b.place for b in laid.boxes if b.holds_blocks]
+}
+
 /// Border boxes in 1/64 px from the top left of the frame, of all elements in the order of the
 /// document. None for an element without a box.
 priv fn boxes_of(t: Tree, laid: Laid) -> Vec<Option<(i64, i64, i64, i64)>> {
@@ -57,13 +74,21 @@ priv fn boxes_of(t: Tree, laid: Laid) -> Vec<Option<(i64, i64, i64, i64)>> {
     while (try left.pop()).ok() is .Some((at, x, y)) {
         let p = laid.placed[at]
         if !laid.boxes[at].is_anonymous { found[laid.boxes[at].place] = .Some((x + p.x, y + p.y, p.width, p.height)) }
-        for f in laid.lines[at].fragments {
-            // An element over several lines is as large as all of its parts that have a size. If
-            // none has, a browser gives the last one.
-            let part = (x + p.x + f.x, y + p.y + f.y, f.width, f.height)
-            if found[f.node] is .Some(all) {
-                if all.2 <= 0 { found[f.node] = .Some(part) } else if f.width > 0 { found[f.node] = .Some(union(all, part)) }
-            } else { found[f.node] = .Some(part) }
+        let looks = laid.boxes[at].paragraph.looks
+        // For an element without a box of its own a browser gives what is in it.
+        let inside: Vec<Vec<(i64, i64, i64, i64)>> = [[] for _ in looks]
+        for piece in laid.lines[at].pieces { inside[piece.look].push((x + p.x + piece.x, y + p.y + piece.baseline - piece.ascent, piece.width, piece.ascent + piece.descent)) }
+        for i in 0..looks.len() {
+            let look = looks.len() - 1 - i
+            if look == 0 { break }
+            let own = [(x + p.x + f.x, y + p.y + f.y, f.width, f.height) for f in laid.lines[at].fragments if f.look == look]
+            let all: Option<(i64, i64, i64, i64)> = .None
+            // It is as large as all of its parts that have a size. If none has, a browser gives the last one.
+            for part in if looks[look].has_box || !inside[look].any({ i => i.2 > 0 }) { own } else { inside[look].clone() } {
+                all = .Some(if all is .Some(a) && a.2 > 0 { if part.2 > 0 { union(a, part) } else { a } } else { part })
+            }
+            if all is .Some(a) { inside[looks[look].parent].push(a) }
+            found[looks[look].place] = all
         }
         for child in laid.boxes[at].children { left.push((child, x + p.x, y + p.y)) }
     }
@@ -117,7 +142,7 @@ priv fn spots_of(t: Tree, laid: Laid) -> Vec<Vec<Spot>> {
 }
 
 /// The recorded pages stand in a `<body>` or a block of the size of the frame, not in the page of a video.
-priv fn lay_out_in_block(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, Style { display: .Block, position: .Relative }) }
+priv fn lay_out_in_block(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, .MayHaveRules, true) }
 
 priv fn lay_out_page(faces: Vec<Face>, html: str, width: u32, height: u32, in_video: bool = false) -> (Tree, Laid) fails { BadScene } {
     let t = Tree.new()
@@ -148,7 +173,14 @@ priv struct TextLine { x: f64, y: f64, width: f64, height: f64, baseline: f64, t
 priv struct TextNode { lines: Vec<TextLine> }
 
 @derive(std.Json)
-priv struct Element { path: str, tag: str, box: Bounds, text: Vec<TextNode> = [] }
+priv struct Element {
+    path: str
+    tag: str
+    box: Bounds
+    text: Vec<TextNode> = []
+    /// The upright box around it on the page, if a transform changes it. `box` and `text` are without any transform.
+    paintedBounds: Option<Bounds> = .None
+}
 
 @derive(std.Json)
 priv struct Reference { width: u32, height: u32, elements: Vec<Element> }
@@ -167,6 +199,25 @@ priv fn miss(got: Option<(i64, i64, i64, i64)>, wanted: Option<(f64, f64, f64, f
 priv fn written(text: str, x: i64, y: i64, width: i64, height: i64, baseline: i64) -> str { "\"${text.replace("\n", " ")}\" $x,$y $width x $height on $baseline" }
 
 priv fn units_of(px: f64) -> i64 { (px * 64.0).round().to_i64() }
+
+/// Stands for the place of a letter that a browser does not give.
+priv const UNKNOWN: f64 = -1.0
+
+/// The text of a line in small letters, with two for each `ß`, as in capital letters. A browser gives the place of the
+/// first of them.
+priv fn lower_line(mut l: TextLine) {
+    l.text = lowered(l.text).replace("ß", "ss")
+    let letters: Vec<Letter> = []
+    for g in std.mem.take(mut l.glyphs) {
+        if g.text == "ß" {
+            letters.push(Letter { text: "s", x: g.x })
+            letters.push(Letter { text: "s", x: UNKNOWN })
+        } else {
+            letters.push(g.clone())
+        }
+    }
+    l.glyphs = letters
+}
 
 test "the layout pages are as in Chromium" {
     provide { std.sys.Host } {
@@ -187,15 +238,19 @@ test "the layout pages are as in Chromium" {
             assert got.len() == elements.len()
             let spots = spots_of(t, laid)
             let places = [p for p in in_order(t) if is_element(t, p)]
+            let split = split_elements(t, laid)
             for i in 0..got.len() {
                 let e = elements[i]
                 // Not only within half a pixel, but exact.
-                assert miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
+                assert split.contains(places[i]) || miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
                 let mine: Vec<Spot> = []
                 for child in t.children(places[i]) { for s in spots[child] { mine.push(s.clone()) } }
                 let lines: Vec<TextLine> = []
                 for node in e.text { for l in node.lines { lines.push(l.clone()) } }
-                assert [written(s.piece.text, s.x, s.baseline - s.piece.ascent, s.piece.width, s.piece.ascent + s.piece.descent, s.baseline) for s in mine] == [written(l.text, units_of(l.x), units_of(l.y), units_of(l.width), units_of(l.height), units_of(l.baseline)) for l in lines]
+                // A browser gives the text as it is in the page. The place of every letter still tells which one is drawn.
+                let has_case = name == "letter-case" || name == "inline-blocks"
+                if has_case { for l in mut lines { lower_line(mut l) } }
+                assert [written(if has_case { lowered(s.piece.text) } else { s.piece.text.clone() }, s.x, s.baseline - s.piece.ascent, s.piece.width, s.piece.ascent + s.piece.descent, s.baseline) for s in mine] == [written(l.text, units_of(l.x), units_of(l.y), units_of(l.width), units_of(l.height), units_of(l.baseline)) for l in lines]
                 for n in 0..lines.len() {
                     let glyphs = mine[n].piece.glyphs
                     assert glyphs.len() == lines[n].glyphs.len()
@@ -205,14 +260,14 @@ test "the layout pages are as in Chromium" {
                         at += lines[n].glyphs[k].text.len()
                         // The reference rounds left edges down to 1/64 px.
                         let past = mine[n].x.to_f64() + glyphs[k].x.to_f64() / 1024.0 - lines[n].glyphs[k].x * 64.0
-                        assert past > -0.01 && past < 1.0
+                        assert (past > -0.01 && past < 1.0) || (has_case && lines[n].glyphs[k].x == UNKNOWN)
                         letters += 1
                     }
                 }
             }
         }
         assert refused == []
-        assert letters == 2836
+        assert letters == 6177
     }
 }
 
@@ -236,9 +291,9 @@ priv fn compare(file: str, faces: Vec<Face> = [], in_video: bool = false) -> (u6
                 let n = [std.num.parse_f64(v)? for v in boxes[k].split(",")]
                 wanted = .Some((n[0], n[1], n[2], n[3]))
             }
-            // Chromium rounds some shares the other way, so 1/32 px is allowed.
+            // Chromium rounds some places the other way, so 1/64 px is allowed.
             let off = miss(got[k], wanted) ?? 1000000.0
-            if off > 2.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
+            if off > 1.0 { assert "${lines[2 * i]} box $k: ${boxes[k]}" == "${got[k]}" }
             worst = std.f64.max(worst, off)
         }
         if worst > 0.0 { inexact += 1 }
@@ -254,7 +309,7 @@ test "random blocks are as in Chromium" {
 test "what is outermost in a composition is in a column as in Chromium" {
     // Refused are `align-content` 13 times, `align-self` 6, `flex-wrap` in a column 5, a margin in % and an image next
     // to text, all as docs/css.md lists them. In 10 layouts a box is 1/64 px off.
-    provide { std.sys.Host } { assert compare("page.txt", faces()?, true)? == (26, 10) }
+    provide { std.sys.Host } { assert compare("page.txt", faces()?, true)? == (26, 7) }
     // A component can also return nothing. Text needs a font, which nothing around it gives.
     assert page("", 640, 360, [], true)? == ([], []) && page("The river", 640, 360, [], true)? == ([], ["BV4004"])
 }
@@ -294,14 +349,53 @@ test "random flex boxes are as in Chromium" {
     provide { std.sys.Host } { assert compare("flex.txt")? == (23, 4) }
 }
 
+/// The box of the last element in a box of 200x100, below a block that is 10 px high, in 1/64 px.
+priv fn below_a_block(html: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, BadScene, font.Malformed, font.Unsupported } {
+    let (boxes, codes) = page("<div style=\"width: 200px; height: 100px; font-family: Poppins; font-size: 16px\"><div style=\"height: 10px\"></div>$html</div>", 640, 360, faces()?)?
+    if !codes.is_empty() { return std.text.join(codes, " ") }
+    let Option.Some((x, y, w, h)) = boxes[boxes.len() - 1] else { return "-" }
+    "$x,$y,$w,$h"
+}
+
+test "shares of a height in lines are as in Chromium, also beside a block" {
+    provide { std.sys.Host } {
+        // The refused ones have absolute boxes whose place depends on the text.
+        assert compare("shares-images.txt", faces()?)? == (55, 0)
+        assert compare("shares-inline.txt", faces()?)? == (19, 0)
+        // From the same recorder, with the seed 71.
+        for (style, wanted) in [
+            ("height: 50%", "0,640,4266,3200"), ("max-height: 50%", "0,640,4266,3200"),
+            ("height: 25%; width: 30px; position: relative; bottom: 50%", "0,-2560,1920,1600"),
+        ] {
+            assert "$style: ${below_a_block("<img src=\"lantern.png\" style=\"$style\"/>")?}" == "$style: $wanted"
+        }
+        for (html, wanted) in [
+            ("<span style=\"position: relative; bottom: 50%\"><span style=\"position: relative; top: 50%\">AV</span></span>", "0,704,1383,1472"),
+            ("AV<span style=\"position: relative; top: 50%\">AV</span>", "1383,3904,1383,1472"),
+        ] { assert below_a_block(html)? == wanted }
+    }
+}
+
+test "flex items share what is left in the whole units of Chromium" {
+    provide { std.sys.Host } { assert compare("flex-rounding.txt")? == (0, 0) }
+}
+
 test "layouts with every other word are as in Chromium" {
-    provide { std.sys.Host } { assert compare("words.txt")? == (51, 6) }
+    provide { std.sys.Host } { assert compare("words.txt")? == (51, 5) }
 }
 
 test "an <svg> has the size and the place of Chromium" {
     // Some have two reasons. Reported are `align-content` 24 times, `align-self` 9, `flex-wrap` in a column 3 and a margin in % 3, as in the
     // files that these layouts come from. 20 have an <svg> without a size, and 11 one with two ratios, see docs/css.md.
     provide { std.sys.Host } { assert compare("svg-boxes.txt")? == (66, 3) }
+}
+
+test "layouts with calc() and its like are as in Chromium" {
+    provide { std.sys.Host } { assert compare("sums.txt")? == (47, 4) }
+}
+
+test "boxes that justify-items and justify-self would move are refused" {
+    provide { std.sys.Host } { assert compare("places.txt")? == (56, 0) }
 }
 
 test "layouts that once differed are as in Chromium or refused" {
@@ -340,12 +434,233 @@ priv fn deep_page(open: str, levels: u64) -> str {
 
 test "the deepest tree fits on the stack of a thread" {
     provide { std.tasks.PoolTasks } {
-        // An absolute box after white space takes the most stack, with a group for each it is as much.
-        for style in ["position: absolute", "", "display: flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
-            for open in ["<div style=\"$style\">", " <div style=\"$style\">"] {
+        // An absolute box after white space or text takes the most stack.
+        for style in ["position: absolute", "", "display: flex", "display: inline-block", "display: inline-flex", "position: absolute; overflow: hidden; opacity: 0.9; transform: scale(1)"] {
+            for before in ["", " ", "a"] {
+                // Text beside a block has a box of its own.
+                if before == "a" && !style.contains("absolute") { continue }
+                let open = "$before<div style=\"$style\">"
+                // The outermost elements are items of a column, and text beside them is an item of its own.
+                let boxes = if before == "a" { 258u64 } else { 257 }
                 // More than one, so that they run in threads of the pool and not only in this one.
-                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 256) }) { assert "$open: $found" == "$open: 257" }
+                for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 256) }) { assert "$open: $found" == "$open: $boxes" }
                 for found in std.tasks.for_n_bounded(4, 4, { _ => deep_page(open, 257) }) { assert found == "elements are nested more than 256 deep" }
+            }
+        }
+    }
+}
+
+test "the deepest inline elements fit on the stack of a thread" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let fonts = faces()?
+        for style in ["position: relative; z-index: 1; opacity: 0.99; padding: 1px", "position: relative; border: 1px solid #000; border-radius: 9px; box-shadow: 0 0 3px #000", "display: inline-block; opacity: 0.99; overflow: hidden; padding: 1px", "display: inline-flex; border: 1px solid #000; vertical-align: middle"] {
+            let html = "<div style=\"font-family: 'Poppins'; width: 90px\">${repeated("a <span style=\"$style\">", 253)}b${repeated("</span>", 253)}</div>"
+            for found in std.tasks.for_n_bounded(4, 4, { _ =>
+                let (_, laid) = lay_out_page(fonts, html, 640, 360) catch { e => return "not read: $e" }
+                if laid.found.list.len() > 0 { return laid.found.list[0].code.clone() }
+                let pieces = laid.lines.fold(0u64, { n, l => n + l.pieces.len() })
+                let _ = paint(laid, [], fonts, 640, 360)
+                "$pieces"
+            }) { assert found == if style.contains("flex") { "BV5002" } else { "254" } }
+        }
+        // Around a block, and many next to each other.
+        for (open, count, inner) in [("<span>", 253u64, "<div>b</div>"), ("<span> <div></div><span>", 126, "b<div>c</div>")] {
+            let html = "<div style=\"font-family: 'Poppins'; width: 90px\">${repeated(open, count)}$inner${repeated("</span>", if count == 126 { 252 } else { count })}</div>"
+            for found in std.tasks.for_n_bounded(4, 4, { _ =>
+                let (_, laid) = lay_out_page(fonts, html, 640, 360) catch { e => return "not read: $e" }
+                if laid.found.list.len() > 0 { return laid.found.list[0].code.clone() }
+                let pieces = laid.lines.fold(0u64, { n, l => n + l.pieces.len() })
+                let _ = paint(laid, [], fonts, 640, 360)
+                "$pieces"
+            }) { assert found == if count == 253 { "1" } else { "2" } }
+        }
+        let (_, wide) = lay_out_page(fonts, "<div style=\"font-family: 'Poppins'\">${repeated("<span>a<div>b</div></span><div></div>", 3000)}</div>", 640, 360)?
+        assert wide.found.list.is_empty() && wide.lines.fold(0u64, { n, l => n + l.pieces.len() }) == 6000
+    }
+}
+
+/// Checks that twice as many of something take about twice as many steps, and not four times as many.
+priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } { assert_grows_evenly_in(fonts, style, "", one, "")? }
+
+/// The same with all of them between two texts, such as the start and the end of one element.
+priv fn assert_grows_evenly_in(fonts: Vec<Face>, style: str, before: str, one: str, after: str) -> () fails { BadScene } {
+    let steps: Vec<u64> = []
+    for count in [512u64, 1024] {
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">$before${repeated(one, count)}$after</div>", 640, 360)?
+        assert laid.found.list.is_empty()
+        // Each of them counts, or this would say nothing.
+        assert laid.work >= count
+        steps.push(laid.work)
+    }
+    assert steps[1] * 10 <= steps[0] * 23
+}
+
+test "the work of a line grows evenly with its elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        assert_grows_evenly(fonts, "font-size: 0; white-space: nowrap", "<span>A</span>")?
+        let image = "<img src=\"lantern.png\" style=\"width: 9px\" />"
+        for one in ["$image", "a $image", "<span>$image</span>", "a<br />$image"] {
+            assert_grows_evenly(fonts, "width: 1px", one)?
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        // Empty elements have places, but no text.
+        for one in ["<span></span><br />", "<br /><span></span>", "<span><br /></span>", "a<span></span><br />", "<span></span>$image<br />"] { assert_grows_evenly(fonts, "line-height: 1px", one)? }
+    }
+}
+
+test "the pieces of a node and the parts of an element are found by sorted places" {
+    provide { std.sys.Host } {
+        let one = "a <span style=\"background-color: #eee\">b c <span style=\"color: red\">d e</span></span><span></span> "
+        let (_, laid) = lay_out_page(faces()?, "<div style=\"font-family: 'PT Serif'; width: 30px\">${repeated(one, 9)}</div>", 640, 360)?
+        let longest = 0u64
+        for l in laid.lines {
+            // One more than there are, for keys without any.
+            for key in 0..laid.boxes.len() + 200 {
+                let pieces = [i for i in 0..l.pieces.len() if l.pieces[i].node == key]
+                let parts = [i for i in 0..l.fragments.len() if l.fragments[i].look == key]
+                longest = std.num.max(longest, parts.len())
+                assert l.pieces_of(key) == pieces
+                assert l.fragments_of(key) == parts
+            }
+        }
+        // Some elements are on several lines, or this would say little.
+        assert longest > 1
+    }
+}
+
+/// How many parts of lines are looked at to paint twice as many of something: about twice as many, not four times.
+priv fn assert_painting_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails { BadScene } {
+    let steps: Vec<u64> = []
+    for count in [256u64, 512] {
+        let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; $style\">${repeated(one, count)}</div>", 640, 360)?
+        let painted = paint(move laid, [], fonts, 640, 360)
+        assert painted.found.list.is_empty()
+        assert painted.work >= count
+        steps.push(painted.work)
+    }
+    assert steps[1] * 10 <= steps[0] * 23
+}
+
+test "the work of painting grows evenly with groups and coloured elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["<span style=\"opacity: 0.5\">a</span> ", "<span style=\"background-color: #eee\">a</span> ", "<span style=\"opacity: 0.5; background-color: #eee\">a <span style=\"opacity: 0.5\">b</span></span> ", "a <span>b</span> ", "<span style=\"border: 1px solid #000\">a</span> "] {
+            assert_painting_grows_evenly(fonts, "width: 90px", one)?
+            assert_painting_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+    }
+}
+
+/// Small things to repeat: an image, the start of an element with sides, and an absolute box.
+priv const ONE_IMAGE: str = "<img src=\"lantern.png\" style=\"width: 9px\" />"
+priv const ONE_SIDE: str = "<span style=\"padding: 0 2px\">"
+priv const ONE_BOX: str = "<div style=\"position: absolute; left: 0; top: 0; width: 1px; height: 1px\"></div>"
+
+test "the work of a line grows evenly with the sides of its elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["$ONE_SIDE$ONE_IMAGE</span>", "${ONE_SIDE}a</span> ", "${ONE_SIDE}a</span> $ONE_IMAGE"] {
+            assert_grows_evenly(fonts, "width: 1px", one)?
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        for one in ["${ONE_SIDE}a</span>b$ONE_BOX ", "${ONE_SIDE}a$ONE_BOX</span>b ", "$ONE_IMAGE<span>$ONE_BOX<br /></span>"] {
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        // An element that ends after a box, and the next place for a line to end far away.
+        assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />", "")?
+        assert_grows_evenly_in(fonts, "width: 90px", "${ONE_SIDE}a$ONE_BOX</span>", "<br />b$ONE_BOX", "")?
+        // Boxes on lines without any text.
+        assert_grows_evenly_in(fonts, "line-height: 1px", "${ONE_SIDE}a</span>", "<br />$ONE_BOX", "")?
+    }
+}
+
+test "the work of a line grows evenly with inline blocks" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let block = "<div style=\"display: inline-block; padding: 1px\">b</div>"
+        for one in ["$block", "a $block", "<span>$block</span>", "<span style=\"position: relative\">a$ONE_BOX</span> "] {
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        // All in one element with as many parts.
+        for one in ["$block<br />", "a $block", "<div style=\"display: inline-block; position: relative\">b$ONE_BOX</div><br />"] {
+            assert_grows_evenly_in(fonts, "width: 90px", "<span style=\"position: relative\">", one, "</span>")?
+        }
+    }
+}
+
+test "the work of a line grows evenly with kept spaces" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["$ONE_IMAGE", "$ONE_IMAGE ", "$ONE_IMAGE  <br />", "${ONE_SIDE}a  </span>", "a$ONE_SIDE  b</span>", "a<br />$ONE_IMAGE "] {
+            for width in ["1px", "90px"] { assert_grows_evenly(fonts, "white-space: pre-wrap; width: $width", one)? }
+            assert_grows_evenly(fonts, "white-space: pre", one)?
+        }
+        assert_grows_evenly(fonts, "white-space: pre-wrap; width: 90px", "a  ${ONE_SIDE}b</span>$ONE_BOX")?
+        // Many boxes at one place, after as many spaces, on a line that is too long for its box only after them.
+        let steps: Vec<u64> = []
+        for count in [512u64, 1024] {
+            let (_, laid) = lay_out_page(fonts, "<div style=\"font-family: 'PT Serif'; white-space: pre-wrap; width: 90px; font-size: 0\"><span style=\"padding-right: 99px\">a${repeated(" ", count)}${repeated(ONE_BOX, count)}  </span></div>", 640, 360)?
+            assert laid.found.list.is_empty()
+            steps.push(laid.work)
+        }
+        assert steps[1] * 10 <= steps[0] * 23
+    }
+}
+
+test "the work grows evenly with blocks in inline elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for one in ["<span><div>a</div></span>", "<span>a<div>b</div>c</span><div>d</div>"] { assert_grows_evenly(fonts, "width: 90px", one)? }
+    }
+}
+
+test "each element is looked at once for the blocks in inline elements" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for inside in ["a<div>b</div>", "<div>b</div>", "<div>b</div>a", "<div></div><span></span><div></div>"] {
+            for level in ["<span>", "<span><i></i>", "a<span>"] {
+                let steps: Vec<u64> = []
+                for count in [120u64, 240] {
+                    let t = Tree.new()
+                    t.apply(operations("<div style=\"font-family: 'PT Serif'\">${repeated(level, count)}$inside${repeated("</span>", count)}</div>"))?
+                    let found = Findings { list: [] }
+                    let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+                    let b = build(t, [], fonts, false, move matches, move found)
+                    assert b.holders.steps >= count
+                    steps.push(b.holders.steps)
+                }
+                assert steps[1] * 10 <= steps[0] * 23
+            }
+        }
+    }
+}
+
+test "what an inline element has is not lost if its text is in an element inside of it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // Without a block in it, nothing is refused.
+        for html in ["<span style=\"background: yellow\"><b>text</b></span>", "a <span style=\"background-color: yellow; padding: 2px 6px\"><b>text</b> b</span> c"] {
+            assert page("<div style=\"font-family: 'PT Serif'\">$html</div>", 90, 90, fonts)?.1.is_empty()
+        }
+        for (style, with_text, without) in [
+            ("background-color: red", true, false), ("background-color: red; border-radius: 4px", true, false), ("background-image: linear-gradient(red, blue)", true, false), ("box-shadow: 0 0 3px red", true, false)
+            ("border: 1px solid red", true, true), ("padding: 0 1px", true, true), ("font-size: 30px", true, false), ("line-height: 3", true, false), ("text-align: right", true, false), ("vertical-align: top", true, false)
+            // These have no box to show, or hold for the blocks too.
+            ("border-radius: 4px", false, false), ("opacity: 0.5", false, false), ("color: red", false, false)
+        ] {
+            for (before, after) in [("", ""), ("<span>", "</span>"), ("<span><span>", "</span></span>"), ("<span><div>c</div><span>", "</span></span>")] {
+                for (outer, end) in [("", ""), ("<span>", "</span>")] {
+                    for (inside, wanted) in [("a<div>b</div>", with_text), ("<div>b</div>a", with_text), ("<div>b</div><img src=\"lantern.png\" />", with_text), ("<div>b</div>", without), ("<div>b<span>a</span></div>", without)] {
+                        let html = "$outer<span style=\"$style\">$before$inside$after</span>$end"
+                        let codes = page("<div style=\"font-family: 'PT Serif'\">$html</div>", 90, 90, fonts)?.1
+                        assert "$html ${std.text.join(codes, " ")}" == "$html ${if wanted { "BV5001" } else { "" }}"
+                    }
+                }
             }
         }
     }
@@ -356,16 +671,32 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 74] = [
-    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
-    "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
+test "nothing is painted in the box of a missing image" {
+    // In every place that asks for the file: the image, its own background, and that of a box which it covers.
+    let sized = "position: absolute; width: 16px; height: 9px; background-color: red"
+    for html in ["<img src=\"none.png\" style=\"$sized\"/>", "<img style=\"$sized\"/>", "<div style=\"$sized; overflow: hidden\"><img src=\"none.png\" style=\"display: block; width: 16px; height: 9px\"/></div>"] {
+        for images in [Vec.new<ImageFacts>(), [ImageFacts { url: "a.png", width: 5, height: 5, opaque: true }].to_vec()] {
+            let t = Tree.new()
+            t.apply(operations(html))?
+            let p = paint(lay_out(t, images, [], 64, 36), images, [], 64, 36)
+            assert [d.code.clone() for d in p.found.list] == ["BV5003"]
+            assert p.shown.is_empty() && p.list.resources.is_empty()
+            // The red box is there, as it is with a file that does not cover it.
+            assert p.list.commands.len() > 0
+        }
+    }
+}
+
+priv const PAGES: [str; 86] = [
+    "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "blocks-in-elements", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
-    "image-fixed", "image-opacity", "image-scaled", "image-translucent", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
+    "image-fit", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "inline-blocks", "inline-opacity", "kept-spaces", "letter-case", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
-    "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "svg-dashes", "svg-frames", "svg-icons", "svg-shapes", "svg-transforms", "text-align", "text-breaks", "text-colours", "text-in-flex",
+    "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "svg-dashes", "svg-frames", "svg-icons", "svg-shapes", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
     "text-wrap", "thin-boxes", "thin-clips", "transform-nested", "transform-text", "transforms",
+    "svg-transforms",
 ]
 
 test "the largest images and margins stay within the limits" {
@@ -445,4 +776,37 @@ test "huge and strange texts are laid out or refused" {
             }
         }
     }
+}
+
+test "a class is an error only if a style sheet could have a rule for it" {
+    let t = Tree.new()
+    // A block, a span in its line and a span in that. They are read in different places.
+    t.apply([
+        .Create { id: 1, tag: "div", source: .None }, .SetClass { id: 1, class: "card" }, .Insert { parent: 0, id: 1, before: 0 }
+        .Create { id: 2, tag: "span", source: .None }, .SetClass { id: 2, class: "word" }, .Insert { parent: 1, id: 2, before: 0 }
+        .Create { id: 3, tag: "span", source: .None }, .SetClass { id: 3, class: "letter" }, .Insert { parent: 2, id: 3, before: 0 }
+    ])?
+    assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2003", "BV2003", "BV2003"]
+    assert codes_of(lay_out(t, [], [], 640, 360, .MayHaveRules)) == ["BV2003", "BV2003", "BV2003"]
+    assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+
+    // A package can make rules, but what is known applies.
+    assert codes_of(lay_out(t, [], [], 640, 360, Sheets.read([("a.css", ".card { width: 1px }")], true, 640, 360))) == []
+
+    // A later frame brings a style sheet, where nothing is displayed.
+    let base = 10u32
+    for tag in ["style", "link", "STYLE"] {
+        t.apply([
+            .Create { id: base, tag: "div", source: .None }, .SetStyle { id: base, name: "display", value: "none" }, .Insert { parent: 0, id: base, before: 0 }
+            .Create { id: base + 1, tag: tag.clone(), source: .None }, .Insert { parent: base, id: base + 1, before: 0 }
+        ])?
+        assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == ["BV2003", "BV2003", "BV2003"]
+        // And the frame after that is without it again.
+        t.apply([.Remove { id: base }])?
+        assert codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)) == []
+        base += 10
+    }
+    // A text that is only the word is no style sheet.
+    t.apply([.CreateText { id: 90, text: "style" }, .Insert { parent: 1, id: 90, before: 0 }])?
+    assert !codes_of(lay_out(t, [], [], 640, 360, .WithoutRules)).contains("BV2003")
 }

@@ -3,17 +3,24 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_boxes.mjs block > pkg/scene/testdata/blocks.txt
 //   node pkg/scene/testdata/record_boxes.mjs flex > pkg/scene/testdata/flex.txt
-//   node pkg/scene/testdata/record_boxes.mjs words > pkg/scene/testdata/words.txt
+//   node pkg/scene/testdata/record_boxes.mjs words 1 300 > pkg/scene/testdata/words.txt
 //   node pkg/scene/testdata/record_boxes.mjs page > pkg/scene/testdata/page.txt
 //   node pkg/scene/testdata/record_boxes.mjs svg > pkg/scene/testdata/svg-boxes.txt
+//   node pkg/scene/testdata/record_boxes.mjs sums 1 > pkg/scene/testdata/sums.txt
+//   node pkg/scene/testdata/record_boxes.mjs places 1 0 > pkg/scene/testdata/places.txt
 //   node pkg/scene/testdata/record_boxes.mjs images 1 5000 > new.txt
+//   node pkg/scene/testdata/record_boxes.mjs shares 1 300 > pkg/scene/testdata/flex-rounding.txt
 //   node pkg/scene/testdata/record_boxes.mjs again pkg/scene/testdata/reduced.txt > new.txt
 //
 // "words" is "flex" with every other word and spelling that docs/css.md lists and that can move a box.
 // "page" has what can be outermost in a composition, in elements like those of the page of a video: a column of
 // the size of the frame. The others are in a block.
 // "svg" has the layouts of flex.txt and words.txt that have an image, with an <svg> in its place.
-// "images" has only columns with images that follow a height. The last one records the layouts of a
+// "sums" is "words" with many lengths written as `calc()`, `min()`, `max()` or `clamp()`, and before them
+// lengths that end on a whole 1/64 px, where the last bit decides.
+// "places" has no random layouts, but one for each way in which `justify-items` or `justify-self` could move a box.
+// "images" has only columns with images that follow a height. "shares" has only rows and columns whose items share what is
+// too much or too little, to show how that is rounded. The last one records the layouts of a
 // file again. The others take more arguments: the seed, the
 // number of layouts, and how deep they go.
 //
@@ -25,7 +32,8 @@ import { launch } from "../../../tools/reference/lib/browser.mjs";
 import { REPO } from "../../../tools/reference/lib/files.mjs";
 
 const again = process.argv[2] === "again";
-const withWords = process.argv[2] === "words";
+const withSums = process.argv[2] === "sums";
+const withWords = process.argv[2] === "words" || withSums;
 const inPage = process.argv[2] === "page";
 const withFlex = process.argv[2] === "flex" || withWords || inPage;
 const seed = Number(process.argv[3] ?? 1);
@@ -157,7 +165,27 @@ function style(parentIsFlex) {
     }
     out.splice(0, out.length, ...last.values());
   }
-  return [out.join("; "), flex, isAbsolute && some(0.4)];
+  return [(withSums ? out.map(summed) : out).join("; "), flex, isAbsolute && some(0.4)];
+}
+
+// The same declaration with some of its lengths as a sum.
+function summed(declaration) {
+  const [name, value] = declaration.split(": ");
+  if (!/^(width|height|m..-|margin|padding|gap|row-gap|column-gap|inset|top|right|bottom|left|border$|border-.*width|flex)/.test(name)) return declaration;
+  const canShare = !name.startsWith("border");
+  const other = () => pick(["7px", "0.3em", "12.4px", "-6.6px", ...(canShare ? ["8%", "-5%", "33.3%"] : [])]);
+  const fixed = () => pick(["9px", "31.7px", "1.5em", "80px"]);
+  return `${name}: ${value.replace(/(?<![\w.-])-?[\d.]+(px|%|em|rem)(?![\w(])/g, (one) =>
+    some(0.4) ? one : pick([
+      () => `calc(${one} + ${other()})`,
+      () => `calc(${one} - ${other()})`,
+      () => `calc((${one} + ${other()}) * ${pick(["0.5", "1.5", "0.33"])})`,
+      () => `calc(${one} / 3)`,
+      () => `min(${one}, ${fixed()})`,
+      () => `max(${one}, ${fixed()})`,
+      () => `clamp(${fixed()}, ${one}, ${fixed()})`,
+      () => `calc(${other().replace("%", "px")} - min(${one}, ${fixed()}))`,
+    ])())}`;
 }
 
 let depthHere = deepest;
@@ -237,7 +265,45 @@ wordRules.push(
   // Lengths that together are longer than the longest one are refused. These are not.
   box("display: flex", box("width: 9000000px; height: 9px; flex-shrink: 0").repeat(3)),
 );
-const rules = { images: [], words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
+// Shares of a box that are a whole number of 1/64 px if nothing is rounded on the way.
+const exact = (hasPx, css) => {
+  for (;;) {
+    const box = pick([64, 100, 333, 640, 777, 1000, 1920, 57]) * 64 + pick([0, 0, 0, 1, 7, 20, 32, 33]);
+    const share = 1 + Math.floor(next() * 15000);
+    const more = hasPx ? Math.floor(next() * 80000) - 20000 : 0;
+    const whole = BigInt(box) * BigInt(share) + BigInt(more) * 6400n;
+    if (whole > 0n && whole % 10000n === 0n) return `<div style="width: ${box / 64}px"><div style="height: 1px; ${css(`${share / 100}%`, `${more / 100}px`)}"></div></div>`;
+  }
+};
+const sumRules = [];
+if (withSums) {
+  for (const [hasPx, css] of [
+    [false, (share) => `width: ${share}`],
+    [false, (share) => `width: calc(${share})`],
+    [false, (share) => `margin-left: -${share}`],
+    [false, (share) => `width: calc(${share} + 0px)`],
+    [false, (share) => `width: min(${share}, 9000px)`],
+    [true, (share, px) => `width: calc(${share} + ${px})`],
+    [true, (share, px) => `margin-left: calc(${share} + ${px})`],
+    [true, (share, px) => `width: calc(max(${share}, 1px) + ${px})`],
+  ]) for (let i = 0; i < 2; i++) sumRules.push(Array.from({ length: 40 }, () => exact(hasPx, css)).join(""));
+}
+// A share of something that is not known, where 0% is at times a length.
+const inside = '<div style="width: 50px; height: 50px"></div>';
+for (const value of ["clamp(24px, 0%, 24px)", "clamp(24px, 5%, 24px)", "max(24px, 0%)", "max(24px, 1%)", "min(24px, 0%)", "max(24px, 0% + 5px)", "max(24px, 0% + 25px)", "max(24px, 5% - 5%)", "calc(max(24px, 0%) * 2)", "max(min(5px, 0%), 24px)", "calc(0%)", "calc(5% - 5% + 10px)", "calc(0% + 10px)", "max(0%, 5%)", "max(0%)", "max(24px, 0%, 30px)", "calc(24px - max(3px, 0%))", "clamp(0%, 24px, 50px)", "clamp(3px, 24px, 0%)", "clamp(10%, 4px, 50px)", "calc(20px + 5%)"]) {
+  const column = box("position: absolute; left: 300px; display: flex; flex-direction: column", box(`display: flex; flex-direction: column; flex: 2 1 0; row-gap: ${value}`, box(`flex: 0 1 ${value}; width: 100px`) + box("height: 9px")));
+  const rows = box(`position: absolute; left: 450px; display: flex; flex-wrap: wrap; width: 100px; row-gap: ${value}`, box("width: 60px; height: 9px").repeat(2));
+  sumRules.push(box("position: absolute", box(`width: ${value}`, inside)) + ["height", "max-height", "min-height"].map((name) => box("", box(`${name}: ${value}; width: 100px`, inside))).join("") + column + rows);
+}
+const placeRules = [];
+for (const parent of ["", "display: flex; ", "display: flex; flex-direction: column; "]) {
+  for (const own of ["", "width: 40px; ", "width: 40px; margin: auto; ", "display: flex; ", "position: relative; ", ...["", "left: 10px; ", "right: 10px; ", "left: 10px; right: 10px; ", "left: 10px; right: 10px; width: 40px; "].map((v) => `position: absolute; ${v}`)]) {
+    for (const [items, self] of [["normal", "auto"], ["center", "auto"], ["baseline", "auto"], ["stretch", "stretch"], ["normal", "center"], ["normal", "baseline"], ["normal", "flex-start"]]) {
+      placeRules.push(box(`position: relative; width: 200px; height: 50px; ${parent}justify-items: ${items}`, box(`${own}height: 9px; justify-self: ${self}`, box("width: 15px; height: 5px"))));
+    }
+  }
+}
+const rules = { images: [], places: placeRules, sums: sumRules, words: wordRules, flex: flexRules }[process.argv[2]] ?? blockRules;
 
 // A column with items that may have to shrink, and images in them that follow a height.
 const high = () => pick(["20px", "60px", "100px", "300px", "1500px", "20%", "50%", "100%", "200%"]);
@@ -295,11 +361,33 @@ function outermost() {
   return out;
 }
 
+// Sizes are whole numbers of 1/64 px, so that only the shares have to be rounded.
+const units = (from, to) => `${Math.floor(from * 64 + next() * (to - from) * 64) / 64}px`;
+function shares() {
+  const [length, thick, side] = pick([["width", "height", "left"], ["height", "width", "top"]]);
+  const grows = some(0.4);
+  const isEven = some(0.4);
+  const factor = () => (isEven ? 1 : pick(some(0.15) ? [0, 0.1, 0.2] : [1, 1, 2, 0.7, 3]));
+  const kinds = pick([0, 0, 1, 2]);
+  // Equal items often have a share that ends on half a unit.
+  const same = some(0.25) && (grows ? units(3, 40) : units(50, 200));
+  let items = "";
+  for (let n = pick([2, 3, 3, 4, 5, 7]); n > 0; n--) {
+    const own = [`${length}: ${same || (grows ? units(3, 40) : units(50, 200))}`, `${thick}: 5px`, `min-${length}: ${kinds === 1 && some(0.4) ? units(20, 60) : 0}`, `flex-grow: ${factor()}`, `flex-shrink: ${factor()}`];
+    if (kinds === 1 && some(0.4)) own.push(`max-${length}: ${units(40, 120)}`);
+    if (kinds === 2 && some(0.6)) own.push(`padding-${side}: ${units(0, 9)}`, `margin-${side}: ${units(-5, 9)}`);
+    if (kinds === 2 && some(0.4)) own.push("border: 1px solid #000", "box-sizing: content-box");
+    items += `<div style="${own.join("; ")}"></div>`;
+  }
+  return `<div style="display: flex; flex-direction: ${pick(length === "width" ? ["row", "row", "row-reverse"] : ["column", "column", "column-reverse"])}; ${length}: ${grows ? units(150, 340) : units(60, 300)}${some(0.3) ? `; gap: ${units(0, 9)}` : ""}">${items}</div>`;
+}
+
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
 await page.goto(pathToFileURL(`${REPO}/fixtures/layout/image-fixed.html`).href);
 const lines = [];
 if (inPage) rules.splice(0, rules.length, ...cells);
+if (process.argv[2] === "shares") rules.length = 0;
 if (inPage) await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
 const stored = (file) => readFileSync(file, "utf8").split("\n").filter((line) => line.startsWith("<"));
 // An <svg> with a size in its attributes, in its style or in both. The ratio of `viewBox` is now and then another one.
@@ -315,7 +403,7 @@ const withDrawings = () => ["flex", "words"].flatMap((name) => stored(`${import.
 const pages = again ? stored(process.argv[3]) : process.argv[2] === "svg" ? withDrawings() : [];
 for (let i = 0; i < (pages.length > 0 ? pages.length : rules.length + count); i++) {
   depthHere = pick([1, deepest]);
-  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : element(0, false) + element(0, false))}</div>`);
+  const html = pages[i] ?? (inPage ? rules[i] ?? outermost() : `<div style="position: relative; width: 640px; height: 360px">${rules[i] ?? (process.argv[2] === "images" ? column() : process.argv[2] === "shares" ? shares() : element(0, false) + element(0, false))}</div>`);
   const boxes = await page.evaluate(async ([html, inPage]) => {
     // The elements around a composition, recorded from the output of an installed copy, version 4.0.550.
     document.body.innerHTML = inPage ? '<div><div style="width: 640px; height: 360px; display: flex"><div id="page" style="position: absolute; inset: 0px; width: 100%; height: 100%; display: flex; flex-direction: column"></div></div></div>' : "";

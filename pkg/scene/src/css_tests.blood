@@ -12,8 +12,22 @@ priv fn declarations(text: str) -> Vec<Named> {
 
 /// An element in a parent whose text is `rgb(1, 2, 3)` and 16 px.
 priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
-    let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0) }
-    read_style([], style, Style { text: move parent }, mut found, .None)
+    let parent = TextStyle { color: bvideo.contract.Color.from_srgb8(1, 2, 3, 1.0), wide: old_srgb(1, 2, 3, 1.0) }
+    let n = Node { style: style.clone(), ..new_node(1, .Element, "span", .None) }
+    plain_style(n, Style { text: move parent, display: .Block }, false, mut found, Units { width: 1280.0, height: 720.0 })
+}
+
+/// The style of an element without any style sheet.
+priv fn plain_style(n: Node, parent: Style, allows_classes: bool, mut found: Findings, view: Units = Units {}, in_list: bool = false) -> Style {
+    let page = bvideo.css.Page.new()
+    let at = page.add(.None, n.text, true, [])
+    let m = Matches { elements: [no_winners()], inner_lists: if in_list { [0] } else { [] }, texts: Map.new(), page: page_style(), units: view }
+    let styles = bvideo.css.Styles.new(640, 360)
+    let c = bvideo.css.Cascader.new()
+    let winners = c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), owns(hints_of(n))) catch { bvideo.css.TooMuchWork { .. } => no_winners() }
+    keep_texts(styles, winners, mut m.texts)
+    m.elements[0] = winners
+    style_of(n, 0, m, parent, allows_classes, mut found)
 }
 
 priv fn styled(text: str) -> Style {
@@ -41,16 +55,131 @@ test "values are read as Chromium reads them" {
         }
         assert wrong == []
         // The only gaps, and each of them is reported.
-        let gaps = [0u64, 0, 0, 0]
+        let gaps = [0u64, 0, 0, 0, 0]
         for line in missed {
             if line.contains("hsl") { gaps[0] += 1 }
             if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
             if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
-            // `inherit` and the other five words that stand for another value, in small and in capital letters.
-            if line.starts_with("font-family\t") { gaps[3] += 1 }
+            if line.starts_with("font-family\t") && line.lower().contains("monospace") { gaps[3] += 1 }
+            // Two sides, each with a distance.
+            if line.starts_with("object-position\t") && line.split(" ").len() == 4 { gaps[4] += 1 }
         }
-        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
-        assert gaps == [40, 4, 1, 12]
+        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] == missed.len()
+        assert gaps == [0, 4, 1, 3, 2]
+    }
+}
+
+/// What a length is for boxes of several sizes.
+priv fn push_length(mut out: Vec<f64>, l: Length) { for whole in [0.0f64, 10.0, 100.0, 1000.0] { out.push(l.of(whole)) } }
+
+priv fn push_size(mut out: Vec<f64>, s: Size) {
+    if s is .Set(l) { push_length(mut out, l) } else { out.push(-77777.0) }
+}
+
+/// Every length of a style.
+priv fn numbers(s: Style) -> Vec<f64> {
+    let out = [s.text.letter_size(), s.text.letter_spacing, s.grow, s.shrink]
+    out.push(match s.text.line_height {
+        .Normal => -1.0,
+        .Times(n) => n * s.text.letter_size(),
+        .Px(n) => n,
+    })
+    for size in [s.width, s.height, s.min_width, s.min_height, s.max_width, s.max_height, s.basis, s.margin.a, s.margin.b, s.margin.c, s.margin.d, s.inset.a, s.inset.b, s.inset.c, s.inset.d] { push_size(mut out, size) }
+    for l in [s.padding.a, s.padding.b, s.padding.c, s.padding.d, s.row_gap, s.column_gap, s.origin_x, s.origin_y] { push_length(mut out, l) }
+    for c in [s.corners.a, s.corners.b, s.corners.c, s.corners.d] {
+        push_length(mut out, c.x)
+        push_length(mut out, c.y)
+    }
+    for b in [s.border.a, s.border.b, s.border.c, s.border.d] { out.push(b.width.to_f64()) }
+    for h in s.shadows { for n in [h.x, h.y, h.blur, h.spread] { out.push(n) } }
+    for t in s.transform { if t is .Translate { x, y } { for l in [x, y] { push_length(mut out, l) } } }
+    if s.gradient is .Some(g) { for stop in g.stops { if stop.at is .Some(at) { push_length(mut out, at) } } }
+    out
+}
+
+/// A computed value has six digits.
+priv fn is_near(a: Vec<f64>, b: Vec<f64>) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] && !((a[i] - b[i]).abs() <= 0.00002 * std.f64.max(1.0, a[i].abs())) { return false } }
+    true
+}
+
+test "sums have the values that Chromium computes" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let missed: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/values.tsv")?.lines() {
+            let p = line.split("\t")
+            let first = if p[0].starts_with("border-") && p[0].ends_with("width") { "border-style: solid; " } else if p.len() > 4 { "${p[4]}; " } else { "" }
+            let is_taken = refusals("$first${p[0]}:${p[1]}").is_empty()
+            if p[2] == "0" {
+                if is_taken { wrong.push(line.clone()) }
+            } else if !is_taken { missed.push(line.clone()) } else {
+                assert refusals("$first${p[0]}:${p[3]}") == []
+                if !is_near(numbers(styled("$first${p[0]}:${p[1]}")), numbers(styled("$first${p[0]}:${p[3]}"))) { wrong.push(line.clone()) }
+            }
+        }
+        assert wrong == []
+        // Each of them is reported: more than numbers, lengths and `%`, one share more, or no end.
+        let gaps: Vec<str> = []
+        for line in missed { gaps.push(line.split("\t")[1].clone()) }
+        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "-webkit-calc(5px + 1px)",
+            // `letter-spacing` can have a `%` in a browser.
+            "max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "clamp(0%, 12px, 0%)", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)"]
+    }
+}
+
+priv fn style_in_view(text: str, view: Units, mut found: Findings) -> Style {
+    let parent = TextStyle { size: 20.0, has_size: true, weight: 600, line_height: .Times(3.0), kerning: .Some(false) }
+    plain_style(Node { style: declarations(text), ..new_node(1, .Element, "span", .None) }, Style { text: move parent }, false, mut found, view)
+}
+
+/// Compares `font` and the units of the view with a recording. Gives what is wrong, and what only a browser reads.
+priv fn compare_views(file: str) -> (Vec<str>, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let wrong: Vec<str> = []
+    let missed: Vec<str> = []
+    for line in std.sys.Fs.read_text(file)?.lines() {
+        let p = line.split("\t")
+        let view = Units { width: std.num.parse_f64(p[0])?, height: std.num.parse_f64(p[1])? }
+        let found = Findings { list: [] }
+        let got = style_in_view(p[2], view, mut found)
+        if p[3] == "0" {
+            if found.list.is_empty() { wrong.push(line.clone()) }
+            continue
+        }
+        if !found.list.is_empty() {
+            missed.push(p[2].clone())
+            continue
+        }
+        let wanted = style_in_view("${if p[2].contains("border-style") { "border-style: solid; " } else { "" }}${p[4]}", view, mut found)
+        if !found.list.is_empty() { wrong.push("unread ${found.list[0].feature}: $line") }
+        // The browser writes six digits. Those that end on 1/64 px are measured, and the last bit of them counts.
+        let is_measured = p[2].starts_with("width: ") && !p[2].contains("(")
+        let is_same = if is_measured { got.width is .Set(a) && wanted.width is .Set(b) && units(a.of(0.0)) == units(b.of(0.0)) } else { is_near(numbers(got), numbers(wanted)) }
+        let is_text = got.text.weight == wanted.text.weight && got.text.italic == p[2].contains("italic") && got.text.kerning == wanted.text.kerning && (!p[4].contains("font-family") || p[4].contains("Times New Roman") || got.text.families == wanted.text.families)
+        if !is_same || !is_text { wrong.push(line.clone()) }
+    }
+    (wrong, missed)
+}
+
+test "font and the units of the view have the values that Chromium computes" {
+    provide { std.sys.Host } {
+        let (wrong, missed) = compare_views("pkg/scene/testdata/views.tsv")?
+        assert std.text.join(wrong, "\n") == ""
+        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "cqw", "calc(300)", "650.5"]
+        let others = [text.clone() for text in missed if !known.any({ word => text.contains(word) })]
+        // Each of them is reported.
+        assert std.text.join(others, "\n") == "" && missed.len() == 27
+    }
+}
+
+// CSS Values 4 §10.2: the outer function decides, whatever the `%` is, and so also below a minus.
+test "a limit outside of another limit wins" {
+    for (value, wanted) in [("max(min(50%, 100px), 200px)", 200.0f64), ("min(max(50%, 200px), 100px)", 100.0f64)] {
+        for (sum, n) in [(value.clone(), wanted), ("calc(-1 * $value)", -wanted)] {
+            let left = styled("margin-left: $sum").margin.d
+            for whole in [0.0f64, 300.0f64, 1000.0f64] { assert left is .Set(l) && l.of(whole) == n }
+        }
     }
 }
 
@@ -157,6 +286,48 @@ test "gradients keep their stops as written" {
     ]
 }
 
+test "brackets without a function are refused, as in Chromium" {
+    provide { std.sys.Host } {
+        let seen = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/brackets.tsv")?.lines() {
+            let p = line.split("\t")
+            assert "$line: ${refusals("${p[0]}: ${p[1]}").is_empty()}" == "$line: ${p[2] == "1"}"
+            seen += 1
+        }
+        assert seen == 46
+    }
+}
+
+test "a gradient is mixed as the colour that currentcolor stands for" {
+    provide { std.sys.Host } {
+        let lines = [l.split("\t") for l in std.sys.Fs.read_text("pkg/scene/testdata/gradient-colors.tsv")?.lines()]
+        assert lines.len() == 32
+        for i in 0..8 {
+            let (color, current, srgb, oklab) = (lines[i * 4][0].clone(), lines[i * 4][2].clone(), lines[i * 4 + 2][2].clone(), lines[i * 4 + 3][2].clone())
+            assert current == lines[i * 4 + 1][2] && srgb != oklab
+            // Only what a browser mixes in sRGB is taken.
+            assert current == srgb || current == oklab
+            assert "$color ${refusals("color: $color; background: linear-gradient(90deg, currentcolor, red)").is_empty()}" == "$color ${current == srgb}"
+        }
+    }
+}
+
+test "a gradient with a colour of a new form is reported" {
+    // A browser mixes these in Oklab.
+    for css in ["background: linear-gradient(red, oklch(0.6 0.2 30))", "background-image: linear-gradient(color-mix(in srgb, red, blue), red)", "color: lab(50 0 0); background: linear-gradient(currentcolor, red)", "background: linear-gradient(rgb(none 0 0), red)"] {
+        assert refusals(css) == ["BV2002"]
+    }
+    assert refusals("color: hsl(0 50% 50%); background: linear-gradient(currentcolor, hwb(0 0% 0%), #fff)") == []
+}
+
+test "new colours are taken wherever a colour is" {
+    let red = "oklch(from red l c h)"
+    let s = styled("color: $red; background: $red; border: 1px solid $red; box-shadow: 1px 1px $red, 1px 1px")
+    for c in [s.text.color, s.background, s.border.a.color, s.shadows[0].color, s.shadows[1].color] { assert (c.r - 1.0).abs() < 0.0001 && c.g < 0.0001 && c.b < 0.0001 && c.a == 1.0 }
+    assert refusals("background-color: color-mix(in oklab, oklch(60.6% 0.25 292.717) 95%, transparent)") == ["BV2002"]
+    assert refusals("color: color-mix(in oklab, currentcolor 50%, transparent)") == []
+}
+
 priv fn origin(text: str) -> (Length, Length) {
     let s = styled("transform-origin: $text")
     (s.origin_x, s.origin_y)
@@ -183,6 +354,65 @@ test "shadows, transforms and origins" {
     assert origin("3px") == (.Px(3.0), HALF)
 }
 
+test "single transforms and layers join the list" {
+    let quarter = Transform.Rotate(90.0)
+    // In this order, whatever comes first.
+    assert styled("scale: 2; transform: rotate(1deg); rotate: 90deg; translate: 10% 3px").transform == [Transform.Translate { x: .Percent(10.0), y: .Px(3.0) }, quarter, .Scale { x: 2.0, y: 2.0 }, .Rotate(1.0)]
+    assert styled("translate: 1em; font-size: 20px").transform == [Transform.Translate { x: .Px(20.0), y: .Px(0.0) }]
+    assert styled("translate: 1px 2px 0; scale: 50% 2 1").transform == [Transform.Translate { x: .Px(1.0), y: .Px(2.0) }, .Scale { x: 0.5, y: 2.0 }]
+    for css in ["rotate: 0.25turn", "rotate: z 90deg", "rotate: 90deg z", "rotate: 0 0 1 90deg"] { assert styled(css).transform == [quarter] }
+    assert styled("rotate: 90deg; rotate: none; translate: none; scale: none").transform == []
+    assert styled("transform: translateZ(0)").transform == [Transform.Layer] && styled("transform: translate3d(1px, 2%, 0px) scale(2)").transform == [Transform.Layer, .Translate { x: .Px(1.0), y: .Percent(2.0) }, .Scale { x: 2.0, y: 2.0 }]
+    for bad in ["rotate: 0", "rotate: x 90deg", "rotate: 1 0 0 90deg", "rotate: 0 0 2 90deg", "rotate: z 90deg z", "rotate: z", "scale: 1 1 2", "scale: 1px", "scale: 1 1 1 1", "translate: 1px 2px 3px", "translate: 1px 2px 0%", "translate: 1px, 2px", "transform: translateZ(1px)", "transform: translateZ(0%)", "transform: translate3d(1px, 2px)", "transform: translate3d(1px, 2px, 1px)"] {
+        assert refusals(bad) == ["BV2002"]
+    }
+}
+
+test "a depth is read with the size of the letters" {
+    for (depth, is_none) in [("0", true), ("0px", true), ("0em", true), ("1em", false), ("-1em", false), ("1rem", false), ("0.01px", false), ("calc(1em - 20px)", true), ("calc(1rem - 16px)", true), ("calc(1em - 16px)", false), ("calc(1em + 0px)", false), ("max(0px, 1em)", false), ("min(0px, 1em)", true), ("max(0%, 0px)", false), ("calc(infinity * 1px)", false)] {
+        for css in ["transform: translateZ($depth)", "transform: translate3d(1px, 2px, $depth)", "translate: 4px 2px $depth"] {
+            assert "$css: ${refusals("font-size: 20px; $css").is_empty()}" == "$css: $is_none"
+        }
+    }
+}
+
+test "a radius can be infinite, and nothing else" {
+    let far = Length.Px(std.f64.INFINITY)
+    for css in ["calc(infinity * 1px)", "calc(1px * Infinity)", "calc(2 * infinity * 1em + 3px)", "max(4px, infinity * 1px)", "calc(1px - -1px * infinity)"] {
+        assert styled("border-radius: $css").corners.c == Corner { x: far, y: far }
+    }
+    assert styled("border-top-left-radius: calc(infinity * 1px) 2px").corners.a == Corner { x: far, y: .Px(2.0) }
+    assert styled("border-radius: min(4px, infinity * 1px)").corners.a.x == .Px(4.0)
+    assert styled("border-radius: 10000000px").corners.a.x == .Px(10_000_000.0)
+    for bad in ["border-radius: calc(infinity * 1%)", "border-radius: calc(infinity * 0px)", "border-radius: calc(1px * infinity - 1px * infinity)", "border-radius: max(10%, infinity * 1px)", "border-radius: calc(-1 * infinity * 1px)", "border-radius: infinity", "border-radius: calc(10% + infinity * 1px)",
+        // What is not a number stays so inside of `min()` and `max()`.
+        "border-radius: max(4px, infinity * 1px - infinity * 1px)", "border-radius: min(infinity * 1px - infinity * 1px, 4px)", "border-radius: max(4px, infinity * 0px)", "border-radius: min(0 * infinity * 1px, 4px)", "width: calc(infinity * 1px)", "line-height: calc(infinity)", "line-height: calc(infinity * 0)", "padding: calc(infinity * 1px)", "margin: calc(1px / (infinity * 1))",
+        // Too large without `infinity`.
+        "border-radius: calc(1px${std.text.repeat(" * 1000000000", 40)})"] {
+        assert refusals(bad) == ["BV2002"]
+    }
+}
+
+test "an origin can have a depth of 0" {
+    provide { std.sys.Host } {
+        let (taken, depths) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/origins.tsv")?.lines() {
+            let p = line.split("\t")
+            let codes = refusals("transform-origin: ${p[0]}")
+            let has_depth = p[2].split(" ").len() == 3
+            // What a browser does not take, and what has a depth.
+            if p[1] == "0" || has_depth { assert "${p[0]} $codes" == "${p[0]} [BV2002]" }
+            if has_depth { depths += 1 }
+            if codes.is_empty() {
+                let words = p[0].split(" ")
+                assert "${p[0]} ${origin(p[0])}" == "${p[0]} ${origin("${words[0]} ${words[1]}")}"
+                taken += 1
+            } else if p[1] == "1" { assert "${p[0]} ${has_depth || p[0].contains("calc(")}" == "${p[0]} true" }
+        }
+        assert taken >= 11 && depths == 3
+    }
+}
+
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
@@ -197,16 +427,17 @@ test "elements start as in the page of a Remotion project" {
 }
 
 test "what is not supported is reported" {
-    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2001"]
-    assert refusals("display: grid; width: calc(1px + 2px); height: 3vw; color: inherit; top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("mix-blend-mode: multiply; colr: red; filter: blur(0)") == ["BV2001", "BV2001", "BV2010"]
+    assert refusals("-webkit-backdrop-filter: blur(4px)") == [] && refusals("-webkit-backdrop-filtr: blur(4px)") == ["BV2010"]
+    assert refusals("display: grid; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
-    // These are what every element has anyway. Custom properties do nothing without var().
+    // These are what every element has anyway. Custom properties do nothing without `var()`.
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
-    assert refusals("--a: 3px; width: var(--a)") == ["BV2002"]
+    assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ch); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]
     let found = Findings { list: [] }
-    let _ = style_in(declarations("width: 3vw; width: 3vw"), mut found)
+    let _ = style_in(declarations("width: 3ch; width: 3ch"), mut found)
     assert found.list.len() == 1
-    assert found.list[0].feature == "width: 3vw"
+    assert found.list[0].feature == "width: 3ch"
     assert found.list[0].is_valid()
     let _ = style_in(declarations("filter: blur(4px)"), mut found)
     assert found.list[1].feature == "filter: blur(4px)"
@@ -217,9 +448,9 @@ priv fn element(tag: str, attributes: Vec<Named>, class: str) -> Node {
     Node { attributes: attributes.clone(), class: class.clone(), ..new_node(1, .Element, tag, .Some(source)) }
 }
 
-priv fn element_refusals(n: Node) -> Vec<str> {
+priv fn element_refusals(n: Node, allows_classes: bool = false) -> Vec<str> {
     let found = Findings { list: [] }
-    let _ = style_of(n, TextStyle {}, mut found)
+    let _ = plain_style(n, Style {}, allows_classes, mut found)
     [d.to_text().clone() for d in found.list]
 }
 
@@ -228,16 +459,33 @@ priv fn named(name: str, value: str) -> Named { Named { name: name.clone(), valu
 test "elements, attributes and classes" {
     for tag in ["div", "span", "img", "br"] { assert element_refusals(element(tag, [], " ")) == [] }
     assert element_refusals(element("video", [], ""))[0].starts_with("a.tsx:4:5: error[BV3020]: <video>: ")
-    assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": style sheets are not applied, so the class of this <div> has no effect")
+    assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": there can be a style sheet that is not read, so what the class of this <div> does is not known")
+    assert element_refusals(element("div", [], "title big"), true) == []
     let fine: Vec<Named> = [named("id", "a"), named("data-x", "1"), named("aria-label", "b"), named("src", "a.png"), named("dir", "ltr"), named("lang", "ro")]
     assert element_refusals(element("img", fine, "")) == []
     for bad in [named("src", "a"), named("dir", "rtl"), named("hidden", ""), named("width", "3")] {
         assert element_refusals(element("div", [bad.clone()], ""))[0].starts_with("a.tsx:4:5: error[BV3021]: ${bad.name}=")
     }
     let found = Findings { list: [] }
-    assert style_of(element("div", [], ""), TextStyle {}, mut found).display == .Block
-    let s = style_of(element("span", [named("lang", "ro")], ""), TextStyle { size: 5.0 }, mut found)
+    assert plain_style(element("div", [], ""), Style {}, false, mut found).display == .Block
+    let s = plain_style(element("span", [named("lang", "ro")], ""), Style { text: TextStyle { size: 5.0 } }, false, mut found)
     assert s.display == .Inline && s.text.size == 5.0 && s.text.language == .Some("ro")
+}
+
+test "how a picture lies in its box" {
+    let s = styled("")
+    assert s.fit == .Fill && s.fit_x == HALF && s.fit_y == HALF && !s.shows_overflow
+    for (text, fit) in [("fill", Fit.Fill), ("contain", .Contain), ("cover", .Cover), ("none", .None), ("SCALE-DOWN", .ScaleDown)] { assert styled("object-fit: $text").fit == fit }
+    for (text, x, y) in [
+        ("center", HALF, HALF), ("top", HALF, Length.Percent(0.0)), ("right", .Percent(100.0), HALF), ("bottom left", .Percent(0.0), .Percent(100.0))
+        ("3px", .Px(3.0), HALF), ("-10% 1.5em", .Percent(-10.0), .Px(24.0)), ("left 7px", .Percent(0.0), .Px(7.0))
+    ] {
+        let s = styled("object-position: $text")
+        assert s.fit_x == x && s.fit_y == y
+    }
+    assert refusals("object-position: right 10px bottom 20px") == ["BV2002"] && refusals("object-fit: contain cover") == ["BV2002"]
+    // The two differ for an image.
+    assert styled("overflow: visible").shows_overflow && !styled("overflow: visible; overflow: hidden").shows_overflow
 }
 
 test "diagnostics of a frame are limited" {
@@ -256,7 +504,7 @@ test "any text is read or refused" (seed: u64) {
         "0", "1", "33.3", " ", "\t", "'", "\"", "\\", "é", "日", "--", "-", "red", "auto", "to", "left", "solid", "none", "!", "/*", "e5", "\u{0}",
     ]
     let names = [
-        "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "flex", "margin",
+        "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "object-position", "flex", "margin",
         "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "--x", "nonsense",
     ]
     let read = 0u64
@@ -287,4 +535,60 @@ test "long values take time in proportion" {
     assert found.list.is_empty()
     let _ = style_in([Named { name: "font-family", value: std.text.repeat("a ", 32769) }], mut found)
     assert found.list.len() == 1
+}
+
+test "a division by 0 is refused where its result would not matter" {
+    assert refusals("width: min(5px, 1px / 0); height: calc(5px + 0px / 0); top: max(5px, -1px / (1 - 1))") == ["BV2002", "BV2002", "BV2002"]
+}
+
+test "deep sums are read or refused" {
+    assert refusals("width: calc(${std.text.repeat("(", 31)}5px${std.text.repeat(")", 31)})") == []
+    assert refusals("width: calc(${std.text.repeat("(", 20000)}5px${std.text.repeat(")", 20000)})") == ["BV2002"]
+}
+
+test "a sum with a % is wrong where none is allowed, also if its value has none" {
+    for sum in ["max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)", "calc(6px - max(0%, 6px) / 2)", "clamp(0%, 12px, 0%)", "max(max(0%, 1px), 12px)"] {
+        // A browser takes a `%` for `letter-spacing`. We do not, and report it.
+        for bad in ["border: $sum solid red", "border-left-width: $sum", "border-width: 1px $sum", "box-shadow: $sum 4px red", "box-shadow: 1px 4px $sum red", "box-shadow: 1px 4px 0 $sum red", "letter-spacing: $sum"] {
+            assert "$bad: ${refusals(bad)}" == "$bad: [BV2002]"
+        }
+        for good in ["width", "padding", "margin", "top", "gap", "border-radius", "font-size", "line-height", "flex-basis", "transform-origin"] {
+            assert "$good: $sum: ${refusals("$good: $sum")}" == "$good: $sum: []"
+        }
+    }
+    assert refusals("border: max(0px, 12px) solid red; box-shadow: max(0px, 12px) 4px red; letter-spacing: max(0px, 1px)") == []
+}
+
+test "sums that get too large on the way are reported, and terms can take each other away" {
+    let many = std.text.repeat(" * 1000000000", 40)
+    for sum in ["1px$many", "1%$many", "1px$many / 1000000000", "min(50%, 5px)$many", "max(50%, -5px)$many", "clamp(1px, 50%, 5px)$many", "1px${std.text.repeat(" / 0.0000000001", 40)}", "min(50%, 20000000px)"] {
+        assert "$sum: ${refusals("width: calc($sum)")}" == "$sum: [BV2002]"
+    }
+    assert refusals("line-height: calc(1$many)") == ["BV2002"]
+    assert refusals("line-height: calc(2 * 3)") == []
+    let up = std.text.repeat(" + 10000000px", 400)
+    let down = std.text.repeat(" - 10000000px", 400)
+    for (sum, wanted) in [("9000000000px - 9000000000px + 5px", 5.0f64), ("5px$up$down", 5.0), ("5px$down$up", 5.0), ("1px * 1000000000 * 1000000000 / 1000000000 / 1000000000", 1.0)] {
+        assert styled("width: calc($sum)").width == px(wanted) && refusals("width: calc($sum)") == []
+    }
+    assert refusals("width: calc(5px$up)") == ["BV2002"]
+}
+
+test "no property that is said to change nothing is read" {
+    // `UNSEEN` counts first. So whoever begins to read one of these takes it out of that list, or it does nothing and nobody hears of it.
+    let both: Vec<str> = []
+    for name in UNSEEN {
+        let c = cascade_from(Style {}, Units {})
+        // A value that no property has.
+        let v = Values.read("no-value-has-this-name")?
+        let is_unknown = try {
+            declare_one(mut c, name, mut v)?
+            false
+        } catch {
+            UnknownProperty { .. } => true,
+            BadValue { .. } => false,
+        }
+        if !is_unknown { both.push(name.clone()) }
+    }
+    assert both == []
 }

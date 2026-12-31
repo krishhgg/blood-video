@@ -1,0 +1,1092 @@
+value		fill: inherit		fill	rgb(0, 0, 0)
+value			fill: inherit	fill	rgb(0, 0, 0)
+value		fill: rgb(0, 200, 0)	fill: inherit	fill	rgb(0, 0, 0)
+value		fill: inherit	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value		fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: inherit	fill	rgb(0, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: inherit		fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)		fill: inherit	fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: inherit	fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: inherit	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: inherit	fill	rgb(200, 0, 0)
+value		fill: initial		fill	rgb(0, 0, 0)
+value			fill: initial	fill	rgb(0, 0, 0)
+value		fill: rgb(0, 200, 0)	fill: initial	fill	rgb(0, 0, 0)
+value		fill: initial	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value		fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: initial	fill	rgb(0, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: initial		fill	rgb(0, 0, 0)
+value	fill: rgb(200, 0, 0)		fill: initial	fill	rgb(0, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: initial	fill	rgb(0, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: initial	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: initial	fill	rgb(0, 0, 0)
+value		fill: unset		fill	rgb(0, 0, 0)
+value			fill: unset	fill	rgb(0, 0, 0)
+value		fill: rgb(0, 200, 0)	fill: unset	fill	rgb(0, 0, 0)
+value		fill: unset	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value		fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: unset	fill	rgb(0, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: unset		fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)		fill: unset	fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: unset	fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: unset	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: unset	fill	rgb(200, 0, 0)
+value		fill: revert		fill	rgb(0, 0, 0)
+value			fill: revert	fill	rgb(0, 0, 0)
+value		fill: rgb(0, 200, 0)	fill: revert	fill	rgb(0, 0, 0)
+value		fill: revert	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value		fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: revert	fill	rgb(0, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: revert		fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)		fill: revert	fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: revert	fill	rgb(200, 0, 0)
+value	fill: rgb(200, 0, 0)	fill: revert	fill: rgb(0, 0, 200)	fill	rgb(0, 0, 200)
+value	fill: rgb(200, 0, 0)	fill: rgb(0, 200, 0)	fill: rgb(0, 0, 200); fill: revert	fill	rgb(200, 0, 0)
+value		fill-opacity: inherit		fill-opacity	1
+value			fill-opacity: inherit	fill-opacity	1
+value		fill-opacity: 0.5	fill-opacity: inherit	fill-opacity	1
+value		fill-opacity: inherit	fill-opacity: 0.75	fill-opacity	0.75
+value		fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: inherit	fill-opacity	1
+value	fill-opacity: 0.25	fill-opacity: inherit		fill-opacity	0.25
+value	fill-opacity: 0.25		fill-opacity: inherit	fill-opacity	0.25
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: inherit	fill-opacity	0.25
+value	fill-opacity: 0.25	fill-opacity: inherit	fill-opacity: 0.75	fill-opacity	0.75
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: inherit	fill-opacity	0.25
+value		fill-opacity: initial		fill-opacity	1
+value			fill-opacity: initial	fill-opacity	1
+value		fill-opacity: 0.5	fill-opacity: initial	fill-opacity	1
+value		fill-opacity: initial	fill-opacity: 0.75	fill-opacity	0.75
+value		fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: initial	fill-opacity	1
+value	fill-opacity: 0.25	fill-opacity: initial		fill-opacity	1
+value	fill-opacity: 0.25		fill-opacity: initial	fill-opacity	1
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: initial	fill-opacity	1
+value	fill-opacity: 0.25	fill-opacity: initial	fill-opacity: 0.75	fill-opacity	0.75
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: initial	fill-opacity	1
+value		fill-opacity: unset		fill-opacity	1
+value			fill-opacity: unset	fill-opacity	1
+value		fill-opacity: 0.5	fill-opacity: unset	fill-opacity	1
+value		fill-opacity: unset	fill-opacity: 0.75	fill-opacity	0.75
+value		fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: unset	fill-opacity	1
+value	fill-opacity: 0.25	fill-opacity: unset		fill-opacity	0.25
+value	fill-opacity: 0.25		fill-opacity: unset	fill-opacity	0.25
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: unset	fill-opacity	0.25
+value	fill-opacity: 0.25	fill-opacity: unset	fill-opacity: 0.75	fill-opacity	0.75
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: unset	fill-opacity	0.25
+value		fill-opacity: revert		fill-opacity	1
+value			fill-opacity: revert	fill-opacity	1
+value		fill-opacity: 0.5	fill-opacity: revert	fill-opacity	1
+value		fill-opacity: revert	fill-opacity: 0.75	fill-opacity	0.75
+value		fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: revert	fill-opacity	1
+value	fill-opacity: 0.25	fill-opacity: revert		fill-opacity	0.25
+value	fill-opacity: 0.25		fill-opacity: revert	fill-opacity	0.25
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: revert	fill-opacity	0.25
+value	fill-opacity: 0.25	fill-opacity: revert	fill-opacity: 0.75	fill-opacity	0.75
+value	fill-opacity: 0.25	fill-opacity: 0.5	fill-opacity: 0.75; fill-opacity: revert	fill-opacity	0.25
+value		fill-rule: inherit		fill-rule	nonzero
+value			fill-rule: inherit	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: inherit	fill-rule	nonzero
+value		fill-rule: inherit	fill-rule: nonzero	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: nonzero; fill-rule: inherit	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: inherit		fill-rule	evenodd
+value	fill-rule: evenodd		fill-rule: inherit	fill-rule	evenodd
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: inherit	fill-rule	evenodd
+value	fill-rule: evenodd	fill-rule: inherit	fill-rule: nonzero	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: nonzero; fill-rule: inherit	fill-rule	evenodd
+value		fill-rule: initial		fill-rule	nonzero
+value			fill-rule: initial	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: initial	fill-rule	nonzero
+value		fill-rule: initial	fill-rule: nonzero	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: nonzero; fill-rule: initial	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: initial		fill-rule	nonzero
+value	fill-rule: evenodd		fill-rule: initial	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: initial	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: initial	fill-rule: nonzero	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: nonzero; fill-rule: initial	fill-rule	nonzero
+value		fill-rule: unset		fill-rule	nonzero
+value			fill-rule: unset	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: unset	fill-rule	nonzero
+value		fill-rule: unset	fill-rule: nonzero	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: nonzero; fill-rule: unset	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: unset		fill-rule	evenodd
+value	fill-rule: evenodd		fill-rule: unset	fill-rule	evenodd
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: unset	fill-rule	evenodd
+value	fill-rule: evenodd	fill-rule: unset	fill-rule: nonzero	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: nonzero; fill-rule: unset	fill-rule	evenodd
+value		fill-rule: revert		fill-rule	nonzero
+value			fill-rule: revert	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: revert	fill-rule	nonzero
+value		fill-rule: revert	fill-rule: nonzero	fill-rule	nonzero
+value		fill-rule: evenodd	fill-rule: nonzero; fill-rule: revert	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: revert		fill-rule	evenodd
+value	fill-rule: evenodd		fill-rule: revert	fill-rule	evenodd
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: revert	fill-rule	evenodd
+value	fill-rule: evenodd	fill-rule: revert	fill-rule: nonzero	fill-rule	nonzero
+value	fill-rule: evenodd	fill-rule: evenodd	fill-rule: nonzero; fill-rule: revert	fill-rule	evenodd
+value		stroke: inherit		stroke	none
+value			stroke: inherit	stroke	none
+value		stroke: rgb(0, 90, 0)	stroke: inherit	stroke	none
+value		stroke: inherit	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value		stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: inherit	stroke	none
+value	stroke: rgb(90, 0, 0)	stroke: inherit		stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)		stroke: inherit	stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: inherit	stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: inherit	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: inherit	stroke	rgb(90, 0, 0)
+value		stroke: initial		stroke	none
+value			stroke: initial	stroke	none
+value		stroke: rgb(0, 90, 0)	stroke: initial	stroke	none
+value		stroke: initial	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value		stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: initial	stroke	none
+value	stroke: rgb(90, 0, 0)	stroke: initial		stroke	none
+value	stroke: rgb(90, 0, 0)		stroke: initial	stroke	none
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: initial	stroke	none
+value	stroke: rgb(90, 0, 0)	stroke: initial	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: initial	stroke	none
+value		stroke: unset		stroke	none
+value			stroke: unset	stroke	none
+value		stroke: rgb(0, 90, 0)	stroke: unset	stroke	none
+value		stroke: unset	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value		stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: unset	stroke	none
+value	stroke: rgb(90, 0, 0)	stroke: unset		stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)		stroke: unset	stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: unset	stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: unset	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: unset	stroke	rgb(90, 0, 0)
+value		stroke: revert		stroke	none
+value			stroke: revert	stroke	none
+value		stroke: rgb(0, 90, 0)	stroke: revert	stroke	none
+value		stroke: revert	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value		stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: revert	stroke	none
+value	stroke: rgb(90, 0, 0)	stroke: revert		stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)		stroke: revert	stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: revert	stroke	rgb(90, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: revert	stroke: currentcolor	stroke	rgb(0, 0, 0)
+value	stroke: rgb(90, 0, 0)	stroke: rgb(0, 90, 0)	stroke: currentcolor; stroke: revert	stroke	rgb(90, 0, 0)
+value		stroke-opacity: inherit		stroke-opacity	1
+value			stroke-opacity: inherit	stroke-opacity	1
+value		stroke-opacity: 0.5	stroke-opacity: inherit	stroke-opacity	1
+value		stroke-opacity: inherit	stroke-opacity: 0.75	stroke-opacity	0.75
+value		stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: inherit	stroke-opacity	1
+value	stroke-opacity: 0.25	stroke-opacity: inherit		stroke-opacity	0.25
+value	stroke-opacity: 0.25		stroke-opacity: inherit	stroke-opacity	0.25
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: inherit	stroke-opacity	0.25
+value	stroke-opacity: 0.25	stroke-opacity: inherit	stroke-opacity: 0.75	stroke-opacity	0.75
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: inherit	stroke-opacity	0.25
+value		stroke-opacity: initial		stroke-opacity	1
+value			stroke-opacity: initial	stroke-opacity	1
+value		stroke-opacity: 0.5	stroke-opacity: initial	stroke-opacity	1
+value		stroke-opacity: initial	stroke-opacity: 0.75	stroke-opacity	0.75
+value		stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: initial	stroke-opacity	1
+value	stroke-opacity: 0.25	stroke-opacity: initial		stroke-opacity	1
+value	stroke-opacity: 0.25		stroke-opacity: initial	stroke-opacity	1
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: initial	stroke-opacity	1
+value	stroke-opacity: 0.25	stroke-opacity: initial	stroke-opacity: 0.75	stroke-opacity	0.75
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: initial	stroke-opacity	1
+value		stroke-opacity: unset		stroke-opacity	1
+value			stroke-opacity: unset	stroke-opacity	1
+value		stroke-opacity: 0.5	stroke-opacity: unset	stroke-opacity	1
+value		stroke-opacity: unset	stroke-opacity: 0.75	stroke-opacity	0.75
+value		stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: unset	stroke-opacity	1
+value	stroke-opacity: 0.25	stroke-opacity: unset		stroke-opacity	0.25
+value	stroke-opacity: 0.25		stroke-opacity: unset	stroke-opacity	0.25
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: unset	stroke-opacity	0.25
+value	stroke-opacity: 0.25	stroke-opacity: unset	stroke-opacity: 0.75	stroke-opacity	0.75
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: unset	stroke-opacity	0.25
+value		stroke-opacity: revert		stroke-opacity	1
+value			stroke-opacity: revert	stroke-opacity	1
+value		stroke-opacity: 0.5	stroke-opacity: revert	stroke-opacity	1
+value		stroke-opacity: revert	stroke-opacity: 0.75	stroke-opacity	0.75
+value		stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: revert	stroke-opacity	1
+value	stroke-opacity: 0.25	stroke-opacity: revert		stroke-opacity	0.25
+value	stroke-opacity: 0.25		stroke-opacity: revert	stroke-opacity	0.25
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: revert	stroke-opacity	0.25
+value	stroke-opacity: 0.25	stroke-opacity: revert	stroke-opacity: 0.75	stroke-opacity	0.75
+value	stroke-opacity: 0.25	stroke-opacity: 0.5	stroke-opacity: 0.75; stroke-opacity: revert	stroke-opacity	0.25
+value		stroke-width: inherit		stroke-width	1px
+value			stroke-width: inherit	stroke-width	1px
+value		stroke-width: 5	stroke-width: inherit	stroke-width	1px
+value		stroke-width: inherit	stroke-width: 7px	stroke-width	7px
+value		stroke-width: 5	stroke-width: 7px; stroke-width: inherit	stroke-width	1px
+value	stroke-width: 3px	stroke-width: inherit		stroke-width	3px
+value	stroke-width: 3px		stroke-width: inherit	stroke-width	3px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: inherit	stroke-width	3px
+value	stroke-width: 3px	stroke-width: inherit	stroke-width: 7px	stroke-width	7px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: 7px; stroke-width: inherit	stroke-width	3px
+value		stroke-width: initial		stroke-width	1px
+value			stroke-width: initial	stroke-width	1px
+value		stroke-width: 5	stroke-width: initial	stroke-width	1px
+value		stroke-width: initial	stroke-width: 7px	stroke-width	7px
+value		stroke-width: 5	stroke-width: 7px; stroke-width: initial	stroke-width	1px
+value	stroke-width: 3px	stroke-width: initial		stroke-width	1px
+value	stroke-width: 3px		stroke-width: initial	stroke-width	1px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: initial	stroke-width	1px
+value	stroke-width: 3px	stroke-width: initial	stroke-width: 7px	stroke-width	7px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: 7px; stroke-width: initial	stroke-width	1px
+value		stroke-width: unset		stroke-width	1px
+value			stroke-width: unset	stroke-width	1px
+value		stroke-width: 5	stroke-width: unset	stroke-width	1px
+value		stroke-width: unset	stroke-width: 7px	stroke-width	7px
+value		stroke-width: 5	stroke-width: 7px; stroke-width: unset	stroke-width	1px
+value	stroke-width: 3px	stroke-width: unset		stroke-width	3px
+value	stroke-width: 3px		stroke-width: unset	stroke-width	3px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: unset	stroke-width	3px
+value	stroke-width: 3px	stroke-width: unset	stroke-width: 7px	stroke-width	7px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: 7px; stroke-width: unset	stroke-width	3px
+value		stroke-width: revert		stroke-width	1px
+value			stroke-width: revert	stroke-width	1px
+value		stroke-width: 5	stroke-width: revert	stroke-width	1px
+value		stroke-width: revert	stroke-width: 7px	stroke-width	7px
+value		stroke-width: 5	stroke-width: 7px; stroke-width: revert	stroke-width	1px
+value	stroke-width: 3px	stroke-width: revert		stroke-width	3px
+value	stroke-width: 3px		stroke-width: revert	stroke-width	3px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: revert	stroke-width	3px
+value	stroke-width: 3px	stroke-width: revert	stroke-width: 7px	stroke-width	7px
+value	stroke-width: 3px	stroke-width: 5	stroke-width: 7px; stroke-width: revert	stroke-width	3px
+value		stroke-dasharray: inherit		stroke-dasharray	none
+value			stroke-dasharray: inherit	stroke-dasharray	none
+value		stroke-dasharray: 5 6	stroke-dasharray: inherit	stroke-dasharray	none
+value		stroke-dasharray: inherit	stroke-dasharray: 7px	stroke-dasharray	7px
+value		stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: inherit	stroke-dasharray	none
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: inherit		stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px		stroke-dasharray: inherit	stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: inherit	stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: inherit	stroke-dasharray: 7px	stroke-dasharray	7px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: inherit	stroke-dasharray	3px, 4px
+value		stroke-dasharray: initial		stroke-dasharray	none
+value			stroke-dasharray: initial	stroke-dasharray	none
+value		stroke-dasharray: 5 6	stroke-dasharray: initial	stroke-dasharray	none
+value		stroke-dasharray: initial	stroke-dasharray: 7px	stroke-dasharray	7px
+value		stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: initial	stroke-dasharray	none
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: initial		stroke-dasharray	none
+value	stroke-dasharray: 3px, 4px		stroke-dasharray: initial	stroke-dasharray	none
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: initial	stroke-dasharray	none
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: initial	stroke-dasharray: 7px	stroke-dasharray	7px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: initial	stroke-dasharray	none
+value		stroke-dasharray: unset		stroke-dasharray	none
+value			stroke-dasharray: unset	stroke-dasharray	none
+value		stroke-dasharray: 5 6	stroke-dasharray: unset	stroke-dasharray	none
+value		stroke-dasharray: unset	stroke-dasharray: 7px	stroke-dasharray	7px
+value		stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: unset	stroke-dasharray	none
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: unset		stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px		stroke-dasharray: unset	stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: unset	stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: unset	stroke-dasharray: 7px	stroke-dasharray	7px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: unset	stroke-dasharray	3px, 4px
+value		stroke-dasharray: revert		stroke-dasharray	none
+value			stroke-dasharray: revert	stroke-dasharray	none
+value		stroke-dasharray: 5 6	stroke-dasharray: revert	stroke-dasharray	none
+value		stroke-dasharray: revert	stroke-dasharray: 7px	stroke-dasharray	7px
+value		stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: revert	stroke-dasharray	none
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: revert		stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px		stroke-dasharray: revert	stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: revert	stroke-dasharray	3px, 4px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: revert	stroke-dasharray: 7px	stroke-dasharray	7px
+value	stroke-dasharray: 3px, 4px	stroke-dasharray: 5 6	stroke-dasharray: 7px; stroke-dasharray: revert	stroke-dasharray	3px, 4px
+value		stroke-dashoffset: inherit		stroke-dashoffset	0px
+value			stroke-dashoffset: inherit	stroke-dashoffset	0px
+value		stroke-dashoffset: 5	stroke-dashoffset: inherit	stroke-dashoffset	0px
+value		stroke-dashoffset: inherit	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value		stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: inherit	stroke-dashoffset	0px
+value	stroke-dashoffset: 3px	stroke-dashoffset: inherit		stroke-dashoffset	3px
+value	stroke-dashoffset: 3px		stroke-dashoffset: inherit	stroke-dashoffset	3px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: inherit	stroke-dashoffset	3px
+value	stroke-dashoffset: 3px	stroke-dashoffset: inherit	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: inherit	stroke-dashoffset	3px
+value		stroke-dashoffset: initial		stroke-dashoffset	0px
+value			stroke-dashoffset: initial	stroke-dashoffset	0px
+value		stroke-dashoffset: 5	stroke-dashoffset: initial	stroke-dashoffset	0px
+value		stroke-dashoffset: initial	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value		stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: initial	stroke-dashoffset	0px
+value	stroke-dashoffset: 3px	stroke-dashoffset: initial		stroke-dashoffset	0px
+value	stroke-dashoffset: 3px		stroke-dashoffset: initial	stroke-dashoffset	0px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: initial	stroke-dashoffset	0px
+value	stroke-dashoffset: 3px	stroke-dashoffset: initial	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: initial	stroke-dashoffset	0px
+value		stroke-dashoffset: unset		stroke-dashoffset	0px
+value			stroke-dashoffset: unset	stroke-dashoffset	0px
+value		stroke-dashoffset: 5	stroke-dashoffset: unset	stroke-dashoffset	0px
+value		stroke-dashoffset: unset	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value		stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: unset	stroke-dashoffset	0px
+value	stroke-dashoffset: 3px	stroke-dashoffset: unset		stroke-dashoffset	3px
+value	stroke-dashoffset: 3px		stroke-dashoffset: unset	stroke-dashoffset	3px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: unset	stroke-dashoffset	3px
+value	stroke-dashoffset: 3px	stroke-dashoffset: unset	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: unset	stroke-dashoffset	3px
+value		stroke-dashoffset: revert		stroke-dashoffset	0px
+value			stroke-dashoffset: revert	stroke-dashoffset	0px
+value		stroke-dashoffset: 5	stroke-dashoffset: revert	stroke-dashoffset	0px
+value		stroke-dashoffset: revert	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value		stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: revert	stroke-dashoffset	0px
+value	stroke-dashoffset: 3px	stroke-dashoffset: revert		stroke-dashoffset	3px
+value	stroke-dashoffset: 3px		stroke-dashoffset: revert	stroke-dashoffset	3px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: revert	stroke-dashoffset	3px
+value	stroke-dashoffset: 3px	stroke-dashoffset: revert	stroke-dashoffset: 7px	stroke-dashoffset	7px
+value	stroke-dashoffset: 3px	stroke-dashoffset: 5	stroke-dashoffset: 7px; stroke-dashoffset: revert	stroke-dashoffset	3px
+value		stroke-linecap: inherit		stroke-linecap	butt
+value			stroke-linecap: inherit	stroke-linecap	butt
+value		stroke-linecap: square	stroke-linecap: inherit	stroke-linecap	butt
+value		stroke-linecap: inherit	stroke-linecap: round	stroke-linecap	round
+value		stroke-linecap: square	stroke-linecap: round; stroke-linecap: inherit	stroke-linecap	butt
+value	stroke-linecap: round	stroke-linecap: inherit		stroke-linecap	round
+value	stroke-linecap: round		stroke-linecap: inherit	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: inherit	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: inherit	stroke-linecap: round	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: round; stroke-linecap: inherit	stroke-linecap	round
+value		stroke-linecap: initial		stroke-linecap	butt
+value			stroke-linecap: initial	stroke-linecap	butt
+value		stroke-linecap: square	stroke-linecap: initial	stroke-linecap	butt
+value		stroke-linecap: initial	stroke-linecap: round	stroke-linecap	round
+value		stroke-linecap: square	stroke-linecap: round; stroke-linecap: initial	stroke-linecap	butt
+value	stroke-linecap: round	stroke-linecap: initial		stroke-linecap	butt
+value	stroke-linecap: round		stroke-linecap: initial	stroke-linecap	butt
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: initial	stroke-linecap	butt
+value	stroke-linecap: round	stroke-linecap: initial	stroke-linecap: round	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: round; stroke-linecap: initial	stroke-linecap	butt
+value		stroke-linecap: unset		stroke-linecap	butt
+value			stroke-linecap: unset	stroke-linecap	butt
+value		stroke-linecap: square	stroke-linecap: unset	stroke-linecap	butt
+value		stroke-linecap: unset	stroke-linecap: round	stroke-linecap	round
+value		stroke-linecap: square	stroke-linecap: round; stroke-linecap: unset	stroke-linecap	butt
+value	stroke-linecap: round	stroke-linecap: unset		stroke-linecap	round
+value	stroke-linecap: round		stroke-linecap: unset	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: unset	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: unset	stroke-linecap: round	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: round; stroke-linecap: unset	stroke-linecap	round
+value		stroke-linecap: revert		stroke-linecap	butt
+value			stroke-linecap: revert	stroke-linecap	butt
+value		stroke-linecap: square	stroke-linecap: revert	stroke-linecap	butt
+value		stroke-linecap: revert	stroke-linecap: round	stroke-linecap	round
+value		stroke-linecap: square	stroke-linecap: round; stroke-linecap: revert	stroke-linecap	butt
+value	stroke-linecap: round	stroke-linecap: revert		stroke-linecap	round
+value	stroke-linecap: round		stroke-linecap: revert	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: revert	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: revert	stroke-linecap: round	stroke-linecap	round
+value	stroke-linecap: round	stroke-linecap: square	stroke-linecap: round; stroke-linecap: revert	stroke-linecap	round
+value		stroke-linejoin: inherit		stroke-linejoin	miter
+value			stroke-linejoin: inherit	stroke-linejoin	miter
+value		stroke-linejoin: bevel	stroke-linejoin: inherit	stroke-linejoin	miter
+value		stroke-linejoin: inherit	stroke-linejoin: round	stroke-linejoin	round
+value		stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: inherit	stroke-linejoin	miter
+value	stroke-linejoin: round	stroke-linejoin: inherit		stroke-linejoin	round
+value	stroke-linejoin: round		stroke-linejoin: inherit	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: inherit	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: inherit	stroke-linejoin: round	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: inherit	stroke-linejoin	round
+value		stroke-linejoin: initial		stroke-linejoin	miter
+value			stroke-linejoin: initial	stroke-linejoin	miter
+value		stroke-linejoin: bevel	stroke-linejoin: initial	stroke-linejoin	miter
+value		stroke-linejoin: initial	stroke-linejoin: round	stroke-linejoin	round
+value		stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: initial	stroke-linejoin	miter
+value	stroke-linejoin: round	stroke-linejoin: initial		stroke-linejoin	miter
+value	stroke-linejoin: round		stroke-linejoin: initial	stroke-linejoin	miter
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: initial	stroke-linejoin	miter
+value	stroke-linejoin: round	stroke-linejoin: initial	stroke-linejoin: round	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: initial	stroke-linejoin	miter
+value		stroke-linejoin: unset		stroke-linejoin	miter
+value			stroke-linejoin: unset	stroke-linejoin	miter
+value		stroke-linejoin: bevel	stroke-linejoin: unset	stroke-linejoin	miter
+value		stroke-linejoin: unset	stroke-linejoin: round	stroke-linejoin	round
+value		stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: unset	stroke-linejoin	miter
+value	stroke-linejoin: round	stroke-linejoin: unset		stroke-linejoin	round
+value	stroke-linejoin: round		stroke-linejoin: unset	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: unset	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: unset	stroke-linejoin: round	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: unset	stroke-linejoin	round
+value		stroke-linejoin: revert		stroke-linejoin	miter
+value			stroke-linejoin: revert	stroke-linejoin	miter
+value		stroke-linejoin: bevel	stroke-linejoin: revert	stroke-linejoin	miter
+value		stroke-linejoin: revert	stroke-linejoin: round	stroke-linejoin	round
+value		stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: revert	stroke-linejoin	miter
+value	stroke-linejoin: round	stroke-linejoin: revert		stroke-linejoin	round
+value	stroke-linejoin: round		stroke-linejoin: revert	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: revert	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: revert	stroke-linejoin: round	stroke-linejoin	round
+value	stroke-linejoin: round	stroke-linejoin: bevel	stroke-linejoin: round; stroke-linejoin: revert	stroke-linejoin	round
+value		stroke-miterlimit: inherit		stroke-miterlimit	4
+value			stroke-miterlimit: inherit	stroke-miterlimit	4
+value		stroke-miterlimit: 5	stroke-miterlimit: inherit	stroke-miterlimit	4
+value		stroke-miterlimit: inherit	stroke-miterlimit: 7	stroke-miterlimit	7
+value		stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: inherit	stroke-miterlimit	4
+value	stroke-miterlimit: 3	stroke-miterlimit: inherit		stroke-miterlimit	3
+value	stroke-miterlimit: 3		stroke-miterlimit: inherit	stroke-miterlimit	3
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: inherit	stroke-miterlimit	3
+value	stroke-miterlimit: 3	stroke-miterlimit: inherit	stroke-miterlimit: 7	stroke-miterlimit	7
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: inherit	stroke-miterlimit	3
+value		stroke-miterlimit: initial		stroke-miterlimit	4
+value			stroke-miterlimit: initial	stroke-miterlimit	4
+value		stroke-miterlimit: 5	stroke-miterlimit: initial	stroke-miterlimit	4
+value		stroke-miterlimit: initial	stroke-miterlimit: 7	stroke-miterlimit	7
+value		stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: initial	stroke-miterlimit	4
+value	stroke-miterlimit: 3	stroke-miterlimit: initial		stroke-miterlimit	4
+value	stroke-miterlimit: 3		stroke-miterlimit: initial	stroke-miterlimit	4
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: initial	stroke-miterlimit	4
+value	stroke-miterlimit: 3	stroke-miterlimit: initial	stroke-miterlimit: 7	stroke-miterlimit	7
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: initial	stroke-miterlimit	4
+value		stroke-miterlimit: unset		stroke-miterlimit	4
+value			stroke-miterlimit: unset	stroke-miterlimit	4
+value		stroke-miterlimit: 5	stroke-miterlimit: unset	stroke-miterlimit	4
+value		stroke-miterlimit: unset	stroke-miterlimit: 7	stroke-miterlimit	7
+value		stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: unset	stroke-miterlimit	4
+value	stroke-miterlimit: 3	stroke-miterlimit: unset		stroke-miterlimit	3
+value	stroke-miterlimit: 3		stroke-miterlimit: unset	stroke-miterlimit	3
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: unset	stroke-miterlimit	3
+value	stroke-miterlimit: 3	stroke-miterlimit: unset	stroke-miterlimit: 7	stroke-miterlimit	7
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: unset	stroke-miterlimit	3
+value		stroke-miterlimit: revert		stroke-miterlimit	4
+value			stroke-miterlimit: revert	stroke-miterlimit	4
+value		stroke-miterlimit: 5	stroke-miterlimit: revert	stroke-miterlimit	4
+value		stroke-miterlimit: revert	stroke-miterlimit: 7	stroke-miterlimit	7
+value		stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: revert	stroke-miterlimit	4
+value	stroke-miterlimit: 3	stroke-miterlimit: revert		stroke-miterlimit	3
+value	stroke-miterlimit: 3		stroke-miterlimit: revert	stroke-miterlimit	3
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: revert	stroke-miterlimit	3
+value	stroke-miterlimit: 3	stroke-miterlimit: revert	stroke-miterlimit: 7	stroke-miterlimit	7
+value	stroke-miterlimit: 3	stroke-miterlimit: 5	stroke-miterlimit: 7; stroke-miterlimit: revert	stroke-miterlimit	3
+value		color: inherit		color	rgb(0, 0, 0)
+value			color: inherit	color	rgb(0, 0, 0)
+value		color: rgb(4, 5, 6)	color: inherit	color	rgb(0, 0, 0)
+value		color: inherit	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value		color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: inherit	color	rgb(0, 0, 0)
+value	color: rgb(1, 2, 3)	color: inherit		color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)		color: inherit	color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: inherit	color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)	color: inherit	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: inherit	color	rgb(1, 2, 3)
+value		color: initial		color	rgb(0, 0, 0)
+value			color: initial	color	rgb(0, 0, 0)
+value		color: rgb(4, 5, 6)	color: initial	color	rgb(0, 0, 0)
+value		color: initial	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value		color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: initial	color	rgb(0, 0, 0)
+value	color: rgb(1, 2, 3)	color: initial		color	rgb(0, 0, 0)
+value	color: rgb(1, 2, 3)		color: initial	color	rgb(0, 0, 0)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: initial	color	rgb(0, 0, 0)
+value	color: rgb(1, 2, 3)	color: initial	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: initial	color	rgb(0, 0, 0)
+value		color: unset		color	rgb(0, 0, 0)
+value			color: unset	color	rgb(0, 0, 0)
+value		color: rgb(4, 5, 6)	color: unset	color	rgb(0, 0, 0)
+value		color: unset	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value		color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: unset	color	rgb(0, 0, 0)
+value	color: rgb(1, 2, 3)	color: unset		color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)		color: unset	color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: unset	color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)	color: unset	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: unset	color	rgb(1, 2, 3)
+value		color: revert		color	rgb(0, 0, 0)
+value			color: revert	color	rgb(0, 0, 0)
+value		color: rgb(4, 5, 6)	color: revert	color	rgb(0, 0, 0)
+value		color: revert	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value		color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: revert	color	rgb(0, 0, 0)
+value	color: rgb(1, 2, 3)	color: revert		color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)		color: revert	color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: revert	color	rgb(1, 2, 3)
+value	color: rgb(1, 2, 3)	color: revert	color: rgb(7, 8, 9)	color	rgb(7, 8, 9)
+value	color: rgb(1, 2, 3)	color: rgb(4, 5, 6)	color: rgb(7, 8, 9); color: revert	color	rgb(1, 2, 3)
+value		opacity: inherit		opacity	1
+value			opacity: inherit	opacity	1
+value		opacity: 0.5	opacity: inherit	opacity	1
+value		opacity: inherit	opacity: 0.75	opacity	0.75
+value		opacity: 0.5	opacity: 0.75; opacity: inherit	opacity	1
+value	opacity: 0.25	opacity: inherit		opacity	1
+value	opacity: 0.25		opacity: inherit	opacity	1
+value	opacity: 0.25	opacity: 0.5	opacity: inherit	opacity	1
+value	opacity: 0.25	opacity: inherit	opacity: 0.75	opacity	0.75
+value	opacity: 0.25	opacity: 0.5	opacity: 0.75; opacity: inherit	opacity	1
+value		opacity: initial		opacity	1
+value			opacity: initial	opacity	1
+value		opacity: 0.5	opacity: initial	opacity	1
+value		opacity: initial	opacity: 0.75	opacity	0.75
+value		opacity: 0.5	opacity: 0.75; opacity: initial	opacity	1
+value	opacity: 0.25	opacity: initial		opacity	1
+value	opacity: 0.25		opacity: initial	opacity	1
+value	opacity: 0.25	opacity: 0.5	opacity: initial	opacity	1
+value	opacity: 0.25	opacity: initial	opacity: 0.75	opacity	0.75
+value	opacity: 0.25	opacity: 0.5	opacity: 0.75; opacity: initial	opacity	1
+value		opacity: unset		opacity	1
+value			opacity: unset	opacity	1
+value		opacity: 0.5	opacity: unset	opacity	1
+value		opacity: unset	opacity: 0.75	opacity	0.75
+value		opacity: 0.5	opacity: 0.75; opacity: unset	opacity	1
+value	opacity: 0.25	opacity: unset		opacity	1
+value	opacity: 0.25		opacity: unset	opacity	1
+value	opacity: 0.25	opacity: 0.5	opacity: unset	opacity	1
+value	opacity: 0.25	opacity: unset	opacity: 0.75	opacity	0.75
+value	opacity: 0.25	opacity: 0.5	opacity: 0.75; opacity: unset	opacity	1
+value		opacity: revert		opacity	1
+value			opacity: revert	opacity	1
+value		opacity: 0.5	opacity: revert	opacity	1
+value		opacity: revert	opacity: 0.75	opacity	0.75
+value		opacity: 0.5	opacity: 0.75; opacity: revert	opacity	1
+value	opacity: 0.25	opacity: revert		opacity	1
+value	opacity: 0.25		opacity: revert	opacity	1
+value	opacity: 0.25	opacity: 0.5	opacity: revert	opacity	1
+value	opacity: 0.25	opacity: revert	opacity: 0.75	opacity	0.75
+value	opacity: 0.25	opacity: 0.5	opacity: 0.75; opacity: revert	opacity	1
+value		display: inherit		display	block
+value			display: inherit	display	block
+value		display: block	display: inherit	display	block
+value		display: inherit	display: inline	display	inline
+value		display: block	display: inline; display: inherit	display	block
+value	display: flex	display: inherit		display	block
+value	display: flex		display: inherit	display	block
+value	display: flex	display: block	display: inherit	display	block
+value	display: flex	display: inherit	display: inline	display	inline
+value	display: flex	display: block	display: inline; display: inherit	display	block
+value		display: initial		display	inline
+value			display: initial	display	inline
+value		display: block	display: initial	display	inline
+value		display: initial	display: inline	display	inline
+value		display: block	display: inline; display: initial	display	inline
+value	display: flex	display: initial		display	inline
+value	display: flex		display: initial	display	inline
+value	display: flex	display: block	display: initial	display	inline
+value	display: flex	display: initial	display: inline	display	inline
+value	display: flex	display: block	display: inline; display: initial	display	inline
+value		display: unset		display	inline
+value			display: unset	display	inline
+value		display: block	display: unset	display	inline
+value		display: unset	display: inline	display	inline
+value		display: block	display: inline; display: unset	display	inline
+value	display: flex	display: unset		display	inline
+value	display: flex		display: unset	display	inline
+value	display: flex	display: block	display: unset	display	inline
+value	display: flex	display: unset	display: inline	display	inline
+value	display: flex	display: block	display: inline; display: unset	display	inline
+value		display: revert		display	inline
+value			display: revert	display	inline
+value		display: block	display: revert	display	inline
+value		display: revert	display: inline	display	inline
+value		display: block	display: inline; display: revert	display	inline
+value	display: flex	display: revert		display	inline
+value	display: flex		display: revert	display	inline
+value	display: flex	display: block	display: revert	display	inline
+value	display: flex	display: revert	display: inline	display	inline
+value	display: flex	display: block	display: inline; display: revert	display	inline
+value	color: rgb(1, 2, 3); fill: currentcolor		color: rgb(7, 8, 9); 	fill	rgb(7, 8, 9)
+value	color: rgb(1, 2, 3); fill: currentcolor		color: rgb(7, 8, 9); fill: inherit	fill	rgb(7, 8, 9)
+value		stroke-width: calc(1px + 2px)		stroke-width	3px
+value			stroke-width: calc(1px + 2px)	stroke-width	3px
+value		stroke-width: calc(2)		stroke-width	calc(2px)
+value			stroke-width: calc(2)	stroke-width	calc(2px)
+value		stroke-width: calc(1px * 3)		stroke-width	3px
+value			stroke-width: calc(1px * 3)	stroke-width	3px
+value		stroke-width: calc(1em + 1px)		stroke-width	17px
+value			stroke-width: calc(1em + 1px)	stroke-width	17px
+value		stroke-width: min(3px, 4px)		stroke-width	3px
+value			stroke-width: min(3px, 4px)	stroke-width	3px
+value		stroke-width: max(3px, 4px)		stroke-width	4px
+value			stroke-width: max(3px, 4px)	stroke-width	4px
+value		stroke-width: clamp(1px, 9px, 4px)		stroke-width	4px
+value			stroke-width: clamp(1px, 9px, 4px)	stroke-width	4px
+value		stroke-width: calc(1px - 3px)		stroke-width	0px
+value			stroke-width: calc(1px - 3px)	stroke-width	0px
+value		stroke-width: calc(1 + 1px)		stroke-width	1px
+value			stroke-width: calc(1 + 1px)	stroke-width	1px
+value		stroke-width: calc(2px + 1%)		stroke-width	calc(1% + 2px)
+value			stroke-width: calc(2px + 1%)	stroke-width	calc(1% + 2px)
+value		stroke-width: 0.1em		stroke-width	1.6px
+value			stroke-width: 0.1em	stroke-width	1.6px
+value		stroke-width: 3e0		stroke-width	3px
+value			stroke-width: 3e0	stroke-width	3px
+value		stroke-width: -1px		stroke-width	1px
+value			stroke-width: -1px	stroke-width	1px
+value		stroke-width: 1e1px		stroke-width	10px
+value			stroke-width: 1e1px	stroke-width	10px
+value		stroke-dashoffset: calc(1px + 2px)		stroke-dashoffset	3px
+value			stroke-dashoffset: calc(1px + 2px)	stroke-dashoffset	3px
+value		stroke-dashoffset: calc(2)		stroke-dashoffset	calc(2px)
+value			stroke-dashoffset: calc(2)	stroke-dashoffset	calc(2px)
+value		stroke-dashoffset: calc(1px - 3px)		stroke-dashoffset	-2px
+value			stroke-dashoffset: calc(1px - 3px)	stroke-dashoffset	-2px
+value		stroke-dashoffset: min(3px, 4px)		stroke-dashoffset	3px
+value			stroke-dashoffset: min(3px, 4px)	stroke-dashoffset	3px
+value		stroke-dasharray: calc(1px + 2px) 4px		stroke-dasharray	3px, 4px
+value			stroke-dasharray: calc(1px + 2px) 4px	stroke-dasharray	3px, 4px
+value		stroke-dasharray: calc(2) 4		stroke-dasharray	calc(2px), 4px
+value			stroke-dasharray: calc(2) 4	stroke-dasharray	calc(2px), 4px
+value		stroke-dasharray: min(3px, 4px), 2px		stroke-dasharray	3px, 2px
+value			stroke-dasharray: min(3px, 4px), 2px	stroke-dasharray	3px, 2px
+value		stroke-miterlimit: calc(1 + 2)		stroke-miterlimit	3
+value			stroke-miterlimit: calc(1 + 2)	stroke-miterlimit	3
+value		stroke-miterlimit: calc(0.5)		stroke-miterlimit	0.5
+value			stroke-miterlimit: calc(0.5)	stroke-miterlimit	0.5
+value		stroke-miterlimit: min(3, 4)		stroke-miterlimit	3
+value			stroke-miterlimit: min(3, 4)	stroke-miterlimit	3
+value		fill-opacity: calc(0.5)		fill-opacity	0.5
+value			fill-opacity: calc(0.5)	fill-opacity	0.5
+value		fill-opacity: calc(50%)		fill-opacity	0.5
+value			fill-opacity: calc(50%)	fill-opacity	0.5
+value		fill-opacity: min(0.3, 1)		fill-opacity	0.3
+value			fill-opacity: min(0.3, 1)	fill-opacity	0.3
+value		fill-opacity: calc(2)		fill-opacity	1
+value			fill-opacity: calc(2)	fill-opacity	1
+value		fill-opacity: 150%		fill-opacity	1
+value			fill-opacity: 150%	fill-opacity	1
+value		stroke-opacity: calc(0.25 * 2)		stroke-opacity	0.5
+value			stroke-opacity: calc(0.25 * 2)	stroke-opacity	0.5
+value		stroke-opacity: calc(-1)		stroke-opacity	0
+value			stroke-opacity: calc(-1)	stroke-opacity	0
+value		opacity: calc(0.5)		opacity	0.5
+value			opacity: calc(0.5)	opacity	0.5
+value		opacity: calc(50%)		opacity	0.5
+value			opacity: calc(50%)	opacity	0.5
+sheet	@layer m { .b { color: rgb(4, 4, 4) } } @layer m { .a { opacity: 0.25 } } .c { fill: rgb(1, 1, 1) }	fill: currentcolor; opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	@layer l { :where(.c) { stroke-width: revert; stroke-width: revert-rule } } @layer l { rect { color: rgb(5, 5, 5); stroke-width: 1px } } @layer l { .b { fill: revert } } @layer m { .a { stroke-width: revert-rule; stroke-width: 3px } }	fill: rgb(3, 3, 3); opacity: 0.5	fill: revert-layer	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	* { color: revert-layer; color: rgb(4, 4, 4) }	opacity: 0.5	fill: currentcolor	fill: rgb(4, 4, 4); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { fill: revert-layer !important } svg > rect { fill: currentcolor; all: revert-rule } @layer m { .a { color: rgb(4, 4, 4) } } @layer l { svg > rect { stroke-width: unset } }	stroke-width: 0.5em; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { color: rgb(4, 4, 4) }	fill: rgb(1, 1, 1); opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { fill: var(--c) } body { stroke-width: 3px; fill: revert } @layer l { .b { stroke-width: 0.5em } }	fill: currentcolor; color: rgb(4, 4, 4)		fill: rgb(4, 4, 4); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 1
+sheet	:where(.c) { fill: var(--c) } body { color: rgb(4, 4, 4) !important; fill: rgb(1, 1, 1) } .b { all: revert } * { fill: revert !important }	fill: rgb(2, 2, 2); stroke-width: 1px; opacity: 0.25	fill: var(--c)	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	@layer m { body { color: inherit } }	color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	:where(.c) { stroke-width: revert; fill: revert }	stroke-width: 1px; color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { fill: hsl(90 150% 40%); fill: rgb(1, 1, 1) }	fill: rgb(3, 3, 3); stroke-width: 0.5em		fill: rgb(1, 1, 1); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { color: rgb(4, 4, 4); fill: rgb(3, 3, 3) !important } svg > rect { color: rgb(4, 4, 4); all: revert-rule } body { opacity: unset } .a { opacity: unset }	fill: rgb(2, 2, 2); stroke-width: 2; opacity: 0.5		fill: rgb(2, 2, 2); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { color: rgb(4, 4, 4); fill: var(--c) } :where(.c) { color: revert-layer }	color: revert-rule		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.b .c { fill: inherit !important; stroke-width: 0.5em !important } .c { all: revert-layer } .a { fill: currentcolor }			fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { stroke-width: 1px } .c { stroke-width: 2; stroke-width: inherit }	fill: currentcolor; color: rgb(4, 4, 4)		fill: rgb(4, 4, 4); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.b { fill: rgb(2, 2, 2) } .a { stroke-width: revert !important }	stroke-width: 1px; opacity: 0.25	fill: revert	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { stroke-width: 0.5em } @layer l { :where(.c) { fill: none } } .c { stroke-width: revert; opacity: inherit } :where(.c) { color: rgb(5, 5, 5) }	fill: initial; color: rgb(5, 5, 5)	stroke-width: 0.5em	fill: none; stroke-width: 8px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer m { body { opacity: revert !important } } @layer l { rect { fill: initial; fill: revert-rule } }	fill: none; stroke-width: 3px; opacity: 0.25		fill: none; stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	@layer m { body { stroke-width: var(--w) !important } } .c { fill: revert-layer } @layer l { .a { stroke-width: inherit } }	fill: rgb(3, 3, 3)		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { :where(.c) { fill: rgb(1, 1, 1) } } rect { fill: rgb(1, 1, 1) !important; fill: rgb(3, 3, 3) } * { fill: unset; stroke-width: initial } @layer l { * { stroke-width: revert; fill: unset !important } }	opacity: inherit		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { * { fill: hsl(90 150% 40%); stroke-width: 2 } }	fill: none; stroke-width: 2; opacity: 0.5		fill: rgb(102, 255, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	* { opacity: 0.5 } body { opacity: revert-rule }	fill: hsl(90 150% 40%)		fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.c { fill: revert-layer }	color: rgb(4, 4, 4); opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { opacity: 0.5 !important } * { stroke-width: 2; stroke-width: 3px } @layer l { .b .c { color: revert-layer } }	fill: rgb(1, 1, 1)		fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	body { fill: revert-rule }	fill: rgb(1, 1, 1); stroke-width: 2; opacity: 0.5	fill: hsl(90 150% 40%)	fill: rgb(102, 204, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { body { opacity: 0.25; stroke-width: revert } } * { fill: var(--c) }	color: rgb(5, 5, 5)	stroke-width: revert-rule	fill: rgb(6, 6, 6); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.b .c { color: unset } .b .c { stroke-width: var(--w); fill: var(--c) } @layer l { .b .c { stroke-width: 1px } } @layer l { .c { fill: hsl(90 150% 40%); fill: rgb(1, 1, 1) } }	fill: currentcolor		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	rect { fill: currentcolor !important } @layer m { .a { fill: unset; fill: rgb(3, 3, 3) } }	fill: none; opacity: 0.5	fill: initial	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .b { stroke-width: var(--w) } }	stroke-width: 1px		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.c { stroke-width: 3px !important } svg > rect { opacity: unset } body { fill: revert } :where(.c) { fill: rgb(2, 2, 2) }	color: rgb(5, 5, 5)		fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { color: rgb(4, 4, 4) !important } rect { fill: hsl(90 150% 40%) }	stroke-width: revert-layer		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer l { :where(.c) { stroke-width: var(--w) !important } } :where(.c) { opacity: inherit !important } @layer m { .b { all: unset; fill: hsl(90 150% 40%) } } rect { color: revert !important }		fill: revert-layer	fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer m { body { stroke-width: 2 } }	color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { fill: unset; color: rgb(4, 4, 4) }	fill: rgb(2, 2, 2); stroke-width: 0.5em; opacity: revert-layer		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer m { rect { color: initial !important } } @layer m { .c { opacity: 0.5 !important; stroke-width: 1px !important } } svg > rect { color: unset } :where(.c) { fill: currentcolor }	stroke-width: 0.5em; color: initial		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { all: unset !important; stroke-width: revert } @layer m { .a { opacity: 0.25; stroke-width: var(--w) } } body { stroke-width: var(--w) } svg > rect { stroke-width: 3px; fill: currentcolor }	stroke-width: 3px; color: rgb(4, 4, 4)		fill: rgb(4, 4, 4); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { stroke-width: 2 } .a { stroke-width: inherit; fill: currentcolor } @layer l { * { stroke-width: 3px } }	color: rgb(4, 4, 4)		fill: rgb(4, 4, 4); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer m { :where(.c) { opacity: revert !important } } @layer l { body { color: rgb(5, 5, 5) !important } } @layer l { .b .c { fill: revert-layer } } .b .c { stroke-width: 3px }			fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { fill: currentcolor } @layer m { rect { stroke-width: revert; fill: currentcolor } } * { fill: rgb(2, 2, 2) } @layer l { .c { fill: rgb(1, 1, 1) } }	stroke-width: initial; color: rgb(4, 4, 4)	fill: initial	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b .c { stroke-width: 2 } } @layer l { :where(.c) { opacity: 0.5; stroke-width: 3px } } @layer l { .b { opacity: 0.25; fill: currentcolor } } .a { fill: revert-layer !important; all: revert-layer }	fill: hsl(90 150% 40%); stroke-width: 3px; color: rgb(5, 5, 5)		fill: rgb(102, 204, 0); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { fill: rgb(2, 2, 2) } .a { fill: rgb(1, 1, 1); fill: rgb(1, 1, 1) !important } @layer m { svg > rect { stroke-width: revert } }	fill: rgb(3, 3, 3); color: rgb(4, 4, 4)	fill: revert	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { color: inherit }	stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { all: inherit !important } :where(.c) { color: rgb(5, 5, 5) !important } body { stroke-width: revert }	stroke-width: 1px		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	:where(.c) { fill: unset; fill: rgb(2, 2, 2) } .c { fill: inherit; stroke-width: 3px } .b { fill: rgb(2, 2, 2); fill: var(--c) } .a { fill: var(--c) }	opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { fill: revert-rule; fill: none } @layer l { * { stroke-width: 2; fill: revert-layer !important } } * { fill: revert-rule; fill: revert-layer } .a { fill: var(--c) }	fill: rgb(1, 1, 1); stroke-width: 3px; opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { all: inherit; fill: currentcolor } .b { fill: var(--c) !important; opacity: 0.5 }	fill: none; opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	@layer l { body { stroke-width: var(--w) !important; fill: none !important } } .b { stroke-width: 1px } .a { stroke-width: initial } @layer l { .c { stroke-width: 2 } }			fill: none; stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer l { .b .c { fill: rgb(2, 2, 2); fill: var(--c) } } body { stroke-width: 3px; stroke-width: 2 } .c { fill: revert-layer !important } @layer l { body { opacity: revert-rule; opacity: 0.5 } }	fill: none; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer m { .b { fill: rgb(3, 3, 3); fill: inherit } }	fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(5, 5, 5)		fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	.b { fill: unset !important } body { fill: none; fill: none } .b .c { fill: var(--c); color: rgb(5, 5, 5) !important }	fill: none; color: rgb(4, 4, 4)		fill: none; stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b .c { fill: none !important } } @layer l { svg > rect { stroke-width: revert-rule } } @layer m { body { color: rgb(5, 5, 5); color: rgb(4, 4, 4) } } rect { stroke-width: 3px }	stroke-width: 3px; color: rgb(4, 4, 4)		fill: none; stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer l { .c { stroke-width: 3px !important; color: rgb(5, 5, 5) } } @layer m { .a { fill: revert } }	fill: rgb(2, 2, 2); color: rgb(5, 5, 5)		fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	.b { fill: currentcolor } :where(.c) { color: rgb(5, 5, 5) } @layer l { * { opacity: initial; stroke-width: initial } }	fill: none	fill: revert	fill: rgb(5, 5, 5); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { fill: var(--c); stroke-width: 3px }	color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { color: rgb(5, 5, 5) }	fill: rgb(2, 2, 2); color: rgb(4, 4, 4); opacity: 0.5	fill: revert-layer	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { stroke-width: initial } rect { opacity: revert-layer }	stroke-width: 1px		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	body { fill: currentcolor } body { stroke-width: initial; color: revert !important } rect { fill: rgb(3, 3, 3) } .a { opacity: 0.5 !important }	fill: rgb(1, 1, 1)		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { svg > rect { fill: revert !important; stroke-width: inherit } } :where(.c) { opacity: 0.25 } @layer m { body { fill: unset } } :where(.c) { stroke-width: unset }	color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { opacity: 0.5 } body { fill: var(--c); stroke-width: 3px } :where(.c) { opacity: unset; color: rgb(5, 5, 5) } .b { fill: revert; stroke-width: 0.5em }	stroke-width: 0.5em		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { rect { opacity: 0.5; fill: hsl(90 150% 40%) !important } }	color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: currentcolor } @layer l { .a { fill: rgb(2, 2, 2) } }	stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.5	fill: unset	fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.b { fill: var(--c) !important; fill: rgb(2, 2, 2) } .c { fill: rgb(3, 3, 3) } .c { color: rgb(5, 5, 5) }		fill: unset	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { * { stroke-width: var(--w) } } .c { opacity: inherit } .c { fill: rgb(1, 1, 1) }	color: rgb(4, 4, 4)		fill: rgb(1, 1, 1); stroke-width: 6px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .a { fill: rgb(1, 1, 1) } } svg > rect { opacity: revert-rule; color: revert } .a { fill: rgb(2, 2, 2) }	opacity: 0.5	fill: inherit	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	svg > rect { fill: inherit; fill: hsl(90 150% 40%) !important } @layer m { rect { opacity: 0.25; stroke-width: var(--w) } } @layer m { .b .c { stroke-width: 1px } } .a { all: inherit !important }	fill: hsl(90 150% 40%)		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { rect { fill: rgb(2, 2, 2); stroke-width: var(--w) } } .a { fill: inherit } @layer l { :where(.c) { opacity: inherit; color: rgb(4, 4, 4) } }	opacity: 0.25		fill: rgb(2, 2, 2); stroke-width: 6px; color: rgb(4, 4, 4); opacity: 1
+sheet	:where(.c) { fill: rgb(1, 1, 1) }	fill: inherit; color: rgb(5, 5, 5)	stroke-width: inherit	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	rect { color: rgb(4, 4, 4); fill: unset } .b .c { stroke-width: 1px }	color: rgb(5, 5, 5)	fill: revert	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.b { opacity: revert } * { opacity: initial; stroke-width: 3px }	stroke-width: 2; color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	.c { stroke-width: 0.5em } * { fill: rgb(2, 2, 2); stroke-width: revert-rule }	stroke-width: 2; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(2, 2, 2); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { rect { stroke-width: 1px } } .c { fill: rgb(3, 3, 3) } @layer m { * { fill: var(--c) } }	color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: none }	color: rgb(4, 4, 4)		fill: none; stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	rect { fill: rgb(1, 1, 1); fill: hsl(90 150% 40%) } .c { opacity: 0.25; fill: revert-layer }	stroke-width: revert; opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { opacity: initial !important } .b { opacity: inherit !important } @layer m { rect { stroke-width: var(--w) !important } } @layer l { .c { fill: var(--c); stroke-width: unset } }	stroke-width: 0.5em; opacity: 0.5	fill: unset	fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { fill: none }	color: rgb(4, 4, 4)		fill: none; stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: none } .b .c { all: inherit !important }	color: rgb(4, 4, 4)	stroke-width: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { body { fill: inherit } }	fill: initial; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: var(--c) !important } @layer l { .a { stroke-width: inherit; fill: none } } svg > rect { stroke-width: var(--w) } body { opacity: 0.5 }	color: rgb(4, 4, 4)		fill: none; stroke-width: 6px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { fill: none } @layer m { .b .c { fill: rgb(2, 2, 2); stroke-width: 3px } } .c { fill: revert-layer; stroke-width: 1px }	opacity: 0.5		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	@layer l { body { stroke-width: initial } } :where(.c) { stroke-width: 1px; color: rgb(5, 5, 5) } svg > rect { fill: revert }	fill: rgb(3, 3, 3); stroke-width: 0.5em; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.b { fill: rgb(3, 3, 3); fill: initial }	fill: none	stroke-width: unset	fill: none; stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { rect { fill: var(--c) } } * { stroke-width: 0.5em } .c { fill: rgb(3, 3, 3) } @layer l { .b .c { opacity: revert } }	stroke-width: revert; color: rgb(5, 5, 5)	color: revert-rule	fill: rgb(3, 3, 3); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { color: rgb(4, 4, 4); color: inherit } @layer m { * { fill: currentcolor !important } }	fill: currentcolor; stroke-width: 0.5em; color: rgb(5, 5, 5); opacity: 0.5	stroke-width: 3px	fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.b .c { fill: rgb(3, 3, 3) !important; color: rgb(4, 4, 4) }	opacity: 0.5		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { color: rgb(4, 4, 4); all: unset }	stroke-width: revert; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { fill: hsl(90 150% 40%) } @layer m { body { fill: initial } } .a { opacity: revert } body { stroke-width: 0.5em }	fill: rgb(1, 1, 1)		fill: rgb(102, 255, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	rect { fill: rgb(2, 2, 2) }	fill: hsl(90 150% 40%); stroke-width: 3px; opacity: 0.25		fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { :where(.c) { stroke-width: unset; stroke-width: inherit } } .b { fill: var(--c) } .b { fill: rgb(3, 3, 3); stroke-width: revert-layer }	fill: initial; stroke-width: 2; color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer l { rect { fill: var(--c) } } @layer l { * { color: revert !important } } .c { fill: hsl(90 150% 40%) }	opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.b { stroke-width: unset; stroke-width: 0.5em } .c { stroke-width: inherit } @layer m { .a { fill: rgb(1, 1, 1) } } @layer m { svg > rect { fill: rgb(2, 2, 2); fill: rgb(1, 1, 1) } }	fill: hsl(90 150% 40%); stroke-width: 2; color: rgb(4, 4, 4)	opacity: 0.25	fill: rgb(1, 1, 1); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { stroke-width: var(--w); color: rgb(4, 4, 4) } .b .c { all: revert-layer; stroke-width: 0.5em }	opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { stroke-width: var(--w) } @layer m { rect { stroke-width: 1px } } rect { fill: initial } svg > rect { all: initial }	fill: none		fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer m { .a { fill: rgb(1, 1, 1) !important } }	opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	svg > rect { stroke-width: 1px }	stroke-width: 2	stroke-width: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer m { * { fill: hsl(90 150% 40%) !important } } @layer l { .b .c { color: rgb(4, 4, 4) !important; fill: var(--c) } } rect { fill: rgb(1, 1, 1) }	color: rgb(4, 4, 4); opacity: unset	color: revert-rule	fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { fill: rgb(2, 2, 2) } @layer l { .b { fill: rgb(1, 1, 1) !important } }	stroke-width: 2; color: rgb(4, 4, 4); opacity: revert	fill: revert-layer	fill: rgb(2, 2, 2); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 1
+sheet	.b { stroke-width: revert-rule } :where(.c) { fill: rgb(3, 3, 3); fill: initial }	fill: initial; stroke-width: 3px		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { color: revert-rule } .b .c { stroke-width: revert-rule } .b .c { opacity: initial; fill: none }	stroke-width: 3px; opacity: initial		fill: none; stroke-width: 3px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer m { .b .c { fill: rgb(2, 2, 2) } } @layer m { .b { fill: var(--c) } }		fill: rgb(2, 2, 2)	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { fill: var(--c) } rect { opacity: unset } .b .c { all: initial } .b { opacity: 0.5 }	fill: rgb(1, 1, 1); stroke-width: 3px		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b { fill: revert-rule; fill: rgb(2, 2, 2) } svg > rect { stroke-width: 2 }	fill: rgb(2, 2, 2)		fill: rgb(2, 2, 2); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { fill: hsl(90 150% 40%); fill: none !important } .b { all: revert-layer } @layer l { * { stroke-width: revert; stroke-width: var(--w) } }	fill: revert; stroke-width: 3px; color: rgb(4, 4, 4)		fill: none; stroke-width: 6px; color: rgb(4, 4, 4); opacity: 1
+sheet	svg > rect { opacity: 0.5 } @layer m { .b .c { fill: var(--c) !important } }	stroke-width: 3px; color: rgb(4, 4, 4)	stroke-width: 0.5em	fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { stroke-width: var(--w) } svg > rect { fill: hsl(90 150% 40%) } @layer m { .b { stroke-width: revert-layer !important } }			fill: rgb(102, 255, 0); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 1
+sheet	rect { color: rgb(4, 4, 4) !important; color: inherit } @layer l { body { opacity: 0.5 !important } }	fill: currentcolor; color: rgb(4, 4, 4)		fill: rgb(4, 4, 4); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer m { :where(.c) { fill: initial } } .b .c { fill: currentcolor } * { fill: unset; fill: revert } .c { fill: unset; fill: currentcolor }	stroke-width: 0.5em; color: rgb(4, 4, 4)		fill: rgb(4, 4, 4); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { stroke-width: unset }	fill: unset; stroke-width: 3px		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	body { stroke-width: 3px } .b .c { color: rgb(4, 4, 4) }	stroke-width: 1px; color: revert		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { stroke-width: 3px }	fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.25	color: revert	fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	@layer m { :where(.c) { fill: revert-rule } } .c { stroke-width: unset }		fill: revert-layer	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { opacity: initial } .b { stroke-width: var(--w); fill: inherit }	fill: rgb(2, 2, 2); color: rgb(4, 4, 4); opacity: revert		fill: rgb(2, 2, 2); stroke-width: 6px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { fill: unset !important } rect { opacity: initial }	color: rgb(5, 5, 5)	stroke-width: 2	fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer m { .b { stroke-width: initial } } @layer m { body { fill: hsl(90 150% 40%); fill: none } } .c { stroke-width: 1px; fill: rgb(3, 3, 3) !important } .b .c { fill: initial; fill: none }	stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { color: rgb(5, 5, 5); fill: rgb(1, 1, 1) !important }	fill: rgb(2, 2, 2); stroke-width: 0.5em		fill: rgb(2, 2, 2); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: hsl(90 150% 40%) !important; stroke-width: initial } @layer m { .c { fill: inherit } } svg > rect { fill: rgb(1, 1, 1) } .a { fill: revert-rule }	fill: none; stroke-width: 2; color: rgb(5, 5, 5); opacity: revert-layer	fill: initial	fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	.c { stroke-width: 0.5em !important } * { fill: revert } @layer m { .b .c { fill: unset; fill: revert-layer } }	stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25	opacity: unset	fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { opacity: initial; opacity: revert } .c { fill: revert-layer !important } @layer m { .b .c { color: rgb(5, 5, 5); fill: none } } body { stroke-width: 0.5em; fill: initial }	fill: none; color: rgb(5, 5, 5)	stroke-width: 2	fill: none; stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { color: initial } @layer l { rect { stroke-width: 1px } } * { fill: hsl(90 150% 40%) }	fill: none; color: rgb(4, 4, 4); opacity: 0.25	stroke-width: 1px	fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	@layer l { .a { fill: revert-rule } } .b .c { fill: revert !important; stroke-width: initial !important }	stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25	fill: revert	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	svg > rect { fill: var(--c) }	fill: hsl(90 150% 40%); stroke-width: 2; opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	@layer m { * { fill: var(--c) } } rect { fill: none }	stroke-width: 3px; opacity: 0.25	stroke-width: inherit	fill: none; stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.b .c { opacity: revert-rule } * { color: revert }	fill: currentcolor; stroke-width: revert-layer	color: revert-layer	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b { opacity: revert-rule; stroke-width: 3px } @layer l { .b .c { stroke-width: 1px; fill: rgb(2, 2, 2) } } rect { stroke-width: 2; stroke-width: var(--w) } :where(.c) { fill: hsl(90 150% 40%) }	fill: currentcolor; color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	rect { color: rgb(4, 4, 4) } @layer m { * { stroke-width: var(--w) } }	color: initial; opacity: unset		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { fill: rgb(3, 3, 3) } body { stroke-width: inherit; fill: unset }	stroke-width: 3px; color: rgb(4, 4, 4)		fill: rgb(3, 3, 3); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: revert !important } @layer l { svg > rect { fill: revert-layer } }	stroke-width: 2; color: inherit	stroke-width: unset	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { opacity: unset; opacity: revert-rule } @layer m { svg > rect { stroke-width: 1px } }	color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	:where(.c) { color: rgb(5, 5, 5) } .b .c { stroke-width: revert-rule; fill: unset !important } :where(.c) { fill: currentcolor } * { stroke-width: 3px; fill: none }	fill: none; stroke-width: 3px		fill: none; stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer m { .b .c { fill: revert } } body { fill: hsl(90 150% 40%) !important } * { opacity: 0.25 !important }	fill: rgb(3, 3, 3); stroke-width: 3px; color: rgb(5, 5, 5)	stroke-width: 3px	fill: rgb(102, 255, 0); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { fill: hsl(90 150% 40%) } .b { color: rgb(4, 4, 4); stroke-width: inherit } @layer l { rect { color: rgb(5, 5, 5) } }	stroke-width: 0.5em		fill: rgb(102, 255, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: rgb(1, 1, 1); all: revert }	fill: rgb(3, 3, 3); opacity: 0.5	fill: initial	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: initial; stroke-width: 1px }	fill: rgb(1, 1, 1); stroke-width: revert; color: unset; opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	* { opacity: unset; color: rgb(5, 5, 5) }	color: rgb(4, 4, 4)	stroke-width: 1px	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer l { * { opacity: 0.25; opacity: revert } }	fill: rgb(2, 2, 2); color: rgb(4, 4, 4)	stroke-width: inherit	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	rect { fill: rgb(1, 1, 1) !important } @layer l { .c { color: rgb(4, 4, 4); fill: var(--c) } } @layer l { .b { fill: hsl(90 150% 40%) } }	color: rgb(5, 5, 5)		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer m { .b .c { fill: currentcolor } } * { color: rgb(4, 4, 4) } .b .c { color: rgb(4, 4, 4) }	fill: rgb(3, 3, 3); stroke-width: revert-rule	stroke-width: 0.5em	fill: rgb(4, 4, 4); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { stroke-width: 3px } .b { color: rgb(5, 5, 5) } @layer m { body { opacity: inherit; opacity: 0.25 } }			fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	svg > rect { fill: inherit } * { stroke-width: revert; opacity: 0.5 } @layer m { .c { fill: initial; color: rgb(4, 4, 4) !important } } .c { color: revert-layer }	fill: rgb(3, 3, 3); stroke-width: 0.5em; opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { stroke-width: inherit; stroke-width: var(--w) !important }	fill: hsl(90 150% 40%); stroke-width: 0.5em; opacity: 0.25		fill: rgb(102, 204, 0); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: none }	stroke-width: 2		fill: none; stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { color: rgb(4, 4, 4) } rect { stroke-width: 1px; color: rgb(5, 5, 5) } .c { stroke-width: revert; color: rgb(4, 4, 4) }	fill: rgb(1, 1, 1); stroke-width: initial		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	body { stroke-width: 1px } rect { fill: revert-rule; stroke-width: 1px } rect { stroke-width: 0.5em; color: rgb(4, 4, 4) } * { fill: unset; fill: initial }	stroke-width: 1px; opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	:where(.c) { fill: revert-rule; color: rgb(4, 4, 4) }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	* { fill: revert }	color: rgb(5, 5, 5); opacity: 0.25	opacity: 0.25	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { stroke-width: revert-rule } * { opacity: 0.25 } rect { stroke-width: 3px; stroke-width: inherit !important }	stroke-width: 3px; color: rgb(4, 4, 4)	fill: unset	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	@layer m { :where(.c) { color: rgb(5, 5, 5); stroke-width: var(--w) } } @layer l { * { all: initial } } @layer m { .b { color: revert-layer } }	color: rgb(5, 5, 5); opacity: 0.5	color: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { fill: revert-layer; opacity: 0.25 } body { fill: rgb(1, 1, 1); stroke-width: var(--w) } .b { fill: rgb(1, 1, 1); color: revert } body { opacity: unset; stroke-width: 3px }	color: rgb(4, 4, 4); opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	* { fill: inherit; color: initial } @layer l { .b { color: unset } } * { fill: currentcolor; stroke-width: 3px }			fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 1
+sheet	rect { fill: currentcolor; opacity: unset !important } .c { fill: revert-rule; fill: var(--c) }	fill: hsl(90 150% 40%); stroke-width: 1px; color: rgb(5, 5, 5)	fill: rgb(2, 2, 2)	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { :where(.c) { fill: revert; stroke-width: revert-layer } } .a { stroke-width: 1px; stroke-width: 2 } .b { stroke-width: revert; color: inherit !important } @layer l { * { fill: hsl(90 150% 40%) } }	fill: rgb(2, 2, 2); color: unset		fill: rgb(102, 255, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { stroke-width: initial; color: initial }	stroke-width: 0.5em; color: revert-rule	stroke-width: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { color: rgb(5, 5, 5) } @layer l { .c { fill: hsl(90 150% 40%) } } * { fill: revert-layer; stroke-width: 3px !important } @layer m { :where(.c) { fill: revert-layer; stroke-width: 0.5em !important } }	stroke-width: 2	opacity: unset	fill: rgb(102, 255, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 1
+sheet	.c { fill: rgb(3, 3, 3); fill: hsl(90 150% 40%) } :where(.c) { color: rgb(4, 4, 4); fill: rgb(1, 1, 1) } @layer m { :where(.c) { fill: revert; stroke-width: 2 } }		opacity: 0.25	fill: rgb(102, 255, 0); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { opacity: revert }	fill: none; color: rgb(5, 5, 5); opacity: 0.25		fill: none; stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { stroke-width: 0.5em; fill: currentcolor } .b .c { fill: revert-layer }	stroke-width: 2; color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 1
+sheet	.c { color: inherit; color: rgb(5, 5, 5) !important } @layer l { * { stroke-width: var(--w) } } :where(.c) { opacity: 0.5 }	fill: revert; stroke-width: 0.5em; color: rgb(4, 4, 4); opacity: revert	opacity: initial	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { all: inherit }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { stroke-width: revert-layer !important; stroke-width: 1px } @layer l { body { opacity: 0.5 } } body { stroke-width: var(--w) }	color: rgb(4, 4, 4)	fill: none	fill: none; stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.b .c { color: rgb(4, 4, 4); stroke-width: unset }	stroke-width: 0.5em; opacity: revert-layer		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b .c { fill: currentcolor !important; opacity: revert } }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	body { fill: none } .b { stroke-width: revert } @layer l { .a { fill: initial } }	fill: rgb(2, 2, 2)		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { fill: revert } @layer l { svg > rect { color: rgb(5, 5, 5) !important } } rect { fill: currentcolor !important }	color: rgb(4, 4, 4)		fill: rgb(5, 5, 5); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: rgb(1, 1, 1) } .a { fill: none; fill: initial }	opacity: unset	stroke-width: var(--w)	fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .c { color: revert-rule !important } } * { color: rgb(5, 5, 5) }	stroke-width: revert		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	* { fill: var(--c) !important } @layer l { .a { fill: hsl(90 150% 40%); fill: currentcolor } }	opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: var(--c) }	fill: currentcolor	color: unset	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: unset } * { color: rgb(5, 5, 5) } * { opacity: 0.25 }	fill: rgb(1, 1, 1); stroke-width: 0.5em		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .a { fill: currentcolor } }	stroke-width: 0.5em; opacity: 0.25	fill: rgb(3, 3, 3)	fill: rgb(3, 3, 3); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .b .c { fill: hsl(90 150% 40%); stroke-width: 1px } }	stroke-width: 3px	fill: var(--c)	fill: rgb(6, 6, 6); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b { opacity: 0.5 } body { stroke-width: 0.5em }	color: rgb(4, 4, 4)	color: inherit	fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	:where(.c) { fill: rgb(2, 2, 2); stroke-width: 1px } rect { stroke-width: var(--w) } * { all: unset; stroke-width: 0.5em } svg > rect { fill: hsl(90 150% 40%) }	stroke-width: 2; color: rgb(5, 5, 5)	fill: none	fill: none; stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b { stroke-width: inherit } body { opacity: revert-rule } svg > rect { stroke-width: revert-rule }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b { fill: revert-layer }	opacity: revert-layer		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.c { fill: rgb(1, 1, 1); fill: revert-layer } .b { all: initial; stroke-width: revert } svg > rect { opacity: 0.25; stroke-width: 3px }			fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { color: rgb(5, 5, 5) } body { opacity: 0.5 } .a { fill: currentcolor !important }	fill: rgb(2, 2, 2)		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: var(--c) }	fill: revert-rule; color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(6, 6, 6); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	:where(.c) { fill: rgb(1, 1, 1) } @layer l { body { fill: unset } }	stroke-width: unset	stroke-width: revert-rule	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	svg > rect { fill: none } rect { stroke-width: 2 } @layer l { .b .c { fill: rgb(1, 1, 1) !important } }	fill: none; opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: revert-rule } @layer m { :where(.c) { stroke-width: 2 !important } } svg > rect { fill: currentcolor; stroke-width: 2 }			fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b .c { fill: rgb(1, 1, 1); opacity: 0.25 } .b .c { fill: var(--c) } @layer m { * { color: rgb(5, 5, 5); fill: rgb(3, 3, 3) } } .b { stroke-width: unset }	fill: hsl(90 150% 40%); stroke-width: 1px; color: initial		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { stroke-width: initial; fill: hsl(90 150% 40%) }	fill: rgb(1, 1, 1); color: rgb(5, 5, 5)		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { fill: currentcolor; color: rgb(4, 4, 4) !important }	fill: rgb(1, 1, 1); color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(4, 4, 4); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { stroke-width: 2 }	fill: rgb(2, 2, 2); opacity: 0.25		fill: rgb(2, 2, 2); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	svg > rect { opacity: revert !important } * { color: rgb(5, 5, 5) }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b .c { fill: currentcolor } }	stroke-width: 0.5em; opacity: 0.5	fill: inherit	fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	rect { opacity: initial !important }	fill: rgb(1, 1, 1); stroke-width: 2	opacity: revert-rule	fill: rgb(1, 1, 1); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: none } .b { fill: rgb(3, 3, 3) }	opacity: 0.25		fill: none; stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	body { stroke-width: var(--w) }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { :where(.c) { fill: currentcolor !important } } @layer m { :where(.c) { fill: none } }	stroke-width: 0.5em		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { stroke-width: 3px }	fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { opacity: revert !important } .c { opacity: 0.5 } * { color: rgb(5, 5, 5); stroke-width: var(--w) }	fill: rgb(1, 1, 1); stroke-width: revert-rule	fill: revert-layer	fill: rgb(1, 1, 1); stroke-width: 6px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { * { fill: hsl(90 150% 40%) !important } } * { fill: unset; fill: unset }	stroke-width: 0.5em; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	body { fill: var(--c); stroke-width: 2 } @layer m { svg > rect { opacity: 0.5 !important } } :where(.c) { stroke-width: unset } .b .c { stroke-width: revert }		stroke-width: 1px	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { fill: none !important } body { color: initial; stroke-width: 2 }		opacity: 0.25	fill: none; stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	body { stroke-width: var(--w); fill: hsl(90 150% 40%) } @layer m { .b { fill: hsl(90 150% 40%) } } .a { opacity: initial }	fill: revert-layer; stroke-width: 0.5em; opacity: 0.5		fill: rgb(102, 255, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.b { all: inherit; all: initial }	fill: hsl(90 150% 40%)		fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { color: initial } .b .c { fill: initial } body { fill: none !important } rect { fill: rgb(3, 3, 3) !important; fill: revert-rule }	fill: none; stroke-width: 1px	opacity: revert	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { fill: currentcolor } body { stroke-width: initial; opacity: revert-rule } rect { fill: initial } @layer l { .b .c { fill: var(--c) } }	fill: rgb(3, 3, 3); opacity: 0.5	fill: hsl(90 150% 40%)	fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.b { fill: hsl(90 150% 40%); fill: unset !important } body { fill: rgb(2, 2, 2) !important; fill: var(--c) } .b .c { stroke-width: revert-layer }	stroke-width: 0.5em; color: rgb(4, 4, 4)		fill: rgb(2, 2, 2); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { stroke-width: 3px }	fill: currentcolor; color: rgb(5, 5, 5)		fill: rgb(5, 5, 5); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { body { fill: revert-rule } } @layer m { * { all: revert-layer } } .a { fill: currentcolor }	fill: currentcolor; opacity: 0.5	stroke-width: var(--w)	fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	body { fill: revert-layer !important } body { fill: rgb(1, 1, 1) } svg > rect { color: revert-rule; color: rgb(5, 5, 5) } .b .c { opacity: revert-layer; fill: rgb(2, 2, 2) }	stroke-width: 2; color: rgb(4, 4, 4)		fill: rgb(2, 2, 2); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { fill: initial !important; opacity: 0.25 !important } @layer m { .b .c { fill: hsl(90 150% 40%) !important } }	color: rgb(5, 5, 5); opacity: inherit		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	:where(.c) { fill: unset } .b .c { stroke-width: revert-layer } .b { opacity: 0.5; all: unset } .b { color: revert-layer; opacity: revert }	stroke-width: inherit; opacity: 0.25	opacity: 0.5	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	@layer l { .b .c { color: rgb(5, 5, 5) !important } } :where(.c) { stroke-width: 2 }	fill: none; stroke-width: 3px; opacity: 0.25		fill: none; stroke-width: 2px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.c { stroke-width: 1px } @layer m { svg > rect { color: rgb(5, 5, 5) !important; opacity: revert-layer } } :where(.c) { stroke-width: 0.5em }	opacity: initial		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { stroke-width: revert; fill: var(--c) }			fill: rgb(6, 6, 6); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { body { opacity: 0.5 !important; stroke-width: 1px } } @layer m { body { opacity: 0.25 } } .b .c { fill: rgb(3, 3, 3) } .b .c { fill: rgb(3, 3, 3) !important }	stroke-width: 1px		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { rect { fill: rgb(1, 1, 1) } } .b { color: rgb(4, 4, 4) } :where(.c) { stroke-width: revert; fill: inherit } .c { color: rgb(4, 4, 4); color: rgb(4, 4, 4) }	fill: hsl(90 150% 40%); stroke-width: 1px; color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer m { body { opacity: 0.25; stroke-width: 2 } } .c { fill: rgb(3, 3, 3) } * { stroke-width: revert-layer } .b { fill: revert-rule }			fill: rgb(3, 3, 3); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { color: rgb(4, 4, 4) } .b .c { color: revert-layer } .b .c { color: rgb(4, 4, 4) }	fill: rgb(1, 1, 1); stroke-width: unset		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { fill: currentcolor }	fill: rgb(1, 1, 1); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.b { stroke-width: 1px; fill: rgb(2, 2, 2) !important } .a { fill: currentcolor; stroke-width: var(--w) } * { stroke-width: var(--w) !important }	fill: rgb(3, 3, 3); opacity: 0.25	fill: rgb(3, 3, 3)	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	rect { fill: unset } .b .c { fill: unset } rect { fill: revert-layer } .a { color: rgb(4, 4, 4); fill: rgb(1, 1, 1) }		fill: rgb(2, 2, 2)	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer l { .b .c { fill: unset; fill: rgb(3, 3, 3) } } .c { stroke-width: 0.5em } .b .c { fill: inherit; opacity: 0.25 } rect { fill: var(--c) }	fill: none; stroke-width: 0.5em; color: rgb(4, 4, 4)	fill: rgb(1, 1, 1)	fill: rgb(1, 1, 1); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { stroke-width: initial } .b { stroke-width: 0.5em } svg > rect { all: revert-layer } * { fill: rgb(2, 2, 2); fill: initial }	stroke-width: 1px; opacity: 0.25	fill: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { fill: currentcolor } .b .c { opacity: 0.25 } .b { stroke-width: 1px !important; stroke-width: 1px } @layer m { .b .c { opacity: 0.5 } }	stroke-width: 2; color: revert-layer		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: initial } @layer l { .b { fill: rgb(3, 3, 3) } } * { color: rgb(5, 5, 5); color: rgb(4, 4, 4) }	fill: revert-layer; stroke-width: inherit; color: rgb(5, 5, 5); opacity: 0.5	fill: unset	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { fill: revert-layer } @layer m { .a { fill: rgb(1, 1, 1) !important } } @layer m { .c { color: rgb(4, 4, 4) !important } } @layer m { body { stroke-width: revert } }	opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	@layer l { .b { fill: inherit; stroke-width: unset } } .b { color: rgb(5, 5, 5); fill: none !important } .b .c { stroke-width: unset } .b { opacity: 0.25 !important }		fill: inherit	fill: none; stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { stroke-width: initial }	fill: currentcolor; color: rgb(4, 4, 4)	fill: hsl(90 150% 40%)	fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	* { stroke-width: inherit } @layer l { rect { color: rgb(5, 5, 5); fill: hsl(90 150% 40%) } }	fill: rgb(1, 1, 1); stroke-width: 0.5em; color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	@layer m { .c { fill: var(--c) } }	color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { color: rgb(4, 4, 4) } .b { opacity: 0.25 } rect { stroke-width: var(--w) } .a { fill: revert-rule !important }	stroke-width: 3px; opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	@layer l { body { stroke-width: initial } } svg > rect { color: unset } * { color: rgb(5, 5, 5) !important; stroke-width: 2 }	fill: inherit; stroke-width: unset; opacity: 0.25	stroke-width: revert-rule	fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	body { opacity: 0.5 } .b { fill: hsl(90 150% 40%) } svg > rect { stroke-width: var(--w) } body { stroke-width: revert }	stroke-width: revert-rule; opacity: 0.25	fill: inherit	fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	body { opacity: revert-layer !important } :where(.c) { opacity: revert-layer }	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	body { stroke-width: 3px }	fill: rgb(2, 2, 2); opacity: 0.25		fill: rgb(2, 2, 2); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	@layer l { .b { fill: unset; stroke-width: var(--w) } } .b .c { stroke-width: unset; fill: rgb(3, 3, 3) }	fill: rgb(1, 1, 1); color: rgb(5, 5, 5)		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { stroke-width: revert-layer; fill: none } svg > rect { fill: hsl(90 150% 40%) }		fill: revert-rule	fill: none; stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { color: rgb(4, 4, 4); color: initial } :where(.c) { fill: var(--c) }	fill: rgb(1, 1, 1)	fill: hsl(90 150% 40%)	fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { color: inherit } rect { fill: revert-rule; stroke-width: 1px } .c { fill: revert-rule; stroke-width: 2 }	fill: hsl(90 150% 40%); stroke-width: 1px	stroke-width: 1px	fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	:where(.c) { fill: hsl(90 150% 40%) }	opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { stroke-width: 0.5em; fill: hsl(90 150% 40%) } .b { fill: revert-layer } body { fill: rgb(3, 3, 3); stroke-width: inherit }	fill: rgb(1, 1, 1); opacity: 0.5		fill: rgb(102, 255, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { fill: inherit; fill: revert-layer } body { fill: rgb(1, 1, 1) } .b .c { fill: rgb(1, 1, 1) } .c { fill: revert-layer; fill: rgb(2, 2, 2) !important }	stroke-width: revert-rule; opacity: 0.25	fill: rgb(2, 2, 2)	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	rect { fill: hsl(90 150% 40%); all: unset } .b { opacity: 0.25 } .c { all: unset; fill: rgb(3, 3, 3) }	stroke-width: 0.5em; opacity: 0.25	stroke-width: revert-rule	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer l { .a { all: revert-layer; fill: initial } }	stroke-width: 2		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	:where(.c) { opacity: 0.25 } .b .c { opacity: revert; fill: revert-rule !important }	fill: hsl(90 150% 40%)		fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { fill: var(--c) } .c { fill: none }	color: rgb(4, 4, 4); opacity: 0.25	fill: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { stroke-width: 1px; stroke-width: revert }	stroke-width: 1px		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { svg > rect { fill: var(--c) } }	fill: none; stroke-width: 1px; color: rgb(4, 4, 4)		fill: rgb(6, 6, 6); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	rect { fill: rgb(3, 3, 3) }	fill: none; stroke-width: 3px; opacity: 0.5	color: rgb(4, 4, 4)	fill: rgb(3, 3, 3); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { opacity: 0.5 !important } .b .c { color: rgb(4, 4, 4); fill: rgb(3, 3, 3) }	stroke-width: 3px; opacity: 0.25		fill: rgb(3, 3, 3); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: rgb(1, 1, 1) !important } body { color: rgb(4, 4, 4) !important } body { stroke-width: revert }	opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	body { fill: revert }	stroke-width: inherit	stroke-width: unset	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { color: revert; fill: hsl(90 150% 40%) !important } @layer l { .b { opacity: 0.5 !important; fill: rgb(1, 1, 1) } } @layer l { svg > rect { fill: rgb(2, 2, 2) } }	stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { fill: rgb(2, 2, 2) !important }	color: rgb(4, 4, 4)		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.c { opacity: revert } @layer l { svg > rect { fill: initial !important; stroke-width: unset !important } }	fill: currentcolor		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { all: inherit; color: rgb(5, 5, 5) } @layer m { .a { stroke-width: unset; fill: hsl(90 150% 40%) } } * { stroke-width: var(--w); opacity: revert-rule } .b .c { fill: currentcolor }	color: rgb(4, 4, 4); opacity: 0.5		fill: rgb(5, 5, 5); stroke-width: 6px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer m { :where(.c) { all: initial; color: rgb(5, 5, 5) } } :where(.c) { fill: none } .a { stroke-width: 3px }	fill: currentcolor; stroke-width: 0.5em		fill: none; stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { stroke-width: 3px }	fill: rgb(1, 1, 1)		fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b .c { fill: revert } body { fill: none }	stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25	opacity: revert-layer	fill: none; stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	* { fill: revert !important }	stroke-width: 3px; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .b { fill: currentcolor; color: rgb(4, 4, 4) } } :where(.c) { fill: rgb(3, 3, 3) } .c { fill: rgb(1, 1, 1); opacity: revert !important }	fill: currentcolor; stroke-width: 2; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer l { :where(.c) { opacity: 0.5 } } @layer m { .a { fill: currentcolor } } @layer m { .b .c { stroke-width: revert; fill: inherit } }	opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { color: revert-rule; color: revert-layer }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b { fill: none !important } @layer m { * { stroke-width: 2; stroke-width: revert-layer } } rect { stroke-width: 3px } @layer l { .b { stroke-width: initial; fill: currentcolor } }	stroke-width: initial; opacity: 0.25		fill: none; stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { fill: inherit } .a { fill: rgb(1, 1, 1) !important }	fill: hsl(90 150% 40%)	stroke-width: revert-layer	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer m { .a { all: inherit } } @layer l { .b { stroke-width: 0.5em } } @layer m { .b { all: revert-rule } } * { fill: rgb(2, 2, 2) }	stroke-width: 1px	fill: revert-layer	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { stroke-width: initial; all: unset } @layer l { :where(.c) { fill: var(--c); color: rgb(5, 5, 5) !important } } rect { opacity: 0.5 } @layer l { rect { fill: revert; opacity: inherit } }	color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { opacity: 0.25 } body { fill: inherit } :where(.c) { stroke-width: var(--w) } .a { fill: var(--c); color: rgb(4, 4, 4) }	fill: none		fill: none; stroke-width: 6px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: hsl(90 150% 40%) } @layer m { :where(.c) { fill: revert-rule !important; fill: revert } } :where(.c) { fill: rgb(3, 3, 3); stroke-width: 3px } * { fill: unset; stroke-width: revert-rule }	fill: initial; color: rgb(4, 4, 4)		fill: rgb(102, 255, 0); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	:where(.c) { stroke-width: var(--w) !important } rect { fill: currentcolor }		fill: revert-layer	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b { fill: rgb(2, 2, 2) }	fill: currentcolor; stroke-width: 2; color: rgb(5, 5, 5)		fill: rgb(5, 5, 5); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { color: unset } body { opacity: revert-rule }	stroke-width: 0.5em; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { svg > rect { fill: initial !important } } @layer l { rect { fill: none; fill: revert-rule } } svg > rect { stroke-width: 0.5em } .a { stroke-width: revert }	opacity: 0.25	opacity: 0.25	fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { stroke-width: var(--w) } * { stroke-width: 1px } :where(.c) { fill: none; fill: currentcolor } rect { fill: inherit !important }	fill: rgb(1, 1, 1)	stroke-width: revert-layer	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer m { :where(.c) { color: revert-rule } } body { fill: revert; color: rgb(5, 5, 5) } :where(.c) { fill: inherit } .b { fill: none !important; fill: revert-rule }	fill: initial; stroke-width: 1px; color: rgb(4, 4, 4)		fill: none; stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { stroke-width: var(--w) !important } .b .c { fill: var(--c) } body { fill: rgb(2, 2, 2) } :where(.c) { fill: rgb(3, 3, 3) }	fill: rgb(3, 3, 3); color: rgb(4, 4, 4)		fill: rgb(6, 6, 6); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer l { rect { stroke-width: 1px } } rect { fill: inherit }	color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { fill: var(--c) !important } @layer l { .b .c { stroke-width: 3px } } svg > rect { color: revert }	opacity: 0.25		fill: rgb(6, 6, 6); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	@layer l { .a { color: rgb(4, 4, 4) } } @layer l { :where(.c) { fill: rgb(1, 1, 1) } }	stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { stroke-width: 3px }		stroke-width: revert	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	svg > rect { color: rgb(5, 5, 5); fill: none } @layer m { .c { stroke-width: 1px !important } } .c { fill: revert }	opacity: revert-rule		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer l { :where(.c) { fill: hsl(90 150% 40%) } } @layer l { :where(.c) { stroke-width: var(--w); color: rgb(4, 4, 4) } } .b { opacity: revert-layer } .a { fill: rgb(2, 2, 2) !important }	stroke-width: 0.5em; color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { opacity: inherit }	fill: hsl(90 150% 40%)		fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { fill: rgb(3, 3, 3) } .a { fill: currentcolor; fill: var(--c) }	opacity: 0.5	opacity: revert	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .c { fill: hsl(90 150% 40%); fill: currentcolor } } :where(.c) { color: rgb(4, 4, 4) }	fill: none; color: rgb(5, 5, 5)		fill: rgb(4, 4, 4); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { all: initial; fill: rgb(3, 3, 3) }	color: rgb(4, 4, 4)	fill: revert-rule	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { :where(.c) { fill: inherit; stroke-width: 2 } }	color: rgb(5, 5, 5); opacity: revert-rule		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(5, 5, 5); opacity: 1
+sheet	:where(.c) { fill: revert; fill: revert-layer !important } .a { fill: initial } @layer m { rect { stroke-width: 3px } }	stroke-width: 0.5em; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { color: rgb(5, 5, 5) }	color: rgb(4, 4, 4); opacity: 0.25	fill: var(--c)	fill: rgb(6, 6, 6); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.b { opacity: 0.25; stroke-width: inherit } @layer l { .b .c { fill: inherit } }	color: rgb(4, 4, 4)	stroke-width: initial	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { all: revert } @layer m { .b { all: unset; color: rgb(5, 5, 5) } } @layer m { svg > rect { color: unset } } * { opacity: revert-layer !important; stroke-width: var(--w) }	fill: rgb(1, 1, 1); color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer l { svg > rect { fill: none } } * { fill: hsl(90 150% 40%) !important } .b { fill: hsl(90 150% 40%) }	fill: revert; opacity: initial	fill: revert-rule	fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: revert; fill: hsl(90 150% 40%) } .c { fill: currentcolor }	stroke-width: 3px; color: rgb(4, 4, 4)	fill: rgb(1, 1, 1)	fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { stroke-width: revert; fill: revert } * { opacity: 0.25 }	color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { color: rgb(4, 4, 4) !important; all: inherit } .b { fill: revert }	stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { fill: none !important } .c { fill: rgb(3, 3, 3) } @layer m { .b .c { stroke-width: inherit !important } }	stroke-width: 3px; color: revert; opacity: 0.5		fill: none; stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { fill: inherit } svg > rect { fill: hsl(90 150% 40%) } * { fill: revert-layer }	fill: rgb(2, 2, 2); color: rgb(4, 4, 4)		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer l { .c { stroke-width: 1px } } @layer m { body { stroke-width: var(--w) } } @layer m { .a { fill: rgb(2, 2, 2) } } .b .c { stroke-width: 2 !important }	stroke-width: 0.5em		fill: rgb(2, 2, 2); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: var(--c) } :where(.c) { color: revert } :where(.c) { stroke-width: 3px } body { stroke-width: 3px }	fill: revert; stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { fill: none } @layer m { .c { stroke-width: 1px } }	fill: rgb(3, 3, 3); stroke-width: 2		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	body { stroke-width: revert !important } svg > rect { stroke-width: revert-layer !important; fill: revert-layer } @layer l { .a { fill: hsl(90 150% 40%) } }	color: rgb(5, 5, 5)		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	:where(.c) { opacity: 0.5; fill: revert-layer !important }	fill: none; stroke-width: 0.5em; color: revert-layer; opacity: 0.25		fill: none; stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b { color: rgb(5, 5, 5) } }	stroke-width: 1px; opacity: 0.5	fill: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { fill: currentcolor; fill: inherit }	color: rgb(5, 5, 5); opacity: inherit	color: rgb(4, 4, 4)	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer m { svg > rect { color: inherit } }	color: rgb(5, 5, 5)	fill: var(--c)	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { body { color: revert-rule } } .c { fill: var(--c) !important } @layer m { svg > rect { fill: currentcolor !important } } rect { fill: initial; fill: revert-rule }	fill: currentcolor; stroke-width: 0.5em; opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { stroke-width: var(--w) } .b { color: rgb(5, 5, 5); fill: var(--c) } .b .c { fill: revert } .c { stroke-width: var(--w) }	stroke-width: 0.5em; color: rgb(4, 4, 4)		fill: rgb(6, 6, 6); stroke-width: 6px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: unset } :where(.c) { fill: rgb(2, 2, 2) } * { opacity: 0.25; fill: revert-layer } @layer m { .a { stroke-width: 2; fill: unset } }	color: rgb(4, 4, 4); opacity: 0.25	opacity: revert	fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { svg > rect { fill: var(--c); stroke-width: revert-rule } }	stroke-width: 2; color: rgb(4, 4, 4)		fill: rgb(6, 6, 6); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { stroke-width: 2 } .a { color: rgb(4, 4, 4) }	fill: rgb(1, 1, 1)	fill: revert	fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 1
+sheet	* { fill: rgb(3, 3, 3); fill: currentcolor } @layer m { rect { stroke-width: revert-layer } } svg > rect { fill: var(--c) } .c { fill: none !important }	color: rgb(4, 4, 4); opacity: 0.25		fill: none; stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	rect { fill: revert } @layer m { .a { fill: rgb(3, 3, 3) !important } } @layer l { :where(.c) { fill: rgb(2, 2, 2) !important; color: rgb(4, 4, 4) } }	fill: rgb(3, 3, 3); opacity: 0.5		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .c { all: revert } } .b .c { opacity: 0.5; fill: rgb(1, 1, 1) }	fill: currentcolor; stroke-width: 1px; color: rgb(4, 4, 4)		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { rect { fill: rgb(2, 2, 2) } }	opacity: 0.5	fill: none	fill: none; stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { fill: hsl(90 150% 40%) } :where(.c) { fill: unset } @layer m { .b { color: rgb(4, 4, 4) } } @layer m { svg > rect { fill: var(--c) } }	stroke-width: 3px; opacity: 0.25		fill: rgb(102, 255, 0); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	rect { fill: revert-layer } rect { stroke-width: 3px; opacity: 0.5 }	fill: currentcolor		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	@layer m { * { color: revert-layer } } svg > rect { all: revert-rule !important } @layer l { .c { stroke-width: 1px } }	stroke-width: 0.5em; color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { opacity: 0.25 } @layer m { .a { stroke-width: 3px } } rect { stroke-width: 1px } @layer l { * { stroke-width: var(--w) } }	fill: currentcolor		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { rect { opacity: 0.5 } } body { opacity: revert-rule } @layer l { :where(.c) { color: rgb(5, 5, 5) } }	stroke-width: 0.5em; opacity: 0.25	stroke-width: inherit	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { color: rgb(5, 5, 5); color: rgb(4, 4, 4) } * { color: unset; stroke-width: 1px !important } .b .c { fill: rgb(1, 1, 1) } .a { opacity: 0.25 }	color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	@layer l { :where(.c) { fill: unset } } svg > rect { stroke-width: 1px }	color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: unset; stroke-width: 3px } @layer l { :where(.c) { stroke-width: unset } }	fill: currentcolor; stroke-width: 1px; opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { opacity: revert !important }	opacity: revert-layer		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { fill: hsl(90 150% 40%) } rect { fill: initial }	fill: currentcolor; color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.b .c { stroke-width: var(--w) !important } .a { stroke-width: 3px; fill: currentcolor } @layer m { :where(.c) { stroke-width: var(--w); stroke-width: inherit !important } } .a { fill: rgb(3, 3, 3) }	color: rgb(4, 4, 4); opacity: 0.25	fill: revert-rule	fill: rgb(3, 3, 3); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } * { opacity: inherit !important; fill: rgb(3, 3, 3) }	fill: hsl(90 150% 40%); color: rgb(5, 5, 5); opacity: 0.5	opacity: initial	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	:where(.c) { color: initial; color: revert-layer }	fill: unset	color: revert-layer	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { stroke-width: inherit }	color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { * { stroke-width: 1px } } body { fill: revert-layer }	fill: rgb(3, 3, 3); color: rgb(4, 4, 4)		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer m { :where(.c) { fill: initial !important } } .a { fill: initial }	opacity: initial	color: unset	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer l { .c { fill: var(--c); opacity: 0.5 } } .b .c { stroke-width: 1px } .c { opacity: 0.5 !important }	color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .b { opacity: initial } }	fill: hsl(90 150% 40%); stroke-width: 1px	fill: rgb(1, 1, 1)	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .b { color: initial } }	fill: hsl(90 150% 40%); stroke-width: 1px; color: rgb(4, 4, 4); opacity: revert-layer	opacity: revert	fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { rect { fill: rgb(2, 2, 2) } }	stroke-width: 0.5em; opacity: 0.25	stroke-width: var(--w)	fill: rgb(2, 2, 2); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { stroke-width: 0.5em; fill: revert } rect { all: initial } svg > rect { stroke-width: revert-layer !important } .b .c { opacity: inherit }	stroke-width: 0.5em		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { opacity: 0.25 }	stroke-width: 3px; opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.b { color: revert-layer } body { fill: unset } @layer l { :where(.c) { color: rgb(5, 5, 5) } }	fill: rgb(1, 1, 1); stroke-width: revert-rule; color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	rect { stroke-width: initial } body { fill: currentcolor }	stroke-width: initial; color: rgb(4, 4, 4)		fill: rgb(4, 4, 4); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	@layer l { .b { fill: revert-rule } } * { stroke-width: var(--w) } @layer l { .a { fill: initial } } @layer l { svg > rect { all: inherit; stroke-width: 3px } }	color: rgb(4, 4, 4)	fill: unset	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b .c { stroke-width: 0.5em } :where(.c) { fill: rgb(2, 2, 2); color: unset }			fill: rgb(2, 2, 2); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .a { stroke-width: 0.5em } } * { stroke-width: 2 } @layer m { svg > rect { all: inherit; stroke-width: revert-layer } }	fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { body { fill: none; fill: var(--c) } } .c { stroke-width: inherit } .a { fill: rgb(1, 1, 1) }	color: rgb(5, 5, 5)	fill: revert	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { stroke-width: var(--w) }		opacity: 0.25	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { stroke-width: revert-layer } @layer l { .b { stroke-width: 1px } } .a { fill: rgb(3, 3, 3) !important; opacity: 0.25 }	fill: rgb(1, 1, 1); stroke-width: 1px; color: revert-layer	stroke-width: revert	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: var(--c) }	fill: rgb(3, 3, 3); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(6, 6, 6); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { :where(.c) { fill: revert-rule } } .b { fill: rgb(3, 3, 3) } .c { stroke-width: revert-rule !important; color: rgb(5, 5, 5) !important }	stroke-width: 0.5em; opacity: 0.25	stroke-width: unset	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { fill: hsl(90 150% 40%); color: initial } .b .c { fill: unset; fill: hsl(90 150% 40%) } body { fill: var(--c); fill: revert-rule } :where(.c) { fill: rgb(3, 3, 3) !important }	stroke-width: 0.5em		fill: rgb(3, 3, 3); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer l { body { stroke-width: revert-layer } } * { stroke-width: inherit } @layer m { .b .c { stroke-width: 1px } } @layer m { .b { fill: rgb(2, 2, 2) !important } }			fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { :where(.c) { stroke-width: 1px } } .a { fill: var(--c); opacity: 0.5 } @layer l { svg > rect { color: initial } } .c { fill: hsl(90 150% 40%) }	fill: none; color: rgb(4, 4, 4); opacity: 0.25	fill: revert-layer	fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { all: unset }	fill: none; opacity: initial		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: inherit !important; fill: rgb(3, 3, 3) } .c { stroke-width: var(--w) } .b { stroke-width: 3px }	color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(4, 4, 4); opacity: 1
+sheet	svg > rect { color: rgb(5, 5, 5) } .b .c { fill: currentcolor !important } .b { fill: currentcolor }	fill: rgb(2, 2, 2)		fill: rgb(5, 5, 5); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: none !important; fill: rgb(3, 3, 3) } .a { color: rgb(5, 5, 5) } .c { all: initial } @layer m { body { fill: hsl(90 150% 40%) !important } }	fill: currentcolor; stroke-width: 3px; color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { :where(.c) { color: rgb(4, 4, 4); stroke-width: 2 } } svg > rect { fill: revert-rule; fill: initial } @layer m { rect { opacity: 0.5 !important; fill: hsl(90 150% 40%) } }		stroke-width: revert-layer	fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { fill: rgb(2, 2, 2) } body { color: revert !important } rect { all: revert-layer }	fill: rgb(1, 1, 1); stroke-width: 0.5em; opacity: 0.5	fill: rgb(3, 3, 3)	fill: rgb(3, 3, 3); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { color: unset }	fill: rgb(1, 1, 1); color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { fill: currentcolor } .c { stroke-width: 2; fill: none } .b .c { all: inherit !important }	fill: currentcolor; stroke-width: 3px	color: revert-rule	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { fill: unset !important; stroke-width: 1px } .b { all: revert-layer }	stroke-width: 2; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	:where(.c) { fill: currentcolor } @layer l { .b { color: revert-rule } } * { fill: revert-layer }	fill: hsl(90 150% 40%); color: rgb(5, 5, 5)	fill: revert-layer	fill: rgb(102, 204, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	svg > rect { color: rgb(4, 4, 4) } svg > rect { stroke-width: var(--w) } .b { all: initial; fill: none }	stroke-width: unset	fill: inherit	fill: none; stroke-width: 1px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } rect { all: revert-rule; color: rgb(5, 5, 5) } svg > rect { fill: rgb(1, 1, 1) } rect { fill: hsl(90 150% 40%) !important }	color: rgb(4, 4, 4)		fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b .c { fill: rgb(1, 1, 1) } } @layer l { body { fill: initial } }	stroke-width: 0.5em; opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { stroke-width: 0.5em }	opacity: 0.25	fill: rgb(3, 3, 3)	fill: rgb(3, 3, 3); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	@layer m { .b { stroke-width: initial } } .b { stroke-width: revert-rule }	fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(5, 5, 5)		fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	svg > rect { fill: revert; color: inherit } @layer l { .b .c { fill: rgb(3, 3, 3) } } @layer m { body { fill: rgb(2, 2, 2) } }	fill: none; stroke-width: 2; opacity: 0.25		fill: rgb(2, 2, 2); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .c { fill: rgb(1, 1, 1); fill: rgb(2, 2, 2) } .c { stroke-width: 3px } @layer l { rect { fill: rgb(3, 3, 3); fill: revert-layer } }	stroke-width: 2	stroke-width: initial	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .c { stroke-width: revert-layer; stroke-width: var(--w) !important } } rect { fill: var(--c); all: unset } .c { stroke-width: unset }	fill: rgb(1, 1, 1)		fill: rgb(0, 0, 0); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { fill: rgb(1, 1, 1); fill: rgb(3, 3, 3) } @layer l { .c { stroke-width: var(--w) } } .b { opacity: inherit !important; stroke-width: 1px }	opacity: 0.5		fill: rgb(3, 3, 3); stroke-width: 6px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	@layer m { body { fill: rgb(2, 2, 2); fill: revert-rule } } @layer m { rect { stroke-width: 3px } }	color: rgb(4, 4, 4)		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 1
+sheet	rect { fill: none } svg > rect { color: rgb(4, 4, 4) } :where(.c) { stroke-width: inherit; stroke-width: unset }	stroke-width: 2; opacity: 0.5		fill: none; stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { stroke-width: var(--w) } .a { fill: revert } .b { fill: none; fill: rgb(3, 3, 3) }	color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(3, 3, 3); stroke-width: 6px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } svg > rect { fill: var(--c) } * { all: unset } .b { stroke-width: 0.5em; fill: initial }	fill: rgb(3, 3, 3); stroke-width: 2; color: rgb(5, 5, 5)		fill: rgb(6, 6, 6); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer l { .c { stroke-width: 0.5em; opacity: unset } } .a { color: revert-layer; fill: revert-layer }			fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .b { opacity: 0.5 } } body { fill: var(--c); stroke-width: 2 }	stroke-width: 1px; opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { :where(.c) { fill: rgb(2, 2, 2) } } body { fill: initial } svg > rect { fill: none; fill: rgb(2, 2, 2) } .b { fill: var(--c); fill: initial }	fill: none		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.c { stroke-width: 0.5em; all: revert-rule }			fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .a { stroke-width: var(--w) }	stroke-width: 3px; opacity: 0.25	fill: rgb(1, 1, 1)	fill: rgb(1, 1, 1); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.c { fill: rgb(1, 1, 1); fill: currentcolor } .a { fill: initial; fill: initial }	stroke-width: 1px	opacity: initial	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b { stroke-width: inherit }	fill: none; stroke-width: 2; color: rgb(4, 4, 4); opacity: 0.5		fill: none; stroke-width: 2px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .b .c { stroke-width: revert-rule } } body { opacity: 0.5; fill: currentcolor }	color: rgb(5, 5, 5)		fill: rgb(5, 5, 5); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer l { .b { stroke-width: var(--w) } } :where(.c) { fill: hsl(90 150% 40%); fill: rgb(2, 2, 2) } .b { stroke-width: 1px; all: revert-rule !important } .b .c { color: rgb(5, 5, 5) !important }	fill: none; stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	@layer m { .b .c { color: rgb(4, 4, 4); fill: inherit } }	stroke-width: 3px; opacity: 0.5		fill: rgb(0, 0, 0); stroke-width: 3px; color: rgb(4, 4, 4); opacity: 0.5
+sheet	.b { fill: currentcolor } .b { fill: unset } svg > rect { stroke-width: var(--w) }	stroke-width: 0.5em		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	body { all: revert-rule }	fill: currentcolor; stroke-width: 3px; color: rgb(5, 5, 5)	fill: revert-layer	fill: rgb(5, 5, 5); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer l { :where(.c) { stroke-width: 1px } } .c { fill: hsl(90 150% 40%) }			fill: rgb(102, 255, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { .c { fill: revert-layer } } * { fill: rgb(2, 2, 2) } svg > rect { fill: currentcolor; fill: rgb(1, 1, 1) }	fill: rgb(3, 3, 3)		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b { fill: hsl(90 150% 40%); color: rgb(5, 5, 5) } }	fill: currentcolor; stroke-width: 3px		fill: rgb(5, 5, 5); stroke-width: 3px; color: rgb(5, 5, 5); opacity: 1
+sheet	@layer l { rect { fill: rgb(2, 2, 2) } } body { fill: inherit }	color: rgb(5, 5, 5); opacity: revert-layer		fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.b { opacity: inherit; all: revert } :where(.c) { fill: revert-rule }	fill: currentcolor	color: revert	fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } .b .c { stroke-width: revert-layer !important } svg > rect { stroke-width: 2 }	fill: none; color: rgb(5, 5, 5)		fill: none; stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	rect { fill: rgb(3, 3, 3) } @layer m { svg > rect { fill: revert-layer } } * { opacity: inherit } @layer l { .b .c { opacity: 0.25; stroke-width: var(--w) } }	fill: currentcolor; stroke-width: 1px	fill: revert-layer	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer m { rect { color: inherit !important } }	fill: currentcolor; stroke-width: inherit		fill: rgb(0, 0, 0); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } body { stroke-width: 0.5em } .c { fill: rgb(2, 2, 2) } :where(.c) { fill: rgb(1, 1, 1) !important } .a { stroke-width: 1px }	stroke-width: 2; opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.5
+sheet	rect { fill: currentcolor } body { color: inherit !important } svg > rect { fill: rgb(1, 1, 1) }	fill: hsl(90 150% 40%); stroke-width: 0.5em; color: rgb(4, 4, 4)		fill: rgb(1, 1, 1); stroke-width: 8px; color: rgb(4, 4, 4); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: var(--c); color: revert } :where(.c) { stroke-width: 2 } * { fill: var(--c); fill: inherit !important } body { stroke-width: 3px }	stroke-width: 2; color: rgb(5, 5, 5)		fill: rgb(0, 0, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b { stroke-width: 3px } } body { fill: currentcolor }	fill: hsl(90 150% 40%); stroke-width: 2; opacity: 0.25		fill: rgb(102, 204, 0); stroke-width: 2px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .c { all: inherit; fill: revert-layer } } rect { fill: var(--c); fill: rgb(1, 1, 1) }	fill: rgb(2, 2, 2); stroke-width: unset; opacity: 0.25		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	rect { fill: revert !important; all: revert-layer } .a { opacity: 0.25 } @layer m { .b .c { opacity: 0.25 } }	fill: hsl(90 150% 40%); stroke-width: 0.5em	opacity: revert-layer	fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 0.25
+sheet	.b { opacity: revert-layer; fill: rgb(1, 1, 1) }	stroke-width: 1px		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { * { stroke-width: 0.5em } }	color: rgb(5, 5, 5); opacity: 0.25		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	@layer m { .c { opacity: 0.25 } } body { fill: rgb(3, 3, 3) } .b { fill: var(--c) } .b { opacity: 0.25 }	stroke-width: 1px; color: rgb(5, 5, 5)	stroke-width: initial	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.25
+sheet	* { fill: rgb(1, 1, 1); stroke-width: var(--w) }	stroke-width: 0.5em	fill: unset	fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(0, 0, 0); opacity: 1
+sheet	@layer m { .b { stroke-width: 2 } }	fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25		fill: rgb(3, 3, 3); stroke-width: 1px; color: rgb(4, 4, 4); opacity: 0.25
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } @layer l { .b .c { stroke-width: revert } } svg > rect { opacity: revert-layer; fill: revert } :where(.c) { fill: var(--c) !important } @layer l { .c { fill: rgb(1, 1, 1) !important } }	color: rgb(5, 5, 5); opacity: 0.5		fill: rgb(1, 1, 1); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 0.5
+sheet	@layer l { * { stroke-width: 0.5em } } svg > rect { fill: revert; fill: hsl(90 150% 40%) } @layer m { .b .c { color: rgb(5, 5, 5) } } @layer l { :where(.c) { all: unset } }			fill: rgb(102, 255, 0); stroke-width: 8px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { stroke-width: unset } svg > rect { fill: rgb(3, 3, 3) !important } .c { fill: rgb(3, 3, 3); stroke-width: inherit }	opacity: unset	stroke-width: 3px	fill: rgb(3, 3, 3); stroke-width: 3px; color: rgb(0, 0, 0); opacity: 1
+sheet	.b .c { all: revert-rule } .b .c { stroke-width: 1px } .c { stroke-width: unset }	color: rgb(5, 5, 5)	fill: rgb(2, 2, 2)	fill: rgb(2, 2, 2); stroke-width: 1px; color: rgb(5, 5, 5); opacity: 1
+sheet	.a { --c: rgb(6, 6, 6); --w: 6px } :where(.c) { fill: inherit; opacity: revert-layer }	stroke-width: 0.5em		fill: rgb(0, 0, 0); stroke-width: 8px; color: rgb(0, 0, 0); opacity: 1
+paint	fill: hsl(90 150% 40%)		66cc00	66cc00
+paint		fill: hsl(90 150% 40%)	66cc00	66cc00
+paint	fill: hsl(90, 150%, 40%)		66cc00	66cc00
+paint		fill: hsl(90, 150%, 40%)	66cc00	66cc00
+paint	fill: hsl(90 150 40)		66ff00	66ff00
+paint		fill: hsl(90 150 40)	66ff00	66ff00
+paint	fill: hsla(200deg 180% 60%)		33bbff	33bbff
+paint		fill: hsla(200deg 180% 60%)	33bbff	33bbff
+paint	fill: hsl(90 150% 40% / 0.5)		b2e57f	336600
+paint		fill: hsl(90 150% 40% / 0.5)	b2e57f	336600
+paint	fill: hsl( 90  150%  40%  )		66cc00	66cc00
+paint		fill: hsl( 90  150%  40%  )	66cc00	66cc00
+paint	fill: HSL(90 150% 40%)		66ff00	66ff00
+paint		fill: HSL(90 150% 40%)	66ff00	66ff00
+paint	fill: hsl(calc(90) 150% 40%)		66ff00	66ff00
+paint		fill: hsl(calc(90) 150% 40%)	66ff00	66ff00
+paint	fill: hsl(17 50% 120%)		ffffff	ffffff
+paint		fill: hsl(17 50% 120%)	ffffff	ffffff
+paint	fill: hsl(17 -20% 40%)		666666	666666
+paint		fill: hsl(17 -20% 40%)	666666	666666
+paint	fill: hsl(210 40% 96.1%)		f1f5f9	f1f5f9
+paint		fill: hsl(210 40% 96.1%)	f1f5f9	f1f5f9
+paint	fill: hwb(200 20% 30%)		3388b3	3388b3
+paint		fill: hwb(200 20% 30%)	3388b3	3388b3
+paint	fill: oklch(0.7 0.1 200)		40b1b7	40b1b7
+paint		fill: oklch(0.7 0.1 200)	40b1b7	40b1b7
+paint	fill: oklch(62.3% 0.214 259.815)		2b7fff	2b7fff
+paint		fill: oklch(62.3% 0.214 259.815)	2b7fff	2b7fff
+paint	fill: oklch(0.7 0.4 140)		00cd00	00cd00
+paint		fill: oklch(0.7 0.4 140)	00cd00	00cd00
+paint	fill: oklab(0.6 0.1 -0.1)		9f63ba	9f63ba
+paint		fill: oklab(0.6 0.1 -0.1)	9f63ba	9f63ba
+paint	fill: lab(60 40 -30)		c175c7	c175c7
+paint		fill: lab(60 40 -30)	c175c7	c175c7
+paint	fill: lab(50% 120 100)		ff0000	ff0000
+paint		fill: lab(50% 120 100)	ff0000	ff0000
+paint	fill: lch(60 40 300)		9c86ce	9c86ce
+paint		fill: lch(60 40 300)	9c86ce	9c86ce
+paint	fill: color(srgb 0.2 0.5 0.9)		3380e6	3380e6
+paint		fill: color(srgb 0.2 0.5 0.9)	3380e6	3380e6
+paint	fill: color(display-p3 0.2 0.9 0.1)		00ea00	00ea00
+paint		fill: color(display-p3 0.2 0.9 0.1)	00ea00	00ea00
+paint	fill: color(srgb-linear 0.2 0.5 0.9)		7cbcf3	7cbcf3
+paint		fill: color(srgb-linear 0.2 0.5 0.9)	7cbcf3	7cbcf3
+paint	fill: oklch(0.7 0.1 200 / 0.5)		9fd8db	20595c
+paint		fill: oklch(0.7 0.1 200 / 0.5)	9fd8db	20595c
+paint	fill: color(srgb 0.2 0.5 0.9 / 30%)		c1d9f7	0f2745
+paint		fill: color(srgb 0.2 0.5 0.9 / 30%)	c1d9f7	0f2745
+paint	fill: rgb(12.6 99.5 200.4)		0d64c8	0d64c8
+paint		fill: rgb(12.6 99.5 200.4)	0d64c8	0d64c8
+paint	fill: rgb(10% 45.5% 80%)		1a74cc	1a74cc
+paint		fill: rgb(10% 45.5% 80%)	1a74cc	1a74cc
+paint	fill: color-mix(in srgb, red 30%, blue)		4d00b3	4d00b3
+paint		fill: color-mix(in srgb, red 30%, blue)	4d00b3	4d00b3
+paint	fill: color-mix(in oklab, #112233, #eeddcc 25%)		424c57	424c57
+paint		fill: color-mix(in oklab, #112233, #eeddcc 25%)	424c57	424c57
+paint	fill: color-mix(in srgb, #123456 50%, transparent)		8899aa	091a2b
+paint		fill: color-mix(in srgb, #123456 50%, transparent)	8899aa	091a2b
+paint	fill: color-mix(in srgb, currentcolor, blue)		643280	643280
+paint		fill: color-mix(in srgb, currentcolor, blue)	643280	643280
+paint	fill: rgb(from #336699 r g b / 0.5)		99b2cc	1a334d
+paint		fill: rgb(from #336699 r g b / 0.5)	99b2cc	1a334d
+paint	fill: oklch(from #336699 calc(l * 1.2) c h)		5084b9	5084b9
+paint		fill: oklch(from #336699 calc(l * 1.2) c h)	5084b9	5084b9

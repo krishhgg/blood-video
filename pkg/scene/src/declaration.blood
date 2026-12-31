@@ -3,7 +3,7 @@ namespace bvideo.scene
 
 /// Longest distance that is read, in pixels.
 priv const MAX_LENGTH: f64 = 10_000_000.0
-/// The font size of the page, which `rem` counts from.
+/// The font size of the page, if no style sheet says anything else.
 priv const ROOT_SIZE: f64 = 16.0
 /// Chromium goes no larger.
 priv const MAX_FONT_SIZE: f64 = 10_000.0
@@ -11,57 +11,156 @@ priv const MAX_FONT_SIZE: f64 = 10_000.0
 @derive(Copy)
 priv struct UnknownProperty {}
 
-/// What is known about one side of a border until all declarations are read.
-@derive(Copy)
+/// What the declarations say about one side of a border. Without a colour it takes that of the text.
+@derive(Copy, Eq, Show)
 priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color> }
 
-/// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are those of
-/// the parent, which the properties of the same name count from.
-priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
+/// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are
+/// those of the parent, which the properties of the same name count from.
+/// `is_from_script` says that a script sets the next value, and that no `var()` was in it. See `limits_hsl`.
+priv struct Cascade { style: Style, size: f64, has_size: bool, color: Wide, weight: u32, units: Units, is_from_script: bool = false }
+
+/// Properties that only place an element in its line of text: CSS 2.2, section 10.8.1. Table cells are reported by
+/// their `display`.
+priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 26] = [
-    ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
-    ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
-    ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
-    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
-    ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
+priv const WITHOUT_EFFECT: [(str, str); 57] = [
+    ("animation", "none"), ("animation-name", "none"), ("backdrop-filter", "none"), ("backface-visibility", "visible"),
+    ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
+    ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
+    ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
+    ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
+    ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
+    ("font-variant-numeric", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
+    ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"),
+    ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"),
+    ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
+    ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-wrap", "wrap"),
+    ("transform-style", "flat"), ("transition", "none"), ("visibility", "visible"),
+    ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
 ]
 
-/// The style of an element from its declarations. `start` is what it has without any, and `own` are those
-/// that the browser has for its tag. Reports each declaration that a browser might apply and this package
-/// does not.
-priv fn read_style(own: Vec<(str, str)>, declarations: Vec<Named>, move start: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
-    let (size, has_size, color, weight) = (start.text.size, start.text.has_size, start.text.color, start.text.weight)
-    let c = Cascade { style: move start, sides: Four.all(Side { solid: false, width: 3.0, color: .None }), size, has_size, color, weight }
+priv fn cascade_from(move start: Style, units: Units) -> Cascade {
+    let (size, has_size, color, weight) = (start.text.size, start.text.has_size, start.text.wide.clone(), start.text.weight)
+    Cascade { style: move start, size, has_size, color, weight, units }
+}
+
+/// The style of an element from the declarations that win. `start` is what it has without any, and `own` are
+/// those that the browser has for its tag. Reports each declaration that a browser might apply and this package
+/// does not, those of `IN_LINES` in `lines`. `hints` are what its attributes stand for. `parent` is what `inherit` takes values from.
+priv fn read_style(own: Vec<(str, str)>, hints: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, move start: Style, parent: Style, mut found: Findings, mut lines: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
+    let c = cascade_from(move start, m.units)
     // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
     for first in [true, false] {
-        for (name, value) in own {
-            // A line under a link is not drawn, but nobody has to know if the project takes it away.
-            if is_first(name) == first && !declarations.any({ d => d.name == name || d.name == "text-decoration" && name == "text-decoration-line" }) { c.read(name, value, mut found, source) }
+        if !first && m.is_root { c.units.rem = c.style.text.size }
+        for win in w.wins {
+            let (name, value, sheet): (str, str, Option<u64>) = match win.from {
+                .Browser(i) => (own[i].0.clone(), own[i].1.clone(), .None),
+                // Those after `hints` only place a shape, see `placing`.
+                .Hint(i) if i >= hints.len() => continue,
+                .Hint(i) => (hints[i].0.clone(), hints[i].1.clone(), .None),
+                .Inline(i) => (inline[i].name.clone(), (win.value ?? inline[i].value).clone(), .None),
+                .Sheet(i) => {
+                    let .Some(text) = m.texts.lookup(i) else { continue }
+                    (text.name.clone(), (win.value ?? text.value).clone(), .Some(i))
+                },
+            }
+            c.is_from_script = sheet.is_none() && win.value.is_none()
+            if holds(IN_LINES, name) {
+                apply_declaration(mut c, name, value, m, sheet, win.kept, first, parent, mut lines, source)
+            } else {
+                apply_declaration(mut c, name, value, m, sheet, win.kept, first, parent, mut found, source)
+            }
         }
-        for d in declarations { if is_first(d.name) == first { c.read(d.name, d.value, mut found, source) } }
     }
-    let Cascade { style, sides, .. } = move c
+    c.style.is_placed_in_line = !lines.list.is_empty()
+    let Cascade { style, .. } = move c
     let color = style.text.color
+    let sides = style.sides
+    style.transform = style.moves.in_order()
     style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
     style
 }
 
 priv fn is_first(name: str) -> bool { name == "font-size" || name == "color" }
 
-priv fn Cascade.read(mut c: Cascade, name: str, value: str, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
-    // Nothing reads custom properties, because `var()` is refused.
-    if name.starts_with("--") { return }
+/// Applies one declaration, or reports it. `sheet` is its number in `m`, if it is not inline. `kept` are properties
+/// that it has too, but that keep what they have. Only with `first` it sets the size and the colour.
+fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet: Option<u64>, kept: Vec<u64>, first: bool, parent: Style, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
+    let name = bvideo.css.modern_name(written)
+    if name != "all" && name != "font" && is_first(name) != first || is_unseen(name) { return }
     try {
-        let v = Values.read(value)?
-        c.declare(name, mut v)?
-        v.finish()?
+        if name == "all" {
+            let .Some(keyword) = keyword_of(value) else { fail BadValue {} }
+            // Reported once, and the second time without what is in the way.
+            let is_refused = keyword is .Inherit && parent.is_placed_in_line
+            if is_refused && first { fail BadValue {} }
+            for one in EVERY { if is_first(one) == first && !holds_name(kept, one) && !(is_refused && holds(IN_LINES, one)) { apply_keyword(mut c, one, keyword, parent)? } }
+        } else {
+            let before: Option<Style> = if kept.is_empty() { .None } else { .Some(c.style.clone()) }
+            if keyword_of(value) is .Some(keyword) {
+                if name == "font" {
+                    for one in FONT { if is_first(one) == first { apply_keyword(mut c, one, keyword, parent)? } }
+                } else {
+                    apply_keyword(mut c, name, keyword, parent)?
+                }
+            } else {
+                let v = Values.read(value)?
+                v.units = c.units
+                v.limits_hsl = c.is_from_script && limits_hsl(name, value)
+                if name == "font" { read_font(mut c, mut v, first)? } else { declare(mut c, name, mut v)? }
+                v.finish()?
+                if v.mixes_current && name != "color" { c.style.mixes_current = true }
+            }
+            if before is .Some(style) { for property in kept { keep_value(bvideo.css.property_name(property), style, mut c.style)? } }
+        }
     } catch {
-        BadValue { .. } => found.error("BV2002", "$name: $value", "this CSS value is not supported", source, "Use one of the values that docs/css.md lists for $name."),
-        UnknownProperty { .. } => found.error("BV2001", "$name: $value", "this CSS property is not supported", source, "Remove it, or use the properties that docs/css.md lists."),
+        BadValue { .. } => c.refuse(Refusal { code: "BV2002", message: "this CSS value is not supported", fix: "Use one of the values that docs/css.md lists for $name." }, written, value, m, sheet, mut found, source),
+        UnknownProperty { .. } => c.refuse(refusal_of(name), written, value, m, sheet, mut found, source),
     }
 }
+
+priv struct Refusal { code: str, message: str, fix: str }
+
+/// Why a property is not supported.
+priv fn refusal_of(name: str) -> Refusal {
+    if name == "animation" || name == "animation-name" {
+        return Refusal { code: "BV2006", message: "an animation of a style sheet is not supported, because it runs by the clock of the browser", fix: "Compute the values from useCurrentFrame()." }
+    }
+    if name.starts_with("transition") {
+        return Refusal { code: "BV2007", message: "a transition is not supported, because it runs by the clock of the browser", fix: "Compute the values from useCurrentFrame(), or remove it." }
+    }
+    Refusal { code: "BV2001", message: "this CSS property is not supported", fix: "Remove it, or use the properties that docs/css.md lists." }
+}
+
+priv fn Cascade.refuse(c: Cascade, why: Refusal, name: str, value: str, m: Matches, sheet: Option<u64>, mut found: Findings, source: Option<bvideo.contract.SourcePos>) {
+    let .Some(i) = sheet else { return found.error(why.code, "$name: $value", why.message, source, why.fix) }
+    let .Some(text) = m.texts.lookup(i) else { return }
+    // With a `var()` the rule alone does not say what is wrong.
+    let message = if text.value == value { why.message.clone() } else { "${why.message}: `${shortened(value)}`" }
+    found.error(why.code, rule_text(text), message, source, why.fix)
+}
+
+/// Properties that change nothing in a video, whatever they say. They are about the mouse, the keyboard, scrolling,
+/// printing or macOS, or about lists, tables, grids, floats, animations, transitions and lines, which are reported
+/// by their `display`, `float`, `animation-name`, `transition-duration`, `outline-style` or `text-decoration-line`.
+/// `testdata/check_unseen.mjs` compares pictures.
+priv const UNSEEN: [str; 68] = [
+    "-webkit-font-smoothing", "-webkit-tap-highlight-color", "-webkit-user-drag", "accent-color", "animation-composition", "animation-delay",
+    "animation-direction", "animation-duration", "animation-fill-mode", "animation-iteration-count", "animation-play-state",
+    "animation-timing-function", "border-collapse", "border-spacing", "break-after", "break-before", "break-inside", "caption-side", "caret-color",
+    "clear", "cursor", "empty-cells", "grid-area", "grid-auto-columns", "grid-auto-flow", "grid-auto-rows", "grid-column", "grid-column-end",
+    "grid-column-start", "grid-row", "grid-row-end", "grid-row-start", "grid-template", "grid-template-areas", "grid-template-columns",
+    "grid-template-rows", "list-style-position", "orphans", "outline-color", "outline-offset",
+    "outline-width", "overscroll-behavior", "pointer-events", "print-color-adjust", "quotes", "scroll-behavior", "scroll-margin", "scroll-padding",
+    "scroll-snap-align", "scroll-snap-stop", "scroll-snap-type", "scrollbar-color", "scrollbar-width", "tab-size", "table-layout",
+    "text-decoration-color", "text-decoration-skip-ink", "text-decoration-style", "text-decoration-thickness", "text-size-adjust",
+    "text-underline-offset", "text-underline-position", "touch-action", "transition-behavior", "transition-property", "transition-timing-function",
+    "user-select", "widows",
+]
+
+priv fn is_unseen(name: str) -> bool { holds(UNSEEN, name) }
 
 /// Widths go down to whole pixels, but not to none.
 priv fn border_of(side: Side, current: bvideo.contract.Color) -> Border {
@@ -69,21 +168,30 @@ priv fn border_of(side: Side, current: bvideo.contract.Color) -> Border {
     Border { width: std.f64.max(side.width.floor(), 1.0).to_u32(), color: side.color ?? current }
 }
 
-fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
+fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
     let em = c.style.text.size
-    let current = c.style.text.color
+    let current = c.style.text.wide.clone()
     match name {
-        "color" => c.style.text.color = read_color(mut v, c.color)?,
+        "color" => {
+            let wide = read_wide(mut v, c.color)?
+            c.style.text.color = wide.painted()?
+            c.style.text.wide = wide
+        },
         "font-size" => read_font_size(mut v, mut c)?,
         "font-family" => c.style.text.families = read_families(mut v)?,
-        "font-weight" => c.style.text.weight = if v.take_word("bolder") { bolder(c.weight) } else if v.take_word("lighter") { lighter(c.weight) } else { read_weight(mut v)? },
+        "font-weight" => c.style.text.weight = read_any_weight(mut v, c.weight)?,
         "font-style" => c.style.text.italic = pick(mut v, [("normal", false), ("italic", true)])?,
         "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", Option.None), ("normal", Option.Some(true)), ("none", Option.Some(false))])?,
-        "line-height" => c.style.text.line_height = read_line_height(mut v, em)?,
+        "line-height" => c.style.text.line_height = read_line_height(mut v, em, c.style.text.letter_size())?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
-        "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
+        "text-transform" => c.style.text.letter_case = pick(mut v, [("none", LetterCase.AsWritten), ("uppercase", .Upper), ("lowercase", .Lower), ("capitalize", .Capital)])?,
+        "white-space" => {
+            let (wraps, spaces) = pick(mut v, [("normal", (true, KeptSpaces.Collapse)), ("nowrap", (false, .Collapse)), ("pre", (false, .Keep)), ("pre-wrap", (true, .Keep)), ("pre-line", (true, .KeepLines))])?
+            c.style.text.wraps = wraps
+            c.style.text.spaces = spaces
+        },
 
         // SVG 2, chapter 13. Without a width they do nothing on the elements of HTML, but their shapes inherit them.
         "fill" => c.style.text.shape.fill = read_ink(mut v)?,
@@ -109,13 +217,14 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
-            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])? }
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
         },
+        "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
         "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
-        "width" => c.style.width = read_size(mut v, em, "auto")?,
-        "height" => c.style.height = read_size(mut v, em, "auto")?,
+        "width" => c.style.width = read_own_size(mut v, em)?,
+        "height" => c.style.height = read_own_size(mut v, em)?,
         "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
         "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
         "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
@@ -137,11 +246,11 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "bottom" => c.style.inset.c = read_offset(mut v, em)?,
         "left" => c.style.inset.d = read_offset(mut v, em)?,
 
-        "border" => c.sides = Four.all(read_side(mut v, em, current)?),
-        "border-top" => c.sides.a = read_side(mut v, em, current)?,
-        "border-right" => c.sides.b = read_side(mut v, em, current)?,
-        "border-bottom" => c.sides.c = read_side(mut v, em, current)?,
-        "border-left" => c.sides.d = read_side(mut v, em, current)?,
+        "border" => c.style.sides = Four.all(read_side(mut v, em, current)?),
+        "border-top" => c.style.sides.a = read_side(mut v, em, current)?,
+        "border-right" => c.style.sides.b = read_side(mut v, em, current)?,
+        "border-bottom" => c.style.sides.c = read_side(mut v, em, current)?,
+        "border-left" => c.style.sides.d = read_side(mut v, em, current)?,
         "border-radius" => c.style.corners = read_corners(mut v, em)?,
         "border-top-left-radius" => c.style.corners.a = read_corner(mut v, em)?,
         "border-top-right-radius" => c.style.corners.b = read_corner(mut v, em)?,
@@ -168,7 +277,20 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
         },
 
-        "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        // No layout here moves boxes this way. What would is reported, see `add` in `box.blood`.
+        "justify-items" => c.style.justifies_items = is_moving(mut v)?,
+        "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
+
+        "overflow" => {
+            c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?
+            c.style.shows_overflow = !c.style.clips
+        },
+        "object-fit" => c.style.fit = pick(mut v, [("fill", Fit.Fill), ("contain", .Contain), ("cover", .Cover), ("none", .None), ("scale-down", .ScaleDown)])?,
+        "object-position" => {
+            let (x, y) = read_origin(mut v, em)?
+            c.style.fit_x = x
+            c.style.fit_y = y
+        },
         "opacity" => c.style.opacity = read_opacity(mut v)?,
         "background-color" => c.style.background = read_color(mut v, current)?,
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
@@ -178,19 +300,21 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
         },
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
-        "transform" => c.style.transform = read_transforms(mut v, em)?,
+        "transform" => c.style.moves.list = read_transforms(mut v, em)?,
+        "translate" => c.style.moves.translate = if v.take_word("none") { .None } else { .Some(read_translate(mut v, em)?) },
+        "rotate" => c.style.moves.rotate = if v.take_word("none") { .None } else { .Some(read_rotate(mut v)?) },
+        "scale" => c.style.moves.scale = if v.take_word("none") { .None } else { .Some(read_single_scale(mut v)?) },
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?
+            // CSS Transforms 1, section 4: the third one is a depth and never a share. One of 0 changes nothing, see `testdata/origins.tsv`.
+            if !v.is_empty() && read_px(mut v, em)? != 0.0 { fail BadValue {} }
             c.style.origin_x = x
             c.style.origin_y = y
         },
         _ => {
-            if border_part(name) is .Some((side, part)) { return read_border_part(mut v, em, current, side, part, mut c.sides)? }
+            if border_part(name) is .Some((side, part)) { return read_border_part(mut v, em, current, side, part, mut c.style.sides)? }
             for (known, value) in WITHOUT_EFFECT {
-                if name == known {
-                    if !v.take_word(value) { fail UnknownProperty {} }
-                    return
-                }
+                if name == known && v.take_word(value) { return }
             }
             fail UnknownProperty {}
         },
@@ -209,7 +333,10 @@ priv fn read_opacity(mut v: Values) -> f64 fails { BadValue } {
 priv fn read_ink(mut v: Values) -> Ink fails { BadValue } {
     if v.take_word("none") { return .None }
     if v.take_word("currentcolor") { return .Current }
-    .Color(read_color(mut v, BLACK)?)
+    let color = read_color(mut v, old_srgb(0, 0, 0, 1.0))?
+    // A shape inside would mix it again with its own colour.
+    if v.mixes_current { fail BadValue {} }
+    .Color(color)
 }
 
 /// A length in a drawing, where a number alone is in units of the drawing.
@@ -239,6 +366,10 @@ priv fn read_dashes(mut v: Values, em: f64) -> Vec<f64> fails { BadValue } {
     if out.len() % 2 != 0 { for i in 0..out.len() { out.push(out[i]) } }
     out
 }
+
+/// Whether `justify-items` or `justify-self` is anything but `normal` and `stretch`. These two change nothing in
+/// the layouts that we have.
+priv fn is_moving(mut v: Values) -> bool fails { BadValue } { !(v.take_word("normal") || read_align(mut v)? == .Stretch) }
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
 /// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second
@@ -280,16 +411,24 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
 
 priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     let is_em = !v.is_empty() && v.tokens[v.at] is .Dimension { unit: "em", .. }
-    // CSS Fonts 4, section 2.5, leaves the ratio of the words open. Recorded for 21 sizes, with a width of 30000em.
-    let (size, is_share) = if v.take_word("smaller") { (c.size / 1.2, true) } else if v.take_word("larger") { (c.size * 1.2, true) } else {
-        match read_extent(mut v, c.size)? {
-            .Px(px) => (px, is_em),
-            .Percent(p) => (c.size * p / 100.0, true),
-        }
+    // CSS Fonts 4, section 2.5, leaves the ratio open. Recorded for 21 sizes, with a width of 30000em.
+    let step = if v.take_word("smaller") { c.size / 1.2 } else if v.take_word("larger") { c.size * 1.2 } else { -1.0f64 }
+    if step >= 0.0 {
+        c.style.text.size = in_32(std.f64.min(step, MAX_FONT_SIZE))
+        c.style.text.has_size = c.has_size
+        return
     }
+    let length = read_extent(mut v, c.size)?
+    c.style.text.has_size = c.has_size || !(is_em || length is .Percent(_))
     // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
-    c.style.text.size = std.f64.min(size, MAX_FONT_SIZE).to_f32().to_f64()
-    c.style.text.has_size = c.has_size || !is_share
+    c.style.text.size = in_32(std.f64.min(if length is .Percent(p) { c.size * p / 100.0 } else { length.of(c.size) }, MAX_FONT_SIZE))
+}
+
+priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {
+    for (word, value) in [("baseline", Alignment.Baseline), ("middle", .Middle), ("super", .Super), ("sub", .Sub), ("text-top", .TextTop), ("text-bottom", .TextBottom), ("top", .Top), ("bottom", .Bottom)] {
+        if v.take_word(word) { return value }
+    }
+    .Raised(read_length(mut v, em)?)
 }
 
 /// The value that belongs to the next word.
@@ -301,6 +440,10 @@ priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadVa
 }
 
 priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
+    if v.is_at_sum() { sum_length(read_sum(mut v, em)?)? } else { read_plain_length(mut v, em)? }
+}
+
+priv fn read_plain_length(mut v: Values, em: f64) -> Length fails { BadValue } {
     let px = match v.next()? {
         .Percent(p) => return Length.Percent(p),
         .Number { value: n, .. } if n == 0.0 => 0.0,
@@ -308,8 +451,9 @@ priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
             "px" => number,
             // Rounded to 32 bits, as recorded in `testdata/tags.txt`. It decides where the product is a whole 1/64 px.
             "em" => (number * em).to_f32().to_f64(),
-            "rem" => number * ROOT_SIZE,
-            _ => fail BadValue {},
+            "rem" => number * v.units.rem,
+            // Recorded in `testdata/views.tsv`: the product is rounded once.
+            _ => in_32(v.units.in_view(number, unit)?),
         },
         _ => fail BadValue {},
     }
@@ -317,20 +461,40 @@ priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
     Length.Px(px)
 }
 
-/// A length that cannot be a percentage.
+/// A length that cannot be a percentage, and cannot have one in its sum: CSS Values 4, section 10.5. `max(0%, 12px)`
+/// is wrong here, although it is always 12 px.
 priv fn read_px(mut v: Values, em: f64) -> f64 fails { BadValue } {
-    match read_length(mut v, em)? {
+    let length = if v.is_at_sum() {
+        let sum = read_sum(mut v, em)?
+        if sum.is_mixed { fail BadValue {} }
+        sum_length(sum)?
+    } else {
+        read_plain_length(mut v, em)?
+    }
+    match length {
         .Px(px) => px,
-        .Percent(_) => fail BadValue {},
+        _ => fail BadValue {},
     }
 }
 
 /// A length that cannot be negative, such as a padding.
 priv fn read_extent(mut v: Values, em: f64) -> Length fails { BadValue } {
+    // CSS Values 4, section 10.12: what `calc()` gives is cut to the range, and is never wrong.
+    let is_cut = v.is_at_sum()
     let length = read_length(mut v, em)?
-    let n = match length { .Px(px) => px, .Percent(p) => p }
-    if n < 0.0 { fail BadValue {} }
-    length
+    match length {
+        .Mixed { px, percent, low, high } => return .Mixed { px, percent, low: std.f32.max(low, 0.0), high: std.f32.max(high, 0.0) },
+        .Px(n) | .Percent(n) => if n >= 0.0 { return length },
+    }
+    if !is_cut { fail BadValue {} }
+    if length.is_share() { .Percent(0.0) } else { ZERO }
+}
+
+/// The same without a share.
+priv fn read_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
+    let is_cut = v.is_at_sum()
+    let px = read_px(mut v, em)?
+    if px >= 0.0 { px } else if is_cut { 0.0 } else { fail BadValue {} }
 }
 
 priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
@@ -340,6 +504,14 @@ priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
 /// `none` is the word for no size, `auto` or `none`.
 priv fn read_size(mut v: Values, em: f64, none: str) -> Size fails { BadValue } {
     if v.take_word(none) { .Auto } else { .Set(read_extent(mut v, em)?) }
+}
+
+/// A `width` or `height`, which can also follow from the contents.
+priv fn read_own_size(mut v: Values, em: f64) -> Size fails { BadValue } {
+    for (word, fit) in [("min-content", ContentSize.Least), ("max-content", .Most), ("fit-content", .Room)] {
+        if v.take_word(word) { return .Content(fit) }
+    }
+    read_size(mut v, em, "auto")?
 }
 
 /// A margin or an inset. These can be negative.
@@ -359,18 +531,29 @@ priv fn read_sides<T: std.Copy>(mut v: Values, read: (mut Values) -> T fails E) 
 priv fn at_value(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] != .Slash && v.tokens[v.at] != .Comma }
 
 priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
-    let x = read_sides(mut v, { mut v => read_extent(mut v, em)? })?
-    let y = if v.take(.Slash) { read_sides(mut v, { mut v => read_extent(mut v, em)? })? } else { x }
+    let x = read_sides(mut v, { mut v => read_radius(mut v, em)? })?
+    let y = if v.take(.Slash) { read_sides(mut v, { mut v => read_radius(mut v, em)? })? } else { x }
     Four { a: Corner { x: x.a, y: y.a }, b: Corner { x: x.b, y: y.b }, c: Corner { x: x.c, y: y.c }, d: Corner { x: x.d, y: y.d } }
 }
 
 priv fn read_corner(mut v: Values, em: f64) -> Corner fails { BadValue } {
-    let x = read_extent(mut v, em)?
-    Corner { x, y: if v.is_empty() { x } else { read_extent(mut v, em)? } }
+    let x = read_radius(mut v, em)?
+    Corner { x, y: if v.is_empty() { x } else { read_radius(mut v, em)? } }
+}
+
+/// The only length that can be infinite. It stays infinite in the style, so no radius in px is taken for one.
+priv fn read_radius(mut v: Values, em: f64) -> Length fails { BadValue } {
+    if v.is_at_sum() {
+        let start = v.at
+        let sum = read_sum(mut v, em)?
+        if !sum.has_share && sum.amount == std.f64.INFINITY { return .Px(std.f64.INFINITY) }
+        v.at = start
+    }
+    read_extent(mut v, em)?
 }
 
 /// The width, style and colour of one side, in any order. The style has to be there to have a line.
-priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Side fails { BadValue } {
+priv fn read_side(mut v: Values, em: f64, current: Wide) -> Side fails { BadValue } {
     let side = Side { solid: false, width: 3.0, color: .None }
     let seen = [false, false, false]
     while true {
@@ -391,7 +574,7 @@ priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Sid
 priv fn part_at(v: Values) -> u64 fails { BadValue } {
     if v.is_empty() { fail BadValue {} }
     match v.tokens[v.at] {
-        .Number { .. } | .Dimension { .. } => 0,
+        .Number { .. } | .Dimension { .. } | .Open("calc" | "min" | "max" | "clamp") => 0,
         .Word { name, .. } => match name {
             "thin" | "medium" | "thick" => 0,
             "none" | "hidden" | "solid" => 1,
@@ -405,9 +588,7 @@ priv fn read_line_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
     if v.take_word("thin") { return 1.0 }
     if v.take_word("medium") { return 3.0 }
     if v.take_word("thick") { return 5.0 }
-    let width = read_px(mut v, em)?
-    if width < 0.0 { fail BadValue {} }
-    width
+    read_width(mut v, em)?
 }
 
 priv fn read_line_style(mut v: Values) -> bool fails { BadValue } { pick(mut v, [("solid", true), ("none", false), ("hidden", false)])? }
@@ -426,12 +607,17 @@ priv fn border_part(name: str) -> Option<(u64, u64)> {
     .None
 }
 
-priv fn read_border_part(mut v: Values, em: f64, current: bvideo.contract.Color, side: u64, part: u64, mut sides: Four<Side>) -> () fails { BadValue } {
+priv fn read_border_part(mut v: Values, em: f64, current: Wide, side: u64, part: u64, mut sides: Four<Side>) -> () fails { BadValue } {
     let new = if side == 4 {
         read_sides(mut v, { mut v => read_part(mut v, em, current, part)? })?
     } else {
         Four.all(read_part(mut v, em, current, part)?)
     }
+    set_parts(new, side, part, mut sides)
+}
+
+/// `side` is 4 for all four, as in `border_part`.
+priv fn set_parts(new: Four<Side>, side: u64, part: u64, mut sides: Four<Side>) {
     if side == 0 || side == 4 { set_part(mut sides.a, new.a, part) }
     if side == 1 || side == 4 { set_part(mut sides.b, new.b, part) }
     if side == 2 || side == 4 { set_part(mut sides.c, new.c, part) }
@@ -439,7 +625,7 @@ priv fn read_border_part(mut v: Values, em: f64, current: bvideo.contract.Color,
 }
 
 /// A side of which only this part counts.
-priv fn read_part(mut v: Values, em: f64, current: bvideo.contract.Color, part: u64) -> Side fails { BadValue } {
+priv fn read_part(mut v: Values, em: f64, current: Wide, part: u64) -> Side fails { BadValue } {
     let side = Side { solid: false, width: 0.0, color: .None }
     match part {
         0 => side.width = read_line_width(mut v, em)?,
@@ -492,6 +678,11 @@ priv fn read_families(mut v: Values) -> Vec<str> fails { BadValue } {
     out
 }
 
+/// `parent` is the weight of the parent.
+priv fn read_any_weight(mut v: Values, parent: u32) -> u32 fails { BadValue } {
+    if v.take_word("bolder") { bolder(parent) } else if v.take_word("lighter") { lighter(parent) } else { read_weight(mut v)? }
+}
+
 priv fn read_weight(mut v: Values) -> u32 fails { BadValue } {
     if v.take_word("normal") { return 400 }
     if v.take_word("bold") { return 700 }
@@ -505,7 +696,7 @@ priv fn read_weight(mut v: Values) -> u32 fails { BadValue } {
 priv fn bolder(parent: u32) -> u32 { if parent < 350 { 400 } else if parent < 550 { 700 } else if parent < 900 { 900 } else { parent } }
 priv fn lighter(parent: u32) -> u32 { if parent < 100 { parent } else if parent < 550 { 100 } else if parent < 750 { 400 } else { 700 } }
 
-priv fn read_line_height(mut v: Values, em: f64) -> LineHeight fails { BadValue } {
+priv fn read_line_height(mut v: Values, em: f64, letters: f64) -> LineHeight fails { BadValue } {
     if v.take_word("normal") { return .Normal }
     if !v.is_empty() && v.tokens[v.at] is .Number { value: n, .. } {
         if n < 0.0 { fail BadValue {} }
@@ -513,9 +704,21 @@ priv fn read_line_height(mut v: Values, em: f64) -> LineHeight fails { BadValue 
         v.at += 1
         return .Times(times)
     }
+    if v.is_at_sum() {
+        let start = v.at
+        let sum = read_sum(mut v, em)?
+        if sum.is_number {
+            // The same limit as for a plain number.
+            if sum.amount.abs() > MAX_NUMBER { fail BadValue {} }
+            return .Times(std.f64.max(sum.amount, 0.0))
+        }
+        v.at = start
+    }
     match read_extent(mut v, em)? {
+        .Percent(p) => .Px(letters * p / 100.0),
         .Px(px) => .Px(px),
-        .Percent(p) => .Px(em * p / 100.0),
+        // Recorded: here a sum with a share counts from whole 1/64 px, and gives whole ones.
+        length => .Px((length.of((letters * 64.0).trunc() / 64.0) * 64.0).trunc() / 64.0),
     }
 }
 
@@ -592,7 +795,7 @@ priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {
     }
 }
 
-priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) -> Gradient fails { BadValue } {
+priv fn read_gradient(mut v: Values, em: f64, current: Wide) -> Gradient fails { BadValue } {
     v.expect(.Open("linear-gradient"))?
     let towards = Towards.Angle(180.0)
     if v.take_word("to") {
@@ -617,7 +820,12 @@ priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) ->
     }
     let stops: Vec<GradientStop> = []
     while true {
-        let color = read_color(mut v, current)?
+        let wide = read_wide(mut v, current)?
+        // One new form makes a browser mix in Oklab, and we mix in sRGB only: CSS Color 4,
+        // https://www.w3.org/TR/css-color-4/#interpolation-space. It says that `currentcolor` alone does not count as a new
+        // form, but Chromium 161 goes by the colour that it stands for: `testdata/gradient-colors.tsv`.
+        if !wide.is_old { fail BadValue {} }
+        let color = wide.painted()?
         // A colour with two places is two stops.
         let places = 0u64
         while places < 2 && !v.is_empty() && v.tokens[v.at] != .Comma && v.tokens[v.at] != .Close {
@@ -631,19 +839,19 @@ priv fn read_gradient(mut v: Values, em: f64, current: bvideo.contract.Color) ->
     Gradient { towards, stops }
 }
 
-priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> Vec<Shadow> fails { BadValue } {
+priv fn read_shadows(mut v: Values, em: f64, current: Wide) -> Vec<Shadow> fails { BadValue } {
     let out: Vec<Shadow> = []
     if v.take_word("none") { return out }
+    let painted = current.painted()?
     while true {
         let color: Option<bvideo.contract.Color> = .None
         if part_at(v)? == 2 { color = .Some(read_color(mut v, current)?) }
         let x = read_px(mut v, em)?
         let y = read_px(mut v, em)?
-        let blur = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
-        if blur < 0.0 { fail BadValue {} }
+        let blur = if at_value(v) && part_at(v)? == 0 { read_width(mut v, em)? } else { 0.0 }
         let spread = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
         if color.is_none() && at_value(v) { color = .Some(read_color(mut v, current)?) }
-        out.push(Shadow { x, y, blur, spread, color: color ?? current })
+        out.push(Shadow { x, y, blur, spread, color: color ?? painted })
         if v.is_empty() { return out }
         v.expect(.Comma)?
     }
@@ -662,6 +870,20 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
             },
             "translatex" => .Translate { x: read_length(mut v, em)?, y: ZERO },
             "translatey" => .Translate { x: ZERO, y: read_length(mut v, em)? },
+            // Without a perspective a depth of 0 moves nothing, but the element gets a layer.
+            "translatez" => {
+                read_no_depth(mut v, em)?
+                .Layer
+            },
+            "translate3d" => {
+                let x = read_length(mut v, em)?
+                v.expect(.Comma)?
+                let y = read_length(mut v, em)?
+                v.expect(.Comma)?
+                read_no_depth(mut v, em)?
+                out.push(.Layer)
+                Transform.Translate { x, y }
+            },
             "scale" => {
                 let x = read_scale(mut v)?
                 Transform.Scale { x, y: if v.take(.Comma) { read_scale(mut v)? } else { x } }
@@ -681,6 +903,44 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
         v.expect(.Close)?
     }
     out
+}
+
+/// A length of 0. Others are refused, because Chromium then paints also the elements inside in another way.
+priv fn read_no_depth(mut v: Values, em: f64) -> () fails { BadValue } {
+    if read_px(mut v, em)? != 0.0 { fail BadValue {} }
+}
+
+// The three properties of CSS Transforms 2, section 5. `testdata/check_transforms.mjs` shows that they are the same as
+// a list, also with a third value that does nothing.
+priv fn read_translate(mut v: Values, em: f64) -> Transform fails { BadValue } {
+    let x = read_length(mut v, em)?
+    let y = if v.is_empty() { ZERO } else { read_length(mut v, em)? }
+    if !v.is_empty() { read_no_depth(mut v, em)? }
+    .Translate { x, y }
+}
+
+/// Around the axis that points out of the screen, which is the only one that leaves the element flat.
+priv fn read_rotate(mut v: Values) -> Transform fails { BadValue } {
+    let has_axis = v.take_word("z")
+    if !has_axis && v.tokens.len() - v.at == 4 {
+        for wanted in [0.0f64, 0.0, 1.0] {
+            let .Number { value, .. } = v.next()? else { fail BadValue {} }
+            if value != wanted { fail BadValue {} }
+        }
+        has_axis = true
+    }
+    // Here 0 needs a unit, other than in `rotate()`.
+    if v.is_empty() || !(v.tokens[v.at] is .Dimension { .. }) { fail BadValue {} }
+    let angle = read_angle(mut v)?
+    if !has_axis { let _ = v.take_word("z") }
+    .Rotate(angle)
+}
+
+priv fn read_single_scale(mut v: Values) -> Transform fails { BadValue } {
+    let x = read_scale(mut v)?
+    let y = if v.is_empty() { x } else { read_scale(mut v)? }
+    if !v.is_empty() && read_scale(mut v)? != 1.0 { fail BadValue {} }
+    .Scale { x, y }
 }
 
 priv fn read_scale(mut v: Values) -> f64 fails { BadValue } {

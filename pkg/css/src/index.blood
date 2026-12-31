@@ -1,0 +1,105 @@
+/// Finds the selectors that can match an element, without asking all of them.
+namespace bvideo.css
+
+/// The selectors of a page. Each one is filed under one name that its last part needs: an id, otherwise a
+/// class, a tag or an attribute. So most elements never meet it.
+pub struct Index {
+    priv entries: Vec<Entry>
+    /// The values are places in `groups`.
+    priv ids: Map<str, u64>
+    priv classes: Map<str, u64>
+    priv tags: Map<str, u64>
+    priv attributes: Map<str, u64>
+    priv groups: Vec<Vec<u64>>
+    /// Those without such a name.
+    priv others: Vec<u64>
+}
+
+@derive(Copy)
+priv struct Entry {
+    list: u64
+    selector: u64
+    /// All that it needs is the name that it is filed under, as with `.a` and `*`. So whoever finds it knows the answer.
+    is_answered: bool
+}
+
+/// A selector that matches, or where it is not known. `list` and `selector` are for [[Selectors.get]].
+@derive(Copy, Eq, Show)
+pub struct Found { pub list: u64, pub selector: u64, pub answer: Answer }
+
+pub fn Index.new() -> Index { Index { entries: [], ids: Map.new(), classes: Map.new(), tags: Map.new(), attributes: Map.new(), groups: [], others: [] } }
+
+/// Adds all selectors of a list. The order of these calls is the order of the answers.
+pub fn Index.add(mut x: Index, s: Selectors, list: u64) {
+    for i in 0..s.lists[list].selectors.len() {
+        let parts = s.lists[list].selectors[i].parts
+        let id: Option<str> = .None
+        let class: Option<str> = .None
+        let tag: Option<str> = .None
+        let attribute: Option<str> = .None
+        let never = false
+        for one in parts[parts.len() - 1].simple {
+            match one {
+                .Id(name) => id = .Some(name.clone()),
+                .Class(name) => class = .Some(name.clone()),
+                .Tag(name) => tag = .Some(name.clone()),
+                // `[style]` is not known for any element, and `*|a` also means `b:a`.
+                .Attribute(wanted) => if !wanted.any_namespace && wanted.name != "style" { attribute = .Some(wanted.name.clone()) },
+                .Never => never = true,
+                _ => {},
+            }
+        }
+        if never { continue }
+        let place = x.entries.len()
+        let is_name = parts.len() == 1 && parts[0].simple.len() <= 1 && parts[0].simple.all({ one => one is .Id(_) | .Class(_) | .Tag(_) })
+        x.entries.push(Entry { list, selector: i, is_answered: is_name && s.lists[list].is_sure })
+        if id is .Some(name) {
+            file(mut x.ids, mut x.groups, name, place)
+        } else if class is .Some(name) {
+            file(mut x.classes, mut x.groups, name, place)
+        } else if tag is .Some(name) {
+            file(mut x.tags, mut x.groups, name, place)
+        } else if attribute is .Some(name) {
+            file(mut x.attributes, mut x.groups, name, place)
+        } else {
+            x.others.push(place)
+        }
+    }
+}
+
+priv fn file(mut names: Map<str, u64>, mut groups: Vec<Vec<u64>>, name: str, place: u64) {
+    if names.lookup(name) is .Some(group) {
+        groups[group].push(place)
+    } else {
+        names.insert(name.clone(), groups.len())
+        groups.push([place])
+    }
+}
+
+/// What [[Matcher.look]] says about every selector of the index, without those that do not match.
+pub fn Matcher.all(mut m: Matcher, s: Selectors, x: Index, page: Page, at: u64) -> Vec<Found> fails { TooMuchWork } {
+    let e = page.elements[at]
+    let places = std.mem.take(mut m.places)
+    places.clear()
+    for place in x.others { places.push(place) }
+    let groups: Vec<u64> = []
+    for a in e.attributes {
+        if a.name == "id" && x.ids.lookup(a.value) is .Some(group) { groups.push(group) }
+        if x.attributes.lookup(a.name) is .Some(group) { groups.push(group) }
+    }
+    for name in e.classes { if x.classes.lookup(name) is .Some(group) { groups.push(group) } }
+    if x.tags.lookup(e.tag) is .Some(group) { groups.push(group) }
+    // The same class can be there twice.
+    groups.sort()
+    for i in 0..groups.len() { if i == 0 || groups[i] != groups[i - 1] { for place in x.groups[groups[i]] { places.push(place) } } }
+    places.sort()
+    let out: Vec<Found> = []
+    for i in places {
+        let Entry { list, selector, is_answered } = x.entries[i]
+        let answer = Answer.Yes
+        if is_answered { m.step()? } else { answer = m.look(s, list, selector, page, at)? }
+        if answer != .No { out.push(Found { list, selector, answer }) }
+    }
+    m.places = move places
+    out
+}

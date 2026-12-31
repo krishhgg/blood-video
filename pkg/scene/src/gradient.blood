@@ -30,7 +30,7 @@ priv fn gradient_command(g: Gradient, shape: bvideo.contract.RoundedRect, x: f64
 /// spread evenly between their neighbours. One stop alone is a colour, and a display list needs two.
 priv fn stops_of(stops: Vec<GradientStop>, length: f64) -> Vec<bvideo.contract.Stop> {
     let n = stops.len()
-    let at: Vec<Option<f64>> = [s.at.map({ move l => match l { .Percent(p) => p / 100.0, .Px(px) => if length > 0.0 { px / length } else { 0.0 } } }) for s in stops]
+    let at: Vec<Option<f64>> = [s.at.map({ move l => match l { .Percent(p) => p / 100.0, .Px(_) | .Mixed { .. } => if length > 0.0 { l.of(length) / length } else { 0.0 } } }) for s in stops]
     if at[0].is_none() { at[0] = .Some(0.0) }
     if at[n - 1].is_none() { at[n - 1] = .Some(1.0) }
     let out: Vec<bvideo.contract.Stop> = []

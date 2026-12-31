@@ -1,0 +1,88 @@
+/// How a script asks the renderer for sizes while it runs, and waits for the answer.
+namespace bvideo.js
+
+const DESK_CALL_ENDED: i32 = 0
+const DESK_QUESTION: i32 = 1
+
+/// The place where one [[Runtime]] asks and one other thread answers. The thread that answers owns it, and
+/// [[Runtime.open_at]] gets its key. End it with [[Desk.close]]: from then on every question is an error, also one that waits, so a script never waits for
+/// a thread that is gone.
+pub linear struct Desk { priv id: u64 }
+
+/// The number of a [[Desk]], for the thread that has the runtime. It keeps nothing alive, and is never used twice.
+@derive(Copy, Eq, Show)
+pub struct DeskKey { priv id: u64 }
+
+pub struct Question {
+    /// The operations since the last question, as a whole SceneOps message. None if nothing has changed.
+    pub ops: Option<Vec<u8>>
+    /// The id of the element in SceneOps.
+    pub node: u32
+    /// All fonts that text may use at this moment, as in [[Evaluation]]. They take the place of those of the last question.
+    pub fonts: Vec<FontRequest>
+}
+
+pub enum Next {
+    /// Answer it with [[Desk.answer]] or [[Desk.refuse]]. If you do neither, the next [[Desk.next]] refuses it.
+    Asked(Question)
+    /// A [[Runtime.compositions]] or [[Runtime.evaluate]] has ended, with a result or an error. This comes once for each.
+    CallEnded
+    /// The runtime is closed or could not be opened. Nobody will ask any more.
+    Left
+}
+
+/// Fails with `OutOfMemory`.
+pub fn Desk.open() -> Desk needs { Engine } fails { Error } {
+    let id = Engine.desk_open()
+    if id == 0 { fail Error.OutOfMemory }
+    Desk { id }
+}
+
+pub fn Desk.close(move desk: Desk) needs { Engine } {
+    let Desk { id } = move desk
+    Engine.desk_close(id)
+}
+
+pub fn Desk.key(desk: Desk) -> DeskKey { DeskKey { id: desk.id } }
+
+/// For a thread that got the key and ends without a runtime. [[Runtime.close]] and a failed [[Runtime.open_at]] do the same.
+pub fn DeskKey.leave(key: DeskKey) needs { Engine } {
+    Engine.desk_leave(key.id)
+}
+
+/// Waits for what comes next.
+pub fn Desk.next(mut desk: Desk) -> Next needs { Engine } {
+    while true {
+        match Engine.desk_next(desk.id) {
+            DESK_CALL_ENDED => return .CallEnded,
+            DESK_QUESTION => (),
+            _ => return .Left,
+        }
+        let text = Vec.filled<u8>(Engine.desk_fonts_len(desk.id), 0)
+        let _ = Engine.desk_fonts_read(desk.id, mut text)
+        let fonts = try { std.json.decode<Vec<FontRequest>>(decode_text(text))? } catch {
+            std.json.Bad { .. } => {
+                desk.refuse("the bundle did not say which fonts there are")
+                continue
+            },
+        }
+        let ops: Option<Vec<u8>> = .None
+        if Engine.desk_has_ops(desk.id) {
+            let bytes = Vec.filled<u8>(Engine.desk_ops_len(desk.id), 0)
+            let _ = Engine.desk_ops_read(desk.id, mut bytes)
+            ops = .Some(bytes)
+        }
+        return .Asked(Question { ops, node: Engine.desk_node(desk.id), fonts })
+    }
+    .Left
+}
+
+/// At most 32 numbers. The script gets them as they are.
+pub fn Desk.answer(mut desk: Desk, numbers: Vec<f64>) needs { Engine } {
+    Engine.desk_answer(desk.id, numbers)
+}
+
+/// The script gets an `Error` with this text.
+pub fn Desk.refuse(mut desk: Desk, why: str) needs { Engine } {
+    Engine.desk_refuse(desk.id, std.bytes.of_str(why))
+}
