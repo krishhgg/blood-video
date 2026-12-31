@@ -57,7 +57,6 @@ test "a clip that cannot be decoded names its codec, and how to convert it" {
         for d in found { assert d.code == "BV5013" || d.fix.contains("ffmpeg -i clip.mp4 -c:v libvpx-vp9") && d.fix.contains("the name of the new file") }
         assert found.any({ d => d.message.contains("videos with H.264") })
         assert found.any({ d => d.message.contains("a WebM or Matroska file with AV1") })
-        assert found.any({ d => d.message.contains("videos with H.264") && d.fix.contains("instead of Html5Video") })
     }
 }
 
@@ -72,10 +71,16 @@ test "only a clip that has sound is reported for it" {
 
 priv fn webm(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("pkg/clip/testdata/webm/$name.webm")? }
 
+/// A film of 64x36 that shows picture `frame` of a clip in its own size, with rule 2 or 3 of `docs/contracts/video.md`.
+priv fn whole_film(rule: u64) -> str {
+    let place = element(1, if rule == 2 { "img" } else { "video" }, [("position", "absolute"), ("left", "0px"), ("top", "0px"), ("width", "64px")], [("src", "plain.webm")])
+    scripted(place, "writer.setVideo(1, frame / 30, $rule, 0, 0, 0, 0, ${if rule == 3 { 30u64 } else { 0 }})")
+}
+
 /// A film of 64x36 that shows picture `frame` of a clip in its own size, or two clips at half size beside an image.
 priv fn clip_film(is_whole: bool) -> str {
     let place: fn(u64, str, str, u64, str) -> str = { id, tag, src, left, size => element(id, tag, [("position", "absolute"), ("left", "${left}px"), ("top", "0px"), ("width", size.clone())], [("src", src.clone())]) }
-    if is_whole { return scripted(place(1, "img", "plain.webm", 0, "64px"), "writer.setVideo(1, frame / 30, 2, 0, 0, 0, 0, 0)") }
+    if is_whole { return whole_film(2) }
     let build = std.text.join([place(1, "img", "plain.webm", 0, "32px"), place(2, "canvas", "plain.webm", 32, "32px"), place(3, "img", "ours.webm", 16, "24px"), place(4, "img", "picture.png", 0, "8px")], "")
     scripted(build, "writer.setVideo(1, frame / 30, 2, 0, 0, 0, 0, 0); writer.setVideo(2, (23 - frame) / 30, 1, 0, 0, 0, 1, 0); writer.setVideo(3, frame % 7 / 30, 2, 0, 0, 0, 0, 0)")
 }
@@ -85,8 +90,8 @@ priv fn clip_files() -> Vec<(str, Vec<u8>)> needs { std.sys.Fs } fails { std.sys
     [("ours.webm", webm("ours")?), ("picture.png", picture), ("plain.webm", webm("plain")?)]
 }
 
-/// The pictures of a clip as `OffthreadVideo` shows them if the file names no matrix and has less than 720 rows.
-priv fn shown_by(bytes: Vec<u8>) -> Vec<Vec<u8>> needs { bvideo.codecs.VpxRead } fails { bvideo.contract.MediaError, bvideo.clip.Error } {
+/// The pictures of a clip in BT.601 with limited range, with the formulas of `element`.
+priv fn shown_by(bytes: Vec<u8>, element: bvideo.yuv.Element) -> Vec<Vec<u8>> needs { bvideo.codecs.VpxRead } fails { bvideo.contract.MediaError, bvideo.clip.Error } {
     let info = bvideo.clip.read_webm(bytes)?
     let out: Vec<Vec<u8>> = []
     let d = bvideo.codecs.Vp9Reader.open(info.width, info.height, 1)?
@@ -94,7 +99,7 @@ priv fn shown_by(bytes: Vec<u8>) -> Vec<Vec<u8>> needs { bvideo.codecs.VpxRead }
     for s in info.samples {
         let planes = Vec.filled<u8>(d.picture_size(), 0)
         d.read(bytes.view_of()[s.offset..s.offset + s.size.to_u64()], mut planes)?
-        out.push(to_rgba(bvideo.clip_store.Planes { width: info.width, height: info.height, bytes: planes }, bvideo.yuv.Look { element: .OffthreadVideo, matrix: .Bt601, full_range: false })?)
+        out.push(to_rgba(bvideo.clip_store.Planes { width: info.width, height: info.height, bytes: planes }, bvideo.yuv.Look { element, matrix: .Bt601, full_range: false })?)
     }
     out
 }
@@ -102,22 +107,25 @@ priv fn shown_by(bytes: Vec<u8>) -> Vec<Vec<u8>> needs { bvideo.codecs.VpxRead }
 @target(os: "linux")
 test "a frame shows its picture of a clip, in the colours of its element" {
     provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
-        let dir = std.test.TempDir.new()?
-        defer dir.close_quiet()
-        let (bundle, out) = (dir.join("bundle")?, dir.join("out")?)
-        write_bundle(bundle, std.bytes.of_str(clip_film(true)), clip_files()?)?
-        let p = open_project(bundle)?
-        defer Project.close(move p)
-        let video = film(24)?
-        assert short(looked(p, video, 0, 23, 3)?) == []
-        let stop = Stop.new()
-        defer stop.close()
-        let _ = p.save_pngs(video, "{}", 0, 23, 3, stop, out, false)?
-        let want = shown_by(webm("plain")?)?
-        assert want.len() == 24 && want[0] != want[1]
-        for n in 0u32..24u32 {
-            let saved = image.decode(std.sys.Fs.read(png_name(out, n))?, image.Caps.default())?
-            assert saved.pixels == want[n.to_u64()]
+        // The file names no matrix and has less than 720 rows.
+        let looks = [shown_by(webm("plain")?, .OffthreadVideo)?, shown_by(webm("plain")?, .Video)?]
+        assert looks[0].len() == 24 && looks[0][0] != looks[0][1] && looks[0][0] != looks[1][0]
+        for i in 0u64..2u64 {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let (bundle, out) = (dir.join("bundle")?, dir.join("out")?)
+            write_bundle(bundle, std.bytes.of_str(whole_film(i + 2)), clip_files()?)?
+            let p = open_project(bundle)?
+            defer Project.close(move p)
+            let video = film(24)?
+            assert std.text.join(short(looked(p, video, 0, 23, 3)?), ", ") == if i == 0 { "" } else { "BV5013 <Html5Video> 0/0" }
+            let stop = Stop.new()
+            defer stop.close()
+            let _ = p.save_pngs(video, "{}", 0, 23, 3, stop, out, false)?
+            for n in 0u32..24u32 {
+                let saved = image.decode(std.sys.Fs.read(png_name(out, n))?, image.Caps.default())?
+                assert saved.pixels == looks[i][n.to_u64()]
+            }
         }
     }
 }

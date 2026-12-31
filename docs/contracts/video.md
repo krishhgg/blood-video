@@ -98,6 +98,7 @@ The rule was found in recordings on Linux arm64. Then 15 new films were made on 
 | 4 | One or two pictures late |
 
 - **The original does not repeat itself.** On arm64 two equal runs with one tab showed other pictures in 17 of 680 frames, and one with four tabs in 63 of 680. For rules 1 and 2 that number was 0. A picture that is late in the original is not copied.
+- **At the start of a film the original can lack the clip.** Recorded on x64 on 31 December 2026, with 18 areas of one page: in frame 0, 13 of them showed only the background. A second recording of the same page, twice in one run, had this in 5 and in 10 of 54 pictures, also in frame 1, and 24 of the 54 pictures differed between the two. We always draw the clip.
 - **The half frame is one of the film,** and `playbackRate` does not change it. Recorded with speeds from 0.6 to 2.2. A time that is up to 1 ns below a whole microsecond counts as that microsecond (our choice).
 - **The clip must have an even rate.** With an uneven one the rule is wrong: 5 of 150 frames showed a newer picture, the same on both machines. In a gap from 1.2333 to 1.3167 s, the later picture was already there at 1.2667 s. So that is an error.
 - **Even** is decided from the starts of the pictures in the file alone, in ticks. All steps are equal, or both of these hold: a tick is 1 ms or shorter, and every picture starts less than one tick beside its place on an even line from the first start to the last. Exactly one tick beside it is uneven. If the steps differ and a tick is longer than 1 ms, or if there is only one picture, the file cannot tell, and that is an error too.
@@ -106,6 +107,7 @@ The rule was found in recordings on Linux arm64. Then 15 new films were made on 
 **The warning** is BV5013, "drawn, but the picture may differ", and comes once for each film. The feature it names is the element. **Its text is always the same,** so no worker has to know what another one saw, and any number of workers gives the same report. It says:
 
 - that the original can show an older picture in some frames, one or two pictures late, and that ours always shows the one that the rule gives
+- that the original can lack the clip in the first frame of the film, as it did in 13 of 18 areas of our recording
 - that, if the box starts between whole pixels, the right and the lower edge can be one pixel further out in the original
 - that `OffthreadVideo` is exact in both
 
@@ -237,20 +239,23 @@ Recorded with H.264 clips of flat colours, made by libx264. `Html5Video` was rec
 
 ### VP9 in WebM
 
-Recorded on 30 December 2026 on Linux x64, with 55 clips of flat colours and the same Remotion and Chromium as above: each row at 640 x 360 and 1280 x 720, the first also at heights of 576, 718 and 1080, and three others at 1080. `Html5Video` was not recorded, so it is an error with every VP9 clip. Before the run we wrote down what we expected, and a cell that came out differently is an error here too, marked with "missed".
+Recorded on 30 December 2026 on Linux x64, with 55 clips of flat colours and the same Remotion and Chromium as above: each row at 640 x 360 and 1280 x 720, the first also at heights of 576, 718 and 1080, and three others at 1080. `Html5Video` followed on 31 December with the same clips. Before each run we wrote down what we expected, and a cell that came out differently is an error here too, marked with "missed".
 
-| The stream says | The track says | `Video` | `OffthreadVideo` |
-|---|---|---|---|
-| limited, no matrix | nothing, or limited range, or that with primaries BT.709 and transfer sRGB | BT.709, limited | by the height, limited |
-| limited, no matrix | limited range and a matrix: BT.709 or code 6, alone or with the same transfer and primaries | what the track says | an error (missed: it goes by the height) |
-| limited, BT.601 as VP9 code 1 | nothing | an error (missed) | BT.601, limited |
-| full, no matrix, at 640 x 360 or 1280 x 720 | nothing, or full range | an error (missed: BT.709, full) | BT.601, full |
-| BT.709 or SMPTE 170M, limited or full | nothing, or the same | what both say | what both say |
-| BT.709, limited | the same with the transfer sRGB | BT.709, limited | BT.709, limited |
-| BT.709 or SMPTE 170M, limited | the other one, limited | the track | the stream |
-| BT.709, limited or full | BT.709 with the other range | the track | the stream |
+| The stream says | The track says | `Video` | `OffthreadVideo` | `Html5Video` |
+|---|---|---|---|---|
+| limited, no matrix | nothing, or limited range, or that with primaries BT.709 and transfer sRGB | BT.709, limited | by the height, limited | BT.601, limited |
+| limited, no matrix | limited range and only the matrix: BT.709 or code 6 | what the track says | an error (missed: it goes by the height) | BT.601, limited |
+| limited, no matrix | limited range and matrix, transfer and primaries, all BT.709 or all code 6 | what the track says | an error (missed: it goes by the height) | what the track says |
+| limited, BT.601 as VP9 code 1 | nothing | an error (missed) | BT.601, limited | BT.601, limited |
+| full, no matrix | nothing, or full range | an error (missed: BT.709, full) | BT.601, full, at 640 x 360 or 1280 x 720 | BT.601, **limited** |
+| BT.709 or SMPTE 170M, limited or full | nothing, or the same | what both say | what both say | what both say |
+| BT.709, limited | the same with the transfer sRGB | BT.709, limited | BT.709, limited | BT.709, limited |
+| BT.709 or SMPTE 170M, limited | the other one, limited | the track | the stream | the track |
+| BT.709, limited or full | BT.709 with the other range | the track | the stream | the track |
 
 So `OffthreadVideo` reads the stream only, and `Video` believes the track where it names something. That a named matrix holds at every size, and that the height decides at the heights between the recorded ones, is our choice, as above. All other combinations are an error. The formulas are those of H.264, and every square was exact.
+
+**`Html5Video` reads BT.601 with limited range if the stream names no matrix, unless the track names all three.** Neither the size nor full range changes that, and it is not the rule of H.264, where the height decides. In the first run 44 of 55 clips were as expected, and the 11 others all had this in common. So it was found after looking. Then it was judged once with 28 new clips, with other colours at 480 x 270, 960 x 720, 1440 x 1080 and 1080 x 1920, and the expectation written down before: 28 of 28. That it holds at all other sizes is our choice.
 
 **So one picture of one file can have up to three results.** The decoder and the DisplayList have to know which one is meant.
 
@@ -372,6 +377,6 @@ These must be recorded before code depends on them:
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Pixels that are not square:** the size is recorded, the scaling is not compared.
 - **Why ties of `Html5Video`** sometimes show the older picture.
-- **Colours:** the combinations that [the table](#colours) does not have, full range without a matrix at other sizes than 640 x 360 and 1280 x 720, VP9 in `Html5Video`, other codecs, and HDR with `toneMapped`.
+- **Colours:** the combinations that [the table](#colours) does not have, full range without a matrix at other sizes than 640 x 360 and 1280 x 720 (known only for VP9 in `Html5Video`), other codecs, and HDR with `toneMapped`.
 - **A new parameter set in an earlier group of pictures.** The decoder starts at the group of the picture that it is asked for, so it does not see one that came before. The later pictures are then read with the description of the track. What the two components show for such a file was not recorded.
 - **Transparent clips.** `OffthreadVideo` needs `transparent` for them.

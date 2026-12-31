@@ -64,29 +64,29 @@ test "the height decides where the file says nothing" {
 test "each row of the contract's table of VP9 colours" {
     let (limited, full) = (Option.Some(false), Option.Some(true))
     let rows: [(u8, bool, u16, u16, u16, Option<bool>, str, str); 24] = [
-        (0, false, 0, 0, 0, .None, "709 601 -", "709 709 -"),
-        (2, false, 0, 0, 0, .None, "709 709 -", "709 709 -"),
-        (1, false, 0, 0, 0, .None, "- 601 -", "- 601 -"),
-        (3, false, 0, 0, 0, .None, "601 601 -", "601 601 -"),
-        (0, true, 0, 0, 0, .None, "- 601f -", "- 601f -"),
-        (2, true, 0, 0, 0, .None, "709f 709f -", "709f 709f -"),
-        (3, true, 0, 0, 0, .None, "601f 601f -", "601f 601f -"),
-        (2, false, 1, 1, 1, limited, "709 709 -", "709 709 -"),
-        (3, false, 6, 6, 6, limited, "601 601 -", "601 601 -"),
-        (2, true, 1, 1, 1, full, "709f 709f -", "709f 709f -"),
-        (3, true, 6, 6, 6, full, "601f 601f -", "601f 601f -"),
-        (0, false, 1, 1, 1, limited, "709 - -", "709 - -"),
-        (0, false, 6, 6, 6, limited, "601 - -", "601 - -"),
-        (0, false, 0, 0, 1, limited, "709 - -", "709 - -"),
-        (0, false, 0, 0, 6, limited, "601 - -", "601 - -"),
-        (0, false, 0, 0, 0, limited, "709 601 -", "709 709 -"),
-        (0, true, 0, 0, 0, full, "- 601f -", "- 601f -"),
-        (0, false, 1, 13, 0, limited, "709 601 -", "709 709 -"),
-        (2, false, 1, 13, 1, limited, "709 709 -", "709 709 -"),
-        (2, false, 6, 6, 6, limited, "601 709 -", "601 709 -"),
-        (3, false, 1, 1, 1, limited, "709 601 -", "709 601 -"),
-        (2, false, 1, 1, 1, full, "709f 709 -", "709f 709 -"),
-        (2, true, 1, 1, 1, limited, "709 709f -", "709 709f -"),
+        (0, false, 0, 0, 0, .None, "709 601 601", "709 709 601"),
+        (2, false, 0, 0, 0, .None, "709 709 709", "709 709 709"),
+        (1, false, 0, 0, 0, .None, "- 601 601", "- 601 601"),
+        (3, false, 0, 0, 0, .None, "601 601 601", "601 601 601"),
+        (0, true, 0, 0, 0, .None, "- 601f 601", "- 601f 601"),
+        (2, true, 0, 0, 0, .None, "709f 709f 709f", "709f 709f 709f"),
+        (3, true, 0, 0, 0, .None, "601f 601f 601f", "601f 601f 601f"),
+        (2, false, 1, 1, 1, limited, "709 709 709", "709 709 709"),
+        (3, false, 6, 6, 6, limited, "601 601 601", "601 601 601"),
+        (2, true, 1, 1, 1, full, "709f 709f 709f", "709f 709f 709f"),
+        (3, true, 6, 6, 6, full, "601f 601f 601f", "601f 601f 601f"),
+        (0, false, 1, 1, 1, limited, "709 - 709", "709 - 709"),
+        (0, false, 6, 6, 6, limited, "601 - 601", "601 - 601"),
+        (0, false, 0, 0, 1, limited, "709 - 601", "709 - 601"),
+        (0, false, 0, 0, 6, limited, "601 - 601", "601 - 601"),
+        (0, false, 0, 0, 0, limited, "709 601 601", "709 709 601"),
+        (0, true, 0, 0, 0, full, "- 601f 601", "- 601f 601"),
+        (0, false, 1, 13, 0, limited, "709 601 601", "709 709 601"),
+        (2, false, 1, 13, 1, limited, "709 709 709", "709 709 709"),
+        (2, false, 6, 6, 6, limited, "601 709 601", "601 709 601"),
+        (3, false, 1, 1, 1, limited, "709 601 709", "709 601 709"),
+        (2, false, 1, 1, 1, full, "709f 709 709f", "709f 709 709f"),
+        (2, true, 1, 1, 1, limited, "709 709f 709", "709 709f 709"),
         // Not recorded.
         (3, false, 6, 6, 6, full, "- - -", "- - -"),
     ]
@@ -113,6 +113,15 @@ test "colours of VP9 that were not recorded are refused" {
         let .Says(track) = i.colours else { assert false; return }
         assert "$space $m ${looks(Info { colours: .Vp9 { stream: bvideo.vp9.Colours { space, full_range: is_full }, track }, ..i })}" == "$space $m - - -"
     }
+    // At other sizes full range without a matrix is known for one element only.
     let .Says(nothing) = clip_with(0, 0, 0, .None, 1920, 1080).colours else { assert false; return }
-    assert looks(Info { colours: .Vp9 { stream: bvideo.vp9.Colours { space: 0, full_range: true }, track: nothing }, ..clip_with(0, 0, 0, .None, 1920, 1080) }) == "- - -"
+    assert looks(Info { colours: .Vp9 { stream: bvideo.vp9.Colours { space: 0, full_range: true }, track: nothing }, ..clip_with(0, 0, 0, .None, 1920, 1080) }) == "- - 601"
+}
+
+test "without a matrix Html5Video does not look at the size of a VP9 clip" {
+    let .Says(nothing) = clip_with(0, 0, 0, .None, 64, 64).colours else { assert false; return }
+    for (width, height) in [(480u32, 270u32), (640, 719), (960, 720), (1080, 1920), (1440, 1080)] { for full_range in [false, true] { for turn in [Turn.None, .Right] {
+        let i = Info { turn, colours: .Vp9 { stream: bvideo.vp9.Colours { space: 0, full_range }, track: nothing }, ..clip_with(0, 0, 0, .None, width, height) }
+        assert "$width $height ${one_look(i, .Html5)}" == "$width $height 601"
+    } } }
 }
