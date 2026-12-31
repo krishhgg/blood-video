@@ -16,8 +16,10 @@ const PASS_IN = "Pass the value in as a prop, or look for an option of the packa
 /**
  * What is known of an object: nobody touches the page, so no input waits, and this browser has no plugins.
  * https://wicg.github.io/is-input-pending/#dom-scheduling-isinputpending
+ * The network is always the same fast one, as our reference Chromium said in three starts. How many megabits it has differs from start to
+ * start, so that stays an error. https://wicg.github.io/netinfo/#networkinformation-interface
  */
-const KNOWN: Record<string, object> = { userActivation: { isActive: false, hasBeenActive: false }, plugins: { length: 0 }, mimeTypes: { length: 0 }, scheduling: { isInputPending: () => false } };
+const KNOWN: Record<string, object> = { userActivation: { isActive: false, hasBeenActive: false }, plugins: { length: 0 }, mimeTypes: { length: 0 }, scheduling: { isInputPending: () => false }, connection: { effectiveType: "4g", saveData: false } };
 const names = (list: string) => list.trim().split(/\s+/);
 
 function parts(): Map<string, unknown> {

@@ -95,6 +95,9 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   listSupports: ['document.createElement("p").classList.supports("a")', "DOMTokenList.prototype.supports"],
   documentPart: ["document.cookie", "document.cookie"],
   documentWrite: ["(document.madeUp = 1, 1)", "document.madeUp"],
+  connectionSpeed: ["navigator.connection.downlink", "navigator.connection.downlink"],
+  connectionTime: ["navigator.connection.rtt", "navigator.connection.rtt"],
+  connectionChange: ["navigator.connection.addEventListener('change', () => {})", "navigator.connection.addEventListener"],
   schedulingPart: ["navigator.scheduling.other", "navigator.scheduling.other"],
   listMadeUp: ["HTMLCollection.prototype.madeUp", "HTMLCollection.prototype.madeUp"],
   listItem: ["FileList.prototype.item", "FileList.prototype.item"],
@@ -111,14 +114,14 @@ const script = await (async () => {
     const inPackage = join(folder, "node_modules/asks-window");
     mkdirSync(inPackage, { recursive: true });
     writeFileSync(join(inPackage, "package.json"), '{ "name": "asks-window", "main": "index.js" }');
-    writeFileSync(join(inPackage, "index.js"), 'exports.loaded = typeof window; exports.same = (w) => { const mine = window; return mine === w && typeof mine.addEventListener === "function" && mine.innerWidth; };');
+    writeFileSync(join(inPackage, "index.js"), 'exports.loaded = typeof window; exports.speed = typeof navigator === "object" && navigator.connection ? navigator.connection.effectiveType : null; exports.same = (w) => { const mine = window; return mine === w && typeof mine.addEventListener === "function" && mine.innerWidth; };');
     writeFileSync(join(folder, "package.json"), "{}");
     cpSync(dirname(fileURLToPath(import.meta.resolve("scheduler/package.json"))), join(folder, "node_modules/scheduler"), { recursive: true });
     writeFileSync(join(folder, "index.jsx"), `
       import { createElement as h, useEffect, useRef, useState } from "react";
       import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
       import { unstable_ImmediatePriority as ImmediatePriority, unstable_LowPriority as LowPriority, unstable_NormalPriority as NormalPriority, unstable_scheduleCallback as scheduleCallback } from "scheduler";
-      import { loaded, same } from "asks-window";
+      import { loaded, same, speed } from "asks-window";
       const early = typeof window;
       const asked = [${MESSAGES.map(([code]) => `(a, b, channel, log) => { ${code} }`).join(",\n")}];
       const heard = [];
@@ -134,7 +137,7 @@ const script = await (async () => {
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
         loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
         states: () => h("p", null, JSON.stringify([...states, document.readyState])),
-        inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
+        inPackage: () => h("p", null, JSON.stringify([early, loaded, speed, same(window)])),
         /** Each question begins in an animation frame of its own, and is answered 60 ms later. */
         messages: ({ from }) => {
           const [text, setText] = useState("");
@@ -234,7 +237,7 @@ test("window answers as a browser does", async () => {
 test("what a browser has and we do not is an error with its name, also if it is caught", async () => {
   for (const [scene, [, feature]] of Object.entries(REFUSED)) await inBoth(async (show) => assert.deepEqual((await show(scene)).said, [`BV3007 ${feature}`], scene));
 });
-test("a package has the same window, also while it loads", () => inBoth(async (show) => assert.deepEqual(await show("inPackage"), { text: '["object","object",6]', said: [] })));
+test("a package has the same window, also while it loads", () => inBoth(async (show) => assert.deepEqual(await show("inPackage"), { text: '["object","object","4g",6]', said: [] })));
 test("listeners from the top of a module hear once that the page has loaded, before the first component", () =>
   inBoth(async (show) => {
     for (const frame of [0, 1]) assert.deepEqual((await show("loaded", frame)).text, JSON.stringify(HEARD), String(frame));
