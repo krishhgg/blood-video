@@ -518,7 +518,9 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if s.clips_to_text && (has_background || has_layer) && p.is_box_on_page(at) {
         p.refuse(at, "background-clip", "a background that only the letters show is not supported", "Remove `background-clip: text`, and give the text a `color`.")
     }
-    if !(s.back.clips.is_empty() && s.back.origins.is_empty()) && (has_background || has_layer) { return p.ring(at, shape) }
+    // Without a border `padding-box` and `border-box` are the same, so these change nothing then.
+    let has_boxes = !(s.back.clips.is_empty() && s.back.origins.is_empty()) && [s.border.a, s.border.b, s.border.c, s.border.d].any({ side => side.width > 0 })
+    if has_boxes && (has_background || has_layer) { return p.ring(at, shape) }
     let is_round = shape.radii != SQUARE_RADII
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.

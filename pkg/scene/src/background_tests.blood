@@ -82,6 +82,26 @@ test "several images that cannot be drawn together are reported" {
     }
 }
 
+/// What is drawn of a box with this style, about which nothing may be reported.
+priv fn commands_of(style: str) -> Vec<bvideo.contract.Command> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; left: 3px; width: 90px; height: 60px; padding: 7px; $style\"></div>"))?
+    let Painted { list, found, .. } = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert "$style ${found.list.len()}" == "$style 0"
+    list.commands.clone()
+}
+
+/// CSS Backgrounds 3, sections 3.7 and 3.8, and CSS 2.2, section 8.1: without a border its edge is the padding edge.
+test "boxes for a background change nothing in an element without a border" {
+    for style in ["background: red", "background: red; border-radius: 9px", "background: linear-gradient(red, blue)", "background: linear-gradient(red, blue) 5px 3px / 40px 30px", "background: linear-gradient(red, #00f8), blue", "background: red; border: 0 solid blue"] {
+        let plain = commands_of(style)?
+        assert plain.len() > 0
+        for boxes in ["background-clip: padding-box", "-webkit-background-clip: padding-box", "background-origin: border-box", "background-clip: padding-box, border-box; background-origin: border-box"] {
+            assert commands_of("$style; $boxes")? == plain
+        }
+    }
+}
+
 test "two backgrounds that make a border are drawn, and other boxes for backgrounds are reported" {
     provide { std.sys.Host } {
         let border = "border: 2px solid transparent"
@@ -105,7 +125,8 @@ test "two backgrounds that make a border are drawn, and other boxes for backgrou
             ("$border; background: linear-gradient(#fff, #eee) padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: linear-gradient(#fff8, #fff8) padding-box, $lower border-box", "BV5010 background-clip")
             // A border that is not clear, has two widths, or is not there.
             ("border: 2px solid #0001; background: $white padding-box, $lower border-box", "BV5010 background-clip"), ("$border; border-left-width: 3px; background: $white padding-box, $lower border-box", "BV5010 background-clip")
-            ("background: $white padding-box, $lower border-box", "BV5010 background-clip")
+            ("background: $white padding-box, $lower border-box", ""), ("background: red; background-clip: padding-box", ""), ("border: 0 solid red; background: red; background-clip: padding-box", "")
+            ("$border; background: red; background-clip: padding-box", "BV5010 background-clip"), ("border-top: 1px solid red; background: red; background-clip: padding-box", "BV5010 background-clip")
             // A size, a colour, and another number of images.
             ("$border; background: $white 0 0 / 5px 5px padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: $white padding-box, $lower border-box red", "BV5010 background-clip")
             ("$border; background: $white padding-box, $lower border-box; background-image: $white", "BV5010 background-clip")
