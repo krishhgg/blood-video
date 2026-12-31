@@ -72,11 +72,11 @@ test("asks for the same fonts as document.fonts.add()", async (t) => {
 });
 
 /** They change the letters or their place, and nothing here can do that yet. A font without a name is of no use to anybody. */
-const REFUSED = ["featureSettings", "ascentOverride", "descentOverride", "lineGapOverride"];
+const REFUSED = ["variant", "featureSettings", "ascentOverride", "descentOverride", "lineGapOverride"];
 
 test("takes and refuses what version 4.0.550 does, apart from what is listed", async (t) => {
   const refusedHere = ({ options }: Observed["cases"][number]) => !!options && (REFUSED.some((name) => name in options) || !("family" in options));
-  assert.equal(observed.cases.filter((one) => one.end === "resolves" && refusedHere(one)).length, 5);
+  assert.equal(observed.cases.filter((one) => one.end === "resolves" && refusedHere(one)).length, 6);
   for (const one of observed.cases) {
     const works = one.end === "resolves" && !refusedHere(one);
     await inBoth(t, `

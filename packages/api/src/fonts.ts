@@ -21,7 +21,7 @@ export interface LoadFontOptions {
 const EXAMPLE = 'loadFont({ family: "Inter", url: staticFile("Inter-Regular.woff2") })';
 /** Recorded: capitals are fine, more can follow after ? or #, and the ending can also be behind a #. */
 const hasKnownEnding = (url: string) => /\.(woff2?|otf|ttf)(?![^?#])/i.test(url);
-/** Recorded: these reach the FontFace as they are. Any other option is ignored. */
+/** Recorded: these reach the FontFace as they are. Any other option is ignored, also sizeAdjust and variationSettings. */
 const PASSED_ON = ["weight", "style", "stretch", "unicodeRange", "featureSettings", "ascentOverride", "descentOverride", "lineGapOverride", "variant"];
 
 function faceOf(options: Partial<LoadFontOptions> | null | undefined): FontFace {
