@@ -687,7 +687,7 @@ test "nothing is painted in the box of a missing image" {
     }
 }
 
-priv const PAGES: [str; 85] = [
+priv const PAGES: [str; 86] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins", "block-min-max", "blocks-in-elements", "border-widths", "border-widths-2", "box-sizing", "boxes-in-moved-text", "boxes-in-text", "boxes-in-words", "content-sizes", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
@@ -696,6 +696,7 @@ priv const PAGES: [str; 85] = [
     "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "svg-dashes", "svg-frames", "svg-icons", "svg-shapes", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",
     "text-wrap", "thin-boxes", "thin-clips", "transform-nested", "transform-text", "transforms",
+    "svg-transforms",
 ]
 
 test "the largest images and margins stay within the limits" {
