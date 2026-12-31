@@ -2,7 +2,7 @@
 // If frames can come in any order, there is still no window: typeof window is "undefined", and any other part of it is BV3007. If the time
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
-import { isEvaluating, only, pageSize, videoTime } from "./environment.ts";
+import { isEvaluating, only, pageSize, tellAbsent, videoTime } from "./environment.ts";
 import { elementOf } from "./element.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
@@ -66,6 +66,11 @@ const FIXED_PARTS: object = Object.freeze(Object.defineProperties({}, Object.fro
 // ---- The window, if the time follows the video. Every frame comes after the one before, so what a project writes to it can stay.
 
 const NOT_HERE = "this part of the browser does not exist here";
+/**
+ * Packages ask for it before they choose how to draw. canvas-confetti does so while it loads, and draws without a worker if there is none. So
+ * the answer is that it is not there, with a warning.
+ */
+const ABSENT = "OffscreenCanvas";
 const PASS_IN = "Pass the value in as a prop, or look for an option of the package that works without a browser.";
 function openWindow(): object {
   knowKinds((value) => elementOf(value) !== null, (value) => value === page);
@@ -73,12 +78,15 @@ function openWindow(): object {
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */
   const isMissing = (name: string | symbol): name is string => typeof name === "string" && !Reflect.has(globalThis, name) && (values.has(name) || attributes.has(name) || readOnly.has(name));
+  const sayAbsent = (): undefined => tellAbsent(`window.${ABSENT}`);
+  /** False if the project has put its own in the place. */
+  const isAbsent = (name: string | symbol): boolean => name === ABSENT && (Reflect.getOwnPropertyDescriptor(globalThis, name)?.get as unknown) === sayAbsent;
   const report = (name: string, why = NOT_HERE, fix = PASS_IN) => refuse("browserGlobal", `window.${name}`, why, fix);
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
   const ours = new Map(Object.entries(PARTS));
-  for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
+  for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, name === ABSENT ? sayAbsent : () => missingFunction(name, NOT_HERE, PASS_IN));
   for (const [name, get] of ours) {
     const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });
     Object.defineProperty(globalThis, name, { get, set, enumerable: true, configurable: true });
@@ -93,7 +101,7 @@ function openWindow(): object {
       return isMissing(name) ? report(name) : (Reflect.get(target, name) as unknown);
     },
     // Code that asks takes the way that it takes in a browser. If it then uses the part, that is reported.
-    has: (target, name) => Reflect.has(target, name) || isMissing(name),
+    has: (target, name) => (isAbsent(name) ? sayAbsent() !== undefined : Reflect.has(target, name) || isMissing(name)),
     set(target, name, value) {
       if (typeof name === "string" && readOnly.has(name)) return false; // As in a browser: a TypeError in strict code, and nothing in other code.
       if (isMissing(name) && attributes.has(name)) report(`${name} =`, "a browser would do something with this value, and nothing would happen here", "Remove it.");
@@ -101,6 +109,7 @@ function openWindow(): object {
     },
     // Our methods are behind getters, which a browser does not have there. A getter of the project is not called.
     getOwnPropertyDescriptor(target, name) {
+      if (isAbsent(name)) return sayAbsent();
       if (isMissing(name)) return report(name);
       const found = Reflect.getOwnPropertyDescriptor(target, name);
       if (typeof name !== "string") return found;
