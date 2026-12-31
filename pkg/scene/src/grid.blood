@@ -639,10 +639,13 @@ priv fn area_of(sizes: Vec<i64>, starts: Vec<i64>, from: u64, count: u64) -> i64
 
 /// Widths of the contents of a grid: those of its columns, when each is as narrow or as wide as its contents.
 priv fn grid_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> (i64, i64) fails { TooComplex } {
-    let cells = place_items(boxes, at, mut l)?
-    let _ = refuse_images(boxes, at, cells, false, mut l)?
+    let s = boxes[at].style
+    let is_empty = s.contained != .No
+    // A contained grid counts as one without items, which has only its named columns: CSS Containment 2, section 3.1.
+    let cells = if is_empty { Cells { items: [], columns: s.grid.columns, rows: [] } } else { place_items(boxes, at, mut l)? }
+    if !is_empty { let _ = refuse_images(boxes, at, cells, false, mut l)? }
     let needs = column_needs(boxes, faces, at, cells, mut l)?
-    let gap = resolve(boxes[at].style.column_gap, 0)
+    let gap = resolve(s.column_gap, 0)
     let gaps = gap * std.num.max(cells.columns.len().to_i64() - 1, 0)
     (sum_of(size_tracks(cells.columns, needs, .Narrowest, gap, false, cells.columns_repeat, boxes[at].source, mut l)?) + gaps, sum_of(size_tracks(cells.columns, needs, .Widest, gap, false, cells.columns_repeat, boxes[at].source, mut l)?) + gaps)
 }

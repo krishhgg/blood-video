@@ -7,6 +7,37 @@ test "layouts with container-type are as in Chromium" {
     }
 }
 
+test "grids and their items with container-type are as in Chromium" {
+    provide { std.sys.Host } {
+        let (exact, close, wrong, refused) = compare_grids("grid-contained.txt", 1.0, faces()?)?
+        assert std.text.join(wrong, "\n") == ""
+        assert "$exact $close ${refused.len()}" == "162 0 28"
+    }
+}
+
+/// The boxes in whole px, or the codes.
+priv fn all_boxes(html: str) -> str fails { BadScene } {
+    let (boxes, codes) = page(html, 640, 360)?
+    if !codes.is_empty() { return std.text.join(codes, " ") }
+    let shown = [match b { .Some((x, y, w, h)) => "${x / 64},${y / 64},${w / 64},${h / 64}", .None => "-" } for b in boxes]
+    std.text.join(shown, " ")
+}
+
+test "a container on a grid counts as one without items" {
+    let row: fn(str) -> str = { css => "<div style=\"display: flex; align-items: start\"><div style=\"display: grid; $css\"><div style=\"width: 50px; height: 9px\"></div></div></div>" }
+    // Its named columns and the gaps between them stay, and those that only an item makes do not. The row is as high as the item.
+    assert all_boxes(row("container-type: inline-size"))?.split(" ")[1] == "0,0,0,9"
+    assert all_boxes(row("container-type: inline-size; grid-template-columns: 20px auto 30px; gap: 4px"))?.split(" ")[1] == "0,0,58,9"
+    assert all_boxes(row("grid-template-columns: 20px auto 30px; gap: 4px"))?.split(" ")[1] == "0,0,58,9"
+    assert all_boxes(row("container-type: size"))? == "BV5001"
+}
+
+test "a column takes no width from an item that is a container, and a cqw in it counts from its width" {
+    let grid: fn(str) -> str = { css => "<div style=\"display: grid; width: 200px; grid-template-columns: auto minmax(0, 1fr); justify-items: stretch\"><div style=\"$css\"><div style=\"width: 50cqw; height: 20cqw\"></div></div><div style=\"container-type: inline-size\"><div style=\"width: 50cqw; height: 20cqw\"></div></div></div>" }
+    // The first column has only the padding, so the second one gets 180 px, and half of it is 90.
+    assert all_boxes(grid("container-type: inline-size; padding: 0 10px"))? == "0,0,200,36 0,0,20,36 10,0,0,0 20,0,180,36 20,0,90,36"
+}
+
 priv fn contained(style: str) -> Contained { styled(style).contained }
 
 test "containers" {
