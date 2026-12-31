@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# Installs ffmpeg on GitHub's Ubuntu machines. The packages stay in a folder that the job caches, because the mirror is
-# sometimes so slow that it alone used up the time of a job.
+# install-ffmpeg-ci.sh FOLDER : installs ffmpeg from Ubuntu. Its packages stay in FOLDER, and the next run takes them from there.
 set -euo pipefail
-keep=${1:?"Give the folder for the packages."}
+
+keep=$1
 install() { sudo apt-get install -y --no-install-recommends "$@"; }
 
-if ls "$keep"/*.deb > /dev/null 2>&1; then
-  if install "$keep"/*.deb; then exit 0; fi
-  echo "The kept packages do not fit this machine, so they are downloaded again."
+if compgen -G "$keep/*.deb" > /dev/null; then
+  # With its lists, apt downloads the same packages again. Without them it knows only the files here and what is installed,
+  # and no place to download from.
+  lists=$(mktemp -d)
+  if install -o Dir::State::lists="$lists" "$keep"/*.deb; then exit 0; fi
+  echo "The kept packages do not fit. They are loaded again."
 fi
+
 sudo apt-get update
+sudo apt-get clean
 install -o APT::Keep-Downloaded-Packages=true ffmpeg
 mkdir -p "$keep"
+rm -f "$keep"/*.deb
 cp /var/cache/apt/archives/*.deb "$keep/"
