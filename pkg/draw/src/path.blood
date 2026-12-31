@@ -197,12 +197,6 @@ priv fn put_edge(mut all: Edges, mut edges: Vec<Edge>, p: Spot, q: Spot, command
 /// How far the middle of the quadratic curve with the same three points is from the middle of the conic.
 priv fn distance_of_conic(a: Spot, c: Spot, b: Spot, w: f64) -> f64 { (1.0 - w) / (4.0 * (1.0 + w)) * length_of(a, c, b) }
 
-/// The length of `a - 2 c + b`.
-priv fn length_of(a: Spot, c: Spot, b: Spot) -> f64 {
-    let (x, y) = (a.x - 2.0 * c.x + b.x, a.y - 2.0 * c.y + b.y)
-    std.f64.sqrt(x * x + y * y)
-}
-
 /// Draws an arc as `n` quadratic curves of equal angle, a power of two.
 priv fn Tracer.add_conic(mut t: Tracer, curve: (Spot, Spot, Spot), w: f64, n: u64, mut all: Edges, command: u64) -> () fails { Error } {
     let (a, c, b) = curve

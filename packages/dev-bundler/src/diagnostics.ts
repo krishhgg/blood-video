@@ -41,7 +41,7 @@ export const CODES = {
   badOption: "BV1018",
   suspiciousCode: "BV1019",
   outsideRoot: "BV1020",
-  windowCheck: "BV1021",
+  browserCheck: "BV1021",
   oldReactIs: "BV1022",
   sourceTextLeftOut: "BV1023",
   fontLock: "BV4009",
