@@ -22,7 +22,9 @@ interface Offered {
   metadata?: string;
   /**
    * Loads files. Takes the JSON text of a list of { url, headers } and returns that of a list of Answer in the same order. An address that
-   * begins with "/public/" is a file of the project, and every other one is on the web.
+   * begins with "/public/" is a file of the project, and every other one is on the web. The writing API
+   * refuses a path that leads out of public/, also written with "%2e", "%2F", "\\" or "%5C", and resolves "." and ".." in all others. A host
+   * must refuse such a path too, and must decode the address only once. It also has to look where a link in the folder leads.
    */
   fetch?: (requests: string) => string;
   /** The body with this number, as a text by the rules of browsers or as bytes. */

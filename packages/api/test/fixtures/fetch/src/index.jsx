@@ -62,6 +62,8 @@ const scenes = {
   Early: () => <p>{early}</p>,
   Post: loading(() => fetch(WEB, { method: "POST" })), Put: loading(() => fetch(staticFile("data.json"), { method: "PUT" })), WebHead: loading(() => fetch(WEB, { method: "HEAD" })),
   Body: loading(() => fetch(WEB, { body: "SECRET" })), Manual: loading(() => fetch(WEB, { redirect: "manual" })), Opaque: loading(() => fetch(WEB, { mode: "no-cors" })), Integrity: loading(() => fetch(WEB, { integrity: "sha256-x" })),
+  Dots: loading(() => Promise.all(["/public/a/../data.json", "/public/./data.json", "/public/a/%2E%2e/data.json", "../public/data.json", "/../public/x/..\\data.json", "/public/.\t./public/data.json", "/public/a..b/..c", "/public/a%5Cb.json", "/public/a/.."].map((one) => fetch(one).then((r) => r.status)))),
+  ...Object.fromEntries(["/public/../../etc/passwd", "/public/%2e%2e/%2E./etc/passwd", "/public/..\\etc/passwd", "/public/..%2f..%2Fetc/passwd", "/public/.\n./etc/passwd", "/public/..", "/public/.%2e/.%2E/etc/passwd", "/public/..%5c..%5Cetc/passwd", "/public/%2E%2e%5cetc/passwd", "x:/../public/data.json", "\\\\example.com/public/a"].map((one, i) => [`Outside${i}`, loading(() => fetch(one))])),
   Other: loading(() => fetch("/data.json?SECRET")), Data: loading(() => fetch("data:,SECRET@x")), Slashes: loading(() => fetch("//example.com/public/a")), Object: loading(() => fetch({ url: WEB })),
   Blob: loading(async () => (await fetch(WEB)).blob()), Stream: loading(async () => (await fetch(WEB)).body.getReader()), OwnUrl: loading(async () => (await fetch(staticFile("data.json"))).url), Made: loading(async () => new Response("x")),
 };

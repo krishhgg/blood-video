@@ -261,10 +261,28 @@ function optionProblem(options: Record<string, unknown>, isOwn: boolean): [what:
   return null;
 }
 
-/** Recorded with the page at "/": "public/a.json" and "/public/a.json" are the same file. Null for any other address of the project. */
+/** The path without "." and "..", which may be written with "%2e": https://url.spec.whatwg.org/#path-state */
+function withoutDots(path: string): string {
+  const kept: string[] = [];
+  const parts = path.replace(/^(\.?\/)+/, "").split("/");
+  for (const [i, part] of parts.entries()) {
+    const plain = part.replace(/%2e/gi, ".");
+    if (plain === "..") kept.pop();
+    else if (plain !== ".") kept.push(part);
+    if (i === parts.length - 1 && (plain === "." || plain === "..")) kept.push("");
+  }
+  return `/${kept.join("/")}`;
+}
+/**
+ * Recorded with the page at "/": "public/a.json" and "/public/a.json" are the same file. Null for any other address of the project, also for
+ * one that leads out of public/. As in a browser, line ends count for nothing, and "\\" is "/". There, "%2F" and "%5C" stay part of a name. But
+ * no file has a "/" in its name, and with "%5C" as "/" the path must not lead out either, because a host may read it so.
+ */
 function ownPath(url: string): string | null {
-  const path = `/${url.replace(/[?#].*$/s, "").replace(/^(\.?\/)+/, "")}`;
-  return path.startsWith(PUBLIC) && !url.startsWith("//") ? path : null;
+  const written = url.replace(/[\t\n\r]/g, "").replace(/[?#].*$/s, "").replaceAll("\\", "/");
+  if (/^(\/\/|[a-z][a-z\d+.-]*:)/i.test(written) || /%2f/i.test(written)) return null;
+  const path = withoutDots(written);
+  return path.startsWith(PUBLIC) && withoutDots(written.replace(/%5c/gi, "/")).startsWith(PUBLIC) ? path : null;
 }
 
 function answerOwn(name: string, path: string, isHead: boolean, answer: Answer): Response | Promise<never> {

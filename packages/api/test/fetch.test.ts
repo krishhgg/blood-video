@@ -70,6 +70,16 @@ test("a file in public/ answers as in Remotion", async () => {
   assert.deepEqual((await show("Head")).value, [true, "", null]);
 });
 
+test("the host gets the address of a file without dots, and none that leads out of public/", async () => {
+  const { asked, found } = await show("Dots");
+  assert.deepEqual([asked.flat().map(({ url }) => url), found], [[...Array.from({ length: 6 }, () => "/public/data.json"), "/public/a..b/..c", "/public/a%5Cb.json", "/public/"], []]);
+  for (let i = 0; i < 11; i++) {
+    const { asked: none, found: said } = await show(`Outside${i}`);
+    assert.deepEqual([none, said.length], [[], 1], String(i));
+    assert.match(said[0]!, /^error BV3040 fetch\(.*\): this is no file in public\/ and no address on the web/, String(i));
+  }
+});
+
 test("a file that is not in public/ has the status 404 and a warning", async () => {
   const warning = 'warning BV3041 fetch("/public/no.json"): this file is not in public/, so the project gets the status 404';
   for (const [scene, value] of [["Missing", [false, 404, "Not Found", "application/json"]], ["MissingHead", [false, ""]]] as const) {
