@@ -147,11 +147,12 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         },
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        // With 32 bits, as in Chromium and in the display list. So 0.99999999, as at the end of a spring, is 1 and makes no group.
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
             .Number { value: n, .. } => n,
             .Percent(p) => p / 100.0,
             _ => fail BadValue {},
-        }, 0.0, 1.0),
+        }, 0.0, 1.0).to_f32().to_f64(),
         "background-color" => c.style.background = read_color(mut v, current)?,
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "background" => {

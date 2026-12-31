@@ -42,6 +42,26 @@ test "the stacking context around an element with a mode gets a surface, unless 
     assert painted_words([], blended("z-index: 0", blended("mix-blend-mode: multiply; opacity: 0")))? == "fill"
 }
 
+test "an opacity that is 1 in 32 bits ends no mix, and does not hide what does" {
+    // A red box, and on it an element with the mode in it. The colours are those of Chromium 161: alone, and mixed with the red.
+    let one = blended("mix-blend-mode: multiply")
+    let almost = "opacity: 0.99999999"
+    provide { std.tasks.PoolTasks } {
+        for (style, is_alone) in [
+            ("z-index: 1", true), ("z-index: 1; $almost", true), ("transform: translate(1px, 0); $almost", true), ("z-index: 1; opacity: 0.9999", true), ("transform: scale(1); $almost", true)
+            ("$almost", false), ("opacity: 1", false)
+        ] {
+            let wanted = if is_alone { "68 136 204" } else { "68 0 0" }
+            let outer = "<div style=\"position: absolute; left: 0; top: 0; width: 40px; height: 30px; $style\">$one</div>"
+            let html = "<div id=\"root\" style=\"position: relative; width: 80px; height: 60px; background-color: #f00\">$outer</div></body>"
+            let got = match draw_page([], [], [], html, 80, 60, "")? { .Ok(p) => "${p[(10 * 80 + 10) * 4]} ${p[(10 * 80 + 10) * 4 + 1]} ${p[(10 * 80 + 10) * 4 + 2]}", .Err(why) => why }
+            assert "$style: $got" == "$style: $wanted"
+        }
+    }
+    // The context around such an element still ends the mix.
+    assert painted_words([], blended("z-index: 0", "<div style=\"$BLEND_BOX; background-color: transparent; $almost\">$one</div>"))? == "group fill mix fill unmix end"
+}
+
 test "a mode is refused where it cannot be drawn" {
     let one = blended("mix-blend-mode: multiply")
     for style in ["filter: blur(3px)", "filter: drop-shadow(0 0 3px #000)", "backdrop-filter: blur(3px)"] { assert "$style ${painted_reports([], blended(style, one))?}" == "$style [BV5010 mix-blend-mode]" }
