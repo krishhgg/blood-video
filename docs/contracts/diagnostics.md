@@ -115,7 +115,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3011 | Style value that is not valid CSS |
 | BV3012 | HTML text as content |
 | BV3013 | Component that changes its state without end, or a `ResizeObserver` whose calls change sizes for more than 10 rounds in one frame |
-| BV3014 | Timer still running when the frame was complete. An error in the project's own code. A warning if an npm package set it, or if it was set while the project loaded: the picture may differ. |
+| BV3014 | Timer still running when the frame was complete. An error in the project's own code. A warning if an npm package set it, or if it was set while the project loaded: the picture may differ. If the time follows the video, only this warning: a listener for `resize` stops its timer in every frame and starts it again, so its work never happens. The picture may differ. |
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
 | BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |

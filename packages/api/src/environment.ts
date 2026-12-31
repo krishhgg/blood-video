@@ -429,6 +429,7 @@ function clock(feature: string): number {
   usesTime();
   if (videoTime !== null) {
     if (evaluating && hasPackage(MOVES_BY_CLOCK)) refuseMover(callingPackage());
+    videoTime.isUnsure("reads the time");
     if (feature === "performance.now()") {
       tellTime(feature);
       return videoTime.now;

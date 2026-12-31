@@ -6,7 +6,7 @@ import { type CompositionInfo, Playhead, rootComponent, Selected } from "./compo
 import { openHolds, resetHolds, wasCancelled } from "./delay.ts";
 import { addedFonts, beginEvaluating, dropTimers, fireLoadTimer, fireNextTimer, fireShortTimer, type FontRequest, forgetCaughtNames, frameStillWaits, hasChanges, keepForAllFrames, keepNoted, keepRandom, leaveOut, missingFonts, pendingFonts, problemsWhileLoading, reportCaughtNames, setCurrentFrame, setFrameTime, setPageSize, settleFont, undoChanges, videoTime } from "./environment.ts";
 import { addNew, type Diagnostic, errorText, problem, refusalOf, stackOf, takeNoted } from "./problem.ts";
-import { callPageListeners, hasPageListeners } from "./page-events.ts";
+import { callPageListener, callPageListeners, type Heard, hasPageListeners, isFirstEvent, type Which } from "./page-events.ts";
 import { commitCount, finishReactWork, isChanging, Mount } from "./reconciler.ts";
 import { countsByItself, couldUse, find, type HostElement, LISTED, pictureOf, Scene, STAGE, writeCount } from "./tree.ts";
 import { measureWith } from "./sizes.ts";
@@ -15,7 +15,7 @@ import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
-import { MOST_FRAMES_IN_ORDER } from "./video-time.ts";
+import { MOST_FRAMES_IN_ORDER, type PutOff } from "./video-time.ts";
 
 /** `props` is a JSON object. */
 export type Request = { kind: "list"; props?: string } | { kind: "frame"; composition: string; props: string; frame: number };
@@ -63,9 +63,6 @@ let unanswered = false;
 let calls = 0;
 /** Before the last call. */
 let remembered: unknown[] | null = null;
-/** Only if the time follows the video: the picture after the first call, and whether everything has been rendered again since the last one. */
-let pictured: unknown[] | null = null;
-let isRenderedAgain = false;
 /** The events of that call. */
 let heardAgain: string[] = [];
 /** The events of all calls. A listener that is gone after the first one, such as one with `once`, can have written to a module too. */
@@ -79,68 +76,214 @@ let done: { result: Extract<Result, { status: "frame" }>; picture: unknown[]; na
  * picture. Returns false when there is nothing left to do.
  */
 function sendPageEvents(mount: Mount, stage: HostElement): boolean {
+  if (order !== null) return sendInOrder(mount, stage, order.frame);
   if (done !== null && done.more.length > 0) return false;
-  if (calls === 0 && hasPageListeners(true)) {
+  if (calls === 0 && hasPageListeners("certain")) {
     calls = 1;
-    for (const name of callPageListeners(true)) heard.add(name);
+    for (const name of callPageListeners("certain", listen)) heard.add(name);
     return true;
   }
   if (calls < 2) {
-    if (!hasPageListeners(false)) {
-      calls = 2;
-      return false;
-    }
-    if (order !== null) {
-      if (!isRenderedAgain) return renderEverything(order.frame);
-      pictured = pictureOf(stage.children);
-      isRenderedAgain = false;
-    }
     calls = 2;
+    if (!hasPageListeners("all")) return false;
     if (done !== null) {
       // As often as in the first render, but the tree has been compared before. So one that turns a variable on and off leaves it as it was.
-      callPageListeners(false);
+      callPageListeners("all");
       return true;
     }
     remembered = mount.snapshot();
-    heardAgain = callPageListeners(false);
+    heardAgain = callPageListeners("all", listen);
     for (const name of heardAgain) heard.add(name);
     return true;
   }
-  // Not after everything was rendered again: a component may remember how often that was.
-  if (heardAgain.length > 0 && !isRenderedAgain && !isSameSnapshot(remembered, mount.snapshot())) {
-    const name = listenerFor(heardAgain);
-    heardAgain = [];
+  if (heardAgain.length > 0 && !isSameSnapshot(remembered, mount.snapshot())) {
+    reportChange(listenerFor(heardAgain), remembered === null);
     heard.clear(); // One report is enough.
-    const isLarge = remembered === null;
-    const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
-    const found = problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig().");
-    addNew(diagnostics, found);
-    if (order !== null) addNew(order.soFar, found);
-  } else if (pictured !== null && heardAgain.length > 0) {
-    if (!isRenderedAgain) return renderEverything(order!.frame);
-    if (!isSameSnapshot(pictured, pictureOf(stage.children))) {
-      const found = problem("notRepeatable", listenerFor(heardAgain), "it was called again, and then the same frame gave another picture, so the picture depends on how often the event came. In Remotion that differs with the number of tabs", "Let it write the same each time, such as size = window.innerWidth, or use width and height from useVideoConfig().");
-      addNew(diagnostics, found);
-      addNew(order!.soFar, found);
-    }
   }
-  // Compared once. If the time follows the video, timers run after this, and what they change is no fault of a listener.
   heardAgain = [];
   remembered = null;
-  pictured = null;
   return false;
+}
+/** What is still to do for the event of this frame. React works after each. */
+let steps: (() => void)[] = [];
+/** A listener waits for another time than before. Only a second call at the same time can tell whether that is a count. */
+let waitsForOther = false;
+const isRestarted = (before: unknown, now: unknown): boolean => videoTime?.isRestarted(before, now) ?? false;
+/**
+ * The same if the time follows the video. There a frame is what the ones before have led to, so the listeners are called once, as in a
+ * browser. In the frame of their first event, nothing else is done. In the next ones, the event may not change anything. If it does, a second
+ * call in the same frame tells a listener that counts from one that writes something of this frame. A listener can also write to a variable of
+ * a module, which only the next render shows. So everything is rendered again after the call. Not before it: that would add a listener again
+ * whose effect comes with every render, so it could change places with another one.
+ */
+function sendInOrder(mount: Mount, stage: HostElement, frame: number): boolean {
+  const step = steps.shift();
+  if (step !== undefined) return (step(), true);
+  if (calls > 0 || !hasPageListeners("all")) return false;
+  calls = 1;
+  if (isFirstEvent()) return (callPageListeners("certain", listen), true);
+  const show = () => pictureOf(stage.children);
+  let events: string[] = [];
+  let state: unknown[] | null = null;
+  let [picture, hasChanged] = [show(), false];
+  const call = (which: Which) => {
+    state = mount.snapshot();
+    events = callPageListeners(which, listen);
+  };
+  const hasOtherState = () => !isSameSnapshot(state, mount.snapshot(), isRestarted);
+  /** Whether everything rendered again gives another picture than before. */
+  const hasOtherPicture = () => {
+    const before = picture;
+    return !isSameSnapshot(before, (picture = show()));
+  };
+  steps = [
+    () => {
+      hasChanged = hasOtherState() || waitsForOther;
+      if (hasOtherPicture()) hasChanged = true;
+      renderEverything(frame);
+    },
+    () => {
+      if (hasOtherPicture()) {
+        // A browser would show this in the next frame.
+        steps = [];
+        reportPicture(events);
+      } else if (hasChanged || hasPageListeners("uncertain")) call(hasChanged ? "all" : "uncertain");
+      else steps = [];
+    },
+    () => {
+      if (!hasOtherState()) return void renderEverything(frame);
+      steps = [];
+      reportChange(listenerFor(events), state === null);
+    },
+    () => {
+      if (hasOtherPicture()) reportPicture(events);
+    },
+  ];
+  waitsForOther = false;
+  call("certain");
+  return true;
+}
+function tell(found: Diagnostic): void {
+  addNew(diagnostics, found);
+  if (order !== null) addNew(order.soFar, found);
+}
+/** That can also be a component that shows what an effect has written to a ref, such as the value of the last render. Then too, the picture would be wrong. */
+function reportPicture(events: string[]): void {
+  tell(problem("notRepeatable", listenerFor(events), "after it was called, the same frame was rendered again and gave another picture. The listener writes something else each time to a variable that a component reads, or a component shows a ref that an effect writes, such as the frame before", "Let the listener write the same each time, such as size = window.innerWidth, or use width and height from useVideoConfig(). Calculate a value of another frame from useCurrentFrame(), such as frame - 1."));
+}
+function reportChange(name: string, isLarge: boolean): void {
+  const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
+  tell(problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig()."));
+}
+/** What a listener has put off can only be checked if it has one simple form, see VideoTime. */
+const reportUnsure = (one: Heard, what: string): void => tell(problem("notRepeatable", listenerFor([one.type]), `${one.name} puts off its work and ${what}, so it cannot be checked that it does the same each time`, "Write the size at once, such as setWidth(window.innerWidth), or use width and height from useVideoConfig(). In place of a debounce from a package, stop your own timer and start it again: clearTimeout(id); id = setTimeout(measure, 10)."));
+function listen(one: Heard, run: () => void): void {
+  if (videoTime === null) return run();
+  const { wrong, never, isOther } = videoTime.listen(one, run);
+  waitsForOther ||= isOther;
+  if (wrong !== null) reportUnsure(one, wrong);
+  else if (never !== null && one.type === "resize") tell(problem("timerLeft", listenerFor([one.type]), `${one.name} stops its timer of ${never} ms and starts it again in every frame, because the event comes in every frame. So what it waits for never happens, and the picture may differ`, "Write the size at once, without a timer, or use width and height from useVideoConfig().", null, "warning"));
+}
+/** What is still to do for a listener whose work runs. React works after each. */
+let retried: (() => void)[] = [];
+/** Before that work: what the components remember, and the picture. `isBetween` if the next frame is not rendered yet. */
+let ready: { state: unknown[] | null; picture: unknown[]; isBetween: boolean; hasRun: boolean } | null = null;
+/** The listeners whose work has run, and whether the last work was the first one of a listener. As in isFirstEvent(). */
+const worked = new WeakSet<object>();
+let wasFirstWork = false;
+const showAgain = (stage: HostElement): void => renderEverything(stage.props["frame"] as number);
+/** To be asked before the clock goes on. True if there is something to do before the next work of a listener. */
+function getReady(mount: Mount, isBetween: boolean): boolean {
+  if (ready !== null) {
+    ready.hasRun = true;
+    return false;
+  }
+  const next = videoTime!.putOffNext(isBetween);
+  const [stage] = find(mount.container, STAGE);
+  if (next.length === 0 || stage === undefined) return false;
+  const isNew = next.some(({ by }) => !worked.has(by));
+  for (const { by } of next) worked.add(by);
+  wasFirstWork = isNew && !wasFirstWork;
+  if (wasFirstWork) return false;
+  const before = pictureOf(stage.children);
+  retried = [
+    () => showAgain(stage),
+    () => {
+      const picture = pictureOf(stage.children);
+      if (!isBetween && !isSameSnapshot(before, picture)) reportPicture(next.map(({ by }) => (by as Heard).type));
+      ready = { state: mount.snapshot(), picture, isBetween, hasRun: false };
+    },
+  ];
+  return true;
+}
+/**
+ * What a listener has put off runs once for each event too, and its first run may change something. If a later one does, the listener is called
+ * again, and what it puts off then runs at once, which must not change anything. What it writes to an element or to a variable of a module is
+ * only in the picture, so everything is rendered again before and after that. Returns false when there is nothing left to do.
+ */
+function retryPutOff(mount: Mount): boolean {
+  const step = retried.shift();
+  if (step !== undefined) return (step(), true);
+  const all: PutOff[] = [];
+  for (let one = videoTime!.takeRun(); one !== undefined; one = videoTime!.takeRun()) all.push(one);
+  for (const { by, wrong } of all) if (wrong !== null) reportUnsure(by as Heard, wrong);
+  const before = ready;
+  if (before?.hasRun) ready = null;
+  const [stage] = find(mount.container, STAGE);
+  const ran = all.filter(({ wrong }) => wrong === null);
+  if (ran.length === 0 || stage === undefined) return all.length > 0;
+  if (!before?.hasRun) return true;
+  const again = () => void (retried = ran.flatMap((one) => checkAgain(mount, stage, one)));
+  if (!isSameSnapshot(before.state, mount.snapshot(), isRestarted)) return (again(), true);
+  const picture = pictureOf(stage.children);
+  if (!isSameSnapshot(before.picture, picture)) return (again(), true);
+  retried = [
+    () => showAgain(stage),
+    () => {
+      if (isSameSnapshot(picture, pictureOf(stage.children))) return;
+      // Before the next frame is rendered, that is what it will show. After it, a browser would show this one frame later.
+      if (before.isBetween) again();
+      else reportPicture(ran.map(({ by }) => (by as Heard).type));
+    },
+  ];
+  return true;
+}
+function checkAgain(mount: Mount, stage: HostElement, ran: PutOff): (() => void)[] {
+  const one = ran.by as Heard;
+  let [before, picture, isOver]: [unknown[] | null, unknown[], boolean] = [null, [], false];
+  return [
+    () => showAgain(stage),
+    () => {
+      [before, picture] = [mount.snapshot(), pictureOf(stage.children)];
+      let isThere = false;
+      const { wrong, started } = videoTime!.again(ran, () => void (isThere = callPageListener(one)));
+      const unsure = isThere ? wrong : "is taken away, or added again, before that has run";
+      if (unsure !== null) reportUnsure(one, unsure);
+      isOver = unsure !== null || started.length === 0;
+      if (!isOver) videoTime!.runNow(started[0]!);
+    },
+    () => {
+      if (isOver) return;
+      isOver = !isSameSnapshot(before, mount.snapshot(), isRestarted);
+      if (isOver) reportChange(listenerFor([one.type]), before === null);
+      else showAgain(stage);
+    },
+    () => {
+      if (!isOver && !isSameSnapshot(picture, pictureOf(stage.children))) reportPicture([one.type]);
+    },
+  ];
 }
 /**
  * What a listener writes to a variable of a module is only seen when a component runs again. So everything that reads the frame or the size of
- * the video does, and all that is not in a memo(), in the tree that stays. The numbers of Math.random() are the same ones both times.
+ * the video does, and all that is not in a memo(), in the tree that stays. Math.random() gives the numbers of the first render of this frame.
  */
-function renderEverything(frame: number): true {
+let toFirstRandom = () => {};
+function renderEverything(frame: number): void {
   const back = keepRandom();
+  toFirstRandom();
   selected = { id: selected!.id, props: { ...selected!.props } };
   render(request!, frame);
   back();
-  isRenderedAgain = true;
-  return true;
 }
 const listenerFor = (events: Iterable<string>) => `a listener for ${[...events].map((event) => `"${event}"`).join(" or ")}`;
 /**
@@ -262,12 +405,12 @@ function copyOf(given: Request): Request {
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
 function callsBegin(): void {
+  retried = [];
+  steps = [];
   calls = 0;
   heardAgain = [];
   heard = new Set();
   remembered = null;
-  pictured = null;
-  isRenderedAgain = false;
 }
 /** Nothing from before can disturb the frame any more, so its render begins. */
 function begin(next: Request): void {
@@ -303,7 +446,10 @@ function begin(next: Request): void {
   thrown = null; // Also what a clean-up function has thrown just now.
   settles = true;
   // Of a video that goes on in order, poll() sees that the last frame is at rest, and goes on from there.
-  if (order === null || isNew) render(next, next.kind === "list" ? 0 : (order?.frame ?? next.frame));
+  if (order === null || isNew) {
+    toFirstRandom = keepRandom();
+    render(next, next.kind === "list" ? 0 : (order?.frame ?? next.frame));
+  }
 }
 function render(next: Request, frame: number): void {
   setCurrentFrame(next.kind === "list" ? "the list of compositions" : `frame ${frame} of composition "${next.composition}"`);
@@ -402,9 +548,12 @@ function poll(): Result {
   if (order !== null) {
     const tooMuch = videoTime!.tooMuch();
     if (tooMuch !== null) return fail(tooMuch);
+    const { mount } = mounted;
+    if (runs(() => retryPutOff(mount))) return waiting([], pendingFonts());
     if (order.isBetween) {
-      if (!runs(() => videoTime!.before())) {
+      if (!runs(() => getReady(mount, true) || videoTime!.before())) {
         order.isBetween = false;
+        toFirstRandom = keepRandom();
         render(request, order.frame);
       }
       return waiting([], pendingFonts());
@@ -467,7 +616,7 @@ function poll(): Result {
   if (order !== null) {
     if (frame >= MOST_FRAMES_IN_ORDER) return fail(problem("tooLate", named, `frame ${frame} would need all frames before it, because the time follows the video, and that works only for the first ${MOST_FRAMES_IN_ORDER}`, "Make the video shorter. If the project does not use the time, render it without this."));
     videoTime!.endWait();
-    if (runs(() => videoTime!.at())) return waiting([], pendingFonts());
+    if (runs(() => getReady(mounted!.mount, false) || videoTime!.at())) return waiting([], pendingFonts());
     const now = order.frame;
     if (runs(() => observerStep(now))) return waiting([], pendingFonts());
     if (order.frame < frame && !(Number.isFinite(fps) && fps > 0)) {

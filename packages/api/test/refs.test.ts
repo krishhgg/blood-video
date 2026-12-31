@@ -465,8 +465,8 @@ test("a listener that writes to a module gives the same frames in every run and 
         const texts = new Map<number, string>();
         for (let frame = first; frame < 16; frame += workers) {
           const { top, errors } = await show(scene, frame);
-          // What is counted and reaches the picture is told in every frame.
-          assert.deepEqual(errors, isWrong ? ['BV3008 a listener for "resize"'] : [], `${scene}, frame ${frame}`);
+          // What is counted and reaches the picture is told in every frame after the first event, which is right.
+          assert.deepEqual(errors, isWrong && frame > 0 ? ['BV3008 a listener for "resize"'] : [], `${scene}, frame ${frame}`);
           texts.set(frame, textOf(top!));
         }
         return texts;
