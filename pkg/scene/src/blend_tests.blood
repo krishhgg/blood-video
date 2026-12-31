@@ -53,3 +53,17 @@ test "a mode is refused where it cannot be drawn" {
     for inside in [blended("backdrop-filter: blur(3px)"), blended("", blended("backdrop-filter: blur(3px)"))] { assert painted_reports([], blended("mix-blend-mode: multiply", inside))? == ["BV5010 backdrop-filter"] }
     assert painted_reports([], blended("mix-blend-mode: multiply; backdrop-filter: blur(3px)"))? == ["BV5010 backdrop-filter"]
 }
+
+test "a backdrop in a surface that is there for a mode is refused, and beside a mode in any other it is not" {
+    let (glass, mode) = (blended("backdrop-filter: blur(3px)"), blended("mix-blend-mode: multiply"))
+    for inside in ["$glass$mode", "$mode$glass", "${blended("opacity: 0.5", glass)}$mode", "${blended("transform: scale(0)", glass)}$mode"] {
+        for style in ["z-index: 0", "transform: translate(1px, 0)"] { assert "$style $inside ${painted_reports([], blended(style, inside))?}" == "$style $inside [BV5010 backdrop-filter]" }
+    }
+    for inside in ["$glass$mode", "$mode$glass"] {
+        assert painted_reports([], inside)? == []
+        for style in ["", "opacity: 0.5"] { assert "$style ${painted_reports([], blended(style, inside))?}" == "$style []" }
+    }
+    // The surface ends with its box.
+    for inside in ["${blended("z-index: 0", mode)}$glass", "$glass${blended("z-index: 0", mode)}"] { assert painted_reports([], blended("z-index: 0", inside))? == [] }
+    assert painted_reports([], blended("mix-blend-mode: multiply", blended("transform: scale(0)", glass)))? == ["BV5010 backdrop-filter"]
+}

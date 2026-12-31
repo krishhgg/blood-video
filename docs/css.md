@@ -169,7 +169,8 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | `backdrop-filter` on an element that is turned, skewed or mirrored, or in one | Put the turn on an element inside of the one with the filter. |
 | `backdrop-filter` in an element with `blur()` or `drop-shadow()` | Put the element beside the one with the filter. |
 | `backdrop-filter` together with `filter` or a mask on the same element | Put one of them on an element around it or in it. |
-| `backdrop-filter` on an element with `mix-blend-mode`, or in one | Put the element beside the one with `mix-blend-mode`. |
+| `backdrop-filter` on an element with `mix-blend-mode`, or in one | Put the element outside of the one with `mix-blend-mode`, and outside of its stacking context. |
+| `backdrop-filter` in a stacking context that gets a surface only because an element in it has a `mix-blend-mode`, for example by `z-index` or a `transform`. The page is no such context, and one with an `opacity` below 1, a `filter` that is no blur, or only a scale is none either. | Put the element outside of the box that makes this context. |
 | `mix-blend-mode` in an element with `blur()`, `drop-shadow()` or `backdrop-filter`, and on an inline element | Put the element beside that one. Make an inline element a flex item. |
 | An element that is scaled so far that it reaches more than 300 million pixels, a scale of more than 10 million, and a skew of 90 degrees. Chromium draws nothing from some size on, and we do not know the exact limit. | Use smaller scales. |
 | An absolute box that reaches out of a box with `overflow: hidden`, from inside an element with an opacity between the two | Give the box with `overflow: hidden` a `position: relative`. |

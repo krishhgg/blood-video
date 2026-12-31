@@ -73,6 +73,8 @@ struct Painter {
     /// Whether an element of the page has a `mix-blend-mode`, and how many of them are open.
     has_modes: bool = false
     modes: u64 = 0
+    /// How many surfaces are open that a stacking context has only because of an element with a mode in it.
+    mode_groups: u64 = 0
     /// For each open filter that reads pixels around its own: how many clips lie outside of it, and what `page` was. Those clips
     /// cut only the result, so something outside of them can still show.
     around: Vec<(u64, Extent)> = []
@@ -314,13 +316,18 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
     let s = p.boxes[at].style
     let m = p.map()
     if strength_of(s.backdrop) > MOST_STRENGTH { p.warn_of_strength(at, "backdrop-filter") }
-    if s.opacity > 0.0 && m[0] * m[3] != m[1] * m[2] {
+    // The first two also if it is scaled to nothing: `pkg/draw` stops at any backdrop in such a surface.
+    if p.modes > 0 {
+        p.refuse_backdrop_by_mode(at)
+    } else if p.mode_groups > 0 {
+        p.refuse(at, "backdrop-filter", "it is not supported in a stacking context that has an element with `mix-blend-mode`", "Put the element outside of the box that makes this context, for example with `z-index` or `transform`.")
+    } else if s.opacity > 0.0 && m[0] * m[3] != m[1] * m[2] {
         if m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0 || m[3] < 0.0 {
             p.refuse(at, "backdrop-filter", "it is not supported in an element that is turned, skewed or mirrored", "Put the turn on an element inside of the one with the filter.")
         } else if (m[0] - m[3]).abs() > 0.00001 * std.f64.max(m[0], m[3]) {
             p.refuse(at, "backdrop-filter", "it is not supported in an element that is scaled more in one direction than in the other", "Use the same scale in both directions, or put it on an element inside of the one with the filter.")
-        } else if s.blend.is_some() || p.modes > 0 {
-            p.refuse(at, "backdrop-filter", "it is not supported on an element with `mix-blend-mode`, or inside of one", "Put the element beside the one with `mix-blend-mode`.")
+        } else if s.blend.is_some() {
+            p.refuse_backdrop_by_mode(at)
         } else if !s.filters.is_empty() || s.mask.is_some() {
             p.refuse(at, "backdrop-filter", "it is not supported together with `filter` or a mask on the same element", "Put one of them on an element around it or in it.")
         } else if !p.around.is_empty() {
@@ -334,6 +341,10 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
     let c = p.cut().area
     p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c) { .Some(c) } else { .None }, false))
     p.note_cut(at, p.raw(at, Edges {}, Edges {}))
+}
+
+fn Painter.refuse_backdrop_by_mode(mut p: Painter, at: u64) {
+    p.refuse(at, "backdrop-filter", "it is not supported on an element with `mix-blend-mode`, or inside of one", "Put the element outside of the one with `mix-blend-mode`, and outside of its stacking context.")
 }
 
 fn Painter.warn_of_strength(mut p: Painter, at: u64, property: str) {

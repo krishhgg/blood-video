@@ -25,6 +25,7 @@ fn Painter.open_group(mut p: Painter, at: u64) -> Option<u64> {
     p.base = p.open.len()
     p.commands.push(.PushGroup)
     p.layers += 1
+    p.mode_groups += 1
     p.check_depth(at, "mix-blend-mode")
     .Some(before)
 }
@@ -33,6 +34,7 @@ fn Painter.close_group(mut p: Painter, before: u64) {
     while p.open.len() > p.base { p.close_clip() }
     p.commands.push(.PopLayer)
     p.layers -= 1
+    p.mode_groups -= 1
     p.base = before
 }
 
