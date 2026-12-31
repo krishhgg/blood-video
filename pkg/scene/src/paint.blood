@@ -728,13 +728,16 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
         .One { x: a, y: b } => {
             let (from_x, to_x) = a.seen((across * 64.0).to_i64())
             let (from_y, to_y) = b.seen((down * 64.0).to_i64())
-            if from_x >= to_x || from_y >= to_y {
-                // It does reach into the box, but our rounding leaves no pixel of it. What Chromium does there is not known.
-                if g.stops.any({ stop => stop.color.alpha != .Some(0.0) }) && p.is_box_on_page(at) {
+            let is_out = from_x >= to_x || from_y >= to_y
+            if (is_out || a.is_far || b.is_far) && g.stops.any({ stop => stop.color.alpha != .Some(0.0) }) && p.is_box_on_page(at) {
+                if a.is_far || b.is_far {
+                    p.found.warning("BV5013", "background-position", "in an element that starts or ends between two pixels, a place of more than 150 % has not been compared with a browser, so some rows or columns of pixels can be missing or too many where the gradient ends", p.boxes[at].source.clone(), "Use a smaller share and a length, as in `calc(-100% - 40px)`, or give the element a place and a size in whole pixels.")
+                } else {
+                    // It does reach into the box, but our rounding leaves no pixel of it. What Chromium does there is not known.
                     p.found.warning("BV5013", "background-position", "so little of a gradient reaches into the element that it is left out, so a faint row or column of pixels can be missing at that edge", p.boxes[at].source.clone(), "Move the gradient by whole pixels, or completely out of the element.")
                 }
-                return .None
             }
+            if is_out { return .None }
             let seen = bvideo.contract.Rect { x: f(left + from_x), y: f(top + from_y), width: f(to_x - from_x), height: f(to_y - from_y) }
             gradient_command(g, bvideo.contract.RoundedRect { rect: seen, radii: SQUARE_RADII }, left + a.shown(), top + b.shown(), a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
         },

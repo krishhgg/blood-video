@@ -32,6 +32,6 @@ test "gradients with a size and a place of their own between two pixels are as i
             } } }
             if most > 2 { wrong.push("$line: $most\n") }
         }
-        assert "$drawn drawn, $refused refused\n$wrong" == "111 drawn, 9 refused\n"
+        assert "$drawn drawn, $refused refused\n$wrong" == "112 drawn, 8 refused\n"
     }
 }

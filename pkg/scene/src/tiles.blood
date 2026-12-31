@@ -3,9 +3,10 @@
 namespace bvideo.scene
 
 /// One direction of the copy that everything counts from, in layout units: where it starts from the start of the box, and its
-/// size. `repeats` if it ends before the last pixel does.
+/// size. `repeats` if it ends before the last pixel does. `last` is the whole pixel that nothing of it reaches over, if that is known.
+/// `is_far` if it ends in the box, and its place is a larger share than those that were compared with Chromium.
 @derive(Copy, Eq, Show)
-struct CopyAt { start: i64, size: i64, repeats: bool }
+struct CopyAt { start: i64, size: i64, repeats: bool, last: Option<i64> = .None, is_far: bool = false }
 
 /// Why a gradient cannot be drawn: the property and what is missing, with a fix.
 priv struct NoTiles { feature: str, why: str, fix: str }
@@ -55,12 +56,14 @@ priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: BoxSide) -> Opt
             if first > 0 { return if side.after + start >= side.size { .None } else { .Some(CopyAt { start: first, size: own, repeats: false }) } }
             // It starts with the box or before it.
             if start > 0 { start = 0 }
-            let (end, other) = (snap(start + own), snap(resolve(place, side.size - own) + own))
-            // If it ends a pixel or more before the painted box in both ways of counting, nothing of it can be seen.
-            if start < 0 && end != other && std.num.min(end, other) * PX < side.size && std.num.max(end, other) >= 0 {
-                fail NoTiles { feature: "background-position", why: "where this gradient ends in an element that starts or ends between two pixels is not known", fix: "Give the element a place and a size in whole pixels." }
-            }
-            if start + own <= 0 && side.after + start + own <= 0 { .None } else { .Some(CopyAt { start, size: own, repeats: false }) }
+            // Chromium cuts it at a whole pixel, and for that it counts from the painted box: see `testdata/capture_gradient_ends.mjs`.
+            let other = resolve(place, side.size - own) + own
+            // If it ends before the box in all ways of counting, nothing of it can be seen.
+            if start + own <= 0 && side.after + start + own <= 0 && other <= 0 { return .None }
+            // The recorder has no share above 150 %. The two ends are further apart then.
+            let share = resolve(place, 100 * PX) - resolve(place, 0)
+            let is_far = start < 0 && side.size != side.raw && share.abs() > 150 * PX && std.num.min(start + own, other) < side.size
+            .Some(CopyAt { start, size: own, repeats: false, last: if start < 0 { .Some(snap(other)) } else { .None }, is_far })
         },
         .Always => {
             // The last copy that starts before the box, or with it.
@@ -103,7 +106,7 @@ fn CopyAt.covers(c: CopyAt, side: i64) -> bool { c.start <= 0 && c.start + c.siz
 fn CopyAt.seen(c: CopyAt, side: i64) -> (f64, f64) {
     let start = c.shown()
     let end = start + c.size.to_f64() / 64.0
-    if !c.repeats && end - end.floor() < 0.5 { end = end.floor() }
+    if c.last is .Some(last) { end = std.f64.min(end, last.to_f64()) } else if !c.repeats && end - end.floor() < 0.5 { end = end.floor() }
     (std.f64.max(start, 0.0), std.f64.min(end, side.to_f64() / 64.0))
 }
 

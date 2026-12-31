@@ -382,6 +382,7 @@ A gradient with a `background-size` or `background-position`, in an element that
 - **A size** in `%`, and `auto`, counts from the painted box. **A place** in `%` is a share of what the copy leaves free in the raw box. It counts from the first painted pixel.
 - **One copy that covers the raw box in both directions** is drawn once, also with `repeat`. If it ends before the last pixel does, that pixel has only its share of the gradient, and no second copy starts there. One copy that covers all painted pixels is drawn once too.
 - **With `no-repeat`**, a copy that starts in the box starts and ends on the nearest pixel.
+- **With `no-repeat`, a copy that starts before the box** ends where its place says, and covers only a part of its last pixel. But nothing of it is seen after the whole pixel that is nearest to its end counted from the painted box. A light that runs over a text is such a gradient.
 
 The rule was made from the 598 boxes of `SEED=77 COUNT=800`. The limits were set, and the code was frozen, before the 1,196 boxes of `SEED=5151 COUNT=1600` were compared, and **one limit was missed**. The other cells of both sets have letters filled by a gradient, which is not supported yet.
 
@@ -393,7 +394,20 @@ The rule was made from the 598 boxes of `SEED=77 COUNT=800`. The limits were set
 
 All 7 start at the first pixel after the painted box, and the raw box ends in that pixel. Chromium paints one row or column of pixels there, outside of the painted box. Such a gradient is an error now, so 1,153 of the boxes are drawn and 43 refused. That was decided with these same cells, and no others were recorded after it.
 
-Also refused by name, because we know no rule or have not recorded it: a copy that starts before the box and whose end is on another pixel if its place counts from the painted box (unless it ends a pixel or more before that box both ways, as nothing of it is seen then: three such boxes in `gradient-places.tsv` and one in `gradient-cells.tsv`, which end 18 px or more before it, show nothing. The counts above are from before this exception), a gradient that repeats in one direction only, a copy that is up to half a pixel larger or smaller than its box, and any such gradient under a transform that does more than move it by whole pixels. One form is drawn there and has been recorded apart: the strip of light in [css.md](css.md#painting).
+Also refused by name, because we know no rule or have not recorded it: a gradient that repeats in one direction only, a copy that is up to half a pixel larger or smaller than its box, and any such gradient under a transform that does more than move it by whole pixels. One form is drawn there and has been recorded apart: the strip of light in [css.md](css.md#painting).
+
+The rule for a copy that starts before the box is newer than the counts above, where such boxes were refused if the two ways of counting give another pixel. `capture_gradient_ends.mjs` records only such boxes: across, down and both, with opaque colours, with a light that is clear at both ends, and with translucent colours. The rule was made from 240 boxes and tried on 400 others, on Linux arm64. The limits stand in the first lines of the recorder and were set before the final set was recorded (`SEED=9103`, Linux x86-64).
+
+| 100 boxes each | Limit | Result |
+| --- | --- | --- |
+| opaque | at most 1 box more than 3 steps off | 1 step |
+| a light | the same | 2 steps |
+| translucent | the same | 2 steps |
+| the copy ends before the box or in its first pixel | the same, for boxes without a warning | 2 steps |
+
+In the last kind 31 boxes have the warning BV5013, because the copy reaches less than a pixel into the box and we leave it out. In 15 of them Chromium paints a row or a column there, which we miss.
+
+The places of these boxes are shares of 5 to 150 %. With a larger share the two ways of counting lie further apart, up to one pixel for each 100 %. Such a gradient is drawn by the same rule, with the warning BV5013, unless its end is outside of the box.
 
 Read from recordings: all of this. Nothing was recalled.
 

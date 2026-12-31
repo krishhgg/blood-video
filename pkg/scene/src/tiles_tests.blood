@@ -22,14 +22,21 @@ test "between two pixels one copy is enough if it covers the box itself" {
     }
 }
 
-test "a gradient that lies before a box between two pixels is no error, and one that can touch it is" {
-    // As a light that runs over a text and starts beside it. Both ways of counting where it ends are given, in px from the painted box.
-    // The boxes start at 0.5 px and are 101.75, 149.75, 100.75 and 99.75 px wide.
-    for (wide, wanted) in [(101 * PX + 48, "nothing, ends -2 -1"), (149 * PX + 48, "nothing, ends -50 -49"), (100 * PX + 48, "refused, ends -1 0"), (99 * PX + 48, "refused, ends 0 1")] {
-        let s = styled("background-image: linear-gradient(90deg, #000, #fff); background-size: 100px 100%; background-position: calc(-100% - 100px) 0; background-repeat: no-repeat")
-        let side = side_of(32, wide)
-        let got = match try copies_of(s.lie(), side, side_of(0, 4 * PX)) { .Ok(.Nowhere) => "nothing", .Err(_) => "refused", _ => "drawn" }
-        assert "$wide $got, ends ${snap(100 * PX - side.raw)} ${snap(100 * PX - side.size)}" == "$wide $wanted"
+test "a gradient that starts before a box between two pixels ends in a part of a pixel, or where the painted box cuts it" {
+    // The start and the size of the box in 1/64 px, the size and the place of the copy, and what is seen of it, in px from the painted box.
+    for (at, wide, own, place, wanted) in [
+        // As a light that runs over a text and starts beside it. The last one reaches 0.25 px into the box.
+        (32i64, 101 * PX + 48, "100px", "calc(-100% - 100px)", "nothing"), (32, 149 * PX + 48, "100px", "calc(-100% - 100px)", "nothing"), (32, 100 * PX + 48, "100px", "calc(-100% - 100px)", "nothing")
+        (32, 99 * PX + 48, "100px", "calc(-100% - 100px)", "(0.0, 0.25)")
+        // It ends at 25.86 px, and counted from the painted box at 25.4. So it is cut at 25.
+        (24, 90 * PX + 16, "50px", "-60%", "(0.0, 25.0)")
+        // The other way round: 29.89 and 29.5 px, so nothing is cut.
+        (24, 90 * PX + 16, "50px", "-50%", "(0.0, 29.875)")
+    ] {
+        let s = styled("background-image: linear-gradient(90deg, #000, #fff); background-size: $own 100%; background-position: $place 0; background-repeat: no-repeat")
+        let side = side_of(at, wide)
+        let got = match try copies_of(s.lie(), side, side_of(0, 4 * PX)) { .Ok(.Nowhere) => "nothing", .Ok(.One { x, .. }) => "${x.seen(side.size)}", .Err(_) => "refused", _ => "another" }
+        assert "$wide $place $got" == "$wide $place $wanted"
     }
 }
 
@@ -68,6 +75,6 @@ test "a gradient in a box between two pixels starts and ends where Chromium puts
             assert "$line: $got $is_right" == "$line: $got true"
         }
         // Three of them start at the last pixel that the box reaches. This recording did not look outside of the painted box.
-        assert (known, unknown) == (672, 20)
+        assert "$known $unknown" == "689 3"
     }
 }
