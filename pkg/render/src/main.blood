@@ -149,13 +149,15 @@ pub fn main() -> u8 {
             parse(args.slice(1, args.len()))?
         } catch {
             BadUsage { wrong } => {
-                print(wrong, args.contains("--json"))
+                print(wrong, wants_json(args))
                 std.sys.Stdio.eprintln("Nothing was rendered. `blood-video render --help` shows the arguments.")
                 return 2
             }
         }
         try {
-            print(run(options)?, options.json)
+            let warnings = run(options)?
+            in_order(mut warnings)
+            print(warnings, options.json)
             0
         } catch {
             Stopped { list } => {

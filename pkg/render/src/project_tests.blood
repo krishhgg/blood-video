@@ -204,3 +204,14 @@ test "errors of the script are reports, with their stack" {
         }
     }
 }
+
+test "without a name, the only composition is taken, and none or several are an error with a way on" {
+    let one: fn(str) -> str = { id => "{\"id\":\"$id\",\"width\":8,\"height\":6,\"fps\":30,\"durationInFrames\":5,\"defaultProps\":{},\"diagnostics\":[]}" }
+    let said: fn(str) -> str = { list => match try choose(list, .None) {
+        .Ok(c) => c.id.clone(),
+        .Err(s) => "${s.list[0].diagnostic.message} | ${s.list[0].diagnostic.fix}",
+    } }
+    assert said("[]") == "the project has no composition | Add a <Composition>."
+    assert said("[${one("A")}]") == "A"
+    assert said("[${one("A")},${one("B-2")}]") == "none is given, and the project has more than one | Give one of: A, B-2."
+}

@@ -6,7 +6,7 @@ priv const TOOL: str = "packages/dev-bundler/src/cli.ts"
 @derive(std.Json)
 priv struct Said { ok: bool, diagnostics: bvideo.contract.Report, command: Option<ForCommand> = .None }
 
-/// What remotion.config.ts sets for this command.
+/// What remotion.config.ts sets for this command: https://www.remotion.dev/docs/config#setoverwriteoutput.
 @derive(Copy, std.Json)
 priv struct ForCommand { overwrite: Option<bool> = .None }
 
