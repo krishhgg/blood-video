@@ -62,6 +62,7 @@ priv fn is_replaced(name: str, declarations: Vec<Named>) -> bool {
 
 fn apply_value(mut c: Cascade, name: str, value: str) -> () fails { BadValue, UnknownProperty } {
     let v = Values.read(value)?
+    v.limits_hsl = limits_hsl(name, value)
     declare(mut c, name, mut v)?
     v.finish()?
     if v.mixes_current && name != "color" { c.style.mixes_current = true }

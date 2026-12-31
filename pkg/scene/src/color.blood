@@ -193,6 +193,51 @@ priv fn amount_product(mut v: Values, origin: Option<Origin>, depth: u64) -> Amo
     out
 }
 
+/// Whether an `hsl()` without commas is limited to 100% in this value of an inline style. In Chromium that depends on how the
+/// colour is written, and only if a script sets it as the whole value of one property, as React does with a style. In
+/// style sheets and as a part of a value it is never limited. Recorded in `testdata/hsl.tsv`.
+priv fn limits_hsl(name: str, value: str) -> bool {
+    let is_one = name is "color" | "fill" | "stroke" || (name.ends_with("-color") && !(name is "border-color" | "border-inline-color" | "border-block-color" | "accent-color" | "-webkit-tap-highlight-color"))
+    is_one && is_plain_hsl(value)
+}
+
+/// `hsl(` or `hsla(` in small letters, a hue, two percentages and maybe an alpha without `%`. All numbers are without `+`
+/// and exponent, there is white space between the first three, and none after the alpha.
+priv fn is_plain_hsl(text: str) -> bool {
+    let b: [u8] = text
+    let i = if text.starts_with("hsl(") { 4u64 } else if text.starts_with("hsla(") { 5u64 } else { return false }
+    i = after_space(b, i)
+    let .Some(hue) = plain_end(b, i) else { return false }
+    i = name_end(b, hue)
+    if i > hue && !(lower(b[hue..i]) is "deg" | "grad" | "rad" | "turn") { return false }
+    for _ in 0..2 {
+        let from = after_space(b, i)
+        let .Some(end) = plain_end(b, from) else { return false }
+        if from == i || peek_byte(b, end) != '%' { return false }
+        i = end + 1
+    }
+    i = after_space(b, i)
+    if peek_byte(b, i) == '/' {
+        let .Some(end) = plain_end(b, after_space(b, i + 1)) else { return false }
+        i = end
+    }
+    peek_byte(b, i) == ')' && i + 1 == b.len()
+}
+
+priv fn after_space(b: [u8], from: u64) -> u64 {
+    let i = from
+    while is_space(peek_byte(b, i)) { i += 1 }
+    i
+}
+
+/// The end of a number without `+` and exponent. None if there is no such number.
+priv fn plain_end(b: [u8], from: u64) -> Option<u64> {
+    if peek_byte(b, from) == '+' || !starts_number(b, from) { return .None }
+    let start = if b[from] == '-' { from + 1 } else { from }
+    let end = number_end(b, start)
+    if lower(b[start..end]).contains("e") { .None } else { .Some(end) }
+}
+
 /// Any colour function but `color-mix()`. `from` makes it a relative colour.
 priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wide fails { BadValue } {
     let (space, letters, whole): (ColorSpace, str, [f64; 3]) = match name {
@@ -223,9 +268,12 @@ priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wi
     let commas = false
     let x: [Option<f64>; 3] = [.None, .None, .None]
     let percents = 0u64
+    let has_choice = false
     for i in 0..3u64 {
         if i == 1 { commas = can_have_commas && v.take(.Comma) } else if i == 2 && commas { v.expect(.Comma)? }
+        let start_at = v.at
         let .Some(p) = read_component(mut v, origin)? else { continue }
+        if i > 0 && v.tokens[start_at..v.at].any({ t => t is .Open("min" | "max" | "clamp") }) { has_choice = true }
         if p.unit == .Percent { percents += 1 }
         if (p.unit == .Angle && hue != .Some(i)) || (p.unit == .Percent && hue == .Some(i)) { fail BadValue {} }
         x[i] = .Some(if p.unit == .Percent { p.n * whole[i] / 100.0 } else { p.n })
@@ -260,11 +308,13 @@ priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wi
         // Recorded: `color-mix()` and relative colours see what was written, with its fractions.
         return Wide { x: all_times(x, 1.0 / 255.0), is_old: !is_missing, ..out }
     }
+    // Recorded: with commas a share is limited to 100%, but not if one of them has a `min()` and the like.
+    let is_limited = if commas { !has_choice } else { v.limits_hsl }
     for i in 1..3u64 {
         let .Some(n) = x[i] else { continue }
-        // Chromium limits values above 100% in some forms and not in others, so they are refused.
-        if n > 100.0 { fail BadValue {} }
-        x[i] = .Some(std.f64.max(n, 0.0))
+        // It is not recorded where Chromium limits this one.
+        if n > 100.0 && letters == "hwb" { fail BadValue {} }
+        x[i] = .Some(std.f64.clamp(n, 0.0, if is_limited { 100.0 } else { std.f64.INFINITY }))
     }
     Wide { x, is_old: !is_missing, ..out }
 }

@@ -52,7 +52,7 @@ test "values are read as Chromium reads them" {
             if line.starts_with("object-position\t") && line.split(" ").len() == 4 { gaps[4] += 1 }
         }
         assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] == missed.len()
-        assert gaps == [40, 4, 1, 4, 2]
+        assert gaps == [0, 4, 1, 4, 2]
     }
 }
 
