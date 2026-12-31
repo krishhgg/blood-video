@@ -298,6 +298,11 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
             ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"lantern.png\" />", ""), ("", "a <img src=\"b\" />", "BV5003 <img src=\"b\">"),
             ("", "a <span><img src=\"lantern.png\" style=\"display: block\" /></span>", "BV5001 <img> among text"),
+            // Letters whose case we do not know, and languages with rules of their own.
+            ("text-transform: uppercase", "aƒ", "BV5001 text-transform with U+0192"), ("text-transform: uppercase", "aİ", ""), ("text-transform: lowercase", "aİ", "BV5001 text-transform with U+0130"),
+            ("text-transform: capitalize", "aƒ", "BV5001 text-transform with U+0192"), ("text-transform: capitalize", "ƒ<span>a</span>", "BV5001 text-transform with U+0192"),
+            ("", "<span lang=\"tr\" style=\"text-transform: uppercase\">i</span>", "BV5001 text-transform"), ("", "<span lang=\"nl-BE\" style=\"text-transform: capitalize\">ij</span>", "BV5001 text-transform"),
+            ("", "<span lang=\"de\" style=\"text-transform: uppercase\">i</span>", ""), ("", "<span lang=\"tr\">i</span>", ""), ("text-transform: full-width", "a", "BV2002 text-transform: full-width"),
             // This character stands for an image, but only we may put it there.
             ("", "a \u{FFFC}", "BV4006 text \"a \u{FFFC}\""),
             ("", "a <span style=\"vertical-align: top\">b</span>", "BV5001 vertical-align"), ("", "<div style=\"vertical-align: top\">b</div>", ""),

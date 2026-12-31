@@ -1,0 +1,80 @@
+namespace bvideo.scene
+
+/// The lines of text of a page, without spaces around them, in alphabetical order. Absolute boxes and images in a
+/// text have lines of their own, or none.
+priv fn shown_lines(paragraphs: Vec<Paragraph>) -> str {
+    let lines: Vec<str> = []
+    for p in paragraphs {
+        let from = 0u64
+        for part in p.parts {
+            if part is .Box { at, .. } {
+                lines.push(p.text[from..at].clone())
+                from = at
+            }
+        }
+        lines.push(p.text[from..].clone())
+    }
+    let all: Vec<str> = []
+    for text in lines {
+        for line in text.replace(OBJECT_TEXT, "").split("\n") {
+            if !line.trim().is_empty() { all.push(line.trim()) }
+        }
+    }
+    all.sort()
+    std.text.join(all, "|")
+}
+
+/// The texts of all boxes, collected once more. The first time, a text is dropped if the fonts have no letters for it, and
+/// those of the tests have no Greek ones. With `capitalize` a text also depends on the box around it, so this is not
+/// for that.
+priv fn texts_again(t: Tree, images: Vec<ImageFacts>, fonts: Vec<Face>, mut b: Builder) -> Vec<Paragraph> {
+    let out: Vec<Paragraph> = []
+    for at in 0..b.boxes.len() {
+        let p = start_paragraph(b.boxes[at])
+        for place in b.boxes[at].inline.clone() { collect(t, images, fonts, at, place, 0, mut p, mut b) }
+        out.push(p)
+    }
+    out
+}
+
+test "letters change as in Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let images: Vec<ImageFacts> = [ImageFacts { url: "lantern.png", width: 160, height: 120 }]
+        let (texts, pages) = (0u64, 0u64)
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/cases.tsv")?.lines() {
+            let part = line.split("\t")
+            if part[0] == "languages" {
+                let letters = "abcdefghijklmnopqrstuvwxyz"
+                let own: Vec<str> = []
+                for name in ["TR", "aze", "crh", "dut", "el-GR", "ell", "en-GB", "en-tr", "gre", "lit", "nl-BE", "nld", "tr-TR", "tur", "und"] { if has_own_case(name) { own.push(name.clone()) } }
+                for a in 0..26u64 {
+                    for b in 0..26u64 {
+                        let name = "${letters[a..a + 1]}${letters[b..b + 1]}"
+                        if has_own_case(name) { own.push(name) }
+                    }
+                }
+                own.sort()
+                assert std.text.join(own, " ") == part[1]
+                continue
+            }
+            if part[0].starts_with("page ") {
+                let t = Tree.new()
+                t.apply(operations("<div style=\"font-family: 'PT Serif'; text-transform: ${part[0][5..]}\">${part[1]}</div>"))?
+                let b = build(t, images, fonts, Style { display: .Block, position: .Relative }, Findings { list: [] })
+                let own = shown_lines(if part[0] == "page capitalize" { [box.paragraph.clone() for box in b.boxes] } else { texts_again(t, images, fonts, mut b) })
+                if own != part[2] { wrong.push("$line: $own") }
+                pages += 1
+                continue
+            }
+            let to = match part[0] { "uppercase" => LetterCase.Upper, "lowercase" => LetterCase.Lower, _ => LetterCase.Capital }
+            let new = match with_case(part[1], to, 0) { .Ok(text) => text, .Err(c) => "refused U+${hex(c)}" }
+            if new != part[2] { wrong.push("$line: $new") }
+            texts += 1
+        }
+        wrong.truncate(12)
+        assert std.text.join(wrong, "\n") == ""
+        assert (texts, pages) == (1978, 6034)
+    }
+}
