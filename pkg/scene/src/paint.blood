@@ -744,7 +744,7 @@ priv fn trimmed(from: f64, size: f64, scale: f64, by: f64) -> (f64, f64, bool) {
     (std.f64.min(c, d), std.f64.max(c, d), is_low || is_high)
 }
 
-/// The letters in a box. Those of an absolute box in it are not in the mask.
+/// The letters in a box.
 fn Painter.letters(mut p: Painter, faces: Vec<Face>, at: u64) {
     if p.boxes[at].content == .Lines { return p.letters_in_lines(faces, at, .None) }
     for child in p.boxes[at].children.clone() {
@@ -765,6 +765,7 @@ fn Painter.letters_in_lines(mut p: Painter, faces: Vec<Face>, at: u64, element: 
     while part < to {
         let is_strange = match p.boxes[at].paragraph.parts[part] {
             .Image { box, .. } => p.has_text(box),
+            .Box { box, .. } => { let _ = p.has_flat_letters(box); false },
             _ => element != .Some(part) && p.is_lifted(at, part) && p.boxes[at].paragraph.parts[part..p.end_of_element(at, part)].any({ inner => inner is .Text { .. } }),
         }
         if is_strange && p.is_box_on_page(at) { p.refuse(at, "background-clip", STRANGE_LETTERS, "Put `background-clip: text` and the background on this element instead.") }
@@ -776,10 +777,11 @@ fn Painter.letters_in_lines(mut p: Painter, faces: Vec<Face>, at: u64, element: 
 priv const STRANGE_LETTERS: str = "an element with a `position`, a transform, an opacity or a `z-index`, or an inline block with text, is not supported inside of one with `background-clip: text`"
 
 /// Whether the letters of a box belong into the mask of an element around it. How a box counts that is moved or drawn as a
-/// group is not recorded, so it is refused.
+/// group is not recorded, so it is refused. For an absolute box Chromium was seen to do both: to show the background in its letters, and
+/// not to.
 fn Painter.has_flat_letters(mut p: Painter, at: u64) -> bool {
     if !p.is_raised(at) { return true }
-    if p.boxes[at].style.position != .Absolute && p.has_text(at) && p.is_box_on_page(at) {
+    if p.has_text(at) && p.is_box_on_page(at) {
         p.refuse(at, "background-clip", STRANGE_LETTERS, "Put `background-clip: text` and the background on this element instead.")
     }
     false

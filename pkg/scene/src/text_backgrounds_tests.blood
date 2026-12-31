@@ -8,8 +8,9 @@ namespace bvideo.scene
 /// The rule, written down before the recording: the coverage of all letters of the element is one mask, and its background with all
 /// layers is drawn through it. Then come its border and its text as always. The limits, also from before: no cell without a warning is
 /// more than 2 steps of 255 off in the letters or beside them, more than 64 anywhere, or below an SSIM of 0.985, and at most a
-/// twentieth of all is also right one pixel further.
-priv fn judged_letters(path: str, mut told: str) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, std.Overflow, bvideo.draw.Error, BadScene, font.Malformed, font.Unsupported } {
+/// twentieth of all is also right one pixel further. The first of them was missed by one of 570 cells, which is not among those stored
+/// here: docs/drawing.md, "Backgrounds in letters".
+priv fn judged_letters(path: str, mut told: str) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, bvideo.draw.Error, BadScene, font.Malformed, font.Unsupported } {
     let want = image.decode(std.sys.Fs.read("$path.png")?, image.Caps.default())?
     let fonts = faces()?
     let files: Vec<Vec<u8>> = []
@@ -128,8 +129,8 @@ test "letters that are not recorded in a background are refused" {
     provide { std.sys.Host } {
         let fonts = faces()?
         let clip = "font-family: 'Poppins'; background-image: linear-gradient(#000, #fff); background-clip: text"
-        for (style, wanted) in [("position: relative", true), ("opacity: 0.5", true), ("transform: scale(2)", true), ("z-index: 1; position: relative", true), ("position: absolute; left: 0; top: 0", false), ("position: static", false)] {
-            for html in ["<div style=\"$clip\">a<div style=\"$style\">b</div></div>", "<div style=\"$clip\"><div style=\"$style\">b</div></div>"] {
+        for (style, wanted) in [("position: relative", true), ("opacity: 0.5", true), ("transform: scale(2)", true), ("z-index: 1; position: relative", true), ("position: absolute; left: 0; top: 0", true), ("position: absolute; left: 700px; top: 0", false), ("position: static", false)] {
+            for html in ["<div style=\"$clip\">a<div style=\"$style\">b</div></div>", "<div style=\"$clip; height: 50px\"><div style=\"$style\">b</div></div>"] {
                 assert "$style ${painted_reports(fonts, html)?}" == "$style ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
                 assert painted_reports(fonts, html.replace(">b<", "><"))? == []
             }
@@ -139,6 +140,12 @@ test "letters that are not recorded in a background are refused" {
                 assert "$html ${painted_reports(fonts, html)?}" == "$html ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}"
             }
         }
+        // An absolute box in a line of text, also deeper in it, and one that fills the element.
+        for (html, wanted) in [
+            ("<div style=\"$clip\">a <b>b<span style=\"position: absolute; left: 0; top: 40px\">c</span></b></div>", true), ("<div style=\"font-family: 'Poppins'\">a <span style=\"$clip\">b<i style=\"position: absolute; left: 0; top: 0; font-style: normal\"><b>c</b></i></span></div>", true)
+            ("<div style=\"$clip; position: absolute; width: 130px; height: 90px\"><div style=\"position: absolute; inset: 0; display: flex; align-items: center\">Wave</div></div>", true), ("<div style=\"$clip\"><div>a</div><div><div style=\"position: absolute; left: 0; top: 0; opacity: 0.5\"><div>b</div></div></div></div>", true)
+            ("<div style=\"$clip\">a<div style=\"position: absolute; left: 0; top: 0; width: 9px; height: 9px; background-color: #f00\"></div></div>", false)
+        ] { assert "$html ${painted_reports(fonts, html)?}" == "$html ${if wanted { ["BV5010 background-clip"].to_vec() } else { [] }}" }
         // The element itself can be any of these.
         for style in ["position: relative", "opacity: 0.5", "display: inline-block"] { assert "$style ${painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$clip; $style\">b</span></div>")?}" == "$style []" }
         // Over several lines.
