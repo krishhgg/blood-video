@@ -18,6 +18,7 @@ priv struct Runs {
 }
 
 priv const NONE: u32 = 0xFFFFFFFF
+priv const NO_PLACE: u64 = 0xFFFFFFFFFFFFFFFF
 /// Most starters of one lookup. A line of all 1,750 characters of Lato needs 2,412, the most of 29
 /// real fonts.
 priv const MAX_STARTERS: u64 = 262144
@@ -83,14 +84,12 @@ priv fn first_not_below(sorted: [u64], v: u64) -> u64 {
 /// Chromium takes the ligatures that it made for ligatures and all other glyphs for bases.
 priv fn seen_by(d: [u8], t: Table, gdef: Option<Table>, flags: u64, line: Runs, mut work: u64) -> Runs fails { Malformed } {
     let seen = Runs { ids: [], places: [], slots: [], joined: [], spans: [] }
-    let classes = if gdef is .Some(g) { u16_at(d, g, 4)? } else { 0 }
     for (start, end) in line.spans {
         spend(mut work, 4, t, 8)?
         let from = seen.ids.len()
         for i in start..end {
             spend(mut work, 4, t, 8)?
-            let kind = if classes != 0 { glyph_kind(d, gdef, line.ids[i], mut work)? } else if line.joined[i] { 2 } else { 1 }
-            if (kind == 1 && flags & 2 != 0) || (kind == 2 && flags & 4 != 0) { continue }
+            if !sees(d, gdef, flags, line.ids[i], line.joined[i], mut work)? { continue }
             seen.ids.push(line.ids[i])
             seen.places.push(line.places[i])
             seen.slots.push(line.slots[i])
@@ -99,6 +98,12 @@ priv fn seen_by(d: [u8], t: Table, gdef: Option<Table>, flags: u64, line: Runs, 
         if seen.ids.len() > from { seen.spans.push((from, seen.ids.len())) }
     }
     seen
+}
+
+/// Whether a lookup with these flags sees a glyph.
+priv fn sees(d: [u8], gdef: Option<Table>, flags: u64, glyph: u64, is_joined: bool, mut work: u64) -> bool fails { Malformed } {
+    let kind = if has_kinds(d, gdef)? { glyph_kind(d, gdef, glyph, mut work)? } else if is_joined { 2 } else { 1 }
+    !((kind == 1 && flags & 2 != 0) || (kind == 2 && flags & 4 != 0))
 }
 
 /// Finds the starters of a lookup. `extension` and `context` are the table's kinds for extension

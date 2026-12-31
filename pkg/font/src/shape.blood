@@ -32,6 +32,9 @@ pub struct Glyph {
 pub struct Run {
     pub glyphs: Vec<Glyph>
     pub width: i64
+    /// Where a rule looked from one letter to others: the byte offsets of the first and the last one. If the text is cut
+    /// between them, other glyphs can come out, also of the same width.
+    pub reaches: Vec<(u64, u64)> = []
 }
 
 /// Work allowed for a line and for each of its characters, in reads of a few bytes. The worst of 24
@@ -103,6 +106,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
 
     let shifts = Vec.filled(chars.len(), Shift { x: 0, y: 0, advance: 0, x_change: 0, y_change: 0, advance_change: 0 })
     let done: Vec<u32> = []
+    let reaches: Vec<(u64, u64)> = []
     for n in 0..chars.len() {
         let script = chars[n].script
         if lists(done, script) { continue }
@@ -113,13 +117,15 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
         if plan.doubt != 0 { fail refuse(chars[line.places[0]], .Language, plan.doubt) }
         check_fractions(chars, line, plan)?
         if f.gsub is .Some(t) {
-            let hit = substitute(f.data, t, f.gdef, plan.substitutions, mut line, mut starters, mut work.left)?
+            let hit = substitute(f.data, t, f.gdef, plan.substitutions, mut reaches, mut line, mut starters, mut work.left)?
             if hit is .Some((h, feature)) { fail refuse(chars[h.glyph], feature, h.feature) }
             for c in mut chars {
                 if c.script == script { c.is_joined = true }
             }
             for i in 0..line.ids.len() {
                 if line.ids[i] >= f.glyphs { fail malformed(t, 0, .BadValue) }
+                // Chromium then takes the character from another font.
+                if line.ids[i] == 0 { fail refuse(chars[line.places[i]], .MissingGlyph, 0) }
                 chars[line.places[i]].glyph = line.ids[i]
                 chars[line.places[i]].is_joined = false
             }
@@ -153,7 +159,7 @@ pub fn Font.shape_part(f: Font, text: str, scripts: [Script], size: i64, options
     }
     work.width += distance(pen, 0)
     if work.width > MAX_WIDTH { fail OutOfRange.Position }
-    Run { glyphs, width: pen }
+    Run { glyphs, width: pen, reaches: [(chars[first].at, chars[last].at) for (first, last) in reaches] }
 }
 
 /// A CSS `font-size` in pixels as Chromium uses it: cut to two decimals, in 32 bits, so that 8.4 gives

@@ -234,3 +234,9 @@ priv fn glyph_kind(d: [u8], gdef: Option<Table>, glyph: u64, mut work: u64) -> u
     let classes = u16_at(d, t, 4)?
     class_of(d, t, classes, glyph, mut work)?
 }
+
+/// Whether the font says what kind its glyphs are.
+priv fn has_kinds(d: [u8], gdef: Option<Table>) -> bool fails { Malformed } {
+    let .Some(t) = gdef else { return false }
+    u16_at(d, t, 4)? != 0
+}
