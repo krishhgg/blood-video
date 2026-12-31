@@ -591,13 +591,32 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     // Chromium paints these with square corners into a clip with the shape of the box. The edges of a box
     // between two pixels are lighter then, because they count twice.
     let is_image = p.boxes[at].content is .Image && (s.background.a > 0.0 || s.gradient.is_some())
-    let is_cut = (is_image && !(is_round && has_border)) || (is_round && has_background && (has_gradient || has_border) && !(has_border && has_solid_border(s)))
+    let copies = if has_gradient { p.copies(at) } else { Copies.Nowhere }
+    let is_cut = (is_image && !(is_round && has_border)) || (is_round && ((has_background && (has_gradient || has_border)) || copies is .One { .. } | .Many { .. }) && !(has_border && has_solid_border(s)))
     if is_cut { p.push_clip(at, "background", shape) }
     let filled = if is_cut { square(shape) } else { p.under_border(at, shape) }
     // Under an opaque gradient the colour shows at round corners only if it is not cut there as well.
-    let is_under = is_cut && is_round && has_gradient && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
-    if has_background && !is_under { p.commands.push(if filled.radii != SQUARE_RADII { .FillRoundedRect { shape: filled, color: s.background } } else { .FillRect { rect: filled.rect, color: s.background } }) }
-    if has_gradient && s.gradient is .Some(g) { p.gradient(at, filled, g) }
+    let is_under = is_cut && is_round && copies == .Whole && (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
+    let colour: Option<bvideo.contract.Command> = if has_background && !is_under { .Some(if filled.radii != SQUARE_RADII { .FillRoundedRect { shape: filled, color: s.background } } else { .FillRect { rect: filled.rect, color: s.background } }) } else { .None }
+    let layer: Option<bvideo.contract.Command> = if has_gradient && s.gradient is .Some(g) { p.gradient(at, filled, g, copies) } else { .None }
+    // The corners cover all layers once then. Those of a border count here as well: they cut the same layers.
+    let needs = if layer is .Some(l) { bvideo.contract.needs_of_tiles(shape, [.FillRect { rect: filled.rect, color: if has_background { s.background } else { CLEAR } }, l.clone()]) } else { bvideo.contract.TileNeeds.Nothing }
+    let is_group = needs is .Group | .GroupAndWarning
+    if is_group && !is_cut && p.is_box_on_page(at) { p.refuse(at, "background-image", "a repeated gradient over a `background-color` is not supported in a box with round corners and a border", "Remove the `background-color` or the border, or put the gradient on an element inside.") }
+    if (needs is .Warning | .GroupAndWarning) && p.is_box_on_page(at) {
+        p.found.warning("BV5013", "background-image", "a repeated gradient crosses another layer of the background, and one of them is translucent, so the picture may differ: single pixels where they cross can be a few steps lighter or darker", p.boxes[at].source.clone(), "Use opaque colours, or remove the `background-color`.")
+    }
+    if is_group { p.commands.push(.PushGroup) }
+    if colour is .Some(c) { p.commands.push(c) }
+    if layer is .Some(l) {
+        p.warn_of_hard_edge(at, l, "background-image")
+        // What is cut already has square corners here.
+        let shows_corners = filled.radii != SQUARE_RADII && (has_border || copies != .Whole)
+        if shows_corners { p.push_clip(at, "background-image", filled) }
+        p.commands.push(l)
+        if shows_corners { p.commands.push(.PopClip) }
+    }
+    if is_group { p.commands.push(.PopLayer) }
     if has_border { p.border(at, shape, is_cut && is_round) }
     if is_cut { p.commands.push(.PopClip) }
 }
@@ -629,7 +648,51 @@ fn Painter.refuse_gradient(mut p: Painter, at: u64, name: str) {
     if p.is_box_on_page(at) { p.refuse(at, name, "this gradient cannot be drawn: it has more than $MOST_STOPS colours, repeats without a size or with one next to nothing, or mixes in Oklab from a colour that a screen cannot show", "Use fewer colours, give the circle a size, or use colours that `#rrggbb` can say.") }
 }
 
-fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect, g: Gradient) {
+/// The padding box in layout units: left, top, width and height.
+fn Painter.padding_units(p: Painter, at: u64) -> (i64, i64, i64, i64) {
+    let b = p.placed[at].border
+    (p.sites[at].x + b.left, p.sites[at].y + b.top, p.placed[at].width - b.left - b.right, p.placed[at].height - b.top - b.bottom)
+}
+
+/// How the gradient of a box repeats. What cannot be drawn is reported.
+fn Painter.copies(mut p: Painter, at: u64) -> Copies {
+    let raw = p.padding_units(at)
+    let (width, height) = (side_of(raw.0, raw.2), side_of(raw.1, raw.3))
+    let found = copies_of(p.boxes[at].style.lie, width, height) catch {
+        NoTiles { feature, why, fix } => {
+            if p.is_box_on_page(at) { p.refuse(at, feature, why, fix) }
+            return .Nowhere
+        },
+    }
+    let m = p.map()
+    let is_between = width.size != width.raw || width.after != 0 || height.size != height.raw || height.after != 0
+    if (found is .One { .. } | .Many { .. }) && is_between && (m[0..4] != [1.0, 0.0, 0.0, 1.0] || m[4].floor() != m[4] || m[5].floor() != m[5]) && p.is_box_on_page(at) {
+        p.refuse(at, "background-size", "a gradient with a size or a place of its own is not supported on an element that starts or ends between two pixels, if a transform moves it by a part of a pixel or does more than move it", "Give the element a place and a size in whole pixels.")
+        return .Nowhere
+    }
+    if found is .Many { .. } && !stays_upright(p.map()) && p.is_box_on_page(at) {
+        p.refuse(at, "background-size", "a gradient that repeats is not supported in an element that is turned, skewed or mirrored", "Remove the turn, or let the gradient fill the element.")
+        return .Nowhere
+    }
+    if found is .One { x, y } && (x.has_part(width.size) || y.has_part(height.size)) && p.map()[0..4] != [1.0, 0.0, 0.0, 1.0] && p.is_box_on_page(at) {
+        p.refuse(at, "background-size", "one copy of a gradient with a size between whole pixels is not supported in an element with a transform that does more than move it", "Give it a size in whole pixels.")
+        return .Nowhere
+    }
+    found
+}
+
+/// Warns if a hard edge can lie one pixel further along.
+fn Painter.warn_of_hard_edge(mut p: Painter, at: u64, c: bvideo.contract.Command, property: str) {
+    if has_edge_on_centres(c, p.map()) && p.is_box_on_page(at) {
+        p.found.warning("BV5013", property, "a gradient changes its colour at once, exactly on the centres of a row, a column or a diagonal of pixels, so the picture may differ. Those pixels can have the other colour", p.boxes[at].source.clone(), "Put the change on a whole pixel: use a stop in whole pixels, or an even size with `50%`.")
+    }
+}
+
+/// Whether a transform only moves and scales, and mirrors nothing.
+priv fn stays_upright(m: [f64; 6]) -> bool { m[1] == 0.0 && m[2] == 0.0 && m[0] >= 0.0 && m[3] >= 0.0 }
+
+/// The gradient of a box as one command.
+fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect, g: Gradient, copies: Copies) -> Option<bvideo.contract.Command> {
     let s = p.boxes[at].style
     let b = s.border
     let has_border = b != NO_BORDERS
@@ -637,11 +700,36 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
     if !has_solid_border(s) && p.is_box_on_page(at) { p.refuse(at, "background-image", "a gradient under a translucent border is not supported", "Make the border opaque, or put the gradient on an element inside.") }
     let (x, y, w, h) = p.edges(at)
     let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
-    if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return }
-    let is_cut = has_border && filled.radii != SQUARE_RADII
-    if is_cut { p.push_clip(at, "background-image", filled) }
-    if gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, x + b.d.width.to_f64(), y + b.a.width.to_f64(), across, down) is .Some(c) { p.commands.push(c.clone()) } else { p.refuse_gradient(at, "background-image") }
-    if is_cut { p.commands.push(.PopClip) }
+    if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return .None }
+    let (left, top) = (x + b.d.width.to_f64(), y + b.a.width.to_f64())
+    let made: Option<bvideo.contract.Command> = match copies {
+        .Nowhere => return .None,
+        .Whole => gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, left, top, across, down),
+        .One { x: a, y: b } => {
+            let (from_x, to_x) = a.seen((across * 64.0).to_i64())
+            let (from_y, to_y) = b.seen((down * 64.0).to_i64())
+            let is_out = from_x >= to_x || from_y >= to_y
+            if (is_out || a.is_far || b.is_far) && g.stops.any({ stop => stop.color.alpha != .Some(0.0) }) && p.is_box_on_page(at) {
+                if a.is_far || b.is_far {
+                    p.found.warning("BV5013", "background-position", "in an element that starts or ends between two pixels, a place of more than 150 % has not been compared with a browser, so some rows or columns of pixels can be missing or too many where the gradient ends", p.boxes[at].source.clone(), "Use a smaller share and a length, as in `calc(-100% - 40px)`, or give the element a place and a size in whole pixels.")
+                } else {
+                    // It does reach into the box, but our rounding leaves no pixel of it. What Chromium does there is not known.
+                    p.found.warning("BV5013", "background-position", "so little of a gradient reaches into the element that it is left out, so a faint row or column of pixels can be missing at that edge", p.boxes[at].source.clone(), "Move the gradient by whole pixels, or completely out of the element.")
+                }
+            }
+            if is_out { return .None }
+            let seen = bvideo.contract.Rect { x: f(left + from_x), y: f(top + from_y), width: f(to_x - from_x), height: f(to_y - from_y) }
+            gradient_command(g, bvideo.contract.RoundedRect { rect: seen, radii: SQUARE_RADII }, left + a.shown(), top + b.shown(), a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
+        },
+        .Many { x: a, y: b } => {
+            let tile = bvideo.contract.Rect { x: f(left + a.start.to_f64() / 64.0), y: f(top + b.start.to_f64() / 64.0), width: f(a.size.to_f64() / 64.0), height: f(b.size.to_f64() / 64.0) }
+            let one = gradient_command(g, bvideo.contract.RoundedRect { rect: tile, radii: SQUARE_RADII }, left + a.start.to_f64() / 64.0, top + b.start.to_f64() / 64.0, a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
+            let paint: Option<bvideo.contract.Paint> = if one is .Some(c) { paint_of(c) } else { .None }
+            if paint is .Some(paint) { .Some(bvideo.contract.Command.FillTiles { rect: bvideo.contract.Rect { x: f(left), y: f(top), width: f(across), height: f(down) }, tile, repeat_x: true, repeat_y: true, paint: paint.clone() }) } else { .None }
+        },
+    }
+    if made.is_none() { p.refuse_gradient(at, "background-image") }
+    made
 }
 
 priv fn square(s: bvideo.contract.RoundedRect) -> bvideo.contract.RoundedRect { bvideo.contract.RoundedRect { rect: s.rect, radii: SQUARE_RADII } }
@@ -795,7 +883,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
         let s = p.boxes[child].style
         if p.is_raised(child) || p.boxes[child].is_in_element || s.clips { continue }
         if s.corners == SQUARE {
-            let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
+            let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) && s.lie == Lie {} } else { false })
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
             if p.boxes[child].content is .Image { image, .. } { if image < images.len() && images[image].opaque && p.is_filled(images, child, image) && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
         }
@@ -1107,6 +1195,10 @@ fn Painter.fragment(mut p: Painter, images: Vec<ImageFacts>, at: u64, item: Line
         let new = p.stand_in(at, part, Style { corners: ends_of(part, s.corners) })
         p.check_corners(new)
         p.drop_stand_in()
+    }
+    if s.gradient.is_some() && !s.lie.is_whole_box(false) {
+        if p.is_on_page(p.place_of(at, part)) { p.found.error("BV5010", "background-size", "a gradient with a size, a place or copies of its own is not supported in an inline element over several lines", p.boxes[at].paragraph.looks[part.look].source.clone(), "Keep the element on one line, or set `display: inline-block`.") }
+        s.gradient = .None
     }
     s.corners = p.corners_of(at, part, s.corners)
     let (x, y) = (p.sites[at].x + part.x, p.sites[at].y + part.y)

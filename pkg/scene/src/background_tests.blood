@@ -1,0 +1,111 @@
+namespace bvideo.scene
+
+test "a background has a size, a place and repeats" {
+    let s = styled("background: #f00 linear-gradient(red, blue) no-repeat right 25% / cover")
+    assert s.lie == Lie { size: .Cover, x: .Percent(100.0), y: .Percent(25.0), repeat_x: .Never, repeat_y: .Never } && s.gradient.is_some() && s.background == color(255, 0, 0)
+    // The shorthand resets all of it.
+    assert styled("background-size: 3px; background-repeat: round; background-position-y: 3px; background: red").lie == Lie {}
+    let s = styled("font-size: 10px; background-size: 2em; background-position: bottom; background-repeat: repeat-x")
+    assert s.lie == Lie { size: .Set { width: .Set(.Px(20.0)), height: .Auto }, x: .Percent(50.0), y: .Percent(100.0), repeat_x: .Always, repeat_y: .Never }
+    assert styled("background: linear-gradient(red, blue) calc(10% + 5px) 0 / 100% 50% blue").lie.size == .Set { width: .Set(.Percent(100.0)), height: .Set(.Percent(50.0)) }
+    let s = styled("background-position: 1px 2px; background-position-x: right")
+    assert s.lie.x == .Percent(100.0) && s.lie.y == .Px(2.0)
+    assert styled("color: red; background: currentcolor").background == color(255, 0, 0)
+    // Several of them, and what would change where they are cut or stand.
+    for value in [
+        "background: linear-gradient(red, blue), red", "background-image: linear-gradient(red, blue), none", "background-size: 1px, 2px", "background-position: 0 0, 1px 1px", "background-repeat: repeat, repeat"
+        "background: red fixed", "background: red padding-box", "background-size: -1px"
+        "background: red / cover", "background: ", "background: red red", "background-position-x: top", "background-position: right 10px bottom 20px"
+    ] { assert "$value ${refusals(value) == ["BV2002"]}" == "$value true" }
+    // Of these only the initial value is known.
+    for value in ["background-attachment: fixed", "background-clip: text", "background-clip: padding-box", "background-origin: content-box"] { assert "$value ${refusals(value) == ["BV2001"]}" == "$value true" }
+    assert refusals("background-attachment: scroll; background-clip: border-box; background-origin: padding-box; background: red scroll padding-box border-box") == []
+}
+
+test "the place of a background can be inherited or reset" {
+    let outside = "background: linear-gradient(red, blue) 3px 40% / cover no-repeat blue"
+    let found = Findings { list: [] }
+    let whole = child_of(outside, "background: inherit", mut found)
+    assert whole.lie == Lie { size: .Cover, x: .Px(3.0), y: .Percent(40.0), repeat_x: .Never, repeat_y: .Never } && whole.gradient.is_some()
+    let parts = child_of(outside, "background-size: inherit; background-position: inherit; background-repeat: inherit", mut found)
+    assert parts.lie == whole.lie && parts.gradient.is_none()
+    assert child_of(outside, "background-position-y: inherit", mut found).lie == Lie { y: .Percent(40.0) }
+    assert child_of("", "$outside; background: initial", mut found).lie == Lie {} && child_of("", "$outside; background-position: unset", mut found).lie.y == .Percent(0.0)
+    assert found.list == []
+}
+
+/// How many cells of a recorded sheet there are, and how many of them are refused. All others have to look as in Chromium.
+priv fn judged(name: str) -> (u64, u64) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, bvideo.draw.Error, BadScene } {
+    let want = image.decode(std.sys.Fs.read("pkg/scene/testdata/$name.png")?, image.Caps.default())?
+    let (cell, refused) = (0u64, 0u64)
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/$name.tsv")?.lines() {
+        let field = line.split("\t")
+        let (left, top) = (cell % 10 * 160, cell / 10 * 120)
+        cell += 1
+        let t = Tree.new()
+        t.apply(operations(field[1]))?
+        let laid = lay_out_in_block(t, [], [], 160, 120)
+        if !laid.found.list.is_empty() { refused += 1; continue }
+        let Painted { list, found, .. } = paint(move laid, [], [], 160, 120)
+        if found.list.any({ d => d.severity == .Error }) { refused += 1; continue }
+        // The paper of the page, which one kind of them does without.
+        if field[0] != "clear" { list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 160.0, height: 120.0 }, color: color(255, 255, 255) })? }
+        let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+        let ours = drawer.draw(list, [])?.bytes
+        let theirs: Vec<u8> = []
+        for y in top..top + 120 { for x in left..left + 160 {
+            let at = (y * 1600 + x) * 4
+            let alpha = want.pixels[at + 3].to_u64()
+            for k in 0..3 { theirs.push(((want.pixels[at + k].to_u64() * alpha * 2 + 255) / 510).to_u8()) }
+            theirs.push(alpha.to_u8())
+        } }
+        // Round corners differ by some steps more, as those of all boxes do.
+        let far = 0u64
+        for i in 0..ours.len() { if std.num.max(ours[i], theirs[i]) - std.num.min(ours[i], theirs[i]) > 2 { far += 1 } }
+        assert "$name $cell ${field[0] == "round" || far == 0} ${ssim(ours, theirs, 160, (0, 0, 160, 120)) >= 0.985}" == "$name $cell true true"
+    }
+    (cell, refused)
+}
+
+test "a copy that reaches into the box without a pixel of it is reported" {
+    for (is_seen, place, wanted) in [
+        (true, "-19.7px 5px", true), (true, "99.7px 5px", true), (true, "5px -19.7px", true), (true, "5px 49.7px", true), (true, "-19.7px -19.7px", true), (true, "99.7px 49.7px", true), (true, "-19.7px 49.7px", true)
+        // Half a pixel: the first pixel is there, and the last one is not.
+        (true, "-19.5px 5px", false), (true, "99.5px 5px", true), (true, "99.4px 5px", false)
+        (true, "-19px 5px", false), (true, "5px 49px", false), (true, "-20px 5px", false), (true, "100px 5px", false), (true, "5px 300px", false), (true, "-19.7px 300px", false), (false, "-19.7px 5px", false)
+    ] {
+        let image = if is_seen { "linear-gradient(red, blue)" } else { "linear-gradient(transparent, transparent)" }
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; width: 100px; height: 50px; background-image: $image; background-size: 20px 20px; background-position: $place; background-repeat: no-repeat\"></div>"))?
+        let laid = lay_out(t, [], [], 640, 360)
+        assert laid.found.list.is_empty()
+        let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+        assert "$is_seen $place ${found.list.len()} ${found.list.all({ d => d.code == "BV5013" && d.severity == .Warning && d.feature == "background-position" })}" == "$is_seen $place ${if wanted { 1u64 } else { 0 }} true"
+    }
+}
+
+test "a copy without a pixel is reported in boxes between two pixels too" {
+    for (box, place, wanted) in [
+        // The last pixel is painted, but the box covers only three quarters of it.
+        ("left: 0; width: 99.75px", "99.7px 5px", true), ("left: 0; width: 99.75px", "99.4px 5px", false), ("left: 0; width: 99.75px", "100px 5px", false)
+        // The first pixel is painted, and the box starts a quarter after it.
+        ("left: 0.25px; width: 100px", "-20.1px 5px", true), ("left: 0.25px; width: 100px", "-20.3px 5px", false), ("left: 0.25px; width: 100px", "-19px 5px", false)
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"position: absolute; $box; height: 50px; background-image: linear-gradient(red, blue); background-size: 20px 20px; background-position: $place; background-repeat: no-repeat\"></div>"))?
+        let laid = lay_out(t, [], [], 640, 360)
+        assert laid.found.list.is_empty()
+        let Painted { found, .. } = paint(move laid, [], [], 640, 360)
+        let codes: Vec<str> = []
+        for d in found.list { codes.push("${d.code} ${d.feature}") }
+        assert "$box $place ${std.text.join(codes, ", ")}" == "$box $place ${if wanted { "BV5013 background-position" } else { "" }}"
+    }
+}
+
+test "gradients with a size, a place and copies of their own look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged("placed_gradients")? == (140, 5) }
+}
+
+test "translucent ones do too, on paper, on nothing and in a group" {
+    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged("see_through_gradients")? == (100, 0) }
+}

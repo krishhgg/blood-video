@@ -274,6 +274,22 @@ test "what cannot be painted is reported" {
             ("border: 4px solid #000; border-top-width: 9px; border-radius: 8px", "BV5010 border-radius")
             ("border: 4px solid rgba(0, 0, 0, 0.5); background-image: linear-gradient(#000, #fff)", "BV5010 background-image")
         ] { assert painted_reports(fonts, "<div style=\"$box; $style\"></div>")? == [wanted.clone()] }
+        // What is missing for a gradient with a size, a place or a repeat of its own. An empty word is drawn.
+        for (style, wanted) in [
+            ("background-size: cover; background-position: center; background-repeat: no-repeat", ""), ("background-size: 100% 100%", ""), ("background-size: 20px", ""), ("background-size: 100% 50%", "")
+            ("background-position: 1px 0", ""), ("background-size: 20px; background-image: none", ""), ("margin-left: 0.25px", "")
+            ("background-repeat: round", "background-repeat"), ("background-repeat: space", "background-repeat"), ("background-size: 20px 20px; background-repeat: repeat-x", "background-repeat")
+            // Between two pixels, as in the lines 11 and 36 of `gradient-cells.tsv`. What has no rule there is still refused.
+            ("margin-left: 0.25px; background-position: center", ""), ("margin-left: 0.25px; background-size: 20px", "")
+            ("margin-left: 0.25px; background-size: 20px; background-repeat: repeat-x", "background-repeat"), ("margin-left: 0.25px; background-position: 90px 0; background-repeat: no-repeat", "background-position")
+            ("background-size: 89.75px 100%", "background-size"), ("background-size: 0.5px", "background-size")
+            ("background-size: 20px; transform: rotate(5deg)", "background-size"), ("background-size: 200% 100%; background-repeat: no-repeat; transform: rotate(5deg)", "")
+            ("background-size: 20.5px 20px; background-repeat: no-repeat", ""), ("background-size: 20.5px 20px; background-repeat: no-repeat; transform: scale(1.5)", "background-size")
+            // Chromium puts the layers together before a round corner cuts them.
+            ("background-size: 20px; background-color: #f00; border-radius: 8px", ""), ("background-size: 20px; background-color: #f00; border-radius: 8px; border: 2px solid #000", "background-image")
+            // Nobody sees it.
+            ("background-size: 0.5px; margin-left: -200px", "")
+        ] { assert "$style: ${std.text.join(painted_reports(fonts, "<div style=\"$box; background-image: linear-gradient(#000, #fff); $style\"></div>")?, ", ")}" == "$style: ${if wanted == "" { "" } else { "BV5010 $wanted" }}" }
         for (style, wanted) in [("border: 4px solid #000; border-top-color: #f00; border-radius: 8px", "border"), ("border: 4px solid #000; border-top-width: 9px; border-radius: 8px", "border-radius"), ("border: 4px solid rgba(0, 0, 0, 0.5); background-image: linear-gradient(#000, #fff)", "background-image")] {
             for text in ["b", "b<br />c"] { assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$style\">$text</span></div>")? == ["BV5010 $wanted"] }
         }
@@ -318,10 +334,41 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .FillRing { .. } => "border",
             .BoxShadow { .. } => "shadow",
             .DrawGlyphs { .. } => "text",
+            .FillTiles { .. } => "tiles",
             _ => "other",
         })
     }
     std.text.join(out, " ")
+}
+
+test "a gradient is one picture or many copies over the colour" {
+    for (style, wanted) in [
+        ("", "fill other"), ("background-size: 20px", "fill tiles"), ("background-size: 20px; background-repeat: no-repeat", "fill other")
+        ("background-size: 200% 100%; background-position: 100% 0", "fill other"), ("background-size: 200% 100%; background-position: -50% 0", "fill tiles")
+        // None of it reaches into the box.
+        ("background-size: 20px; background-position: 90px 0; background-repeat: no-repeat", "fill")
+        // The corners cut all layers at once.
+        ("background-size: 20px; border-radius: 8px", "( group fill tiles end ]")
+    ] {
+        let html = "<div style=\"width: 90px; height: 60px; background-color: #f00; background-image: linear-gradient(#000, #fff); $style\"></div>"
+        assert "$style: ${painted_words([], html)?}" == "$style: $wanted"
+    }
+}
+
+test "a gradient hides the background around it only if it fills its own box" {
+    for (style, wanted) in [("", "other"), ("background-size: 20px 20px; background-repeat: no-repeat", "fill other"), ("background-position: 5px 0; background-repeat: no-repeat", "fill other"), ("background-size: 20px", "fill tiles")] {
+        let html = "<div style=\"width: 90px; height: 60px; background-color: #f00\"><div style=\"width: 90px; height: 60px; background-image: linear-gradient(#000, #fff); $style\"></div></div>"
+        assert "$style: ${painted_words([], html)?}" == "$style: $wanted"
+    }
+}
+
+test "between two pixels a gradient of its own size never hides the background around it" {
+    for own in ["200% 200%", "100% 100%; background-position: 100% 100%", "auto 200%; background-position: 0 50%", "200% auto; background-position: 100% 0; background-repeat: no-repeat", "100% 100%; background-position: 50% 0; background-repeat: no-repeat", "30px 20px", "50% 50%"] {
+        let place = "position: relative; left: 0.4375px; top: 0.375px; width: 90.765625px; height: 60.4375px"
+        let html = "<div style=\"$place; background-color: #f00\"><div style=\"width: 100%; height: 100%; background-image: linear-gradient(#000, #fff); background-size: $own\"></div></div>"
+        let words = painted_words([], html)?
+        assert "$own: $words ${words.starts_with("fill ") && words.len() > 5}" == "$own: $words true"
+    }
 }
 
 test "the sides of a border are drawn by themselves where Chromium does" {

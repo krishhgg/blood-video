@@ -37,6 +37,7 @@ priv fn pair_of(name: str) -> Option<(str, str)> {
         "margin-inline" => ("margin-left", "margin-right"),
         "padding-block" => ("padding-top", "padding-bottom"),
         "padding-inline" => ("padding-left", "padding-right"),
+        "background-position" => ("background-position-x", "background-position-y"),
         "flex-flow" => ("flex-direction", "flex-wrap"),
         "place-content" => ("align-content", "justify-content"),
         "place-items" => ("align-items", "justify-items"),
@@ -48,6 +49,7 @@ priv fn pair_of(name: str) -> Option<(str, str)> {
 /// Reads any property that `docs/css.md` lists.
 fn declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, UnknownProperty } {
     let .Some((first, second)) = pair_of(name) else { return declare_one(mut c, physical(name), mut v)? }
+    if name == "background-position" { return declare_one(mut c, name, mut v)? }
     if name == "flex-flow" { return read_flow(mut v, mut c.style)? }
     let start = v.at
     declare_one(mut c, first, mut v)?

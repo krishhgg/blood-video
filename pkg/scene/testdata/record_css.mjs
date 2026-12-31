@@ -132,6 +132,18 @@ for (const [name, make] of [["object-fit", word("fill", "contain", "cover", "non
   }
 }
 for (const value of ["right 10px bottom 20px", "top 3px left 10%", "left 1em center"]) cases.set(`object-position\t${value}`, ["object-position", value]);
+// The other parts of a background, and all of them together.
+const share = () => pick([`${number()}px`, `${number()}%`, "0", "auto", "2em", "calc(10% - 3px)"]);
+const picture = () => pick(["none", "linear-gradient(red, blue)"]);
+const size = () => pick(["cover", "contain", some(1, 3, share, " ")]);
+const repeat = () => some(1, 2, () => pick(["repeat", "no-repeat", "space", "round", "repeat-x", "repeat-y"]), " ");
+const layer = () => shuffled([picture, () => some(1, 2, place, " ") + pick(["", "", ` / ${size()}`]), repeat, () => pick(names), () => pick(["scroll", "fixed", "border-box", "padding-box border-box"])].filter(() => below(2))).map((make) => make()).join(" ") || "none";
+for (const [name, make] of [["background-size", size], ["background-position", () => some(1, 4, place, " ")], ["background-position-x", place], ["background-position-y", place], ["background-repeat", repeat], ["background", layer], ["background-size", () => some(2, 2, size, ", ")]]) {
+  for (let i = 0; i < 120; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");
