@@ -2,6 +2,8 @@
 // Every name that the objects of a page have, by class, without `constructor`. A class also has the names of the one that it comes from. The
 // renderer takes some names here for code that makes style sheets, so they have a dot in them.
 export const KIND_NAMES: Readonly<Record<string, readonly [from: string | null, names: string]>> = {
+  AbortController: [null, `
+abort signal`],
   AbortSignal: ["EventTarget", `
 aborted onabort reason throwIfAborted`],
   CanvasRenderingContext2D: [null, `
@@ -95,11 +97,15 @@ tabIndex title togglePopover translate virtualKeyboardPolicy writingSuggestions`
 version`],
   ImageBitmap: [null, `
 close height width`],
+  IntersectionObserver: [null, `
+delay disconnect observe root rootMargin scrollMargin takeRecords thresholds trackVisibility unobserve`],
   Intl: [null, `
 Collator DateTimeFormat DisplayNames DurationFormat ListFormat Locale NumberFormat PluralRules RelativeTimeFormat Segmenter getCanonicalLocales
 supportedValuesOf v8BreakIterator`],
   MediaQueryList: ["EventTarget", `
 addListener matches media onchange removeListener`],
+  MessageChannel: [null, `
+port1 port2`],
   MessagePort: ["EventTarget", `
 close onmessage onmessageerror postMessage start`],
   MutationObserver: [null, `
@@ -128,6 +134,8 @@ addPath arc arcTo bezierCurveTo closePath ellipse lineTo moveTo quadraticCurveTo
   Performance: ["EventTarget", `
 clearMarks clearMeasures clearResourceTimings eventCounts getEntries getEntriesByName getEntriesByType interactionCount mark measure memory navigation
 now onresourcetimingbufferfull setResourceTimingBufferSize timeOrigin timing toJSON`],
+  ResizeObserver: [null, `
+disconnect observe unobserve`],
   TextTrackCue: ["EventTarget", `
 endTime id onenter onexit pauseOnExit startTime track`],
   VTTCue: ["TextTrackCue", `

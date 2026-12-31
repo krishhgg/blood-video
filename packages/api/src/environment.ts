@@ -16,7 +16,7 @@ import { TextDecoder, TextEncoder } from "./text-coding.ts";
 import { listKey } from "./text.ts";
 import { pageReach } from "./sizes.ts";
 import { START, VideoTime } from "./video-time.ts";
-import { hasName, isRecorded, madeAs } from "./kinds.ts";
+import { classNamed, classString, hasName, isRecorded, kindNameOf, madeAs } from "./kinds.ts";
 import { openPerformance } from "./performance.ts";
 import { DOCUMENT_METHODS } from "./window-names.ts";
 
@@ -625,6 +625,7 @@ let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boole
 const FONT_SOURCE = new RegExp(String.raw`^${SPACE}*url\(${SPACE}*(?:"([^"\\]*)"|'([^'\\]*)'|([^"'()\\\t\n\f\r ]+))${SPACE}*\)(${SPACE}*format\([^)]*\))?${SPACE}*$`);
 export class FontFace {
   static {
+    Object.defineProperties(this.prototype, classString("FontFace"));
     // Only a font has these, and not the prototype. There they are for whoever looks whether a browser knows them.
     const get = () => {
       throw new TypeError("Illegal invocation");
@@ -757,9 +758,18 @@ export const addPagePart = (value: object): void => void parts.add(value);
  */
 export function only(name: string, known: object, message: string, fix: string, isThere?: (part: string) => boolean | undefined, mayPutIn?: (part: string | symbol) => boolean): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
-  const made = new Proxy(known, {
+  /** If the target does not say it itself. */
+  const isAboutClass = (target: object, part: string | symbol): boolean =>
+    part === "constructor" ? target.constructor === Object && kindNameOf(made) !== null : part === Symbol.toStringTag && !(part in target) && kindNameOf(made) !== null;
+  /** https://webidl.spec.whatwg.org/#interface-prototype-object. Of a prototype, the noted class is the one above it. */
+  const classPart = (part: string | symbol): unknown => {
+    const kind = kindNameOf(made)!;
+    if (name.endsWith(".prototype")) return report(part);
+    return typeof part === "symbol" ? kind : (classNamed(kind) ?? report(part));
+  };
+  const made: object = new Proxy(known, {
     // A promise that resolves with the object asks for "then".
-    get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : isThere?.(part) === false ? undefined : report(part)),
+    get: (target, part) => (isAboutClass(target, part) ? classPart(part) : part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : isThere?.(part) === false ? undefined : report(part)),
     has(target, part) {
       if (part in target || typeof part === "symbol") return part in target;
       return isThere?.(part) ?? (timeFollowsVideo && part !== "then" ? refuse("browserGlobal", `${JSON.stringify(part)} in ${name}`, message, fix) : false);

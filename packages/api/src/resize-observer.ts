@@ -1,6 +1,7 @@
 // ResizeObserver, if the time follows the video and the host has a layout. engine.ts calls resizeStep() in every frame, also in those that
 // nobody asked for, when everything else is at rest. So a change that comes and goes between two frames of the video is not seen.
 // https://drafts.csswg.org/resize-observer/. What Chrome says is in test/fixtures/observers/.
+import { classString } from "./kinds.ts";
 import { elementOf } from "./element.ts";
 import { refuse } from "./problem.ts";
 import { FixedRect, lastLayout, type Size, sizeOf } from "./sizes.ts";
@@ -64,6 +65,9 @@ class Entry {
 
 const NAME = "ResizeObserver";
 export class ResizeObserver {
+  static {
+    Object.defineProperties(this.prototype, classString("ResizeObserver"));
+  }
   readonly #run: (entries: object[], observer: ResizeObserver) => unknown;
   readonly #order = made++;
   /** In the order in which they were added. */

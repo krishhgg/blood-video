@@ -3,7 +3,7 @@
 // Sections are those of https://html.spec.whatwg.org/multipage/canvas.html.
 import { type CanvasFont, FIRST_FONT, readFont, usableFaces } from "./canvas-font.ts";
 import { SPACE, NUMBER, trimmed } from "./css-text.ts";
-import { madeAs } from "./kinds.ts";
+import { classNamed, madeAs } from "./kinds.ts";
 import { patternOf } from "./offscreen-canvas.ts";
 import { refuse } from "./problem.ts";
 import type { HostElement } from "./tree.ts";
@@ -45,7 +45,7 @@ export class Drawing {
   /** The context as the project sees it. `canvas` is what it gives for its own canvas. */
   open(canvas: object, kind = "CanvasRenderingContext2D"): object {
     this.context ??= new Context(this.#node, this);
-    return madeAs(show(this.context, canvas), kind);
+    return madeAs(show(this.context, canvas, kind), kind);
   }
   get width(): number { return sizeIn(this.#node, "width"); }
   get height(): number { return sizeIn(this.#node, "height"); }
@@ -404,13 +404,13 @@ const isSetter = (part: string | symbol): part is keyof typeof SETTERS => Object
 /** So that a component which keeps it can be compared, as an instance of a class. */
 class CanvasRenderingContext2D {}
 
-function show(context: Context, element: object): object {
+function show(context: Context, element: object, kind: string): object {
   const methods: Record<string, unknown> = {};
   for (const name of METHODS) methods[name] = (...given: unknown[]) => context[name](...given);
   return new Proxy(new CanvasRenderingContext2D(), {
-    get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : part === "canvas" ? element : part === "globalCompositeOperation" ? COMPOSITE : Object.hasOwn(methods, part) ? methods[part] : context.stop(part)),
+    get: (_, part) => (part === Symbol.toStringTag ? kind : part === "constructor" ? (classNamed(kind) ?? context.stop(part)) : typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : part === "canvas" ? element : part === "globalCompositeOperation" ? COMPOSITE : Object.hasOwn(methods, part) ? methods[part] : context.stop(part)),
     set: (_, part, value) => (isSetter(part) ? context[SETTERS[part]](value) : context.stop(String(part)), true),
-    has: (_, part) => (part === "canvas" || isSetter(part) || Object.hasOwn(methods, part) ? true : context.stop(`${JSON.stringify(String(part))} in its context`)),
+    has: (_, part) => (part === "canvas" || part === "constructor" || part === Symbol.toStringTag || isSetter(part) || Object.hasOwn(methods, part) ? true : context.stop(`${JSON.stringify(String(part))} in its context`)),
     ownKeys: () => context.stop("the list of what is in its context"),
     defineProperty: (_, part) => context.stop(String(part)),
     deleteProperty: (_, part) => context.stop(`delete ${String(part)}`),

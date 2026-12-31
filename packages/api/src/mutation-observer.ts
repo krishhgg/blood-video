@@ -1,6 +1,7 @@
 // MutationObserver for the attributes of one element. Those of the page itself never change. An element behind a ref changes when React or the
 // project writes to it, if the time follows the video. https://dom.spec.whatwg.org/#mutation-observers.
 // What Chrome says is in test/observed-mutations.json.
+import { classString } from "./kinds.ts";
 import { refuse } from "./problem.ts";
 import type { HostElement } from "./tree.ts";
 
@@ -59,6 +60,9 @@ export function observerFor(html: object): new (changed: unknown) => object {
   };
 
   class MutationObserver {
+    static {
+      Object.defineProperties(this.prototype, classString("MutationObserver"));
+    }
     readonly #run: (records: object[], observer: object) => unknown;
     readonly #order = made++;
     readonly #watched = new Map<HostElement, Watch>();

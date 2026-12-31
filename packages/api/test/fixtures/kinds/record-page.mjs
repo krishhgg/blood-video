@@ -27,6 +27,8 @@ function inPage(exceptions, objects, notThese, namesIn) {
       is: classes.map((name) => object instanceof window[name]),
       isNot: notThese.filter((name) => object instanceof window[name]),
       isObject: object instanceof Object,
+      // Of a prototype, these two are about its own class.
+      ...(id.endsWith("Prototype") ? {} : { tag: Object.prototype.toString.call(object), made: object.constructor.name }),
       names: Object.entries(namesIn[id] ?? {}).map(([name]) => name in object),
     };
     if (id.endsWith("Prototype")) continue;
@@ -58,7 +60,7 @@ try {
   if (!isSecure) throw new Error("The page is not a secure context");
   const wanted = [
     ...EXCEPTIONS.map(([code, answer], at) => [code, answer, answers[at]]),
-    ...Object.entries(OBJECTS).map(([id, [code, list]]) => [code, { is: list.split(" ").map(() => true), isNot: [], isObject: true, names: Object.values(NAMES_IN[id] ?? {}) }, found[id]]),
+    ...Object.entries(OBJECTS).map(([id, [code, list]]) => [code, { is: list.split(" ").map(() => true), isNot: [], isObject: true, ...(id.endsWith("Prototype") ? {} : { tag: `[object ${list.split(" ")[0]}]`, made: list.split(" ")[0] }), names: Object.values(NAMES_IN[id] ?? {}) }, found[id]]),
   ];
   const wrong = wanted.filter(([, expected, answer]) => JSON.stringify(expected) !== JSON.stringify(answer));
   const version = execFileSync(chrome, ["--version"], { encoding: "utf8" }).trim();
