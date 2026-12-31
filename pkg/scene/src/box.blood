@@ -196,7 +196,7 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
     b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {}, drawing })
-    if natural_size(content).is_some() { return }
+    if natural_size(content).is_some() { return fill_html(t, images, faces, at, mut b) }
     fill(t, images, faces, at, mut b)
 }
 
@@ -226,6 +226,7 @@ priv fn mark_widths(mut boxes: Vec<LayoutBox>) {
     }
     boxes[0].knows_width = true
     for at in 0..boxes.len() {
+        for part in boxes[at].drawing.html.clone() { boxes[part.box].knows_width = true }
         for child in boxes[at].children.clone() { boxes[child].knows_width = knows_width(boxes[child].style, boxes[at], has_image[child]) }
     }
 }

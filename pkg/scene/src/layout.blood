@@ -184,7 +184,11 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         .Blocks => stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
         .Flex => flex(boxes, faces, at, inside, write, mut l)?,
         .Lines => lines(boxes, faces, at, inside, write, mut l)?,
-        .Image { .. } | .Drawing { .. } => Filled {},
+        .Drawing { .. } => {
+            if write { flow_html(boxes, faces, at, mut l)? }
+            Filled {}
+        },
+        .Image { .. } => Filled {},
     }
 
     // Margins of the first and last child move out through a side without border or padding.

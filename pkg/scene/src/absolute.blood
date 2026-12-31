@@ -32,6 +32,8 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         l.placed[child].y += shift.1
         finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, mut l)?
     }
+    // Each has a space of its own, and absolute boxes never leave it.
+    for part in boxes[at].drawing.html { finish(boxes, faces, part.box, 0, 0, Area { x: 0, y: 0, width: part.width, height: part.height }, mut l)? }
 }
 
 /// Where a box starts in an area, in one direction. None if no inset says so. `before` and `after`
