@@ -14,6 +14,7 @@ m.mix(scene.frame, scene.audio, mut samples)?
 - `check` finds what `mix` would refuse in a record, without mixing. So a program can look at a whole film before it makes the first frame. If every file was added and `check` accepted every record, `mix` does not fail. If it does fail, it has appended nothing.
 - A `volume` over 1e200 is an error. That limit is our own choice, far above any real use: up to there, the sum of all sounds is a number that an `f64` can hold, so `check` can promise that `mix` will not fail.
 - One mixer is enough for a film. It keeps the decoded samples of every file, 4 bytes for each sample of each channel.
+- `count`, `samples` and `range` give the samples of one file at 48,000 a second, before volume and speed, for projects that draw a sound. `count` is rounded down, as recorded in Chromium 161. `samples` gives at most 1,048,576 samples of one channel at once, the same that the mixer computes before it cuts them at full level. `range` gives the lowest and the highest one. It goes through the whole file each time, so keep its answer. A sample can be past -1 or 1: a float WAV can hold such samples, and a change of the sample rate can make them, also from an MP3 file. Chromium gives them to a project as well. None of the three changes the mixer.
 - `read_sound` reads a file without mixing it. `rate` and `len` of its answer are the exact sample rate and number of samples. The mixer uses the same function.
 - A sound inside its address (`data:`) is an error, because the record does not hold the file.
 
