@@ -2,6 +2,7 @@ Package {
     name: "bvideo.render"
     deps: [
         Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.css" }
         Dep { name: "bvideo.draw" }
         Dep { name: "bvideo.js", allow_ffi: true }
         Dep { name: "bvideo.picture" }

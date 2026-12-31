@@ -89,6 +89,8 @@ Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 a
 
 **If a script asks for a size** in the middle of a frame, a second thread of its worker lays out the page as it is at that moment and answers. So each question after a change costs a layout. It works only if the time follows the video, because the state before a frame would else depend on the order of the frames. A size that the layout does not know exactly is an error with the reason, and what is wrong with the page at that moment is an error of the frame too. The script can ask for sizes and for the visible part of an element. Other questions, such as `fetch()`, are errors that say what is missing.
 
+**If a script asks whether a browser takes a CSS rule**, as packages such as emotion do with `insertRule()`, the reader of the style sheets answers. It says "unknown" for `@import`, for `@namespace` and for names that nobody has asked Chromium about, and then the frame stops with an error.
+
 **Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. All of this is for each worker: at most 1.5 GiB, which are 1 GiB for the pictures of its frame, 256 MiB kept from earlier frames and 256 MiB for new smaller copies. It is that much only if a frame needs it. The number of workers is not chosen by the free memory.
 
 ## Problems
