@@ -160,7 +160,7 @@ test "clip-path" {
     assert !can_mix_clips(clip_of("circle(5px)"), clip_of("ellipse(5px 5px)")) && !can_mix_clips([], clip_of("inset(0)"))
 }
 
-test "an element that is cut away is not painted, and other shapes are reported" {
+test "a shape cuts all of an element, and nothing is painted if it leaves nothing" {
     provide { std.sys.Host } {
         let fonts = faces()?
         let box = "position: absolute; width: 90px; height: 60px; background-color: #000"
@@ -172,10 +172,42 @@ test "an element that is cut away is not painted, and other shapes are reported"
             assert "$shape ${painted_words(fonts, "<div style=\"$box; clip-path: $shape\">$shown</div>")?}" == "$shape "
             assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == []
         }
-        for shape in ["inset(0)", "inset(49%)", "circle(5px)", "ellipse()", "polygon(0 0, 100% 0, 0 100%)"] { assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == ["BV5010 clip-path"] }
+        for shape in ["inset(0)", "inset(49%)", "circle(5px)", "ellipse()"] {
+            assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == []
+            assert "$shape ${painted_words(fonts, "<div style=\"$box; clip-path: $shape\"></div>")?}" == "$shape cut fill uncut"
+        }
+        for (style, inside, wanted) in [
+            // The order of Filter Effects 1: filter, clip, mask, opacity.
+            ("opacity: 0.5; transform: scale(2); filter: grayscale(1); mask-image: linear-gradient(#000, transparent)", "", "move layer mask other on [ cut filter fill end uncut ] end end back")
+            // Its own shadow and border, and a box that its `overflow` does not cut. The clip of an element around it stays outside.
+            ("box-shadow: 0 0 9px #000; border: 2px solid #f00", "", "cut shadow fill border uncut"), ("position: static; overflow: hidden", shown, "cut fill fill uncut")
+        ] { assert "$style ${painted_words(fonts, "<div style=\"$box; clip-path: inset(5px); $style\">$inside</div>")?}" == "$style $wanted" }
+        assert painted_words(fonts, "<div style=\"$box; overflow: hidden; border-radius: 9px\"><div style=\"$box; clip-path: inset(5px)\"></div></div>")? == "fill ( cut fill uncut ]"
+        // Each point is a segment, and one closes the path.
+        for (shape, wanted) in [("polygon(0 0, 100% 0, 0 100%)", "path-4 fill uncut"), ("polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%)", "path-5-odd fill uncut")] {
+            assert painted_words(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == wanted
+            assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == []
+        }
     }
     assert first_box("<div>x<span style=\"clip-path: inset(50%)\"></span></div>")?.contains("BV5001")
     assert first_box("<div style=\"display: flex\"><span style=\"clip-path: inset(50%)\"></span></div>")? == "0,0,640,0"
+}
+
+test "a backdrop in a shape sees only what is in it, and is warned about under a scale" {
+    let glass = "<div style=\"position: absolute; left: 0; top: 0; width: 30px; height: 20px; backdrop-filter: blur(2px)\"></div>"
+    let around: fn(str, str) -> str = { style, inside => "<div style=\"position: absolute; left: 0; top: 0; width: 50px; height: 40px; transform-origin: 0 0; $style\">$inside</div>" }
+    assert painted_words([], around("clip-path: inset(0)", glass))? == "cut behind end uncut"
+    for (style, inside, wanted) in [
+        // 5 px by 1.3 are 6.5 px. By 2 they are 10.
+        ("clip-path: inset(5px); transform: scale(1.3)", glass.clone(), true), ("clip-path: circle(5.1px); transform: scale(2)", glass.clone(), true)
+        ("clip-path: inset(5px); transform: scale(2)", glass.clone(), false), ("clip-path: inset(5.3px)", glass.clone(), false), ("clip-path: inset(5px); transform: scale(1.3)", "", false)
+        ("clip-path: polygon(0 0, 50px 0, 0 40px); transform: scale(2)", glass.clone(), true), ("clip-path: polygon(0 0, 50px 0, 0 40px)", glass.clone(), false)
+    ] {
+        let found = [text.clone() for text in painted_reports([], around(style, inside))? if text == "BV5013 clip-path"]
+        assert "$style ${inside.is_empty()} ${found.len()}" == "$style ${inside.is_empty()} ${if wanted { 1u64 } else { 0u64 }}"
+    }
+    // What the element itself has behind it would have to be cut too.
+    assert painted_reports([], around("clip-path: inset(5px); backdrop-filter: blur(2px)", ""))? == ["BV5010 clip-path"]
 }
 
 test "clip-path in keyframes, transitions and around the video" {

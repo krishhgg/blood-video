@@ -23,10 +23,16 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
             .PopTransform => open.truncate(open.len() - 1),
             .PushLayer { opacity } => fades.push(opacity > 0.0),
             .PopLayer => fades.truncate(fades.len() - 1),
-            .PushClip { shape } => {
+            .PushClip { .. } | .PushClipPath { .. } | .PushClipOutline { .. } => {
                 let by = cut_by[next]
                 next += 1
                 if fades.any({ shows => !shows }) { continue }
+                // The box around a path cuts too.
+                let shape = match command {
+                    .PushClip { shape } | .PushClipPath { shape } => shape,
+                    .PushClipOutline { path, .. } => box_around(path),
+                    _ => continue,
+                }
                 let steps = bvideo.draw.unsure_clip_steps(shape, open, list.width, list.height)
                 if steps <= ALLOWED_STEPS || !named.insert((by.feature.clone(), steps == 255)) { continue }
                 let why = if steps == 255 {
@@ -39,4 +45,23 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
             _ => {},
         }
     }
+}
+
+/// The box around the points of a polygon.
+priv fn box_around(path: Vec<bvideo.contract.Segment>) -> bvideo.contract.RoundedRect {
+    let (left, top, right, bottom) = (std.f64.INFINITY, std.f64.INFINITY, -std.f64.INFINITY, -std.f64.INFINITY)
+    for segment in path {
+        match segment {
+            .Move { to } | .Line { to } => {
+                let (x, y) = (to.x.to_f64(), to.y.to_f64())
+                left = std.f64.min(left, x)
+                top = std.f64.min(top, y)
+                right = std.f64.max(right, x)
+                bottom = std.f64.max(bottom, y)
+            },
+            _ => {},
+        }
+    }
+    let none = bvideo.contract.Point { x: 0.0, y: 0.0 }
+    bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: f(left), y: f(top), width: f(right - left), height: f(bottom - top) }, radii: bvideo.contract.Radii { top_left: none, top_right: none, bottom_right: none, bottom_left: none } }
 }

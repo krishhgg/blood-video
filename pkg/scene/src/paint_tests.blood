@@ -285,6 +285,9 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
         out.push(match command {
             .PushClip { shape } => if shape.radii == SQUARE_RADII { "[" } else { "(" },
             .PopClip => "]",
+            .PushClipPath { .. } => "cut",
+            .PushClipOutline { path, rule } => if rule is .EvenOdd { "path-${path.len()}-odd" } else { "path-${path.len()}" },
+            .PopClipPath => "uncut",
             .PushTransform { .. } => "move",
             .PopTransform => "back",
             .PushLayer { .. } => "layer",
