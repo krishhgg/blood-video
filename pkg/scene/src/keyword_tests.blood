@@ -107,6 +107,8 @@ test "every property that is read can be inherited and set back" {
     for i in 0u64..742 {
         let name = bvideo.css.property_name(i)
         if holds(EVERY, name) || pair_of(name) is .Some(_) || is_supported_shorthand(name) || physical(name) != name { continue }
+        // Only looked at: no value of it changes the picture, and the own look of a form control is reported for itself.
+        if name == "appearance" { continue }
         let c = cascade_from(Style {}, Units {})
         // A value that no property has.
         let v = Values.read("no-value-has-this-name")?
