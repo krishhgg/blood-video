@@ -7,7 +7,7 @@ import { looksForTime, takeUndefinedNames, timeFollowsVideo, usesTime } from "./
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
 import { callLoadListener, type Place } from "./load-events.ts";
 import { missingFunction } from "./missing-function.ts";
-import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
+import { addNew, CODES, type Diagnostic, errorText, needsPage, note, notedNeedsPage, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
 import { START, VideoTime } from "./video-time.ts";
 import { DOCUMENT_METHODS } from "./window-names.ts";
@@ -236,6 +236,11 @@ export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagn
   for (let i = refused === null ? 0 : 1; i < all.length; i++) addNew(diagnostics, all[i]!);
   if (stopped !== null) addNew(diagnostics, stopped);
   return { diagnostics, explained: stopped !== null };
+}
+/** Right after the error, because a host may ask without having it explained. */
+export function tellIfPageStoppedLoad(error: unknown): void {
+  const stopped = refusalOf(error) ?? missingBrowserPart(error);
+  if (notedNeedsPage() || (stopped !== null && needsPage([stopped]))) usesTime();
 }
 /**
  * For timers that the project set while it loaded. If the time follows the video, they run when it gets there, unless loading waits for them.

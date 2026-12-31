@@ -48,7 +48,7 @@ export const timeFollowsVideo = offered?.time === "video";
 export const looksForTime = offered?.time === "asks";
 const report = typeof offered?.usesTime === "function" ? offered.usesTime.bind(offered) : null;
 let reported = false;
-/** Tells the host that a frame of this project can depend on the frames before it, because it asks for the time or a random number. */
+/** Tells the host that a frame of this project can depend on the frames before it, because it asks for the time or a random number, or needs the page. */
 export function usesTime(): void {
   if (reported) return;
   reported = true;

@@ -205,6 +205,70 @@ test("a host can ask whether a project uses the time, without a change to anythi
   assert.equal((await seen("Looks", 0, `globalThis.bloodVideo = { time: "video", usesTime: () => void asked++ };`)).text, "function");
 });
 
+test("a host hears that a project needs the page, and the errors of the second try are the only ones that hold", async () => {
+  const script = await scriptOf(`
+    const Ref = (use) => () => { const ref = useRef(null); useLayoutEffect(() => { use(ref.current); }, []); return h("p", { ref }, "here"); };
+    const scenes = {
+      // Errors about the page.
+      Bare: () => h("p", null, String(innerWidth)),
+      Body: () => h("p", null, document.body.scrollTop),
+      Swallowed: () => { try { document.body.scrollTop; } catch {} return h("p", null, "here"); },
+      Style: Ref((p) => void (p.style.color = "red")),
+      Late: () => { if (useCurrentFrame() === 2) document.body.scrollTop; return h("p", null, "here"); },
+      Storage: () => h("p", null, window.localStorage.length),
+      // Only looks, or an answer that is there.
+      Looks: () => h("p", null, [typeof window, typeof document, typeof innerWidth, typeof fetch].join(" ")),
+      Fonts: () => { document.fonts.has; return h("p", null, "here"); },
+      Name: () => { try { localStorage; } catch {} return h("p", null, "here"); },
+      Unused: Ref(() => {}),
+      // Errors that the time does not change.
+      Locale: () => h("p", null, (1).toLocaleString("de")),
+      Intl: () => h("p", null, new Intl.NumberFormat("de").format(1)),
+      Day: () => h("p", null, new Date("tomorrow at noon").getTime()),
+      Throws: () => { throw new Error("own"); },
+    };`);
+  const seen = async (scene: string, frame: number, time: string) => {
+    const realm = bareRealm();
+    const host = await load(realm, `globalThis.asked = 0; globalThis.bloodVideo = { time: "${time}", usesTime: () => void asked++ };\n${script}`);
+    const { status, text, diagnostics } = await viewer(host)(scene, frame);
+    return { status, text, codes: diagnostics.filter(({ severity }) => severity === "error").map(({ code }) => code), asked: realm.run("asked") };
+  };
+  for (const [scene, code] of [["Bare", "BV3007"], ["Body", "BV3007"], ["Swallowed", "BV3007"], ["Style", "BV3006"], ["Storage", "BV3007"]] as const) {
+    const { asked, codes } = await seen(scene, 0, "asks");
+    assert.deepEqual([asked, codes], ["1", [code]], scene);
+  }
+  assert.deepEqual([(await seen("Late", 1, "asks")).asked, (await seen("Late", 2, "asks")).asked], ["0", "1"]);
+  for (const scene of ["Looks", "Fonts", "Name", "Unused", "Locale", "Intl", "Day", "Throws"]) assert.equal((await seen(scene, 0, "asks")).asked, "0", scene);
+
+  for (const [scene, text] of [["Bare", "6"], ["Swallowed", "here"], ["Style", "here"], ["Late", "here"]] as const) {
+    const { status, text: shown, codes } = await seen(scene, 2, "video");
+    assert.deepEqual([status, shown, codes], ["frame", text, []], scene);
+  }
+  assert.deepEqual((await seen("Storage", 0, "video")).codes, ["BV3007"]);
+});
+
+test("a host hears it from a module that needs the page, also if the project cannot load", async () => {
+  const seen = async (top: string, more = "") => {
+    const realm = bareRealm();
+    const script = await scriptOf(`${top}\nconst scenes = { One: () => h("p", null, "here") };`);
+    const offer = `globalThis.asked = 0; globalThis.bloodVideo = { time: "asks", usesTime: () => void asked++${more} };`;
+    try {
+      await viewer(await load(realm, `${offer}\n${script}`))("One", 0);
+    } catch (error) {
+      return `${realm.run("asked")} ${String(error)}`;
+    }
+    return realm.run("asked");
+  };
+  assert.deepEqual([await seen("try { document.body.scrollTop; } catch {}"), await seen("const looked = typeof window;")], ["1", "0"]);
+  // Such a host has to hear it without a call of explain(), and the error keeps its text.
+  const connected = ", connect() {}, onFailedLoad() {}";
+  assert.match(await seen("document.body.scrollTop;", connected), /^1 Refusal: document\.body: /);
+  assert.match(await seen("innerWidth;", connected), /^1 ReferenceError: innerWidth is not defined$/);
+  assert.match(await seen("try { document.body.scrollTop; } catch {} throw new Error('own');", connected), /^1 Error: own$/);
+  assert.match(await seen("throw new Error('own');", connected), /^0 Error: own$/);
+  assert.match(await seen('(1).toLocaleString("de");', connected), /^0 Refusal: Number/);
+});
+
 test("without the host's word, the time is an error as before", async () => {
   const host = await load(bareRealm(), await scriptOf(`const scenes = { Now: () => h("p", null, Date.now()), Random: () => h("p", null, Math.random()) };`));
   for (const scene of ["Now", "Random"]) assert.equal((await viewer(host)(scene, 0)).status, "failed", scene);
