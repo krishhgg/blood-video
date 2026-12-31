@@ -214,6 +214,42 @@ test "a stop between the frames ends a render, and leaves nothing" {
     }
 }
 
+test "a stop between the frames ends a render whose script asks for sizes, and its helpers" {
+    for workers in [1u64, 4] {
+        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)
+            let out = std.path.join(v, "out")
+            std.sys.Fs.make_dir_all(v)?
+            write_bundle(bundle, std.bytes.of_str(asking(box(1, [("height", "9px")]), "writer.setStyle(1, 'width', frame % 9 + 'px'); ask(1); for (let i = 0; i < 40000; i++) {}")), [])?
+            let p = open_project(bundle)?
+            defer Project.close(move p)
+            let (video, stop) = (Composition { time: .FollowsVideo, ..small_film(300)? }, Stop.new())
+            defer stop.close()
+            let flag = stop.flag()
+            defer std.sync.Shared.release_atomic(move flag)
+            let over: std.sync.Atomic<bool> = std.sync.Atomic.new(false)
+            let result = scope {
+                let asking = fork {
+                    let its_stop = Stop.of(flag.share())
+                    defer its_stop.close()
+                    let pause: std.sync.Channel<bool> = std.sync.Channel.new(1)
+                    defer std.sync.Channel.release(move pause)
+                    while !over.load(.SeqCst) && !is_third_there(v) { let _ = pause.recv_timeout(1_000_000) }
+                    its_stop.ask()
+                }
+                let done = try p.save_pngs(video, "{}", 0, 299, workers, stop, out, false)
+                over.store(true, .SeqCst)
+                std.tasks.Task.join_ok(move asking)
+                done
+            }
+            match result { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV6021 -"] }
+            assert left_over(v)?.is_empty()
+        }
+    }
+}
+
 test "a file has the colours from before they were multiplied by alpha" {
     let pixels: Vec<u8> = [128, 0, 0, 128, 0, 0, 0, 0, 0, 128, 255, 255]
     divide_by_alpha(mut pixels)

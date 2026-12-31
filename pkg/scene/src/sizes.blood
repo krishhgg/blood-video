@@ -85,7 +85,8 @@ priv struct View { map: Option<[f64; 6]>, cut: Extent, around: Extent, is_unsure
 /// A part of an inline element on one line, before transforms. The first part has the lowest `baseline`, then the lowest `left`.
 priv struct Span { left: i64, top: i64, right: i64, bottom: i64, start: i64, baseline: i64, seen: Extent }
 
-priv fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
+/// The same for a tree that is laid out already.
+pub fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
     if laid.found.list.any({ d => d.severity == .Error }) { fail Unsure { found: Findings { list: laid.found.list.clone() } } }
     let known: Map<u32, Known> = Map.new()
     for e in t.ids {

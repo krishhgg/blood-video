@@ -110,6 +110,8 @@ The check finds out whether a project needs this. It first goes through the fram
 - The video renders with a warning, BV3033 for the time and BV3034 for random numbers. Each is printed once, and does not change the exit code.
 - After a frame that cannot be made, no later one can be. The check ends there, and BV3032 says so.
 
+**If a script asks for a size** in the middle of a frame, a second thread of its worker lays out the page as it is at that moment and answers. So each question after a change costs a layout. This works only if the time follows the video, because the state before a frame would else depend on the order of the frames. A size that the layout does not know exactly is an error with the reason, and what is wrong with the page at that moment is an error of the frame too. The host answers for sizes and for the visible part of an element (`bloodVideo.sizes` and `bloodVideo.visiblePart`). The writing API does not pass on `getBoundingClientRect()` and its relatives yet, so in a component they are still errors.
+
 With `--strict-time` a project that asks for the time or for random numbers is refused instead, and the errors say what to write instead. Timers do not run then, except those of 0 ms. One that is left is a warning (BV3014), and the picture is the one without it.
 
 ## Problems

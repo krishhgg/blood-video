@@ -1,0 +1,185 @@
+/// Scripts that ask for sizes in the middle of a frame, with the real layout.
+namespace bvideo.render
+
+/// `build` runs in the first frame of a runtime and `body` in each. `ask(id)` gives the 19 numbers of an element, as it is at that
+/// moment, and `say(text)` makes a warning. `fonts.push(own)` loads the font "Own".
+fn asking(build: str, body: str) -> str {
+    r#"let built = false, total = 0;
+    bloodVideo.connect({ compositions: () => [], waitingFor: () => [], evaluate({ frame }) {
+        const diagnostics = [], fonts = [];
+        let writer = new bloodVideo.SceneWriter(frame);
+        const ask = (id) => { const changes = writer.finish(); writer = new bloodVideo.SceneWriter(frame); return bloodVideo.sizes(changes, id, JSON.stringify(fonts)); };
+        const again = (id) => bloodVideo.sizes(null, id, JSON.stringify(fonts));
+        const own = { id: 1, family: "Own", url: "own.ttf", weight: "400", style: "normal", stretch: "normal", unicodeRange: "U+0-10FFFF" };
+        const say = (message) => diagnostics.push({ code: "BV3001", severity: "warning", feature: "size", message: String(message), source: null, fix: "" });
+        if (!built) { built = true; BUILD }
+        BODY;
+        return { made: true, ops: writer.finish(), diagnostics, fonts, stack: null };
+    } })"#.replace("BUILD", build).replace("BODY", body)
+}
+
+priv fn moving_film(duration: u32) -> Composition fails { std.NotFound } { Composition { time: .FollowsVideo, ..film(duration)? } }
+
+/// What [[told]] gives after an error in frame 2.
+priv const REST_NOT_CHECKED: str = "BV3032 some frames were not checked, because each frame builds on those before it, and frame 2 could not be made -\n"
+
+/// A line `code message first-frame` for each problem, from this many workers.
+priv fn told(build: str, body: str, video: Composition, workers: u64) -> str needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, Stopped } {
+    let dir = std.test.TempDir.new()?
+    defer dir.close_quiet()
+    let bundle = dir.join("bundle")?
+    write_bundle(bundle, std.bytes.of_str(asking(build, body)), [("own.ttf", std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)])?
+    let p = open_project(bundle)?
+    defer Project.close(move p)
+    let out = ""
+    for f in looked(p, video, 0, video.duration - 1, workers)? { out = "$out${f.diagnostic.code} ${f.diagnostic.message} ${if f.frame is .Some(n) { "$n" } else { "-" }}\n" }
+    out
+}
+
+fn box(id: u64, styles: [(str, str)]) -> str { element(id, "div", styles, []) }
+
+test "a script gets the numbers of the layout, in their order, also for what it has just changed" {
+    // A page starts with `box-sizing: border-box`, so the border and the padding are inside of the 20px.
+    let build = "${box(1, [("position", "absolute"), ("left", "3px"), ("top", "4.5px"), ("width", "20px"), ("height", "10px"), ("padding-left", "2px"), ("border-left", "1px solid red")])}"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        assert told(build, "say(ask(1)); say(again(1)); writer.setStyle(1, 'width', '30px'); say(ask(1).slice(0, 4))", moving_film(1)?, 1)? == "BV3001 3,4.5,20,10,3,5,20,10,-1,1,0,19,10,2,0,17,10,20,10 0\nBV3001 3,4.5,30,10 0\n"
+    }
+}
+
+test "pictures that depend on asked sizes are the same with 1, 4 and 8 workers" {
+    // Each frame adds the width in that frame, so one wrong or missing answer changes all later pictures.
+    let build = box(1, [("position", "absolute"), ("height", "16px")])
+    let body = "writer.setStyle(1, 'width', (1 + frame % 7) * 2 + 'px'); total += ask(1)[2]; writer.setStyle(1, 'width', '16px'); writer.setStyle(1, 'background-color', 'rgb(' + total + ', 0, 0)')"
+    for workers in [1u64, 4, 8] {
+        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+            let dir = std.test.TempDir.new()?
+            defer dir.close_quiet()
+            let (bundle, out) = (dir.join("bundle")?, dir.join("out")?)
+            write_bundle(bundle, std.bytes.of_str(asking(build, body)), [])?
+            let p = open_project(bundle)?
+            defer Project.close(move p)
+            let video = Composition { width: 16, height: 16, ..moving_film(28)? }
+            assert stored(p, video, 0, 27, workers, out)?.is_empty()
+            let total = 0u32
+            for n in 0u32..28 {
+                total += (1 + n % 7) * 2
+                assert red_of(out, n)?.to_u32() == total
+            }
+            // Those that start in the middle have to measure in the frames before too.
+            let part = dir.join("part")?
+            assert stored(p, video, 11, 20, workers, part)?.is_empty()
+            for n in 11u32..21 { assert std.sys.Fs.read(png_name(part, n))? == std.sys.Fs.read(png_name(out, n))? }
+        }
+    }
+}
+
+test "a size that the layout cannot say is an error with its reason, and the script goes on if it catches it" {
+    let build = "${box(1, [("width", "20px")])}${element(3, "div", [("font-family", "Own")], [])}writer.create(2, 'br', { file: 'src/a.tsx', line: 2, column: 1 }); writer.insert(2, 3, 0);"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for workers in [1u64, 4] {
+            assert told(build, "fonts.push(own); try { ask(2) } catch (error) { say(error.message) } if (frame === 1) say(ask(1)[2])", moving_film(4)?, workers)? == "BV3001 we do not know the size of a <br> 0\nBV3001 20 1\n"
+            assert told(build, "fonts.push(own); try { ask(9) } catch (error) { say(error.message) }", moving_film(1)?, workers)? == "BV3001 the layout does not know this element, which is a fault in Blood Video 0\n"
+            assert told(build, "fonts.push(own); if (frame === 2) ask(2)", moving_film(4)?, workers)? == "BV3030 Error: we do not know the size of a <br> 2\n$REST_NOT_CHECKED"
+        }
+    }
+}
+
+test "what is wrong with the page at a question is an error of the frame, also if the script hides it afterwards" {
+    let build = box(1, [("width", "20px"), ("display", "ruby")])
+    let body = "let caught = 'nothing'; try { ask(1) } catch (error) { caught = error.message } say(caught); writer.setStyle(1, 'display', 'block')"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        assert told(build, body, moving_film(2)?, 1)? == "BV3001 display: ruby: this CSS value is not supported 0\nBV2002 this CSS value is not supported 0\nBV3001 nothing 1\n"
+    }
+}
+
+test "a damaged message at a question is an error of the frame" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        assert told(box(1, []), "if (frame === 1) try { bloodVideo.sizes(new Uint8Array([1, 2, 3]), 1, '[]') } catch {}", moving_film(2)?, 1)? == "BV9004 Error.Truncated { at: 0 } 1\n"
+    }
+}
+
+test "there are no sizes if the frames can come in any order" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        assert told(box(1, []), "say(typeof bloodVideo.sizes)", film(2)?, 2)? == "BV3001 undefined 0\n"
+    }
+}
+
+test "a script that fails after a question is an error of that frame, and ends the check" {
+    let build = box(1, [("width", "20px")])
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for workers in [1u64, 4] {
+            assert told(build, "ask(1); if (frame === 2) throw new Error('later')", moving_film(4)?, workers)? == "BV3030 Error: later 2\n$REST_NOT_CHECKED"
+        }
+    }
+}
+
+test "a transition is an error of the frame at a question too, so no size is one of its values in between" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for workers in [1u64, 4] {
+            let lines = told(box(1, [("width", "10px"), ("transition", "width 1s")]), "if (frame === 1) { writer.setStyle(1, 'width', '20px'); try { ask(1) } catch {} writer.setStyle(1, 'transition', 'none') }", moving_film(2)?, workers)?
+            assert lines == "BV2001 this CSS property is not supported 0\n"
+        }
+    }
+}
+
+test "a script gets the part of an element that the elements around it leave" {
+    // The outer box clips at 20px. The third element is wholly outside of it.
+    let inner = "writer.create(2, 'div', null); writer.setStyle(2, 'width', '50px'); writer.setStyle(2, 'height', '4px'); writer.insert(2, 1, 0);"
+    let outside = "writer.create(3, 'div', null); writer.setStyle(3, 'height', '4px'); writer.setStyle(3, 'margin-top', '30px'); writer.insert(3, 1, 0);"
+    let build = "${box(1, [("width", "20px"), ("height", "10px"), ("overflow", "hidden")])}$inner $outside"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        assert told(build, "ask(1); say('inside ' + bloodVideo.visiblePart(null, 2, '[]')); say('outside ' + bloodVideo.visiblePart(null, 3, '[]'))", moving_film(1)?, 1)? == "BV3001 inside 0,0,20,4 0\nBV3001 outside 0,0,-1,-1 0\n"
+    }
+}
+
+test "a question while the project loads is refused, and nobody waits for it" {
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let early = "let early = 'answered'; if (bloodVideo.sizes) try { bloodVideo.sizes(null, 1, '[]') } catch (error) { early = error.message }\n"
+        write_bundle(dir.path(), std.bytes.of_str("$early${asking("", "say(early)")}"), [])?
+        let p = open_project(dir.path())?
+        defer Project.close(move p)
+        for workers in [1u64, 4] {
+            let texts = [f.diagnostic.message.clone() for f in looked(p, moving_film(2)?, 0, 1, workers)?]
+            assert texts == ["no frame is being made"]
+        }
+    }
+}
+
+/// What one worker finds in 30 frames in which the script may take a second each. It ends only after the helper has ended.
+priv fn found_with_helper(build: str, body: str) -> str needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let dir = std.test.TempDir.new()?
+    defer dir.close_quiet()
+    let bundle = dir.join("bundle")?
+    write_bundle(bundle, std.bytes.of_str(asking(build, body)), [])?
+    let p = open_project(bundle)?
+    defer Project.close(move p)
+    let video = moving_film(30)?
+    let stop = Stop.new()
+    defer stop.close()
+    let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, stop, engine: bvideo.js.Config { run_limit_ms: 1000.0, time: .FollowsVideo } }
+    let out = ""
+    for f in check_part(job, 0).found { out = "$out${f.diagnostic.code} ${if f.diagnostic.message.contains("later") { "later " } else { "" }}${if f.frame is .Some(n) { "$n" } else { "-" }}\n" }
+    out
+}
+
+test "the helper ends with its script, and the error keeps its text" {
+    // Many elements, so that the layout is still at work when the time is over.
+    let many = "for (let i = 1; i < 3000; i++) { writer.create(i, 'div', null); writer.setStyle(i, 'height', '1px'); writer.insert(i, 0, 0); }"
+    let one = box(1, [("width", "20px")])
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        for (has_many, body, wanted) in [
+            (false, "", "")
+            (false, "ask(1)", "")
+            (false, "ask(1); if (frame === 3) throw new Error('later')", "BV3030 later 3\nBV3032 -\n")
+            // The page is already wrong when the script fails: both are told.
+            (false, "if (frame === 3) { writer.setStyle(1, 'display', 'ruby'); try { ask(1) } catch {} throw new Error('later') }", "BV2002 3\nBV3030 later 3\nBV3032 -\n")
+            (false, "if (frame === 3) try { bloodVideo.sizes(new Uint8Array([1]), 1, '[]') } catch { throw new Error('later') }", "BV9004 3\nBV3030 later 3\nBV3032 -\n")
+            (false, "if (frame === 3) { ask(1); for (;;) {} }", "BV3030 3\nBV3032 -\n")
+            (true, "if (frame === 3) for (let i = 0; ; i++) { writer.setStyle(1, 'width', i % 9 + 'px'); try { ask(1) } catch {} }", "BV3030 3\nBV3032 -\n")
+        ] {
+            assert "$body: ${found_with_helper(if has_many { many } else { one }, body)?}" == "$body: $wanted"
+        }
+    }
+}

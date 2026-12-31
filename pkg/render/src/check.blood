@@ -44,6 +44,8 @@ struct Worker {
     pictures: Vec<Tried>
     /// Finds one of `pictures` by the digest of its file.
     numbers: Map<bvideo.contract.DigestKey, u64>
+    /// The answer to the last question of the script, as long as nothing has changed since.
+    sizes: Option<bvideo.scene.Sizes> = .None
 }
 
 /// What is wrong with a picture that was decoded once. Its pixels are not kept: a video can show a thousand
@@ -119,8 +121,8 @@ fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
 /// Lets JavaScript make a frame, and brings the tree to it. Returns the fonts that it asks for. If JavaScript made no
 /// frame, there are none: the tree is still that of an earlier frame of this worker, and stays so, because the next
 /// message builds on it.
-fn Worker.step(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<Vec<bvideo.js.FontRequest>> needs { bvideo.js.Engine } fails { bvideo.js.Error } {
-    let out = rt.evaluate(job.video.id, job.props, n, n.to_f64() * 1000.0 / job.video.fps)?
+fn Worker.step(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> Option<Vec<bvideo.js.FontRequest>> needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let out = w.evaluate(mut js, job, n, mut found)?
     let reported = std.json.decode<Vec<bvideo.contract.Diagnostic>>(out.diagnostics) catch { std.json.Bad { .. } => [problem("BV9004", "diagnostics", "the project reported a problem in a form that is not known", .None)].to_vec() }
     for d in move reported {
         let stack = if d.severity == .Error { (out.stack ?? "").clone() } else { "" }
@@ -139,8 +141,8 @@ fn Worker.step(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
 /// Everything that JavaScript, layout and painting have to say about a frame. Goes on after an error, so that one look
 /// finds all of it. The display list has what could be painted, and is only right if nothing here is an error. If
 /// JavaScript made no frame, there is none.
-fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
-    let .Some(fonts) = w.step(mut rt, job, n, mut found)? else { return .None }
+fn Worker.look(mut w: Worker, mut js: Script, job: Job, n: u32, mut found: Vec<Found>) -> Option<bvideo.scene.Painted> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.js.Error } {
+    let .Some(fonts) = w.step(mut js, job, n, mut found)? else { return .None }
     try { w.load_fonts(job.project, move fonts)? } catch { Stopped { list } => for f in list { found.push(at_frame(n, f.diagnostic.clone())) } }
     let laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height)
     let painted = bvideo.scene.paint(move laid, job.project.images, w.faces, job.video.width, job.video.height)
@@ -150,7 +152,7 @@ fn Worker.look(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, mut f
 
 /// Looks at the frames of worker `k` from `from` on. After an error in JavaScript the runtime is of
 /// no more use. Then this returns the frame to go on with, or none if the check is over.
-fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, k: u64, from: u32, mut found: Vec<Found>) -> Option<u32> needs { bvideo.js.Engine, std.sys.Fs } {
+fn Worker.check(mut w: Worker, mut js: Script, job: Job, k: u64, from: u32, mut found: Vec<Found>) -> Option<u32> needs { bvideo.js.Engine, std.sys.Fs } {
     let at: Option<u32> = .Some(from)
     while at is .Some(n) {
         if job.stop.is_asked() { return .None }
@@ -159,14 +161,14 @@ fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, k: u64, from
         let is_made = false
         let failure: Option<bvideo.js.Error> = try {
             if !is_own {
-                is_made = w.step(mut rt, job, n, mut new)?.is_some()
-            } else if w.look(mut rt, job, n, mut new)? is .Some(painted) {
+                is_made = w.step(mut js, job, n, mut new)?.is_some()
+            } else if w.look(mut js, job, n, mut new)? is .Some(painted) {
                 is_made = true
                 w.prove(job.project, painted, n, mut new)
             }
             .None
         } catch { e => .Some(e) }
-        if job.engine.time == .Asks && rt.uses_time() {
+        if job.engine.time == .Asks && js.uses_time() {
             w.asks_time = true
             return .None
         }
@@ -198,7 +200,7 @@ fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, k: u64, from
 
 /// Checks the frames of worker `k`, with a new runtime after each error. A new runtime needs a new tree,
 /// because its first message builds one.
-priv fn check_part(job: Job, k: u64) -> Checked needs { bvideo.js.Engine, std.sys.Fs } {
+priv fn check_part(job: Job, k: u64) -> Checked needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } {
     let w = new_worker()
     let found = check_with(mut w, job, k)
     Checked { found, asks_time: w.asks_time }
@@ -206,17 +208,17 @@ priv fn check_part(job: Job, k: u64) -> Checked needs { bvideo.js.Engine, std.sy
 
 priv struct Checked { found: Vec<Found>, asks_time: bool }
 
-priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs } {
+priv fn check_with(mut w: Worker, job: Job, k: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } {
     let found: Vec<Found> = []
     // A frame before the first one can be the one that asks for the time, and then all later ones can depend on it.
     let rest: Option<u32> = .Some(match job.engine.time { .Stops => (job.first.to_u64() + k).to_u32(), .Asks => k.to_u32(), .FollowsVideo => 0 })
     while rest is .Some(n) {
         w.tree = bvideo.scene.Tree.new()
         rest = try {
-            let rt = job.project.open_runtime(job.engine, job.props, mut w.asks_time)?
-            defer bvideo.js.Runtime.close(move rt)
-            if job.engine.time == .Asks && w.asks_time { .None } else { w.check(mut rt, job, k, n, mut found) }
-        } catch { e => { collect(mut found, [explain(e), cut("the project's code cannot be loaded")]); .None } }
+            let js = job.open_script(mut w.asks_time)?
+            defer js.close()
+            if job.engine.time == .Asks && w.asks_time { .None } else { w.check(mut js, job, k, n, mut found) }
+        } catch { Stopped { list } => { list.push(cut("the project's code cannot be loaded")); collect(mut found, move list); .None } }
     }
     limit(mut found)
     found
