@@ -238,7 +238,7 @@ const MORE = await scriptOf(`
       }, []);
       return h("div", { ref: to("div") }, h("p", null, text), h("svg", { ref: to("svg") }, h("g", { ref: to("g") }, h("path", { ref: to("path") })), h("foreignObject", null, h("p", { ref: to("p") }))));
     },
-    Classes: () => h("p", null, JSON.stringify([${(QUESTIONS as [string, unknown][]).map(([code]) => code).join(", ")}])),
+    KindQuestions: () => h("p", null, JSON.stringify([${(QUESTIONS as [string, unknown][]).map(([code]) => code).join(", ")}])),
     /** As packages ask it. */
     Follows: () => { const [a, b] = [useRef(null), useRef(null)]; const [text, set] = useState(""); useLayoutEffect(() => set([a.current.compareDocumentPosition(b.current) & Node.DOCUMENT_POSITION_FOLLOWING, b.current.compareDocumentPosition(a.current) & Node.DOCUMENT_POSITION_FOLLOWING, a.current instanceof Object].join(" ")), []); return h("main", null, h("i", { ref: a }), h("p", { ref: b }, text)); },
     Owners: () => {
@@ -360,7 +360,7 @@ test("the classes answer what Chrome answered, in both engines", async () => {
         quickjs?.dispose();
       }
     };
-    assert.deepEqual(JSON.parse(await textIn("Classes", (top) => top)), (QUESTIONS as [string, unknown][]).map(([, answer]) => answer));
+    assert.deepEqual(JSON.parse(await textIn("KindQuestions", (top) => top)), (QUESTIONS as [string, unknown][]).map(([, answer]) => answer));
     assert.equal(await textIn("Follows", (top) => top), "4 0 true");
     assert.deepEqual(JSON.parse(await textIn("Owners", (top) => top.children![0]!)), wantedOwners);
   }
