@@ -32,9 +32,16 @@ test "a frame gets only its own fonts, and a file is read once" {
             let settings: Vec<bvideo.js.FontRequest> = [
                 bvideo.js.FontRequest { weight: "100 900", ..request("regular.ttf") }, bvideo.js.FontRequest { weight: "0", ..request("regular.ttf") }
                 bvideo.js.FontRequest { style: "oblique 9deg", ..request("regular.ttf") }, bvideo.js.FontRequest { stretch: "75%", ..request("regular.ttf") }
-                bvideo.js.FontRequest { unicode_range: "U+0-FF", ..request("regular.ttf") }
+                bvideo.js.FontRequest { unicode_range: "latin", ..request("regular.ttf") }
             ]
             assert codes(try w.load_fonts(p.content, move settings)) == ["BV4007", "BV4007", "BV4007", "BV4007", "BV4007"]
+            // Several files of a family keep their order, as the last one counts.
+            let parts = [bvideo.js.FontRequest { unicode_range: range.clone(), ..request(url) } for (url, range) in [("regular.ttf", "U+0-FF, U+20AC"), ("bold.ttf", "u+1??")]]
+            w.load_fonts(p.content, move parts)?
+            assert [f.ranges.clone() for f in w.faces] == [[(0, 0xFF), (0x20AC, 0x20AC)], [(0x100, 0x1FF)]]
+            // One range that cannot be read stops the frame, or the text would take the other file.
+            assert codes(try w.load_fonts(p.content, [request("regular.ttf"), bvideo.js.FontRequest { unicode_range: "U+0-FG", ..request("bold.ttf") }])) == ["BV4007"]
+            assert w.faces.is_empty()
             // Found again, and the frame has no fonts then.
             for _ in 0..2 { assert codes(try w.load_fonts(p.content, [request("bad.ttf"), request("regular.ttf"), request("half.woff2"), request("none.ttf")])) == ["BV4002", "BV4002", "BV4002"] }
             assert w.faces.is_empty()
