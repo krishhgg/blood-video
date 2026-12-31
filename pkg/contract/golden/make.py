@@ -54,8 +54,8 @@ def scene():
         u16(4) + u32(4),
     ]
     audio = [
-        text("music") + text("public/music.wav") + u32(30) + f64(0.8) + f64(1.0) + u8(0) + u8(1) + u32(15) + u8(1) + u32(315),
-        text("click") + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.5) + u8(1) + u8(0) + u32(0) + u8(0),
+        u8(1) + text("src/Title.tsx") + u32(12) + u32(7) + text("public/music.wav") + u32(40) + f64(0.8) + f64(0.7071) + f64(1.0) + u8(1) + f64(15.5) + u8(1) + f64(315.0),
+        u8(0) + text("public/click.wav") + u32(0) + f64(1.0) + f64(1.0) + f64(1.5) + u8(0) + f64(0.0) + u8(0),
     ]
     return message(b"BVSO", u32(30) + records(ops) + records(audio))
 
@@ -92,9 +92,22 @@ def display():
         u16(4),
         u16(33) + shape(352, 500, 576, 8, 4) + color(56, 189, 248),
         u16(36) + card + shape(322, 182, 636, 356, 22) + color(56, 189, 248, 0.5),
-        u16(37) + records(badge) + u8(2) + u8(1) + solid,
+        u16(37) + records(badge) + u8(2) + u8(1) + u8(2) + f32(864, 212, 928, 276) + u8(2) + u8(1)
+        + records([f32(0.25, 1, 0.5, 0, 0.5), f32(1, 0, 0.25, 1, 1)]),
+        u16(37) + records(badge) + u8(1) + u8(1) + u8(3) + f32(880, 228, 2, 896, 244, 32)
+        + f32(1, 0.25, -0.5, 1.5, 6, -7) + u8(3) + u8(2) + records([f32(0, 1, 1, 1, 0), f32(0.75, 0, 0, 0, 1)]),
         u16(38) + records([u8(1) + f32(352, 300), u8(2) + f32(400, 300)]) + f32(4) + u8(2) + u8(1) + f32(10)
         + records([f32(8), f32(4.5)]) + f32(2) + u8(0) + solid,
+        # Colours outside of sRGB, mixed in oklab as in CSS and as in SVG.
+        u16(39) + card + u8(2) + f32(320, 180, 960, 180) + u8(1) + u8(3)
+        + records([f32(0, 0.5, -0.25, 0.125, 1), f32(1, 1.25, 0, 0, 0.5)]),
+        u16(39) + shape(352, 500, 576, 8, 4) + u8(2) + f32(352, 500, 352, 508) + u8(1) + u8(4)
+        + records([f32(0, 0, 0, 0, 1), f32(0.5, 1, 0.25, -0.5, 0)]),
+        # Dots in a grid that begins above and left of the box, in a group.
+        u16(8),
+        u16(40) + f32(320, 180, 640, 360) + f32(312, 176, 24, 16) + u8(1) + u8(1) + u8(3) + f32(324, 184, 0, 324, 184, 2)
+        + f32(1, 0, 0, 1, 0, 0) + u8(1) + u8(2) + records([f32(0, 1, 1, 1, 1), f32(1, 1, 1, 1, 1), f32(1, 0, 0, 0, 0)]),
+        u16(6),
         u16(1) + f32(1.25, 0, 0, 1.25, 352, 400) + u8(1),
         u16(96) + u32(1) + f32(64) + color(255, 255, 255) + records(glyphs),
         u16(2),
@@ -103,6 +116,16 @@ def display():
     ]
     head = u32(1280) + u32(720) + u8(1) + u8(1) + u16(0)
     return message(b"BVDL", head + records(resources) + records(commands))
+
+
+def weights():
+    """One font file in weight 700, in its own weight, and at -0.5 on its axis."""
+    font = u32(0) + hashlib.sha256(b"font").digest()
+    axis = lambda value: u32(1) + b"wght" + (value & 0xFFFFFFFF).to_bytes(4, "little")
+    resources = [u8(3) + font + axis(700 << 16), u8(2) + font, u8(3) + font + axis(-32768)]
+    text = [u16(96) + u32(i) + f32(64) + color(255, 255, 255) + records([u32(43) + f32(0, 64)]) for i in range(3)]
+    head = u32(64) + u32(64) + u8(1) + u8(1) + u16(0)
+    return message(b"BVDL", head + records(resources) + records(text))
 
 
 DIAGNOSTICS = [
@@ -157,6 +180,7 @@ def bundle():
 def main():
     (HERE / "scene.bin").write_bytes(scene())
     (HERE / "display.bin").write_bytes(display())
+    (HERE / "weights.bin").write_bytes(weights())
     write_json("bundle.json", bundle())
     write_json("diagnostics.json", {"version": 0, "diagnostics": DIAGNOSTICS})
     (HERE / "diagnostics.txt").write_bytes((

@@ -7,6 +7,7 @@
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
 //   node pkg/scene/testdata/record_text.mjs alternates 32 600 > pkg/scene/testdata/alternates.txt
+//   node pkg/scene/testdata/record_text.mjs weights 11 300 > pkg/scene/testdata/weights.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -18,7 +19,8 @@
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
 // choice shows. "alternates" is "edges" with a font of pkg/font/testdata whose letters change by their neighbours.
 // "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
-// recorded with those fonts, too.
+// recorded with those fonts, too. "weights" is "random" with every weight from 1 to 1000, in one file for a range of them
+// (weights_font.py). The same file is also there for a smaller range, and as two files of one family.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
 // border box of every element as in record_boxes.mjs, and then the pieces of text. A piece is a part
@@ -41,17 +43,21 @@ const pick = (list) => list[Math.floor(next() * list.length)];
 const some = (chance) => next() < chance;
 
 const isRanges = process.argv[2] === "ranges" || (process.argv[2] === "again" && basename(process.argv[3]).startsWith("ranges"));
+const isWeights = process.argv[2] === "weights" || (process.argv[2] === "again" && basename(process.argv[3]).startsWith("weights"));
+const weightFamilies = ["'Weights'", "'Weights'", "'Weights'", "'Some Weights'", "'Two Files'", "'Weights', 'Poppins'", "'Poppins'"];
+const weightWords = ["the", "page", "chooses", "a", "weight", "for", "every", "word.", "AVA", "To", "TO", "V", "A", "well-known", "over.", "or", "miles", "x", "bold-ish", "AV", "zoom", "makes", "up", "A-V"];
 const rangeFamilies = ["'Poppins', 'PT Serif'", "'PT Serif'", "'PT Serif', 'Poppins'", "'Cyrillic Only', 'Poppins', 'PT Serif'", "'Whole Files', 'PT Serif'"];
 const rangeWords = ["\u0141\u00f3d\u017a", "\u017c\u00f3\u0142\u0107", "Ta\u0142", "a\u0142a", "Wa\u0119", "\u0142", "W", "Ta", "AV", "\u0105\u0119", "\u0160koda", "T\u0159i", "d\u2020", "\u2020", "\u041c\u0438\u0440", "\u0413\u0430,", "\u0443.", "\u0422\u0430\u0422\u0443", "\u0410V\u0442", "\u0439\u0451\u0436", "11:45", "(\u0434\u0430)", "\u201c\u0142\u201d", "\u0142-\u0142", "a-\u0142", "\u0434\u0430-\u043d\u0435\u0442", "\u2014", "\u20ac9", "\u2116\u00a05", "\u0130z", "\u010cV", "P.", "\u0141\u0141\u0141\u0141AVA\u0141\u0141", "."];
-const words = isRanges ? rangeWords : ["the", "Ada", "WAVE", "long-awaited", "To", "11:45", "3/4", "(yes)", "a", "well-known", "Tyre", "AV", "and/or", "\u2014", "\u2013", "end.", "What?", "No!", "\u201cHi\u201d", "it\u2019s", "$20", "50%", "\u20ac9", "caf\u00e9", "unbreakablewords", "x", "I", "P.", "Va\u00a0Te", "\u2026", "a\u2014b", "2020\u20132021", "LT", "Yo"];
+const words = isWeights ? weightWords : isRanges ? rangeWords : ["the", "Ada", "WAVE", "long-awaited", "To", "11:45", "3/4", "(yes)", "a", "well-known", "Tyre", "AV", "and/or", "\u2014", "\u2013", "end.", "What?", "No!", "\u201cHi\u201d", "it\u2019s", "$20", "50%", "\u20ac9", "caf\u00e9", "unbreakablewords", "x", "I", "P.", "Va\u00a0Te", "\u2026", "a\u2014b", "2020\u20132021", "LT", "Yo"];
 const gap = () => pick([" ", " ", " ", " ", "  ", "\n ", ""]);
 
 function look(isBlock) {
   const out = [];
   const add = (chance, name, list) => some(chance) && out.push(`${name}: ${pick(list)}`);
-  add(isBlock ? 1 : 0.3, "font-family", isRanges ? rangeFamilies : ["'Poppins'", "'PT Serif'"]);
+  add(isBlock ? 1 : 0.3, "font-family", isWeights ? weightFamilies : isRanges ? rangeFamilies : ["'Poppins'", "'PT Serif'"]);
   add(isBlock ? 1 : 0.3, "font-size", ["20px", "13.3px", "27px", "16px", "33.7px", "120%", "1.13em", "87.5%", "8.4px", "19.97px"]);
-  add(0.2, "font-weight", ["700", "400"]);
+  if (isWeights) add(isBlock ? 1 : 0.6, "font-weight", [`${1 + Math.floor(next() * 1000)}`, `${100 * (1 + Math.floor(next() * 9))}`, "bold", "lighter", "bolder"]);
+  else add(0.2, "font-weight", ["700", "400"]);
   add(isBlock ? 0.6 : 0.2, "line-height", ["30px", "1.3", "normal", "20.5px", "0.9", "150%"]);
   add(isBlock ? 0.15 : 0.1, "letter-spacing", ["1px", "-0.4px", "0.07em", "2.33px", "-0.02em", "-1px"]);
   add(0.05, "font-kerning", ["none", "normal"]);
@@ -309,6 +315,11 @@ async function open() {
   await page.addStyleTag({ content: `@font-face { font-family: Cuts; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/cuts_usual.ttf`).href}) }` });
   await page.addStyleTag({ content: `@font-face { font-family: Alternates; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/compose_alternates.ttf`).href}) }` });
   if (["lists", "again"].includes(process.argv[2])) await page.addStyleTag({ content: ["Regular", "Bold"].map((name) => `@font-face { font-family: Poppins; font-style: italic; font-weight: ${name === "Bold" ? 700 : 400}; src: url(${pathToFileURL(`${REPO}/fixtures/fonts/ptserif/PT_Serif-Web-${name}.ttf`).href}) }`).join(" ") });
+  if (isWeights) {
+    const src = pathToFileURL(`${REPO}/pkg/scene/testdata/weights.ttf`).href;
+    const faces = [["Weights", "100 900"], ["Some Weights", "350 620"], ["Two Files", "100 450"], ["Two Files", "451 1000"]];
+    await page.addStyleTag({ content: faces.map(([family, weight]) => `@font-face { font-family: ${family}; font-weight: ${weight}; src: url(${src}) }`).join("\n") });
+  }
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   return page;
 }

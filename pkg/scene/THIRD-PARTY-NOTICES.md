@@ -12,7 +12,7 @@ Chrome Headless Shell records the reference data in `pkg/scene/testdata/`. See [
 - `marks_cut.ttf`, named "Marks Cut", is a modified version of that file. It has only the space, A to Z, a to z, U+00C0 to U+00DE and five combining marks. The hints and most layout features are gone. Same copyright and licence.
 - `cyrillic_cut.ttf`, named "Cyrillic Cut", is a modified version of `fixtures/fonts/ptserif/PT_Serif-Web-Regular.ttf`. It has only U+0020, U+00A0, U+0301 and U+0400 to U+045F. The hints and most layout features are gone. Copyright 2010 ParaType Ltd. Licence: `pkg/scene/testdata/ranges/ptserif_OFL.txt`.
 
-[fontTools](https://github.com/fonttools/fonttools) 4.63.0, MIT, from PyPI, cuts them with `pkg/scene/testdata/cut_fonts.py`, and builds the fonts in `pkg/scene/testdata/singles/` with `singles_font.py`. It is not copied into this repository and is not part of the renderer.
+[fontTools](https://github.com/fonttools/fonttools) 4.63.0, MIT, from PyPI, cuts them with `pkg/scene/testdata/cut_fonts.py`, and builds the fonts in `pkg/scene/testdata/singles/` with `singles_font.py` and `weights.ttf` with `weights_font.py`. The shapes of `weights.ttf` were drawn for this project. fontTools is not copied into this repository and is not part of the renderer.
 
 The tables in `pkg/scene/src/marks.blood` come from [UnicodeData.txt](https://www.unicode.org/Public/15.0.0/ucd/UnicodeData.txt) 15.0:
 

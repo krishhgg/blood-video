@@ -17,8 +17,64 @@ pub enum Segment {
     Close,
 }
 
+/// The colours of a path or a box. The gradients give each point a number `t`, and `stops` have the colours by `t`.
+@derive(Eq, Show)
+pub enum Paint {
+    Solid { color: Color },
+    /// `t` is 0 at `start` and 1 at `end`, and does not change at a right angle to the way between them.
+    Linear { start: Point, end: Point, spread: Spread, mix: Mix, stops: Vec<PlainStop> },
+    /// The circle of `t` goes from that around `focus`, with `t` 0, to that around `centre`, with `t` 1, and beyond
+    /// both. A point has the largest `t` whose circle goes through it. `matrix` leads from the circles to the path.
+    Radial { focus: Point, focus_radius: f32, centre: Point, radius: f32, matrix: Transform, spread: Spread, mix: Mix, stops: Vec<PlainStop> },
+}
+
+/// What a gradient does where `t` is below 0 or above 1.
 @derive(Copy, Eq, Show)
-pub enum Paint { Solid { color: Color } }
+pub enum Spread { Pad, Reflect, Repeat }
+
+/// How the colours between two stops are made.
+@derive(Copy, Eq, Show)
+pub enum Mix {
+    /// The colours are mixed first, and then multiplied by their alpha, as in SVG.
+    Plain,
+    /// They are multiplied by alpha first, as in CSS. Mixed colours outside of sRGB are cut to it afterwards.
+    Premultiplied,
+    /// `x`, `y` and `z` are L, a and b of Oklab. They are multiplied by alpha first, as in CSS.
+    Oklab,
+    /// The same without multiplying by alpha first. Chromium does this in SVG.
+    PlainOklab,
+}
+
+/// A colour at a place of a gradient. Unlike in `Color`, `x`, `y` and `z` are not multiplied by alpha. The mix of the
+/// gradient says what they are.
+@derive(Copy, Eq, Show)
+pub struct PlainStop { pub offset: f32, pub x: f32, pub y: f32, pub z: f32, pub a: f32 }
+
+/// How the two circles of a radial gradient lie.
+@derive(Copy, Eq, Show)
+pub enum FocusPlace {
+    /// The distance of their middles is the difference of their radii, up to the rounding of an `f32`. All circles touch in one point.
+    On,
+    /// Not so, but by less than 1/20 of that difference. Colours change very fast there. The limit is our own choice.
+    Almost,
+    Apart,
+}
+
+/// The circles touch if the two lengths differ by at most this part of the largest number of the two circles. Each `f32`
+/// can be wrong by 1/2^24 of itself, and both lengths together by less than 5 of these.
+priv const TOUCH: f64 = 1.0 / 2097152.0
+
+priv const ALMOST: f64 = 1.0 / 20.0
+
+/// Whether the focus of a radial gradient lies on its circle. Backends and writers have to agree about it.
+pub fn focus_place(focus: Point, focus_radius: f32, centre: Point, radius: f32) -> FocusPlace {
+    let (dx, dy) = (centre.x.to_f64() - focus.x.to_f64(), centre.y.to_f64() - focus.y.to_f64())
+    let more = (radius.to_f64() - focus_radius.to_f64()).abs()
+    let largest = 0.0f64
+    for v in [focus.x, focus.y, focus_radius, centre.x, centre.y, radius] { largest = std.f64.max(largest, v.to_f64().abs()) }
+    let gap = (std.f64.sqrt(dx * dx + dy * dy) - more).abs()
+    if gap <= TOUCH * largest { .On } else if gap < ALMOST * more { .Almost } else { .Apart }
+}
 
 /// Which points are inside of a path that crosses itself.
 @derive(Copy, Eq, Show)
@@ -37,6 +93,9 @@ pub const MAX_SEGMENTS: u64 = 65536
 
 /// Most dashes and gaps in one stroke.
 pub const MAX_DASHES: u64 = 1024
+
+/// Most stops in the gradient of a path.
+pub const MAX_STOPS: u64 = 1024
 
 /// The miter limit of a stroke whose joins are not miters, so that equal strokes have equal bytes. It is that of SVG.
 pub const DEFAULT_MITER_LIMIT: f32 = 4.0
@@ -62,7 +121,36 @@ priv fn check_path(path: Vec<Segment>, at: u64) -> () fails { Error } {
 }
 
 priv fn check_paint(paint: Paint, at: u64) -> () fails { Error } {
-    match paint { .Solid { color } => check_color(color, at)? }
+    match paint {
+        .Solid { color } => check_color(color, at)?,
+        .Linear { start, end, mix, stops, .. } => {
+            if start == end { fail invalid(at, "gradient has no length") }
+            check_stops(stops, mix, at)?
+        },
+        .Radial { focus, focus_radius, centre, radius, matrix: m, mix, stops, .. } => {
+            if !(focus_radius >= 0.0 && radius >= 0.0) { fail invalid(at, "radius of a gradient is negative") }
+            if focus == centre && focus_radius == radius { fail invalid(at, "gradient has no length") }
+            if focus_radius == 0.0 && radius == 0.0 { fail invalid(at, "both circles of a gradient are points") }
+            // The products of two `f32` are exact in `f64`.
+            if m.a.to_f64() * m.d.to_f64() == m.b.to_f64() * m.c.to_f64() { fail invalid(at, "matrix of a gradient has no way back") }
+            check_stops(stops, mix, at)?
+        },
+    }
+}
+
+priv fn check_stops(stops: Vec<PlainStop>, mix: Mix, at: u64) -> () fails { Error } {
+    if stops.len() < 2 || stops.len() > MAX_STOPS { fail invalid(at, "gradient does not have 2 to 1024 stops") }
+    for i in 0..stops.len() {
+        let s = stops[i]
+        for x in [s.offset, s.a] {
+            if !(x >= 0.0 && x <= 1.0) { fail invalid(at, "stop of a gradient is outside 0 to 1") }
+        }
+        // CSS mixes colours outside of sRGB as they are. That their numbers are finite is checked with all others.
+        for x in [s.x, s.y, s.z] {
+            if mix is .Plain && !(x >= 0.0 && x <= 1.0) { fail invalid(at, "colour of a gradient is outside 0 to 1") }
+        }
+        if i > 0 && s.offset < stops[i - 1].offset { fail invalid(at, "gradient stops are out of order") }
+    }
 }
 
 priv fn check_stroke(width: f32, join: Join, miter_limit: f32, dashes: Vec<f32>, dash_offset: f32, at: u64) -> () fails { Error } {
@@ -169,6 +257,26 @@ priv fn put_paint(mut out: std.bytes.Bytes, paint: Paint) -> () fails { Error } 
             out.push_byte(1)
             put_color(mut out, color)?
         },
+        .Linear { start, end, spread, mix, stops } => {
+            out.push_byte(2)
+            put_point(mut out, start)?
+            put_point(mut out, end)?
+            put_stops(mut out, spread, mix, stops)?
+        },
+        .Radial { focus, focus_radius, centre, radius, matrix: m, spread, mix, stops } => {
+            out.push_byte(3)
+            for x in [focus.x, focus.y, focus_radius, centre.x, centre.y, radius, m.a, m.b, m.c, m.d, m.e, m.f] { put_f32(mut out, x)? }
+            put_stops(mut out, spread, mix, stops)?
+        },
+    }
+}
+
+priv fn put_stops(mut out: std.bytes.Bytes, spread: Spread, mix: Mix, stops: Vec<PlainStop>) -> () fails { Error } {
+    out.push_byte(match spread { .Pad => 1, .Reflect => 2, .Repeat => 3 })
+    out.push_byte(match mix { .Plain => 1, .Premultiplied => 2, .Oklab => 3, .PlainOklab => 4 })
+    put_count(mut out, stops.len())?
+    for s in stops {
+        for x in [s.offset, s.x, s.y, s.z, s.a] { put_f32(mut out, x)? }
     }
 }
 
@@ -176,8 +284,58 @@ priv fn get_paint(mut r: std.bytes.Reader) -> Paint fails { Error } {
     let at = r.pos()
     match get_u8(mut r)? {
         1 => Paint.Solid { color: get_color(mut r)? },
+        2 => {
+            let start = get_point(mut r)?
+            let end = get_point(mut r)?
+            let spread = get_spread(mut r)?
+            let mix = get_mix(mut r)?
+            Paint.Linear { start, end, spread, mix, stops: get_stops(mut r)? }
+        },
+        3 => {
+            let focus = get_point(mut r)?
+            let focus_radius = get_f32(mut r)?
+            let centre = get_point(mut r)?
+            let radius = get_f32(mut r)?
+            let v = [0.0f32; 6]
+            for i in 0..6u64 { v[i] = get_f32(mut r)? }
+            let matrix = Transform { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4], f: v[5] }
+            let spread = get_spread(mut r)?
+            let mix = get_mix(mut r)?
+            Paint.Radial { focus, focus_radius, centre, radius, matrix, spread, mix, stops: get_stops(mut r)? }
+        },
         _ => fail invalid(at, "unknown kind of paint"),
     }
+}
+
+priv fn get_spread(mut r: std.bytes.Reader) -> Spread fails { Error } {
+    let at = r.pos()
+    match get_u8(mut r)? {
+        1 => Spread.Pad,
+        2 => Spread.Reflect,
+        3 => Spread.Repeat,
+        _ => fail invalid(at, "unknown spread of a gradient"),
+    }
+}
+
+priv fn get_mix(mut r: std.bytes.Reader) -> Mix fails { Error } {
+    let at = r.pos()
+    match get_u8(mut r)? {
+        1 => Mix.Plain,
+        2 => Mix.Premultiplied,
+        3 => Mix.Oklab,
+        4 => Mix.PlainOklab,
+        _ => fail invalid(at, "unknown mix of a gradient"),
+    }
+}
+
+priv fn get_stops(mut r: std.bytes.Reader) -> Vec<PlainStop> fails { Error } {
+    let stops: Vec<PlainStop> = []
+    for _ in 0..get_count(mut r, 20)? {
+        let v = [0.0f32; 5]
+        for i in 0..5u64 { v[i] = get_f32(mut r)? }
+        stops.push(PlainStop { offset: v[0], x: v[1], y: v[2], z: v[3], a: v[4] })
+    }
+    stops
 }
 
 priv fn rule_code(rule: FillRule) -> u8 { match rule { .NonZero => 1, .EvenOdd => 2 } }
