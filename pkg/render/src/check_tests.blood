@@ -23,13 +23,22 @@ priv fn film(duration: u32) -> Composition fails { std.NotFound } {
 /// `code feature first-frame/frames` for each problem.
 priv fn short(found: Vec<Found>) -> Vec<str> { ["${f.diagnostic.code} ${f.diagnostic.feature} ${if f.frame is .Some(n) { "$n" } else { "-" }}/${f.frames}" for f in found] }
 
+/// What is wrong in the frames, if nobody asks for a stop.
+fn looked(p: Project, video: Composition, first: u32, last: u32, workers: u64) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    let stop = Stop.new()
+    defer stop.close()
+    p.check(video, "{}", first, last, workers, stop)?
+}
+
 /// What one worker with little memory and time finds in 30 frames.
 priv fn found_alone(body: str) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
     write_bundle("/b", std.bytes.of_str(scripted("", body)), [])?
     let p = open_project("/b")?
     defer Project.close(move p)
     let video = film(30)?
-    let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
+    let stop = Stop.new()
+    defer stop.close()
+    let job = Job { project: p.content, video, props: "{}", first: 0, last: 29, workers: 1, stop, engine: bvideo.js.Config { run_limit_ms: 1000.0, memory_limit_bytes: 4000000 } }
     ["${f.diagnostic.code} ${f.frame ?? 0}" for f in check_part(job, 0)]
 }
 
@@ -63,13 +72,13 @@ test "a warning about the whole video comes once, as in its first frame, with an
         let p = open_project(dir.path())?
         defer Project.close(move p)
         for workers in [1u64, 2, 4, 8] {
-            let found = p.check(film(20)?, "{}", 0, 19, workers)?
+            let found = looked(p, film(20)?, 0, 19, workers)?
             // The two places in a style stay apart.
             assert [("${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message}", f.frame) for f in found] == [
                 ("BV3008 the time in a: first seed 5", .Some(5)), ("BV3008 the time in b: first seed 5", .Some(5)), ("BV3017 random(): first seed 5", .Some(5))
                 ("BV3003 style: no", .Some(9)), ("BV3003 style: no", .Some(9))
             ]
-            assert found == p.check(film(20)?, "{}", 0, 19, 1)?
+            assert found == looked(p, film(20)?, 0, 19, 1)?
             assert [f.frames for f in found] == [0, 0, 0, 11, 11]
         }
     }
@@ -96,15 +105,15 @@ test "every part of a frame is checked, in every frame, with any number of worke
         let p = open_project(dir.path())?
         defer Project.close(move p)
         let video = film(20)?
-        let one = p.check(video, "{}", 0, 19, 1)?
+        let one = looked(p, video, 0, 19, 1)?
         assert short(one) == [
             "BV2001 filter: blur(2px) 0/19", "BV5012 <img src=\"damaged.png\"> 0/19", "BV5012 <img src=\"moving.png\"> 0/19", "BV5003 <img src=\"none.png\"> 0/19"
             "BV4002 font Own 5/1", "BV3030 JavaScript 7/1", "BV3003 late 12/8"
         ]
-        for workers in [0u64, 2, 3, 7, 20, 500] { assert p.check(video, "{}", 0, 19, workers)? == one }
+        for workers in [0u64, 2, 3, 7, 20, 500] { assert looked(p, video, 0, 19, workers)? == one }
         // Only the frames that were asked for.
-        assert short(p.check(video, "{}", 8, 11, 3)?) == ["BV2001 filter: blur(2px) 8/4", "BV5012 <img src=\"damaged.png\"> 8/4", "BV5012 <img src=\"moving.png\"> 8/4", "BV5003 <img src=\"none.png\"> 8/4"]
-        assert short(p.check(video, "{}", 5, 5, 4)?).contains("BV4002 font Own 5/1")
+        assert short(looked(p, video, 8, 11, 3)?) == ["BV2001 filter: blur(2px) 8/4", "BV5012 <img src=\"damaged.png\"> 8/4", "BV5012 <img src=\"moving.png\"> 8/4", "BV5003 <img src=\"none.png\"> 8/4"]
+        assert short(looked(p, video, 5, 5, 4)?).contains("BV4002 font Own 5/1")
     }
 }
 
@@ -120,7 +129,7 @@ test "a picture that is damaged after its start is found by the check" {
             write_bundle(dir.path(), std.bytes.of_str(scripted(element(1, "img", [("position", "absolute"), ("width", "8px"), ("height", "8px")], [("src", "a.png")]), "")), [("a.png", bytes.clone())])?
             let p = open_project(dir.path())?
             defer Project.close(move p)
-            assert short(p.check(film(6)?, "{}", 0, 5, 2)?) == want
+            assert short(looked(p, film(6)?, 0, 5, 2)?) == want
         }
     }
 }
@@ -160,7 +169,7 @@ test "each damaged picture of a frame is named, and each limit of the drawer is 
             write_bundle(dir.path(), std.bytes.of_str(scripted(build, "")), some_pictures(2)?)?
             let p = open_project(dir.path())?
             defer Project.close(move p)
-            for workers in [1u64, 4] { assert short(p.check(video, "{}", 0, 5, workers)?) == want }
+            for workers in [1u64, 4] { assert short(looked(p, video, 0, 5, workers)?) == want }
         }
     }
 }
@@ -186,7 +195,7 @@ test "files with the same bytes are named by the address that a frame uses" {
             let p = open_project(dir.path())?
             defer Project.close(move p)
             for workers in [1u64, 2, 4] {
-                let found = p.check(film(4)?, "{}", 0, 3, workers)?
+                let found = looked(p, film(4)?, 0, 3, workers)?
                 let lines: Vec<Option<u32>> = [if f.diagnostic.source is .Some(at) { .Some(at.line) } else { .None } for f in found]
                 assert short(found) == [w.0.clone() for w in want] && lines == [w.1 for w in want]
             }
@@ -204,7 +213,9 @@ test "the check keeps no pixels of pictures, and decodes each of them once" {
         let p = open_project(dir.path())?
         defer Project.close(move p)
         let video = film(10)?
-        let job = Job { project: p.content, video, props: "{}", first: 0, last: 9, workers: 1 }
+        let stop = Stop.new()
+        defer stop.close()
+        let job = Job { project: p.content, video, props: "{}", first: 0, last: 9, workers: 1, stop }
         let w = new_worker()
         assert check_with(mut w, job, 0).is_empty()
         assert w.pictures.len() == 5 && w.drawer.picture_bytes() == 0
@@ -219,7 +230,7 @@ test "a project that cannot be loaded says that no frame was checked" {
         let p = open_project(dir.path())?
         defer Project.close(move p)
         for workers in [1u64, 4] {
-            let found = p.check(film(12)?, "{}", 0, 11, workers)?
+            let found = looked(p, film(12)?, 0, 11, workers)?
             assert [f.diagnostic.code.clone() for f in found] == ["BV3030", "BV3032"]
             assert found[0].diagnostic.message.contains("at the start") && errors_in(found) == 2
         }
@@ -229,7 +240,9 @@ test "a project that cannot be loaded says that no frame was checked" {
 /// What four workers find in twelve frames.
 priv fn found_by_four(content: Content) -> Vec<str> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } {
     let video = film(12) catch { std.NotFound {} => return ["no film"].to_vec() }
-    let job = Job { project: content, video, props: "{}", first: 0, last: 11, workers: 4 }
+    let stop = Stop.new()
+    defer stop.close()
+    let job = Job { project: content, video, props: "{}", first: 0, last: 11, workers: 4, stop }
     short(Job.check(job) catch { Stopped { list } => list })
 }
 
@@ -257,7 +270,7 @@ test "a thread that cannot start is an error with a name" {
         let p = open_project(dir.path())?
         defer Project.close(move p)
         provide { std.sys.Threads.Denied } {
-            match try p.check(film(6)?, "{}", 0, 5, 3) { .Ok(_) => assert false, .Err(s) => assert short(s.list) == ["BV6022 worker 1 of 3 -/0"] }
+            match try looked(p, film(6)?, 0, 5, 3) { .Ok(_) => assert false, .Err(s) => assert short(s.list) == ["BV6022 worker 1 of 3 -/0"] }
         }
     }
 }
@@ -281,13 +294,15 @@ test "a frame that was not made is not looked at, and the next one is as if noth
             write_bundle(dir.path(), std.bytes.of_str(recorded(workers)?), [("damaged.png", damaged.clone())])?
             let p = open_project(dir.path())?
             defer Project.close(move p)
-            let found = p.check(video, "{}", 0, 15, workers)?
+            let found = looked(p, video, 0, 15, workers)?
             // The picture is in the 12 frames that were made. Frame 13 has an error, and is looked at all the same.
             assert short(found) == [
                 "BV5012 <img src=\"damaged.png\"> 0/12", "BV3001 component 1/1", "BV3001 component 4/1", "BV3013 component 7/1", "BV3009 data 10/1"
                 "BV7001 Audio 13/1", "BV2001 filter: blur(2px) 13/1"
             ]
-            let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers }
+            let stop = Stop.new()
+            defer stop.close()
+            let job = Job { project: p.content, video, props: "{}", first: 0, last: 15, workers, stop }
             for k in 0..workers {
                 let rt = p.content.open_runtime(job.engine)?
                 defer bvideo.js.Runtime.close(move rt)
@@ -306,6 +321,12 @@ test "a frame that was not made is not looked at, and the next one is as if noth
     }
 }
 
+test "the memory for pictures is rounded up to whole MiB" {
+    for (bytes, mib) in [(1025u64 * 1048576, "1025"), (1024 * 1048576 + 4, "1025"), (1025 * 1048576 + 4, "1026"), (std.u64.MAX, "17592186044416")] {
+        assert cannot_draw(bvideo.draw.Error.TooManyPictures { bytes }).message == "the pictures of one frame need $mib MiB of memory, and at most 1024 are possible"
+    }
+}
+
 test "a bundle that does not say whether it made a frame is from another version" {
     provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         for (from, to, want) in [("made: true, ", "", "BV1030 bundle.js 0/6"), ("made: true", "made: false", "BV9004 frame 0/6")] {
@@ -314,7 +335,7 @@ test "a bundle that does not say whether it made a frame is from another version
             write_bundle(dir.path(), std.bytes.of_str(scripted("", "").replace(from, to)), [])?
             let p = open_project(dir.path())?
             defer Project.close(move p)
-            assert short(p.check(film(6)?, "{}", 0, 5, 2)?) == [want.clone()]
+            assert short(looked(p, film(6)?, 0, 5, 2)?) == [want.clone()]
         }
     }
 }
@@ -327,4 +348,12 @@ test "a shape that is too large is said without its command" {
     assert said(.TooFar { command: 3 }) == "BV5011 path: a shape has a point too far outside of the video. Use smaller scales, or points that are closer to the video."
     assert said(.TooManyEdges { command: 3 }) == "BV5011 path: one frame has too many curves and lines in its shapes. Draw fewer or simpler shapes."
     assert said(.TooManyRows { command: 3 }) == "BV5011 path: the outlines of the shapes in one frame are too long together. Draw fewer, smaller or simpler shapes."
+    assert said(.TooManyCopies { command: 3 }) == "BV5011 <img> or background-image: one frame shows too many large pictures at a smaller size, or repeats gradients in too large tiles. Use picture files with fewer pixels or smaller tiles, or show fewer at once."
+}
+
+test "what the painter does not support is passed on in its own words" {
+    let said = [cannot_draw(bvideo.draw.Error.Unsupported { command, why: "paths are not drawn yet" }) for command in [1u64, 7]]
+    assert said[0].code == "BV5011" && said[0].message.contains("paths are not drawn yet") && !said[0].fix.is_empty()
+    // Without the number of the command, so that one cause in many frames is one problem.
+    assert said[0] == said[1]
 }

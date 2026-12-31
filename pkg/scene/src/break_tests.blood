@@ -6,7 +6,7 @@ test "lines break where they do in Chromium" {
         let wrong: Vec<str> = []
         for line in std.sys.Fs.read_text("pkg/scene/testdata/breaks.tsv")?.lines() {
             let part = line.split("\t")
-            let (breaks, unknown) = breaks_of(part[0], [])
+            let (breaks, unknown) = breaks_of(part[0], [], [], false)
             // With a third column, that many characters fit on the first line, and without it none.
             let fits = if part.len() > 2 { std.num.parse_u64(part[2])? } else { 0 }
             // Spaces at the start take no place, so nothing breaks after them.

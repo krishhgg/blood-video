@@ -16,27 +16,47 @@ test "lines along paths differ from Chromium as far as the docs say" {
     }
 }
 
+test "thin lines differ from Chromium as far as the docs say" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (totals, count, hash) = compare_recording("thin")?
+        for (kind, cases, equal, pixels, largest) in [
+            ("line", 38u64, 5u64, 1851u64, 7u32), ("curve", 71, 0, 5147, 76), ("cap", 33, 3, 1993, 28), ("join", 24, 0, 3070, 121), ("transform", 16, 2, 1579, 79), ("cut", 23, 2, 1450, 37), ("color", 2, 1, 78, 1), ("group", 2, 0, 105, 3), ("reach", 8, 8, 0, 0)
+        ] { assert totals.get(kind)? == Total { cases, equal, pixels, largest } }
+        assert count == 217
+        assert hash == "14cb7005b58b16a89fb2d12e14d721cd9878fbf7d40cf10a3edf036f77767623"
+    }
+}
+
 /// Why a line with a width is refused under a transform.
 priv fn refused_line(width: f32, a: f32, b: f32, c: f32, d: f32) -> Option<Error> needs { std.tasks.Tasks } {
     let m = transform(bvideo.contract.Transform { a, b, c, d, e: 0.0, f: 0.0 })
     problem(small(20, 20, [m, line_along(["M2,2", "L15,12"], width, .Butt, .Miter), .PopTransform]))
 }
 
-test "a line of at most 1 px on the surface is refused" {
+test "a line that is thin and stretched is refused" {
     provide { std.tasks.PoolTasks } {
-        let thin: Option<Error> = .Some(Error.Unsupported { command: 1, why: "strokes of at most 1 px are not drawn yet" })
-        assert refused_line(1.0, 1.0, 0.0, 0.0, 1.0) == thin
-        assert refused_line(1.0000001, 1.0, 0.0, 0.0, 1.0) == .None
-        // An icon of 24 px at 16 px. In `f64` this would be a little more than 1.
-        assert refused_line(1.5, 0.6666667, 0.0, 0.0, 0.6666667) == thin
-        // The longer side and half of the other one count, for each axis of the path.
-        assert refused_line(1.3333334, 0.5, 0.5, 0.0, 0.5) == thin
-        assert refused_line(1.3333336, 0.5, 0.5, 0.0, 0.5) == .None
-        assert refused_line(1.3333336, 0.5, 0.0, 0.5, 0.5) == .None
-        assert refused_line(1.3333336, 0.5, 0.0, 0.0, 0.5) == thin
-        // Nothing is drawn under a transform that flattens, so nothing is wrong either.
-        assert refused_line(1.0, 1.0, 0.0, 0.0, 0.0) == .None
+        let thin: Option<Error> = .Some(Error.Unsupported { command: 1, why: "thin lines under a transform that stretches are not drawn yet" })
+        // 7.9 and 8.1 of 255 between the two scales, along the sides, in a turn, and as a skew.
+        for (by, want) in [(0.031f32, Option<Error>.None), (0.0318, thin)] {
+            assert refused_line(1.0, 1.0, 0.0, 0.0, 1.0 - by) == want
+            assert refused_line(0.8, 0.6, 0.8 - 0.8 * by * 1.25, 0.8, -0.6 + 0.6 * by * 1.25) == want
+            assert refused_line(0.5, 1.0, 0.0, by * 2.0, 1.0) == want
+        }
+        // Even scales, turns and mirrors do not stretch, and it does not matter for a line that can hardly be seen.
+        for (width, a, b, c, d) in [(1.5f32, 0.6666667f32, 0.0f32, 0.0f32, 0.6666667f32), (0.8, 0.6, 0.8, -0.8, 0.6), (0.8, -1.0, 0.0, 0.0, 1.0), (0.03, 1.0, 0.0, 0.0, 0.1), (1.0, 1.0, 0.0, 0.0, 0.0)] {
+            assert refused_line(width, a, b, c, d) == .None
+        }
     }
+}
+
+test "a line is thin up to 1 px on the surface" {
+    let thin: fn(f32, f64, f64, f64, f64) -> bool = { width, a, b, c, d => is_thin(width, Matrix { a, b, c, d, e: 0.0, f: 0.0 }) }
+    assert thin(1.0, 1.0, 0.0, 0.0, 1.0) && !thin(1.0000001, 1.0, 0.0, 0.0, 1.0)
+    // An icon of 24 px at 16 px. In `f64` this would be a little more than 1.
+    assert thin(1.5, 0.6666667, 0.0, 0.0, 0.6666667)
+    // The longer side and half of the other one count, for each axis of the path.
+    assert thin(1.3333334, 0.5, 0.5, 0.0, 0.5) && !thin(1.3333336, 0.5, 0.5, 0.0, 0.5)
+    assert !thin(1.3333336, 0.5, 0.0, 0.5, 0.5) && thin(1.3333336, 0.5, 0.0, 0.0, 0.5)
 }
 
 /// The outline of a line, or its error.
@@ -50,6 +70,32 @@ test "the outline of a line counts while it is made" {
     assert count > 8
     assert outlined(words, 4.0, MAX_PIECES - count)?.len() == count
     assert (try outlined(words, 4.0, MAX_PIECES - count + 1)).err() == .Some(Error.TooManyEdges { command: 5 })
+}
+
+/// How many pieces a thin line has if `used` are there already.
+priv fn thin_pieces(words: [str], used: u64) -> u64 fails { Error } {
+    let all = Edges { list: [], thin: [], pieces: used, work: 0 }
+    trace_thin(segments_of(words), 1.0, .Butt, IDENTITY, 100, 100, mut all, 5)?
+    all.pieces - used
+}
+
+test "the pieces of a thin line count" {
+    let words = ["M0,0", "C200,0,0,200,200,200"]
+    let count = thin_pieces(words, 0)?
+    assert count > 8 && thin_pieces(words, MAX_PIECES - count)? == count
+    assert (try thin_pieces(words, MAX_PIECES - count + 1)).err() == .Some(Error.TooManyEdges { command: 5 })
+    assert (try thin_pieces(["M0,0", "L2000000,5"], 0)).err() == .Some(Error.TooFar { command: 5 })
+}
+
+test "the work for thin lines counts what they touch in the picture" {
+    // Rows count 16, with one more on each side, and columns 4 if the line is flat.
+    for (words, want) in [(["M10,50.5", "L30,50.5"], 3u64 * 16 + 4 * 20), (["M50.5,10", "L50.5,30"], 20 * 16), (["M-500,50.5", "L30,50.5"], 3 * 16 + 4 * 30), (["M10,-5", "L30,-5"], 0)] {
+        let all = Edges { list: [], thin: [], pieces: 0, work: 0 }
+        trace_thin(segments_of(words), 1.0, .Butt, IDENTITY, 100, 100, mut all, 5)?
+        assert all.work == want
+        all.work = MAX_WORK - want + 1
+        if want > 0 { assert (try trace_thin(segments_of(words), 1.0, .Butt, IDENTITY, 100, 100, mut all, 5)).err() == .Some(Error.TooManyRows { command: 5 }) }
+    }
 }
 
 test "a corner that hardly turns has no join" {
@@ -69,7 +115,7 @@ test "a line whose outline reaches too far is refused" {
             assert problem(small(10, 10, [still.clone(), line_along(words, width, .Butt, join), .PopTransform])) == want
         }
         // The points of the path itself are looked at before the outline is made.
-    assert (try outlined(["M0,0", "C1e30,5,-1e30,9,3,3"], 5.0, MAX_PIECES)).err() == .Some(Error.TooFar { command: 5 })
+        assert (try outlined(["M0,0", "C1e30,5,-1e30,9,3,3"], 5.0, MAX_PIECES)).err() == .Some(Error.TooFar { command: 5 })
         assert problem(small(10, 10, [still.clone(), line_along(["M0,0", "C1e30,5,-1e30,9,3,3"], 5.0, .Butt, .Bevel), .PopTransform])) == error
     }
 }
@@ -104,14 +150,17 @@ test "wild lines neither crash nor leave a colour stronger than its alpha" (seed
                 })
             }
             if r.below(2) == 0 { path.push(.Close) }
+            // Pieces of a thin line lie on top of each other, so they can be stronger together than the colour.
+            let (is_wide, some) = (r.below(4) > 0, r.below(3000).to_f32() / 100.0)
+            let limit = if is_wide { 153u8 } else { 255 }
             let command: bvideo.contract.Command = .StrokePath {
-                path, width: 1.1 + r.below(3000).to_f32() / 100.0, miter_limit: 1.0 + r.below(9).to_f32(), dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: hex(0x3b6ea5, 0.6) }
+                path, width: if is_wide { 1.1 + some } else { 0.001 + some / 31.0 }, miter_limit: 1.0 + r.below(9).to_f32(), dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: hex(0x3b6ea5, 0.6) }
                 cap: [bvideo.contract.Cap.Butt, .Round, .Square][r.below(3)], join: [bvideo.contract.Join.Miter, .Round, .Bevel][r.below(3)]
             }
             match try draw_once(small(23, 17, [command]), []) {
                 .Ok(f) => {
                     drawn += 1
-                    for i in 0..23 * 17u64 { assert f.bytes[i * 4] <= f.bytes[i * 4 + 3] && f.bytes[i * 4 + 3] <= 153 }
+                    for i in 0..23 * 17u64 { assert f.bytes[i * 4] <= f.bytes[i * 4 + 3] && f.bytes[i * 4 + 3] <= limit }
                 },
                 .Err(e) => assert e is .TooFar { .. },
             }

@@ -1,0 +1,250 @@
+namespace bvideo.sound
+
+priv const NTSC: timeline.Timebase = timeline.Timebase.NTSC_29_97
+priv const SECOND: u64 = 48000
+
+/// A record that changes nothing, `began` frames after the start of the sound.
+priv fn clip(asset: str, local_frame: u32) -> bvideo.contract.AudioClip {
+    bvideo.contract.AudioClip { source: .None, asset: asset.clone(), local_frame, volume: 1.0, mono_volume: 1.0, playback_rate: 1.0, looped: false, trim_start: 0.0, trim_end: .None }
+}
+
+/// A film with one frame a second, so that a frame is easy to count in.
+priv fn slow() -> timeline.Timebase fails { timeline.Error } { timeline.Timebase.new(1, 1)? }
+
+/// Both sides of frame 0 of a film, of `records` that all begin there.
+priv fn one_frame(rate: timeline.Timebase, files: Vec<(str, Vec<u8>)>, records: Vec<bvideo.contract.AudioClip>) -> Vec<f32> fails { Error } {
+    let m = Mixer.new(rate)
+    for (name, file) in files { m.add_file(name, file)? }
+    let out: Vec<f32> = []
+    m.mix(0, records, mut out)?
+    out
+}
+
+priv fn side(samples: Vec<f32>, which: u64) -> Vec<f32> { [samples[i * 2 + which] for i in 0..samples.len() / 2] }
+
+priv fn why_not(move result: Result<(), Error>) -> str {
+    match move result {
+        .Ok(_) => "mixed",
+        .Err(Error.Damaged { why }) => "damaged: $why",
+        .Err(Error.Unsupported { why }) => "unsupported: $why",
+        .Err(Error.Setting { feature, why }) => "$feature: $why",
+        .Err(Error.Invalid { why }) => "invalid: $why",
+    }
+}
+
+/// What `mix` says about a record in frame 0, and what `check` says before it.
+priv fn mix_error(file: [u8], record: bvideo.contract.AudioClip) -> (str, str) fails { Error } {
+    let m = Mixer.new(NTSC)
+    m.add_file("a", file)?
+    let before = why_not(try m.check(0, record))
+    let out: Vec<f32> = []
+    (why_not(try m.mix(0, [record.clone()], mut out)), before)
+}
+
+priv fn tone(rate: u32, hertz: f64, count: u64) -> Vec<f32> { [(0.5 * (2.0 * PI * hertz * i.to_f64() / rate.to_f64()).sin()).to_f32() for i in 0..count] }
+
+/// How loud the error is below the tone, in dB, away from both ends of the sound.
+priv fn quality(rate: u32, hertz: f64, speed: f64) -> f64 fails { Error, timeline.Error } {
+    let file = floats(1, rate, tone(rate, hertz, (rate.to_f64() * speed).to_u64() + 1000))
+    let out = side(one_frame(slow()?, [("a", file)], [bvideo.contract.AudioClip { playback_rate: speed, ..clip("a", 0) }])?, 0)
+    let (wrong, right) = (0.0f64, 0.0f64)
+    for i in 5000u64..43000 {
+        let want = 0.5 * (2.0 * PI * hertz * speed * i.to_f64() / 48000.0).sin()
+        let off = out[i].to_f64() - want
+        wrong += off * off
+        right += want * want
+    }
+    10.0 * (right / wrong).log10()
+}
+
+test "tones are at least 90 dB above their error" {
+    let worst = 1000.0f64
+    for (rate, speed, tones) in [
+        (44100u32, 1.0f64, [100.0f64, 997.0, 5000.0, 12000.0, 18000.0]),
+        (22050, 1.0, [100.0, 997.0, 3000.0, 6000.0, 9000.0]),
+        (32000, 1.0, [100.0, 997.0, 5000.0, 10000.0, 13000.0]),
+        (96000, 1.0, [100.0, 997.0, 5000.0, 12000.0, 18000.0]),
+        (48000, 1.1, [100.0, 997.0, 5000.0, 12000.0, 16000.0]),
+        (44100, 0.5, [100.0, 997.0, 5000.0, 12000.0, 18000.0]),
+        (44100, 1.9, [100.0, 997.0, 3000.0, 6000.0, 9400.0]),
+    ] {
+        for hertz in tones {
+            let found = quality(rate, hertz, speed)?
+            worst = std.num.min(worst, found)
+            assert found >= 90.0
+        }
+    }
+    // Without this line nobody sees that the filter got worse, as long as it is good enough.
+    assert worst >= 100.0
+}
+
+test "a tone that is too high for the film does not come back as another" {
+    for (rate, speed, hertz) in [(96000u32, 1.0f64, 30000.0f64), (96000, 1.0, 40000.0), (48000, 2.0, 15000.0), (48000, 2.0, 20000.0), (192000, 1.0, 60000.0), (44100, 3.0, 12000.0)] {
+        let file = floats(1, rate, tone(rate, hertz, (rate.to_f64() * speed).to_u64() + 2000))
+        let out = side(one_frame(slow()?, [("a", file)], [bvideo.contract.AudioClip { playback_rate: speed, ..clip("a", 0) }])?, 0)
+        for i in 5000u64..43000 { assert out[i].abs() < 0.0005 }
+    }
+}
+
+/// `count` samples that all differ, each a whole part of 32768.
+priv fn steps(count: u64) -> Vec<f32> { [((i * 7919 % 30011).to_f64() / 32768.0).to_f32() - 0.4 for i in 0..count] }
+
+test "a file with 48000 samples a second comes out as it is" {
+    let samples = steps(2 * SECOND)
+    let out = one_frame(slow()?, [("a", floats(2, 48000, samples))], [clip("a", 0)])?
+    assert out == samples
+    // One channel is heard on both sides, and only there `mono_volume` counts.
+    let mono = steps(SECOND)
+    let quiet = bvideo.contract.AudioClip { volume: 0.5, mono_volume: 0.25, ..clip("a", 0) }
+    let out = one_frame(slow()?, [("a", floats(1, 48000, mono))], [quiet.clone()])?
+    assert side(out, 0) == [v * 0.125 for v in mono] && side(out, 1) == side(out, 0)
+    assert one_frame(slow()?, [("a", floats(2, 48000, samples))], [quiet])? == [v * 0.5 for v in samples]
+}
+
+test "sounds are added, and only the sum is cut off" {
+    let files: Vec<(str, Vec<u8>)> = [("a", floats(1, 48000, [0.75, -0.75, 0.25])), ("b", floats(1, 48000, [0.75, -0.75, 0.5]))]
+    let loud = bvideo.contract.AudioClip { volume: 4.0, ..clip("a", 0) }
+    let against = bvideo.contract.AudioClip { volume: 3.0, ..clip("b", 0) }
+    assert side(one_frame(NTSC, files, [clip("a", 0), clip("b", 0)])?, 0)[0..4] == [1.0f32, -1.0, 0.75, 0.0]
+    let upside: Vec<(str, Vec<u8>)> = [("a", floats(1, 48000, [0.75])), ("b", floats(1, 48000, [-0.75]))]
+    // 3 and -2.25: if each were cut off first, nothing would be left.
+    assert side(one_frame(NTSC, upside, [loud, against])?, 0)[0] == 0.75
+    assert one_frame(NTSC, files, [])? == Vec.filled<f32>(1601 * 2, 0.0)
+}
+
+test "a film made frame by frame has the same bits as one made in one go" {
+    // Frame 0 of the slow film is as long as 150 frames and more of the other.
+    let long = timeline.Timebase.new(1, 5)?
+    for (rate, looped, speed) in [(48000u32, false, 1.0f64), (44100, false, 1.0), (44100, true, 1.0), (22050, true, 1.37), (96000, false, 0.9)] {
+        let file = floats(2, rate, steps(if looped { 7002 } else { rate.to_u64() * 4 }))
+        let record = bvideo.contract.AudioClip { looped, playback_rate: speed, ..clip("a", 0) }
+        let whole = one_frame(long, [("a", file.clone())], [record.clone()])?
+        let m = Mixer.new(NTSC)
+        m.add_file("a", file)?
+        let out: Vec<f32> = []
+        for n in 0u32..149 { m.mix(n, [bvideo.contract.AudioClip { local_frame: n, ..record.clone() }], mut out)? }
+        assert out.len() == bvideo.samples_before(149, NTSC, SECOND)? * 2
+        assert out[0..out.len()] == whole[0..out.len()]
+    }
+}
+
+/// What is heard on the left of `count` frames from the frame in which a sound begins, in steps of 1 / 32768.
+priv fn heard(m: Mixer, record: bvideo.contract.AudioClip, began: u32, count: u32) -> Vec<u64> fails { Error } {
+    let out: Vec<f32> = []
+    for n in 0..count { m.mix(began + n, [bvideo.contract.AudioClip { local_frame: n, ..record.clone() }], mut out)? }
+    [(v * 32768.0).to_u64() for v in side(out, 0)]
+}
+
+test "a sound starts and ends where the contract says" {
+    let m = Mixer.new(NTSC)
+    m.add_file("a", floats(1, 48000, [(i + 1).to_f64().to_f32() / 32768.0 for i in 0u64..20000]))?
+    // Frame 13 begins at sample 20820, and the sound with it.
+    let plain = heard(m, clip("a", 0), 13, 14)?
+    assert plain[0] == 1 && plain[19999] == 20000 && plain[20000] == 0
+    // The nearest samples to frames 1 and 3 of the film, 1601.6 and 4804.8.
+    let cut = heard(m, bvideo.contract.AudioClip { trim_start: 1.0, trim_end: .Some(3.0), ..clip("a", 0) }, 13, 14)?
+    assert cut[0] == 1603 && cut[3202] == 4805 && cut[3203] == 0
+    // `from={10.5}` at 30 fps: the sound starts in frame 11, half a frame into the file. The original starts at sample 800 of the file (recorded).
+    let half = Mixer.new(timeline.Timebase.new(30, 1)?)
+    half.add_file("a", floats(1, 48000, [(i + 1).to_f64().to_f32() / 32768.0 for i in 0u64..2000]))?
+    assert heard(half, bvideo.contract.AudioClip { trim_start: 0.5, ..clip("a", 0) }, 11, 1)?[0] == 801
+    // Before the film: 3 frames are 4804 samples.
+    let out: Vec<f32> = []
+    m.mix(0, [clip("a", 3)], mut out)?
+    assert (out[0] * 32768.0).to_u64() == 4805
+    // Beyond the end of the file is silence.
+    for v in heard(m, bvideo.contract.AudioClip { trim_start: 500.0, ..clip("a", 0) }, 0, 3)? { assert v == 0 }
+}
+
+test "a loop has no gap and does not drift" {
+    let m = Mixer.new(NTSC)
+    m.add_file("a", floats(1, 48000, [(i + 1).to_f64().to_f32() / 32768.0 for i in 0u64..5000]))?
+    let whole = heard(m, bvideo.contract.AudioClip { looped: true, ..clip("a", 0) }, 0, 20)?
+    for i in 0..whole.len() { assert whole[i] == i % 5000 + 1 }
+    // From frame 1 to 3 are 3203.2 samples. Every fifth round has one more, the next one of the file.
+    let part = heard(m, bvideo.contract.AudioClip { looped: true, trim_start: 1.0, trim_end: .Some(3.0), ..clip("a", 0) }, 0, 20)?
+    let starts: [u64] = [0, 3203, 6406, 9610, 12813, 16016, 19219]
+    for k in 0..starts.len() - 1 { for i in starts[k]..starts[k + 1] { assert part[i] == 1603 + i - starts[k] } }
+    // To the end of the file are 3398.4 samples, and the file has 3398 of them: a longer round ends in silence.
+    let tail = heard(m, bvideo.contract.AudioClip { looped: true, trim_start: 1.0, ..clip("a", 0) }, 0, 20)?
+    assert tail[3397] == 5000 && tail[3398] == 1603
+    assert tail[6795] == 5000 && tail[6796] == 0 && tail[6797] == 1603
+}
+
+test "the filter reads over the joint of a loop, and only silence outside of a sound" {
+    // 441 samples are 10 rounds of a tone of 1000 Hz, so a loop of them is that tone without an end.
+    let short = floats(1, 44100, tone(44100, 1000.0, 441))
+    let looped = side(one_frame(slow()?, [("a", short)], [bvideo.contract.AudioClip { looped: true, ..clip("a", 0) }])?, 0)
+    for i in 1000u64..47000 { assert (looped[i].to_f64() - 0.5 * (2.0 * PI * i.to_f64() / 48.0).sin()).abs() < 0.00005 }
+    // The file goes on after the part, and that must not be heard in it.
+    let loud: Vec<f32> = [if i < 1470 { 0.0 } else { 1.0 } for i in 0u64..44100]
+    let quiet = side(one_frame(slow()?, [("a", floats(1, 44100, loud))], [bvideo.contract.AudioClip { trim_end: .Some(1470.0 / 44100.0), ..clip("a", 0) }])?, 0)
+    for v in quiet { assert v == 0.0 }
+}
+
+test "what cannot be mixed says why, and which file it is" {
+    let good = floats(1, 48000, steps(2000))
+    let base = clip("a", 0)
+    let nan = std.f64.from_bits(0x7FF8000000000000)
+    for (record, why) in [
+        (clip("b", 0), "invalid: \"b\": the file was not added"),
+        (clip("data:", 0), "unsupported: \"data:\": a sound inside its address is not supported, only one in a file of its own"),
+        (bvideo.contract.AudioClip { volume: nan, ..base.clone() }, "invalid: \"a\": its volume or speed is not a number that can be used"),
+        (bvideo.contract.AudioClip { mono_volume: nan, ..base.clone() }, "invalid: \"a\": its volume or speed is not a number that can be used"),
+        (bvideo.contract.AudioClip { volume: 1.0e300, mono_volume: 1.0e300, ..base.clone() }, "volume: \"a\": its volume is more than 1e200"),
+        (bvideo.contract.AudioClip { volume: 1.1e200, ..base.clone() }, "volume: \"a\": its volume is more than 1e200"),
+        (bvideo.contract.AudioClip { playback_rate: 0.0, ..base.clone() }, "invalid: \"a\": its volume or speed is not a number that can be used"),
+        (bvideo.contract.AudioClip { playback_rate: 64.1, ..base.clone() }, "playbackRate: \"a\": it is played too fast: this file can be played at most 64 times as fast"),
+        (bvideo.contract.AudioClip { looped: true, trim_start: 1.0, trim_end: .Some(1.0005), ..base.clone() }, "loop: \"a\": a round of the loop is shorter than one sample"),
+        (bvideo.contract.AudioClip { looped: true, trim_start: 100.0, ..base.clone() }, "loop: \"a\": a round of the loop is shorter than one sample"),
+        (bvideo.contract.AudioClip { playback_rate: 64.0, ..base.clone() }, "mixed"),
+    ] {
+        let (said, before) = mix_error(good, record)?
+        assert said == why
+        // `check` says the same, but not which file it is.
+        assert before == why.replace("\"${record.asset}\": ", "")
+    }
+    // The largest speed depends on the file.
+    let fast = bvideo.contract.AudioClip { playback_rate: 70.0, ..base.clone() }
+    assert mix_error(floats(1, 44100, steps(2000)), fast)?.0 == "playbackRate: \"a\": it is played too fast: this file can be played at most 69 times as fast"
+    // As loud as it may be, the sum of two sounds is still a number.
+    let most = bvideo.contract.AudioClip { volume: 1.0e200, ..base.clone() }
+    assert side(one_frame(NTSC, [("a", floats(1, 48000, [3.0e38]))], [most.clone(), most])?, 0)[0] == 1.0
+    // `check` refuses a frame that `mix` cannot place.
+    let long = Mixer.new(timeline.Timebase.new(1, 18446744073709551)?)
+    long.add_file("a", good)?
+    let out: Vec<f32> = []
+    assert why_not(try long.mix(4000000000, [], mut out)) == "invalid: frame 4000000000 is too late"
+    assert why_not(try long.check(4000000000, base)) == "invalid: frame 4000000000 is too late"
+}
+
+test "files are kept once, and only up to the limit" {
+    let m = Mixer.new(NTSC)
+    m.limit = 1048576
+    assert m.lacks("a")
+    m.add_file("a", floats(1, 48000, steps(200000)))?
+    assert !m.lacks("a") && m.lacks("b") && !m.lacks("data:")
+    let again = try m.add_file("a", floats(1, 48000, steps(1)))
+    assert (move again).err() == .Some(Error.Invalid { why: "the file is there already" })
+    let more = try m.add_file("b", floats(1, 48000, steps(62145)))
+    assert (move more).err() == .Some(Error.Unsupported { why: "all sounds together would need more than 1 MiB of memory" })
+    assert m.lacks("b")
+    m.add_file("b", floats(1, 48000, steps(62144)))?
+}
+
+test "a failed frame adds nothing" {
+    let m = Mixer.new(NTSC)
+    m.add_file("a", floats(1, 48000, steps(2000)))?
+    let out: Vec<f32> = [0.5]
+    assert (try m.mix(0, [clip("a", 0), clip("b", 0)], mut out)).is_err()
+    assert out == [0.5f32]
+}
+
+test "the mix has the same bits on every processor" {
+    let bits: Vec<u8> = []
+    for (rate, speed) in [(44100u32, 1.0f64), (22050, 1.1), (96000, 1.0)] {
+        let record = bvideo.contract.AudioClip { looped: true, playback_rate: speed, volume: 0.7, ..clip("a", 0) }
+        for v in one_frame(NTSC, [("a", floats(2, rate, steps(5002)))], [record])? { bits.push_u32_le(v.to_bits()) }
+    }
+    assert std.enc.hex_str(std.crypto.sha256(bits)) == "f4c5a795edb92945fcb1b82600da2f55d1c89cc633719baaf7715a3d072fd0bf"
+}

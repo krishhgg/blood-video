@@ -5,7 +5,7 @@ import dayjs from "dayjs";
 import _ from "lodash";
 import { animate, motion, useMotionValue, useSpring, useTime } from "motion/react";
 import { type ComponentType, useEffect, useMemo, useReducer, useState } from "react";
-import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame, useVideoConfig } from "remotion";
+import { Composition, continueRender, delayRender, random, registerRoot, useCurrentFrame, useVideoConfig } from "remotion";
 import rough from "roughjs";
 import { clocks, tween } from "test-tween";
 
@@ -26,6 +26,20 @@ reach("script");
 void Promise.resolve().then(() => reach("job"));
 setTimeout(() => reach("timer"), 0);
 
+/** Shows how many timers have fired, for timers that the function sets after the first render. */
+const counts = (set: (fired: () => void, frame: number) => void) => () => {
+  const [[count, setCount], frame] = [useState(0), useCurrentFrame()];
+  useEffect(() => set(() => setCount((old) => old + 1), frame), [frame]);
+  return <Text>{[count, frame]}</Text>;
+};
+const chain = (length: number, fired: () => void): void => void (length > 0 && setTimeout(() => (fired(), chain(length - 1, fired)), 0));
+const manyThenWaits = (count: number) => {
+  useEffect(() => {
+    for (let at = 1; at < count; at++) setTimeout(() => {}, 0);
+    setTimeout(() => (delayRender("the last"), setInterval(() => {}, 10)), 0);
+  }, []);
+  return <Text>shown</Text>;
+};
 const Clocks = () => <Text>{(useCurrentFrame(), clocks())}</Text>;
 const asks = (frame: number) => (frame === 0 ? "Math.random()" : "Date.now()");
 const cases: Record<string, ComponentType> = {
@@ -57,7 +71,11 @@ const cases: Record<string, ComponentType> = {
   Sometimes: gives((frame) => (frame % 3 === 0 ? _.random(0, 1, true) : "nothing")),
   // Lodash calls the function itself, and the stack shows nothing else.
   Handed: gives(() => _.times(3, Math.random)),
+  Seeded: gives((frame) => [random("a"), random(1), random("1"), frame]),
+  SeededInLodash: gives(() => _.times(2, random)),
+  NoSeedHanded: gives(() => _.map([null, null], random)),
   // Of the project, also inside a package.
+  OwnNoSeed: gives(() => random(null)),
   Own: gives(() => Math.random()),
   OwnTime: gives(() => Date.now()),
   OwnInLodash: gives(() => _.times(3, () => Math.random())),
@@ -93,6 +111,12 @@ const cases: Record<string, ComponentType> = {
     useEffect(() => void animate(x, 100), [x]);
     return <motion.div style={{ x }} />;
   },
+  // Neither asks for the time. The second makes a new component for each frame.
+  MotionStyle: () => <motion.div style={{ x: useCurrentFrame() }} />,
+  MotionKeyed: () => {
+    const frame = useCurrentFrame();
+    return <motion.div key={frame} style={{ x: frame }} />;
+  },
   // Asks, and then shows what the project has set for its stacks.
   Settings: () => {
     const settings = Error as unknown as { stackTraceLimit: number; prepareStackTrace: () => string };
@@ -102,6 +126,38 @@ const cases: Record<string, ComponentType> = {
   Whole: gives(() => [_.now() === dayjs().valueOf(), BigInt(_.now())]),
   Saw: gives(() => saw),
   // Has the packages and asks for nothing.
+  // Timers that are left when the frame waits for nothing.
+  Short: counts((fired) => void [setTimeout(fired, 0), setTimeout(fired), setTimeout(fired, -5)]),
+  ShortInFew: counts((fired, frame) => void (frame % 3 === 0 && setTimeout(fired, 0))),
+  ShortStops: counts((fired) => {
+    setTimeout(() => (fired(), clearTimeout(second)), 0);
+    const second = setTimeout(fired, 0);
+  }),
+  // Each timer sets the next one.
+  Chain5: counts((fired) => chain(5, fired)),
+  Chain6: counts((fired) => chain(6, fired)),
+  TwoChains: counts((fired) => [2, 5].forEach((length) => chain(length, fired))),
+  // The last of them lets the frame wait, with an interval that never ends.
+  Short2000: () => manyThenWaits(2000),
+  Short2001: () => manyThenWaits(2001),
+  ShortByEffect: () => {
+    const [count, setCount] = useState(0);
+    useEffect(() => void (count < 9 && setTimeout(() => setCount(count + 1), 0)), [count]);
+    return <Text>{count}</Text>;
+  },
+  ShortAndLong: counts((fired) => void [setTimeout(fired, 1), setTimeout(fired, 0)]),
+  ShortThenWaits: () => {
+    const [text, setText] = useState("first");
+    useEffect(() => void setTimeout(() => {
+      const handle = delayRender("later");
+      setTimeout(() => (continueRender(handle), setTimeout(() => setText("third"), 0)), 500);
+    }, 0), []);
+    return <Text>{text}</Text>;
+  },
+  ShortThrows: counts(() => void setTimeout(() => { throw new Error("in a short timer"); }, 0)),
+  Every: counts((fired) => void setInterval(fired, 0)),
+  Limit: counts((fired) => { const limit = setTimeout(fired, 9000); clearTimeout(limit); }),
+  LeftByLodash: counts((fired) => _.debounce(fired, 50)()),
   Silent: () => <p style={{ opacity: _.clamp(useCurrentFrame() / 30, 0, 1) }}>{dayjs("2020-06-01").year()}</p>,
 };
 
