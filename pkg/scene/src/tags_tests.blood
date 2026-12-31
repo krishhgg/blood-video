@@ -44,7 +44,7 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "padding-left" => s.padding.d == wanted.padding.d,
         // What no picture shows, and what `text-decoration-line` says.
         "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" => return .None,
-        // Only text from right to left could show it.
+        // `isolates_text` knows these.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
     })
