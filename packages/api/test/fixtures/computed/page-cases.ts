@@ -6,7 +6,7 @@
 // https://drafts.csswg.org/css-writing-modes-4/#propdef-writing-mode (it is inherited, and flex-direction is not) and https://drafts.csswg.org/css-display-4/#root (<html> is always a block).
 // The size was expected to be another one in three cases, and the first run gave the size of the viewport there too: with "display: none", with
 // "zoom", and with scroll bars that have a size of their own while the browser hides scroll bars, as Remotion lets it.
-type Part = "writingMode" | "flexDirection" | "direction";
+type Part = "writingMode" | "flexDirection" | "direction" | "position";
 export interface PageCase {
   sheet?: string;
   /** Content of this size in the body. The viewport is 800 by 600. */
@@ -16,10 +16,12 @@ export interface PageCase {
   flexDirection?: string;
   /** https://drafts.csswg.org/css-writing-modes-4/#direction. It is inherited too, and `all` does not reset it. */
   direction?: string;
+  /** https://drafts.csswg.org/css-position-3/#position-property. It is not inherited, and "static" at first. */
+  position?: string;
   /** Which of them we do not know for certain, so that they are errors. */
   unsure?: Part[];
   /** The same for <body>. */
-  body?: { writingMode?: string; flexDirection?: string; direction?: string; unsure?: Part[] };
+  body?: { writingMode?: string; flexDirection?: string; direction?: string; position?: string; unsure?: Part[] };
 }
 /** What <body> has from <html>. */
 const INHERITS: PageCase["body"] = { writingMode: "vertical-rl", unsure: ["writingMode"] };
@@ -59,8 +61,15 @@ export const PAGE_CASES: Record<string, PageCase> = {
   "a direction of the body in a class": { sheet: ".rtl body { direction: rtl }", body: { unsure: ["direction"] } },
   "a direction for everything": { sheet: "* { direction: rtl }", direction: "rtl", unsure: ["direction"], body: { direction: "rtl", unsure: ["direction"] } },
   "a direction of an attribute": { sheet: `[dir="rtl"] { direction: rtl }`, unsure: ["direction"], body: { unsure: ["direction"] } },
-  all: { sheet: `:root { all: unset }`, unsure: ["writingMode", "flexDirection", "direction"], body: { unsure: ["writingMode", "direction"] } },
-  "all of a direction": { sheet: ":root { direction: rtl; all: unset }", direction: "rtl", unsure: ["writingMode", "flexDirection", "direction"], body: { direction: "rtl", unsure: ["writingMode", "direction"] } },
+  all: { sheet: `:root { all: unset }`, unsure: ["writingMode", "flexDirection", "direction", "position"], body: { unsure: ["writingMode", "direction"] } },
+  "all of a direction": { sheet: ":root { direction: rtl; all: unset }", direction: "rtl", unsure: ["writingMode", "flexDirection", "direction", "position"], body: { direction: "rtl", unsure: ["writingMode", "direction"] } },
+  "a position": { sheet: ":root { position: relative }", position: "relative", unsure: ["position"] },
+  "a position of the body": { sheet: "body { position: fixed }", body: { position: "fixed", unsure: ["position"] } },
+  "a position for everything": { sheet: "* { position: relative }", position: "relative", unsure: ["position"], body: { position: "relative", unsure: ["position"] } },
+  "a position of a class": { sheet: ".a, body .a, body > p { position: absolute } body::before { content: ''; position: fixed }" },
+  "a position in @media": { sheet: "@media (min-width: 1px) { body { position: relative } }", body: { position: "relative", unsure: ["position"] } },
+  "a body that is not displayed, or floats": { sheet: "body { display: none; float: left; top: 5px; inset: 3px }" },
+  "an animation of a position": { sheet: "@keyframes k { from, to { position: relative } } body { animation: k 9s }", body: { position: "relative", unsure: ["position"] } },
   "flex-flow": { sheet: ":root { flex-flow: column wrap }", flexDirection: "column", unsure: ["flexDirection"] },
   "older names": { sheet: ":root { -webkit-writing-mode: vertical-rl; -webkit-flex-direction: column }", ...BOTH },
   "another older name": { sheet: ":root { -epub-writing-mode: vertical-rl; -webkit-flex-flow: column }", ...BOTH },

@@ -1,7 +1,7 @@
 // getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value, and for `background-color` and
 // `animation-name`, which the renderer is asked for, because it has the cascade and this does not. Of <html> and <body> it knows
-// `writing-mode`, `flex-direction` and `direction`, which useScroll() of motion asks for, where nothing gives them a value. Everything else is
-// an error with its name. Only if the time follows the video.
+// `writing-mode`, `flex-direction` and `direction`, which useScroll() of motion asks for, and `position`, where nothing gives them a value. A name
+// that is no CSS property is undefined, as in a browser, if it is in the list below. Everything else is an error with its name. Only if the time follows the video.
 // https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts and page-cases.ts.
 import { elementOf, readBack } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
@@ -19,11 +19,20 @@ const PAGE_NAMES: Record<string, readonly string[]> = {
   "writing-mode": ["writing-mode", "-webkit-writing-mode", "-epub-writing-mode"],
   "flex-direction": ["flex-direction", "flex-flow", "-webkit-flex-direction", "-webkit-flex-flow"],
   direction: ["direction"],
+  position: ["position"],
 };
-const PAGE_FIRST: Record<string, string> = { "writing-mode": "horizontal-tb", "flex-direction": "row", direction: "ltr" };
+/** <body> has these from <html>. https://drafts.csswg.org/css-writing-modes-4/ */
+const INHERITED = ["writing-mode", "direction"];
+const PAGE_FIRST: Record<string, string> = { "writing-mode": "horizontal-tb", "flex-direction": "row", direction: "ltr", position: "static" };
 const ANIMATIONS = ["animation", "animation-name", "-webkit-animation", "-webkit-animation-name"];
 const TRANSITIONS = ["transition", "transition-property", "transition-duration", "-webkit-transition", "-webkit-transition-property", "-webkit-transition-duration"];
 const FIX = "Give the element the value in its style, and keep it in a variable.";
+
+/** No CSS properties, though they look like some: `motion` has these names for parts of `transform` and of a path, and looks for the first three here. */
+const NOT_CSS = new Set(`
+  originX originY originZ translateX translateY translateZ scaleX scaleY scaleZ rotateX rotateY rotateZ skew skewX skewY z transformPerspective
+  pathLength pathOffset pathSpacing`.trim().split(/\s+/));
+const isThere = (part: string): boolean | undefined => (NOT_CSS.has(part) ? false : undefined);
 
 const KNOWN = "only transform, opacity, background-color and animation-name are known here";
 
@@ -59,7 +68,7 @@ function valueOf(node: HostElement, name: string): string {
 
 type PageTag = "html" | "body";
 const OF_PAGE: Record<PageTag, string> = { html: "getComputedStyle(document.documentElement)", body: "getComputedStyle(document.body)" };
-const PAGE_KNOWN = "of the page, only writing-mode, flex-direction and direction are known here";
+const PAGE_KNOWN = "of the page, only writing-mode, flex-direction, direction and position are known here";
 const PAGE_FIX = "Give the value to an element of the component, and keep it in a variable.";
 /** Nothing can change the two themselves. <html> has only a `lang` and <body> has nothing, so only a style sheet can give them a value. */
 function valueOfPage(tag: PageTag, name: string, asked: string): string {
@@ -67,8 +76,7 @@ function valueOfPage(tag: PageTag, name: string, asked: string): string {
   if (sheetText === null) return stop(NO_SHEETS);
   if (hasStyleElement()) return stop(OWN_SHEET);
   const known = sheets(sheetText);
-  // https://drafts.csswg.org/css-writing-modes-4/: <body> inherits the other two.
-  const tags: PageTag[] = tag === "body" && name !== "flex-direction" ? ["html", "body"] : [tag];
+  const tags: PageTag[] = tag === "body" && INHERITED.includes(name) ? ["html", "body"] : [tag];
   const isGiven = (names: readonly string[]) => names.some((one) => tags.some((from) => known.mayGive(one, from, "")));
   const names = PAGE_NAMES[name]!;
   if (isGiven(["all", ...names])) return stop("a style sheet may give the page a value, and it is not known here which one");
@@ -86,11 +94,15 @@ const pageStyle = (tag: PageTag): object =>
     get direction() {
       return valueOfPage(tag, "direction", "direction");
     },
+    get position() {
+      return valueOfPage(tag, "position", "position");
+    },
     getPropertyValue(given: unknown): string {
+      if (NOT_CSS.has(String(given))) return "";
       const [name, asked] = [String(given).toLowerCase(), `getPropertyValue(${JSON.stringify(String(given))})`];
       return Object.hasOwn(PAGE_NAMES, name) ? valueOfPage(tag, name, asked) : refuse("browserGlobal", `${OF_PAGE[tag]}.${asked}`, PAGE_KNOWN, PAGE_FIX);
     },
-  }, PAGE_KNOWN, PAGE_FIX);
+  }, PAGE_KNOWN, PAGE_FIX, isThere);
 
 export function getComputedStyle(element: unknown, pseudo?: unknown): object {
   const stop = (feature: string, why: string) => refuse("browserGlobal", feature, why, FIX);
@@ -120,11 +132,13 @@ export function getComputedStyle(element: unknown, pseudo?: unknown): object {
       return styleOf(node, "animation-name", "getComputedStyle().animationName", FIX);
     },
     getPropertyValue(given: unknown): string {
+      // https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertyvalue: "" for a name that is no property.
+      if (NOT_CSS.has(String(given))) return "";
       const name = String(given).toLowerCase();
       if (name === "background-color") return this.backgroundColor;
       if (name === "animation-name") return this.animationName;
       return Object.hasOwn(NAMES, name) ? valueOf(node, name) : stop(`getComputedStyle().getPropertyValue(${JSON.stringify(String(given))})`, KNOWN);
     },
   };
-  return only("getComputedStyle()", parts, KNOWN, FIX);
+  return only("getComputedStyle()", parts, KNOWN, FIX, isThere);
 }
