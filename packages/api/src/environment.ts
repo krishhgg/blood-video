@@ -1,9 +1,10 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
-import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
+import { answerLooks, hearLooks, isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
+import { LOOKED_FOR } from "./browser-names.ts";
 import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
-import { looksForTime, takeUndefinedNames, timeFollowsVideo, usesTime } from "./host.ts";
+import { looksForTime, staysMissing, takeUndefinedNames, timeFollowsVideo, usesTime } from "./host.ts";
 import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
 import { callLoadListener, type Place } from "./load-events.ts";
 import { missingFunction } from "./missing-function.ts";
@@ -291,6 +292,9 @@ export function doReactWork(): boolean {
   return work.size > 0;
 }
 
+const tellLook = (name: string): void =>
+  keep([problem("caughtBrowserGlobal", name, "the code looked for this part of a browser, and with --strict-time it is not there. So the picture may be the one without a browser", "Without --strict-time the answer is that of a browser. Or remove the check, and keep the code that the video needs.", null, "warning")]);
+
 /** Called after React has loaded. From here on, timers and clocks belong to the project. */
 export function handOverToProject(): void {
   if (videoTime !== null) {
@@ -325,12 +329,10 @@ export function handOverToProject(): void {
     return;
   }
   if (looksForTime) {
-    for (const name of ["requestAnimationFrame", "cancelAnimationFrame"]) {
-      // Code that looks for it would go another way if the time followed the video. Undefined, and no longer missing: whoever hears that
-      // the project asks makes its frames again anyway.
-      Object.defineProperty(globals, name, { get: usesTime, set: (value) => Object.defineProperty(globals, name, { value, writable: true, enumerable: true, configurable: true }), enumerable: true, configurable: true });
-    }
-  }
+    // Code that looks for one would go another way if the time followed the video. Undefined, and no longer missing: whoever hears that the
+    // project asks makes its frames again anyway. A browser keeps its window if code writes another, so the answer is a different one then too.
+    for (const name of LOOKED_FOR) answerLooks(name, usesTime, name === "window" ? usesTime : undefined);
+  } else if (staysMissing !== null) hearLooks(LOOKED_FOR, staysMissing, tellLook);
   Object.assign(globals, { setTimeout: startTimer(false), clearTimeout: stopTimer, setInterval: startTimer(true), clearInterval: stopTimer });
   globals["performance"] = { now: () => clock("performance.now()") };
 }
@@ -706,10 +708,11 @@ export const isPagePart = (value: object): boolean => parts.has(value);
 /** The name that a problem with it has. */
 export const pagePartName = (value: unknown): string | undefined => parts.get(value as object);
 export const addPagePart = (value: object, name: string): void => void parts.set(value, name);
-/** An object whose missing parts are reported instead of being undefined. */
-export function only(name: string, known: object, message: string, fix: string): object {
-  const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
+/** An object whose missing parts are reported instead of being undefined. `hear` is told first, also about `part in object`, which is false. */
+export function only(name: string, known: object, message: string, fix: string, hear?: (part: string | symbol, isIn: boolean) => void): object {
+  const report = (part: string | symbol) => (hear?.(part, false), refuse("browserGlobal", `${name}.${String(part)}`, message, fix));
   const made = new Proxy(known, {
+    has: (target, part) => part in target || (hear?.(part, true), false),
     // A promise that resolves with the object asks for "then".
     get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : report(part)),
     set: (_, part) => report(part),
@@ -737,8 +740,13 @@ const LOOKS = {
   childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
 /** If there is a window, code goes on to look whether `document.createElement` is there. */
-const missingMethods = (): object =>
-  timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.replaceAll(".", "").trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
+const METHODS: object = Object.fromEntries(DOCUMENT_METHODS.replaceAll(".", "").trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)]));
+/** Without the time of the video, a look for one of them is heard like one for a window. Reading it is also an error, as before. */
+function hearDocument(part: string | symbol, isIn: boolean): void {
+  if (!Object.hasOwn(METHODS, part)) return;
+  if (looksForTime) usesTime();
+  else if (isIn && staysMissing !== null) tellLook(`document.${String(part)}`);
+}
 const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
 const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
@@ -815,7 +823,7 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", { ...(timeFollowsVideo ? METHODS : {}), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS, hearDocument),
     MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,

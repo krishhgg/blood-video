@@ -91,7 +91,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1018 | Wrong bundler option |
 | BV1019 | Code that parses but is probably a mistake |
 | BV1020 | File outside the project root and the folders of `--also-read` |
-| BV1021 | The project's own code asks for something that only a browser has, such as `typeof window`, `"fetch" in globalThis` or `globalThis.matchMedia`. It is not here, so the code for a browser does not run. A warning, but the picture may differ. |
+| BV1021 | The project's own code asks for something that only a browser has, such as `typeof fetch`, `"fetch" in globalThis` or `globalThis.localStorage`. It is not here, so the code for a browser does not run. A warning, but the picture may differ. Not for `window`, its size, `matchMedia`, `requestAnimationFrame` and the classes of elements: the render answers these as a browser does, or warns with BV3018. |
 | BV1022 | A `react-is` older than 19 in the bundle. It takes no element of React 19 for an element. A warning, but the picture may differ. It names the packages whose files in the bundle import it. The code that needs it may have been dropped. Not reported if only `hoist-non-react-statics` 3.3.2 imports it, in one of the 24 releases from 16.7.0 to 18.3.1: on React 19.3.1 it copied the same statics as with `react-is` 19.3.1 between all pairs of a class, a function, `memo`, `forwardRef` and `memo(forwardRef())`. |
 | BV1023 | Source text left out of the bundle's source map, because the source maps that the file carries in itself cannot be cut out. A warning, once for each file |
 | BV1025 | The project has another version of Tailwind than the bundler, and the rules of the two differ. A warning, but the picture may differ |
@@ -119,7 +119,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
 | BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |
-| BV3018 | Code that asked for a part of the browser and caught the error, so it may take another path than in Remotion. A warning: the picture may differ. It names the part, but not the frame or who asked. |
+| BV3018 | Code that asked for a part of the browser and caught the error, so it may take another path than in Remotion. With `--strict-time` also code that looked for `window`, a class of elements or a method of `document`, for example with `typeof`. A warning: the picture may differ. It names the part, but not the frame or who asked. |
 | BV3019 | Something that React 19 took away without an error, such as `defaultProps` of a function component. A warning: with React 19 the picture is the same in Remotion, but the project may have been written for React 18. |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |

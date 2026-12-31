@@ -11,10 +11,45 @@ const OwnReferenceError = ReferenceError;
 // From before the project loads, because it can replace them.
 const { exec } = RegExp.prototype;
 const { includes } = Array.prototype;
-const { apply } = Reflect;
+const { apply, get: read, getOwnPropertyDescriptor, getPrototypeOf, has, setPrototypeOf } = Reflect;
+
+const answers = new Map<string, () => void>();
+const answerTo = answers.get.bind(answers);
+/** For a global that is not there: `answer` runs when code looks for it. Writing puts an ordinary property in its place, after `onWrite`. */
+export function answerLooks(name: string, answer: () => void, onWrite?: () => void): void {
+  if (name in globalThis) return;
+  answers.set(name, answer);
+  const set = (value: unknown): void => {
+    onWrite?.();
+    Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });
+  };
+  Object.defineProperty(globalThis, name, { get: answer, set, enumerable: true, configurable: true });
+}
+/**
+ * Calls `tell` when code looks for a global of `names` that is not there, and changes no answer: `"x" in globalThis` stays false too. So this stands
+ * behind the global object, where only what it does not have itself is looked for. `staysMissing` is the one of the host.
+ */
+export function hearLooks(names: readonly string[], staysMissing: (name: string | symbol) => boolean, tell: (name: string) => void): void {
+  const heard = new Set<string | symbol>(names);
+  const isOne = heard.has.bind(heard);
+  setPrototypeOf(globalThis, new Proxy(getPrototypeOf(globalThis)!, {
+    has: (behind, name) => has(behind, name) || (isOne(name) && tell(name as string), false),
+    get(behind, name, from) {
+      if (has(behind, name)) return read(behind, name, from) as unknown;
+      // Asked for every name: without it, a misspelled variable would be undefined instead of an error.
+      if (!staysMissing(name) && isOne(name)) tell(name as string);
+      return undefined;
+    },
+  }));
+}
+/** A look with `in` would be heard as one of the project. */
+function isHere(name: string): boolean {
+  const own = getOwnPropertyDescriptor(globalThis, name);
+  return own !== undefined && (own.get === undefined || own.get !== answerTo(name));
+}
 
 /** Whether a browser has a global with this name, and there is none here. Not for a misspelled variable. */
-export const isMissingPart = (name: string): boolean => !(name in globalThis) && apply(includes, BROWSER_NAMES, [name]);
+export const isMissingPart = (name: string): boolean => !isHere(name) && apply(includes, BROWSER_NAMES, [name]);
 
 /** If the error comes from a global that only a browser has. Null for every other error, also for a misspelled variable. */
 export function missingBrowserPart(error: unknown): Diagnostic | null {

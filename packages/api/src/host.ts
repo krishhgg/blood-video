@@ -14,10 +14,12 @@ interface Offered {
   inputProps?: string;
   /**
    * "video": clocks and timers follow the video, and random numbers repeat. Without it they are errors. "asks": also errors, and
-   * usesTime() is also called if the project only looks whether there are animation frames.
+   * usesTime() is also called if the project only looks whether there are animation frames, or a window.
    */
   time?: string;
   usesTime?: () => void;
+  /** For the getter of a global. True if the code reads it as `x`: the getter returns, and the code gets "x is not defined". False for `typeof x`. */
+  staysMissing?: (name: string | symbol) => boolean;
 }
 const globals = globalThis as { bloodVideo?: Offered };
 const offered = globals.bloodVideo;
@@ -38,6 +40,8 @@ export const inputProps = offeredProps === undefined ? null : objectText(offered
 /** The one switch for it. Nothing else has a default of its own. */
 export const timeFollowsVideo = offered?.time === "video";
 export const looksForTime = offered?.time === "asks";
+/** Null for a host that cannot tell the two apart. Then a missing global is only missing. */
+export const staysMissing = typeof offered?.staysMissing === "function" ? offered.staysMissing.bind(offered) : null;
 const report = typeof offered?.usesTime === "function" ? offered.usesTime.bind(offered) : null;
 let reported = false;
 /** Tells the host that a frame of this project can depend on the frames before it, because it asks for the time or a random number. */

@@ -42,7 +42,7 @@ pub struct Config {
 pub enum Time {
     /// They are errors. Any frame can be evaluated in any order.
     Stops
-    /// The same, and [[Runtime.uses_time]] is also right for a project that only looks whether `requestAnimationFrame` exists.
+    /// The same, and [[Runtime.uses_time]] is also right for a project that only looks whether `requestAnimationFrame` or `window` exists.
     Asks
     /// In frame `n`, `n / fps` seconds have passed, and random numbers repeat in every render. Evaluate every frame from 0 on, in this
     /// order. After a frame that failed, or to go back, open another runtime.

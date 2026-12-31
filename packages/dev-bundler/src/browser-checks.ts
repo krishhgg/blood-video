@@ -1,12 +1,15 @@
-// `typeof window` is "undefined" in a video, without an error, so the code for a browser is left out in silence. It is the same
-// for `"fetch" in globalThis` and `globalThis.matchMedia`, and for every other name that only a browser has.
+// `typeof fetch` is "undefined" in a video, without an error, so the code for a browser is left out in silence. It is the same
+// for `"fetch" in globalThis` and `globalThis.navigator`, and for every other name that only a browser has.
 // esbuild replaces only the global, not a local variable, a string, a comment or a type. The name that it puts there is not in
 // the file, so it can be found in the output, and the source map says where it was written.
 import { SourceMap, type SourceMapPayload } from "node:module";
-import { MISSING_NAMES } from "@blood-video/api/browser-names";
+import { LOOKED_FOR, MISSING_NAMES } from "@blood-video/api/browser-names";
 import { transform } from "esbuild";
 import type { SourcePosition } from "./diagnostics.ts";
 import { ANY_DECORATORS, loaderOf } from "./loader.ts";
+
+/** Not those that the render answers as a browser does, or warns about itself with --strict-time. It also hears npm packages. */
+const ASKED_FOR = MISSING_NAMES.filter((name) => !LOOKED_FOR.includes(name));
 
 export interface Question {
   name: string;
@@ -20,14 +23,14 @@ export interface Answers {
   sets: string[];
 }
 
-/** Then more is read from the value: `typeof window.name` is no question, it throws when it runs. */
+/** Then more is read from the value: `typeof fetch.name` is no question, it throws when it runs. */
 const GOES_ON = /^(?:[\w$.[(`]|\?\.(?!\d))/;
 /** `&&=` is a question: it gives a missing name no value. */
 const IS_SET = /^(?:(?:\*\*|<<|>>>?|\|\||\?\?|[-+*/%&|^])?=(?![=>])|\+\+|--)/;
 
 /** What the file asks about the browser's globals. `code` is its readable() text, free of errors. */
 export async function browserChecks(file: string, code: string): Promise<Answers> {
-  const names = code.includes("typeof") || code.includes("globalThis") ? MISSING_NAMES.filter((name) => code.includes(name)) : [];
+  const names = code.includes("typeof") || code.includes("globalThis") ? ASKED_FOR.filter((name) => code.includes(name)) : [];
   if (names.length === 0) return { asks: [], sets: [] };
   let mark = "bloodVideoNo";
   while (code.includes(mark)) mark += "_";

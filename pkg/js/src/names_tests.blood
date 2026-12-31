@@ -148,3 +148,73 @@ test "that there were more stays until the list is taken" {
         assert other.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[0,false,false]"
     }
 }
+
+/// `part` has a getter that keeps it missing. `own` has one that does not ask.
+const MISSING_PART: str = r#"
+    const { staysMissing } = bloodVideo;
+    let looks = 0;
+    Object.defineProperty(globalThis, "part", { get: () => { if (!staysMissing("part")) looks++; }, configurable: true });
+    Object.defineProperty(globalThis, "own", { get: () => undefined, configurable: true });
+    const tried = (ask) => { try { return String(ask()) } catch (error) { return `${error.name}: ${error.message}` } };
+    bloodVideo.connect({
+        compositions: () => [], waitingFor: () => [],
+        evaluate() {
+            looks = 0;
+            const plain = [tried(() => part), tried(() => part.of), tried(() => part()), tried(() => { new Function("return part")() })];
+            const afterPlain = looks;
+            const asked = [tried(() => typeof part), tried(() => globalThis.part), tried(() => typeof globalThis.part), tried(() => own), tried(() => staysMissing("part"))];
+            const listed = bloodVideo.takeUndefinedNames();
+            Object.defineProperty(globalThis, "part", { value: 5, configurable: true });
+            return { made: true, ops: new Uint8Array(1), diagnostics: [plain, afterPlain, asked, looks, listed, part], fonts: [], stack: null };
+        },
+    })"#
+
+test "a getter can keep a name missing, and still hears typeof" {
+    provide { Engine } {
+        let rt = open_with(MISSING_PART)?
+        defer Runtime.close(move rt)
+        let gone = "\"ReferenceError: part is not defined\""
+        assert rt.evaluate("Title", "{}", 1, 0.0)?.diagnostics == "[[$gone,$gone,$gone,$gone],0,[\"undefined\",\"undefined\",\"undefined\",\"undefined\",\"false\"],3,[\"part\"],5]"
+    }
+}
+
+/// A proxy behind the global object, as in the writing API. `theme` and `kind` have getters that look for a window themselves, and `late`
+/// has one that reads another global after it said that it stays missing.
+const BEHIND: str = r#"
+    const { staysMissing } = bloodVideo;
+    const heard = [];
+    const get = (behind, name, from) => { if (Reflect.has(behind, name)) return Reflect.get(behind, name, from); if (!staysMissing(name)) heard.push(String(name)); return undefined };
+    Object.defineProperty(globalThis, "theme", { get: () => (globalThis.window ? "browser" : "none"), configurable: true });
+    Object.defineProperty(globalThis, "kind", { get: () => typeof window, configurable: true });
+    Object.defineProperty(globalThis, "late", { get: () => { staysMissing("late"); return typeof Math }, configurable: true });
+    Object.setPrototypeOf(globalThis, new Proxy(Object.getPrototypeOf(globalThis), { get }));
+    const tried = (ask) => { try { return String(ask()) } catch (error) { return `${error.name}: ${error.message}` } };
+    const ASKS = [() => theme, () => globalThis.theme, () => kind, () => typeof window, () => misspelled, () => late, () => (window ??= 3), () => globalThis[Symbol.iterator], () => toString.name];
+    bloodVideo.connect({
+        compositions: () => [], waitingFor: () => [],
+        evaluate({ frame }) {
+            heard.length = 0;
+            return { made: true, ops: new Uint8Array(1), diagnostics: [tried(ASKS[frame]), heard, bloodVideo.takeUndefinedNames()], fonts: [], stack: null };
+        },
+    })"#
+
+test "a getter that reads other globals does not mix up which name is missing" {
+    provide { Engine } {
+        let rt = open_with(BEHIND)?
+        defer Runtime.close(move rt)
+        let wanted = [
+            r#"["none",["window"],[]]"#,
+            r#"["none",["window"],[]]"#,
+            r#"["undefined",["window"],[]]"#,
+            r#"["undefined",["window"],[]]"#,
+            r#"["ReferenceError: misspelled is not defined",[],["misspelled"]]"#,
+            r#"["ReferenceError: late is not defined",[],["late"]]"#,
+            r#"["ReferenceError: window is not defined",[],["window"]]"#,
+            r#"["undefined",["Symbol(Symbol.iterator)"],[]]"#,
+            r#"["toString",[],[]]"#,
+        ]
+        for i in 0..9u32 {
+            assert rt.evaluate("Title", "{}", i, 0.0)?.diagnostics == wanted[i]
+        }
+    }
+}

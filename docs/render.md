@@ -104,13 +104,13 @@ Remotion's page about [shared-memory capture](https://www.remotion.dev/docs/shar
 
 Some projects ask for the time, start a timer, wait for an animation frame or use random numbers. In the preview such a project moves by the clock of the computer. In a video, time is the number of the frame: in frame `n` exactly `n / fps` seconds have passed, and the video starts at 1 January 2026, 00:00 UTC. Random numbers are the same in every render. The [writing API](../packages/api/README.md#time-that-follows-the-video) has the rules.
 
-The check finds out whether a project needs this. It first goes through the frames as usual, and for `--frames 90-100` it also lets JavaScript make the frames 0 to 89, because one of them can be the one that starts a timer. If a frame uses the time, or already the start of the project does, the check begins again:
+The check finds out whether a project needs this. It first goes through the frames as usual, and for `--frames 90-100` it also lets JavaScript make the frames 0 to 89, because one of them can be the one that starts a timer. If a frame uses the time, or already the start of the project does, the check begins again. It also does so if the project asks whether there is a browser, for example with `typeof window` or `typeof document.createElement`, because there is one if the time follows the video. If only a late frame asks, the frames before it are made again too. **A frame after the last one of `--frames` is not made, so nobody hears what it asks.** If the project also keeps something from frame to frame, `--frames 0-3` can then give other pictures than the whole video. When the check begins again:
 
 - Every worker now lets JavaScript make every frame, from 0 on and in order. It lays out, checks and draws only its own. So the pictures still do not depend on the number of workers, but more workers save less time.
-- The video renders with a warning, BV3033 for the time and BV3034 for random numbers. Each is printed once, and does not change the exit code.
+- The video renders with a warning, BV3033 for the time and BV3034 for random numbers, and with none if it only looked for a browser. Each is printed once, and does not change the exit code.
 - After a frame that cannot be made, no later one can be. The check ends there, and BV3032 says so.
 
-With `--strict-time` a project that asks for the time or for random numbers is refused instead, and the errors say what to write instead. Timers do not run then, except those of 0 ms. One that is left is a warning (BV3014), and the picture is the one without it.
+With `--strict-time` there is no window, and whoever looks for one gets a warning (BV3018). A project that asks for the time or for random numbers is refused then, and the errors say what to write instead. Timers do not run then, except those of 0 ms. One that is left is a warning (BV3014), and the picture is the one without it.
 
 ## Problems
 

@@ -13,6 +13,8 @@
 //  - A project that asks for the time or for a random number stops with --strict-time, with one error that names the call and says what to
 //    write instead.
 //  - A project that sets a timer and leaves it renders with one warning if --strict-time is given, at any number of workers. A timer of 0 ms has fired by then.
+//  - A project that asks whether there is a window goes the way of a browser, in the module, in a component, in an effect and in an npm package,
+//    and without a warning. With --strict-time it goes the other way, with a warning. One that never asks, or only for a Blob, stays without the time.
 //  - The name of an MP4 file stops before any work, and so does a wrong argument.
 //  - On Linux, a small film in which every frame clearly moves becomes a WebM file. It passes every line of check-video, also the
 //    order of the pictures. Two films with a wrong order, one with a swapped and one with a doubled frame, do not pass.
@@ -383,6 +385,60 @@ async function clock() {
   return problems;
 }
 
+/** Asking for a window starts the render again, with the time of the video. Then there is one. */
+async function looksForWindow() {
+  const at = join(folder, "window");
+  cpSync(join(root, "tools/end-to-end/window"), at, { recursive: true });
+  mkdirSync(join(at, "node_modules/asks-window"), { recursive: true });
+  writeFileSync(join(at, "package.json"), '{ "private": true }');
+  writeFileSync(join(at, "node_modules/asks-window/package.json"), '{ "name": "asks-window", "main": "index.js" }');
+  writeFileSync(join(at, "node_modules/asks-window/index.js"), 'exports.looks = () => typeof window !== "undefined";\nexports.fills = () => (globalThis.window ??= { own: 1 }).own !== 1;\nexports.writes = () => { globalThis.window = { own: 1 }; return window.own !== 1; };\n');
+  // Bundled once. The bundler leaves these questions to the render, and only speaks about Blob.
+  const made = await run(process.execPath, [join(root, "packages/dev-bundler/src/cli.ts"), join(at, "index.ts"), "--out", join(at, "b"), "--json"]);
+  const atBundling = JSON.parse(made.stdout).diagnostics.diagnostics.map((d) => `${d.code} ${d.feature}`);
+  if (made.status !== 0 || !isDeepStrictEqual(atBundling, ["BV1021 typeof Blob"])) return [`the bundler ended with ${made.status} and ${JSON.stringify(atBundling)}`];
+  let count = 0;
+  const film = async (id, ...more) => {
+    const out = join(at, `out${count++}`);
+    const { status, stdout } = await run(program, ["render", join(at, "b"), id, `${out}/`, "--json", ...more]);
+    const said = JSON.parse(stdout).diagnostics.map((d) => `${d.severity} ${d.code} ${d.feature}`);
+    return { status, said, pictures: existsSync(out) ? readdirSync(out).sort().map((file) => readFileSync(join(out, file)).toString("base64")) : [] };
+  };
+  const problems = [];
+  const same = (what, found, wanted) => {
+    if (!isDeepStrictEqual(found, wanted)) problems.push(`${what}: the exit code is ${found.status}, with ${found.pictures.length} frames and "${found.said.join(", ")}". Wanted: ${wanted.status}, ${wanted.pictures.length} and "${wanted.said.join(", ")}"${isDeepStrictEqual(found.pictures, wanted.pictures) ? "" : ", and other pictures"}`);
+  };
+  const [yes, no] = await Promise.all([film("Yes"), film("No")]);
+  if (yes.pictures.length !== 2 || no.pictures.length !== 2 || yes.pictures[0] === no.pictures[0]) return ["the two pictures to compare with are not there, or are the same"];
+
+  const warned = (name) => ({ ...no, said: [`warning BV3018 ${name}`] });
+  const STRICT = { window: warned("window"), document: yes, canvas: warned("HTMLCanvasElement"), global: warned("window"), package: warned("window"), method: warned("document.createElement"), key: warned("window"), fills: warned("window"), writes: no, frames: warned("requestAnimationFrame") };
+  for (const guard of ["window", "document", "canvas", "in", "global", "package", "create", "method", "key", "fills", "writes", "frames"]) {
+    await Promise.all(["module", "body", "effect"].map(async (place) => {
+      const props = `--props={"guard":"${guard}","place":"${place}"}`;
+      const [usual, strict] = await Promise.all([film("Guard", props), film("Guard", props, "--strict-time")]);
+      same(`${guard} in the ${place}`, usual, yes);
+      // Whoever uses the window itself gets an error, as for every name that is not there. While the module loads the bundle stops.
+      const stops = { status: 1, said: [place === "module" ? "error BV3030 JavaScript" : guard === "create" ? "error BV3007 document.createElement" : "error BV3007 window"], pictures: [] };
+      same(`${guard} in the ${place} with --strict-time`, strict, STRICT[guard] ?? stops);
+    }));
+  }
+  // The box stands still, so no frame knows of the one before.
+  const [never, blob] = await Promise.all([film("Made"), film("Blobs")]);
+  if (never.status !== 0 || never.said.length > 0 || never.pictures.length !== 2 || never.pictures[0] !== never.pictures[1]) problems.push(`no look at all: the exit code is ${never.status}, with ${never.pictures.length} frames and "${never.said.join(", ")}"`);
+  same("a look for Blob", blob, never);
+  const wrong = { status: 1, said: ["error BV3001 component"], pictures: [] };
+  same("a misspelled variable", await film("Misspelled"), wrong);
+  same("a misspelled variable with --strict-time", await film("Misspelled", "--strict-time"), wrong);
+
+  const [one, four, eight, late] = await Promise.all([film("Late", "--workers=1"), film("Late", "--workers=4"), film("Late", "--workers=8"), film("Late", "--frames=7-11", "--workers=4")]);
+  if (one.status !== 0 || one.said.length > 0 || new Set(one.pictures).size !== 12) problems.push(`a look in frame 5: the exit code is ${one.status}, with ${new Set(one.pictures).size} different frames of 12 and "${one.said.join(", ")}"`);
+  same("a look in frame 5, 4 workers", four, one);
+  same("a look in frame 5, 8 workers", eight, one);
+  same("a look in frame 5, from frame 7 on", late, { ...one, pictures: one.pictures.slice(7) });
+  return problems;
+}
+
 /** Timers that have not fired when a frame is complete. They are stopped, and the picture is the one without them. A timer of 0 ms has fired. */
 async function leftTimers() {
   const at = join(folder, "left-timers");
@@ -433,7 +489,7 @@ async function early() {
 }
 
 try {
-  await Promise.all([part("a name that is in use", inUse), part("a config", withConfig), part("arguments", early), part("a project that asks for the time", time), part("timers that are left", leftTimers), part("time that follows the video", clock), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
+  await Promise.all([part("a name that is in use", inUse), part("a config", withConfig), part("arguments", early), part("a project that asks for the time", time), part("timers that are left", leftTimers), part("time that follows the video", clock), part("a project that asks for a window", looksForWindow), ...readdirSync(join(root, "fixtures/refusals")).map((project) => part(`refusal of ${project}`, () => refusal(project))), part("title card", titleCard)]);
   if (JSON.parse(readFileSync(UNSUPPORTED, "utf8")).length > 0) skipped("Ctrl-C and videos", "the title card cannot be rendered yet.");
   else {
     await part("Ctrl-C", interrupted);

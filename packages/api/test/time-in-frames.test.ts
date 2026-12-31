@@ -180,11 +180,14 @@ test("a frame that never comes to rest, and a video that is too long, are errors
 });
 
 test("a host can ask whether a project uses the time, without a change to anything else", async () => {
+  const LOOKS = ["typeof window", "typeof HTMLCanvasElement", "typeof matchMedia", "typeof globalThis.window", "globalThis.self", "typeof document.createElement", "'createElement' in document"];
   const script = await scriptOf(`
     const scenes = {
       Plain: () => h("p", null, useCurrentFrame()), Clock: () => h("p", null, Date.now()), Caught: () => { try { Math.random(); } catch {} return null; },
       Timer: () => { useEffect(() => { setTimeout(() => {}, 5); }, []); return null; }, Looks: () => h("p", null, typeof requestAnimationFrame), Calls: () => { try { requestAnimationFrame(() => {}); } catch {} return null; },
       Late: () => { if (useCurrentFrame() === 2) performance.now(); return null; }, OwnDate: () => h("p", null, new Date(5).getTime()),
+      ${LOOKS.map((code, i) => `Look${i}: () => h("p", null, String(${code}))`).join(", ")},
+      Blob: () => h("p", null, [typeof Blob, typeof Response, typeof getComputedStyle, typeof localStorage, typeof document, "head" in document].join()), Brings: () => { globalThis.matchMedia = () => 1; return h("p", null, matchMedia()); }, Replaces: () => { globalThis.window = { own: 1 }; return h("p", null, window.own); },
     };`);
   const seen = async (scene: string, frame: number, before: string) => {
     const realm = bareRealm();
@@ -196,7 +199,10 @@ test("a host can ask whether a project uses the time, without a change to anythi
   const asked = async (scene: string, frame = 0) => (await seen(scene, frame, ASKS)).asked;
   assert.deepEqual([await asked("Plain"), await asked("OwnDate"), await asked("Late", 1)], ["0", "0", "0"]);
   assert.deepEqual([await asked("Clock"), await asked("Caught"), await asked("Timer"), await asked("Looks"), await asked("Calls"), await asked("Late", 2)], ["1", "1", "1", "1", "1", "1"]);
-  for (const scene of ["Plain", "Clock", "Caught", "Timer", "Looks"]) {
+  // They are there if the time follows the video. The others are an error then too, so a package that only looks for them can go on.
+  for (const [i, code] of LOOKS.entries()) assert.equal(await asked(`Look${i}`), "1", code);
+  assert.deepEqual([await asked("Blob"), await asked("Brings"), await asked("Replaces")], ["0", "0", "1"]);
+  for (const scene of ["Plain", "Blob", "Brings", "Replaces", "Look0", "Clock", "Caught", "Timer", "Looks"]) {
     const { asked: _, ...without } = await seen(scene, 0, "");
     const { asked: __, ...withIt } = await seen(scene, 0, ASKS);
     assert.deepEqual(withIt, without, scene);
