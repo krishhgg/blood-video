@@ -55,6 +55,17 @@
   "React adds an element where the project has written text": [[],[],[]],
   "React takes away an element that the text has replaced": [[],[],[]]
  },
+ "hidden": {
+  "nothing changes": [[],["style"],["style"]],
+  "a style changes when it is shown again": [[],["style"],["style","style"]],
+  "two styles change when it is shown again": [[],["style"],["style","style","style"]],
+  "a style goes when it is shown again": [[],["style"],["style","style"]],
+  "an attribute changes when it is shown again": [[],["style"],["title","style"]],
+  "an attribute goes when it is shown again": [[],["style"],["title","style"]],
+  "a class goes when it is shown again": [[],["style"],["class","style"]],
+  "a style changes while it is hidden": [[],["style"],[],["style","style"]],
+  "a style changes when it is hidden": [[],["style"],["style","style"]]
+ },
  "scenes": {
   "setAttribute() counts also with the same text": [["title"],["title"],["data-big"]],
   "removeAttribute() counts if it was there": [[],["title"],["title"]],

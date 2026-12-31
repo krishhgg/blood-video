@@ -10,20 +10,22 @@ import { ask, Replayer } from "./engine-host.ts";
 // @ts-expect-error It is no TypeScript, because Chrome runs it too.
 import { CASES, REFUSED } from "./fixtures/refs/cases.mjs";
 import { CHILDREN } from "./fixtures/mutations/children.mjs";
+import { HIDDEN } from "./fixtures/mutations/hidden.mjs";
 import { SCENES } from "./fixtures/mutations/scenes.mjs";
 
 const SCENE_NAMES = Object.keys(SCENES);
 const cases = (CASES as unknown as { name: string; tag?: string; steps: [unknown[], unknown][] }[]).filter(({ steps }) => !steps.some(([, after]) => after === REFUSED));
-const read = () => JSON.parse(readFileSync(new URL("observed-mutations.json", import.meta.url), "utf8")) as { steps: Record<string, string[][]>; scenes: Record<string, unknown>; children: Record<string, { own: number[]; below: number[] }> };
+const read = () => JSON.parse(readFileSync(new URL("observed-mutations.json", import.meta.url), "utf8")) as { steps: Record<string, string[][]>; hidden: Record<string, string[][]>; scenes: Record<string, unknown>; children: Record<string, { own: number[]; below: number[] }> };
 
 const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
 let script: string;
 try {
   writeFileSync(join(folder, "package.json"), "{}");
-  copyFileSync(join(import.meta.dirname, "fixtures/mutations/scenes.mjs"), join(folder, "scenes.mjs"));
+  for (const name of ["hidden.mjs", "scenes.mjs"]) copyFileSync(join(import.meta.dirname, "fixtures/mutations", name), join(folder, name));
   writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
     import { createElement as h, Suspense, use, useEffect, useLayoutEffect, useRef, useState } from "react";
     import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
+    import { HIDDEN } from "./hidden.mjs";
     import { SCENES } from "./scenes.mjs";
     const cases = ${JSON.stringify(cases, (_, value: unknown) => (value === undefined ? { nothing: 1 } : value))};
     globalThis.told = {};
@@ -63,6 +65,24 @@ try {
       }, [frame]);
       return h(tag, { ...props, ref }, ...children.map(built));
     };
+    const never = new Promise(() => {});
+    const Loads = () => use(never);
+    // Each step comes from a timer. A frame is not over while something loads, so all of them are in frame 0.
+    const Hidden = ({ name, steps }) => {
+      const [at, setAt] = useState(0);
+      const ref = useRef(null);
+      const observer = useRef(null);
+      const [props, loads] = steps[at];
+      useLayoutEffect(() => {
+        if (at === 0) {
+          observer.current = new MutationObserver(() => {});
+          observer.current.observe(ref.current, { attributes: true });
+        }
+        (told[name] ??= []).push(observer.current.takeRecords().map(({ attributeName }) => attributeName));
+        if (at + 1 < steps.length) setTimeout(() => setAt(at + 1), 10);
+      }, [at]);
+      return h(Suspense, null, h("p", { ...props, ref }), loads ? h(Loads) : null);
+    };
     const inEffect = (run) => () => {
       const ref = useRef(null);
       useLayoutEffect(() => void run(ref.current), []);
@@ -101,6 +121,7 @@ try {
         const Waits = () => (use(waits.promise), null);
         return h(Suspense, null, h("p", { ref }), frame > 1 ? h(Waits) : null);
       },
+      hidden: () => h("main", null, Object.entries(HIDDEN).map(([name, { steps }]) => h(Hidden, { key: name, name, steps }))),
       throws: inEffect((element) => {
         new MutationObserver(() => { throw new Error("from the observer"); }).observe(element, { attributes: true });
         element.setAttribute("title", "a");
@@ -184,6 +205,11 @@ test("React hides and shows an element with a write to its style", async () => {
   const { errors, told } = await show("hides", 9);
   assert.deepEqual(errors, []);
   assert.deepEqual((told["hides"] as [number, string[]][]).map(([, names]) => names), [["style"], ["style"]]);
+});
+
+test("What React changes on an element that it has hidden is heard as in Chrome", async () => {
+  const { errors, told } = await (await viewer())("hidden", 3);
+  assert.deepEqual([errors, told], [[], read().hidden]);
 });
 
 test("What an observer does not know is an error with its name", async () => {

@@ -1,8 +1,9 @@
-// What a MutationObserver hears of React and of writes through a ref, in the steps of ../refs/cases.mjs, and the scenes of scenes.mjs.
-import { createElement, createRef } from "react";
+// What a MutationObserver hears of React and of writes through a ref, in the steps of ../refs/cases.mjs, the scenes of scenes.mjs, and hidden.mjs.
+import { createElement, createRef, Suspense, use } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { CASES } from "../refs/cases.mjs";
+import { HIDDEN } from "./hidden.mjs";
 import { SCENES } from "./scenes.mjs";
 import { CHILDREN } from "./children.mjs";
 
@@ -46,9 +47,23 @@ const changed = (steps, options) => {
   return told.flat();
 };
 const children = CHILDREN.map(({ name, steps }) => [name, { own: changed(steps, { childList: true }), below: changed(steps, { childList: true, subtree: true }) }]);
+const never = new Promise(() => {});
+const Loads = () => use(never);
+const hidden = Object.entries(HIDDEN).map(([name, { steps }]) => {
+  const root = createRoot(document.getElementById("root").appendChild(document.createElement("div")));
+  const ref = createRef();
+  const observer = new MutationObserver(() => {});
+  const told = steps.map(([props, loads], at) => {
+    flushSync(() => root.render(createElement(Suspense, null, createElement("p", { ...props, ref }), loads ? createElement(Loads) : null)));
+    if (at === 0) observer.observe(ref.current, { attributes: true });
+    return observer.takeRecords().map(({ attributeName }) => attributeName);
+  });
+  observer.disconnect();
+  return [name, told];
+});
 const scenes = [];
 for (const [name, { run }] of Object.entries(SCENES)) scenes.push([name, await run()]);
 const [, browser] = /((?:Headless)?Chrome\/[\d.]+)/.exec(navigator.userAgent) ?? [];
 const out = document.body.appendChild(document.createElement("pre"));
 out.id = "out";
-out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, steps: Object.fromEntries(steps), scenes: Object.fromEntries(scenes), children: Object.fromEntries(children) }))));
+out.textContent = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ browser, steps: Object.fromEntries(steps), hidden: Object.fromEntries(hidden), scenes: Object.fromEntries(scenes), children: Object.fromEntries(children) }))));

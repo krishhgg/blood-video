@@ -92,11 +92,13 @@ export class HostElement {
   update(props: Props) {
     const before = this.props;
     const hadChildren = this.shownChildren.length > 0;
+    // Read before the new props are there: of an element that React has hidden, it is made from them.
+    const shown = this.watchers.length > 0 ? this.writable : null;
     this.props = props;
     this.source = sourceOf(props);
     const { written } = this;
-    if (this.watchers.length > 0) {
-      for (const name of writtenNames(this.writable, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
+    if (shown !== null) {
+      for (const name of writtenNames(shown, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
     }
     if (written !== null) {
       written.own = contentOf(this.tag, props, this.source, written.own);
