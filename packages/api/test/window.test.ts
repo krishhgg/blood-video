@@ -46,7 +46,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   defaultView: ["[document.defaultView === window, 'defaultView' in document]", [true, true]],
   brings: ["(window.IntersectionObserver = class {}, typeof new IntersectionObserver())", "object"],
   // The bundler gives some of them another name in the script.
-  names: ["['getComputedStyle', 'AbortController', 'AbortSignal', 'DOMTokenList', 'IntersectionObserver', 'MessageChannel', 'MessagePort', 'NodeList', 'OffscreenCanvas', 'ResizeObserver', 'TextTrackCue', 'VTTCue'].filter((name) => window[name].name !== name)", []],
+  names: ["['getComputedStyle', 'AbortController', 'AbortSignal', 'DOMTokenList', 'IntersectionObserver', 'MessageChannel', 'MessagePort', 'NodeList', 'OffscreenCanvas', 'ResizeObserver', 'TextTrackCue', 'URL', 'URLSearchParams', 'VTTCue'].filter((name) => window[name].name !== name)", []],
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
 };
 const REFUSED: Record<string, [code: string, feature: string]> = {
