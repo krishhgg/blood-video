@@ -1,7 +1,7 @@
 // The classes that say what an element is: Node, Element, HTMLElement and SVGElement. Packages ask `x instanceof HTMLElement` before they move
 // something. Only if the time follows the video; otherwise nothing takes writes, and the names stay missing.
 // Who inherits from whom: https://dom.spec.whatwg.org/#node, #element, https://html.spec.whatwg.org/multipage/dom.html#htmlelement and
-// https://svgwg.org/svg2-draft/types.html#InterfaceSVGElement. EventTarget and the class of each tag, such as HTMLDivElement, are not here.
+// https://svgwg.org/svg2-draft/types.html#InterfaceSVGElement. The class of each tag, such as HTMLDivElement, is in tag-classes.ts.
 // What Chrome answers is in test/fixtures/kinds/questions.mjs.
 import { addPagePart } from "./environment.ts";
 import { timeFollowsVideo } from "./host.ts";
@@ -57,7 +57,7 @@ function kind(name: string, parent: Kind | null): Kind {
     return isOrdinaryOne.call(this as CallableFunction, value) || (this === made && isMadeAs(value, name) === true);
   }
   const made: object = told(name, target, ["prototype", ...Object.getOwnPropertyNames(Function.prototype)], hasInstance);
-  const parts = Object.create(parent?.prototype ?? Object.prototype, { ...constants, constructor: { value: made, writable: true, configurable: true } }) as object;
+  const parts = Object.create(parent?.prototype ?? Object.prototype, { ...constants, constructor: { value: made, writable: true, configurable: true }, [Symbol.toStringTag]: { value: name, configurable: true } }) as object;
   Object.defineProperty(target, "prototype", { value: told(`${name}.prototype`, parts, []), writable: false });
   return made as Kind;
 }

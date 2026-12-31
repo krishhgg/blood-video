@@ -4,7 +4,7 @@
 // Nothing here comes from the computer.
 import { noteAbsent } from "./browser.ts";
 import { only, tellAsked } from "./environment.ts";
-import { madeAs } from "./kinds.ts";
+import { classNamed, classString, madeAs } from "./kinds.ts";
 import { missingFunction } from "./missing-function.ts";
 import { NAVIGATOR_FUNCTIONS, NAVIGATOR_OBJECTS, NAVIGATOR_SECURE, NAVIGATOR_VALUES } from "./navigator-parts.ts";
 
@@ -50,6 +50,6 @@ export function openNavigator(): object {
     const isFunction = typeof value === "function";
     Object.defineProperty(prototype, name, isFunction ? { value, writable: true, enumerable: true, configurable: true } : { get: () => value, enumerable: true, configurable: true });
   }
-  Object.defineProperty(prototype, Symbol.toStringTag, { value: "Navigator", configurable: true });
+  Object.defineProperties(prototype, { ...classString("Navigator"), constructor: { get: () => classNamed("Navigator"), configurable: true } });
   return madeAs(Object.create(prototype) as object, "Navigator");
 }

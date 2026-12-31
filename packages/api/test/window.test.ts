@@ -177,7 +177,7 @@ const script = await (async () => {
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
         inJob: () => { useEffect(() => { const fetchLater = () => window.fetch(); queueMicrotask(fetchLater); }, []); return h("p", null, "x"); },
-        /** An element knows that it is one, and not which tag's class it is of. */
+        /** An element knows the class of its tag. */
         isDiv: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => { setAnswer(JSON.stringify([ref.current instanceof HTMLElement, ref.current instanceof NodeList, ref.current instanceof HTMLDivElement])); }, []); return h("div", { ref }, answer); },
         isTarget: () => { const ref = useRef(null); const [answer, setAnswer] = useState(""); useEffect(() => setAnswer(JSON.stringify([ref.current instanceof EventTarget, ref.current instanceof NodeList])), []); return h("div", { ref }, answer); },
         /** What would show the element, or needs it in the page. */
@@ -244,7 +244,7 @@ test("a listener that was added through a variable is called", () => inBoth(asyn
 
 test("a refusal in a job of queueMicrotask() keeps its name", () => inBoth(async (show) => assert.deepEqual((await show("inJob")).said, ["BV3007 fetch()"])));
 
-test("whether an element is a <div> is an error and not false", () => inBoth(async (show) => assert.deepEqual((await show("isDiv")).said, ["BV3007 instanceof HTMLDivElement"])));
+test("an element behind a ref is one of the class of its tag", () => inBoth(async (show) => assert.deepEqual(await show("isDiv"), { text: "[true,false,true]", said: [] })));
 test("an element is an EventTarget", () => inBoth(async (show) => assert.deepEqual(await show("isTarget"), { text: "[true,false]", said: [] })));
 test("whatever would show an element outside of the page is an error", async () => {
   const show = async (what: string) => {

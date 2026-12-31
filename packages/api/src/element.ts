@@ -3,7 +3,7 @@
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { SPACE, NUMBER, trimmed, withSingleSpaces, isImportant } from "./css-text.ts";
 import { kindOf } from "./element-kinds.ts";
-import { madeAs } from "./kinds.ts";
+import { classNamed, classString, madeAs } from "./kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { classListOf, listOfNodes } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
@@ -15,6 +15,7 @@ import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
 import { type Content, cssName } from "./style.ts";
 import { HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
 import { STYLE_NAMES } from "./style-names.ts";
+import { classOfTag } from "./tag-classes.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
 const words = (text: string) => new Set(text.trim().split(/\s+/));
@@ -112,20 +113,21 @@ export function readBack(name: string, written: string): string | null {
 const FIX = "Calculate it from useCurrentFrame(), and give it to the element as a prop.";
 type Report = (part: string, why?: string, fix?: string) => never;
 const NOT_THERE = "this part of an element is not supported";
+const NO_CLASS = "the class of this tag is not known here";
 const UNSURE = "a browser may write this value in another way, so it cannot be read back here";
 
 /**
- * An object that has the given parts and reports everything else. `other` is asked first about a name that is not in `parts`. A symbol, and what
- * a promise or JSON.stringify() asks for, is simply not there. Neither is what is in `absent`, because a browser has no such part. `isThere`
+ * An object that has the given parts and reports everything else. `other` is asked first about a name that is not in `parts`. What a promise or
+ * JSON.stringify() asks for is simply not there, and of the symbols only what `kind` has. Neither is what is in `absent`, because a browser has no such part. `isThere`
  * answers `in` where all names are known.
  */
 function reporting(report: Report, parts: Record<string, () => unknown>, other: (part: string) => unknown, write: (part: string, value: unknown) => void, absent: readonly string[] = [], kind: object = Object.prototype, isThere: ((part: string) => boolean) | null = null): object {
   return new Proxy(
     Object.create(kind) as object,
     {
-      get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : Object.hasOwn(parts, part) ? parts[part]!() : absent.includes(part) ? undefined : other(part)),
+      get: (target, part) => (typeof part === "symbol" ? (Reflect.get(target, part) as unknown) : part === "then" || part === "toJSON" ? undefined : Object.hasOwn(parts, part) ? parts[part]!() : absent.includes(part) ? undefined : other(part)),
       set: (_, part, value) => (typeof part === "symbol" ? report(String(part)) : write(part, value), true),
-      has: (_, part) => typeof part !== "symbol" && !absent.includes(part) && (Object.hasOwn(parts, part) || (isThere === null ? report(`${JSON.stringify(part)} in`) : isThere(part))),
+      has: (target, part) => (typeof part === "symbol" ? Reflect.has(target, part) : !absent.includes(part) && (Object.hasOwn(parts, part) || (isThere === null ? report(`${JSON.stringify(part)} in`) : isThere(part)))),
       ownKeys: () => report("the list of its parts"),
       defineProperty: (_, part) => report(String(part)),
       deleteProperty: (_, part) => report(`delete ${String(part)}`),
@@ -230,7 +232,8 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
       return read(spelled(String(name)), `getPropertyValue(${JSON.stringify(String(name))})`);
     },
   };
-  const parts = Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method]));
+  const parts: Record<string, () => unknown> = Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method]));
+  parts["constructor"] = () => classNamed("CSSStyleDeclaration") ?? report("constructor");
   const style = reporting(
     report,
     parts,
@@ -241,7 +244,7 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
       if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
     },
     [],
-    Object.prototype,
+    Object.create(Object.prototype, classString("CSSStyleDeclaration")) as object,
     (part) => isUnnamed(part) || isStyle(part) || part in Object.prototype,
   );
   return { style: madeAs(style, "CSSStyleDeclaration"), writeAll };
@@ -281,6 +284,7 @@ const thePage = (): unknown => (globalThis as { document?: unknown }).document;
 
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
+  const kind = classOfTag(node.tag, node.isSvg);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
   const { style, writeAll } = styleOf(node, report);
 
@@ -343,6 +347,8 @@ function build(node: HostElement): object {
     textContent: () => textOf(node.shownChildren),
     // Also of one that is not in the page. https://dom.spec.whatwg.org/#dom-node-ownerdocument
     ownerDocument: thePage,
+    // https://webidl.spec.whatwg.org/#interface-prototype-object: the class of its tag.
+    constructor: () => (kind === null ? undefined : classNamed(kind)) ?? report("constructor", NO_CLASS),
   };
   if (isCanvas(node)) {
     const getContext = contextMaker(node, () => elementOfNode(node));
@@ -367,7 +373,7 @@ function build(node: HostElement): object {
   }
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
-  return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], kindOf(node.isSvg).prototype);
+  return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], Object.create(kindOf(node.isSvg).prototype, { [Symbol.toStringTag]: { get: () => kind ?? report("its class", NO_CLASS) } }) as object);
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */
@@ -387,7 +393,12 @@ class Behind extends Given {
   }
 }
 /** The same object each time, also for the ref. */
-export const elementOfNode = (node: HostElement): object => (node.instance ??= new Behind(build(node), node));
+export const elementOfNode = (node: HostElement): object => (node.instance ??= instanceOf(node));
+function instanceOf(node: HostElement): object {
+  const made = new Behind(build(node), node);
+  const kind = classOfTag(node.tag, node.isSvg);
+  return kind === null ? made : madeAs(made, kind);
+}
 /** The node of an element that a project hands in, for example to an observer. Null for anything else. */
 export const elementOf = (value: unknown): HostElement | null => (Object(value) === value ? Behind.nodeOf(value as object) : null);
 findElementsWith(elementOf);

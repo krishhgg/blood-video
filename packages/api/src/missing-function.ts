@@ -63,7 +63,7 @@ export function missingFunction(name: string, why: string, fix: string): object 
   const report = (use: string) => refuse("browserGlobal", use, why, fix);
   const part = (key: string | symbol) => `${name}${typeof key === "symbol" ? `[${key.description}]` : `.${key}`}`;
   // https://webidl.spec.whatwg.org/#es-interfaces: an object is one of a class only if the browser made it. What we made may be one.
-  // An element behind a ref knows whether it is of HTML or SVG, but not the class of its tag. https://dom.spec.whatwg.org/#interface-element
+  // An element behind a ref knows the class of its tag, if that is one of tag-classes.ts.
   const isOne = (value: unknown): boolean =>
     isCertainlyOne(value, name) ??
     (isPagePart(value as object) || isStandIn(value) || (isElement(value) && name.endsWith("Element")) ? report(`instanceof ${name}`) : false);

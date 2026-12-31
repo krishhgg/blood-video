@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { KIND_NAMES } from "../src/kind-names.ts";
+import { tagClasses } from "../src/tag-classes.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { EXCEPTIONS, NAMES_IN, NOT_THESE, OBJECTS } from "./fixtures/kinds/page-questions.mjs";
 
@@ -41,6 +42,35 @@ test("an object is one of its classes, and of no other", () => {
       const said = ask(realm, `((object) => [${classes.map((one) => `object instanceof ${one}`).join(", ")}, object instanceof Object, [${NOT_THESE.join(", ")}].filter((one) => object instanceof one).length])(${code})`);
       assert.deepEqual(said, [...classes.map(() => true), true, 0], `${name}: ${code}`);
     }
+  }
+});
+
+test("an object says the name of its class", () => {
+  const own = Object.entries(OBJECTS).filter(([id]) => !id.endsWith("Prototype")).map(([, [code, list]]) => [code, list.split(" ")[0]!] as const);
+  for (const [name, realm] of Object.entries(realms)) {
+    const said = own.map(([code, first]) => ask(realm, attempt(`((object) => [Object.prototype.toString.call(object), object.constructor === ${first}, object.constructor.name])(${code})`)));
+    assert.deepEqual(said, own.map(([, first]) => [`[object ${first}]`, true, first]), name);
+  }
+});
+
+test("an element is one of the class of its tag, of all that this comes from, and of no other", () => {
+  const { html, svg } = tagClasses();
+  const chainOf = (parents: ReadonlyMap<string, string>, name: string | undefined): string[] => (name === undefined ? [] : [name, ...chainOf(parents, parents.get(name))]);
+  // Asked at once, because there are many.
+  const all = [...new Set([...html.parents.keys(), ...svg.parents.keys(), "HTMLElement", "SVGElement"])];
+  const code = `((tags, all) => tags.map(([tag, isSvg]) => {
+    const element = isSvg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+    return [Object.prototype.toString.call(element), element.constructor.name, element.constructor === globalThis[element.constructor.name], all.filter((name) => element instanceof globalThis[name]).sort()];
+  }))`;
+  const tags = [...[...html.byTag].map(([tag, name]) => [tag, false, name] as const), ...[...svg.byTag].map(([tag, name]) => [tag, true, name] as const), ["my-box", false, "HTMLElement"] as const, ["DIV", false, "HTMLDivElement"] as const];
+  const wanted = tags.map(([, isSvg, name]) => [`[object ${name}]`, name, true, chainOf((isSvg ? svg : html).parents, name).sort()]);
+  for (const [realmName, realm] of Object.entries(realms)) assert.deepEqual(ask(realm, `${code}(${JSON.stringify(tags)}, ${JSON.stringify(all)})`), wanted, realmName);
+});
+
+test("a tag without a known class is reported when code asks for the class", () => {
+  for (const realm of Object.values(realms)) {
+    for (const code of ["Object.prototype.toString.call(e)", "e.constructor", "e instanceof HTMLDivElement"]) assert.match(String(ask(realm, attempt(`((e) => ${code})(document.createElement("nope"))`))), /^error: /, code);
+    assert.equal(ask(realm, 'document.createElement("nope") instanceof HTMLElement'), true);
   }
 });
 
