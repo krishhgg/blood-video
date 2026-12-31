@@ -311,12 +311,14 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     const useResize = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
     const useTicks = () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 10); return () => clearInterval(id); }, []); return n; };
     const scenes = {
-      Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ") + (useCurrentFrame() === 6 ? " heard " + heard : "")); },
+      Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ")); },
+      /** Twice for each frame. That it is in the picture is an error. */
+      Heard: () => { useResize(() => heard++); return h("p", null, useCurrentFrame() === 6 ? "heard " + heard : ""); },
       Counts: () => { const [n, set] = useState(0); useResize(() => set((n) => n + 1)); return h("p", null, useCurrentFrame() + " " + n); },
     };`);
   for (const [engine, realm] of await engines(t)) {
     const alone = await viewer(await load(realm, FOLLOWS + script))("Same", 6);
-    assert.deepEqual([alone.text, errors(alone.diagnostics)], ["6 6 20 heard 14", []], engine);
+    assert.deepEqual([alone.text, errors(alone.diagnostics)], ["6 6 20", []], engine);
   }
   for (const scene of ["Same", "Counts"]) {
     const each = viewer(await open(script));
@@ -325,4 +327,6 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     assert.deepEqual(last, await viewer(await open(script))(scene, 6), scene);
     assert.deepEqual(errors(last!.diagnostics), scene === "Same" ? [] : ["BV3008"]);
   }
+  const heard = await viewer(await open(script))("Heard", 6);
+  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
 });

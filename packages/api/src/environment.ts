@@ -319,6 +319,11 @@ function tellDate(feature: string): void {
   told.add("time"); // If this is the first call, one is enough.
   tellOnce("date", "timeFollows", feature, "the date is that of the video, which starts at 2026-01-01T00:00:00Z, and not today's", `Pass a real date in as a prop. ${SHOWS_LAST}`);
 }
+/** What is rendered between this and the call of the result takes no number from the series. */
+export function keepRandom(): () => void {
+  const before = randomState;
+  return () => void (randomState = before);
+}
 /** The list of compositions is no part of the video. This forgets the timers and random numbers that it took. */
 export function leaveOut(): () => void {
   const [mark, random] = [videoTime?.mark() ?? 0, randomState];

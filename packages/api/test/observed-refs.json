@@ -1,0 +1,1256 @@
+{
+ "what": "react-dom 19.3.1 in HeadlessChrome/161.0.8219.4 on linux arm64. No pixels were compared.",
+ "cases": [
+  {
+   "name": "a write stays when React renders the same",
+   "steps": [
+    {
+     "style": "opacity: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a write stays when React changes another style",
+   "steps": [
+    {
+     "style": "opacity: 1; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5; color: blue;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "React wins when it changes the same style",
+   "steps": [
+    {
+     "style": "opacity: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.8;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.8;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "React writes the value that the project has written",
+   "steps": [
+    {
+     "style": "opacity: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 1;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "another value with the same text counts as a change for React",
+   "steps": [
+    {
+     "style": "opacity: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 1;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a new style that React never had stays",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "transform: translateX(10px);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "transform: translateX(10px); color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "transform: translateX(10px);",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "React takes away a style that the project has written",
+   "steps": [
+    {
+     "style": "opacity: 1; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red; opacity: 1;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "React has no style any more",
+   "steps": [
+    {
+     "style": "opacity: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "an empty text takes the style away",
+   "steps": [
+    {
+     "style": "opacity: 0.4;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.3;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "null takes the style away",
+   "steps": [
+    {
+     "style": "opacity: 0.4;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "setProperty() with an empty text or null takes the style away",
+   "steps": [
+    {
+     "style": "opacity: 0.4; color: red; --a: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red; --a: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "--a: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "taking away what is not there",
+   "steps": [
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "undefined is no value, so the style stays",
+   "steps": [
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4; width: 20px; transform: scale(2);",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "clearing the parts of a margin that the project has set one by one",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-top: 5px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-top: 5px; margin-left: 6px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-left: 6px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "removeProperty()",
+   "steps": [
+    {
+     "style": "background-color: red; width: 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 10px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "removeProperty() does not know camel case",
+   "steps": [
+    {
+     "style": "background-color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background-color: red;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "setProperty() with a custom property",
+   "steps": [
+    {
+     "style": "--a: 1;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "--a: 2;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "--a: 2; --B: x;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "--B: x;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "setProperty() with a hyphen, and in capital letters",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background-color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background-color: red; color: blue;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "setProperty() does not know camel case",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a custom property cannot be assigned",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "names with a hyphen, float and cssFloat can be assigned",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background-color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background-color: red; float: left;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background-color: red; float: right;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "the prefix webkit in both spellings",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "-webkit-line-clamp: 2;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "-webkit-line-clamp: 3;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a number has no unit",
+   "steps": [
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 0px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 0px; opacity: 0.5;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a number as text has no unit either",
+   "steps": [
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 7px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "properties where a number is enough",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "line-height: 2;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "line-height: 2; z-index: 3;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "line-height: 2; z-index: 3; flex-grow: 1;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "NaN is ignored",
+   "steps": [
+    {
+     "style": "opacity: 0.4;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "opacity: 0.4;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a word that is no value is ignored by a browser",
+   "steps": [
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "width: 20px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "important in setProperty()",
+   "steps": [
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: blue !important;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a short form written over a long form of React",
+   "steps": [
+    {
+     "style": "margin-top: 5px; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 10px; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 10px; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 7px 10px 10px; color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 1px; color: red;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "a long form written over a short form of React",
+   "steps": [
+    {
+     "style": "margin: 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 5px 10px 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 20px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "the same with a background",
+   "steps": [
+    {
+     "style": "background-color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background: blue;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background: green;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "background: none;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "the same with a border, whose forms cross each other",
+   "steps": [
+    {
+     "style": "border-top: 4px solid red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "border-top: 4px solid blue; border-right-color: blue; border-bottom-color: blue; border-left-color: blue;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "border-top: 2px solid green; border-right-color: blue; border-bottom-color: blue; border-left-color: blue;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "border-width: 8px; border-top-style: solid; border-color: green blue blue;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "the same with inset, font and gap",
+   "steps": [
+    {
+     "style": "top: 1px; line-height: 3; row-gap: 4px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "inset: 9px; line-height: 3; row-gap: 4px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "inset: 9px; font: 20px serif; row-gap: 4px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "inset: 9px; font: 20px serif; gap: 6px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "inset: 2px 9px 9px; font: 20px serif; gap: 6px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "removing a short form takes its parts along",
+   "steps": [
+    {
+     "style": "margin: 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 5px 10px 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "React takes a short form away, with a part that the project has written",
+   "steps": [
+    {
+     "style": "margin: 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 5px 10px 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "removing a part of a short form",
+   "steps": [
+    {
+     "style": "margin: 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-right: 10px; margin-bottom: 10px; margin-left: 10px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "React takes away a part of a short form that the project has written",
+   "steps": [
+    {
+     "style": "margin-top: 5px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin: 10px;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "margin-right: 10px; margin-bottom: 10px; margin-left: 10px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "names that begin alike but are no parts",
+   "steps": [
+    {
+     "style": "flex: 1 1 0px; flex-direction: column;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "flex: 1 1 0px;",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "attributes",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {
+      "id": "a",
+      "title": "t"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "id": "a",
+      "title": "u"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "id": "a",
+      "title": "u"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "id": "a",
+      "title": "u",
+      "data-n": "5"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "id": "b",
+      "title": "u",
+      "data-n": "5"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "title": "u",
+      "data-n": "5"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "data-n": "5"
+     },
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "null and true become text in setAttribute()",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "data-a": "null"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "data-a": "null",
+      "data-b": "true"
+     },
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "names of attributes are written small in HTML",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "data-big": "1"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "the class",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {
+      "class": "a"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "class": "a b"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "class": "a b"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "class": "c"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "class": "d"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "the attribute style",
+   "steps": [
+    {
+     "style": "color: red;",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "color: blue",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "names keep their letters in SVG",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {
+      "viewBox": "0 0 10 10"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "viewBox": "0 0 20 20"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "viewBox": "0 0 20 20",
+      "viewbox": "1"
+     },
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "an attribute of SVG that JSX writes in camel case",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {
+      "stroke-width": "2"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "stroke-width": "4"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "stroke-width": "4"
+     },
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {
+      "stroke-width": "3"
+     },
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "text stays when React renders the same",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": "0"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "5"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "5"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "1"
+    }
+   ]
+  },
+  {
+   "name": "text in an element that is empty for React",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "12"
+    },
+    {
+     "style": "",
+     "attributes": {
+      "title": "x"
+     },
+     "text": "12"
+    },
+    {
+     "style": "",
+     "attributes": {
+      "title": "x"
+     },
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "undefined and an empty text take the text away",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": "a"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "b"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
+    }
+   ]
+  },
+  {
+   "name": "React writes text into an element that was empty",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "a"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "b"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "text in an element with two texts of React",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": "ab"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
+    }
+   ]
+  },
+  {
+   "name": "text in an element with an element of React",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": "x"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
+    }
+   ]
+  },
+  {
+   "name": "React adds an element where the project has written text",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": ""
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "cy"
+    }
+   ]
+  },
+  {
+   "name": "React takes away an element that the text has replaced",
+   "steps": [
+    {
+     "style": "",
+     "attributes": {},
+     "text": "x"
+    },
+    {
+     "style": "",
+     "attributes": {},
+     "text": "c"
+    },
+    {
+     "failed": "NotFoundError"
+    }
+   ]
+  }
+ ]
+}
