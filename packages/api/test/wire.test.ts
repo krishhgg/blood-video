@@ -31,6 +31,11 @@ test("every operation has the golden bytes", () => {
   w.insert(2, 1, 4);
   w.setSource(2, { file, line: 11, column: 7 });
   w.remove(4);
+  w.create(5, "canvas", null);
+  const shapes = new Float64Array([0, -1.5, 0, 4, 4.25, 0, 10, 20.5, 3, 0]);
+  new Uint32Array(shapes.buffer).set([1, 1], 10); // The second colour, and a circle.
+  w.setDrawing(5, 300, 150, Uint32Array.of(0xff0000ff, 0x80030201), shapes);
+  w.insert(5, 0, 0);
   const ours = w.finish()!;
   // Bytes 8 to 12 are the length, and the golden file goes on with audio, which we refuse.
   assert.deepEqual(ours.subarray(0, 8), golden.subarray(0, 8));
@@ -120,4 +125,13 @@ test("a message may have every byte that the contract allows, and its buffer is 
     globalThis.Uint8Array = Plain;
   }
   assert.equal(largest, limit);
+});
+
+test("a list in a drawing has as many entries as the contract allows", () => {
+  const finished = (colors: number, entries: number) => {
+    const w = new ScriptWriter(0);
+    w.setDrawing(1, 1, 1, new Uint32Array(colors), new Float64Array(entries * 5));
+    return w.finish() !== null;
+  };
+  assert.deepEqual([finished(1 << 20, 1 << 20), finished((1 << 20) + 1, 0), finished(1, (1 << 20) + 1)], [true, false, false]);
 });

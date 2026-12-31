@@ -25,6 +25,9 @@ priv fn golden_scene() -> SceneOps {
             .Insert { parent: 1, id: 2, before: 4 },
             .SetSource { id: 2, source: at(11, 7) },
             .Remove { id: 4 },
+            .Create { id: 5, tag: "canvas", source: .None },
+            .SetDrawing { id: 5, drawing: Drawing { width: 300, height: 150, colors: [0xff00_00ff, 0x8003_0201], shapes: [.Rectangle { color: 0, x: -1.5, y: 0.0, width: 4.0, height: 4.25 }, .Circle { color: 1, x: 10.0, y: 20.5, radius: 3.0 }] } },
+            .Insert { parent: 0, id: 5, before: 0 },
         ]
         audio: [
             AudioClip { source: at(12, 7), asset: "public/music.wav", local_frame: 40, volume: 0.8, mono_volume: 0.7071, playback_rate: 1.0, looped: true, trim_start: 15.5, trim_end: .Some(315.0) },
@@ -206,9 +209,25 @@ priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
     if t.bool() { .Some(SourcePos { file: draw_name(mut t).replace("\\", "/"), line: draw_id(mut t), column: draw_id(mut t) }) } else { .None }
 }
 
+priv fn draw_drawing(mut t: std.Tape) -> Drawing {
+    let colors = [draw_id(mut t) for _ in 0..1 + t.pick(3)]
+    let shapes: Vec<CanvasShape> = []
+    for _ in 0..t.pick(4) {
+        let color = t.pick(colors.len()).to_u32()
+        let (x, y, size) = (t.pick(1000).to_f64() / 8.0 - 60.0, t.pick(1000).to_f64(), (t.pick(1000) + 1).to_f64() / 8.0)
+        shapes.push(match t.pick(4) {
+            0 => CanvasShape.Circle { color, x, y, radius: size },
+            1 => CanvasShape.Ellipse { color, x, y, radius_x: size, radius_y: y + 1.0, turn: x },
+            2 => CanvasShape.Quadrilateral { color, corners: [x, y, y, size, size, x, 0.0, -size] },
+            _ => CanvasShape.Rectangle { color, x, y, width: size, height: y + 1.0 },
+        })
+    }
+    Drawing { width: draw_id(mut t), height: t.pick(3).to_u32(), colors, shapes }
+}
+
 priv fn draw_op(mut t: std.Tape) -> Op {
     let id = draw_id(mut t)
-    match t.pick(11) {
+    match t.pick(12) {
         0 => Op.Create { id, tag: draw_name(mut t), source: draw_source(mut t) },
         1 => Op.CreateText { id, text: t.utf8(40) },
         2 => Op.Insert { parent: if id == 7 { 8 } else { 7 }, id, before: if id == 9 { 0 } else { 9 } },
@@ -217,6 +236,7 @@ priv fn draw_op(mut t: std.Tape) -> Op {
         5 => Op.SetClass { id, class: t.utf8(12) },
         6 => Op.SetStyle { id, name: draw_name(mut t), value: t.utf8(12) },
         7 => Op.RemoveStyle { id, name: draw_name(mut t) },
+        10 => Op.SetDrawing { id, drawing: draw_drawing(mut t) },
         9 => Op.SetSource { id, source: draw_source(mut t) },
         8 => Op.SetAttribute { id, name: draw_name(mut t), value: t.utf8(12) },
         _ => Op.RemoveAttribute { id, name: draw_name(mut t) },
