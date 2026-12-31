@@ -32,7 +32,7 @@ priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.C
     let w = new_worker(job.pictures)
     let at: Option<u32> = .Some((job.first.to_u64() + k).to_u32())
     let result: Result<(), Stopped> = try {
-        let rt = job.project.open_runtime(job.engine) catch { e => fail Stopped { list: [explain(e)] } }
+        let rt = job.project.open_runtime(job.engine, job.props) catch { e => fail Stopped { list: [explain(e)] } }
         defer bvideo.js.Runtime.close(move rt)
         while at is .Some(n) {
             if job.stop.is_asked() { break }

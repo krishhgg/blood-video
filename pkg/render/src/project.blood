@@ -125,17 +125,18 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
     rt.compile(SCRIPT_NAME, script)?
 }
 
-/// A runtime in which the project has been loaded.
-fn Content.open_runtime(p: Content, engine: bvideo.js.Config) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+/// A runtime in which the project has been loaded. Code of the project can ask for `props` while it loads, so every
+/// request to this runtime must have the same ones.
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
     let rt = bvideo.js.Runtime.open(engine)?
-    try { rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
+    try { rt.set_input_props(props)?; rt.load_key(p.script)? } catch { e => { bvideo.js.Runtime.close(move rt); fail e } }
     rt
 }
 
 /// The composition with this id, or the only one that the project has. `props` is JSON.
 pub fn Project.composition(p: Project, props: str, id: Option<str>) -> Composition needs { bvideo.js.Engine } fails { Stopped } {
     let list = try {
-        let rt = p.content.open_runtime(ENGINE)?
+        let rt = p.content.open_runtime(ENGINE, props)?
         defer bvideo.js.Runtime.close(move rt)
         rt.compositions(props)?
     } catch { e => fail Stopped { list: [explain(e)] } }
