@@ -175,7 +175,7 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 ### Elements with a picture of their own
 
-[The contract](contracts/display-list.md#pictures) has the rules for `PushPicture`: an element that Chromium draws once by itself, and then moves as a finished picture, mostly because an animation runs on it. At whole pixels, neither scaled nor turned and in no round clip, it changes no byte. No part of the painter sends the command yet.
+[The contract](contracts/display-list.md#pictures) has the rules for `PushPicture`: an element that Chromium draws once by itself, and then moves as a finished picture, mostly because an animation runs on it. At whole pixels, neither scaled nor turned and in no round clip, it changes no byte. The painter sends it for elements with a running animation, see [css.md](css.md#elements-with-an-animation).
 
 `node pkg/draw/testdata/capture_pictures.mjs` records 441 drawings on Linux x86-64: 17 contents under nine moves, scales and turns, each with a running animation of `opacity`, `transform` or `filter`. 227 are within 2 steps in every pixel, the largest difference is 62, and the lowest SSIM is 0.9936. The rules were made while we looked at these and at 800 random ones.
 

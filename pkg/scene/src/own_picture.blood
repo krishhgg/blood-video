@@ -1,0 +1,250 @@
+/// The commands around an element that Chromium draws once by itself, and then moves as a finished picture. The rules are in
+/// docs/contracts/display-list.md, "Pictures".
+namespace bvideo.scene
+
+/// Why an element is such a picture. Animations count while a browser draws the element for itself. The other reasons in the table of the
+/// contract, such as `will-change` and `translateZ(0)`, are not read. Whoever adds one has to add it here.
+@derive(Copy, Eq, Show)
+pub struct OwnPicture {
+    /// Whether `transform` is animated.
+    pub moves: bool = false
+    pub filters: bool = false
+    pub fades: bool = false
+}
+
+/// Notes that an animation of this property keeps the element apart.
+fn OwnPicture.add(mut o: OwnPicture, property: str) {
+    match property {
+        "transform" => o.moves = true,
+        "filter" => o.filters = true,
+        "opacity" => o.fades = true,
+        _ => {},
+    }
+}
+
+/// A picture that is being painted.
+@derive(Copy)
+priv struct OpenPicture {
+    at: u64
+    /// The place of its PushPicture. None if it has no command because the drawing cannot make such a picture.
+    from: Option<u64>
+    /// The first command in it.
+    first: u64
+    kind: bvideo.contract.PictureKind
+    /// It lies between two pixels, is scaled or is turned. So all that is in it does, also what a browser draws on whole pixels.
+    is_apart: bool
+}
+
+priv fn is_only_moved(m: [f64; 6]) -> bool { (m[0] - 1.0).abs() < 0.000001 && m[1].abs() < 0.000001 && m[2].abs() < 0.000001 && (m[3] - 1.0).abs() < 0.000001 }
+
+/// What makes an element of this size a picture of its own. None if nothing does.
+priv fn kind_of_picture(s: Style, width: f64, height: f64) -> Option<bvideo.contract.PictureKind> {
+    // It has a command of its own.
+    if !s.backdrop.is_empty() { return .None }
+    let own = s.own_picture
+    // The first of these that fits counts.
+    if own.filters { return .Some(.Filter) }
+    if own.fades { return .Some(.Layer) }
+    if !own.moves { return .None }
+    // The transform of the element itself: without its place, its origin and its parents.
+    let alone = product(UNMOVED, s.transform, width, height)
+    if !is_only_moved(alone) && alone[4].abs() < 0.000001 && alone[5].abs() < 0.000001 { return .Some(.Still) }
+    .Some(.Layer)
+}
+
+/// Whether `pkg/draw` can make the picture of an element with this transform to the page: neither skewed nor mirrored, and with one scale.
+priv fn can_be_picture(m: [f64; 6]) -> bool {
+    let near = 0.00001 * (m[0] * m[3] - m[1] * m[2]).abs().sqrt()
+    (m[0] - m[3]).abs() <= near && (m[1] + m[2]).abs() <= near
+}
+
+/// What painting does about such an element.
+@derive(Copy)
+priv enum Sending { Nothing, Sent(bvideo.contract.PictureKind), LeftOut(bvideo.contract.PictureKind) }
+
+/// What to do with the element `at`, whose own transform is open already.
+fn Painter.picture_at(p: Painter, at: u64) -> Sending {
+    let m = p.map()
+    let (_, _, w, h) = p.edges(at)
+    let .Some(kind) = kind_of_picture(p.boxes[at].style, w, h) else { return .Nothing }
+    // Nothing of it can be seen.
+    if m[0] * m[3] == m[1] * m[2] { return .Nothing }
+    // On whole pixels it is drawn like any other element, and one in it can be a picture then. Only a round clip around it makes a difference.
+    // The box of a picture begins at a whole pixel of the element. What is only nearly whole counts as moved.
+    let is_whole = is_on_whole_pixels(m)
+    let is_drawn_apart = p.pictures.any({ o => o.from.is_some() && o.is_apart })
+    if is_whole && !is_drawn_apart && !p.open.any({ i => p.boxes[i].style.corners != SQUARE }) { return .Nothing }
+    let is_inside = p.pictures.any({ o => o.from.is_some() }) || !p.around.is_empty() || !p.glasses.is_empty()
+    if !is_inside && can_be_picture(m) { return .Sent(kind) }
+    if is_whole && !is_drawn_apart { .Nothing } else { .LeftOut(kind) }
+}
+
+priv fn is_on_whole_pixels(m: [f64; 6]) -> bool { m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4] == m[4].round() && m[5] == m[5].round() }
+
+/// Opens the picture of an element, if it is one. Its own transform and its opacity are open already.
+fn Painter.open_picture(mut p: Painter, faces: Vec<Face>, at: u64) {
+    let from = p.commands.len()
+    let is_apart = !is_on_whole_pixels(p.map())
+    match p.picture_at(at) {
+        .Nothing => {},
+        .LeftOut(kind) => p.pictures.push(OpenPicture { at, from: .None, first: from, kind, is_apart }),
+        .Sent(kind) => {
+            p.commands.push(.PushPicture { box: p.picture_box(faces, at), kind })
+            p.layers += 1
+            p.pictures.push(OpenPicture { at, from: .Some(from), first: from + 1, kind, is_apart })
+            p.check_depth(at, "animation")
+        },
+    }
+}
+
+/// Closes the picture of the element, if it is one, and warns about what the drawing does not do like Chromium.
+fn Painter.close_picture(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
+    if p.pictures.is_empty() || p.pictures[p.pictures.len() - 1].at != at { return }
+    let one = p.pictures.pop() ?? return
+    let seen = p.contents_from(images, one.first)
+    let s = p.boxes[at].style
+    let is_seen = seen.drawn > 0 && s.opacity > 0.0 && p.is_on_page(around_both(whole_box(p, at), seen.area))
+    let .Some(from) = one.from else {
+        if is_seen { p.warn_of_picture(at, "a browser draws this element once and then moves the finished picture. That is not supported for one that is skewed, mirrored or scaled more in one direction than in the other, nor inside of another such element, of a blur or of a `backdrop-filter`. So the picture may differ. Look at its edges and its text", "Turn, scale or fade only one of the elements in each other, or compute it from useCurrentFrame().") }
+        return
+    }
+    if p.commands[from] is .PushPicture { box, kind } {
+        // What is drawn further out than any box, such as a line under a text.
+        let all = Extent { left: box.x.to_f64(), top: box.y.to_f64(), right: box.x.to_f64() + box.width.to_f64(), bottom: box.y.to_f64() + box.height.to_f64() }
+        let more = outward(around_both(all, seen.area))
+        if more != outward(all) { p.commands[from] = .PushPicture { box: bvideo.contract.Rect { x: f(more.left), y: f(more.top), width: f(more.right - more.left), height: f(more.bottom - more.top) }, kind } }
+        if is_seen {
+            let m = p.map()
+            if kind == .Filter && (m[1].abs() >= 0.000001 || m[2].abs() >= 0.000001 || m[0] < 0.0) {
+                p.warn_of_picture(at, "this element has an animation of `filter` and is turned, so the picture may differ. Look at its edges: they can be softer or harder than in a browser", "Put the turn on an element inside of the one with the animation, or compute the filter from useCurrentFrame().")
+            }
+            let together = seen.boxes.clone()
+            for one in seen.images { together.push(one) }
+            if seen.lone == .Some(false) {
+                p.warn_of_picture(at, "all that can be seen in this element is an image that is cut, or scaled more in one direction than in the other, so the picture may differ. Look at the image: it can be softer or sharper than in a browser", "Use an image file that has the shape it is shown in, or give the element a background.")
+            } else if seen.lone.is_none() && !are_covering(seen.boxes, all) && are_covering(together, all) {
+                p.warn_of_picture(at, "an image without transparency covers this element, and something else is drawn in it too, so the picture may differ. Look at its right and its lower edge: they can be softer or harder than in a browser", "Give the element an opaque background in one colour.")
+            }
+        }
+    }
+    p.commands.push(.PopPicture)
+    p.layers -= 1
+}
+
+/// Once in a frame for each reason.
+fn Painter.warn_of_picture(mut p: Painter, at: u64, why: str, fix: str) {
+    if p.pictures_told.insert(why.clone()) { p.found.warning("BV5013", "animation", why, p.boxes[at].source.clone(), fix) }
+}
+
+/// What is drawn in an element.
+priv struct Contents {
+    /// How many drawings can be seen.
+    drawn: u64
+    /// The box around them, without shadows and texts.
+    area: Extent
+    /// If an image is all there is: whether it is whole, not cut, and scaled by the same factor in both directions.
+    lone: Option<bool>
+    /// Upright square boxes without transparency, and images whose files have no way to store it.
+    boxes: Vec<Extent>
+    images: Vec<Extent>
+}
+
+/// What is open around a drawing. `is_plain` says that it is drawn as it is: neither faint, nor for a mask, nor in a round or a turned clip.
+@derive(Copy)
+priv struct Within { cut: Extent, is_plain: bool }
+
+/// Looks through all commands from `first` on.
+fn Painter.contents_from(p: Painter, images: Vec<ImageFacts>, first: u64) -> Contents {
+    let out = Contents { drawn: 0, area: NOWHERE, lone: .None, boxes: [], images: [] }
+    let open: Vec<Within> = [Within { cut: EVERYWHERE, is_plain: true }]
+    // The transform that is open with each of them.
+    let maps: Vec<[f64; 6]> = [UNMOVED]
+    for i in first..p.commands.len() {
+        let here = open[open.len() - 1]
+        let m = maps[maps.len() - 1]
+        let is_straight = (m[1] == 0.0 && m[2] == 0.0) || (m[0] == 0.0 && m[3] == 0.0)
+        let command = p.commands[i]
+        let next: Option<Within> = match command {
+            .PushTransform { .. } => .Some(here),
+            .PushClip { shape } | .PushClipPath { shape } => .Some(Within { cut: both(here.cut, mapped(m, extent_of(shape.rect))), is_plain: here.is_plain && is_straight && shape.radii == SQUARE_RADII }),
+            .PushLayer { opacity } => .Some(Within { is_plain: here.is_plain && opacity == 1.0, ..here }),
+            .PushFilter { .. } | .PushBackdrop { .. } | .PushMask | .PushPicture { .. } => .Some(Within { is_plain: false, ..here }),
+            _ => .None,
+        }
+        if next is .Some(n) {
+            open.push(n)
+            maps.push(if command is .PushTransform { matrix: t, .. } { times(m, [t.a.to_f64(), t.b.to_f64(), t.c.to_f64(), t.d.to_f64(), t.e.to_f64(), t.f.to_f64()]) } else { m })
+            continue
+        }
+        match command {
+            .PopTransform | .PopClip | .PopClipPath | .PopLayer | .PopFilter | .PopBackdrop | .PopMask | .PopPicture => {
+                if open.len() > 1 {
+                    open.truncate(open.len() - 1)
+                    maps.truncate(maps.len() - 1)
+                }
+                continue
+            },
+            .UseMask => continue,
+            _ => {},
+        }
+        let drawing = drawing_in(command)
+        if !drawing.is_seen { continue }
+        out.drawn += 1
+        out.lone = .None
+        let .Some(rect) = drawing.rect else { continue }
+        let whole = mapped(m, extent_of(rect))
+        let shown = both(whole, here.cut)
+        if shown.left >= shown.right || shown.top >= shown.bottom { continue }
+        out.area = around_both(out.area, shown)
+        if drawing.image is .Some((number, part)) {
+            let facts = images.find({ one => one.sha256 == p.resources[number.to_u64()].sha256 })
+            if out.drawn == 1 {
+                let is_even = false
+                if facts is .Some(file) {
+                    let (across, down) = ((m[0] * m[0] + m[1] * m[1]).sqrt() * rect.width.to_f64() / part.width.to_f64(), (m[2] * m[2] + m[3] * m[3]).sqrt() * rect.height.to_f64() / part.height.to_f64())
+                    let is_all = part == bvideo.contract.Rect { x: 0.0, y: 0.0, width: file.width.to_f32(), height: file.height.to_f32() }
+                    is_even = is_all && here.is_plain && shown == whole && (across - down).abs() <= 0.00001 * std.f64.max(across, down)
+                }
+                out.lone = .Some(is_even)
+            }
+            if here.is_plain && is_straight && facts is .Some(file) && file.opaque { out.images.push(shown) }
+        } else if here.is_plain && is_straight && drawing.is_opaque_box { out.boxes.push(shown) }
+    }
+    out
+}
+
+priv const NOWHERE: Extent = Extent { left: 1e12, top: 1e12, right: -1e12, bottom: -1e12 }
+
+priv fn extent_of(r: bvideo.contract.Rect) -> Extent { Extent { left: r.x.to_f64(), top: r.y.to_f64(), right: r.x.to_f64() + r.width.to_f64(), bottom: r.y.to_f64() + r.height.to_f64() } }
+
+/// One drawing. `rect` is the box around it, and none for a shadow and a text. `image` has the number of its file
+/// and the part that is drawn.
+@derive(Copy)
+priv struct Drawn { is_seen: bool, rect: Option<bvideo.contract.Rect>, is_opaque_box: bool, image: Option<(u32, bvideo.contract.Rect)> }
+
+priv fn drawing_in(command: bvideo.contract.Command) -> Drawn {
+    let nothing = Drawn { is_seen: true, rect: .None, is_opaque_box: false, image: .None }
+    match command {
+        .FillRect { rect, color } => Drawn { is_seen: color.a > 0.0, rect: .Some(rect), is_opaque_box: color.a == 1.0, ..nothing },
+        .FillRoundedRect { shape, color } => Drawn { is_seen: color.a > 0.0, rect: .Some(shape.rect), is_opaque_box: color.a == 1.0 && shape.radii == SQUARE_RADII, ..nothing },
+        .FillLinearGradient { shape, stops, .. } => Drawn { rect: .Some(shape.rect), is_opaque_box: shape.radii == SQUARE_RADII && stops.all({ s => s.color.a == 1.0 }), ..nothing },
+        .FillRing { outer, color, .. } => Drawn { is_seen: color.a > 0.0, rect: .Some(outer.rect), ..nothing },
+        .DrawImage { image, from, to } => Drawn { rect: .Some(to), image: .Some((image, from)), ..nothing },
+        .DrawGlyphs { color, glyphs, .. } => Drawn { is_seen: color.a > 0.0 && !glyphs.is_empty(), ..nothing },
+        .BoxShadow { color, .. } => Drawn { is_seen: color.a > 0.0, ..nothing },
+        _ => nothing,
+    }
+}
+
+/// Whether these boxes leave nothing of `all` free. A free place has one whose left and upper neighbours are not free, so it begins at one of their sides.
+/// Of very many only the last ones count.
+priv fn are_covering(boxes: Vec<Extent>, all: Extent) -> bool {
+    let near: f64 = 0.001
+    let last = boxes[boxes.len() - std.num.min(boxes.len(), 32)..].to_vec()
+    let (xs, ys): (Vec<f64>, Vec<f64>) = ([all.left], [all.top])
+    for b in last {
+        if b.right > all.left && b.right < all.right - near { xs.push(b.right) }
+        if b.bottom > all.top && b.bottom < all.bottom - near { ys.push(b.bottom) }
+    }
+    ys.all({ y => xs.all({ x => last.any({ b => b.left <= x + near && x + near < b.right && b.top <= y + near && y + near < b.bottom }) }) })
+}
