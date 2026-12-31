@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { type ComponentType, createElement as h, type ReactNode, useState } from "react";
+import { type ComponentType, createElement as h, type ReactNode, useEffect, useState } from "react";
 import type { Diagnostic } from "../src/problem.ts";
 
 const { ask, Replayer } = await import("./engine-host.ts");
-const { Composition, Folder, Freeze, Loop, registerRoot, Series, Still, Track, useCurrentFrame, useVideoConfig } = await import("../src/index.ts");
+const { Composition, Folder, Freeze, getRemotionEnvironment, Loop, registerRoot, Series, Still, Track, useCurrentFrame, useDelayRender, useRemotionEnvironment, useVideoConfig } = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
 const { jsxDEV } = await import("../src/jsx-dev-runtime.ts");
 
@@ -35,6 +35,19 @@ const cases: Record<string, { show: ComponentType; text?: string; error?: RegExp
   TrackStyle: { show: () => h(Track, { style: {} } as never), error: /A <Track> has no element of its own, so it cannot have "style"/ },
 };
 
+/** Waits with the functions of the hook, and shows in how many frames the hooks gave something new. */
+let changed = 0;
+const Hooks = () => {
+  const frame = useCurrentFrame();
+  const [hooks, here] = [useDelayRender(), useRemotionEnvironment()];
+  const { delayRender, continueRender } = hooks;
+  const [handle] = useState(() => delayRender("hook"));
+  const [text, setText] = useState("waiting");
+  useEffect(() => void changed++, [hooks, here]);
+  useEffect(() => (setText(JSON.stringify(here)), continueRender(handle)), []);
+  return `${frame} ${text}`;
+};
+
 /** Shows at which frame it was built, and the frame now. */
 const Born = () => {
   const now = useCurrentFrame();
@@ -52,7 +65,7 @@ const video = { ...size, fps: 30, durationInFrames: 12 };
 let folder = "Inner-1";
 registerRoot(() => [
   h(Folder, { key: "outer", name: "Outer" }, h(Folder, { name: folder }, h(Still, { id: "Still", component: Config, ...size, defaultProps: { a: 1 } }), at(Still, { id: "Odd", component: Config, ...size, fps: 25, durationInFrames: 50, lazyComponent: () => {} }, 9))),
-  ...Object.entries({ ...Object.fromEntries(Object.entries(cases).map(([id, { show }]) => [id, show])), Scenes, Config }).map(([id, component]): ReactNode => h(Composition, { key: id, id, component, ...video })),
+  ...Object.entries({ ...Object.fromEntries(Object.entries(cases).map(([id, { show }]) => [id, show])), Scenes, Config, Hooks }).map(([id, component]): ReactNode => h(Composition, { key: id, id, component, ...video })),
 ]);
 
 const host = { engine, runJobs };
@@ -102,4 +115,14 @@ test("the name of a folder", async () => {
   await show("Scenes", 0);
   const { diagnostics } = await show("Config", 0);
   assert.match(diagnostics[0]!.message, /The name of a <Folder> may only have letters, digits, - and Chinese characters, but is "a b"/);
+});
+
+test("useDelayRender() and useRemotionEnvironment()", async () => {
+  // Docs, use-remotion-environment and get-remotion-environment: these fields.
+  const here = { isStudio: false, isRendering: true, isPlayer: false, isReadOnlyStudio: false, isClientSideRendering: false };
+  assert.deepEqual(getRemotionEnvironment(), here);
+  folder = "Inner-1";
+  await show("Scenes", 0);
+  for (const frame of [0, 1, 2]) assert.equal((await show("Hooks", frame)).text, `${frame} ${JSON.stringify(here)}`);
+  assert.equal(changed, 1, "the same objects in every frame, for the dependencies of an effect");
 });
