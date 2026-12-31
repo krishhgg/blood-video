@@ -613,6 +613,10 @@ test "gradients have ordered stops" {
 }
 
 test "opacity and colours are in range everywhere" {
+    assert list_verdict([], [.PushLayer { opacity: 0.0 }, .PopLayer])? == "ok"
+    for opacity in [-0.1f32, 1.1] {
+        assert list_verdict([], [.PushLayer { opacity }, .PopLayer])? == "opacity is outside 0 to 1"
+    }
     let half = Color { r: 0.5, g: 0.5, b: 0.5, a: 0.5 }
     assert color_verdicts(half)? == "ok"
     for (c, why) in [
