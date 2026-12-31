@@ -68,6 +68,8 @@ const KINDS = {
 };
 
 // In their own size with level edges.
+// Many of the boxes stand between pixels.
+const part = () => pick([0, 0, 0.5, 0.25, 0.37]);
 const level = () => pick(["scaleX(-1)", "scaleY(-1)", "rotate(90deg)", "rotate(180deg)", "rotate(270deg)", "translate(0.5px, 2.25px)", "translate(0.4px, 0.3px)", "translate(3px, 2px)"]);
 const LOOKS = {
   plain: () => ["", ""],
@@ -81,6 +83,9 @@ const LOOKS = {
   "cut off": () => ["; overflow: hidden", box("absolute", 30, 20, 90, 60, color())],
   "cut off in a round box": () => [`; overflow: hidden; border-radius: ${3 + below(18)}px`, box("absolute", 30, 20, 90, 60, color())],
   faded: () => ["; opacity: 0.6", box("absolute", 9, 9, 20, 20, color())],
+  "with a flat part": () => ["", box("absolute", 5 + below(20), 4 + below(12), 21, 13, color())],
+  "with two parts": () => ["", box("absolute", 5 + part(), 4 + part(), 20 + part(), 13 + part(), color(), box("absolute", 3 + part(), 2 + part(), 9 + part(), 5 + part(), color()))],
+  "with a part at the corner": () => ["", box("absolute", 0, 0, 21 + part(), 13 + part(), color())],
   "with a round part": () => ["", box("absolute", 9, 9, 20, 20, `${color()}; border-radius: 6px`)],
   "with a part between pixels": () => ["", box("absolute", 9.5, 9.25, 20.5, 20, color())],
   "with a scaled part": () => ["", box("absolute", 9, 9, 20, 20, `${color()}; transform: scale(1.3)`)],
@@ -93,7 +98,7 @@ for (const [name, look] of Object.entries(LOOKS)) {
     SHAPES[`${place}, level, ${name}`] = () => {
       const [style, contents] = look();
       const [w, h] = pick([[60, 40], [61, 40], [60.5, 40.5], [57, 43]]);
-      const one = box(place === "own" ? "fixed" : "absolute", 61 + below(20), 37 + below(12), w, h, `${color()}${style}; transform: ${level()}`, contents);
+      const one = box(place === "own" ? "fixed" : "absolute", 61 + below(20) + part(), 37 + below(12) + part(), w, h, `${color()}${style}; transform: ${level()}`, contents);
       return place === "own" ? one : wide() + one;
     };
   }
