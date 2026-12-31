@@ -323,6 +323,62 @@ test "shadows, transforms and origins" {
     assert origin("3px") == (.Px(3.0), HALF)
 }
 
+test "single transforms and layers join the list" {
+    let quarter = Transform.Rotate(90.0)
+    // In this order, whatever comes first.
+    assert styled("scale: 2; transform: rotate(1deg); rotate: 90deg; translate: 10% 3px").transform == [Transform.Translate { x: .Percent(10.0), y: .Px(3.0) }, quarter, .Scale { x: 2.0, y: 2.0 }, .Rotate(1.0)]
+    assert styled("translate: 1em; font-size: 20px").transform == [Transform.Translate { x: .Px(20.0), y: .Px(0.0) }]
+    assert styled("translate: 1px 2px 0; scale: 50% 2 1").transform == [Transform.Translate { x: .Px(1.0), y: .Px(2.0) }, .Scale { x: 0.5, y: 2.0 }]
+    for css in ["rotate: 0.25turn", "rotate: z 90deg", "rotate: 90deg z", "rotate: 0 0 1 90deg"] { assert styled(css).transform == [quarter] }
+    assert styled("rotate: 90deg; rotate: none; translate: none; scale: none").transform == []
+    assert styled("transform: translateZ(0)").transform == [Transform.MoveInSpace { x: .Px(0.0), y: .Px(0.0), z: 0.0 }]
+    assert styled("transform: translate3d(1px, 2%, 3px) scale(2)").transform == [Transform.MoveInSpace { x: .Px(1.0), y: .Percent(2.0), z: 3.0 }, .Scale { x: 2.0, y: 2.0 }]
+    for bad in ["rotate: 0", "rotate: 1 0 90deg", "rotate: x x 90deg", "rotate: z 90deg z", "rotate: z", "scale: 1px", "scale: 1 1 1 1", "translate: 1px 2px 0%", "translate: 1px, 2px", "transform: translateZ(0%)", "transform: translate3d(1px, 2px)", "transform: scale3d(1, 2)", "transform: rotate3d(1, 0, 90deg)", "transform: rotateX(5)", "transform: matrix3d(1, 0, 0, 0, 0, 1)", "transform: perspective(200px)", "transform: matrix3d(1, 0, 0, 0.01, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)", "transform: matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2)", "transform-style: 3d", "backface-visibility: none"] {
+        assert "$bad: ${std.text.join(refusals(bad), " ")}" == "$bad: BV2002"
+    }
+}
+
+test "transforms with a depth are read" {
+    let x = Transform.TurnInSpace { x: 1.0, y: 0.0, z: 0.0, degrees: 90.0 }
+    for css in ["transform: rotateX(90deg)", "transform: rotate3d(3, 0, 0, 90deg)", "rotate: x 90deg", "rotate: 90deg x", "rotate: 1 0 0 90deg", "rotate: 90deg 2 0 0"] { assert "$css ${styled(css).transform == [x]}" == "$css true" }
+    assert styled("transform: rotate3d(0, 0, 0, 90deg)").transform == [Transform.TurnInSpace { x: 0.0, y: 0.0, z: 0.0, degrees: 0.0 }]
+    assert styled("transform: scaleZ(2) scale3d(1, 50%, 3)").transform == [Transform.ScaleInSpace { x: 1.0, y: 1.0, z: 2.0 }, .ScaleInSpace { x: 1.0, y: 0.5, z: 3.0 }]
+    assert styled("scale: 1 1 2; translate: 1px 2px 3px").transform == [Transform.MoveInSpace { x: .Px(1.0), y: .Px(2.0), z: 3.0 }, .ScaleInSpace { x: 1.0, y: 1.0, z: 2.0 }]
+    assert has_depth(styled("transform: matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)").transform) && !has_depth(styled("translate: 1px 2px 0; rotate: z 4deg; scale: 2 2 1; transform: rotateZ(3deg)").transform)
+    let s = styled("transform-style: preserve-3d; -webkit-backface-visibility: hidden")
+    assert s.keeps_depth && s.hides_back
+    // Neither goes on to the children.
+    let found = Findings { list: [] }
+    let child = child_of("transform-style: preserve-3d; backface-visibility: hidden", "", mut found)
+    assert !child.keeps_depth && !child.hides_back && found.list == []
+    let child = child_of("transform-style: preserve-3d; backface-visibility: hidden", "transform-style: inherit; backface-visibility: inherit", mut found)
+    assert child.keeps_depth && child.hides_back && found.list == []
+}
+
+test "a depth is read with the size of the letters" {
+    for (depth, z) in [("0", 0.0f64), ("1em", 20.0), ("-1em", -20.0), ("0.01px", 0.01), ("calc(1em - 20px)", 0.0), ("max(0px, 1em)", 20.0)] {
+        for css in ["transform: translateZ($depth)", "transform: translate3d(0, 0, $depth)"] { assert "$css ${styled("font-size: 20px; $css").transform == [Transform.MoveInSpace { x: .Px(0.0), y: .Px(0.0), z }]}" == "$css true" }
+    }
+    for depth in ["1%", "max(0%, 0px)", "calc(infinity * 1px)"] { for css in ["transform: translateZ($depth)", "translate: 4px 2px $depth"] { assert "$css ${refusals(css) == ["BV2002"]}" == "$css true" } }
+}
+
+test "a radius can be infinite, and nothing else" {
+    let far = Length.Px(std.f64.INFINITY)
+    for css in ["calc(infinity * 1px)", "calc(1px * Infinity)", "calc(2 * infinity * 1em + 3px)", "max(4px, infinity * 1px)", "calc(1px - -1px * infinity)"] {
+        assert styled("border-radius: $css").corners.c == Corner { x: far, y: far }
+    }
+    assert styled("border-top-left-radius: calc(infinity * 1px) 2px").corners.a == Corner { x: far, y: .Px(2.0) }
+    assert styled("border-radius: min(4px, infinity * 1px)").corners.a.x == .Px(4.0)
+    assert styled("border-radius: 10000000px").corners.a.x == .Px(10_000_000.0)
+    for bad in ["border-radius: calc(infinity * 1%)", "border-radius: calc(infinity * 0px)", "border-radius: calc(1px * infinity - 1px * infinity)", "border-radius: max(10%, infinity * 1px)", "border-radius: calc(-1 * infinity * 1px)", "border-radius: infinity", "border-radius: calc(10% + infinity * 1px)",
+        // What is not a number stays so inside of `min()` and `max()`.
+        "border-radius: max(4px, infinity * 1px - infinity * 1px)", "border-radius: min(infinity * 1px - infinity * 1px, 4px)", "border-radius: max(4px, infinity * 0px)", "border-radius: min(0 * infinity * 1px, 4px)", "width: calc(infinity * 1px)", "line-height: calc(infinity)", "line-height: calc(infinity * 0)", "padding: calc(infinity * 1px)", "margin: calc(1px / (infinity * 1))",
+        // Too large without `infinity`.
+        "border-radius: calc(1px${std.text.repeat(" * 1000000000", 40)})"] {
+        assert refusals(bad) == ["BV2002"]
+    }
+}
+
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]

@@ -1,0 +1,53 @@
+/// Random elements with a depth against their pictures in Chromium: `testdata/flat_3d.tsv` and `flat_3d.png`.
+namespace bvideo.scene
+
+/// How many cells differ by more than the line allows, and what else there is of each kind. The line was written down
+/// before the pictures were taken. Without a warning, no pixel is more than 2 steps of 255 away. Letters and round
+/// corners always differ a little: up to 100 pixels may, with an SSIM of 0.99. With a warning, up to 800 of the 19,200
+/// pixels may be more than 16 steps away, with an SSIM of 0.97.
+priv fn judged_in_space() -> (str, Vec<str>) needs { std.sys.Fs, std.tasks.Tasks } fails { image.Error, std.sys.IoError, std.Malformed, std.NotFound, font.Malformed, font.Unsupported, bvideo.draw.Error, BadScene } {
+    let want = image.decode(std.sys.Fs.read("pkg/scene/testdata/flat_3d.png")?, image.Caps.default())?
+    let fonts = faces()?
+    let names = ["poppins/Poppins-Regular", "poppins/Poppins-Bold"]
+    for i in 0..names.len() { fonts[i].sha256 = [(i + 1).to_u8(); 32] }
+    let (cell, refused, warned) = (0u64, 0u64, 0u64)
+    let bad: Vec<str> = []
+    for line in std.sys.Fs.read_text("pkg/scene/testdata/flat_3d.tsv")?.lines() {
+        let field = line.split("\t")
+        let (left, top) = (cell % 10 * 160, cell / 10 * 120)
+        cell += 1
+        let t = Tree.new()
+        t.apply(operations(field[1]))?
+        let laid = lay_out_in_block(t, [], fonts, 160, 120)
+        if !laid.found.list.is_empty() { refused += 1; continue }
+        let Painted { list, found, .. } = paint(move laid, [], fonts, 160, 120)
+        if found.list.any({ d => d.severity == .Error }) { refused += 1; continue }
+        list.commands.insert(0, .FillRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: 160.0, height: 120.0 }, color: color(255, 255, 255) })?
+        let drawer = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
+        for i in 0..names.len() { drawer.add_font([(i + 1).to_u8(); 32], 0, font.parse(std.sys.Fs.read("fixtures/fonts/${names[i]}.ttf")?)?) }
+        let ours = drawer.draw(list, [])?.bytes
+        let theirs: Vec<u8> = []
+        for y in top..top + 120 { for x in left..left + 160 { for k in 0..4 { theirs.push(want.pixels[(y * 1600 + x) * 4 + k]) } } }
+        let (over_2, over_16) = (0u64, 0u64)
+        for i in 0..19200u64 {
+            let most = 0u8
+            for k in 0..3u64 { most = std.num.max(most, std.num.max(ours[i * 4 + k], theirs[i * 4 + k]) - std.num.min(ours[i * 4 + k], theirs[i * 4 + k])) }
+            if most > 2 { over_2 += 1 }
+            if most > 16 { over_16 += 1 }
+        }
+        let alike = ssim(ours, theirs, 160, (0, 0, 160, 120))
+        let is_soft = field[1].contains("radius") || field[1].contains("Poppins")
+        let is_good = if !found.list.is_empty() { over_16 <= 800 && alike >= 0.97 } else if is_soft { over_2 <= 100 && alike >= 0.99 } else { over_2 == 0 }
+        if !found.list.is_empty() { warned += 1 }
+        if !is_good { bad.push("${field[0]} $cell: $over_2 $over_16 $alike") }
+    }
+    ("$cell cells, $refused refused, $warned with a warning", bad)
+}
+
+test "random elements with a depth are as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (all, bad) = judged_in_space()?
+        // The kinds "between" and "made flat" are the refused ones, 20 cells each.
+        assert "$all: ${std.text.join(bad, "; ")}" == "160 cells, 40 refused, 101 with a warning: "
+    }
+}

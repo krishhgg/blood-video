@@ -24,18 +24,18 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 53] = [
-    ("backdrop-filter", "none"), ("backface-visibility", "visible"),
+priv const WITHOUT_EFFECT: [(str, str); 48] = [
+    ("backdrop-filter", "none"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
-    ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
+    ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
-    ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
+    ("vertical-align", "baseline"), ("visibility", "visible"),
     ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
 ]
 
@@ -89,6 +89,7 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
     let Cascade { style, .. } = move c
     let color = style.text.color
     let sides = style.sides
+    style.transform = style.moves.in_order()
     style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
     style
 }
@@ -289,7 +290,12 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "background" => read_background(mut v, em, current, mut c.style)?,
         "background-size" | "background-position" | "background-position-x" | "background-position-y" | "background-repeat" => read_background_part(name, mut v, em, mut c.style.lie)?,
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
-        "transform" => c.style.transform = read_transforms(mut v, em)?,
+        "transform" => c.style.moves.list = read_transforms(mut v, em)?,
+        "translate" => c.style.moves.translate = if v.take_word("none") { .None } else { .Some(read_translate(mut v, em)?) },
+        "rotate" => c.style.moves.rotate = if v.take_word("none") { .None } else { .Some(read_rotate(mut v)?) },
+        "scale" => c.style.moves.scale = if v.take_word("none") { .None } else { .Some(read_single_scale(mut v)?) },
+        "transform-style" => c.style.keeps_depth = pick(mut v, [("flat", false), ("preserve-3d", true)])?,
+        "backface-visibility" => c.style.hides_back = pick(mut v, [("visible", false), ("hidden", true)])?,
         "transform-origin" => {
             let (x, y) = read_origin(mut v, em)?
             c.style.origin_x = x
@@ -460,14 +466,25 @@ priv fn at_value(v: Values) -> bool {
 priv fn at_side(v: Values) -> bool { at_value(v) && !(v.tokens[v.at] is .Word { name: "round", .. }) }
 
 priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
-    let x = read_sides(mut v, { mut v => read_extent(mut v, em)? })?
-    let y = if v.take(.Slash) { read_sides(mut v, { mut v => read_extent(mut v, em)? })? } else { x }
+    let x = read_sides(mut v, { mut v => read_radius(mut v, em)? })?
+    let y = if v.take(.Slash) { read_sides(mut v, { mut v => read_radius(mut v, em)? })? } else { x }
     Four { a: Corner { x: x.a, y: y.a }, b: Corner { x: x.b, y: y.b }, c: Corner { x: x.c, y: y.c }, d: Corner { x: x.d, y: y.d } }
 }
 
 priv fn read_corner(mut v: Values, em: f64) -> Corner fails { BadValue } {
-    let x = read_extent(mut v, em)?
-    Corner { x, y: if v.is_empty() { x } else { read_extent(mut v, em)? } }
+    let x = read_radius(mut v, em)?
+    Corner { x, y: if v.is_empty() { x } else { read_radius(mut v, em)? } }
+}
+
+/// The only length that can be infinite. It stays infinite in the style, so no radius in px is taken for one.
+priv fn read_radius(mut v: Values, em: f64) -> Length fails { BadValue } {
+    if v.is_at_sum() {
+        let start = v.at
+        let sum = read_sum(mut v, em)?
+        if !sum.has_share && sum.amount == std.f64.INFINITY { return .Px(std.f64.INFINITY) }
+        v.at = start
+    }
+    read_extent(mut v, em)?
 }
 
 /// The width, style and colour of one side, in any order. The style has to be there to have a line.
@@ -794,6 +811,34 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
             },
             "translatex" => .Translate { x: read_length(mut v, em)?, y: ZERO },
             "translatey" => .Translate { x: ZERO, y: read_length(mut v, em)? },
+            "translatez" => .MoveInSpace { x: ZERO, y: ZERO, z: read_px(mut v, em)? },
+            "translate3d" => {
+                let x = read_length(mut v, em)?
+                v.expect(.Comma)?
+                let y = read_length(mut v, em)?
+                v.expect(.Comma)?
+                Transform.MoveInSpace { x, y, z: read_px(mut v, em)? }
+            },
+            "scalez" => .ScaleInSpace { x: 1.0, y: 1.0, z: read_ratio(mut v)? },
+            "scale3d" => {
+                let x = read_ratio(mut v)?
+                v.expect(.Comma)?
+                let y = read_ratio(mut v)?
+                v.expect(.Comma)?
+                Transform.ScaleInSpace { x, y, z: read_ratio(mut v)? }
+            },
+            "rotatex" => .TurnInSpace { x: 1.0, y: 0.0, z: 0.0, degrees: read_angle(mut v)? },
+            "rotatey" => .TurnInSpace { x: 0.0, y: 1.0, z: 0.0, degrees: read_angle(mut v)? },
+            "rotate3d" => {
+                let x = read_number(mut v)?
+                v.expect(.Comma)?
+                let y = read_number(mut v)?
+                v.expect(.Comma)?
+                let z = read_number(mut v)?
+                v.expect(.Comma)?
+                turn_around(x, y, z, read_angle(mut v)?)
+            },
+            "matrix3d" => read_solid(mut v)?,
             "scale" => {
                 let x = read_ratio(mut v)?
                 Transform.Scale { x, y: if v.take(.Comma) { read_ratio(mut v)? } else { x } }
@@ -813,6 +858,60 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
         v.expect(.Close)?
     }
     out
+}
+
+/// A turn around this axis.
+priv fn turn_around(x: f64, y: f64, z: f64, degrees: f64) -> Transform {
+    let long = (x * x + y * y + z * z).sqrt()
+    if long == 0.0 || !long.is_finite() { return .TurnInSpace { x: 0.0, y: 0.0, z: 0.0, degrees: 0.0 } }
+    .TurnInSpace { x: x / long, y: y / long, z: z / long, degrees }
+}
+
+// The three properties of CSS Transforms 2, section 5. `testdata/check_transforms.mjs` shows that they are the same as
+// a list, also with a third value that does nothing.
+priv fn read_translate(mut v: Values, em: f64) -> Transform fails { BadValue } {
+    let x = read_length(mut v, em)?
+    let y = if v.is_empty() { ZERO } else { read_length(mut v, em)? }
+    let z = if v.is_empty() { 0.0 } else { read_px(mut v, em)? }
+    if z == 0.0 { .Translate { x, y } } else { .MoveInSpace { x, y, z } }
+}
+
+/// `x`, `y`, `z` or three numbers.
+priv fn take_axis(mut v: Values) -> Option<(f64, f64, f64)> fails { BadValue } {
+    if v.take_word("x") { return .Some((1.0, 0.0, 0.0)) }
+    if v.take_word("y") { return .Some((0.0, 1.0, 0.0)) }
+    if v.take_word("z") { return .Some((0.0, 0.0, 1.0)) }
+    if v.is_empty() || !(v.tokens[v.at] is .Number { .. }) { return .None }
+    let x = read_number(mut v)?
+    let y = read_number(mut v)?
+    .Some((x, y, read_number(mut v)?))
+}
+
+priv fn read_rotate(mut v: Values) -> Transform fails { BadValue } {
+    let before = take_axis(mut v)?
+    // Here 0 needs a unit, other than in `rotate()`.
+    if v.is_empty() || !(v.tokens[v.at] is .Dimension { .. }) { fail BadValue {} }
+    let angle = read_angle(mut v)?
+    let (x, y, z) = before ?? take_axis(mut v)? ?? (0.0, 0.0, 1.0)
+    if (x, y, z) == (0.0, 0.0, 1.0) { .Rotate(angle) } else { turn_around(x, y, z, angle) }
+}
+
+priv fn read_single_scale(mut v: Values) -> Transform fails { BadValue } {
+    let x = read_ratio(mut v)?
+    let y = if v.is_empty() { x } else { read_ratio(mut v)? }
+    let z = if v.is_empty() { 1.0 } else { read_ratio(mut v)? }
+    if z == 1.0 { .Scale { x, y } } else { .ScaleInSpace { x, y, z } }
+}
+
+/// `matrix3d()`. A fourth row other than 0 0 0 1 is a perspective, which is not supported.
+priv fn read_solid(mut v: Values) -> Transform fails { BadValue } {
+    let n: Vec<f64> = []
+    for i in 0..16 {
+        if i > 0 { v.expect(.Comma)? }
+        n.push(read_number(mut v)?)
+    }
+    if n[3] != 0.0 || n[7] != 0.0 || n[11] != 0.0 || n[15] != 1.0 { fail BadValue {} }
+    .MatrixInSpace([n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13], n[14], n[15]])
 }
 
 priv fn read_matrix(mut v: Values) -> bvideo.contract.Transform fails { BadValue } {

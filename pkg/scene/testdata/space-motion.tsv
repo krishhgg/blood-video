@@ -1,0 +1,528 @@
+start	translate	none	0	translate
+way	translate	none	0	0px	0px	0px	0px
+start	translate	none	10px	translate
+way	translate	none	10px	0px	2.5px	5px	9px
+start	translate	none	10px 20%	translate
+way	translate	none	10px 20%	0px 0%	2.5px 5%	5px 10%	9px 18%
+start	translate	none	calc(10% + 3px) 2px	translate
+way	translate	none	calc(10% + 3px) 2px	0%	calc(2.5% + 0.75px) 0.5px	calc(5% + 1.5px) 1px	calc(9% + 2.7px) 1.8px
+start	translate	none	1px 2px 3px	translate
+way	translate	none	1px 2px 3px	0px	0.25px 0.5px 0.75px	0.5px 1px 1.5px	0.9px 1.8px 2.7px
+start	translate	none	0 0 -8px	translate
+way	translate	none	0 0 -8px	0px	0px 0px -2px	0px 0px -4px	0px 0px -7.2px
+start	translate	0	none	translate
+way	translate	0	none	0px	0px	0px	0px
+start	translate	0	10px	translate
+way	translate	0	10px	0px	2.5px	5px	9px
+start	translate	0	10px 20%	translate
+way	translate	0	10px 20%	0px 0%	2.5px 5%	5px 10%	9px 18%
+start	translate	0	calc(10% + 3px) 2px	translate
+way	translate	0	calc(10% + 3px) 2px	0%	calc(2.5% + 0.75px) 0.5px	calc(5% + 1.5px) 1px	calc(9% + 2.7px) 1.8px
+start	translate	0	1px 2px 3px	translate
+way	translate	0	1px 2px 3px	0px	0.25px 0.5px 0.75px	0.5px 1px 1.5px	0.9px 1.8px 2.7px
+start	translate	0	0 0 -8px	translate
+way	translate	0	0 0 -8px	0px	0px 0px -2px	0px 0px -4px	0px 0px -7.2px
+start	translate	10px	none	translate
+way	translate	10px	none	10px	7.5px	5px	1px
+start	translate	10px	0	translate
+way	translate	10px	0	10px	7.5px	5px	1px
+start	translate	10px	10px 20%	translate
+way	translate	10px	10px 20%	10px 0%	10px 5%	10px 10%	10px 18%
+start	translate	10px	calc(10% + 3px) 2px	translate
+way	translate	10px	calc(10% + 3px) 2px	calc(0% + 10px)	calc(2.5% + 8.25px) 0.5px	calc(5% + 6.5px) 1px	calc(9% + 3.7px) 1.8px
+start	translate	10px	1px 2px 3px	translate
+way	translate	10px	1px 2px 3px	10px	7.75px 0.5px 0.75px	5.5px 1px 1.5px	1.9px 1.8px 2.7px
+start	translate	10px	0 0 -8px	translate
+way	translate	10px	0 0 -8px	10px	7.5px 0px -2px	5px 0px -4px	1px 0px -7.2px
+start	translate	10px 20%	none	translate
+way	translate	10px 20%	none	10px 20%	7.5px 15%	5px 10%	1px 2%
+start	translate	10px 20%	0	translate
+way	translate	10px 20%	0	10px 20%	7.5px 15%	5px 10%	1px 2%
+start	translate	10px 20%	10px	translate
+way	translate	10px 20%	10px	10px 20%	10px 15%	10px 10%	10px 2%
+start	translate	10px 20%	calc(10% + 3px) 2px	translate
+way	translate	10px 20%	calc(10% + 3px) 2px	calc(0% + 10px) 20%	calc(2.5% + 8.25px) calc(15% + 0.5px)	calc(5% + 6.5px) calc(10% + 1px)	calc(9% + 3.7px) calc(2% + 1.8px)
+start	translate	10px 20%	1px 2px 3px	translate
+way	translate	10px 20%	1px 2px 3px	10px 20%	7.75px calc(15% + 0.5px) 0.75px	5.5px calc(10% + 1px) 1.5px	1.9px calc(2% + 1.8px) 2.7px
+start	translate	10px 20%	0 0 -8px	translate
+way	translate	10px 20%	0 0 -8px	10px 20%	7.5px 15% -2px	5px 10% -4px	1px 2% -7.2px
+start	translate	calc(10% + 3px) 2px	none	translate
+way	translate	calc(10% + 3px) 2px	none	calc(10% + 3px) 2px	calc(7.5% + 2.25px) 1.5px	calc(5% + 1.5px) 1px	calc(1% + 0.3px) 0.2px
+start	translate	calc(10% + 3px) 2px	0	translate
+way	translate	calc(10% + 3px) 2px	0	calc(10% + 3px) 2px	calc(7.5% + 2.25px) 1.5px	calc(5% + 1.5px) 1px	calc(1% + 0.3px) 0.2px
+start	translate	calc(10% + 3px) 2px	10px	translate
+way	translate	calc(10% + 3px) 2px	10px	calc(10% + 3px) 2px	calc(7.5% + 4.75px) 1.5px	calc(5% + 6.5px) 1px	calc(1% + 9.3px) 0.2px
+start	translate	calc(10% + 3px) 2px	10px 20%	translate
+way	translate	calc(10% + 3px) 2px	10px 20%	calc(10% + 3px) calc(0% + 2px)	calc(7.5% + 4.75px) calc(5% + 1.5px)	calc(5% + 6.5px) calc(10% + 1px)	calc(1% + 9.3px) calc(18% + 0.2px)
+start	translate	calc(10% + 3px) 2px	1px 2px 3px	translate
+way	translate	calc(10% + 3px) 2px	1px 2px 3px	calc(10% + 3px) 2px	calc(7.5% + 2.5px) 2px 0.75px	calc(5% + 2px) 2px 1.5px	calc(1% + 1.2px) 2px 2.7px
+start	translate	calc(10% + 3px) 2px	0 0 -8px	translate
+way	translate	calc(10% + 3px) 2px	0 0 -8px	calc(10% + 3px) 2px	calc(7.5% + 2.25px) 1.5px -2px	calc(5% + 1.5px) 1px -4px	calc(1% + 0.3px) 0.2px -7.2px
+start	translate	1px 2px 3px	none	translate
+way	translate	1px 2px 3px	none	1px 2px 3px	0.75px 1.5px 2.25px	0.5px 1px 1.5px	0.1px 0.2px 0.3px
+start	translate	1px 2px 3px	0	translate
+way	translate	1px 2px 3px	0	1px 2px 3px	0.75px 1.5px 2.25px	0.5px 1px 1.5px	0.1px 0.2px 0.3px
+start	translate	1px 2px 3px	10px	translate
+way	translate	1px 2px 3px	10px	1px 2px 3px	3.25px 1.5px 2.25px	5.5px 1px 1.5px	9.1px 0.2px 0.3px
+start	translate	1px 2px 3px	10px 20%	translate
+way	translate	1px 2px 3px	10px 20%	1px calc(0% + 2px) 3px	3.25px calc(5% + 1.5px) 2.25px	5.5px calc(10% + 1px) 1.5px	9.1px calc(18% + 0.2px) 0.3px
+start	translate	1px 2px 3px	calc(10% + 3px) 2px	translate
+way	translate	1px 2px 3px	calc(10% + 3px) 2px	calc(0% + 1px) 2px 3px	calc(2.5% + 1.5px) 2px 2.25px	calc(5% + 2px) 2px 1.5px	calc(9% + 2.8px) 2px 0.3px
+start	translate	1px 2px 3px	0 0 -8px	translate
+way	translate	1px 2px 3px	0 0 -8px	1px 2px 3px	0.75px 1.5px 0.25px	0.5px 1px -2.5px	0.1px 0.2px -6.9px
+start	translate	0 0 -8px	none	translate
+way	translate	0 0 -8px	none	0px 0px -8px	0px 0px -6px	0px 0px -4px	0px 0px -0.8px
+start	translate	0 0 -8px	0	translate
+way	translate	0 0 -8px	0	0px 0px -8px	0px 0px -6px	0px 0px -4px	0px 0px -0.8px
+start	translate	0 0 -8px	10px	translate
+way	translate	0 0 -8px	10px	0px 0px -8px	2.5px 0px -6px	5px 0px -4px	9px 0px -0.8px
+start	translate	0 0 -8px	10px 20%	translate
+way	translate	0 0 -8px	10px 20%	0px 0% -8px	2.5px 5% -6px	5px 10% -4px	9px 18% -0.8px
+start	translate	0 0 -8px	calc(10% + 3px) 2px	translate
+way	translate	0 0 -8px	calc(10% + 3px) 2px	0% 0px -8px	calc(2.5% + 0.75px) 0.5px -6px	calc(5% + 1.5px) 1px -4px	calc(9% + 2.7px) 1.8px -0.8px
+start	translate	0 0 -8px	1px 2px 3px	translate
+way	translate	0 0 -8px	1px 2px 3px	0px 0px -8px	0.25px 0.5px -5.25px	0.5px 1px -2.5px	0.9px 1.8px 1.9px
+start	rotate	none	0deg	rotate
+way	rotate	none	0deg	0deg	0deg	0deg	0deg
+start	rotate	none	30deg	rotate
+way	rotate	none	30deg	0deg	7.5deg	15deg	27deg
+start	rotate	none	x 40deg	rotate
+way	rotate	none	x 40deg	x 0deg	x 10deg	x 20deg	x 36deg
+start	rotate	none	y 40deg	rotate
+way	rotate	none	y 40deg	y 0deg	y 10deg	y 20deg	y 36deg
+start	rotate	none	1 1 0 70deg	rotate
+way	rotate	none	1 1 0 70deg	0.707107 0.707107 0 0deg	0.707107 0.707107 0 17.5deg	0.707107 0.707107 0 35deg	0.707107 0.707107 0 63deg
+start	rotate	none	2 2 0 100deg	rotate
+way	rotate	none	2 2 0 100deg	0.707107 0.707107 0 0deg	0.707107 0.707107 0 25deg	0.707107 0.707107 0 50deg	0.707107 0.707107 0 90deg
+start	rotate	none	200deg	rotate
+way	rotate	none	200deg	0deg	50deg	100deg	180deg
+start	rotate	0deg	none	rotate
+way	rotate	0deg	none	0deg	0deg	0deg	0deg
+start	rotate	0deg	30deg	rotate
+way	rotate	0deg	30deg	0deg	7.5deg	15deg	27deg
+start	rotate	0deg	x 40deg	rotate
+way	rotate	0deg	x 40deg	x 0deg	x 10deg	x 20deg	x 36deg
+start	rotate	0deg	y 40deg	rotate
+way	rotate	0deg	y 40deg	y 0deg	y 10deg	y 20deg	y 36deg
+start	rotate	0deg	1 1 0 70deg	rotate
+way	rotate	0deg	1 1 0 70deg	0.707107 0.707107 0 0deg	0.707107 0.707107 0 17.5deg	0.707107 0.707107 0 35deg	0.707107 0.707107 0 63deg
+start	rotate	0deg	2 2 0 100deg	rotate
+way	rotate	0deg	2 2 0 100deg	0.707107 0.707107 0 0deg	0.707107 0.707107 0 25deg	0.707107 0.707107 0 50deg	0.707107 0.707107 0 90deg
+start	rotate	0deg	200deg	rotate
+way	rotate	0deg	200deg	0deg	50deg	100deg	180deg
+start	rotate	30deg	none	rotate
+way	rotate	30deg	none	30deg	22.5deg	15deg	3deg
+start	rotate	30deg	0deg	rotate
+way	rotate	30deg	0deg	30deg	22.5deg	15deg	3deg
+start	rotate	30deg	x 40deg	rotate
+way	rotate	30deg	x 40deg	30deg	0.408432 0 0.912789 24.9036deg	0.797414 0 0.603432 25.3692deg	0.996303 0 0.0859036 36.2176deg
+start	rotate	30deg	y 40deg	rotate
+way	rotate	30deg	y 40deg	30deg	0 0.408432 0.912789 24.9036deg	0 0.797414 0.603432 25.3692deg	0 0.996303 0.0859036 36.2176deg
+start	rotate	30deg	1 1 0 70deg	rotate
+way	rotate	30deg	1 1 0 70deg	30deg	0.430025 0.430025 0.793824 29.2579deg	0.644527 0.644527 0.411302 38.8367deg	0.70611 0.70611 0.0530788 63.2393deg
+start	rotate	30deg	2 2 0 100deg	rotate
+way	rotate	30deg	2 2 0 100deg	30deg	0.513629 0.513629 0.687292 34.9698deg	0.669904 0.669904 0.320088 53.3709deg	0.706486 0.706486 0.0418993 90.3026deg
+start	rotate	30deg	200deg	rotate
+way	rotate	30deg	200deg	30deg	72.5deg	115deg	183deg
+start	rotate	x 40deg	none	rotate
+way	rotate	x 40deg	none	x 40deg	x 30deg	x 20deg	x 4deg
+start	rotate	x 40deg	0deg	rotate
+way	rotate	x 40deg	0deg	x 40deg	x 30deg	x 20deg	x 4deg
+start	rotate	x 40deg	30deg	rotate
+way	rotate	x 40deg	30deg	x 40deg	0.968705 0 0.248216 31.1483deg	0.797414 0 0.603432 25.3692deg	0.148889 0 0.988854 27.417deg
+start	rotate	x 40deg	y 40deg	rotate
+way	rotate	x 40deg	y 40deg	x 40deg	0.946754 0.321956 0 32.0145deg	0.707107 0.707107 0 28.8655deg	0.11398 0.993483 0 36.3864deg
+start	rotate	x 40deg	1 1 0 70deg	rotate
+way	rotate	x 40deg	1 1 0 70deg	x 40deg	0.961333 0.275389 0 44.5577deg	0.878982 0.476856 0 51.6143deg	0.738738 0.673993 0 66.0242deg
+start	rotate	x 40deg	2 2 0 100deg	rotate
+way	rotate	x 40deg	2 2 0 100deg	x 40deg	0.942714 0.333602 0 51.5827deg	0.852577 0.522601 0 66.4483deg	0.732004 0.681301 0 93.0714deg
+start	rotate	x 40deg	200deg	rotate
+way	rotate	x 40deg	200deg	x -320deg	-0.659358 0 0.751829 305.56deg	-0.328074 0 0.944652 273.764deg	-0.0509832 0 0.998699 215.091deg
+start	rotate	y 40deg	none	rotate
+way	rotate	y 40deg	none	y 40deg	y 30deg	y 20deg	y 4deg
+start	rotate	y 40deg	0deg	rotate
+way	rotate	y 40deg	0deg	y 40deg	y 30deg	y 20deg	y 4deg
+start	rotate	y 40deg	30deg	rotate
+way	rotate	y 40deg	30deg	y 40deg	0 0.968705 0.248216 31.1483deg	0 0.797414 0.603432 25.3692deg	0 0.148889 0.988854 27.417deg
+start	rotate	y 40deg	x 40deg	rotate
+way	rotate	y 40deg	x 40deg	y 40deg	0.321956 0.946754 0 32.0145deg	0.707107 0.707107 0 28.8655deg	0.993483 0.11398 0 36.3864deg
+start	rotate	y 40deg	1 1 0 70deg	rotate
+way	rotate	y 40deg	1 1 0 70deg	y 40deg	0.275389 0.961333 0 44.5577deg	0.476856 0.878982 0 51.6143deg	0.673993 0.738738 0 66.0242deg
+start	rotate	y 40deg	2 2 0 100deg	rotate
+way	rotate	y 40deg	2 2 0 100deg	y 40deg	0.333602 0.942714 0 51.5827deg	0.522601 0.852577 0 66.4483deg	0.681301 0.732004 0 93.0714deg
+start	rotate	y 40deg	200deg	rotate
+way	rotate	y 40deg	200deg	y -320deg	0 -0.659358 0.751829 305.56deg	0 -0.328074 0.944652 273.764deg	0 -0.0509832 0.998699 215.091deg
+start	rotate	1 1 0 70deg	none	rotate
+way	rotate	1 1 0 70deg	none	0.707107 0.707107 0 70deg	0.707107 0.707107 0 52.5deg	0.707107 0.707107 0 35deg	0.707107 0.707107 0 7deg
+start	rotate	1 1 0 70deg	0deg	rotate
+way	rotate	1 1 0 70deg	0deg	0.707107 0.707107 0 70deg	0.707107 0.707107 0 52.5deg	0.707107 0.707107 0 35deg	0.707107 0.707107 0 7deg
+start	rotate	1 1 0 70deg	30deg	rotate
+way	rotate	1 1 0 70deg	30deg	0.707107 0.707107 0 70deg	0.698658 0.698658 0.154125 53.4461deg	0.644527 0.644527 0.411302 38.8367deg	0.178605 0.178605 0.967575 28.2641deg
+start	rotate	1 1 0 70deg	x 40deg	rotate
+way	rotate	1 1 0 70deg	x 40deg	0.707107 0.707107 0 70deg	0.789303 0.614004 0 60.2968deg	0.878982 0.476856 0 51.6143deg	0.992993 0.118174 0 41.4602deg
+start	rotate	1 1 0 70deg	y 40deg	rotate
+way	rotate	1 1 0 70deg	y 40deg	0.707107 0.707107 0 70deg	0.614004 0.789303 0 60.2968deg	0.476856 0.878982 0 51.6143deg	0.118174 0.992993 0 41.4602deg
+start	rotate	1 1 0 70deg	2 2 0 100deg	rotate
+way	rotate	1 1 0 70deg	2 2 0 100deg	0.707107 0.707107 0 70deg	0.707107 0.707107 0 77.5deg	0.707107 0.707107 0 85deg	0.707107 0.707107 0 97deg
+start	rotate	1 1 0 70deg	200deg	rotate
+way	rotate	1 1 0 70deg	200deg	-0.707107 -0.707107 0 290deg	-0.583732 -0.583732 0.56437 283.937deg	-0.355876 -0.355876 0.86412 262.12deg	-0.06086 -0.06086 0.996289 213.25deg
+start	rotate	2 2 0 100deg	none	rotate
+way	rotate	2 2 0 100deg	none	0.707107 0.707107 0 100deg	0.707107 0.707107 0 75deg	0.707107 0.707107 0 50deg	0.707107 0.707107 0 10deg
+start	rotate	2 2 0 100deg	0deg	rotate
+way	rotate	2 2 0 100deg	0deg	0.707107 0.707107 0 100deg	0.707107 0.707107 0 75deg	0.707107 0.707107 0 50deg	0.707107 0.707107 0 10deg
+start	rotate	2 2 0 100deg	30deg	rotate
+way	rotate	2 2 0 100deg	30deg	0.707107 0.707107 0 100deg	0.702016 0.702016 0.119776 75.9945deg	0.669904 0.669904 0.320088 53.3709deg	0.243836 0.243836 0.938663 29.543deg
+start	rotate	2 2 0 100deg	x 40deg	rotate
+way	rotate	2 2 0 100deg	x 40deg	0.707107 0.707107 0 100deg	0.772972 0.63444 0 82.8399deg	0.852577 0.522601 0 66.4483deg	0.987853 0.155392 0 44.0567deg
+start	rotate	2 2 0 100deg	y 40deg	rotate
+way	rotate	2 2 0 100deg	y 40deg	0.707107 0.707107 0 100deg	0.63444 0.772972 0 82.8399deg	0.522601 0.852577 0 66.4483deg	0.155392 0.987853 0 44.0567deg
+start	rotate	2 2 0 100deg	1 1 0 70deg	rotate
+way	rotate	2 2 0 100deg	1 1 0 70deg	0.707107 0.707107 0 100deg	0.707107 0.707107 0 92.5deg	0.707107 0.707107 0 85deg	0.707107 0.707107 0 73deg
+start	rotate	2 2 0 100deg	200deg	rotate
+way	rotate	2 2 0 100deg	200deg	-0.707107 -0.707107 0 260deg	-0.628363 -0.628363 0.458606 259.149deg	-0.434151 -0.434151 0.78932 246.399deg	-0.082134 -0.082134 0.993231 210.497deg
+start	rotate	200deg	none	rotate
+way	rotate	200deg	none	200deg	150deg	100deg	20deg
+start	rotate	200deg	0deg	rotate
+way	rotate	200deg	0deg	200deg	150deg	100deg	20deg
+start	rotate	200deg	30deg	rotate
+way	rotate	200deg	30deg	200deg	157.5deg	115deg	47deg
+start	rotate	200deg	x 40deg	rotate
+way	rotate	200deg	x 40deg	-160deg	0.136248 0 -0.990675 122.465deg	0.328074 0 -0.944652 86.2364deg	0.920912 0 -0.389771 42.0911deg
+start	rotate	200deg	y 40deg	rotate
+way	rotate	200deg	y 40deg	-160deg	0 0.136248 -0.990675 122.465deg	0 0.328074 -0.944652 86.2364deg	0 0.920912 -0.389771 42.0911deg
+start	rotate	200deg	1 1 0 70deg	rotate
+way	rotate	200deg	1 1 0 70deg	-160deg	0.159744 0.159744 -0.974148 127.384deg	0.355876 0.355876 -0.86412 97.8796deg	0.685234 0.685234 -0.246795 70.0249deg
+start	rotate	200deg	2 2 0 100deg	rotate
+way	rotate	200deg	2 2 0 100deg	-160deg	0.210766 0.210766 -0.954545 134.589deg	0.434151 0.434151 -0.78932 113.601deg	0.694258 0.694258 -0.189766 98.7861deg
+start	scale	none	1	scale
+way	scale	none	1	1	1	1	1
+start	scale	none	2	scale
+way	scale	none	2	1	1.25	1.5	1.9
+start	scale	none	50% 3	scale
+way	scale	none	50% 3	1	0.875 1.5	0.75 2	0.55 2.8
+start	scale	none	1 1 2	scale
+way	scale	none	1 1 2	1	1 1 1.25	1 1 1.5	1 1 1.9
+start	scale	none	-1 1 1	scale
+way	scale	none	-1 1 1	1	0.5 1	0 1	-0.8 1
+start	scale	1	none	scale
+way	scale	1	none	1	1	1	1
+start	scale	1	2	scale
+way	scale	1	2	1	1.25	1.5	1.9
+start	scale	1	50% 3	scale
+way	scale	1	50% 3	1	0.875 1.5	0.75 2	0.55 2.8
+start	scale	1	1 1 2	scale
+way	scale	1	1 1 2	1	1 1 1.25	1 1 1.5	1 1 1.9
+start	scale	1	-1 1 1	scale
+way	scale	1	-1 1 1	1	0.5 1	0 1	-0.8 1
+start	scale	2	none	scale
+way	scale	2	none	2	1.75	1.5	1.1
+start	scale	2	1	scale
+way	scale	2	1	2	1.75	1.5	1.1
+start	scale	2	50% 3	scale
+way	scale	2	50% 3	2	1.625 2.25	1.25 2.5	0.65 2.9
+start	scale	2	1 1 2	scale
+way	scale	2	1 1 2	2	1.75 1.75 1.25	1.5 1.5 1.5	1.1 1.1 1.9
+start	scale	2	-1 1 1	scale
+way	scale	2	-1 1 1	2	1.25 1.75	0.5 1.5	-0.7 1.1
+start	scale	50% 3	none	scale
+way	scale	50% 3	none	0.5 3	0.625 2.5	0.75 2	0.95 1.2
+start	scale	50% 3	1	scale
+way	scale	50% 3	1	0.5 3	0.625 2.5	0.75 2	0.95 1.2
+start	scale	50% 3	2	scale
+way	scale	50% 3	2	0.5 3	0.875 2.75	1.25 2.5	1.85 2.1
+start	scale	50% 3	1 1 2	scale
+way	scale	50% 3	1 1 2	0.5 3	0.625 2.5 1.25	0.75 2 1.5	0.95 1.2 1.9
+start	scale	50% 3	-1 1 1	scale
+way	scale	50% 3	-1 1 1	0.5 3	0.125 2.5	-0.25 2	-0.85 1.2
+start	scale	1 1 2	none	scale
+way	scale	1 1 2	none	1 1 2	1 1 1.75	1 1 1.5	1 1 1.1
+start	scale	1 1 2	1	scale
+way	scale	1 1 2	1	1 1 2	1 1 1.75	1 1 1.5	1 1 1.1
+start	scale	1 1 2	2	scale
+way	scale	1 1 2	2	1 1 2	1.25 1.25 1.75	1.5 1.5 1.5	1.9 1.9 1.1
+start	scale	1 1 2	50% 3	scale
+way	scale	1 1 2	50% 3	1 1 2	0.875 1.5 1.75	0.75 2 1.5	0.55 2.8 1.1
+start	scale	1 1 2	-1 1 1	scale
+way	scale	1 1 2	-1 1 1	1 1 2	0.5 1 1.75	0 1 1.5	-0.8 1 1.1
+start	scale	-1 1 1	none	scale
+way	scale	-1 1 1	none	-1 1	-0.5 1	0 1	0.8 1
+start	scale	-1 1 1	1	scale
+way	scale	-1 1 1	1	-1 1	-0.5 1	0 1	0.8 1
+start	scale	-1 1 1	2	scale
+way	scale	-1 1 1	2	-1 1	-0.25 1.25	0.5 1.5	1.7 1.9
+start	scale	-1 1 1	50% 3	scale
+way	scale	-1 1 1	50% 3	-1 1	-0.625 1.5	-0.25 2	0.35 2.8
+start	scale	-1 1 1	1 1 2	scale
+way	scale	-1 1 1	1 1 2	-1 1	-0.5 1 1.25	0 1 1.5	0.8 1 1.9
+start	transform	none	translateZ(0)	transform
+way	transform	none	translateZ(0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	none	translateZ(9px)	transform
+way	transform	none	translateZ(9px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2.25, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 8.1, 1)
+start	transform	none	translate3d(10%, 2px, 4px)	transform
+way	transform	none	translate3d(10%, 2px, 4px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0.5, 1, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 18, 1.8, 3.6, 1)
+start	transform	none	rotateX(50deg)	transform
+way	transform	none	rotateX(50deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.21644, 0.976296, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.707107, 0.707107, 0, 0, 0, 0, 1)
+start	transform	none	rotateX(200deg)	transform
+way	transform	none	rotateX(200deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.173648, 0.984808, 0, 0, -0.984808, -0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1)
+start	transform	none	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	none	rotate3d(1, 1, 0, 30deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.995722, 0.00427757, -0.092296, 0, 0.00427757, 0.995722, 0.092296, 0, 0.092296, -0.092296, 0.991445, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.945503, 0.0544967, -0.32102, 0, 0.0544967, 0.945503, 0.32102, 0, 0.32102, -0.32102, 0.891007, 0, 0, 0, 0, 1)
+start	transform	none	scale3d(2, 1, 3)	transform
+way	transform	none	scale3d(2, 1, 3)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.8, 0, 0, 0, 0, 1)
+start	transform	none	scale3d(1, 1, 1)	transform
+way	transform	none	scale3d(1, 1, 1)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	none	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	none	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.867514, 0, -0.11421, 0, 0, 0.875, 0, 0, 0.11421, 0, 0.867514, 0, 2.25, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.490054, 0, -0.249695, 0, 0, 0.55, 0, 0, 0.249695, 0, 0.490054, 0, 8.1, 0, 0, 1)
+start	transform	none	translateX(5px)	transform
+way	transform	none	translateX(5px)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 1.25, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 4.5, 0)
+start	transform	none	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	none	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	translateZ(0)	none	transform
+way	transform	translateZ(0)	none	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	translateZ(0)	translateZ(9px)	transform
+way	transform	translateZ(0)	translateZ(9px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2.25, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 8.1, 1)
+start	transform	translateZ(0)	translate3d(10%, 2px, 4px)	transform
+way	transform	translateZ(0)	translate3d(10%, 2px, 4px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0.5, 1, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 18, 1.8, 3.6, 1)
+start	transform	translateZ(0)	rotateX(50deg)	transform
+way	transform	translateZ(0)	rotateX(50deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.21644, 0.976296, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.707107, 0.707107, 0, 0, 0, 0, 1)
+start	transform	translateZ(0)	rotateX(200deg)	transform
+way	transform	translateZ(0)	rotateX(200deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.766044, -0.642788, 0, 0, 0.642788, 0.766044, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.809017, -0.587785, 0, 0, 0.587785, -0.809017, 0, 0, 0, 0, 1)
+start	transform	translateZ(0)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	translateZ(0)	rotate3d(1, 1, 0, 30deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.995722, 0.00427757, -0.092296, 0, 0.00427757, 0.995722, 0.092296, 0, 0.092296, -0.092296, 0.991445, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.945503, 0.0544967, -0.32102, 0, 0.0544967, 0.945503, 0.32102, 0, 0.32102, -0.32102, 0.891007, 0, 0, 0, 0, 1)
+start	transform	translateZ(0)	scale3d(2, 1, 3)	transform
+way	transform	translateZ(0)	scale3d(2, 1, 3)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.8, 0, 0, 0, 0, 1)
+start	transform	translateZ(0)	scale3d(1, 1, 1)	transform
+way	transform	translateZ(0)	scale3d(1, 1, 1)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	translateZ(0)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	translateZ(0)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.867514, 0, -0.11421, 0, 0, 0.875, 0, 0, 0.11421, 0, 0.867514, 0, 2.25, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.490054, 0, -0.249695, 0, 0, 0.55, 0, 0, 0.249695, 0, 0.490054, 0, 8.1, 0, 0, 1)
+start	transform	translateZ(0)	translateX(5px)	transform
+way	transform	translateZ(0)	translateX(5px)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 1.25, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 4.5, 0)
+start	transform	translateZ(0)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	translateZ(0)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	translateZ(9px)	none	transform
+way	transform	translateZ(9px)	none	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 6.75, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.9, 1)
+start	transform	translateZ(9px)	translateZ(0)	transform
+way	transform	translateZ(9px)	translateZ(0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 6.75, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.9, 1)
+start	transform	translateZ(9px)	translate3d(10%, 2px, 4px)	transform
+way	transform	translateZ(9px)	translate3d(10%, 2px, 4px)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0.5, 7.75, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 6.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 18, 1.8, 4.5, 1)
+start	transform	translateZ(9px)	rotateX(50deg)	transform
+way	transform	translateZ(9px)	rotateX(50deg)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.21644, 0.976296, 0, 0, 0, 6.75, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.707107, 0.707107, 0, 0, 0, 0.9, 1)
+start	transform	translateZ(9px)	rotateX(200deg)	transform
+way	transform	translateZ(9px)	rotateX(200deg)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 0.766044, -0.642788, 0, 0, 0.642788, 0.766044, 0, 0, 0, 6.75, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, -0.809017, -0.587785, 0, 0, 0.587785, -0.809017, 0, 0, 0, 0.9, 1)
+start	transform	translateZ(9px)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	translateZ(9px)	rotate3d(1, 1, 0, 30deg)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(0.995722, 0.00427757, -0.092296, 0, 0.00427757, 0.995722, 0.092296, 0, 0.092296, -0.092296, 0.991445, 0, 0, 0, 6.75, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 4.5, 1)	matrix3d(0.945503, 0.0544967, -0.32102, 0, 0.0544967, 0.945503, 0.32102, 0, 0.32102, -0.32102, 0.891007, 0, 0, 0, 0.9, 1)
+start	transform	translateZ(9px)	scale3d(2, 1, 3)	transform
+way	transform	translateZ(9px)	scale3d(2, 1, 3)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 0, 0, 6.75, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 4.5, 1)	matrix3d(1.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.8, 0, 0, 0, 0.9, 1)
+start	transform	translateZ(9px)	scale3d(1, 1, 1)	transform
+way	transform	translateZ(9px)	scale3d(1, 1, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 6.75, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.9, 1)
+start	transform	translateZ(9px)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	translateZ(9px)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(0.867514, 0, -0.11421, 0, 0, 0.875, 0, 0, 0.11421, 0, 0.867514, 0, 2.25, 0, 6.75, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 4.5, 1)	matrix3d(0.490054, 0, -0.249695, 0, 0, 0.55, 0, 0, 0.249695, 0, 0.490054, 0, 8.1, 0, 0.9, 1)
+start	transform	translateZ(9px)	translateX(5px)	transform
+way	transform	translateZ(9px)	translateX(5px)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1.25, 0, 6.75, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.5, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4.5, 0, 0.9, 1)
+start	transform	translateZ(9px)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	translateZ(9px)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 9, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 6.75, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.9, 1)
+start	transform	translate3d(10%, 2px, 4px)	none	transform
+way	transform	translate3d(10%, 2px, 4px)	none	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 1.5, 3, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	translateZ(0)	transform
+way	transform	translate3d(10%, 2px, 4px)	translateZ(0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 1.5, 3, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	translateZ(9px)	transform
+way	transform	translate3d(10%, 2px, 4px)	translateZ(9px)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 1.5, 5.25, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 6.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0.2, 8.5, 1)
+start	transform	translate3d(10%, 2px, 4px)	rotateX(50deg)	transform
+way	transform	translate3d(10%, 2px, 4px)	rotateX(50deg)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.21644, 0.976296, 0, 15, 1.5, 3, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.707107, 0.707107, 0, 2, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	rotateX(200deg)	transform
+way	transform	translate3d(10%, 2px, 4px)	rotateX(200deg)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 0.766044, -0.642788, 0, 0, 0.642788, 0.766044, 0, 15, 1.5, 3, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, -0.809017, -0.587785, 0, 0, 0.587785, -0.809017, 0, 2, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	translate3d(10%, 2px, 4px)	rotate3d(1, 1, 0, 30deg)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(0.995722, 0.00427757, -0.092296, 0, 0.00427757, 0.995722, 0.092296, 0, 0.092296, -0.092296, 0.991445, 0, 15, 1.5, 3, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 10, 1, 2, 1)	matrix3d(0.945503, 0.0544967, -0.32102, 0, 0.0544967, 0.945503, 0.32102, 0, 0.32102, -0.32102, 0.891007, 0, 2, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	scale3d(2, 1, 3)	transform
+way	transform	translate3d(10%, 2px, 4px)	scale3d(2, 1, 3)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 15, 1.5, 3, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 10, 1, 2, 1)	matrix3d(1.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.8, 0, 2, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	scale3d(1, 1, 1)	transform
+way	transform	translate3d(10%, 2px, 4px)	scale3d(1, 1, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 1.5, 3, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	translate3d(10%, 2px, 4px)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(0.867514, 0, -0.11421, 0, 0, 0.875, 0, 0, 0.11421, 0, 0.867514, 0, 17.25, 1.5, 3, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 14.5, 1, 2, 1)	matrix3d(0.490054, 0, -0.249695, 0, 0, 0.55, 0, 0, 0.249695, 0, 0.490054, 0, 10.1, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	translateX(5px)	transform
+way	transform	translate3d(10%, 2px, 4px)	translateX(5px)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 16.25, 1.5, 3, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 12.5, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 6.5, 0.2, 0.4, 1)
+start	transform	translate3d(10%, 2px, 4px)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	translate3d(10%, 2px, 4px)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 2, 4, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 1.5, 3, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0.2, 0.4, 1)
+start	transform	rotateX(50deg)	none	transform
+way	transform	rotateX(50deg)	none	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.608761, 0.793353, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.0871557, 0.996195, 0, 0, 0, 0, 1)
+start	transform	rotateX(50deg)	translateZ(0)	transform
+way	transform	rotateX(50deg)	translateZ(0)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.608761, 0.793353, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.0871557, 0.996195, 0, 0, 0, 0, 1)
+start	transform	rotateX(50deg)	translateZ(9px)	transform
+way	transform	rotateX(50deg)	translateZ(9px)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.608761, 0.793353, 0, 0, 0, 2.25, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.0871557, 0.996195, 0, 0, 0, 8.1, 1)
+start	transform	rotateX(50deg)	translate3d(10%, 2px, 4px)	transform
+way	transform	rotateX(50deg)	translate3d(10%, 2px, 4px)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.608761, 0.793353, 0, 5, 0.5, 1, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.0871557, 0.996195, 0, 18, 1.8, 3.6, 1)
+start	transform	rotateX(50deg)	rotateX(200deg)	transform
+way	transform	rotateX(50deg)	rotateX(200deg)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.0436194, 0.999048, 0, 0, -0.999048, 0.0436194, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.573576, 0.819152, 0, 0, -0.819152, -0.573576, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.996195, -0.0871557, 0, 0, 0.0871557, -0.996195, 0, 0, 0, 0, 1)
+start	transform	rotateX(50deg)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	rotateX(50deg)	rotate3d(1, 1, 0, 30deg)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(0.995686, 0.0339601, -0.0863439, 0, 0.0339601, 0.732638, 0.679771, 0, 0.0863439, -0.679771, 0.728324, 0, 0, 0, 0, 1)	matrix3d(0.982848, 0.0567594, -0.175465, 0, 0.0567594, 0.81217, 0.580653, 0, 0.175465, -0.580653, 0.795018, 0, 0, 0, 0, 1)	matrix3d(0.94541, 0.0687759, -0.318543, 0, 0.0687759, 0.913351, 0.401322, 0, 0.318543, -0.401322, 0.858762, 0, 0, 0, 0, 1)
+start	transform	rotateX(50deg)	scale3d(2, 1, 3)	transform
+way	transform	rotateX(50deg)	scale3d(2, 1, 3)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1.25, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.913142, 1.19003, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.845237, 1.81262, 0, 0, 0, 0, 1)	matrix3d(1.9, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.244036, 2.78935, 0, 0, 0, 0, 1)
+start	transform	rotateX(50deg)	scale3d(1, 1, 1)	transform
+way	transform	rotateX(50deg)	scale3d(1, 1, 1)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.608761, 0.793353, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.0871557, 0.996195, 0, 0, 0, 0, 1)
+start	transform	rotateX(50deg)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	rotateX(50deg)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(0.867061, 0.0380698, -0.11127, 0, 0.0380698, 0.692445, 0.533569, 0, 0.11127, -0.533569, 0.684506, 0, 2.25, 0, 0, 1)	matrix3d(0.723211, 0.0437427, -0.193784, 0, 0.0437427, 0.678574, 0.316424, 0, 0.193784, -0.316424, 0.651785, 0, 4.5, 0, 0, 1)	matrix3d(0.489329, 0.0113902, -0.250853, 0, 0.0113902, 0.547862, 0.0470945, 0, 0.250853, -0.0470945, 0.487191, 0, 8.1, 0, 0, 1)
+start	transform	rotateX(50deg)	translateX(5px)	transform
+way	transform	rotateX(50deg)	translateX(5px)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.608761, 0.793353, 0, 1.25, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 2.5, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.0871557, 0.996195, 0, 4.5, 0, 0, 1)
+start	transform	rotateX(50deg)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	rotateX(50deg)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix3d(1, 0, 0, 0, 0, 0.642788, 0.766044, 0, 0, -0.766044, 0.642788, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.793353, 0.608761, 0, 0, -0.608761, 0.793353, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.996195, 0.0871557, 0, 0, -0.0871557, 0.996195, 0, 0, 0, 0, 1)
+start	transform	rotateX(200deg)	none	transform
+way	transform	rotateX(200deg)	none	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.866025, 0.5, 0, 0, -0.5, -0.866025, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.173648, 0.984808, 0, 0, -0.984808, -0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.939693, 0.34202, 0, 0, -0.34202, 0.939693, 0, 0, 0, 0, 1)
+start	transform	rotateX(200deg)	translateZ(0)	transform
+way	transform	rotateX(200deg)	translateZ(0)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.5, -0.866025, 0, 0, 0.866025, -0.5, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.961262, -0.275637, 0, 0, 0.275637, 0.961262, 0, 0, 0, 0, 1)
+start	transform	rotateX(200deg)	translateZ(9px)	transform
+way	transform	rotateX(200deg)	translateZ(9px)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.5, -0.866025, 0, 0, 0.866025, -0.5, 0, 0, 0, 2.25, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 0.961262, -0.275637, 0, 0, 0.275637, 0.961262, 0, 0, 0, 8.1, 1)
+start	transform	rotateX(200deg)	translate3d(10%, 2px, 4px)	transform
+way	transform	rotateX(200deg)	translate3d(10%, 2px, 4px)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.5, -0.866025, 0, 0, 0.866025, -0.5, 0, 5, 0.5, 1, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 0.961262, -0.275637, 0, 0, 0.275637, 0.961262, 0, 18, 1.8, 3.6, 1)
+start	transform	rotateX(200deg)	rotateX(50deg)	transform
+way	transform	rotateX(200deg)	rotateX(50deg)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.953717, 0.300706, 0, 0, -0.300706, -0.953717, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.573576, 0.819152, 0, 0, -0.819152, -0.573576, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.422618, 0.906308, 0, 0, -0.906308, 0.422618, 0, 0, 0, 0, 1)
+start	transform	rotateX(200deg)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	rotateX(200deg)	rotate3d(1, 1, 0, 30deg)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(0.990336, 0.135668, -0.0287878, 0, 0.135668, -0.904581, 0.404139, 0, 0.0287878, -0.404139, -0.914245, 0, 0, 0, 0, 1)	matrix3d(0.96692, 0.211087, -0.143207, 0, 0.211087, -0.346966, 0.913814, 0, 0.143207, -0.913814, -0.380046, 0, 0, 0, 0, 1)	matrix3d(0.934883, 0.120279, -0.333957, 0, 0.120279, 0.777831, 0.616857, 0, 0.333957, -0.616857, 0.712713, 0, 0, 0, 0, 1)
+start	transform	rotateX(200deg)	scale3d(2, 1, 3)	transform
+way	transform	rotateX(200deg)	scale3d(2, 1, 3)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1.25, 0, 0, 0, 0, -0.5, -0.866025, 0, 0, 1.29904, -0.75, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 1.96962, 0.347296, 0, 0, 0, 0, 1)	matrix3d(1.9, 0, 0, 0, 0, 0.961262, -0.275637, 0, 0, 0.771785, 2.69153, 0, 0, 0, 0, 1)
+start	transform	rotateX(200deg)	scale3d(1, 1, 1)	transform
+way	transform	rotateX(200deg)	scale3d(1, 1, 1)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.5, -0.866025, 0, 0, 0.866025, -0.5, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.961262, -0.275637, 0, 0, 0.275637, 0.961262, 0, 0, 0, 0, 1)
+start	transform	rotateX(200deg)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	rotateX(200deg)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(0.860773, -0.136859, -0.0772263, 0, -0.136859, -0.441566, -0.742909, 0, 0.0772263, 0.742909, -0.455792, 0, 2.25, 0, 0, 1)	matrix3d(0.706976, -0.163707, -0.189434, 0, -0.163707, 0.127096, -0.720796, 0, 0.189434, 0.720796, 0.0840718, 0, 4.5, 0, 0, 1)	matrix3d(0.481182, -0.0384152, -0.263606, 0, -0.0384152, 0.528556, -0.147149, 0, 0.263606, 0.147149, 0.459738, 0, 8.1, 0, 0, 1)
+start	transform	rotateX(200deg)	translateX(5px)	transform
+way	transform	rotateX(200deg)	translateX(5px)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.5, -0.866025, 0, 0, 0.866025, -0.5, 0, 1.25, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 2.5, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.961262, -0.275637, 0, 0, 0.275637, 0.961262, 0, 4.5, 0, 0, 1)
+start	transform	rotateX(200deg)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	rotateX(200deg)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix3d(1, 0, 0, 0, 0, -0.939693, -0.34202, 0, 0, 0.34202, -0.939693, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.5, -0.866025, 0, 0, 0.866025, -0.5, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.961262, -0.275637, 0, 0, 0.275637, 0.961262, 0, 0, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	none	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	none	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96194, 0.0380602, -0.270598, 0, 0.0380602, 0.96194, 0.270598, 0, 0.270598, -0.270598, 0.92388, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.999315, 0.000685233, -0.0370071, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.0370071, -0.0370071, 0.99863, 0, 0, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	translateZ(0)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	translateZ(0)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96194, 0.0380602, -0.270598, 0, 0.0380602, 0.96194, 0.270598, 0, 0.270598, -0.270598, 0.92388, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.999315, 0.000685233, -0.0370071, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.0370071, -0.0370071, 0.99863, 0, 0, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	translateZ(9px)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	translateZ(9px)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96194, 0.0380602, -0.270598, 0, 0.0380602, 0.96194, 0.270598, 0, 0.270598, -0.270598, 0.92388, 0, 0, 0, 2.25, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 4.5, 1)	matrix3d(0.999315, 0.000685233, -0.0370071, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.0370071, -0.0370071, 0.99863, 0, 0, 0, 8.1, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	translate3d(10%, 2px, 4px)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	translate3d(10%, 2px, 4px)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96194, 0.0380602, -0.270598, 0, 0.0380602, 0.96194, 0.270598, 0, 0.270598, -0.270598, 0.92388, 0, 5, 0.5, 1, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 10, 1, 2, 1)	matrix3d(0.999315, 0.000685233, -0.0370071, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.0370071, -0.0370071, 0.99863, 0, 18, 1.8, 3.6, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	rotateX(50deg)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	rotateX(50deg)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96179, 0.0678564, -0.265246, 0, 0.0678564, 0.879495, 0.471046, 0, 0.265246, -0.471046, 0.841285, 0, 0, 0, 0, 1)	matrix3d(0.982848, 0.0567594, -0.175465, 0, 0.0567594, 0.81217, 0.580653, 0, 0.175465, -0.580653, 0.795018, 0, 0, 0, 0, 1)	matrix3d(0.999309, 0.0148774, -0.034071, 0, 0.0148774, 0.679834, 0.733215, 0, 0.034071, -0.733215, 0.679143, 0, 0, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	rotateX(200deg)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	rotateX(200deg)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.943262, 0.182742, -0.27724, 0, 0.182742, 0.411422, 0.892938, 0, 0.27724, -0.892938, 0.354684, 0, 0, 0, 0, 1)	matrix3d(0.96692, 0.211087, -0.143207, 0, 0.211087, -0.346966, 0.913814, 0, 0.143207, -0.913814, -0.380046, 0, 0, 0, 0, 1)	matrix3d(0.998386, 0.0567756, 0.00120918, 0, 0.0567756, -0.99748, -0.0425415, 0, -0.00120918, 0.0425415, -0.999094, 0, 0, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	scale3d(2, 1, 3)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	scale3d(2, 1, 3)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(1.20242, 0.0475753, -0.338248, 0, 0.0380602, 0.96194, 0.270598, 0, 0.405897, -0.405897, 1.38582, 0, 0, 0, 0, 1)	matrix3d(1.47444, 0.0255556, -0.274519, 0, 0.0170371, 0.982963, 0.183013, 0, 0.366025, -0.366025, 1.93185, 0, 0, 0, 0, 1)	matrix3d(1.8987, 0.00130194, -0.0703135, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.10362, -0.10362, 2.79616, 0, 0, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	scale3d(1, 1, 1)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	scale3d(1, 1, 1)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96194, 0.0380602, -0.270598, 0, 0.0380602, 0.96194, 0.270598, 0, 0.270598, -0.270598, 0.92388, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.999315, 0.000685233, -0.0370071, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.0370071, -0.0370071, 0.99863, 0, 0, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.803055, 0.048844, -0.344009, 0, 0.048844, 0.841839, 0.23355, 0, 0.344009, -0.23355, 0.769894, 0, 2.25, 0, 0, 1)	matrix3d(0.676069, 0.0306232, -0.323254, 0, 0.0306232, 0.737315, 0.133896, 0, 0.323254, -0.133896, 0.663384, 0, 4.5, 0, 0, 1)	matrix3d(0.48034, 0.00509911, -0.267857, 0, 0.00509911, 0.549627, 0.0196071, 0, 0.267857, -0.0196071, 0.479967, 0, 8.1, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	translateX(5px)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	translateX(5px)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96194, 0.0380602, -0.270598, 0, 0.0380602, 0.96194, 0.270598, 0, 0.270598, -0.270598, 0.92388, 0, 1.25, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 2.5, 0, 0, 1)	matrix3d(0.999315, 0.000685233, -0.0370071, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.0370071, -0.0370071, 0.99863, 0, 4.5, 0, 0, 1)
+start	transform	rotate3d(1, 1, 0, 30deg)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	rotate3d(1, 1, 0, 30deg)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)	matrix3d(0.96194, 0.0380602, -0.270598, 0, 0.0380602, 0.96194, 0.270598, 0, 0.270598, -0.270598, 0.92388, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.999315, 0.000685233, -0.0370071, 0, 0.000685233, 0.999315, 0.0370071, 0, 0.0370071, -0.0370071, 0.99863, 0, 0, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	none	transform
+way	transform	scale3d(2, 1, 3)	none	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.2, 0, 0, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	translateZ(0)	transform
+way	transform	scale3d(2, 1, 3)	translateZ(0)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.2, 0, 0, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	translateZ(9px)	transform
+way	transform	scale3d(2, 1, 3)	translateZ(9px)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0, 0, 0, 2.25, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 4.5, 1)	matrix3d(1.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.2, 0, 0, 0, 8.1, 1)
+start	transform	scale3d(2, 1, 3)	translate3d(10%, 2px, 4px)	transform
+way	transform	scale3d(2, 1, 3)	translate3d(10%, 2px, 4px)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0, 5, 0.5, 1, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 10, 1, 2, 1)	matrix3d(1.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.2, 0, 18, 1.8, 3.6, 1)
+start	transform	scale3d(2, 1, 3)	rotateX(50deg)	transform
+way	transform	scale3d(2, 1, 3)	rotateX(50deg)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.541099, 2.44074, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.845237, 1.81262, 0, 0, 0, 0, 1)	matrix3d(1.1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.848528, 0.848528, 0, 0, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	rotateX(200deg)	transform
+way	transform	scale3d(2, 1, 3)	rotateX(200deg)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 0.766044, -0.642788, 0, 0, 1.60697, 1.91511, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 1.96962, 0.347296, 0, 0, 0, 0, 1)	matrix3d(1.1, 0, 0, 0, 0, -0.809017, -0.587785, 0, 0, 0.705342, -0.97082, 0, 0, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	scale3d(2, 1, 3)	rotate3d(1, 1, 0, 30deg)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.74251, 0.00748575, -0.161518, 0, 0.00427757, 0.995722, 0.092296, 0, 0.23074, -0.23074, 2.47861, 0, 0, 0, 0, 1)	matrix3d(1.47444, 0.0255556, -0.274519, 0, 0.0170371, 0.982963, 0.183013, 0, 0.366025, -0.366025, 1.93185, 0, 0, 0, 0, 1)	matrix3d(1.04005, 0.0599464, -0.353122, 0, 0.0544967, 0.945503, 0.32102, 0, 0.385224, -0.385224, 1.06921, 0, 0, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	scale3d(1, 1, 1)	transform
+way	transform	scale3d(2, 1, 3)	scale3d(1, 1, 1)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.2, 0, 0, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	scale3d(2, 1, 3)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.6111, 0, -0.212105, 0, 0, 0.875, 0, 0, 0.31, 0, 2.35468, 0, 2.25, 0, 0, 1)	matrix3d(1.20741, 0, -0.323524, 0, 0, 0.75, 0, 0, 0.452933, 0, 1.69037, 0, 4.5, 0, 0, 1)	matrix3d(0.579154, 0, -0.295094, 0, 0, 0.55, 0, 0, 0.340493, 0, 0.668255, 0, 8.1, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	translateX(5px)	transform
+way	transform	scale3d(2, 1, 3)	translateX(5px)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0, 1.25, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 2.5, 0, 0, 1)	matrix3d(1.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.2, 0, 4.5, 0, 0, 1)
+start	transform	scale3d(2, 1, 3)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	scale3d(2, 1, 3)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix3d(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1)	matrix3d(1.75, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.2, 0, 0, 0, 0, 1)
+start	transform	scale3d(1, 1, 1)	none	transform
+way	transform	scale3d(1, 1, 1)	none	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	scale3d(1, 1, 1)	translateZ(0)	transform
+way	transform	scale3d(1, 1, 1)	translateZ(0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	scale3d(1, 1, 1)	translateZ(9px)	transform
+way	transform	scale3d(1, 1, 1)	translateZ(9px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2.25, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 8.1, 1)
+start	transform	scale3d(1, 1, 1)	translate3d(10%, 2px, 4px)	transform
+way	transform	scale3d(1, 1, 1)	translate3d(10%, 2px, 4px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0.5, 1, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 18, 1.8, 3.6, 1)
+start	transform	scale3d(1, 1, 1)	rotateX(50deg)	transform
+way	transform	scale3d(1, 1, 1)	rotateX(50deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.21644, 0.976296, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.707107, 0.707107, 0, 0, 0, 0, 1)
+start	transform	scale3d(1, 1, 1)	rotateX(200deg)	transform
+way	transform	scale3d(1, 1, 1)	rotateX(200deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.766044, -0.642788, 0, 0, 0.642788, 0.766044, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.809017, -0.587785, 0, 0, 0.587785, -0.809017, 0, 0, 0, 0, 1)
+start	transform	scale3d(1, 1, 1)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	scale3d(1, 1, 1)	rotate3d(1, 1, 0, 30deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.995722, 0.00427757, -0.092296, 0, 0.00427757, 0.995722, 0.092296, 0, 0.092296, -0.092296, 0.991445, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.945503, 0.0544967, -0.32102, 0, 0.0544967, 0.945503, 0.32102, 0, 0.32102, -0.32102, 0.891007, 0, 0, 0, 0, 1)
+start	transform	scale3d(1, 1, 1)	scale3d(2, 1, 3)	transform
+way	transform	scale3d(1, 1, 1)	scale3d(2, 1, 3)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.8, 0, 0, 0, 0, 1)
+start	transform	scale3d(1, 1, 1)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	scale3d(1, 1, 1)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.867514, 0, -0.11421, 0, 0, 0.875, 0, 0, 0.11421, 0, 0.867514, 0, 2.25, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.490054, 0, -0.249695, 0, 0, 0.55, 0, 0, 0.249695, 0, 0.490054, 0, 8.1, 0, 0, 1)
+start	transform	scale3d(1, 1, 1)	translateX(5px)	transform
+way	transform	scale3d(1, 1, 1)	translateX(5px)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 1.25, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 4.5, 0)
+start	transform	scale3d(1, 1, 1)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	scale3d(1, 1, 1)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	none	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	none	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.577425, 0, -0.239177, 0, 0, 0.625, 0, 0, 0.239177, 0, 0.577425, 0, 6.75, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.948698, 0, -0.0497192, 0, 0, 0.95, 0, 0, 0.0497192, 0, 0.948698, 0, 0.9, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translateZ(0)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translateZ(0)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.577425, 0, -0.239177, 0, 0, 0.625, 0, 0, 0.239177, 0, 0.577425, 0, 6.75, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.948698, 0, -0.0497192, 0, 0, 0.95, 0, 0, 0.0497192, 0, 0.948698, 0, 0.9, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translateZ(9px)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translateZ(9px)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.577425, 0, -0.239177, 0, 0, 0.625, 0, 0, 0.239177, 0, 0.577425, 0, 6.75, 0, 2.25, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 4.5, 1)	matrix3d(0.948698, 0, -0.0497192, 0, 0, 0.95, 0, 0, 0.0497192, 0, 0.948698, 0, 0.9, 0, 8.1, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translate3d(10%, 2px, 4px)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translate3d(10%, 2px, 4px)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.577425, 0, -0.239177, 0, 0, 0.625, 0, 0, 0.239177, 0, 0.577425, 0, 11.75, 0.5, 1, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 14.5, 1, 2, 1)	matrix3d(0.948698, 0, -0.0497192, 0, 0, 0.95, 0, 0, 0.0497192, 0, 0.948698, 0, 18.9, 1.8, 3.6, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	rotateX(50deg)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	rotateX(50deg)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.576094, 0.0271927, -0.240834, 0, 0.0271927, 0.60988, 0.133909, 0, 0.240834, -0.133909, 0.560974, 0, 6.75, 0, 0, 1)	matrix3d(0.723211, 0.0437427, -0.193784, 0, 0.0437427, 0.678574, 0.316424, 0, 0.193784, -0.316424, 0.651785, 0, 4.5, 0, 0, 1)	matrix3d(0.948615, 0.0196739, -0.0473609, 0, 0.0196739, 0.670588, 0.672625, 0, 0.0473609, -0.672625, 0.669203, 0, 0.9, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	rotateX(200deg)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	rotateX(200deg)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.560046, -0.0977562, -0.259648, 0, -0.0977562, 0.477876, -0.390773, 0, 0.259648, 0.390773, 0.412922, 0, 6.75, 0, 0, 1)	matrix3d(0.706976, -0.163707, -0.189434, 0, -0.163707, 0.127096, -0.720796, 0, 0.189434, 0.720796, 0.0840718, 0, 4.5, 0, 0, 1)	matrix3d(0.947442, -0.0663535, -0.0212477, 0, -0.0663535, -0.770973, -0.551088, 0, 0.0212477, 0.551088, -0.773531, 0, 0.9, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	rotate3d(1, 1, 0, 30deg)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.552574, 0.0138516, -0.291711, 0, 0.0138516, 0.622351, 0.05579, 0, 0.291711, -0.05579, 0.549925, 0, 6.75, 0, 0, 1)	matrix3d(0.676069, 0.0306232, -0.323254, 0, 0.0306232, 0.737315, 0.133896, 0, 0.323254, -0.133896, 0.663384, 0, 4.5, 0, 0, 1)	matrix3d(0.880709, 0.0598386, -0.351099, 0, 0.0598386, 0.898324, 0.303204, 0, 0.351099, -0.303204, 0.829033, 0, 0.9, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	scale3d(2, 1, 3)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	scale3d(2, 1, 3)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.808395, 0, -0.334848, 0, 0, 0.625, 0, 0, 0.430519, 0, 1.03936, 0, 6.75, 0, 0, 1)	matrix3d(1.20741, 0, -0.323524, 0, 0, 0.75, 0, 0, 0.452933, 0, 1.69037, 0, 4.5, 0, 0, 1)	matrix3d(1.84746, 0, -0.0968215, 0, 0, 0.95, 0, 0, 0.143924, 0, 2.74623, 0, 0.9, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	scale3d(1, 1, 1)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	scale3d(1, 1, 1)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.577425, 0, -0.239177, 0, 0, 0.625, 0, 0, 0.239177, 0, 0.577425, 0, 6.75, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.948698, 0, -0.0497192, 0, 0, 0.95, 0, 0, 0.0497192, 0, 0.948698, 0, 0.9, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translateX(5px)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	translateX(5px)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.577425, 0, -0.239177, 0, 0, 0.625, 0, 0, 0.239177, 0, 0.577425, 0, 8, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 7, 0, 0, 1)	matrix3d(0.948698, 0, -0.0497192, 0, 0, 0.95, 0, 0, 0.0497192, 0, 0.948698, 0, 5.4, 0, 0, 1)
+start	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix3d(0.433013, 0, -0.25, 0, 0, 0.5, 0, 0, 0.25, 0, 0.433013, 0, 9, 0, 0, 1)	matrix3d(0.577425, 0, -0.239177, 0, 0, 0.625, 0, 0, 0.239177, 0, 0.577425, 0, 6.75, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.948698, 0, -0.0497192, 0, 0, 0.95, 0, 0, 0.0497192, 0, 0.948698, 0, 0.9, 0, 0, 1)
+start	transform	translateX(5px)	none	transform
+way	transform	translateX(5px)	none	matrix(1, 0, 0, 1, 5, 0)	matrix(1, 0, 0, 1, 3.75, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 0.5, 0)
+start	transform	translateX(5px)	translateZ(0)	transform
+way	transform	translateX(5px)	translateZ(0)	matrix(1, 0, 0, 1, 5, 0)	matrix(1, 0, 0, 1, 3.75, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 0.5, 0)
+start	transform	translateX(5px)	translateZ(9px)	transform
+way	transform	translateX(5px)	translateZ(9px)	matrix(1, 0, 0, 1, 5, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3.75, 0, 2.25, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.5, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.5, 0, 8.1, 1)
+start	transform	translateX(5px)	translate3d(10%, 2px, 4px)	transform
+way	transform	translateX(5px)	translate3d(10%, 2px, 4px)	matrix(1, 0, 0, 1, 5, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 8.75, 0.5, 1, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 12.5, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 18.5, 1.8, 3.6, 1)
+start	transform	translateX(5px)	rotateX(50deg)	transform
+way	transform	translateX(5px)	rotateX(50deg)	matrix(1, 0, 0, 1, 5, 0)	matrix3d(1, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.21644, 0.976296, 0, 3.75, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 2.5, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.707107, 0.707107, 0, 0.5, 0, 0, 1)
+start	transform	translateX(5px)	rotateX(200deg)	transform
+way	transform	translateX(5px)	rotateX(200deg)	matrix(1, 0, 0, 1, 5, 0)	matrix3d(1, 0, 0, 0, 0, 0.766044, -0.642788, 0, 0, 0.642788, 0.766044, 0, 3.75, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 2.5, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.809017, -0.587785, 0, 0, 0.587785, -0.809017, 0, 0.5, 0, 0, 1)
+start	transform	translateX(5px)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	translateX(5px)	rotate3d(1, 1, 0, 30deg)	matrix(1, 0, 0, 1, 5, 0)	matrix3d(0.995722, 0.00427757, -0.092296, 0, 0.00427757, 0.995722, 0.092296, 0, 0.092296, -0.092296, 0.991445, 0, 3.75, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 2.5, 0, 0, 1)	matrix3d(0.945503, 0.0544967, -0.32102, 0, 0.0544967, 0.945503, 0.32102, 0, 0.32102, -0.32102, 0.891007, 0, 0.5, 0, 0, 1)
+start	transform	translateX(5px)	scale3d(2, 1, 3)	transform
+way	transform	translateX(5px)	scale3d(2, 1, 3)	matrix(1, 0, 0, 1, 5, 0)	matrix3d(1.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 3.75, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 2.5, 0, 0, 1)	matrix3d(1.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.8, 0, 0.5, 0, 0, 1)
+start	transform	translateX(5px)	scale3d(1, 1, 1)	transform
+way	transform	translateX(5px)	scale3d(1, 1, 1)	matrix(1, 0, 0, 1, 5, 0)	matrix(1, 0, 0, 1, 3.75, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 0.5, 0)
+start	transform	translateX(5px)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	translateX(5px)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix(1, 0, 0, 1, 5, 0)	matrix3d(0.867514, 0, -0.11421, 0, 0, 0.875, 0, 0, 0.11421, 0, 0.867514, 0, 6, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 7, 0, 0, 1)	matrix3d(0.490054, 0, -0.249695, 0, 0, 0.55, 0, 0, 0.249695, 0, 0.490054, 0, 8.6, 0, 0, 1)
+start	transform	translateX(5px)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	transform
+way	transform	translateX(5px)	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	matrix(1, 0, 0, 1, 5, 0)	matrix(1, 0, 0, 1, 3.75, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 0.5, 0)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	none	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	none	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translateZ(0)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translateZ(0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translateZ(9px)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translateZ(9px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2.25, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.5, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 8.1, 1)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translate3d(10%, 2px, 4px)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translate3d(10%, 2px, 4px)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0.5, 1, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 1, 2, 1)	matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 18, 1.8, 3.6, 1)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	rotateX(50deg)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	rotateX(50deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.976296, 0.21644, 0, 0, -0.21644, 0.976296, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.906308, 0.422618, 0, 0, -0.422618, 0.906308, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.707107, 0.707107, 0, 0, -0.707107, 0.707107, 0, 0, 0, 0, 1)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	rotateX(200deg)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	rotateX(200deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1, 0, 0, 0, 0, 0.766044, -0.642788, 0, 0, 0.642788, 0.766044, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, 0.173648, -0.984808, 0, 0, 0.984808, 0.173648, 0, 0, 0, 0, 1)	matrix3d(1, 0, 0, 0, 0, -0.809017, -0.587785, 0, 0, 0.587785, -0.809017, 0, 0, 0, 0, 1)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	rotate3d(1, 1, 0, 30deg)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	rotate3d(1, 1, 0, 30deg)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.995722, 0.00427757, -0.092296, 0, 0.00427757, 0.995722, 0.092296, 0, 0.092296, -0.092296, 0.991445, 0, 0, 0, 0, 1)	matrix3d(0.982963, 0.0170371, -0.183013, 0, 0.0170371, 0.982963, 0.183013, 0, 0.183013, -0.183013, 0.965926, 0, 0, 0, 0, 1)	matrix3d(0.945503, 0.0544967, -0.32102, 0, 0.0544967, 0.945503, 0.32102, 0, 0.32102, -0.32102, 0.891007, 0, 0, 0, 0, 1)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	scale3d(2, 1, 3)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	scale3d(2, 1, 3)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(1.25, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 1)	matrix3d(1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1)	matrix3d(1.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2.8, 0, 0, 0, 0, 1)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	scale3d(1, 1, 1)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	scale3d(1, 1, 1)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 0, 0)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translate3d(9px, 0, 0) rotateY(30deg) scale3d(.5, .5, .5)	matrix(1, 0, 0, 1, 0, 0)	matrix3d(0.867514, 0, -0.11421, 0, 0, 0.875, 0, 0, 0.11421, 0, 0.867514, 0, 2.25, 0, 0, 1)	matrix3d(0.724444, 0, -0.194114, 0, 0, 0.75, 0, 0, 0.194114, 0, 0.724444, 0, 4.5, 0, 0, 1)	matrix3d(0.490054, 0, -0.249695, 0, 0, 0.55, 0, 0, 0.249695, 0, 0.490054, 0, 8.1, 0, 0, 1)
+start	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translateX(5px)	transform
+way	transform	matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)	translateX(5px)	matrix(1, 0, 0, 1, 0, 0)	matrix(1, 0, 0, 1, 1.25, 0)	matrix(1, 0, 0, 1, 2.5, 0)	matrix(1, 0, 0, 1, 4.5, 0)
+start	transform-style	flat	preserve-3d	
+way	transform-style	flat	preserve-3d	flat	flat	preserve-3d	preserve-3d
+start	transform-style	preserve-3d	flat	
+way	transform-style	preserve-3d	flat	preserve-3d	preserve-3d	flat	flat
+start	backface-visibility	visible	hidden	
+way	backface-visibility	visible	hidden	visible	visible	hidden	hidden
+start	backface-visibility	hidden	visible	
+way	backface-visibility	hidden	visible	hidden	hidden	visible	visible

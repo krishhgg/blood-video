@@ -1,0 +1,214 @@
+/// Elements in three dimensions, without a perspective: CSS Transforms Level 2, sections 2 to 5. Every plane is still
+/// flat on the screen then, so it is drawn with a matrix of two dimensions. Its depth only decides what covers what.
+namespace bvideo.scene
+
+/// A matrix with its columns one after the other, as in `matrix3d()`.
+priv const STILL: [f64; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+
+/// `m`, and then `n` inside of it.
+priv fn times_solid(m: [f64; 16], n: [f64; 16]) -> [f64; 16] {
+    let out = STILL
+    for row in 0..4u64 { for column in 0..4u64 {
+        let k = column * 4
+        out[k + row] = m[row] * n[k] + m[row + 4] * n[k + 1] + m[row + 8] * n[k + 2] + m[row + 12] * n[k + 3]
+    } }
+    out
+}
+
+/// What the screen shows of it.
+priv fn flattened(m: [f64; 16]) -> [f64; 6] { [m[0], m[1], m[4], m[5], m[12], m[13]] }
+
+priv fn standing(m: [f64; 6]) -> [f64; 16] { [m[0], m[1], 0.0, 0.0, m[2], m[3], 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, m[4], m[5], 0.0, 1.0] }
+
+priv fn is_in_space(t: Transform) -> bool {
+    match t {
+        .MoveInSpace { .. } | .ScaleInSpace { .. } | .TurnInSpace { .. } | .MatrixInSpace(_) => true,
+        _ => false,
+    }
+}
+
+/// Whether Chromium draws an element with these on a layer of its own.
+priv fn has_depth(list: Vec<Transform>) -> bool { list.any({ t => is_in_space(t) }) }
+
+/// A transform on a box of this size.
+priv fn solid_of(list: Vec<Transform>, w: f64, h: f64) -> [f64; 16] {
+    let m = STILL
+    for t in list {
+        m = times_solid(m, match t {
+            .MoveInSpace { x, y, z } => [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, part_of(x, w), part_of(y, h), z, 1.0],
+            .ScaleInSpace { x, y, z } => [x, 0.0, 0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 0.0, z, 0.0, 0.0, 0.0, 0.0, 1.0],
+            .TurnInSpace { x, y, z, degrees } => turned_around(x, y, z, degrees),
+            .MatrixInSpace(n) => n,
+            _ => standing(product([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], [t], w, h)),
+        })
+    }
+    m
+}
+
+/// CSS Transforms Level 2, section 12.1, with sine and cosine instead of those of the half angle.
+priv fn turned_around(x: f64, y: f64, z: f64, degrees: f64) -> [f64; 16] {
+    if (x, y, z) == (0.0, 0.0, 0.0) { return STILL }
+    let (s, c) = sin_cos(degrees)
+    let t = 1.0 - c
+    [
+        t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0.0
+        t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0.0
+        t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0.0
+        0.0, 0.0, 0.0, 1.0
+    ]
+}
+
+/// How many times larger an area is on the screen. Below 0 it is the other way round.
+priv fn area_on_screen(m: [f64; 16]) -> f64 { m[0] * m[5] - m[1] * m[4] }
+
+priv fn volume_of(m: [f64; 16]) -> f64 { m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) }
+
+/// Below this share of its area a plane is seen from its edge. The numbers of a transform have 32 bits, so two turns that
+/// make 90 degrees together leave a little.
+priv const NO_AREA: f64 = 1e-6
+
+/// Below this there is no inverse.
+priv const NO_VOLUME: f64 = 1e-12
+
+/// The length of the first or of the second column, in space.
+priv fn column_length(m: [f64; 16], from: u64) -> f64 { (m[from] * m[from] + m[from + 1] * m[from + 1] + m[from + 2] * m[from + 2]).sqrt() }
+
+/// Whether nothing of a plane can be seen: it is seen from its edge, or its matrix has no inverse.
+priv fn is_edge_on(m: [f64; 16]) -> bool { area_on_screen(m).abs() <= NO_AREA * column_length(m, 0) * column_length(m, 4) || volume_of(m).abs() <= NO_VOLUME }
+
+/// Whether a plane is parallel to the screen, and not on it.
+priv fn is_only_deep(m: [f64; 16]) -> bool { m[2].abs() < 1e-9 && m[6].abs() < 1e-9 && m[14].abs() > 1e-9 }
+
+/// Whether the screen shows the back of a plane. CSS Transforms Level 2, section 6: by the sign of the third number on
+/// the diagonal of the inverse.
+priv fn shows_back(m: [f64; 16]) -> bool { !is_edge_on(m) && (area_on_screen(m) < 0.0) != (volume_of(m) < 0.0) }
+
+/// Whether the content of an element is in the same space as the element. Section 4.2: these properties make it flat.
+priv fn is_deep(s: Style) -> bool { s.keeps_depth && !s.clips && s.opacity == 1.0 && s.clip.is_empty() && !s.is_fading }
+
+/// The space in which the content of an element is.
+priv struct Solid {
+    /// From the coordinates of the element to those around the whole space.
+    m: [f64; 16]
+    /// The transform that is open. A plane in the space opens its own instead, and not one more inside of it.
+    pushed: Option<bvideo.contract.Transform>
+}
+
+/// Something that was painted in a space.
+priv struct Plane {
+    at: u64
+    /// On the page.
+    corners: Vec<(f64, f64)>
+    depth: Depth
+}
+
+/// The depth at a place of the page is `x` and `y` times the place, and `start`.
+@derive(Copy, Eq)
+priv struct Depth { x: f64, y: f64, start: f64 }
+
+fn Depth.at(d: Depth, x: f64, y: f64) -> f64 { d.x * x + d.y * y + d.start }
+
+/// The depth of a plane with this matrix, if `map` brings its coordinates to the page.
+priv fn depth_on_page(m: [f64; 16], map: [f64; 6]) -> Depth {
+    let area = map[0] * map[3] - map[1] * map[2]
+    let x = (m[2] * map[3] - m[6] * map[1]) / area
+    let y = (m[6] * map[0] - m[2] * map[2]) / area
+    Depth { x, y, start: m[14] - x * map[4] - y * map[5] }
+}
+
+priv fn placed_by(m: [f64; 6], x: f64, y: f64) -> (f64, f64) { (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) }
+
+/// Below 0 on one side of the line from `a` to `b`, and above it on the other.
+priv fn side_of_line(a: (f64, f64), b: (f64, f64), p: (f64, f64)) -> f64 { (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0) }
+
+/// The part of a shape without dents that is on one side of the line from `a` to `b`: where `side` times the turn is not below 0.
+priv fn half_of(shape: Vec<(f64, f64)>, a: (f64, f64), b: (f64, f64), side: f64) -> Vec<(f64, f64)> {
+    let out: Vec<(f64, f64)> = []
+    for i in 0..shape.len() {
+        let (p, q) = (shape[i], shape[(i + 1) % shape.len()])
+        let (d, e) = (side * side_of_line(a, b, p), side * side_of_line(a, b, q))
+        if d >= 0.0 { out.push(p) }
+        if (d > 0.0 && e < 0.0) || (d < 0.0 && e > 0.0) {
+            let part = d / (d - e)
+            out.push((p.0 + (q.0 - p.0) * part, p.1 + (q.1 - p.1) * part))
+        }
+    }
+    out
+}
+
+/// Twice the area of a shape. The sign says which way round its corners are.
+priv fn size_of_shape(shape: Vec<(f64, f64)>) -> f64 {
+    let sum = 0.0
+    for i in 0..shape.len() {
+        let (p, q) = (shape[i], shape[(i + 1) % shape.len()])
+        sum += p.0 * q.1 - q.0 * p.1
+    }
+    sum
+}
+
+priv fn overlap(a: Vec<(f64, f64)>, b: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    let out = a.clone()
+    let side = if size_of_shape(b) < 0.0 { -1.0 } else { 1.0 }
+    for i in 0..b.len() { out = half_of(out, b[i], b[(i + 1) % b.len()], side) }
+    out
+}
+
+/// Whether `later`, which is painted after `first`, would have to be behind it somewhere.
+priv fn is_behind(later: Plane, first: Plane, page: Extent) -> bool {
+    if later.depth == first.depth { return false }
+    let edges: Vec<(f64, f64)> = [(page.left, page.top), (page.right, page.top), (page.right, page.bottom), (page.left, page.bottom)]
+    let both = overlap(overlap(later.corners, first.corners), edges)
+    // Less than a hundredth of a pixel is only the rounding of the corners.
+    size_of_shape(both).abs() > 0.02 && both.any({ p => later.depth.at(p.0, p.1) < first.depth.at(p.0, p.1) - 0.001 })
+}
+
+/// How many things can be painted in one space. Each is compared with each.
+priv const MOST_PLANES: u64 = 2000
+
+/// What was so before the group of a box was opened.
+priv struct Outer {
+    base: u64
+    is_away: bool
+    space: Option<Solid>
+    depth: Option<Depth>
+    is_turned: bool
+    /// The transform to open again.
+    closed: Option<bvideo.contract.Transform>
+    /// What was painted in the space around this one, if the box starts one.
+    planes: Option<Vec<Plane>>
+}
+
+/// Children come after their parents. The boxes that nobody wrote do not count.
+priv fn parents_of(boxes: Vec<LayoutBox>) -> Vec<u64> {
+    let out = Vec.filled(boxes.len(), 0u64)
+    for at in 0..boxes.len() { for child in boxes[at].children { out[child] = if boxes[at].is_anonymous { out[at] } else { at } } }
+    out
+}
+
+/// Whether something in a box, or the box itself, is between two pixels.
+priv fn mark_parts(boxes: Vec<LayoutBox>, placed: Vec<Placed>, sites: Vec<Site>, mut parts: Vec<bool>) {
+    for i in 0..boxes.len() {
+        let at = boxes.len() - 1 - i
+        let shows_size = boxes[at].is_decorated || boxes[at].style.clips || boxes[at].content is .Image { .. }
+        if sites[at].x % PX != 0 || sites[at].y % PX != 0 || (shows_size && (placed[at].width % PX != 0 || placed[at].height % PX != 0)) { parts[at] = true }
+        for child in boxes[at].children { if parts[child] { parts[at] = true } }
+    }
+}
+
+/// How far the letters of a text reach from its start and its baseline, in px, or none if it has only spaces. A curve lies
+/// within the points of its outline. A letter that cannot be read is reported where it is drawn.
+priv fn reach_of_letters(piece: Piece, file: font.Font) -> Option<Extent> {
+    let scale = piece.size.to_f64() / 65536.0 / file.units_per_em().to_f64() / font.UNIT.to_f64()
+    let all: Option<Extent> = .None
+    for g in piece.glyphs {
+        let outline = file.outline(g.id) catch { font.Malformed { .. } => continue }
+        let (x, y) = (g.x.to_f64() / 65536.0, g.y.to_f64() / 65536.0)
+        for q in outline.points {
+            // In a font, y points up.
+            let (left, top) = (x + q.x.to_f64() * scale, y - q.y.to_f64() * scale)
+            let e = all ?? Extent { left, top, right: left, bottom: top }
+            all = .Some(Extent { left: std.f64.min(e.left, left), top: std.f64.min(e.top, top), right: std.f64.max(e.right, left), bottom: std.f64.max(e.bottom, top) })
+        }
+    }
+    all
+}

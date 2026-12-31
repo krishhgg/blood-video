@@ -45,7 +45,7 @@ Reading a value does not mean that it can be laid out or drawn. Layout and drawi
 
 Sums follow CSS Values and Units 4, section 10: `+` and `-` need a space on both sides, one factor of `*` and the right side of `/` must be a number, and sums can be inside each other, up to 32 levels. A result below 0 counts as 0 where no negative length is allowed. Where no `%` is allowed, as in `border` and `box-shadow`, a sum with one is wrong, also `max(0%, 12px)`. The last 1/64 px is as in Chromium, which rounds a `%` alone, a `%` with a length, and `line-height` each in its own way. `testdata/sums.txt` and `testdata/values.tsv` have the recordings.
 
-These sums work in a browser, but are reported here: a division by 0 or by a length, `infinity`, `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and sums of other numbers, such as those in `rgb()` and `flex`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
+These sums work in a browser, but are reported here: a division by 0 or by a length, a result that is infinite (except for a radius, as in `calc(infinity * 1px)`), `NaN`, `pi`, `e`, `none` in `clamp()`, other functions such as `round()`, a missing `)` at the end, and sums of other numbers, such as those in `rgb()` and `flex`. So are sums where `min()`, `max()` or `clamp()` with a `%` meets a second `%`, except for plain ones such as `max(10%, 20%)`, or is multiplied by 0. A sum that gets too large on the way is reported too. Large numbers that cancel each other out are not reported, and the small ones beside them can lose digits.
 
 **Words for another value.** Every property below takes these, alone, and so do the shorthands:
 
@@ -79,7 +79,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `container-type`, `container-name`, `container` | `normal`, `inline-size` and `size`, any names. See [Containers](#containers). |
 | `box-sizing` | `border-box`, which every element starts with, and `content-box` |
 | `border`, its sides, and `-width`, `-style`, `-color` of each | styles `solid`, `none`, `hidden` |
-| `border-radius` and its corners | length, `%`, two radii with `/` |
+| `border-radius` and its corners | length, `%`, two radii with `/`, and an infinite radius. We draw 10,000,000 px for an infinite one. That is our own number. It does not change the shape if the other corners are infinite too, or 0. Next to any other radius, also a finite one of that size, an infinite one is reported. |
 | `overflow` | `visible`, `hidden` |
 | `clip-path` | `none`, `inset()` also with `round`, `circle()`, `ellipse()`. See [Cutting with a shape](#cutting-with-a-shape). |
 | `clip` | `auto`, `rect()` |
@@ -99,6 +99,10 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
+| | `translateZ`, `translate3d`, `scaleZ`, `scale3d`, `rotateX`, `rotateY`, `rotate3d`, and `matrix3d` whose fourth row is 0 0 0 1. See [Transforms with a depth](#transforms-with-a-depth). |
+| `translate`, `rotate`, `scale` | `none`, one to three values, and `rotate` around any axis. They count in this order, before `transform`. |
+| `transform-style` | `flat`, `preserve-3d` |
+| `backface-visibility` | `visible`, `hidden` |
 | `transform-origin` | one or two values |
 | `color` | colour |
 | `font` | optional weight and `italic`, `font-size`, optional `/` with `line-height`, then `font-family`. Not `oblique`, `small-caps`, `condensed` and the like, and no font of the system such as `caption`. It sets `font-kerning` back to `auto`, and `font-variant-numeric` to `normal`. |
@@ -164,6 +168,22 @@ With `container-type: inline-size` the contents of a box count as nothing for it
 `polygon()`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Between `none` and a shape they are BV2006.
 
 `clip`, the older property that `sr-only` of Tailwind 3 uses, works in the same way: a rectangle that leaves nothing hides the box, every other one is BV5010. As in a browser, it does nothing on an element that is not absolute.
+
+### Transforms with a depth
+
+There is no perspective: `perspective`, `perspective()` and a `matrix3d` with a perspective in it are reported. Without one, every element is still flat on the screen, so `rotateX(60deg)` looks like `scaleY(0.5)`. The matrices are multiplied with their depth (CSS Transforms Level 2), and the depth decides three things:
+
+- Nothing is drawn of an element that is seen exactly from its edge, or that has no depth left, as with `scaleZ(0)`.
+- With `backface-visibility: hidden`, nothing is drawn of an element that shows its back. This counts for all in it that has no `transform` or `preserve-3d` of its own in the same space.
+- With `transform-style: preserve-3d`, the children are in the space of the element.
+
+An element that is not turned out of the screen looks nearly the same with a depth, such as `translateZ(20px)`, and without one. In Chromium 84 of 100 random elements had the same picture both ways, and two had 2 and 5 pixels more than 16 steps of 255 away, one of them by 89. Without `backface-visibility` in both, 67 had the same picture, and the largest difference was the same. So a depth other than 0 has a warning (BV5013), and `translateZ(0)` on whole pixels has none. Our pictures of the 100 elements had at most 16 pixels of 19,200 more than 16 steps away from Chromium's, with an SSIM of at least 0.9997. `record_depth_pairs.mjs` compares the two ways.
+
+Two kinds of flat planes in others are errors (BV5010), because their pictures were too far from Chromium: `preserve-3d` together with `overflow: hidden`, an `opacity` below 1 or an animation of the opacity, which make the element flat, and an element with a depth in a turned one without `preserve-3d` on every element between them.
+
+Elements are not sorted by their depth. They are painted in the usual order, and if an element is behind one that was painted before it and both overlap on the screen, that is an error (BV5010). So is one that cuts through another. Text counts as far as its letters reach, and not as far as its box.
+
+Chromium draws an element with one of these functions, or with `backface-visibility: hidden`, on a layer of its own, as with `will-change: transform`. If it is turned, scaled or between two pixels, or has something in it that is between two pixels, the picture may differ, and there is a warning (BV5013). `will-change-pictures.tsv` has how far such pictures are from others.
 
 ### What one may not expect
 
@@ -258,6 +278,8 @@ Drawn with the warning BV5013:
 | What | How far it can be off |
 |---|---|
 | A blurred shadow whose element is stretched by more than 4 to 1, with all transforms around it | In 121 shadows with stretches of 4.2 to 50 to 1, single pixels were up to 78 of 255 off, on Linux arm64. That was at 50 to 1, where the shadow ended in another place. |
+| An element with a [depth](#transforms-with-a-depth) or `backface-visibility: hidden` that is turned, scaled or between two pixels | In 455 such elements on Linux x86-64, up to 481 of 19,200 pixels were more than 16 steps of 255 off, half of the elements had at most 46, and single pixels were up to 190 off. The SSIM was at least 0.977. In another 400, which only had a depth of 0 and were moved by parts of a pixel or scaled, one was further off than our limit for pictures with a warning (an SSIM of 0.97): a box of 68 x 28 px with a border of 4 px and a scale of 1.5 had an SSIM of 0.962, and 331 pixels more than 16 steps off. |
+| A depth other than 0 on an element that is not turned out of the screen | In 100 elements on Linux x86-64, up to 16 of 19,200 pixels were more than 16 steps off, and the SSIM was at least 0.9997. |
 | A border with a side that a scale makes thinner than one pixel, with all transforms around it | In 100 boxes with a scale between 0.1 and 0.8, 68 had pixels more than 2 steps of 255 off, and single ones were up to 198 off. That is 40 boxes on Linux arm64 and 60 on Linux x86-64. None of them was turned as well. In the 60 boxes of `one-way-borders.html`, whose sides have one width and all stay at least one pixel wide, the difference is at most 2. |
 
 The tests draw every page of `fixtures/layout` and compare it with the picture of Chromium: SSIM of at least 0.985 for the page and 0.95 for each line of text, and at most 2 of 255 in flat areas.
@@ -363,6 +385,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 `record_keywords.mjs` records what `inherit`, `initial`, `unset` and `revert` change in an element, for 73 properties and six tags, and what short and logical names such as `place-items` and `margin-inline` do with random values. All of them match. `places.txt` has 210 layouts for the ways in which `justify-items` and `justify-self` could move a box. The 56 that we refuse include all in which one moves.
 
 `record_values.mjs` puts sums together, right and wrong ones, and records whether the browser takes them and what they give in 25 properties. `sums.txt` has layouts like those of `words.txt` with about half of the lengths as sums, and before them 640 lengths that end on a whole 1/64 px, where the last bit decides. Another 3,000 such layouts were compared once: two boxes in them were off by more than 1/64 px, one by 1/32 px, and the other showed a rule for `0%` that is in the code now.
+
+`check_transforms.mjs` compares pictures of random elements in Chromium: `translate`, `rotate` and `scale` with the same list in `transform`, `translateZ(0)` on whole pixels with no move, and infinite radii with large ones. No pixel may differ by more than 2 of 255.
 
 `reduced.txt` holds small layouts that once differed. Each has to match now, or be refused.
 

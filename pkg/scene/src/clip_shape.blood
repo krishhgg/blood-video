@@ -64,7 +64,7 @@ fn ClipShape.outline(c: ClipShape, x: f64, y: f64, width: f64, height: f64) -> b
             let (left, top) = (sides.d.of(width), sides.a.of(height))
             let rect = bvideo.contract.Rect { x: f(x + left), y: f(y + top), width: f(std.f64.max(width - left - sides.b.of(width), 0.0)), height: f(std.f64.max(height - top - sides.c.of(height), 0.0)) }
             return bvideo.contract.RoundedRect.reduced(rect, bvideo.contract.Radii {
-                top_left: radius(corners.a, width, height), top_right: radius(corners.b, width, height), bottom_right: radius(corners.c, width, height), bottom_left: radius(corners.d, width, height)
+                top_left: radii(corners.a, width, height), top_right: radii(corners.b, width, height), bottom_right: radii(corners.c, width, height), bottom_left: radii(corners.d, width, height)
             })
         },
         .Circle { radius: reach, x: at_x, y: at_y } => {
