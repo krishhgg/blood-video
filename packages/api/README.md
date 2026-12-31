@@ -305,7 +305,12 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
 - **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
 - **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.
-- Everything else of an element is BV3006 with its name, such as `innerHTML`, `classList` or `offsetWidth`.
+- Everything else of an element is BV3006 with its name, such as `innerHTML` or `classList`.
+- **Sizes are there only if the host has a layout at hand**, in `bloodVideo.sizes`. No host in this repository has one yet, and then they are BV3006 too. With it, these work: `getBoundingClientRect()`, `offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`, `clientLeft`, `clientTop`, `clientWidth` and `clientHeight`. On an element of SVG only the first does.
+  - The layout sees everything that React and the project have changed up to the question. An element that is not in the page gives 0, as in a browser.
+  - **A size that the layout is not certain of is an error (BV3036), and never a guess.** The frame fails also if the project catches the error.
+  - Reading many sizes in a row costs one layout. Changing something before each one costs a layout every time, and more than 100 in one frame are an error. The number is our own choice.
+  - It is an error to ask while React changes the elements: in the clean-up function of `useLayoutEffect()`, or in a function given as `ref`, when it is called with `null`.
 - **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
 
 **There is a `window`, for the project and for packages**, because a browser has one for both. So code that asks `typeof window` takes the way that it takes in a browser. It is also there as `self`, and at the top of a module.
@@ -318,6 +323,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `x instanceof` such a class | `false` if we did not make `x`, otherwise BV3007. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `scrollX`, `scrollY`, `pageXOffset`, `pageYOffset`, and `scrollTop` and `scrollLeft` of `document.scrollingElement` | 0, because nobody scrolls the page. How far it could be scrolled depends on the layout, so `scrollHeight` is an error, and so is scrolling |
 | `AbortController`, `AbortSignal` | As in a browser, also as the option `signal` of `addEventListener()`. `AbortSignal.timeout()` and `AbortSignal.any()` are errors |
+| `ResizeObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as `appendChild()` |
 | `document.defaultView` | The `window` |
 | `document.body` | An object to compare with. Every use of it is BV3007 |
@@ -328,6 +334,12 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `reportError()` | An error of the frame (BV3001) with its text |
 
 - **`getComputedStyle(ref.current)` knows `transform` and `opacity`**, as properties and with `getPropertyValue()`, where it is certain what a browser says: `"none"` and `"1"` if nothing gives the element a value, and `transform: none` or a number for `opacity` from its `style`. Anything else is BV3007 with its name, such as `getComputedStyle().height`. It is also an error if a rule of a style sheet may match, because only the renderer knows which rule wins. For that, the host gives the text of all sheets as `bloodVideo.styles`, or `""` if there is none. Without it, every answer is an error. The cases are in `test/fixtures/computed/`.
+- **A `ResizeObserver` looks once in each frame of the video**, also in those that nobody asked for: after the timers and the last animation frame, and before the picture. If its function changes something, React works and it looks again, so the change is in the same frame.
+  - **This differs from a browser**, which looks at each frame of its own. A size that comes and goes between two frames of the video is not told.
+  - More than 10 rounds of calls in one frame are an error (BV3013). In a browser such a size would go on changing. The number is our own choice.
+  - While `delayRender()` holds the frame, it looks too, so its function may call `continueRender()`.
+  - `contentRect`, `contentBoxSize` and `borderBoxSize` are there. These are BV3007: `devicePixelContentBoxSize`, watching the page itself, and watching an element inside of an `<svg>`.
+  - Each frame in which something is watched costs a layout, also if nobody asked for it.
 - The names were recorded in Chrome for Testing 161.0.8219.4 on Linux arm64, and are in `src/window-names.ts`. `test/fixtures/window/` has the recording and what we expected before it.
 - **`DOMContentLoaded`, `load` and `pageshow` come once**, before the first component, for listeners from the top of a module: `DOMContentLoaded` on `window` and `document`, the others on `window`.
 - `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.

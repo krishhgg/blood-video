@@ -1,0 +1,145 @@
+// The sizes of elements, for a host that has the layout. Only it knows how large an element is, so the script stops until it has answered.
+// pkg/js/README.md describes the call. Without it, or if frames can come in any order, a size behind a ref stays an error.
+import { sizes } from "./host.ts";
+import { type Diagnostic, note, refuse } from "./problem.ts";
+import type { FontRequest } from "./environment.ts";
+import type { HostElement, HostNode } from "./tree.ts";
+
+/** x, y, width and height. */
+export type Box = readonly [x: number, y: number, width: number, height: number];
+export interface Size {
+  /** As getBoundingClientRect(): after all transforms, from the corner of the video. */
+  rect: Box;
+  /** offsetLeft, offsetTop, offsetWidth and offsetHeight: whole pixels, before transforms. */
+  offset: Box;
+  /** The number of the offsetParent in SceneOps, or -1. */
+  offsetParent: number;
+  /** clientLeft, clientTop, clientWidth and clientHeight. */
+  client: Box;
+  /** contentRect of a ResizeObserver. */
+  content: Box;
+  /** borderBoxSize of a ResizeObserver. */
+  borderBox: readonly [width: number, height: number];
+}
+const COUNT = 19;
+/** Of an element that is not in the page, as in a browser. https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect */
+const NOTHING: Size = { rect: [0, 0, 0, 0], offset: [0, 0, 0, 0], offsetParent: -1, client: [0, 0, 0, 0], content: [0, 0, 0, 0], borderBox: [0, 0] };
+
+/** What the engine knows of the frame that is being made. */
+export interface Measured {
+  frame: number;
+  /** Another number whenever the elements may have changed. */
+  version: number;
+  /** Whether React is just changing them. */
+  isChanging: boolean;
+  fonts: FontRequest[];
+  /** What is in the picture now. */
+  children: readonly HostNode[];
+  /** Everything since the last message, as a message. Null if it does not fit. The next one has only what comes after it. */
+  changes: () => { bytes: Uint8Array | null; problems: Diagnostic[] };
+}
+let source: () => Measured | null = () => null;
+export const measureWith = (given: typeof source): void => void (source = given);
+
+/**
+ * Code that changes and reads each element in turn needs a layout for each. A frame with thousands of them would take minutes without a
+ * word. The number is our own choice.
+ */
+export const MOST_LAYOUTS = 100;
+let layouts = { frame: -1, count: 0 };
+/** The answers for one state of the page. */
+let known: { version: number; fonts: string; shown: Set<HostNode>; answers: Map<HostElement, Size> } | null = null;
+/** Another object for each layout that anybody has asked for. */
+export const lastLayout = (): object | null => known;
+/** The version that the host has. */
+let told = -1;
+
+function shownIn(nodes: readonly HostNode[], found = new Set<HostNode>()): Set<HostNode> {
+  for (const node of nodes) {
+    found.add(node);
+    if ("shownChildren" in node) shownIn(node.shownChildren, found);
+  }
+  return found;
+}
+
+const FIX = "Calculate the size from useVideoConfig(), or give the element a fixed one.";
+/** `part` is what the project has asked for. */
+export function sizeOf(node: HostElement, part: string): Size {
+  const stop = (why: string, fix = FIX) => refuse("elementSize", `${node.tag} ref: ${part}`, why, fix, node.source);
+  if (sizes === null) return stop("whoever renders this video does not say how large an element is");
+  const now = source();
+  if (now === null) return stop("there is a size only while a frame of a composition is made");
+  if (now.isChanging) return stop("it is asked for while React changes the elements, so some are new and some are old", "Ask in an effect, and not in the function that cleans it up.");
+  const fonts = JSON.stringify(now.fonts);
+  if (known === null || known.version !== now.version || known.fonts !== fonts) known = { version: now.version, fonts, shown: shownIn(now.children), answers: new Map() };
+  if (!known.shown.has(node)) return NOTHING;
+  const before = known.answers.get(node);
+  if (before !== undefined) return before;
+
+  if (known.answers.size === 0) {
+    if (layouts.frame !== now.frame) layouts = { frame: now.frame, count: 0 };
+    if (++layouts.count > MOST_LAYOUTS) return stop(`the project changes something and then asks for a size, more than ${MOST_LAYOUTS} times in this frame`, "Read all sizes first, and then change the elements.");
+  }
+  let changes: Uint8Array | null = null;
+  if (told !== now.version) {
+    const { bytes, problems } = now.changes();
+    // They may be gone in the picture, but this size would be wrong because of them.
+    for (const found of problems) if (found.severity === "error") note(found);
+    if (bytes === null) return stop("the changes in this frame do not fit in one message", "Use fewer elements.");
+    changes = bytes;
+    told = now.version;
+  }
+  let numbers: readonly number[];
+  try {
+    numbers = sizes(changes, node.id, fonts);
+  } catch (error) {
+    return stop(`the layout cannot say it: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const size = sizeFrom(numbers);
+  if (size === null) return stop(`the layout answered with ${numbers.length} numbers and not with ${COUNT}`, "Use the same version of all parts of Blood Video.");
+  known.answers.set(node, size);
+  return size;
+}
+/** In the order of the fields of Size. */
+function sizeFrom(all: readonly number[]): Size | null {
+  if (all.length !== COUNT) return null;
+  const box = (at: number): Box => [all[at]!, all[at + 1]!, all[at + 2]!, all[at + 3]!];
+  return { rect: box(0), offset: box(4), offsetParent: all[8]!, client: box(9), content: box(13), borderBox: [all[17]!, all[18]!] };
+}
+
+/** https://drafts.fxtf.org/geometry/#domrect. As in a browser it has no parts of its own, so `{ ...rect }` is empty. */
+export class Rect {
+  #box: [number, number, number, number];
+  constructor([x, y, width, height]: Box) {
+    this.#box = [x, y, width, height];
+  }
+  get x() { return this.#box[0]; }
+  set x(value: number) { this.#box[0] = Number(value); }
+  get y() { return this.#box[1]; }
+  set y(value: number) { this.#box[1] = Number(value); }
+  get width() { return this.#box[2]; }
+  set width(value: number) { this.#box[2] = Number(value); }
+  get height() { return this.#box[3]; }
+  set height(value: number) { this.#box[3] = Number(value); }
+  get left() { return Math.min(this.x, this.x + this.width); }
+  get right() { return Math.max(this.x, this.x + this.width); }
+  get top() { return Math.min(this.y, this.y + this.height); }
+  get bottom() { return Math.max(this.y, this.y + this.height); }
+  toJSON() {
+    const { x, y, width, height, top, right, bottom, left } = this;
+    return { x, y, width, height, top, right, bottom, left };
+  }
+}
+
+const OFFSET = ["offsetLeft", "offsetTop", "offsetWidth", "offsetHeight"];
+const CLIENT = ["clientLeft", "clientTop", "clientWidth", "clientHeight"];
+/** A part of an element that says where it is or how large. Null for every other name, and if the host does not know sizes. */
+export function layoutPart(node: HostElement, name: string): { value: unknown } | null {
+  if (sizes === null) return null;
+  if (name === "getBoundingClientRect") return { value: () => new Rect(sizeOf(node, "getBoundingClientRect()").rect) };
+  // An element of SVG has no offsetWidth in a browser, and hardly anybody means the clientWidth of one.
+  if (node.isSvg) return null;
+  if (OFFSET.includes(name)) return { value: sizeOf(node, name).offset[OFFSET.indexOf(name)] };
+  if (CLIENT.includes(name)) return { value: sizeOf(node, name).client[CLIENT.indexOf(name)] };
+  return null;
+}
