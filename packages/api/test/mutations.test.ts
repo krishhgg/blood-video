@@ -10,7 +10,6 @@ import { ask, Replayer } from "./engine-host.ts";
 // @ts-expect-error It is no TypeScript, because Chrome runs it too.
 import { CASES, REFUSED } from "./fixtures/refs/cases.mjs";
 import { CHILDREN } from "./fixtures/mutations/children.mjs";
-import { HIDDEN } from "./fixtures/mutations/hidden.mjs";
 import { SCENES } from "./fixtures/mutations/scenes.mjs";
 
 const SCENE_NAMES = Object.keys(SCENES);
