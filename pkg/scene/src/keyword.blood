@@ -176,9 +176,9 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "background-image" => to.back.images = from.back.images.clone(),
         "background-clip" => {
             to.clips_to_text = from.clips_to_text
-            to.back.has_ring_clips = from.back.has_ring_clips
+            to.back.clips = from.back.clips.clone()
         },
-        "background-origin" => to.back.has_ring_origins = from.back.has_ring_origins,
+        "background-origin" => to.back.origins = from.back.origins.clone(),
         "background-size" => to.back.sizes = from.back.sizes.clone(),
         "background-position-x" => to.back.places_x = from.back.places_x.clone(),
         "background-position-y" => to.back.places_y = from.back.places_y.clone(),
