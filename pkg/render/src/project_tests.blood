@@ -1,7 +1,7 @@
 namespace bvideo.render
 
 /// A bundle in a folder that exists only in memory.
-priv fn write_bundle(folder: str, script: Vec<u8>, assets: Vec<(str, Vec<u8>)>) needs { std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError } {
+priv fn write_bundle(folder: str, script: Vec<u8>, assets: Vec<(str, Vec<u8>)>, sheets: Vec<Vec<u8>> = []) needs { std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError } {
     let bundle = bvideo.contract.Bundle {
         version: 0
         script: bvideo.contract.BundleFile.describe("bundle.js", script)
@@ -11,10 +11,17 @@ priv fn write_bundle(folder: str, script: Vec<u8>, assets: Vec<(str, Vec<u8>)>) 
     }
     std.sys.Fs.make_dir_all("$folder/assets")?
     std.sys.Fs.write("$folder/bundle.js", script)?
+    std.sys.Fs.write("$folder/bundle.js.map", [])?
     for i in 0..assets.len() {
         let (url, bytes) = assets[i]
         bundle.assets.push(bvideo.contract.Asset { url: url.clone(), file: bvideo.contract.BundleFile.describe("assets/$i", bytes) })
         std.sys.Fs.write("$folder/assets/$i", bytes)?
+    }
+    std.sys.Fs.make_dir_all("$folder/styles")?
+    for i in 0..sheets.len() {
+        bundle.stylesheets.push(bvideo.contract.Stylesheet { file: bvideo.contract.BundleFile.describe("styles/$i.css", sheets[i]), source_map: bvideo.contract.BundleFile.describe("styles/$i.css.map", []) })
+        std.sys.Fs.write("$folder/styles/$i.css", sheets[i])?
+        std.sys.Fs.write("$folder/styles/$i.css.map", [])?
     }
     std.sys.Fs.write("$folder/bundle.json", std.bytes.of_str(bundle.to_json()?))?
 }
@@ -123,24 +130,57 @@ test "a project opens, and its script runs with the props" {
     }
 }
 
+test "a script of up to 16 MiB opens and runs" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = project_with(r#"[{ id: "A", width: 8, height: 6, fps: 30, durationInFrames: 5, diagnostics: [] }]"#)
+        write_bundle("/b", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT - script.len())}"), [])?
+        let p = open_project("/b")?
+        defer Project.close(move p)
+        assert p.composition("{}", "A")?.width == 8
+        write_bundle("/c", std.bytes.of_str("$script${" ".repeat(MAX_SCRIPT + 1 - script.len())}"), [])?
+        assert opened("/c").contains("16777217 bytes, more than the limit of 16777216")
+    }
+}
+
 test "a bundle that changed is refused, with the name of the file" {
     provide { std.sys.MemFs, bvideo.js.Engine } {
         let script = std.bytes.of_str(project_with("[]"))
         let one: Vec<(str, Vec<u8>)> = [("a.png", b"a".to_vec())]
+        // A blank one, because every other one is refused anyway.
+        let sheets: Vec<Vec<u8>> = [b"\n".to_vec()]
         assert opened("/b") == "BV1030 bundle.json: the bundle's list of files cannot be read"
-        write_bundle("/b", script, one)?
+        write_bundle("/b", script, one, sheets)?
         assert opened("/b") == "ok"
-        for path in ["bundle.js", "assets/0"] {
+        for path in ["bundle.js", "bundle.js.map", "styles/0.css", "styles/0.css.map", "assets/0"] {
             std.sys.Fs.write("/b/$path", std.bytes.of_str("other"))?
             assert opened("/b") == "BV1030 $path: this file of the bundle has changed since it was made"
             std.sys.Fs.remove_tree("/b/$path")?
             assert opened("/b").starts_with("BV1030 $path: this file of the bundle cannot be read")
-            write_bundle("/b", script, one)?
+            write_bundle("/b", script, one, sheets)?
         }
         std.sys.Fs.write("/b/bundle.json", std.bytes.of_str("{}"))?
         assert opened("/b") == "BV1030 bundle.json: the bundle's list of files is damaged"
         write_bundle("/b", b"\"\xff\"".to_vec(), [])?
         assert opened("/b") == "BV1030 bundle.js: the script is not UTF-8"
+    }
+}
+
+test "a style sheet is refused, also if no element has a class" {
+    provide { std.sys.MemFs, bvideo.js.Engine } {
+        let script = std.bytes.of_str(project_with("[]"))
+        let said: fn(str) -> str = { path => "BV2005 $path: style sheets are not applied yet" }
+        let (empty, rule) = (b" \n\t\r\n".to_vec(), b"* { color: red }".to_vec())
+        let font = b"@font-face { font-family: A; src: url(a.woff2) }".to_vec()
+        for (sheets, answer) in [
+            ([empty.clone(), Vec.new()].to_vec(), "ok"),
+            ([rule.clone()].to_vec(), said("styles/0.css")),
+            ([empty.clone(), font, b"\xff".to_vec()].to_vec(), "${said("styles/1.css")}\n${said("styles/2.css")}"),
+        ] {
+            write_bundle("/b", script, [], sheets)?
+            assert opened("/b") == answer
+        }
+        std.sys.Fs.write("/b/styles/1.css", rule)?
+        assert opened("/b") == "BV1030 styles/1.css: this file of the bundle has changed since it was made"
     }
 }
 
