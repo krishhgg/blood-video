@@ -16,7 +16,7 @@ interface Timer {
 
 /** 1 January 2026, 00:00:00 UTC. Our own choice, taken from nowhere. Fixed, so that a video does not change with the day of its render. */
 export const START = 1_767_225_600_000;
-/** 10 minutes at 30 frames per second. Counted and not measured, so that every computer stops at the same frame. */
+/** 10 minutes at 30 frames per second. Counted and not measured, so that every computer stops at the same frame. `pkg/render/src/check.blood` has the same number. */
 export const MOST_FRAMES_IN_ORDER = 18_000;
 /** In one frame. */
 const MOST_CALLS = 2000;

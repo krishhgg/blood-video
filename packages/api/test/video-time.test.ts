@@ -1,7 +1,8 @@
 // The clock alone, without React or a project.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { START, ticksPerFrame, VideoTime } from "../src/video-time.ts";
+import { MOST_FRAMES_IN_ORDER, START, ticksPerFrame, VideoTime } from "../src/video-time.ts";
 
 /** Goes through the frames and writes down what `log` gets, with the time of each call. */
 function through(frames: number, fps: number, begin: (time: VideoTime, log: (what: string) => void) => void): string[] {
@@ -19,6 +20,11 @@ function through(frames: number, fps: number, begin: (time: VideoTime, log: (wha
 }
 
 test("the start is the first of January 2026 in UTC", () => assert.equal(new Date(START).toISOString(), "2026-01-01T00:00:00.000Z"));
+
+test("the render command stops at the same length as this package", () => {
+  const source = readFileSync(new URL("../../../pkg/render/src/check.blood", import.meta.url), "utf8");
+  assert.equal(/const MOST_FRAMES_IN_ORDER: u32 = ([\d_]+)/.exec(source)?.[1]?.replaceAll("_", ""), String(MOST_FRAMES_IN_ORDER));
+});
 
 test("timers run at their own time, between the frames and at them", () => {
   const seen = through(4, 10, (time, log) => {
