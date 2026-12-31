@@ -57,7 +57,7 @@ Not supported anywhere: `calc()`, `var()`, `inherit`, `initial`, `unset`, `!impo
 | `backdrop-filter` | `none`, `blur()`, `brightness()`, `grayscale()`, `saturate()`, any number of them. With `-webkit-` it has no effect, as in Chromium. |
 | `isolation` | `auto`, `isolate` |
 | `mix-blend-mode` | `normal`, `darken`, `difference`, `lighten`, `luminosity`, `multiply`, `overlay`, `screen` |
-| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image` |
+| `mask`, `mask-image`, and both with `-webkit-` | `none`, or one `linear-gradient()` as for `background-image`. Not on an element with a `border-radius`: put the mask on an element of the same size around it |
 | `transform` | `none`, `translate`, `scale`, `rotate`, `skew` with their X, Y and `rotateZ` forms, `matrix` |
 | `transform-origin` | one or two values, and a third one that is 0, such as `50% 50% 0`. Another depth is reported. |
 | `object-fit` | `fill`, `contain`, `cover`, `none`, `scale-down` |
