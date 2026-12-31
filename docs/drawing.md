@@ -412,15 +412,21 @@ Read from recordings: all of this. Nothing was recalled.
 
 The recordings above have linear gradients that do not repeat by themselves. `capture_placed_gradients.mjs` with `REPEATING=1` records the others, 100 cells of each kind: circles and ellipses, gradients that repeat inside of a copy, both in boxes between two pixels, on an element in a line of text, with a colour, a border or a transform, and in round corners. A third of the colours are translucent or in `oklch()`, and some gradients are mixed `in oklab`.
 
-These limits were written down before the cells of `SEED=9601` were recorded on Linux x86-64. They are compared once. Another set from Linux arm64 was looked at before (`SEED=9777`).
+The limits were written down before the cells of `SEED=9601` were recorded on Linux x86-64. Another set from Linux arm64 was looked at before (`SEED=9777`). **All limits hold.**
 
-| Limit for each kind | |
+| Limit for each kind | Result |
 | --- | --- |
-| refused | at most 20 of 100 |
-| drawn with a warning | at most 10 of 100 |
-| of the others, without a pixel that is more than 2 steps of 255 off | at least 95 of 100. The squares of round corners do not count: there a box of one colour is up to 74 steps off as well. |
+| refused: at most 20 of 100 | 2 to 10 |
+| drawn with a warning: at most 10 of 100 | 0 to 2 |
+| of the others, without a pixel that is more than 2 steps of 255 off: at least 95 of 100. The squares of round corners do not count: there a box of one colour is up to 74 steps off as well. | all, but for 1 of 88 repeating ones and 3 of 98 with round corners |
 | of the others, with an SSIM of at least 0.985 | all |
-| the same cells still right if the picture of Chromium is moved by one pixel | at most 10 of 100, or the comparison does not see enough |
+| still right if the picture of Chromium is moved by one pixel: at most 10 of 100, or the comparison does not see enough | 0 to 9. In most of them the gradient lies outside of the box. |
+
+The last limit found a mistake in the comparison itself: at first it looked at no pixel of the elements in a line of text, and 30 of them were still right after the move. The comparison was repaired and done again with the same cells. Nothing in the renderer was changed after the recording.
+
+Most of the refused cells have a hard edge exactly on a pixel of a copy, for which there is no rule. The test has the first 20 cells of each kind.
+
+Read from recordings: all of this. Nothing was recalled.
 
 ### Hard edges on the centre of a pixel
 
