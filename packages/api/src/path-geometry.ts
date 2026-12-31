@@ -31,7 +31,7 @@ const isArc = (curve: Curve): curve is Arc => "center" in curve;
 export const startOf = (curve: Curve): Point => curve.points[0]!;
 export const endOf = (curve: Curve): Point => curve.points[curve.points.length - 1]!;
 
-const notFinite = (type: string, index: number): Error => new Error(`This path has numbers that are too large or too small to calculate with: its command ${index + 1}, ${type}, has no finite length or place`);
+const notFinite = (type: string, index: number): Error => new Error(`This path has numbers that are too large or too small to calculate with: its command ${index + 1}, ${type}, has no length or place that can be calculated`);
 
 /** SVG, implementation notes, B.2.4 and B.2.5: https://www.w3.org/TR/SVG2/implnote.html#ArcImplementationNotes. */
 function arc(from: Point, to: Point, rx: number, ry: number, degrees: number, isLarge: boolean, isSweep: boolean, index: number): Curve {
@@ -184,13 +184,19 @@ function lengthBetween(curve: Curve, from: number, to: number): number {
   return sum * half * (end === undefined ? 2 : 3);
 }
 
-/** Halves the curve until both halves together say the same as the whole. A sharp turn needs the most steps, and they end after 40. */
+/** So many parts of a curve are measured at most. Curves with radii and places up to 1e10 needed no more than about 100. */
+const MOST_PARTS = 1000;
+
+/**
+ * Halves the curve until both halves together say the same as the whole. A sharp turn needs the most steps, and they end after 40.
+ * With enormous radii the halves can never agree, because the rounding is larger than the tolerance. MOST_PARTS ends that, and measure() refuses it.
+ */
 function addLengths(curve: Curve, from: number, to: number, whole: number, tolerance: number, depth: number, out: { t: number; length: number }[]): void {
   const middle = (from + to) / 2;
   const [left, right] = [lengthBetween(curve, from, middle), lengthBetween(curve, middle, to)];
   const off = Math.abs(left + right - whole);
   // measure() refuses what is not finite.
-  if (depth === 0 || off <= tolerance || !Number.isFinite(off)) {
+  if (depth === 0 || out.length > 2 * MOST_PARTS || off <= tolerance || !Number.isFinite(off)) {
     const before = out[out.length - 1]!.length;
     out.push({ t: middle, length: before + left }, { t: to, length: before + left + right });
     return;
@@ -225,7 +231,7 @@ export function measure(instructions: readonly Instruction[]): Measured {
   const pieces = piecesOf(instructions).map((piece): MeasuredPiece => {
     const lengths = lengthsOf(piece.curve);
     const own = lengths[lengths.length - 1]!.length;
-    if (!Number.isFinite(own)) throw notFinite(piece.type, piece.index);
+    if (!Number.isFinite(own) || lengths.length > 2 * MOST_PARTS) throw notFinite(piece.type, piece.index);
     const before = length;
     length += own;
     return { ...piece, before, length: own, lengths };

@@ -135,6 +135,9 @@ test("numbers that cannot be calculated with are an error that says where, and n
     ["M 0 0 L 5 5 Q 1e308 1e308 -1e308 5", "3, Q"],
     ["M 0 0 A 1e400 5 0 0 1 9 9", "2, A"],
     ["M 0 0 L 1e308 0 L -1e308 0", "3, L"],
+    // All of it is finite, but the rounding is so large that no two calculations agree.
+    ["M 466.19 127.88 A 9.373e+11 3.054e+6 62.8 0 1 794.53 309.78", "2, A"],
+    ["M 375.46 854.45 A 1.811e+8 2.944e+15 232.6 0 0 559.04 340.44", "2, A"],
   ] as const) {
     const why = new RegExp(`too large or too small to calculate with: its command ${where}, has`);
     for (const call of [() => getLength(path), () => evolvePath(0.5, path), () => paths.cutPath(path, 5), () => getPointAtLength(path, 5)]) assert.throws(call, why, path);
