@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define MAX_BYTES ((size_t)64 << 20)
-#define MAX_OPS 1048576u
+#define MAX_OPS 1048576u /* also of the entries in one list */
 #define HEADER 20 /* magic, version, reserved, length, frame, operation count */
 #define AUDIO_LIST 4 /* the length of the list at the end, always 0 */
 
@@ -389,6 +389,10 @@ static JSValue js_set_drawing(JSContext *ctx, JSValueConst this_val, int argc, J
             return JS_ThrowTypeError(ctx, "SceneWriter: shape %zu breaks the rules of SceneOps", at / SHAPE);
         }
         at += entries * SHAPE;
+    }
+    /* The limit of the contract for the length of a list. */
+    if (colors_len / 4 > MAX_OPS || shapes_len / SHAPE > MAX_OPS) {
+        w->too_large = true;
     }
     JSValue result;
     /* Too long for an operation is also too long for a u32. begin_op refuses it before anything is written. */

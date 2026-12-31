@@ -155,7 +155,14 @@ test "the scene writer takes only drawings that SceneOps allows" {
                 if (bytes.length !== 20 + 22 + 3 * (22 + 4 + 80) + 4) throw new Error("length " + bytes.length);
                 // More than a message can have, in one call and in many.
                 const large = new bloodVideo.SceneWriter(0); large.setDrawing(1, 1, 1, new Uint32Array(1 << 24), new Float64Array(0));
-                const many = new bloodVideo.SceneWriter(0); for (let i = 0; i < 5; i++) many.setDrawing(1, 1, 1, new Uint32Array(1 << 22), new Float64Array(0));
+                const many = new bloodVideo.SceneWriter(0); for (let i = 0; i < 17; i++) many.setDrawing(1, 1, 1, new Uint32Array(1 << 20), new Float64Array(0));
+                // One list of a message has 1,048,576 entries at most, and that many are still taken.
+                for (const [colors, shapes, fits] of [[1 << 20, 0, true], [(1 << 20) + 1, 0, false], [1, (1 << 20) + 1, false]]) {
+                    const long = new bloodVideo.SceneWriter(0); const numbers = new Float64Array(shapes * 5).fill(1);
+                    for (let i = 0; i < shapes; i++) numbers[i * 5] = 0;
+                    long.setDrawing(1, 1, 1, new Uint32Array(colors), numbers);
+                    if ((long.finish() !== null) !== fits) throw new Error("a list of " + colors + " and " + shapes);
+                }
                 if (large.finish() !== null || many.finish() !== null) throw new Error("too large, and not null");
                 try { w.setDrawing(1, 1, 1, one, good) } catch (e) { if (e instanceof TypeError) return new Uint8Array(1); throw e }
             })"#)?

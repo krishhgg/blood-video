@@ -131,6 +131,7 @@ export function colorOf(given: string): number | null {
 }
 
 const FIX = "Draw it with an <svg>, or with rectangles, whole circles and ellipses and shapes with four corners only.";
+const COMPOSITE = "source-over";
 const ONE_BY_ONE = "Call beginPath() before each shape, and fill() after it.";
 /** Shapes are only moved and made larger. A circle needs the same number for both directions. */
 interface Scaled { x: number; y: number; left: number; top: number }
@@ -188,6 +189,10 @@ class Context {
     if (this.#known.size >= 4096) this.#known.clear();
     this.#known.set(value, color);
     this.#color = color;
+  }
+  /** #dom-context-2d-globalcompositeoperation. Another one is an error when it is written, so what is read is always the first one. */
+  setComposite(value: unknown): void {
+    if (value !== COMPOSITE) this.stop(`globalCompositeOperation = ${JSON.stringify(String(value).slice(0, 80))}`, `only ${JSON.stringify(COMPOSITE)} is supported, which puts each shape over the ones before`, "Draw without it, or put elements with a mix-blend-mode over each other.");
   }
   /** #dom-context-2d-fillrect */
   fillRect(...given: unknown[]): void {
@@ -310,6 +315,9 @@ class Context {
 }
 
 const METHODS = ["fillRect", "clearRect", "beginPath", "arc", "ellipse", "moveTo", "lineTo", "closePath", "fill", "scale", "translate", "setTransform", "getImageData"] as const;
+/** They can be written. Reading `fillStyle` is an error. */
+const SETTERS = { globalCompositeOperation: "setComposite", fillStyle: "setFillStyle" } as const;
+const isSetter = (part: string | symbol): part is keyof typeof SETTERS => Object.hasOwn(SETTERS, part);
 /** So that a component which keeps it can be compared, as an instance of a class. */
 class CanvasRenderingContext2D {}
 
@@ -317,9 +325,9 @@ function show(context: Context, element: object): object {
   const methods: Record<string, unknown> = {};
   for (const name of METHODS) methods[name] = (...given: unknown[]) => context[name](...given);
   return new Proxy(new CanvasRenderingContext2D(), {
-    get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : part === "canvas" ? element : Object.hasOwn(methods, part) ? methods[part] : context.stop(part)),
-    set: (_, part, value) => (part === "fillStyle" ? context.setFillStyle(value) : context.stop(String(part)), true),
-    has: (_, part) => (part === "canvas" || part === "fillStyle" || Object.hasOwn(methods, part) ? true : context.stop(`${JSON.stringify(String(part))} in its context`)),
+    get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : part === "canvas" ? element : part === "globalCompositeOperation" ? COMPOSITE : Object.hasOwn(methods, part) ? methods[part] : context.stop(part)),
+    set: (_, part, value) => (isSetter(part) ? context[SETTERS[part]](value) : context.stop(String(part)), true),
+    has: (_, part) => (part === "canvas" || isSetter(part) || Object.hasOwn(methods, part) ? true : context.stop(`${JSON.stringify(String(part))} in its context`)),
     ownKeys: () => context.stop("the list of what is in its context"),
     defineProperty: (_, part) => context.stop(String(part)),
     deleteProperty: (_, part) => context.stop(`delete ${String(part)}`),
@@ -334,8 +342,9 @@ export function contextMaker(node: HostElement, element: () => object): (kind: u
   return (kind, options) => {
     const stop = (part: string, why: string, fix = FIX) => refuse("elementAccess", `canvas: getContext(${part})`, why, fix, node.source);
     if (kind !== "2d") return stop(JSON.stringify(String(kind)), "only a 2D context is supported", "Use a 2D context, or an <svg>.");
-    if (options !== undefined && options !== null) {
-      const others = Object.entries(options).filter(([name, value]) => name !== "alpha" || value !== true).map(([name]) => name);
+    // #dom-canvas-getcontext: what is not an object counts as nothing.
+    if (Object(options) === options) {
+      const others = Object.entries(options as object).filter(([name, value]) => name !== "alpha" || value !== true).map(([name]) => name);
       if (others.length > 0) return stop(`"2d", { ${others.join(", ")} }`, "this option is not supported", "Leave it out.");
     }
     if (sizeIn(node, "width") > LARGEST || sizeIn(node, "height") > LARGEST) return stop('"2d"', `the canvas is larger than ${LARGEST} pixels`, "Use a smaller one.");

@@ -94,6 +94,7 @@ export class ScriptWriter {
     this.#u32(colors.length);
     for (const color of colors) this.#u32(color);
     this.#u32(shapes.length / 5);
+    if (Math.max(colors.length, shapes.length / 5) > MAX_ITEMS) this.#tooLarge = true;
     this.#room(shapes.byteLength);
     if (!this.#tooLarge) this.#bytes.set(new Uint8Array(shapes.buffer, shapes.byteOffset, shapes.byteLength), this.#at);
     this.#at += shapes.byteLength;

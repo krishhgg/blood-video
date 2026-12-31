@@ -71,6 +71,7 @@ try {
       text: (_, c) => c.fillText("a", 0, 0),
       stroke: (_, c) => { c.strokeStyle = "red"; },
       alpha: (_, c) => { c.globalAlpha = 0.5; },
+      lighter: (_, c) => { c.globalCompositeOperation = "lighter"; },
       read: (_, c) => c.fillStyle,
       list: (_, c) => ({ ...c }),
       image: (_, c) => c.drawImage(c.canvas, 0, 0),
@@ -146,8 +147,9 @@ async function compare(realm: Realm) {
   const wrong: unknown[] = [];
   for (const [frame, name] of NAMES.entries()) {
     const { drawn, errors } = await show("One", {}, frame);
-    const got = { errors, pixels: drawn && comparable(pixelsOf(drawn)), value: JSON.parse(realm.run(`JSON.stringify(told[${JSON.stringify(name)}])`)) as unknown };
-    const wanted = { errors: [], pixels: comparable(observed[name]!.pixels), value: observed[name]!.value };
+    // Chrome was only asked for the first 8 x 6 pixels.
+    const got = { errors, pixels: drawn && comparable(pixelsOf({ ...drawn, width: 8, height: 6 })), size: drawn && [drawn.width, drawn.height], value: JSON.parse(realm.run(`JSON.stringify(told[${JSON.stringify(name)}])`)) as unknown };
+    const wanted = { errors: [], pixels: comparable(observed[name]!.pixels), size: name.endsWith("taken away") ? observed[name]!.value : [8, 6], value: observed[name]!.value };
     if (JSON.stringify(got) !== JSON.stringify(wanted)) wrong.push({ name, got, wanted });
   }
   assert.deepEqual(wrong, []);
@@ -209,7 +211,7 @@ test("everything else is an error with its name", async () => {
     return errors[0]!.replace("BV3006 canvas: ", "");
   };
   const wanted = {
-    webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "fillText", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle",
+    webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "fillText", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle", lighter: 'globalCompositeOperation = "lighter"',
     list: "the list of what is in its context", image: "drawImage", color: 'fillStyle = "oklch(0.5 0.1 20)"', noColor: 'fillStyle = "nonsense"', gradient: "fillStyle", part: "clearRect()",
     tooFar: "fill", half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", three: "fill()", five: "fill()", twoOfFour: "fill()", fromCircle: "lineTo()", afterClosing: "lineTo()", toCircle: "arc()", toEllipse: "ellipse()", halfEllipse: "ellipse()", belowEllipse: "ellipse()", stretched: "ellipse()", mirrored: "ellipse()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
     clearedTooFar: "clearRect()", clearedTooLarge: "clearRect()", filledTooFar: "fill", circleTooFar: "fill", grown: "BV3006 canvas", grownAttribute: "BV3006 canvas",

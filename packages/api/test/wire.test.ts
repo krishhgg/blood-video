@@ -126,3 +126,12 @@ test("a message may have every byte that the contract allows, and its buffer is 
   }
   assert.equal(largest, limit);
 });
+
+test("a list in a drawing has as many entries as the contract allows", () => {
+  const finished = (colors: number, entries: number) => {
+    const w = new ScriptWriter(0);
+    w.setDrawing(1, 1, 1, new Uint32Array(colors), new Float64Array(entries * 5));
+    return w.finish() !== null;
+  };
+  assert.deepEqual([finished(1 << 20, 1 << 20), finished((1 << 20) + 1, 0), finished(1, (1 << 20) + 1)], [true, false, false]);
+});

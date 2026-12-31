@@ -5,7 +5,7 @@ import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { refuse } from "./problem.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
-import { type Content, cssName } from "./style.ts";
+import { cssName } from "./style.ts";
 import { type HostElement, type HostNode, HostText, PROBLEM } from "./tree.ts";
 import { withAttribute, withoutStyle, withStyle } from "./written.ts";
 
