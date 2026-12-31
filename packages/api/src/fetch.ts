@@ -317,7 +317,8 @@ function answerWeb(name: string, answer: Answer): Response | Promise<never> {
 
 async function fetch(input: unknown, options?: unknown): Promise<Response> {
   if (Object(input) === input && !(typeof (input as { href?: unknown }).href === "string")) return refused("apiPart", "fetch() with an object", "only a text or a URL is supported as the address", "Pass the address as a text.");
-  const url = String(input).trim();
+  // https://url.spec.whatwg.org/#concept-basic-url-parser, the first step: "C0 control or space" at both ends counts for nothing.
+  const url = String(input).replace(/^[\0-\x20]+|[\0-\x20]+$/g, "");
   const name = nameOf(url);
   const given = (options ?? {}) as Record<string, unknown>;
   if (Object(given) !== given) throw new TypeError("the options of fetch() must be an object");

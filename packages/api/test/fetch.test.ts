@@ -72,8 +72,8 @@ test("a file in public/ answers as in Remotion", async () => {
 
 test("the host gets the address of a file without dots, and none that leads out of public/", async () => {
   const { asked, found } = await show("Dots");
-  assert.deepEqual([asked.flat().map(({ url }) => url), found], [[...Array.from({ length: 6 }, () => "/public/data.json"), "/public/a..b/..c", "/public/a%5Cb.json", "/public/"], []]);
-  for (let i = 0; i < 11; i++) {
+  assert.deepEqual([asked.flat().map(({ url }) => url), found], [[...Array.from({ length: 7 }, () => "/public/data.json"), "/public/a..b/..c", "/public/a%5Cb.json", "/public/"], []]);
+  for (let i = 0; i < 12; i++) {
     const { asked: none, found: said } = await show(`Outside${i}`);
     assert.deepEqual([none, said.length], [[], 1], String(i));
     assert.match(said[0]!, /^error BV3040 fetch\(.*\): this is no file in public\/ and no address on the web/, String(i));
