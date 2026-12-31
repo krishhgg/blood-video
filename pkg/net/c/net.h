@@ -22,6 +22,7 @@
 #define BVNET_FILM_TOO_LARGE 16
 #define BVNET_BAD_ANSWER 17    /* Its headers are too large, or it is no HTTP. */
 #define BVNET_STOPPED 18
+#define BVNET_NO_TRUST 20      /* The computer has no list of certificates that it trusts. */
 #define BVNET_BROKEN 19        /* Anything else. bvnet_reason says what. */
 
 typedef struct BvnetAnswer {

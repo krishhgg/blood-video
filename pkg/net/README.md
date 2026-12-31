@@ -16,7 +16,7 @@ loader.close()
 
 - **The computer's own libcurl** does the work, from version 7.73.0 of October 2020 on. We ship nothing of it. It is opened at the first address, so a film without one never needs it. If it is missing or too old, every address fails with a message that says so. There is no second way.
 - **`c/net.c` declares what it calls** from [libcurl's public manual](https://curl.se/libcurl/c/), and takes no header file of curl. The manual gives no numbers for the options, so the library itself is asked for them by name.
-- **The same request always gets the same answer,** also a failure. It is the same if the address, the headers in any order, `tries_again` and `most_bytes` are the same.
+- **The same request always gets the same answer,** also a failure. It is the same if the address without what follows a `#`, the headers in any order, `tries_again` and `most_bytes` are the same.
 - **One thread at a time.** Put the loader behind a mutex. Then the first worker loads, and the others wait for the same answer. The requests of one call run side by side, up to six at a time, and `load` returns when all are done.
 - **Three tries,** one and two seconds apart, if a host cannot be found or reached, does not answer in time or breaks off. With `tries_again` also for a status of 400 or higher. That is the number and the wait that we recorded for `<Img>` in Remotion 4.0.550. `fetch()` tries only once there. We try again, because a film should not depend on a short break.
 - **A status such as 404 is an answer,** not a failure. The caller decides.

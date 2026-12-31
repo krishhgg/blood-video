@@ -137,9 +137,11 @@ pub fn Loader.get(loader: Loader, place: u64) -> view Stored { loader.stored[pla
 
 /// Two requests with the same key get the same answer.
 priv fn key_of(r: Request) -> str {
+    // What a server never sees makes no difference: a "#" with what follows it, and capital letters in the host.
+    let url = match parse_address(r.url) { .Ok(to) => address_text(to), .Err(_) => r.url.clone() }
     let lines = ["${h.name.ascii_lower_str()} ${h.value.len()} ${h.value}" for h in r.headers]
     lines.sort()
-    "${r.tries_again} ${r.most_bytes} ${r.url.len()} ${r.url} ${std.text.join(lines, " ")}"
+    "${r.tries_again} ${r.most_bytes} ${url.len()} $url ${std.text.join(lines, " ")}"
 }
 
 /// RFC 9110, 5.6.2.
@@ -205,6 +207,7 @@ priv fn failure_of(config: Config, job: Job, problem: i32, text: str) -> Stored 
         NO_CONNECTION => (Reason.NoConnection, "$host does not answer"),
         PRIVATE => (Reason.PrivateNetwork, "$host is in a private network. If you trust the project, allow it with --allow-host ${name_with_port(job.to)}"),
         CERTIFICATE => (Reason.Certificate, "the certificate of $host cannot be checked ($text)"),
+        NO_TRUST => (Reason.Certificate, "this computer has no list of certificates that it trusts, so nothing can be loaded with https://. Install it: on Linux, the package is mostly called ca-certificates"),
         TIMEOUT => (Reason.Timeout, "$host has not answered in time, which is ${config.connect_ms / 1000} seconds to connect and ${config.answer_ms / 1000} for the whole answer"),
         TOO_LARGE => (Reason.TooLarge, "the file is larger than ${megabytes(job.request.most_bytes)}"),
         FILM_TOO_LARGE => (Reason.FilmTooLarge, "all files from the web together are larger than ${megabytes(config.most_bytes)}"),
@@ -216,7 +219,7 @@ priv fn failure_of(config: Config, job: Job, problem: i32, text: str) -> Stored 
 }
 
 /// These can be right a second later.
-priv fn can_pass(problem: i32) -> bool { problem != PRIVATE && problem != CERTIFICATE && problem != TOO_LARGE && problem != FILM_TOO_LARGE && problem != STOPPED && problem != OUT_OF_MEMORY }
+priv fn can_pass(problem: i32) -> bool { problem != PRIVATE && problem != CERTIFICATE && problem != NO_TRUST && problem != TOO_LARGE && problem != FILM_TOO_LARGE && problem != STOPPED && problem != OUT_OF_MEMORY }
 
 /// The bytes of a header are Latin-1 for a page (Fetch Standard, "isomorphic decode").
 priv fn latin(bytes: [u8]) -> str {
