@@ -56,9 +56,47 @@ const CSS_INSTEAD = "Write what it does as CSS in the stylesheet";
 /** What a setting is that loads code, by its name at the top. */
 const CODE: Record<string, string> = { plugins: "a plugin of Tailwind 3 is code, and it is not run here", presets: "a preset of Tailwind 3 is code, and it is not run here" };
 
+const isObject = (data: Data): data is Settings => typeof data === "object" && data !== null && !Array.isArray(data);
+const isText = (data: Data) => typeof data === "string";
+const isListOf = (each: (one: Data) => boolean) => (data: Data) => Array.isArray(data) && data.every(each);
+const isFlags = (data: Data) => isObject(data) && Object.values(data).every((one) => typeof one === "boolean");
+
+/**
+ * The settings that version 3 gets, and what they can be: https://v3.tailwindcss.com/docs/configuration. No other one is passed on,
+ * because it may mean something else to the package. With `config` it takes the settings from the file of that name, and runs it.
+ */
+const KNOWN: Record<string, [is: (data: Data) => boolean, what: string]> = {
+  content: [(data) => Array.isArray(data) || (isObject(data) && Object.keys(data).every((key) => ["files", "relative"].includes(key))), "a list of files, or an object with only `files` and `relative`"],
+  theme: [isObject, "an object"],
+  darkMode: [(data) => isText(data) || data === false || isListOf(isText)(data), "a text or a list of texts"],
+  prefix: [isText, "a text"],
+  important: [(data) => typeof data === "boolean" || isText(data), "true, false or a text"],
+  separator: [isText, "a text"],
+  corePlugins: [(data) => isListOf(isText)(data) || isFlags(data), "a list of names, or an object with true and false"],
+  safelist: [isListOf(isText), "a list of texts"],
+  blocklist: [isListOf(isText), "a list of texts"],
+  presets: [isListOf(isObject), "a list of objects"],
+  plugins: [isListOf(() => false), "an empty list, because a plugin is code, and it is not run here"],
+  future: [(data) => data === "all" || isFlags(data), "an object with true and false"],
+  experimental: [(data) => data === "all" || isFlags(data), "an object with true and false"],
+};
+/** The last look before version 3 gets settings. For an empty object it would look for a file with settings by itself, and run it. */
+export function safeForThree(settings: Record<string, unknown>): Record<string, unknown> {
+  const { content } = settings;
+  if (!Array.isArray(content) || content.length === 0 || !content.every((one) => typeof one === "object" && one !== null)) throw new Error("the settings for Tailwind 3 have no content, so it would look for a file with settings and run it");
+  const other = Object.keys(settings).find((key) => !Object.hasOwn(KNOWN, key));
+  if (other !== undefined) throw new Error(`the settings for Tailwind 3 have ${JSON.stringify(other)}, which is not known`);
+  return settings;
+}
+
+/** What to do about settings of version 2. */
+const OLD: Record<string, string> = { purge: "Call it `content`, as Tailwind 3 does", mode: "Remove it. Tailwind 3 has only this mode", variants: "Remove it. Tailwind 3 has every variant for every class" };
+
 class Reader {
   readonly #tokens: Token[];
   readonly #known = new Map<string, Data>();
+  /** Where each name of an object is written. */
+  readonly #places = new WeakMap<object, Map<string, number>>();
   readonly #stop: (detail: Explanation, at: number) => NotPlain;
   /** The names of the settings that lead to the value that is read. */
   readonly #path: string[] = [];
@@ -131,8 +169,25 @@ class Reader {
       }
       if (!this.#take(";") && !this.#isAtEnd()) throw this.#refuse("this");
     }
-    if (!isFound || typeof found !== "object" || found === null || Array.isArray(found)) throw this.#refuse("a file without an object as its export", 0);
-    return found;
+    if (!isFound || !isObject(found)) throw this.#refuse("a file without an object as its export", 0);
+    return this.#checked(found, "");
+  }
+
+  /** The same settings, if version 3 gets all of them. */
+  #checked(settings: Settings, before: string): Settings {
+    const known: Settings = {};
+    for (const [key, value] of Object.entries(settings)) {
+      if (value === undefined) continue;
+      const at = this.#places.get(settings)?.get(key) ?? 0;
+      const feature = `${before}${key}`;
+      if (!Object.hasOwn(KNOWN, key)) {
+        throw this.#stop({ code: "cssNeedsCompiler", feature, message: "this setting of Tailwind 3 is not known here, so it is not passed on", fix: `${Object.hasOwn(OLD, key) ? OLD[key] : "Remove it"}. Or ${this.#advice}` }, at);
+      }
+      const [is, what] = KNOWN[key]!;
+      if (!is(value)) throw this.#stop({ code: "cssNeedsCompiler", feature, message: `this can only be ${what}`, fix: `Write it so. Or ${this.#advice}` }, at);
+      known[key] = key === "presets" ? (value as Settings[]).map((one) => this.#checked(one, `${feature}.`)) : value;
+    }
+    return known;
   }
 
   #exports(): boolean {
@@ -239,6 +294,8 @@ class Reader {
 
   #object(depth: number): { [name: string]: Data } {
     const object: { [name: string]: Data } = {};
+    const places = new Map<string, number>();
+    this.#places.set(object, places);
     while (!this.#take("}")) {
       const { kind, text, at } = this.#now;
       if (text === "..." && kind === "sign") throw this.#refuse('"..."');
@@ -253,6 +310,7 @@ class Reader {
         name = kind === "text" ? valueOf(text) : kind === "number" ? String(Number(text)) : text;
       }
       if (name === "__proto__") throw this.#refuse("__proto__", at);
+      places.set(name, at);
       this.#path.push(name);
       if (this.#now.text === "(" || (kind === "name" && this.#now.kind === "name")) throw this.#refuse("a function", at);
       if (this.#take(":")) {

@@ -1,14 +1,14 @@
 // Stylesheets for Tailwind 3. Its package runs as it is installed in the project, and only if the user allows that. The settings of
 // the project are read as text and handed over as data, so version 3 looks for no settings file. The files with the classes come from
 // tailwind-files.ts, so the limits for folders hold here too.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createRequire, type SourceMapPayload } from "node:module";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { isInside, toPosix } from "./assets.ts";
 import type { Explanation, SourcePosition } from "./diagnostics.ts";
 import { readable as decoded } from "./loader.ts";
 import { realPath } from "./real-path.ts";
-import { type Data, NotPlain, readSettings, type Settings } from "./tailwind-3-settings.ts";
+import { type Data, NotPlain, readSettings, safeForThree, type Settings } from "./tailwind-3-settings.ts";
 import { searchedFiles, type Source } from "./tailwind-files.ts";
 
 /** What is used of PostCSS: https://postcss.org/api/. */
@@ -19,7 +19,7 @@ interface AtRule {
   remove(): void;
 }
 interface Root {
-  walkAtRules(name: string, each: (rule: AtRule) => void): void;
+  walkAtRules(name: string | RegExp, each: (rule: AtRule) => void): void;
   prepend(rules: AtRule[]): void;
   clone(): Root;
 }
@@ -80,6 +80,8 @@ const PART = /^["']tailwindcss\//;
 /** Forms such as `+(a|b)`, which tailwind-files.ts does not know. */
 const GROUP = /[@!?+*]\(/;
 
+const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() === true;
+
 /** The files that `content` names, and texts that it gives itself. */
 function contentOf(settings: Settings, file: string): { patterns: string[]; own: { raw: string; extension?: string }[]; isRelative: boolean } {
   const { content } = settings;
@@ -110,16 +112,18 @@ export async function compileThree({ root, file, folder, readable, advice, named
   sheet.walkAtRules("import", (rule) => void (PART.test(rule.params) || imports.push(rule)));
   sheet.prepend(imports);
   let config: string | null = null;
+  // The real path counts, so a link does not lead out of the project either.
   const take = (path: string, from: string, refuse: (detail: Omit<Explanation, "feature">) => Wrong): void => {
-    if (!existsSync(path)) throw refuse({ code: "notFound", message: "there is no such file", fix: `Write the path from ${from}.` });
-    if (!readable.some((one) => isInside(one, realPath(path)))) throw refuse({ code: "outsideRoot", message: "this file is outside the project root", fix: `Move it into the project, or allow its folder with --also-read "${name(dirname(path))}".` });
+    if (!isFile(path)) throw refuse({ code: "notFound", message: "there is no such file", fix: `Write the path from ${from}.` });
+    if (!readable.some((one) => isInside(one, realPath(path)))) throw refuse({ code: "outsideRoot", message: "this file is outside the project root", fix: `Move it into the project, or allow its folder with --also-read "${name(dirname(realPath(path)))}".` });
     config = path;
   };
   // Version 3 would load and run the file that this names.
-  sheet.walkAtRules("config", (rule) => {
+  sheet.walkAtRules(/^config$/i, (rule) => {
     const path = /^(["'])(.*)\1$/.exec(rule.params)?.[2];
     const at = [rule.source?.start?.line, (rule.source?.start?.column ?? 1) - 1] as const;
-    const refuse = (detail: Omit<Explanation, "feature">) => new Wrong(file, { ...detail, feature: `@config ${rule.params}` }, ...at);
+    const refuse = (detail: Omit<Explanation, "feature">) => new Wrong(file, { ...detail, feature: `@${rule.name} ${rule.params}` }, ...at);
+    if (rule.name !== "config") throw refuse({ code: "cssNeedsCompiler", message: "Tailwind 3 knows this only in small letters", fix: "Write @config." });
     take(path === undefined ? "" : resolve(dirname(file), path), "the folder of this stylesheet, in quotes", refuse);
     rule.remove();
   });
@@ -127,7 +131,8 @@ export async function compileThree({ root, file, folder, readable, advice, named
     const { path, at } = named;
     take(path, "the project's folder", (detail) => new Wrong(join(root, at.file), { ...detail, feature: "configLocation" }, at.line, at.column - 1));
   }
-  config ??= NAMES.map((one) => join(root, one)).find((path) => existsSync(path)) ?? null;
+  const usual = NAMES.map((one) => join(root, one)).find(isFile);
+  if (config === null && usual !== undefined) take(usual, "the project's folder", (detail) => new Wrong(file, { ...detail, feature: basename(usual) }));
 
   let settings: Settings = {};
   if (config !== null) {
@@ -137,6 +142,9 @@ export async function compileThree({ root, file, folder, readable, advice, named
       if (error instanceof NotPlain) throw new Wrong(config, error.detail, error.line, error.column);
       throw error;
     }
+  }
+  if (settings["content"] === undefined && (settings["presets"] as Settings[] | undefined)?.some((one) => one["content"] !== undefined)) {
+    throw new Wrong(config!, { code: "cssNeedsCompiler", feature: "presets.content", message: "the files with the classes are not read from a preset", fix: "Write `content` in the settings themselves." });
   }
   const { patterns, own, isRelative } = contentOf(settings, config ?? file);
   const base = isRelative ? dirname(config!) : root;
@@ -152,9 +160,10 @@ export async function compileThree({ root, file, folder, readable, advice, named
     const raw = textOf(path);
     return raw === null ? [] : [{ raw, extension: extname(path).slice(1) }];
   });
-  // With an object it looks for no file with settings, and with texts for no other file.
+  // Recorded with 3.0.24, 3.2.7 and 3.4.19: for an empty object, version 3 looks for a file with settings and runs it, and not for one
+  // that has `content`. The documentation names no way to turn that off. With texts in `content` it reads no other file.
   const make = (settings: Settings, content: object[], sheet: Root) =>
-    postcss([tailwind({ ...settings, content: [...content, { raw: "" }] })]).process(sheet, { from: file, to: file, map: { inline: false, annotation: false, prev: false, sourcesContent: true } });
+    postcss([tailwind(safeForThree({ ...settings, content: [...content, { raw: "" }] }))]).process(sheet, { from: file, to: file, map: { inline: false, annotation: false, prev: false, sourcesContent: true } });
   const { css, map } = await make(settings, [...own, ...found], sheet.clone());
   return {
     css,

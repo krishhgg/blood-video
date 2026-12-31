@@ -279,7 +279,9 @@ export class Tailwind {
     const sheets = await this.#sheetsOf(build, file);
     const texts = [...sheets.values()].map(withoutComments);
     if (!texts.some((css) => DIRECTIVE.test(css) || importsOf(css).some((path) => PART.test(path))) && !texts.some((css) => OLD.test(css))) return null;
-    const own = installedIn(createRequire(file));
+    // For a sheet from another folder, such as one behind a link, the copy of the project counts. The one beside that sheet does not run.
+    const isOwn = this.#readable.some((one) => isInside(one, realPath(file)));
+    const own = installedIn(createRequire(isOwn ? file : join(this.#root, "package.json")));
     const project = own?.version ?? null;
     if (texts.some((css) => OLD.test(css))) return this.#three(build, file, own);
     const installed = installedFor(own, this.#mayRunProject);
