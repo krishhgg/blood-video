@@ -108,3 +108,62 @@ test "every list of names is in order" {
     assert modern_name("color") == "color" && modern_name("") == "" && modern_name("zzz") == "zzz"
     assert !knows(PROPERTIES, "colour") && !knows(PROPERTIES, "") && !knows(PROPERTIES, "zzz")
 }
+
+test "takes the rules that insertRule() takes" { provide { std.sys.Host } {
+    let wrong: Vec<str> = []
+    let open: Vec<str> = []
+    for line in std.sys.Fs.read_text("pkg/css/testdata/inserted.tsv")?.lines() {
+        let taken = line.starts_with("taken\t")
+        let css = std.json.decode<str>(line[(if taken { 6 } else { 8 })..])?
+        match takes_rule(css) {
+            .NotKnown => open.push(css),
+            answer => if (answer == .Yes) != taken { wrong.push(css) },
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+    assert open == NOT_KNOWN.to_vec()
+} }
+
+/// Names that we do not know, and rules that depend on others. None of the 67 rules is here that packages of our test
+/// projects were seen to insert.
+priv const NOT_KNOWN: [str; 39] = [
+    ".a, .b:foo { color: red }",
+    ".a:foo { color: red }",
+    ".a::foo { color: red }",
+    ".a:-webkit-any(.b) { color: red }",
+    ".a:-webkit-foo { color: red }",
+    ".a::part(x) { color: red }",
+    "::slotted(.a) { color: red }",
+    ".a:is(.b, :foo) { color: red }",
+    ".a:not(:foo) { color: red }",
+    ".a:has(:foo) { color: red }",
+    ".a:dir(rtl) { color: red }",
+    ".a:lang(en) { color: red }",
+    "svg|a { color: red }",
+    "@scope (.a) { .b { color: red } }",
+    "@import url(x.css);",
+    "@import url(x.css)",
+    "@namespace svg url(http://www.w3.org/2000/svg);",
+    "@page { margin: 0 }",
+    "@foo x { .a { color: red } }",
+    "@counter-style x { system: cyclic; symbols: a }",
+    "@view-transition { navigation: auto }",
+    "@font-feature-values x { @styleset { a: 1 } }",
+    "@position-try --x { top: 0 }",
+    "@property --x { syntax: '<length>'; inherits: false }",
+    "@property --x { syntax: '*' }",
+    "@property --x { syntax: 'foo'; inherits: false; initial-value: 0px }",
+    "@starting-style a {}",
+    "@property --x{syntax:'*';inherits:false;initial-value:var(--y)}",
+    "@property --x{syntax:'*';inherits:false;initial-value:a [ VAR( --y, 1px) ]}",
+    "@property --x{syntax:'*';inherits:false;initial-value:env(a)}",
+    "@property --x{syntax:'*';inherits:false;initial-value:attr(a)}",
+    "@property --x{syntax:'<number>';inherits:false;initial-value:1!important}",
+    "@property --x{syntax:'*'!important;inherits:false}",
+    "@property --x{syntax:'*';inherits:false!important}",
+    "@container a, b (width>1px){}",
+    "@container a, b{}",
+    "@container (width>1px), (foo: bar){}",
+    "@container a, {}",
+    "@container , a{}",
+]

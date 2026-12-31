@@ -112,6 +112,15 @@ priv enum Value {
 /// An `@property`.
 priv struct Registered { syntax: str, inherits: bool, initial: Option<str> }
 
+/// The one name of an `@property`, or none if a browser drops the rule because of it.
+priv fn registered_name(rule: Rule) -> Option<str> {
+    let text = without_comments_in(rule.prelude).trim()
+    // White space can only be in a name behind a `\`.
+    if !text.contains("\\") && (text.contains(" ") || text.contains("\t") || text.contains("\n")) { return .None }
+    let name = name_of(std.bytes.of_str(text))
+    if is_custom_name(name) { .Some(name) } else { .None }
+}
+
 /// Reads the descriptors. None if a browser drops the rule, as section 2 says.
 priv fn registered(rule: Rule) -> Option<Registered> {
     let syntax: Option<str> = .None
@@ -119,6 +128,8 @@ priv fn registered(rule: Rule) -> Option<Registered> {
     let initial: Option<str> = .None
     for item in rule.body {
         let .Declaration(d) = item else { continue }
+        // Such a descriptor is dropped: recorded in testdata/inserted.tsv.
+        if d.important { continue }
         match d.name {
             "syntax" => {
                 let b = std.bytes.of_str(d.value)
@@ -132,7 +143,21 @@ priv fn registered(rule: Rule) -> Option<Registered> {
     }
     let one = Registered { syntax: syntax?, inherits: inherits?, initial }
     if one.syntax != "*" && one.initial.is_none() { return .None }
+    // It must not depend on the element: recorded in testdata/inserted.tsv.
+    if one.initial is .Some(text) && asks_outside(text) { return .None }
     .Some(one)
+}
+
+/// Whether there is a `var()`, an `env()` or an `attr()` at any depth.
+priv fn asks_outside(value: str) -> bool {
+    if !value.contains("(") { return false }
+    let .Ok(Tokens { text, list }) = try tokens_of(value) else { return true }
+    for t in list {
+        if t.kind != .Function { continue }
+        let name = ascii_lower(name_of(std.bytes.of_str(text[t.start..t.end - 1])))
+        if name == "var" || name == "env" || name == "attr" { return true }
+    }
+    false
 }
 
 /// A value of a property with a type is computed where it is set: `1em` is a number of pixels then. Only values that

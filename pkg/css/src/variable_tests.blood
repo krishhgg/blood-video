@@ -104,6 +104,10 @@ test "properties with an @property" {
     // Without all that it needs, a browser drops the rule.
     assert tops("${rule("<length>", "inherits: false")} .a { --x: 1px } .b { top: var(--x) }", [])? == "1px"
     assert tops("${rule("*", "initial-value: 3px")} .b { top: var(--x, 2px) }", [])? == "2px"
+    // Nor does it take a value that depends on the element, or a descriptor with `!important`.
+    for value in ["var(--y)", "[VAR(--y, 1px)]", "env(a)", "attr(a)"] { assert tops("${rule("*", "inherits: false; initial-value: $value")} .a { --x: 1px } .b { top: var(--x) }", [])? == "1px" }
+    assert tops("${rule("*", "inherits: false; initial-value: variable(1)")} .a { --x: 1px } .b { top: var(--x) }", [])? == "variable(1)"
+    assert tops("${rule("<length>", "inherits: false; initial-value: 5px !important")} .a { --x: 1px } .b { top: var(--x) }", [])? == "1px"
     // `1em` would be a number of pixels where it is set, and `red` is no length.
     for value in ["1em", "red", "calc(1px + 1px)", "1px 1px"] {
         assert tops("${rule("<length>", "inherits: true; initial-value: 5px")} .a { --x: $value; top: var(--x) }", [])? == "var(--x)"
@@ -111,4 +115,10 @@ test "properties with an @property" {
     assert typed("<color>", "#fff") == .Known("#fff") && typed("<color>", "rgb(1 2 3)") == .Known("rgb(1 2 3)")
     assert typed("<number>", "1.5") == .Known("1.5") && typed("<number>", "1px") == .Unsupported
     assert typed("<length>", "0") == .Known("0") && typed("<length>", "10") == .Unsupported
+}
+
+test "an @property has one name" {
+    let find: fn(str) -> str = { prelude => registered_name(Rule { kind: .Property, prelude: prelude.clone(), line: 1, body: [] }) ?? "none" }
+    assert find("--x") == "--x" && find("--x/* a b */") == "--x"
+    for wrong in ["--x y", "--x\n--y", "x", "--", ""] { assert "$wrong ${find(wrong)}" == "$wrong none" }
 }

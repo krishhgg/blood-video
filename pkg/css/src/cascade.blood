@@ -276,8 +276,7 @@ priv fn Styles.rule(mut s: Styles, rule: Rule, around: Around, condition: Option
         },
         .LayerOrder { names } => for name in names { if s.layer(name, rule, around, condition).is_none() { break } },
         .Property => {
-            let name = name_of(std.bytes.of_str(rule.prelude))
-            if !is_custom_name(name) { return }
+            let .Some(name) = registered_name(rule) else { return }
             let .Some(one) = registered(rule) else { return }
             if condition.is_some() { return s.note(.Unread, "@property $name", rule, around.sheet) }
             s.registrations.push((number_of(mut s.custom, name), around.layer, one))

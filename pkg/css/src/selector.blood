@@ -155,6 +155,16 @@ pub fn Selectors.add(mut s: Selectors, text: str, parent: Option<u64>) -> Option
     place
 }
 
+/// Whether Chromium keeps a rule with these selectors.
+priv fn is_selector(text: str) -> Answer {
+    let s = Selectors.new()
+    match try s.add(text, .None) {
+        .Ok(.Some(list)) => if s.lists[list].is_sure { .Yes } else { .NotKnown },
+        .Ok(.None) => .No,
+        .Err(_) => .NotKnown,
+    }
+}
+
 /// In a selector a comment changes nothing. It can even be between `.` and the name.
 priv fn without_comments(all: Vec<Token>) -> Vec<Token> {
     let places: Vec<u64> = []
