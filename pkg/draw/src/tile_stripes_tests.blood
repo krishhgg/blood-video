@@ -1,0 +1,133 @@
+namespace bvideo.draw
+
+// Small tiles with slanted stripes, where whole edges can lie on pixels. testdata/capture_tile_stripes.mjs records them.
+
+/// One row of testdata/tile_stripes.tsv.
+priv struct TileStripes { kind: str, width: f64, height: f64, turn: f64, colours: str, move_x: f64, move_y: f64, scale: f64, wide: u64, high: u64 }
+
+priv fn stripes_of(line: str) -> TileStripes {
+    let f = line.split("\t")
+    let n = [std.num.parse_f64(v) ?? 0.0 for v in f]
+    TileStripes { kind: f[0].clone(), width: n[1], height: n[2], turn: n[3], colours: f[4].clone(), move_x: n[5], move_y: n[6], scale: n[7], wide: n[8].to_u64(), high: n[9].to_u64() }
+}
+
+/// The direction of the gradient, and how long it is in the tile. CSS Images 3, 3.1.1, https://www.w3.org/TR/css-images-3/#linear-gradient-syntax
+priv fn stripe_line(s: TileStripes) -> (f64, f64, f64) {
+    let angle = s.turn * std.f64.PI / 180.0
+    let (across, down) = (std.f64.sin(angle), -std.f64.cos(angle))
+    (across, down, (s.width * across).abs() + (s.height * down).abs())
+}
+
+priv fn paint_of_stripes(s: TileStripes) -> bvideo.contract.Paint {
+    let (across, down, long) = stripe_line(s)
+    let gap = if s.kind == "apart" { 0.002f64 } else { 0.0 }
+    let ((r, g, b, a), (r2, g2, b2, a2)) = match s.colours {
+        "strong" => ((240.0f32, 40.0f32, 20.0f32, 1.0f32), (20.0f32, 60.0f32, 230.0f32, 1.0f32)),
+        "close" => ((59.0f32, 130.0f32, 246.0f32, 1.0f32), (83.0f32, 146.0f32, 248.0f32, 1.0f32)),
+        _ => ((255.0f32, 255.0f32, 255.0f32, 0.15f32), (0.0f32, 0.0f32, 0.0f32, 0.0f32)),
+    }
+    let stops: Vec<bvideo.contract.PlainStop> = []
+    for (offset, first) in [(0.25 - gap, true), (0.25 + gap, false), (0.5 - gap, false), (0.5 + gap, true), (0.75 - gap, true), (0.75 + gap, false)] {
+        stops.push(if first { bvideo.contract.PlainStop { offset: offset.to_f32(), x: r / 255.0, y: g / 255.0, z: b / 255.0, a } } else { bvideo.contract.PlainStop { offset: offset.to_f32(), x: r2 / 255.0, y: g2 / 255.0, z: b2 / 255.0, a: a2 } })
+    }
+    let (x, y) = (s.move_x + s.width / 2.0, s.move_y + s.height / 2.0)
+    .Linear { start: at((x - across * long / 2.0).to_f32(), (y - down * long / 2.0).to_f32()), end: at((x + across * long / 2.0).to_f32(), (y + down * long / 2.0).to_f32()), spread: .Pad, mix: .Premultiplied, stops }
+}
+
+/// How ours differs from the recording: pixels more than 2 steps off, how many of them do not lie on an edge, the farthest from one in px, and
+/// the lowest SSIM. `is_drawn` is false if the drawing refuses it.
+@derive(Copy)
+priv struct StripesResult { is_drawn: bool, warned: bool, off: u64, beside: u64, farthest: f64, ssim: f64 }
+
+priv fn compare_stripes(s: TileStripes, sheet: image.Image, top: u64) -> StripesResult needs { std.tasks.Tasks } fails { Error } {
+    let rect = box(0.0, 0.0, 400.0, 400.0)
+    let tile = box(s.move_x.to_f32(), s.move_y.to_f32(), s.width.to_f32(), s.height.to_f32())
+    let paint = paint_of_stripes(s)
+    let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, s.wide.to_f32(), s.high.to_f32()), 0xffffff)]
+    if s.scale != 1.0 { commands.push(turn(s.scale, 0.0, 0.0, s.scale, 0.0, 0.0, 0.0, 0.0)) }
+    commands.push(fill(rect, 0x3b82f6))
+    commands.push(.FillTiles { rect, tile, repeat_x: true, repeat_y: true, paint: paint.clone() })
+    if s.scale != 1.0 { commands.push(.PopTransform) }
+    let list = small(s.wide.to_u32(), s.high.to_u32(), commands)
+    let out = StripesResult { is_drawn: false, warned: has_unsure_edge(paint, tile, s.scale, s.scale), off: 0, beside: 0, farthest: 0.0, ssim: 1.0 }
+    let drawer = Drawer.new(0, 0)
+    if (try drawer.check(list)) is .Err(e) {
+        if e is .Unsupported { .. } { return out }
+        fail e
+    }
+    out.is_drawn = true
+    let ours = draw_once(list, [])?
+    let (across, down, long) = stripe_line(s)
+    let near = 0.00001 * std.f64.sqrt(s.width * across * s.width * across + s.height * down * s.height * down)
+    let theirs: Vec<u8> = []
+    for y in 0..s.high {
+        for x in 0..s.wide {
+            let (own, k) = (pixel(ours, x, y), ((top + y) * sheet.w.to_u64() + x) * 4)
+            let step = 0u32
+            for q in 0..4u64 {
+                let (a, b) = (own[q].to_u32(), sheet.pixels[k + q].to_u32())
+                theirs.push(sheet.pixels[k + q])
+                step = std.num.max(step, std.num.max(a, b) - std.num.min(a, b))
+            }
+            if step <= 2 { continue }
+            out.off += 1
+            let (px, py) = (((x.to_f64() + 0.5) / s.scale - s.move_x) / s.width, ((y.to_f64() + 0.5) / s.scale - s.move_y) / s.height)
+            let place = (((px - px.floor()) - 0.5) * s.width * across + ((py - py.floor()) - 0.5) * s.height * down) / long + 0.5
+            let away = std.f64.min(std.f64.min((place - 0.25).abs(), (place - 0.5).abs()), (place - 0.75).abs()) * long
+            if away > near { out.beside += 1 }
+            out.farthest = std.f64.max(out.farthest, away)
+        }
+    }
+    if out.off > 0 { for q in 0..3u64 { out.ssim = std.f64.min(out.ssim, ssim(ours.bytes, theirs, s.wide, s.high, q)) } }
+    out
+}
+
+// The repository has five of the 14 recorded sheets.
+test "where stripes of whole tiles differ from Chromium, the pixel lies on an edge and there is a warning" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let lines = std.sys.Fs.read_text("pkg/draw/testdata/tile_stripes.tsv")?.lines()
+        let (tiles, drawn, exact, off) = (0u64, 0u64, 0u64, 0u64)
+        for number in [0u64, 1, 2, 6, 11] {
+            let sheet = image.decode(std.sys.Fs.read("pkg/draw/testdata/tile_stripes-$number.png")?, image.Caps.default())?
+            let top = 0u64
+            for i in number * 50..number * 50 + 50 {
+                let s = stripes_of(lines[i])
+                let r = compare_stripes(s, sheet, top)?
+                top += s.high
+                assert r.beside == 0 && (r.off == 0 || r.warned)
+                // Stops a little apart have no hard edge, and the picture of Chromium.
+                if s.kind == "apart" { assert r.is_drawn && !r.warned && r.off == 0 }
+                tiles += 1
+                if r.is_drawn { drawn += 1 }
+                if r.is_drawn && r.off == 0 { exact += 1 }
+                off += r.off
+            }
+            assert top == sheet.h.to_u64()
+        }
+        assert (tiles, drawn, exact, off) == (250, 238, 122, 11096)
+    }
+}
+
+test "stripes of whole tiles are refused only if they are less than 4 px wide" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // Drawn and refused ones.
+        let (whole, others) = ((0u64, 0u64), (0u64, 0u64))
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/tile_stripes.tsv")?.lines() {
+            let s = stripes_of(line)
+            let list = small(16, 16, [turn(s.scale, 0.0, 0.0, s.scale, 0.0, 0.0, 0.0, 0.0), .FillTiles { rect: box(0.0, 0.0, 40.0, 40.0), tile: box(s.move_x.to_f32(), s.move_y.to_f32(), s.width.to_f32(), s.height.to_f32()), repeat_x: true, repeat_y: true, paint: paint_of_stripes(s) }, .PopTransform])
+            let drawer = Drawer.new(0, 0)
+            let is_drawn = match try drawer.check(list) {
+                .Ok(_) => true,
+                .Err(e) => { if !(e is .Unsupported { .. }) { fail e }; false },
+            }
+            if s.kind == "size" || s.kind == "mixed" {
+                if is_drawn { others.0 += 1 } else { others.1 += 1 }
+                continue
+            }
+            let (_, _, long) = stripe_line(s)
+            assert is_drawn == (long * s.scale / 4.0 >= 4.0) || s.kind == "any" && is_drawn
+            if is_drawn { whole.0 += 1 } else { whole.1 += 1 }
+        }
+        assert (whole, others) == ((535, 14), (0, 120))
+    }
+}

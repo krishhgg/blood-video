@@ -106,6 +106,13 @@ priv fn edge_at(edges: Vec<HardEdge>, t: f64, near: f64) -> Option<u64> fails { 
     found
 }
 
+/// The same in stripes. That stops a little apart help is recorded in testdata/tile_stripes.tsv. A tile with parts of a pixel did not help there.
+priv const ON_STRIPE: str = "a repeated gradient with a hard edge exactly on a pixel of its tile, in slanted stripes that are less than 4 px wide or in a tile that is not a whole number of pixels. Two stops a little apart, such as 24.8% and 25.2% in place of 25% twice, can help"
+
+/// What a writer warns of with BV5013 if `has_unsure_edge` says yes, and what helps.
+pub const UNSURE_EDGE: str = "the edges of the stripes lie exactly on pixels, and such a pixel can have the colour of the stripe beside it. Look at the edges: they can be one pixel off, along a whole edge too"
+pub const UNSURE_EDGE_HELP: str = "Put the two stops of each edge a little apart, such as `red 24.8%, blue 25.2%` in place of `red 25%, blue 25%`."
+
 priv const ON_PIXEL: str = "a repeated gradient with a hard edge exactly on a pixel of its tile. An edge at 1, 2 or 4 px, an even tile size, or two stops a little apart can help"
 
 /// Lines whose hard edge may lie on a pixel of the picture. Chromium gave every one of them the colour after the edge: the 1,060
@@ -131,25 +138,83 @@ priv fn is_recorded_edge(paint: bvideo.contract.Paint, tile: bvideo.contract.Rec
 @derive(Copy)
 priv struct OnEdge { down: bool, at: u64, after: bvideo.contract.PlainStop }
 
-/// The picture of a tile, before it has any pixels.
-priv struct TilePlan { columns: u64, rows: u64, paint: Paint, on_edge: Vec<OnEdge> }
+/// The picture of a tile, before it has any pixels. `is_unsure` if single pixels along a slanted edge can have the colour of its other side.
+priv struct TilePlan { columns: u64, rows: u64, paint: Paint, on_edge: Vec<OnEdge>, is_unsure: bool }
+
+/// Whether single pixels of a repeated gradient can have the colour on the other side of a hard edge, because the edge lies on them and the
+/// last digit decides. The caller should warn with BV5013 then. It is so for slanted gradients with stripes, and `scale_x` and `scale_y` are those of
+/// all open transforms. False if the tile cannot be drawn, because drawing refuses the list by itself. This looks at each pixel of the tile.
+/// `UNSURE_EDGE` has the words.
+pub fn has_unsure_edge(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, scale_x: f64, scale_y: f64) -> bool {
+    let (columns, rows) = (pixels_of_tile(tile.width, scale_x), pixels_of_tile(tile.height, scale_y))
+    if !(columns * rows <= MAX_COPY_BYTES.to_f64() / 4.0) { return false }
+    match try plan_tile(paint, tile, columns.to_u64(), rows.to_u64(), is_whole_tile(tile, scale_x, scale_y)) { .Ok(p) => p.is_unsure, .Err(_) => false }
+}
+
+/// Whether a straight gradient is as slanted as those of testdata/tile_bars.tsv: at least 20 degrees from both directions. At less, one edge
+/// lies on many pixels of a row at once.
+priv fn is_slanted(way: Way) -> bool {
+    let .Straight { x, y, .. } = way else { return false }
+    std.f64.min(x.abs(), y.abs()) >= std.f64.max(x.abs(), y.abs()) * 0.3639
+}
+
+/// Whether each pixel of the picture of a tile is one of the surface, as far as its size goes. The bound for that is our own choice.
+priv fn is_whole_tile(tile: bvideo.contract.Rect, scale_x: f64, scale_y: f64) -> bool {
+    let (wide, high) = (tile.width.to_f64() * scale_x, tile.height.to_f64() * scale_y)
+    (wide - wide.round()).abs() < 0.0001 && (high - high.round()).abs() < 0.0001
+}
+
+/// In a tile that is not a whole number of pixels, one in this many of the pixels beside an edge may lie on it. Our own choice, made with one
+/// set of recorded bars and tested with another. The pixels of such a picture are mixed, so a wrong one also changes those beside the edge.
+priv const MOST_UNSURE: u64 = 4
+
+/// How far a place is from the nearest edge.
+priv fn distance_to_edge(edges: Vec<HardEdge>, t: f64) -> f64 {
+    let (low, high) = (0u64, edges.len())
+    while low < high {
+        let middle = (low + high) / 2
+        if edges[middle].offset <= t { low = middle + 1 } else { high = middle }
+    }
+    let before = if low > 0 { t - edges[low - 1].offset } else { std.f64.INFINITY }
+    if low < edges.len() { std.f64.min(before, edges[low].offset - t) } else { before }
+}
+
+/// Whether both stripes beside edge `k` have the least width of testdata/tile_bars.tsv, 4 pixels. `slope` is how much the place changes in
+/// one pixel along the gradient.
+priv fn is_between_stripes(edges: Vec<HardEdge>, k: u64, slope: f64, spread: bvideo.contract.Spread) -> bool {
+    let (last, at, least) = (edges.len() - 1, edges[k].offset, 3.999 * slope)
+    match spread {
+        .Pad => (k == 0 || at - edges[k - 1].offset >= least) && (k == last || edges[k + 1].offset - at >= least),
+        .Repeat => {
+            let before = if k > 0 { at - edges[k - 1].offset } else { at + 1.0 - edges[last].offset }
+            let after = if k < last { edges[k + 1].offset - at } else { edges[0].offset + 1.0 - at }
+            // The end and the start are one edge if the colours differ there.
+            let round = at == 0.0 || at == 1.0
+            (before >= least || round && before == 0.0) && (after >= least || round && after == 0.0)
+        },
+        .Reflect => false,
+    }
+}
 
 /// Plans the picture of the copy at `tile`, or says why it cannot be drawn. This looks at places only and not at colours, so
-/// that a check without drawing is fast.
-priv fn plan_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> TilePlan fails { Refused } {
+/// that a check without drawing is fast. `is_whole` is what `is_whole_tile` says.
+priv fn plan_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64, is_whole: bool) -> TilePlan fails { Refused } {
     let (x, y, wide, high) = (tile.x.to_f64(), tile.y.to_f64(), columns.to_f64() / tile.width.to_f64(), rows.to_f64() / tile.height.to_f64())
     // From the page to the picture.
     let own = match paint_of(paint, Matrix { a: wide, b: 0.0, c: 0.0, d: high, e: -x * wide, f: -y * high }, 1.0) {
         .Err(why) => fail Refused { why: why.clone() },
         .Ok(p) => p.clone(),
     }
-    let out = TilePlan { columns, rows, paint: own, on_edge: [] }
+    let out = TilePlan { columns, rows, paint: own, on_edge: [], is_unsure: false }
     let .Mixed { blend } = out.paint else { return out }
     let edges = if paint is .Linear { stops, spread, .. } | .Radial { stops, spread, .. } { hard_edges(stops, spread) } else { [] }
     if edges.is_empty() { return out }
     // A gradient straight to one side has the same places in every row, or in every column.
     let (level, upright) = if blend.way is .Straight { x: across, y: down, .. } { (down == 0.0, across == 0.0) } else { (false, false) }
     let (far_x, far_y) = (x.abs() * wide, y.abs() * high)
+    let slanted = is_slanted(blend.way)
+    // Pixels whose centre is within half a pixel of an edge, and those that lie on one.
+    let (beside, unsure) = (0u64, 0u64)
     let found: Vec<OnEdge> = []
     for j in 0..if level { 1 } else { rows } {
         for i in 0..if upright { 1 } else { columns } {
@@ -159,11 +224,22 @@ priv fn plan_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, colu
             // The roundings of the two directions have nothing to do with each other, so the squares are added.
             let (wide_way, high_way) = (across * columns.to_f64(), down * rows.to_f64())
             let near = ON_EDGE * std.f64.sqrt(wide_way * wide_way + high_way * high_way) + ROUNDED * (across * far_x + down * far_y + 1.0)
-            let .Some(k) = edge_at(edges, spread_out(t, blend.spread), near)? else { continue }
-            if !is_recorded_edge(paint, tile, edges[k].offset, columns, rows, near) { fail Refused { why: ON_PIXEL } }
+            let slope = std.f64.sqrt(across * across + down * down)
+            let place = spread_out(t, blend.spread)
+            if slanted && distance_to_edge(edges, place) < slope / 2.0 { beside += 1 }
+            let .Some(k) = edge_at(edges, place, near)? else { continue }
+            // It keeps the colour that we compute.
+            if slanted && is_between_stripes(edges, k, slope, blend.spread) {
+                unsure += 1
+                continue
+            }
+            if !is_recorded_edge(paint, tile, edges[k].offset, columns, rows, near) { fail Refused { why: if slanted { ON_STRIPE } else { ON_PIXEL } } }
             found.push(OnEdge { down: upright, at: if upright { j } else { i }, after: edges[k].after })
         }
     }
+    // Where whole edges lie on pixels, all of them can be one pixel off. In whole tiles nothing else differs.
+    if !is_whole && unsure * MOST_UNSURE > beside { fail Refused { why: ON_STRIPE } }
+    out.is_unsure = unsure > 0
     out.on_edge = found
     out
 }

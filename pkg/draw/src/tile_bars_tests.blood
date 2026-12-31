@@ -1,0 +1,167 @@
+namespace bvideo.draw
+
+// Slanted gradients with hard edges, in tiles as long as a progress bar.
+
+/// One row of testdata/tile_bars.tsv. `turn` is the angle in degrees.
+priv struct TileBar { kind: str, width: u64, height: u64, turn: f64, stripe: f64, repeats: bool, moved: f32 }
+
+priv fn bar_of(line: str) -> TileBar {
+    let f = line.split("\t")
+    let n = [std.num.parse_f64(f[i]) ?? 0.0 for i in 1..7u64]
+    TileBar { kind: f[0].clone(), width: n[0].to_u64(), height: n[1].to_u64(), turn: n[2], stripe: n[3], repeats: n[4] == 1.0, moved: n[5].to_f32() }
+}
+
+/// The gradient line of CSS Images 3, 3.1.1, https://www.w3.org/TR/css-images-3/#linear-gradient-syntax, in the tile at `x`.
+priv fn paint_of_bar(b: TileBar, x: f32) -> bvideo.contract.Paint {
+    let angle = b.turn * std.f64.PI / 180.0
+    let (across, down) = (std.f64.sin(angle), -std.f64.cos(angle))
+    let (wide, high) = (b.width.to_f64(), b.height.to_f64())
+    let long = (wide * across).abs() + (high * down).abs()
+    let (left, top) = (x.to_f64() + wide / 2.0 - across * long / 2.0, high / 2.0 - down * long / 2.0)
+    let length = if b.repeats { b.stripe * 2.0 } else { long }
+    let stops: Vec<bvideo.contract.PlainStop> = []
+    let count = if b.kind == "pole" { 4u64 } else if b.repeats { 2 } else { (long / b.stripe).ceil().to_u64() }
+    for k in 0..count {
+        for at in [k, k + 1] {
+            let offset = if b.kind == "pole" { at.to_f64() / 4.0 } else { std.f64.min(at.to_f64() * b.stripe / length, 1.0) }
+            let (red, green, blue) = if k % 2 == 0 { (240.0f32, 40.0f32, 20.0f32) } else { (20.0f32, 60.0f32, 230.0f32) }
+            stops.push(bvideo.contract.PlainStop { offset: offset.to_f32(), x: red / 255.0, y: green / 255.0, z: blue / 255.0, a: 1.0 })
+        }
+    }
+    .Linear { start: at(left.to_f32(), top.to_f32()), end: at((left + across * length).to_f32(), (top + down * length).to_f32()), spread: if b.repeats { .Repeat } else { .Pad }, mix: .Premultiplied, stops }
+}
+
+/// What the recorded bars say about ours: how many pixels have the other colour, how many of them are farther
+/// from an edge than 1/100,000 of the way over the tile, and the SSIM of
+/// the first 1,200 columns. None if the drawing refuses it.
+@derive(Copy)
+priv struct BarResult { wrong: u64, outside: u64, ssim: f64, unsure: bool }
+
+priv fn compare_bar(b: TileBar, sheet: image.Image, top: u64) -> Option<BarResult> needs { std.tasks.Tasks } fails { Error } {
+    let copies = if b.kind == "pole" { 3u64 } else { 1 }
+    let (width, height) = (b.width * copies, b.height * copies)
+    let rect = box(0.0, 0.0, width.to_f32(), height.to_f32())
+    let tile = box(b.moved, 0.0, b.width.to_f32(), b.height.to_f32())
+    let paint = paint_of_bar(b, b.moved)
+    let list = small(width.to_u32(), height.to_u32(), [.FillTiles { rect, tile, repeat_x: true, repeat_y: true, paint: paint.clone() }])
+    let drawer = Drawer.new(0, 0)
+    if (try drawer.check(list)) is .Err(e) {
+        if e is .Unsupported { .. } { return .None }
+        fail e
+    }
+    let ours = draw_once(list, [])?
+    let shown = std.num.min(width, 1200)
+    let (a, c): (Vec<u8>, Vec<u8>) = ([], [])
+    let (wrong, outside) = (0u64, 0u64)
+    let angle = b.turn * std.f64.PI / 180.0
+    let (across, down) = (std.f64.sin(angle), -std.f64.cos(angle))
+    let (wide, high) = (b.width.to_f64(), b.height.to_f64())
+    let long = (wide * across).abs() + (high * down).abs()
+    let band = 0.00001 * std.f64.sqrt(wide * across * wide * across + high * down * high * down)
+    let stripe = if b.kind == "pole" { long / 4.0 } else { b.stripe }
+    for y in 0..height {
+        for x in 0..width {
+            let (own, k) = (pixel(ours, x, y), ((top + y) * sheet.w.to_u64() + x) * 4)
+            if x < shown {
+                for q in 0..4u64 {
+                    a.push(own[q])
+                    c.push(sheet.pixels[k + q])
+                }
+            }
+            if own[0] == sheet.pixels[k] { continue }
+            wrong += 1
+            // Along the gradient, in stripes from its start.
+            let (px, py) = (((x + b.width).to_f64() - b.moved.to_f64() + 0.5) % wide, (y.to_f64() + 0.5) % high)
+            let place = ((px - wide / 2.0) * across + (py - high / 2.0) * down + long / 2.0) / stripe
+            if (place - (place + 0.5).floor()).abs() * stripe > band { outside += 1 }
+        }
+    }
+    let alike = 1.0f64
+    if height > 10 && shown > 10 && wrong > 0 { for q in 0..3u64 { alike = std.f64.min(alike, ssim(a, c, shown, height, q)) } }
+    .Some(BarResult { wrong, outside, ssim: alike, unsure: has_unsure_edge(paint, tile, 1.0, 1.0) })
+}
+
+/// Whether a gradient can be drawn in this tile, and whether it needs the warning.
+priv fn answer(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect) -> (bool, bool) fails { Error } {
+    let list = small(16, 16, [.FillTiles { rect: box(0.0, 0.0, 16.0, 16.0), tile, repeat_x: true, repeat_y: true, paint: paint.clone() }])
+    let drawer = Drawer.new(0, 0)
+    let drawn = match try drawer.check(list) {
+        .Ok(_) => true,
+        .Err(e) => { if !(e is .Unsupported { .. }) { fail e }; false },
+    }
+    (drawn, has_unsure_edge(paint, tile, 1.0, 1.0))
+}
+
+test "a wrong pixel of a striped bar lies on an edge, and the bar has a warning" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let lines = std.sys.Fs.read_text("pkg/draw/testdata/tile_bars.tsv")?.lines()
+        let sheet = image.decode(std.sys.Fs.read("pkg/draw/testdata/tile_bars-0.png")?, image.Caps.default())?
+        let (top, unsure, wrong, least) = (0u64, 0u64, 0u64, 1.0f64)
+        for i in 0..50u64 {
+            let b = bar_of(lines[i])
+            let .Some(r) = compare_bar(b, sheet, top)? else { fail Error.Unsupported { command: i, why: lines[i].clone() } }
+            top += b.height
+            assert r.outside == 0
+            assert r.wrong == 0 || r.unsure
+            if r.unsure { unsure += 1 }
+            wrong += r.wrong
+            least = std.f64.min(least, r.ssim)
+        }
+        assert (unsure, wrong) == (33, 82)
+        assert top == sheet.h.to_u64()
+        assert least >= 0.985
+    }
+}
+
+test "striped bars of every recorded size are drawn, and square tiles unless their stripes are thinner than 4 px" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (bars, unsure, poles, thin) = (0u64, 0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/tile_bars.tsv")?.lines() {
+            let b = bar_of(line)
+            let (drawn, warned) = answer(paint_of_bar(b, b.moved), box(b.moved, 0.0, b.width.to_f32(), b.height.to_f32()))?
+            // The four stripes of a square tile share its diagonal.
+            assert drawn == (b.kind == "bar" || b.width >= 12)
+            if b.kind == "bar" {
+                bars += 1
+                if warned { unsure += 1 }
+            } else {
+                assert warned == drawn
+                if drawn { poles += 1 } else { thin += 1 }
+            }
+        }
+        assert (bars, unsure, poles, thin) == (400, 269, 22, 4)
+    }
+}
+
+test "an edge on a pixel is still refused in thin stripes and in flat gradients" {
+    // Gradients along the sides of the triangles 3, 4, 5 and 7, 24, 25. So all pixels lie on whole fifths or 25ths, and some on an edge.
+    let (steep, flat) = (std.f64.atan2(3.0, 4.0) * 180.0 / std.f64.PI, std.f64.atan2(7.0, 24.0) * 180.0 / std.f64.PI)
+    for (turn, stripe, drawn) in [(steep, 6.1f64, true), (90.0 - steep, 6.1, true), (-steep, 6.1, true), (steep, 3.1, false), (flat, 6.1, false), (90.0 - flat, 6.1, false)] {
+        let b = TileBar { kind: "bar", width: 40, height: 24, turn, stripe, repeats: true, moved: 0.0 }
+        assert answer(paint_of_bar(b, 0.0), box(0.0, 0.0, 40.0, 24.0))? == (drawn, drawn)
+    }
+}
+
+test "no frame of a striped bar that fills up is refused" {
+    provide { std.tasks.PoolTasks } {
+        let warned = 0u64
+        for frame in 1..141u64 {
+            // Layout counts in 1/64 px.
+            let wide = (1200.0 * frame.to_f64() / 140.0 * 64.0).floor() / 64.0
+            let (x, long) = ((frame * 2).to_f64(), (wide + 36.0) * std.f64.sqrt(0.5))
+            let stops: Vec<bvideo.contract.PlainStop> = []
+            for k in 0..68u64 {
+                for at in [k, k + 1] {
+                    let v = if k % 2 == 0 { 0.4f32 } else { 0.3 }
+                    if k.to_f64() * 20.0 < long { stops.push(bvideo.contract.PlainStop { offset: std.f64.min(at.to_f64() * 20.0 / long, 1.0).to_f32(), x: v, y: v, z: 1.0, a: 1.0 }) }
+                }
+            }
+            let (half, middle) = (long / 2.0 * std.f64.sqrt(0.5), x + wide / 2.0)
+            let paint = bvideo.contract.Paint.Linear { start: at((middle - half).to_f32(), (18.0 + half).to_f32()), end: at((middle + half).to_f32(), (18.0 - half).to_f32()), spread: .Pad, mix: .Premultiplied, stops }
+            let (drawn, unsure) = answer(paint, box(x.to_f32(), 0.0, wide.to_f32(), 36.0))?
+            assert drawn
+            if unsure { warned += 1 }
+        }
+        assert warned > 0
+    }
+}

@@ -23,7 +23,7 @@ priv fn reds_drawn(list: bvideo.contract.DisplayList) -> Vec<u8> needs { std.tas
 }
 
 /// The picture of the copy at `tile`, or why it cannot be drawn.
-priv fn picture_of_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> Raster fails { Refused } { make_tile(plan_tile(paint, tile, columns, rows)?) }
+priv fn picture_of_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> Raster fails { Refused } { make_tile(plan_tile(paint, tile, columns, rows, false)?) }
 
 test "tiles between pixels are mixed from the pixels around, also over a seam" {
     provide { std.tasks.PoolTasks } {
