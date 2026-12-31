@@ -567,6 +567,7 @@ fn Painter.dashed_border(mut p: Painter, at: u64, shape: bvideo.contract.Rounded
         return
     }
     p.note_thin_border(at)
+    p.note_moved_dashes(at)
     let (x, y, w, h) = p.edges(at)
     // A translucent corner that two sides cover has the colour only once.
     let faint = meet && !is_opaque(b.a.color)
@@ -605,6 +606,16 @@ priv fn border_dashes(width: f64, length: f64) -> Vec<f32> {
     let count = ((length + gap) / (dash + gap)).floor()
     let (wide, narrow) = ((length - count * dash) / (count - 1.0), (length - (count + 1.0) * dash) / count)
     [f(dash), f(if narrow > 0.0 && (narrow - gap).abs() <= (wide - gap).abs() { narrow } else { wide })]
+}
+
+/// Chromium draws the long edges of a dash at their exact place, and we round level ones to a quarter of a pixel. Of the
+/// boxes of `fixtures/layout/dashed-borders.html`, only two that are moved by a part of a pixel are more than 4 steps off.
+fn Painter.note_moved_dashes(mut p: Painter, at: u64) {
+    let m = p.map()
+    // Several moves have 32 bits and add up to a whole pixel only almost. A thousandth of one is less than a step.
+    let only_moved = m[0] == 1.0 && m[1] == 0.0 && m[2] == 0.0 && m[3] == 1.0
+    if !only_moved || [m[4], m[5]].all({ by => (by - by.round()).abs() < 0.001 }) || !p.is_box_on_page(at) { return }
+    p.found.warning("BV5013", "border", "a transform moves this dashed border by a part of a pixel, so the picture may differ. Look at the long edges of the dashes: they can be a little lighter or darker", p.boxes[at].source.clone(), "Move it by whole pixels, or use a solid border.")
 }
 
 /// Chromium draws a side that a scale makes thinner than a pixel in another way, which we do not know. Measured on the
