@@ -48,3 +48,22 @@ test "a frame gets only its own fonts, and a file is read once" {
         }
     }
 }
+
+test "a font of the code and the style sheets" {
+    provide { std.sys.Host } {
+        let regular = std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?
+        provide { std.sys.MemFs, bvideo.js.Engine } {
+            // Every sheet of Tailwind has classes with a backslash, and rules may use the family.
+            let classes = ".w-1\\/2 { width: 50% } .a { font-family: Poppins }"
+            for (css, wanted) in [(classes.clone(), ""), ("@font-face { font-family: Poppins; src: url(a.ttf) }", "BV4008"), ("$classes @font-face { font-family: Poppins; src: url(a.ttf) }", "BV4008")] {
+                write_bundle("/b", std.bytes.of_str(scripted("", "")), [("regular.ttf", regular.clone())], [std.bytes.of_str(css)])?
+                let p = open_project("/b")?
+                defer Project.close(move p)
+                let w = new_worker()
+                w.sheets = p.content.sheets_for(small_film(1)?)
+                assert std.text.join(codes(try w.load_fonts(p.content, [request("regular.ttf")])), " ") == wanted
+                assert w.faces.is_empty() == !wanted.is_empty()
+            }
+        }
+    }
+}

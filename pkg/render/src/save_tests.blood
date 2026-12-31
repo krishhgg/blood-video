@@ -87,6 +87,29 @@ test "the pictures that a worker keeps change no pixel, with any number of worke
     }
 }
 
+test "style sheets reach the check and every frame, with any number of workers" {
+    // Of two rules the more exact one wins, and `@media` asks for the size of the video.
+    let css = ".box { background-color: blue; width: 16px; height: 16px } #a.odd { background-color: red } @media (min-width: 17px) { .box { background-color: lime } }"
+    let body = "writer.setClass(1, frame % 2 ? 'box odd' : 'box')"
+    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        for (i, more, wanted) in [(0u64, "", ""), (1, " .odd { float: left }", "BV2001 .odd { float: left } (styles/0.css:1) 1/5")] {
+            let bundle = dir.join("bundle$i")?
+            write_bundle(bundle, std.bytes.of_str(scripted(element(1, "div", [("position", "absolute")], [("id", "a")]), body)), [], [std.bytes.of_str("$css$more")])?
+            let p = open_project(bundle)?
+            defer Project.close(move p)
+            for workers in [1u64, 4, 8] { assert std.text.join(short(looked(p, small_film(10)?, 0, 9, workers)?), "; ") == wanted }
+            if i > 0 { continue }
+            for workers in [1u64, 4, 8] {
+                let out = dir.join("out$workers")?
+                assert stored(p, small_film(10)?, 0, 9, workers, out)?.is_empty()
+                for n in 0u32..10u32 { assert image.decode(std.sys.Fs.read(png_name(out, n))?, image.Caps.default())?.pixels[0..4] == (if n % 2 == 1 { [255u8, 0, 0, 255] } else { [0u8, 0, 255, 255] }) }
+            }
+        }
+    }
+}
+
 test "a picture that is read again has to be the same file" {
     provide { std.sys.Host, bvideo.js.Engine } {
         for is_gone in [false, true] {
