@@ -15,6 +15,13 @@
 // layer lies outside either way ("outside"), as close to the card as they come, and 60 in which it lies inside.
 // "single" and "nested" are transforms one by one, with a layer 1/8 px before and after the place that decides.
 //
+// "digits" asks about the last digits. A side of the clip lies exactly on a whole number inside of the transform, by the decimals of the page, and the
+// layer begins or ends there. With the nearest `f32` of these decimals, which a display list has, the side is a little beyond that number: 27 / 0.9 is
+// 30.0000008. Three cases are fixed, and 60 have scales from 0.3 to 1.5 and whole and half places by chance, 30 at the right side and 30 at the left.
+// "digits in" has the same pages with the layer moved into the clip by 1 unit, and shows that an answer can be seen on each page.
+// Expected, written before the recording: no layer of "digits" counts, and every one of "digits in" does.
+// "beyond" has 24 clips that really end beyond a whole number, by 1e-8 to 1e-3. Nothing was expected of these.
+//
 // The stored file is from Linux x86-64.
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -40,7 +47,12 @@ const doubt = (outer, [a, b, c, d, e, f], box) => {
   const across = A * size(box, 0) + C * size(box, 1) + Math.abs(e) + size(outer, 0), down = B * size(box, 0) + D * size(box, 1) + Math.abs(f) + size(outer, 1);
   return [(D * across + C * down) / det, (B * across + A * down) / det].map((v) => v / 2 ** 24);
 };
-const wholeInside = (outer, m) => { const box = inside(outer, m), near = doubt(outer, m, box); return box.map((v, i) => (i < 2 ? Math.floor(v + near[i]) : Math.ceil(v - near[i - 2]))); };
+const wholeInside = (outer, m) => {
+  const box = inside(outer, m), near = doubt(outer, m, box);
+  if (!(box[0] < box[2] && box[1] < box[3])) return [0, 0, 0, 0];
+  const low = [0, 1].map((k) => Math.floor(box[k] + near[k])), high = [0, 1].map((k) => Math.ceil(box[k + 2] - near[k])), good = [0, 1].map((k) => near[k] < 0.5 && low[k] < high[k]);
+  return box.map((v, i) => (good[i % 2] ? (i < 2 ? low[i] : high[i - 2]) : i < 2 ? Math.floor(v) : Math.ceil(v)));
+};
 const beside = (box, [x, y, w, h]) => Math.max(box[0] - (x + w), x - box[2], box[1] - (y + h), y - box[3]);
 
 const cases = [], frames = [], near = [], within = [];
@@ -77,6 +89,24 @@ for (const [name, list] of lists) {
     cases.push([name, 1.05, 60, 60, [box[2] + by, Math.round(middle * 64) / 64, 1, 1], list.map((m) => m.map((v) => +v.toFixed(5)))]);
     cases.push([name, 1.05, 60, 60, [box[0] - 1 + by, Math.round(middle * 64) / 64, 1, 1], list.map((m) => m.map((v) => +v.toFixed(5)))]);
   }
+}
+
+// The card lies at 7,9 on its stage, and a list has the numbers of the stage.
+const F = Math.fround, digits = [["digits", 1.05, 20, 40, [30, 1, 1, 1], [[0.9, 0, 0, 0.9, -7, 0]]], ["digits", 1.05, 20, 40, [34, 1, 1, 1], [[0.3, 0, 0, 0.3, -3.5 - 7, 0]]],
+  ["digits", 1.05, 20, 40, [50014, 10, 1, 10], [[50000, 0, 0, 1, -49986 - 10.5, 0], [0.00002, 0, 0, 1, 0.99972, 0]]]];
+for (const side of ["right", "left"]) for (let n = 0; n < 30; ) {
+  const s = Math.round((0.3 + random() * 1.2) * 100) / 100, w = 20 + Math.floor(random() * 60), far = Math.floor(random() * 80 - 60) / 2, end = side === "right" ? w - far : -far, whole = Math.round(end / s);
+  // Exactly whole by the decimals, and beyond it with the numbers of a list.
+  if (s === 1 || Math.round(end * 100) !== whole * Math.round(s * 100)) continue;
+  const listed = (F(7 + (side === "right" ? w : 0)) - F(far + 7)) / F(s);
+  if (!(side === "right" ? listed > whole : listed < whole)) continue;
+  digits.push(["digits", 1.05, w, 40, [side === "right" ? whole : whole - 1, 5, 1, 1], [[s, 0, 0, s, far, 0]]]); n++;
+}
+cases.push(...digits);
+digits.forEach((one, i) => { const left = i === 1 || i > 32; cases.push(["digits in", ...one.slice(1, 4), [one[4][0] + (left ? 1 : -1), ...one[4].slice(1)], one[5]]); });
+for (let k = 0; k < 24; k++) {
+  const by = [1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3][k % 6], left = k >= 12, s = k % 12 < 6 ? 1.25 : 0.5;
+  cases.push(["beyond", 1.05, 20, 40, [left ? -9 : 24, 5, 1, 1], [[s, 0, 0, s, left ? 8 * s + by * s : 20 - 24 * s - by * s, 0]]]);
 }
 
 const at = (x, y, w, h) => `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
