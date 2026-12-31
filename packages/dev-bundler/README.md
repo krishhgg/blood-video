@@ -111,8 +111,21 @@ If every file is strict, the whole bundle is in one strict function. Otherwise t
 
 A stylesheet for Tailwind 4 is compiled, so a project needs no step before. It is one if it, or a sheet that it imports, has `@import "tailwindcss"` or a directive such as `@theme` or `@apply`. All sheets that it imports become one, as with Tailwind's own command.
 
-- **Which version:** the `tailwindcss` that the project has installed, if it is a finished version 4, because its author sees that one. Otherwise ours, 4.3.5. The command prints which one it was. Compared with 4.0.0, 4.0.8, 4.0.17, 4.1.0, 4.1.5, 4.1.18, 4.2.0, 4.3.0 and 4.3.5.
-- **The installed package runs in the bundler, with all rights of the process.** It is the only code of a project that does. For your own project that is right: you run its packages anyway. For a project that you do not trust, `--own-tailwind` uses ours, 4.3.5, and the installed one is never loaded. No other code of the project runs, so `@plugin` and `@config` are an error, BV1013.
+- **Which version:** always ours, 4.3.5. No code of the project runs, so `@plugin` and `@config` are an error, BV1013. The command prints our version and the one that the project has.
+- **If the project has another version,** some rules can differ. For 4.3.3 and 4.3.4 none do. For any other version there is a warning, BV1025. This is what differs between the released versions and 4.3.5:
+
+  | The project has | Differs from 4.3.5 |
+  | --- | --- |
+  | up to 4.3.2 | The default list of fonts, for text that has no font of its own: it starts with `ui-sans-serif, system-ui` instead of `-apple-system`. The grays of `neutral` and `zinc-50` have a hue of 0 instead of none, which shows only where colours are mixed in `oklch` |
+  | up to 4.2 | No rule for `zoom-*` and `scrollbar-*` |
+  | up to 4.1.18 | Also no rule for `inset-s-*`, `pbs-*`, `block-*`, `inline-*` and others of their kind, and for the colours mauve, olive, mist and taupe |
+  | up to 4.1.12 | `transition` leaves `display` and three more properties out |
+  | up to 4.1.3 | `transform` alone makes an element the frame for `absolute` children |
+  | 4.0 | Also no rule for `mask-*`, `text-shadow-*`, `wrap-break-word` and `bg-size-[…]` |
+
+  Compared were the computed values in Chrome: for the classes of 80 components, one by one and as they stand together, and for all classes without a variant or a value in brackets that 4.0.0 or 4.3.5 lists, most colours left out. The colours were compared as text.
+
+- **`--project-tailwind`** uses the copy that the project has installed, if it is a finished version 4. Then its code runs in the bundler, **with all rights of the process**, so use it only for a project that you trust.
 - **Only that one package is used.** Tailwind finds classes with a native program, and this bundler with its own code. It may find words that are no classes, and then a rule is in `styles.css` that nothing uses. It has found every word that Tailwind 4.3.5 finds, in 609 source files and 160,000 random texts.
 - **Rules that nothing can read are left out.** For a word such as `[state=open]:flex` Tailwind writes a rule whose selector is no CSS. A browser ignores it, so it is no error here. Such a mistake in a stylesheet of the project is still BV1017.
 - **Errors name the line of the project's own stylesheet.** Tailwind 4.0 does not say where a rule comes from, so there it is the line that imports Tailwind.
@@ -132,7 +145,7 @@ A remote `@import` moves to the start of the sheet, because it counts only there
 
 ## Diagnostics
 
-The bundler reports BV1001 to BV1023, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
+The bundler reports BV1001 to BV1023, BV1025, BV4009 and BV4010 for the font lock file, and BV9003 for a fault of its own, listed in the [Diagnostics contract](../../docs/contracts/diagnostics.md#codes). `--ignore-bundler-settings` accepts BV1016 and bundles without those settings, and the output may then differ.
 
 Settings files of PostCSS are not reported: Remotion's own bundler does not read them either, unless an override asks for it. The bundler also looks for the override in the files of the project that `remotion.config.ts` imports, without running them. If the config takes in a package, or something that cannot be followed, and there is such a settings file, that is a warning. Code that the config makes while it runs, such as with `eval` or from a file that it reads itself, is not seen.
 

@@ -51,7 +51,7 @@ test("a stylesheet for Tailwind 4 is compiled for the classes of the project", a
     "src/Film.tsx": 'export const Film = () => <b className="flex p-[7px] bg-brand md:hover:underline">x</b>;\n',
   });
   const { css: styles, map, tailwind, assets } = good(await run(root));
-  assert.deepEqual(tailwind, [{ version: "4.3.5", from: "Blood Video" }]);
+  assert.deepEqual(tailwind, [{ version: "4.3.5", from: "Blood Video", project: null }]);
   for (const rule of [".flex {", ".p-\\[7px\\] {", "var(--color-brand)", ".own {\n  display: grid", ".more {", 'content: "url(b.png)"']) assert.ok(styles.includes(rule), rule);
   assert.ok(!styles.includes(".table {"), "only what the project uses");
   // The path in a sheet from another folder starts there, and an import counts only at the start.
@@ -71,27 +71,34 @@ test("a stylesheet for Tailwind 4 is compiled for the classes of the project", a
   assert.equal(good(await run(root)).css, styles);
 });
 
-test("the version of the project comes first, and ours only if it has none of version 4", async (t) => {
-  const own = packageOf("tailwindcss");
-  const install = (root: string, version: string, change: (folder: string) => void = () => {}) => {
-    const folder = join(root, "node_modules/tailwindcss");
-    cpSync(own, folder, { recursive: true });
-    writeFileSync(join(folder, "package.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(own, "package.json"), "utf8")), version }));
-    change(folder);
-  };
-  const css = '@import "tailwindcss/theme.css";\n@import "tailwindcss/utilities";\n';
-  const theirs = film(t, css);
-  install(theirs, "4.1.2", (folder) => writeFileSync(join(folder, "utilities.css"), "@tailwind utilities;\n.mark { top: 0 }\n"));
-  const result = good(await run(theirs));
-  assert.deepEqual([result.tailwind, result.css.includes(".mark"), result.css.includes(".flex {")], [[{ version: "4.1.2", from: "project" }], true, true]);
-  for (const version of ["3.4.19", "5.0.0", "4.0.0-beta.1"]) {
-    const root = film(t, css);
-    install(root, version, (folder) => writeFileSync(join(folder, "utilities.css"), "wrong {"));
-    assert.deepEqual(good(await run(root)).tailwind, [{ version: "4.3.5", from: "Blood Video" }], version);
+/** Installs a copy of our Tailwind with another version and a rule of its own. It writes `ran` when its code runs. */
+function install(root: string, version: string, change: (folder: string) => void = () => {}) {
+  const [folder, ran] = [join(root, "node_modules/tailwindcss"), join(root, "ran.txt")];
+  cpSync(packageOf("tailwindcss"), folder, { recursive: true });
+  writeFileSync(join(folder, "package.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(folder, "package.json"), "utf8")), version }));
+  writeFileSync(join(folder, "dist/lib.mjs"), `import { writeFileSync as note } from "node:fs";\nnote(${JSON.stringify(ran)}, "");\n${readFileSync(join(folder, "dist/lib.mjs"), "utf8")}`);
+  writeFileSync(join(folder, "utilities.css"), "@tailwind utilities;\n.mark { top: 0 }\n");
+  change(folder);
+  return { didRun: () => existsSync(ran) };
+}
+const PARTS = '/* @import "tailwindcss" */\n@import "tailwindcss/theme.css";\n@import "tailwindcss/utilities";\n';
+
+test("nothing of the installed copy is used, and another version of 4 is a warning", async (t) => {
+  for (const [version, isWarning] of [["4.0.17", true], ["4.3.2", true], ["4.3.3", false], ["4.3.5", false], ["4.4.0", true], ["4.0.0-beta.1", true], ["5.0.0", true], ["3.4.19", false]] as const) {
+    const root = film(t, PARTS, { "src/index.ts": `import "./a.css";\n${START}`, "src/a.css": PARTS });
+    const installed = install(root, version);
+    const result = await run(root);
+    assert.ok(result.ok, version);
+    const css = Buffer.from(result.files["styles.css"]).toString();
+    assert.deepEqual([result.tailwind, installed.didRun(), css.includes(".mark"), css.includes(".flex {")], [[{ version: "4.3.5", from: "Blood Video", project: version }], false, false, true], version);
+    // Once for a version, not for each stylesheet.
+    const found = result.diagnostics.map(({ code, severity, feature, source }) => [code, severity, feature, source?.file, source?.line]);
+    assert.deepEqual(found, isWarning ? [["BV1025", "warning", `tailwindcss ${version}`, "src/a.css", 2]] : [], version);
   }
-  const broken = film(t, css);
-  install(broken, "4.1.2", (folder) => renameSync(join(folder, "dist"), join(folder, "gone")));
-  assert.deepEqual(good(await run(broken)).tailwind, [{ version: "4.3.5", from: "Blood Video" }]);
+  // Text of a package gets into no message unless it looks like a version.
+  const odd = film(t, PARTS);
+  install(odd, "4.1.2\u001b[2J secret");
+  assert.deepEqual(good(await run(odd)).tailwind, [{ version: "4.3.5", from: "Blood Video", project: null }]);
   // With version 3, a sheet without an import of version 4 is one for version 3.
   const old = film(t, "@tailwind utilities;\n");
   install(old, "3.4.19");
@@ -99,18 +106,19 @@ test("the version of the project comes first, and ours only if it has none of ve
   assert.deepEqual(good(await run(film(t, "a { top: 0 }"))).tailwind, []);
 });
 
-test("with ownTailwind nothing of the installed package runs", async (t) => {
-  const root = film(t, '@import "tailwindcss";\n@import "tailwindcss/utilities";\n');
-  const [folder, ran] = [join(root, "node_modules/tailwindcss"), join(root, "ran.txt")];
-  cpSync(packageOf("tailwindcss"), folder, { recursive: true });
-  const code = readFileSync(join(folder, "dist/lib.mjs"), "utf8");
-  writeFileSync(join(folder, "dist/lib.mjs"), `import { writeFileSync as note } from "node:fs";\nnote(${JSON.stringify(ran)}, "");\n${code}`);
-  writeFileSync(join(folder, "utilities.css"), "@tailwind utilities;\n.mark { top: 0 }\n");
-  const ours = good(await run(root, { ownTailwind: true }));
-  assert.deepEqual([ours.tailwind, existsSync(ran), ours.css.includes(".mark"), ours.css.includes(".flex {")], [[{ version: "4.3.5", from: "Blood Video" }], false, false, true]);
-  // Without the option the same copy does run, so the check above can see it.
-  const theirs = good(await run(root));
-  assert.deepEqual([theirs.tailwind, existsSync(ran), theirs.css.includes(".mark")], [[{ version: "4.3.5", from: "project" }], true, true]);
+test("with projectTailwind the installed copy runs, if it is a finished version 4", async (t) => {
+  const theirs = film(t, PARTS);
+  const installed = install(theirs, "4.1.2");
+  const result = good(await run(theirs, { projectTailwind: true }));
+  assert.deepEqual([result.tailwind, installed.didRun(), result.css.includes(".mark"), result.css.includes(".flex {")], [[{ version: "4.1.2", from: "project", project: "4.1.2" }], true, true, true]);
+  const gone = (folder: string) => renameSync(join(folder, "dist"), join(folder, "gone"));
+  for (const [version, change] of [["3.4.19"], ["5.0.0"], ["4.0.0-beta.1"], ["4.1.2", gone]] as [string, typeof gone?][]) {
+    const root = film(t, PARTS);
+    const other = install(root, version, change);
+    const made = await run(root, { projectTailwind: true });
+    assert.ok(made.ok, version);
+    assert.deepEqual([made.tailwind, other.didRun()], [[{ version: "4.3.5", from: "Blood Video", project: version }], false], version);
+  }
 });
 
 test("what cannot be compiled is an error at its place", async (t) => {

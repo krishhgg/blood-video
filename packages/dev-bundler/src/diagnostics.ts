@@ -44,6 +44,7 @@ export const CODES = {
   windowCheck: "BV1021",
   oldReactIs: "BV1022",
   sourceTextLeftOut: "BV1023",
+  otherTailwind: "BV1025",
   fontLock: "BV4009",
   lockedFile: "BV4010",
   bundlerFault: "BV9003",

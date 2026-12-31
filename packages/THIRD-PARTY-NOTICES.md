@@ -34,7 +34,7 @@ SOFTWARE.
 
 ## Tailwind CSS
 
-- **Package:** `tailwindcss` 4.3.5, from npm, unchanged. The bundler runs it for a project that has stylesheets for Tailwind 4 and no version 4 of its own. The compiled stylesheet has its base styles and names it.
+- **Package:** `tailwindcss` 4.3.5, from npm, unchanged. The bundler runs it for each project that has stylesheets for Tailwind 4, unless `--project-tailwind` asks for the copy that the project has installed. The compiled stylesheet has its base styles and names it.
 - **Source:** https://github.com/tailwindlabs/tailwindcss
 - **Licence:** MIT
 

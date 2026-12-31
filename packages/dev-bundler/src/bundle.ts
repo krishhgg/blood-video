@@ -50,8 +50,8 @@ export interface BundleOptions {
   apiPackage?: string;
   /** Accept that overrides in remotion.config.ts are not applied. Another public folder is then a warning. */
   ignoreBundlerSettings?: boolean;
-  /** Never run the tailwindcss that the project has installed. For projects whose code is not trusted. */
-  ownTailwind?: boolean;
+  /** Run the tailwindcss that the project has installed, if it is a finished version 4. Without this, no code of a project runs. */
+  projectTailwind?: boolean;
 }
 
 export interface BundleInput {
@@ -915,7 +915,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const lock = readFontLock(root);
   const styleAssets: Import[] = [];
   const loaded = new Set<string>();
-  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING, options.ownTailwind) };
+  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING, options.projectTailwind) };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
   const settings = [...setWarnings, ...ofConfig, ...lock.problems];
@@ -1094,6 +1094,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       severity: "warning",
     });
   }
+  diagnostics.push(...context.tailwind.warnings);
   return {
     ...report(diagnostics),
     ok: true,

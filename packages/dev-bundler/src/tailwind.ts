@@ -5,8 +5,8 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { OnLoadResult, PartialMessage, PluginBuild } from "esbuild";
-import { isInside, toPosix } from "./assets.ts";
-import { type Explanation, locate, type SourcePosition } from "./diagnostics.ts";
+import { byText, isInside, toPosix } from "./assets.ts";
+import { type Diagnostic, type Explanation, locate, problem, type SourcePosition } from "./diagnostics.ts";
 import { readable as decoded } from "./loader.ts";
 import type { Import } from "./origin.ts";
 import { realPath } from "./real-path.ts";
@@ -36,7 +36,13 @@ interface Installed {
 }
 
 /** Which Tailwind made the styles. */
-export type UsedTailwind = Pick<Installed, "version" | "from">;
+export interface UsedTailwind extends Pick<Installed, "version" | "from"> {
+  /** What the project has installed. */
+  project: string | null;
+}
+
+/** All rules that these versions write have the same values as those of 4.3.5. README.md says how that was measured. */
+const SAME_RULES = /^4\.3\.[345]$/;
 
 /** How a stylesheet names a part of the package. */
 const PART = /^tailwindcss(?:\/(index|theme|preflight|utilities)(?:\.css)?)?$/;
@@ -63,16 +69,16 @@ function installedIn(resolver: NodeJS.Require): Omit<Installed, "from"> | null {
   try {
     const manifest = resolver.resolve("tailwindcss/package.json");
     const { version } = JSON.parse(readFileSync(manifest, "utf8")) as { version?: unknown };
-    return typeof version === "string" ? { version, folder: dirname(manifest) } : null;
+    // It gets into messages, so it has to look like a version.
+    return typeof version === "string" && /^\d[\w.+-]{0,63}$/.test(version) ? { version, folder: dirname(manifest) } : null;
   } catch {
     return null;
   }
 }
 
-/** The project's own version, because its author sees that one. Ours is for a project that has none of version 4, or whose code must not run. */
-function installedFor(file: string, isOnlyOurs: boolean): Installed {
-  const own = isOnlyOurs ? null : installedIn(createRequire(file));
-  if (own !== null && /^4\.\d+\.\d+$/.test(own.version) && ["dist/lib.mjs", "index.css"].every((name) => existsSync(join(own.folder, name)))) return { ...own, from: "project" };
+/** Ours. The code of a project runs only if the caller asks for that, and if it is a finished version 4. */
+function installedFor(own: Omit<Installed, "from"> | null, mayRunProject: boolean): Installed {
+  if (mayRunProject && own !== null && /^4\.\d+\.\d+$/.test(own.version) && ["dist/lib.mjs", "index.css"].every((name) => existsSync(join(own.folder, name)))) return { ...own, from: "project" };
   return { ...installedIn(createRequire(import.meta.url))!, from: "Blood Video" };
 }
 
@@ -194,7 +200,7 @@ export class Tailwind {
   readonly #loaded: Set<string>;
   readonly #advice: string;
   readonly #resolving: symbol;
-  readonly #isOnlyOurs: boolean;
+  readonly #mayRunProject: boolean;
   /** The bundler builds more than once, and the files are the same each time. */
   readonly #sheets = new Map<string, Promise<OnLoadResult | null>>();
   readonly #words = new Map<string, Set<string>>();
@@ -204,8 +210,10 @@ export class Tailwind {
   /** Where each line of a compiled sheet comes from, by the path of the sheet from the root. */
   readonly #places = new Map<string, { css: string[]; rows: Mapping[][]; names: string[]; texts: string[] }>();
   readonly #used = new Map<string, UsedTailwind>();
+  /** One for each stylesheet, by the version that the project has. */
+  readonly #warnings: [project: string, Diagnostic][] = [];
 
-  constructor(root: string, readable: readonly string[], uses: Import[], loaded: Set<string>, advice: string, resolving: symbol, isOnlyOurs = false) {
+  constructor(root: string, readable: readonly string[], uses: Import[], loaded: Set<string>, advice: string, resolving: symbol, mayRunProject = false) {
     this.#root = root;
     this.#readable = readable;
     this.#uses = uses;
@@ -213,7 +221,7 @@ export class Tailwind {
     // It goes on after another sentence.
     this.#advice = `${advice.charAt(0).toLowerCase()}${advice.slice(1)}`;
     this.#resolving = resolving;
-    this.#isOnlyOurs = isOnlyOurs;
+    this.#mayRunProject = mayRunProject;
   }
 
   /** Whether the file was compiled here, by its real path. */
@@ -241,7 +249,13 @@ export class Tailwind {
   }
 
   get used(): UsedTailwind[] {
-    return [...this.#used.values()];
+    return [...this.#used].sort(([a], [b]) => byText(a, b)).map(([, used]) => used);
+  }
+
+  get warnings(): Diagnostic[] {
+    // One for each version. The stylesheets are done in any order, and the same project has to give the same message.
+    const sorted = this.#warnings.toSorted(([a, one], [b, other]) => byText(a, b) || byText(one.source!.file, other.source!.file));
+    return sorted.filter(([project], at) => project !== sorted[at - 1]?.[0]).map(([, warning]) => warning);
   }
 
   /** The CSS of a stylesheet that is for Tailwind 4, or null. */
@@ -255,19 +269,37 @@ export class Tailwind {
     const sheets = await this.#sheetsOf(build, file);
     const texts = [...sheets.values()].map(withoutComments);
     if (!texts.some((css) => DIRECTIVE.test(css) || importsOf(css).some((path) => PART.test(path))) || texts.some((css) => OLD.test(css))) return null;
-    const installed = installedFor(file, this.#isOnlyOurs);
+    const own = installedIn(createRequire(file));
+    const project = own?.version ?? null;
+    const installed = installedFor(own, this.#mayRunProject);
     // Version 3 has most of these names too. Only an import of a part of version 4 tells them apart.
-    if (installed.from !== "project" && /^[0-3]\./.test(installedIn(createRequire(file))?.version ?? "") && !texts.some((css) => importsOf(css).some((path) => PART.test(path)))) return null;
+    if (installed.from !== "project" && /^[0-3]\./.test(project ?? "") && !texts.some((css) => importsOf(css).some((path) => PART.test(path)))) return null;
     try {
       const contents = await this.#compile(build, file, installed);
       this.#compiled.add(realPath(file));
-      this.#used.set(`${installed.version} ${installed.from}`, { version: installed.version, from: installed.from });
+      this.#used.set(`${installed.from} ${project}`, { version: installed.version, from: installed.from, project });
+      if (installed.from !== "project" && project !== null && !/^[0-3]\./.test(project) && !SAME_RULES.test(project)) {
+        const warning = problem(
+          "otherTailwind",
+          `tailwindcss ${project}`,
+          `the project has this version, and the styles are made with ${installed.version} of Blood Video. Some rules differ between versions, so the picture may too`,
+          `Install tailwindcss ${installed.version}, so that your own tools show the same. Or use --project-tailwind: then the code of the installed package runs, with all rights of this process.`,
+          this.#askedAt(file),
+        );
+        this.#warnings.push([project, { ...warning, severity: "warning" }]);
+      }
       return { contents, loader: "default", resolveDir: dirname(file) };
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
       this.#compiled.add(realPath(file));
       return { errors: error.messages };
     }
+  }
+
+  /** Where a stylesheet asks for Tailwind's rules. */
+  #askedAt(file: string): SourcePosition {
+    const name = toPosix(relative(this.#root, file));
+    return locate(name, withoutComments(decoded(readFileSync(file, "utf8"))), /@(import\s+["']tailwindcss|tailwind\s+utilities|reference)/)?.at ?? { file: name, line: 1, column: 1 };
   }
 
   /** The stylesheet and all that it imports, by path. What cannot be found is left for esbuild to report. */
@@ -394,7 +426,7 @@ export class Tailwind {
     const places = new Map<number, Mapping[]>();
     const names = [...sheets.keys()];
     // Tailwind's own rules get the place that asks for them.
-    const { at } = locate("", withoutComments(decoded(readFileSync(file, "utf8"))), /@(import\s+["']tailwindcss|tailwind\s+utilities|reference)/) ?? { at: { line: 1, column: 1 } };
+    const at = this.#askedAt(file);
     const asked: Mapping = { column: 0, source: 0, line: at.line - 1, sourceColumn: at.column - 1 };
     for (const { generatedPosition, originalPosition } of compiled.buildSourceMap?.().mappings ?? []) {
       const source = names.indexOf(originalPosition?.source?.url ?? "");
