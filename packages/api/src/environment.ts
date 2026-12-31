@@ -4,6 +4,7 @@ import { callingPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
 import { takeUndefinedNames } from "./host.ts";
+import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
 
@@ -11,6 +12,7 @@ const globals = globalThis as unknown as Record<string, unknown>;
 
 /** True once React and the project have loaded and frames are being evaluated. */
 let evaluating = false;
+export const isEvaluating = (): boolean => evaluating;
 let loadProblems: Diagnostic[] = [];
 /** From while the project loaded, and about what packages have asked for since then. They hold for every later frame. */
 export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
@@ -607,6 +609,8 @@ const LOOKS = {
   /** underscore asks whether it is a function. https://dom.spec.whatwg.org/#dom-node-childnodes: a NodeList, which is an object. */
   childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
+const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document");
+const html = only("document.documentElement", listenersOf("document.documentElement"), NO_BROWSER, USE_ELEMENTS);
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
 /** For a host that runs promise jobs first and timers after them. */
@@ -678,7 +682,8 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { fonts: pageFonts, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", { fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
     Intl: only("Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
