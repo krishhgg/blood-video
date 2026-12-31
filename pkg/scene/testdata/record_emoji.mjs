@@ -3,9 +3,12 @@
 //   npm --prefix tools/reference ci
 //   python3 pkg/font/testdata/emoji_fonts.py
 //   node pkg/scene/testdata/record_emoji.mjs [seed] > pkg/scene/testdata/emoji.tsv
+//   node pkg/scene/testdata/record_emoji.mjs 1 selectors > pkg/scene/testdata/emoji-selectors.tsv
+//
+// The second file has emoji with U+FE0F and U+FE0E, which ask for a picture and for an outline.
 //
 // Each line: `font-family`, the size and the letter spacing in px, the width of the block in px or 0 for one line, the text, the height
-// of the block, and for every character but spaces its left edge and its baseline. All places are in 1/64 px.
+// of the block, and for every character but spaces and selectors its left edge and its baseline. All places are in 1/64 px.
 // "R" is a family of two files: one for letters, and one for emoji. The only font of the computer is Poppins, which has no emoji.
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,8 +29,14 @@ const faces = [...Object.keys(files).map((name) => face(name, name)), face("R", 
 let state = Number(process.argv[2] ?? 1) * 7919;
 const below = (n) => (state = (state * 16807) % 2147483647) % n, pick = (list) => list[below(list.length)];
 const letters = ["A", "A", "V", "я", "1", " ", " ", "👋", "👋", "😄"], families = ["Flat", "Bits", "Pop, Flat", "Pop, Bits", "Flat, Bits", "Bits, Flat", "R"];
-const cases = [];
-for (const family of families) for (const text of ["👋", "👋👋", "A👋A", "A 👋 A", "я 👋 я", "👋😄 👋"]) cases.push([family, 100, 0, 0, text]);
+const cases = [], starts = ["👋", "👋👋", "A👋A", "A 👋 A", "я 👋 я", "👋😄 👋"];
+if (process.argv[3] === "selectors") {
+  const pairs = ["👋\uFE0F", "👋\uFE0E", "😄\uFE0F", "😄\uFE0E"];
+  letters.push(...pairs, ...pairs);
+  families.push("Pop, Flat, Bits", "Pop, Bits, Flat", "R, Flat");
+  starts.splice(0, starts.length, "👋\uFE0F", "👋\uFE0E", "A👋\uFE0FA", "👋\uFE0F👋\uFE0F", "👋\uFE0E👋\uFE0E", "👋👋\uFE0F👋\uFE0E👋");
+}
+for (const family of families) for (const text of starts) cases.push([family, 100, 0, 0, text]);
 while (cases.length < 800) {
   const size = pick([13.5, 20, 48, 97.3, 109]);
   cases.push([pick(families), size, pick([0, 0, 0, 7, -2]), pick([0, 0, 2, 3, 5]) * size, Array.from({ length: 2 + below(12) }, () => pick(letters)).join("").trim() || "A"]);
@@ -49,7 +58,7 @@ const rows = await page.evaluate((cases) => {
     let at = 0;
     for (const c of text) {
       const r = rect(box.firstChild, at, at + c.length);
-      if (c !== " ") places.push(`${r.left * 64},${(r.top + ascent) * 64}`);
+      if (!" \uFE0E\uFE0F".includes(c)) places.push(`${r.left * 64},${(r.top + ascent) * 64}`);
       at += c.length;
     }
     return [family, size, spacing, width, text, box.getBoundingClientRect().height * 64, places.join(" ")].join("\t");

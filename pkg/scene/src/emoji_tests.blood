@@ -10,45 +10,58 @@ priv fn emoji_faces() -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError,
     out
 }
 
-test "emoji that a font has, and the text around them, are where Chromium puts them" {
-    provide { std.sys.Host } {
-        let faces = emoji_faces()?
-        let wrong: Vec<str> = []
-        let (rows, refused, places) = (0u64, 0u64, 0u64)
-        for row in std.sys.Fs.read_text("pkg/scene/testdata/emoji.tsv")?.lines() {
-            let c = [cell.clone() for cell in row.split("\t")]
-            rows += 1
-            let width = if c[3] == "0" { "" } else { "; width: ${c[3]}px" }
-            let (t, laid) = lay_out_page(faces, "<div style=\"position: absolute; font-family: ${c[0]}; font-size: ${c[1]}px; letter-spacing: ${c[2]}px$width\">${c[4]}</div>", 2000, 800)?
-            if !laid.found.list.is_empty() {
-                refused += 1
-                // At 13.5 px a spacing of -2 px is longer than a narrow letter.
-                if c[1] == "13.5" && c[2] == "-2" && laid.found.list[0].feature.contains("letter-spacing") { continue }
-                wrong.push("$row: ${laid.found.list[0].feature} ${laid.found.list[0].message}")
-                continue
-            }
-            let got: Vec<(i64, i64)> = []
-            for spots in spots_of(t, laid) {
-                for s in spots {
-                    let letters = std.bytes.of_str(s.piece.text)
-                    for g in s.piece.glyphs { if letters[g.at] != 32 { got.push((s.x + g.x / 1024, s.baseline)) } }
-                }
-            }
-            let wanted = [p.clone() for p in c[6].split(" ")]
-            if got.len() != wanted.len() {
-                wrong.push("$row: ${got.len()} places")
-                continue
-            }
-            for i in 0..got.len() {
-                let p = wanted[i].split(",")
-                places += 1
-                // 2 of 64 are 1/32 px.
-                if (got[i].0.to_f64() - std.num.parse_f64(p[0])?).abs() > 2.0 || (got[i].1.to_f64() - std.num.parse_f64(p[1])?).abs() > 1.0 { wrong.push("$row: $i is at ${got[i].0},${got[i].1}") }
+/// Compares every place of a file of `testdata/record_emoji.mjs`. Returns how many rows it has, how many are refused, and how many places it compared.
+priv fn compare_emoji(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails { BadScene, std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported } {
+    let faces = emoji_faces()?
+    let wrong: Vec<str> = []
+    let (rows, refused, places) = (0u64, 0u64, 0u64)
+    for row in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines() {
+        let c = [cell.clone() for cell in row.split("\t")]
+        rows += 1
+        // The computer has neither a picture nor an outline of an emoji.
+        let known = faces.clone()
+        let families = [name.clone() for name in c[0].split(", ")]
+        let lacks: Vec<(u32, font.Wanted, Lack)> = []
+        for one in [0x1F44Bu32, 0x1F604] { for wanted in [font.Wanted.Picture, .Outline] { lacks.push((one, wanted, .Nowhere)) } }
+        known.push(Face { family: "Poppins", sha256: [1u8; 32], ranges: [], answer: .Some(Answer { wish: FontWish { families: families.clone(), weight: 400, italic: false }, nth: families.len(), lacks }), ..faces[2].clone() })
+        let width = if c[3] == "0" { "" } else { "; width: ${c[3]}px" }
+        let (t, laid) = lay_out_page(known, "<div style=\"position: absolute; font-family: ${c[0]}; font-size: ${c[1]}px; letter-spacing: ${c[2]}px$width\">${c[4]}</div>", 2000, 800)?
+        if !laid.found.list.is_empty() {
+            refused += 1
+            // At 13.5 px a spacing of -2 px is longer than a narrow letter.
+            if c[1] == "13.5" && c[2] == "-2" && laid.found.list[0].feature.contains("letter-spacing") { continue }
+            wrong.push("$row: ${laid.found.list[0].feature} ${laid.found.list[0].message}")
+            continue
+        }
+        let got: Vec<(i64, i64)> = []
+        for spots in spots_of(t, laid) {
+            for s in spots {
+                let letters = std.bytes.of_str(s.piece.text)
+                for g in s.piece.glyphs { if letters[g.at] != 32 { got.push((s.x + g.x / 1024, s.baseline)) } }
             }
         }
-        assert std.text.join(wrong, "\n") == ""
-        assert "$rows $refused $places" == "800 11 4645"
+        let wanted = [p.clone() for p in c[6].split(" ")]
+        if got.len() != wanted.len() {
+            wrong.push("$row: ${got.len()} places")
+            continue
+        }
+        for i in 0..got.len() {
+            let p = wanted[i].split(",")
+            places += 1
+            // 2 of 64 are 1/32 px.
+            if (got[i].0.to_f64() - std.num.parse_f64(p[0])?).abs() > 2.0 || (got[i].1.to_f64() - std.num.parse_f64(p[1])?).abs() > 1.0 { wrong.push("$row: $i is at ${got[i].0},${got[i].1}") }
+        }
     }
+    assert std.text.join(wrong, "\n") == ""
+    (rows, refused, places)
+}
+
+test "emoji that a font has, and the text around them, are where Chromium puts them" {
+    provide { std.sys.Host } { assert compare_emoji("emoji.tsv")? == (800, 11, 4645) }
+}
+
+test "emoji with U+FE0F and U+FE0E are where Chromium puts them" {
+    provide { std.sys.Host } { assert compare_emoji("emoji-selectors.tsv")? == (800, 2, 5083) }
 }
 
 test "the two fonts with emoji are those that their script builds" {
@@ -59,14 +72,96 @@ test "the two fonts with emoji are those that their script builds" {
     }
 }
 
-test "emoji that need more than one code point stay errors in a font that has emoji" {
+test "emoji of several code points stay errors in a font that has emoji, and so do lost selectors" {
     provide { std.sys.Host } {
         let faces = emoji_faces()?
         for family in ["Flat", "Bits"] {
-            for text in ["👋\u{FE0F}", "👋\u{FE0E}", "👋🏽", "👋\u{200D}😄", "🇩🇪"] {
+            for text in ["👋\u{FE0F}\u{FE0F}", "A\u{FE0E}", "\u{FE0F}", "👋🏽", "👋\u{200D}😄", "🇩🇪"] {
                 let (_, laid) = lay_out_page(faces, "<div style=\"font: 100px $family\">$text</div>", 640, 360)?
                 assert "$family $text ${laid.found.list.any({ d => d.severity == .Error })}" == "$family $text true"
             }
         }
+    }
+}
+
+/// Which files set the characters of a text, or that it is an error and what is asked then. Each file has a family and "flat" for outlines, "bits"
+/// for pictures or "listed", see `with_pair`. `installed` are the numbers of files that are fonts of the
+/// computer, and `lack` is the answer for 👋 in both kinds.
+priv fn files_for(list: str, installed: [u64], lack: Option<Lack>, text: str) -> str needs { std.sys.Fs } fails { BadScene, std.sys.IoError, font.Malformed, font.Unsupported } {
+    let families = [file.split(" ")[0].clone() for file in list.split(", ")]
+    let kinds = [file.split(" ")[1].clone() for file in list.split(", ")]
+    let faces: Vec<Face> = []
+    for i in 0..families.len() {
+        let bytes = std.sys.Fs.read("pkg/font/testdata/emoji_${kinds[i].replace("listed", "flat")}.ttf")?
+        let data = if kinds[i] == "listed" { with_pair(bytes) } else { bytes.clone() }
+        let lacks: Vec<(u32, font.Wanted, Lack)> = if lack is .Some(why) { [(0x1F44Bu32, font.Wanted.Picture, why.clone()), (0x1F44B, .Outline, why.clone())] } else { [] }
+        let answer: Option<Answer> = if installed.any({ n => n == i }) { .Some(Answer { wish: FontWish { families: families.clone(), weight: 400, italic: false }, nth: i, lacks }) } else { .None }
+        faces.push(Face { family: families[i].clone(), weight: 400, italic: false, sha256: [i.to_u8(); 32], font: font.parse(data)?, answer })
+    }
+    let (_, laid) = lay_out_page(faces, "<div style=\"position: absolute; font: 100px ${std.text.join(families, ", ")}\">$text</div>", 2000, 800)?
+    if laid.found.list.any({ d => d.severity == .Error }) {
+        let asked = [if m.wanted == .Picture { " picture" } else if m.wanted == .Outline { " outline" } else { " any" } for m in laid.found.missing]
+        return "error${std.text.join(asked, "")}"
+    }
+    std.text.join(["${p.face}" for p in laid.lines[laid.lines.len() - 1].pieces], " ")
+}
+
+/// The same font with 👋 and U+FE0F as a pair that keeps its glyph, in a map of format 14.
+priv fn with_pair(file: [u8]) -> Vec<u8> {
+    let pair: [u8] = [0, 14, 0, 0, 0, 29, 0, 0, 0, 1, 0, 0xFE, 0x0F, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0xF4, 0x4B, 0, 0]
+    let out = file.to_vec()
+    for row in 0..file[5].to_u64() {
+        let entry = 12 + 16 * row
+        if word(file, entry) != 0x636D6170 { continue }
+        let (from, len) = (word(file, entry + 8), word(file, entry + 12))
+        // The old map moves behind a row and a map more. Its rows are 8 bytes long and end with a place.
+        let rows = file[from + 3].to_u64()
+        let shift = 8 + pair.len()
+        let cmap: Vec<u8> = [0, 0, 0, (rows + 1).to_u8()]
+        for r in 0..rows {
+            // Rows are in order: the new one, 0 and 5, stands behind the first, 0 and 3.
+            if r == 1 { for b in [0u8, 0, 0, 5, 0, 0, 0, (4 + 8 * (rows + 1)).to_u8()] { cmap.push(b) } }
+            for i in 0..4u64 { cmap.push(file[from + 4 + 8 * r + i]) }
+            for b in be(word(file, from + 8 + 8 * r) + shift) { cmap.push(b) }
+        }
+        for b in pair { cmap.push(b) }
+        for i in 4 + 8 * rows..len { cmap.push(file[from + i]) }
+        while out.len() % 4 != 0 { out.push(0) }
+        let (start, size) = (be(out.len()), be(cmap.len()))
+        for i in 0..4u64 {
+            out[entry + 8 + i] = start[i]
+            out[entry + 12 + i] = size[i]
+        }
+        for b in cmap { out.push(b) }
+    }
+    out
+}
+
+priv fn word(b: [u8], i: u64) -> u64 { (b[i].to_u64() << 24) | (b[i + 1].to_u64() << 16) | (b[i + 2].to_u64() << 8) | b[i + 3].to_u64() }
+
+priv fn be(v: u64) -> [u8; 4] { [(v >> 24).to_u8(), ((v >> 16) & 255).to_u8(), ((v >> 8) & 255).to_u8(), (v & 255).to_u8()] }
+
+test "U+FE0F and U+FE0E choose the file by the kind of its glyph, and doubt is an error" {
+    provide { std.sys.Host } {
+        for (files, plain, picture, outline) in [("Flat flat, Bits bits", "0", "1", "0"), ("Bits bits, Flat flat", "0", "0", "1")] {
+            assert files_for(files, [], .None, "👋")? == plain
+            assert files_for(files, [], .None, "👋\u{FE0F}")? == picture
+            assert files_for(files, [], .None, "👋\u{FE0E}")? == outline
+        }
+        // The project has only the other kind, and the computer was not asked yet, does not know, or has none. The second file is the computer's.
+        for (files, text, asks) in [("Own flat, Other flat", "👋\u{FE0F}", "error picture"), ("Own bits, Other bits", "👋\u{FE0E}", "error outline")] {
+            assert files_for(files, [1], .None, text)? == asks
+            assert files_for(files, [1], .Some(.Unknown { why: "no" }), text)? == "error"
+            assert files_for(files, [1], .Some(.Nowhere), text)? == "0"
+        }
+        // A font of the computer with the other kind stands before the file of the project, or behind it.
+        assert files_for("Flat flat, Bits bits", [0], .None, "👋\u{FE0F}")? == "error"
+        assert files_for("Bits bits, Flat flat", [0], .None, "👋\u{FE0E}")? == "error"
+        assert files_for("Bits bits, Flat flat", [1], .None, "👋\u{FE0F}")? == "0"
+        assert files_for("Flat flat, Bits bits", [0, 1], .None, "👋\u{FE0F}")? == "1"
+        // The outline font lists the pair, only with U+FE0F.
+        assert files_for("Listed listed, Bits bits", [], .None, "👋\u{FE0F}")? == "error"
+        assert files_for("Listed listed, Bits bits", [], .None, "👋\u{FE0E}")? == "0"
+        assert files_for("Listed listed, Bits bits", [], .None, "👋")? == "0"
     }
 }

@@ -105,20 +105,24 @@ priv fn breaks_of(text: str, starts: Vec<u64>) -> (Vec<bool>, Option<u32>) {
     let chars: Vec<u32> = []
     let kinds: Vec<u32> = []
     for char in text.chars() {
+        // U+FE0F and U+FE0E change no break, and no line starts with one: `testdata/selector-breaks.tsv`.
+        if font.is_selector(code(char)) && !chars.is_empty() { continue }
         let c = code(char)
         chars.push(c)
         kinds.push(if c == '\n' { ' ' } else { kind_of(c) ?? return ([], .Some(c)) })
     }
     let out: Vec<bool> = [false]
     let (low, passed) = (0u64, 0u64)
+    let start = 0u64
     for i in 0..chars.len() {
         if i > 0 { out[out.len() - 1] = chars[i] != '\n' && can_break(chars, kinds, low, i) }
         while passed < starts.len() && starts[passed] < out.len() {
             low = i
             passed += 1
         }
-        let bytes = if chars[i] < 0x80 { 1u64 } else if chars[i] < 0x800 { 2 } else if chars[i] < 0x10000 { 3 } else { 4 }
-        for _ in 0..bytes { out.push(false) }
+        let end = char_end(text, start)
+        for _ in start..end { out.push(false) }
+        start = end
     }
     (out, .None)
 }

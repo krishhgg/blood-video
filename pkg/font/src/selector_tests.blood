@@ -1,0 +1,72 @@
+namespace font
+
+test "U+FE0F and U+FE0E are read behind the characters that they change in Chromium" {
+    provide { std.sys.Host } {
+        let (changed, others) = (0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/font/testdata/selectors.tsv")?.lines() {
+            let p = row.split("\t")
+            let is_changed = p[2] == "apart" && p[3] == "apart"
+            // No character has only one of the two.
+            assert is_changed || p[2] == p[3]
+            let first = std.num.parse_u64_radix(p[0], 16)?.to_u32()
+            let last = std.num.parse_u64_radix(p[1], 16)?.to_u32()
+            for c in first..last + 1 {
+                if script_of(c) is .Err(_) { continue }
+                // Digits, # and *, © and ® stay errors.
+                let is_left_out = c < 0x100
+                assert "${c} ${takes_selector(c)}" == "${c} ${is_changed && !is_left_out}"
+                if takes_selector(c) { changed += 1 } else { others += 1 }
+            }
+        }
+        assert changed == 1204 + 36
+        assert others > 0
+    }
+    assert wanted_with(0x2764, 0xFE0F) == .Some(.Picture)
+    assert wanted_with(0x1F44B, 0xFE0E) == .Some(.Outline)
+    assert wanted_with(0x2713, 0xFE0F) == .None
+    assert wanted_with(0x2764, 0x200D) == .None
+}
+
+/// A font with A, B, C and ❤, and with a map of format 14 that has U+FE0F for ❤.
+priv fn heart_font(variants: [u8]) -> Vec<u8> {
+    let parts = sample_parts()
+    let c = 0x2764i64
+    let chars = words([4, 40, 0, 6, 4, 1, 2, 0x43, c, 0xFFFF, 0, 0x41, c, 0xFFFF, 1 - 0x41, 4 - c, 1, 0, 0, 0])
+    for p in mut parts {
+        if p.tag == "cmap" { p.body = join([words([0, 2, 0, 5, 0, 20, 3, 1, 0, 20 + variants.len().to_i64()]), variants.to_vec(), chars.clone()]) }
+    }
+    assemble(parts)
+}
+
+test "a selector takes no room, and only a glyph of its own in the font is an error" {
+    // One row for U+FE0F: ❤ gets glyph 2, or keeps its own.
+    let other: [u8] = [0, 14, 0, 0, 0, 30, 0, 0, 0, 1, 0, 0xFE, 0x0F, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 1, 0, 0x27, 0x64, 0, 2]
+    let same: [u8] = [0, 14, 0, 0, 0, 29, 0, 0, 0, 1, 0, 0xFE, 0x0F, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0x27, 0x64, 0, 0]
+    let alone = width_of(heart_font(same), "❤", ShapeOptions {})
+    assert !alone.starts_with("Feature")
+    for text in ["❤\u{FE0F}", "❤\u{FE0E}"] { assert width_of(heart_font(same), text, ShapeOptions {}) == alone }
+    assert width_of(heart_font(other), "❤\u{FE0E}", ShapeOptions {}) == alone
+    for variants in [same, other] {
+        let f = parse(heart_font(variants))?
+        assert f.lists_pair(0x2764, AS_PICTURE)? && !f.lists_pair(0x2764, AS_TEXT)? && !f.lists_pair(0x2763, AS_PICTURE)? && !f.lists_pair(0x2765, AS_PICTURE)?
+    }
+    assert !parse(sample())?.lists_pair(0x2764, AS_PICTURE)?
+    assert width_of(heart_font(other), "❤\u{FE0F}", ShapeOptions {}) == "Feature.InvisibleCharacter 3 "
+    // Alone, twice, or behind a character that it does not change.
+    for (text, at) in [("\u{FE0F}", 0u64), ("❤\u{FE0F}\u{FE0F}", 6), ("A\u{FE0F}", 1)] { assert width_of(heart_font(same), text, ShapeOptions {}) == "Feature.InvisibleCharacter $at " }
+}
+
+test "a rule of the font that needs U+FE0F is reported, and one for U+FE0E does not count" {
+    // C is glyph 3, ❤ glyph 1 and the selector glyph 2. The rule makes a ligature of glyphs 1 and 2.
+    for (selector, answer) in [(0xFE0Fi64, "Feature.Substitution 1 locl"), (0xFE0E, "")] {
+        let parts = replace(sample_parts(), "GSUB", language_table(0x454E, 0x4720, "locl", 4, ligature()))
+        for p in mut parts {
+            if p.tag == "cmap" { p.body = words([0, 1, 3, 1, 0, 12, 4, 48, 0, 8, 8, 2, 0, 0x43, 0x2764, selector, 0xFFFF, 0, 0x43, 0x2764, selector, 0xFFFF, 3 - 0x43, 1 - 0x2764, 2 - selector, 1, 0, 0, 0, 0]) }
+        }
+        let f = assemble(parts)
+        let text = if selector == 0xFE0F { "C❤\u{FE0F}" } else { "C❤\u{FE0E}" }
+        let got = width_of(f, text, ShapeOptions {})
+        assert got == if answer == "" { width_of(f, "C❤", ShapeOptions {}) } else { answer }
+        assert !width_of(f, "C❤", ShapeOptions {}).starts_with("Feature")
+    }
+}

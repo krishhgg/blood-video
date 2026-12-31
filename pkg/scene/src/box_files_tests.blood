@@ -14,7 +14,7 @@ priv fn box_faces(files: str, families: Vec<str>, weight: u32, lack: Option<Lack
     }
     let nth = 0u64
     while nth < families.len() && families[nth] != "Poppins" { nth += 1 }
-    let lacks: Vec<(u32, Lack)> = if lack is .Some(why) { [(WAVE, why.clone())] } else { [] }
+    let lacks: Vec<(u32, font.Wanted, Lack)> = if lack is .Some(why) { [(WAVE, .Any, why.clone())] } else { [] }
     out.push(Face { family: "Poppins", weight, italic: false, sha256: [1u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)?, answer: .Some(Answer { wish: FontWish { families: families.clone(), weight, italic: false }, nth, lacks }) })
     out
 }
@@ -84,8 +84,8 @@ test "other characters without a font stay errors" {
             let answer = faces[1].answer.clone()
             if answer is .Some(a) {
                 let own = a.clone()
-                for one in text.chars() { own.lacks.push((code(one), .Nowhere)) }
-                own.lacks.push((c, .Nowhere))
+                for one in text.chars() { own.lacks.push((code(one), .Any, .Nowhere)) }
+                own.lacks.push((c, .Any, .Nowhere))
                 faces[1].answer = .Some(own)
             }
             let (_, laid) = lay_out_page(faces, "<div style=\"font: 100px F; width: 600px\">A$text</div>", 640, 360)?

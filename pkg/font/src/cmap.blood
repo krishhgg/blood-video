@@ -38,6 +38,48 @@ priv fn find_char_map(d: [u8], t: Table) -> CharMap fails { Malformed, Unsupport
     chosen
 }
 
+/// The first map with variation selectors, format 14.
+priv fn find_variants(d: [u8], t: Table) -> Option<Table> fails { Malformed } {
+    for i in 0..u16_at(d, t, 2)? {
+        let at = u32_at(d, t, 8 + i * 8)?
+        if u16_at(d, t, at)? == 14 { return .Some(Table { tag: t.tag, at: t.at + at, len: t.len - at }) }
+    }
+    .None
+}
+
+/// What the font says about a character in front of a selector.
+@derive(Copy, Eq)
+priv enum Listing { Unlisted, SameGlyph, OtherGlyph }
+
+/// `check_variants` has been through the map, so its lists are in order.
+priv fn pair_in(d: [u8], t: Table, c: u64, selector: u64) -> Listing fails { Malformed } {
+    for row in 0..u32_at(d, t, 6)? {
+        if u32_at(d, t, 10 + 11 * row)? >> 8 != selector { continue }
+        // Characters that keep their glyph, with how many follow each one, and those with another one, with its number.
+        for (list, size) in [(u32_at(d, t, 13 + 11 * row)?, 4u64), (u32_at(d, t, 17 + 11 * row)?, 5)] {
+            if list == 0 { continue }
+            let lo = 0u64
+            let hi = u32_at(d, t, list)?
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                let at = list + 4 + size * mid
+                let first = u32_at(d, t, at)? >> 8
+                let last = if size == 4 { first + u8_at(d, t, at + 3)? } else { first }
+                if c >= first && c <= last { return if size == 4 { .SameGlyph } else { .OtherGlyph } }
+                if last < c { lo = mid + 1 } else { hi = mid }
+            }
+        }
+    }
+    .Unlisted
+}
+
+/// Whether the font lists a character with this selector in its map of format 14. A browser takes such a font for the pair, whatever kind of
+/// glyph it has: `testdata/selector-fonts.tsv`.
+pub fn Font.lists_pair(f: Font, c: u32, selector: u32) -> bool fails { Malformed } {
+    let .Some(t) = f.variants else { return false }
+    pair_in(f.data, t, c.to_u64(), selector.to_u64())? != .Unlisted
+}
+
 /// The glyph for a character, or 0 if the font has none.
 pub fn Font.glyph_id(f: Font, codepoint: u32) -> u32 fails { Malformed } {
     let c = codepoint.to_u64()

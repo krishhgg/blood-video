@@ -121,11 +121,11 @@ priv fn in_style(family: str) -> str { "\"$family\" is in an `@font-face` of a <
 priv const NO_MORE: str = "no other font is named after it"
 
 /// Why no font of the computer can set a character that the list has not, if they were asked.
-priv fn lack_of(faces: Vec<Face>, s: TextStyle, c: u32) -> Option<Lack> {
+priv fn lack_of(faces: Vec<Face>, s: TextStyle, c: u32, wanted: font.Wanted) -> Option<Lack> {
     for f in faces {
         if answers(f, s) is .None { continue }
         let .Some(a) = f.answer else { continue }
-        for (one, why) in a.lacks { if one == c { return .Some(why.clone()) } }
+        for (one, kind, why) in a.lacks { if one == c && kind == wanted { return .Some(why.clone()) } }
     }
     .None
 }
@@ -186,13 +186,16 @@ priv fn use_file(faces: Vec<Face>, file: u64, mut found: Findings) {
 priv struct Choices {
     /// The number of each list of files, by its text.
     lists: Map<str, u64>
-    /// The file for the number of a list and a character. See `choice_key`.
+    /// The file for the number of a list, a character and how it is wanted. See `choice_key`.
     files: Map<u64, u64>
     /// How often `file_for` has searched.
     searches: u64
 }
 
-priv fn choice_key(list: u64, c: u32) -> u64 { (list << 21) | c.to_u64() }
+priv fn choice_key(list: u64, c: u32, wanted: font.Wanted) -> u64 {
+    let kind = match wanted { .Any => 0u64, .Picture => 1, .Outline => 2 }
+    (list << 23) | (kind << 21) | c.to_u64()
+}
 
 /// Names the family at which the list of files stops, if it is not loaded: a style sheet can have it. Only for what no file of
 /// the list is for, as in a browser. Otherwise a rule could stop a text that never needs its file.
@@ -218,24 +221,31 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
         let k = p.looks[look]
         let at = from
         for char in p.text[from..to].chars() {
+            if font.is_selector(code(char)) {
+                if at > from { continue }
+                found.error("BV4006", "U+${hex(code(char))}", "it starts the text of an element, and we do not know how a browser sets it there", k.source, "Put it behind its emoji in the same element.")
+                return false
+            }
             let end = char_end(p.text, at)
-            let key = choice_key(lists[look], code(char))
+            let wanted = font.wanted_with(code(char), selector_at(p.text, at)) ?? .Any
+            let has_selector = selector_at(p.text, at) != 0
+            let key = choice_key(lists[look], code(char), wanted)
             if (try choices.files.get(key)).ok() is .Some(file) {
                 use_file(faces, file, mut found)
                 for i in at..end { p.files[i] = file.to_u32() }
                 at = end
                 continue
             }
-            match file_for(faces, k, code(char), mut choices) {
+            match file_for(faces, k, code(char), wanted, mut choices) {
                 .Ok(file) => {
                     use_file(faces, file, mut found)
                     choices.files.insert(key, file)
                     for i in at..end { p.files[i] = file.to_u32() }
                 },
-                .Err(NoFile { why, is_last }) => {
+                .Err(NoFile { why, is_last, wanted: asked }) => {
                     let (text, c) = (k.style.text.clone(), code(char))
-                    let known = lack_of(faces, text, c)
-                    if known == .Some(.Nowhere) && box_file(faces, k, c) is .Some(file) {
+                    let known = lack_of(faces, text, c, asked)
+                    if known == .Some(.Nowhere) && !has_selector && box_file(faces, k, c) is .Some(file) {
                         use_file(faces, file, mut found)
                         for i in at..end { p.files[i] = file.to_u32() }
                         found.warning("BV4006", "U+${hex(c)}", "no font of the project or of this computer has this emoji, so there is a box in its place, as in a browser on this computer", k.source, "Load a font file with it and name it in `fontFamily`, or take it out of the text.")
@@ -256,7 +266,7 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
                     // Only after the whole list a browser looks for another font of the computer.
                     if !is_last || k.stop != NO_MORE || known.is_some() || !is_answered(faces, text) { return false }
                     // All of them are asked for at once, and only the first is reported.
-                    let missing = Missing { wish: wish_of(text), character: c }
+                    let missing = Missing { wish: wish_of(text), character: c, wanted: asked }
                     if !found.missing.contains(missing) { found.missing.push(move missing) }
                 },
             }
@@ -275,19 +285,66 @@ priv fn box_file(faces: Vec<Face>, k: Look, c: u32) -> Option<u64> {
     .None
 }
 
-/// Why no file sets a character. `is_last` if a family after those of the list still could.
-priv struct NoFile { why: str, is_last: bool = false }
+/// Why no file sets a character. `is_last` if a family after those of the list still could, and `wanted` is what to ask the computer for.
+priv struct NoFile { why: str, is_last: bool = false, wanted: font.Wanted = .Any }
 
 /// A file is used if its range and its glyphs have the character. The space must come from the file
 /// that gives the line its height, because we have not measured other lines.
-priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Result<u64, NoFile> {
+priv fn file_for(faces: Vec<Face>, k: Look, c: u32, wanted: font.Wanted, mut choices: Choices) -> Result<u64, NoFile> {
     choices.searches += 1
+    if wanted != .Any {
+        if wanted_file(faces, k, c, wanted) is .Some(answer) { return answer }
+        // Without a glyph of this kind, the character is set as if it had no selector.
+        if lack_of(faces, k.style.text, c, wanted) != .Some(.Nowhere) {
+            let kind = if wanted == .Picture { "a picture in colour" } else { "an outline" }
+            return .Err(NoFile { why: "${first_family(k.style.text)} has no file with it as $kind, which the selector after it asks for, and ${k.stop}", is_last: true, wanted })
+        }
+    }
     for i in k.files {
+        if asked_for(faces[i]) != .Any { continue }
         if sets(faces[i], c) { return .Ok(i) }
         if c == 0x20 && is_for(faces[i], c) { return .Err(NoFile { why: "the file of \"${faces[i].family}\" for the space has no glyph for it" }) }
         if may_replace(faces[i], c) { return .Err(NoFile { why: "a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it" }) }
     }
     .Err(NoFile { why: "${first_family(k.style.text)} has no file with it, and ${k.stop}", is_last: true })
+}
+
+/// The first file of the list that has the character as the selector after it wants it. The kind of
+/// glyph goes before the order of the list: 3,840 cases recorded with ❤ and 👋, and `testdata/emoji-selectors.tsv`. In 39 of 73 cases an installed
+/// font with the other kind still went before a file with the right one, so that is an error. None if there is none.
+priv fn wanted_file(faces: Vec<Face>, k: Look, c: u32, wanted: font.Wanted) -> Option<Result<u64, NoFile>> {
+    let installed: Option<u64> = .None
+    for i in k.files {
+        let kind = asked_for(faces[i])
+        if !sets(faces[i], c) || (kind != .Any && kind != wanted) { continue }
+        let is_picture = has_picture(faces[i], c, k.size)
+        if is_picture == (wanted == .Picture) {
+            if installed is .Some(other) && faces[i].answer is .None {
+                return .Some(.Err(NoFile { why: "the computer's font \"${faces[other].family}\" comes before \"${faces[i].family}\" in the list and has another kind of glyph for it, and then we do not know which one a browser takes" }))
+            }
+            return .Some(.Ok(i))
+        }
+        if !is_picture && faces[i].font.has_pictures() {
+            return .Some(.Err(NoFile { why: "\"${faces[i].family}\" has pictures, but only an outline for this one, and then we do not know which font a browser takes" }))
+        }
+        let selector = if wanted == .Picture { font.AS_PICTURE } else { font.AS_TEXT }
+        if (try faces[i].font.lists_pair(c, selector)).ok() != .Some(false) {
+            return .Some(.Err(NoFile { why: "\"${faces[i].family}\" lists it with the selector, but has another kind of glyph for it, which is not supported" }))
+        }
+        if faces[i].answer is .Some(_) && installed is .None { installed = .Some(i) }
+    }
+    .None
+}
+
+/// What a font of the computer was asked for. See [[Answer]].
+priv fn asked_for(face: Face) -> font.Wanted { if face.answer is .Some(a) { a.wanted } else { .Any } }
+
+/// Whether the file has a picture for the character at this `font.page_size`.
+priv fn has_picture(face: Face, c: u32, size: i64) -> bool {
+    // What is damaged is reported when it sets the text.
+    let .Ok(id) = (try face.font.glyph_id(c)) else { return true }
+    let found: Option<Option<font.GlyphPicture>> = try face.font.picture(id, size)
+    match found { .Some(picture) => picture.is_some(), .None => true }
 }
 
 priv fn has_glyph(face: Face, c: u32) -> bool {

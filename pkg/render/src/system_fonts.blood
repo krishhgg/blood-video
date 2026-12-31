@@ -29,7 +29,7 @@ priv struct Known {
 
 /// The font for such a character, or why there is none.
 @derive(Eq, Show)
-priv struct OtherFont { character: u32, font: Result<InstalledFont, bvideo.scene.Lack> }
+priv struct OtherFont { character: u32, wanted: font.Wanted = .Any, font: Result<InstalledFont, bvideo.scene.Lack> }
 
 @derive(Eq, Show)
 struct Installed {
@@ -49,7 +49,7 @@ fn Installed.join(mut i: Installed, other: Installed) {
             i.known.push(k.clone())
             continue
         }
-        for o in k.others { if !i.known[at].others.any({ own => own.character == o.character }) { i.known[at].others.push(o.clone()) } }
+        for o in k.others { if !i.known[at].others.any({ own => own.character == o.character && own.wanted == o.wanted }) { i.known[at].others.push(o.clone()) } }
     }
     for u in other.used { if !i.used.contains(u) { i.used.push(u.clone()) } }
 }
@@ -120,7 +120,11 @@ priv fn installed_font(nth: u64, doubt: Option<str>, font: bvideo.sysfont.Font) 
 }
 
 /// Asks the computer for characters that no font of the list has.
-priv fn Worker.ask_beyond(w: Worker, settings: str, wish: bvideo.scene.FontWish, characters: Vec<u32>) -> Vec<OtherFont> needs { bvideo.sysfont.Library, std.sys.Fs } {
+priv fn Worker.ask_beyond(w: Worker, settings: str, wish: bvideo.scene.FontWish, wanted: font.Wanted, characters: Vec<u32>) -> Vec<OtherFont> needs { bvideo.sysfont.Library, std.sys.Fs } {
+    if wanted != .Any {
+        let kind = if wanted == .Picture { "a picture in colour" } else { "an outline" }
+        return [OtherFont { character: c, wanted, font: .Err(.Unknown { why: "no font of the project has it as $kind, which the selector after it asks for. We do not know which font of the computer a browser takes then" }) } for c in characters]
+    }
     // The layout has seen that no font of the project has the character, nor all its parts.
     let families = [if w.faces.any({ f => f.answer is .None && f.family.lower() == name.lower() }) { bvideo.sysfont.Listed.Project { has: false, has_parts: false } } else { listed(name) } for name in wish.families]
     let found = bvideo.sysfont.look_beyond(settings, families, wish.weight.to_f64(), wish.italic, characters) catch { e => return [OtherFont { character: c, font: .Err(.Unknown { why: "the fonts of this computer cannot be used: ${reason(e)}" }) } for c in characters] }
@@ -140,28 +144,28 @@ priv fn Worker.ask_beyond(w: Worker, settings: str, wish: bvideo.scene.FontWish,
 fn Worker.ask_for_missing(mut w: Worker, missing: Vec<bvideo.scene.Missing>) -> bool needs { bvideo.sysfont.Library, std.sys.Fs } {
     let has_new = false
     for i in 0..missing.len() {
-        let wish = missing[i].wish.clone()
-        if missing[..i].any({ m => m.wish == wish }) { continue }
+        let (wish, wanted) = (missing[i].wish.clone(), missing[i].wanted)
+        if missing[..i].any({ m => m.wish == wish && m.wanted == wanted }) { continue }
         let .Some(at) = w.installed.known.find_index({ k => k.wish == wish }) else { continue }
-        let characters = [m.character for m in missing if m.wish == wish]
-        let asked = [c for c in characters if !w.installed.known[at].others.any({ o => o.character == c })]
+        let characters = [m.character for m in missing if m.wish == wish && m.wanted == wanted]
+        let asked = [c for c in characters if !w.installed.known[at].others.any({ o => o.character == c && o.wanted == wanted })]
         if w.installed.source is .Computer { settings } && !asked.is_empty() {
-            let others = w.ask_beyond(settings, wish, asked)
+            let others = w.ask_beyond(settings, wish, wanted, asked)
             for o in others { w.installed.known[at].others.push(o.clone()) }
         }
         for c in characters {
-            let .Some(o) = w.installed.known[at].others.find_index({ o => o.character == c }) else { continue }
+            let .Some(o) = w.installed.known[at].others.find_index({ o => o.character == c && o.wanted == wanted }) else { continue }
             let other = w.installed.known[at].others[o].clone()
             let loaded: Result<bvideo.scene.Face, bvideo.scene.Lack> = match other.font {
                 .Ok(f) => match try w.installed_at(f) {
-                    .Ok(n) => .Ok(bvideo.scene.Face { family: f.family.clone(), weight: f.weight, italic: f.italic, sha256: f.sha256, font: w.fonts[n].font.clone(), ranges: [(c, c)], answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: f.nth }) }),
+                    .Ok(n) => .Ok(bvideo.scene.Face { family: f.family.clone(), weight: f.weight, italic: f.italic, sha256: f.sha256, font: w.fonts[n].font.clone(), ranges: [(c, c)], answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: f.nth, wanted }) }),
                     .Err(NotLoaded { why }) => .Err(.Unknown { why: "the computer's font \"${f.family}\" (${f.path}) cannot be used: $why" }),
                 },
                 .Err(why) => .Err(why.clone()),
             }
-            if give_character(mut w.faces, wish, c, loaded) { has_new = true }
+            if give_character(mut w.faces, wish, wanted, c, loaded) { has_new = true }
             // They stay for all later frames.
-            give_character(mut w.sheet_faces, wish, c, loaded)
+            give_character(mut w.sheet_faces, wish, wanted, c, loaded)
         }
     }
     has_new
@@ -169,12 +173,12 @@ fn Worker.ask_for_missing(mut w: Worker, missing: Vec<bvideo.scene.Missing>) -> 
 
 /// Gives the character to the face of the same font that is only for such characters, or adds the face. An error goes to the first
 /// face of the list. False if nothing changes.
-priv fn give_character(mut faces: Vec<bvideo.scene.Face>, wish: bvideo.scene.FontWish, c: u32, loaded: Result<bvideo.scene.Face, bvideo.scene.Lack>) -> bool {
+priv fn give_character(mut faces: Vec<bvideo.scene.Face>, wish: bvideo.scene.FontWish, wanted: font.Wanted, c: u32, loaded: Result<bvideo.scene.Face, bvideo.scene.Lack>) -> bool {
     match loaded {
         .Ok(face) => {
             for i in 0..faces.len() {
                 let .Some(a) = faces[i].answer else { continue }
-                if a.wish != wish || a.nth != wish.families.len() + 1 || faces[i].sha256 != face.sha256 { continue }
+                if a.wish != wish || a.wanted != wanted || a.nth != wish.families.len() + 1 || faces[i].sha256 != face.sha256 { continue }
                 if faces[i].ranges.contains((c, c)) { return false }
                 faces[i].ranges.push((c, c))
                 return true
@@ -186,9 +190,9 @@ priv fn give_character(mut faces: Vec<bvideo.scene.Face>, wish: bvideo.scene.Fon
             for i in 0..faces.len() {
                 let .Some(a) = faces[i].answer else { continue }
                 if a.wish != wish { continue }
-                if a.lacks.any({ l => l.0 == c }) { return false }
+                if a.lacks.any({ l => l.0 == c && l.1 == wanted }) { return false }
                 let answer = a.clone()
-                answer.lacks.push((c, why.clone()))
+                answer.lacks.push((c, wanted, why.clone()))
                 faces[i].answer = .Some(answer)
                 return true
             }

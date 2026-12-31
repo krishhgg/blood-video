@@ -1,7 +1,7 @@
 namespace bvideo.scene
 
 test "lines break where they do in Chromium" {
-    for (file, texts) in [("breaks", 9732u64), ("breaks-emoji", 4077)] { provide { std.sys.Host } {
+    for (file, texts) in [("breaks", 9732u64), ("breaks-emoji", 4077), ("selector-breaks", 1949)] { provide { std.sys.Host } {
         let count = 0u64
         let wrong: Vec<str> = []
         for line in std.sys.Fs.read_text("pkg/scene/testdata/$file.tsv")?.lines() {
@@ -27,7 +27,7 @@ test "lines break where they do in Chromium" {
                     is_blank = false
                     shown = n
                 }
-                at = char_end(part[0], at)
+                at = code_end(part[0], at)
             }
             if last is .Some(start) && shown > fits { starts = "$start" }
             if unknown is .Some(_) || starts != part[1] { wrong.push(line.clone()) }
@@ -85,7 +85,7 @@ priv fn starts_of(text: str, breaks: Vec<bool>) -> str {
         }
         n += 1
         if char != ' ' { is_blank = false }
-        at = char_end(text, at)
+        at = code_end(text, at)
     }
     starts
 }

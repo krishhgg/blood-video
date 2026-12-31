@@ -20,8 +20,35 @@ priv const EMOJI: [(u32, u32); 82] = [
 ]
 
 /// Set in the script of an emoji, beside the script of the text around it. The emoji uses the rules of that script, but no rule sees it
-/// together with letters. Tags of scripts are four ASCII letters, so this bit is free.
-priv const APART: u32 = 0x80000000
+/// together with letters. A character with U+FE0F or U+FE0E has a mark of its own, so no rule sees it together with one of another kind:
+/// recorded in `testdata/selected.tsv`. Tags of scripts are four ASCII letters, so these bits are free.
+priv const EMOJI_KIND: u32 = 0x80000000
+priv const PICTURE_KIND: u32 = 0x800000
+priv const OUTLINE_KIND: u32 = 0x8000
+/// All of them.
+priv const APART: u32 = 0x80808000
+
+/// Behind an emoji or a sign: it is wanted as a picture in colour, or like text. UTS #51, 1.4.3 and "Emoji Presentation Sequences".
+pub const AS_PICTURE: u32 = 0xFE0F
+pub const AS_TEXT: u32 = 0xFE0E
+
+/// Which glyph a browser looks for.
+@derive(Copy, Eq, Show)
+pub enum Wanted {
+    /// The first one, a picture or an outline.
+    Any
+    Picture
+    Outline
+}
+
+/// What a character is wanted as if `next` follows it. None if `next` is no selector that `shape` can set behind it.
+pub fn wanted_with(c: u32, next: u32) -> Option<Wanted> {
+    if (next != AS_PICTURE && next != AS_TEXT) || !takes_selector(c) { return .None }
+    .Some(if next == AS_PICTURE { .Picture } else { .Outline })
+}
+
+/// Whether this is one of the two characters that `wanted_with` reads. They are not drawn.
+pub fn is_selector(c: u32) -> bool { c == AS_PICTURE || c == AS_TEXT }
 
 /// Whether `ShapeOptions.boxes` gives a box for this character if the font lacks it.
 pub fn has_box(c: u32) -> bool { is_emoji(c) }
@@ -36,3 +63,13 @@ priv fn is_emoji(c: u32) -> bool {
     }
     lo < EMOJI.len() && EMOJI[lo].0 <= c
 }
+
+/// The other characters that U+FE0F and U+FE0E change, of those that `script_of` lets through. All emoji above are too. Recorded one code
+/// point at a time in `testdata/selectors.tsv`. Behind ©, ® and digits, a selector stays an error.
+priv const SELECTABLE: [u32; 36] = [
+    0x203Cu32, 0x2049, 0x2122, 0x2139, 0x2194, 0x2195, 0x2196, 0x2197, 0x2198, 0x2199, 0x21A9, 0x21AA,
+    0x2328, 0x23F1, 0x23F8, 0x23F9, 0x25AA, 0x25AB, 0x25B6, 0x25C0, 0x25FB, 0x25FC, 0x2600, 0x260E,
+    0x2640, 0x2642, 0x267B, 0x2695, 0x2699, 0x26A0, 0x2702, 0x2709, 0x2714, 0x2764, 0x27A1, 0x2B06,
+]
+
+priv fn takes_selector(c: u32) -> bool { is_emoji(c) || lists(SELECTABLE, c) }
