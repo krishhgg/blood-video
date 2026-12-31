@@ -109,6 +109,8 @@ test "viewBox puts the drawing into the middle" {
     assert reports == [] && words == "move(1 0 0) clip(40 40) move(2 0 10) rect(0 0 20 10 a1) back end back"
     let (words, _) = drawn(rect, "viewBox=\"-5,-5 20 20\"")?
     assert words == "move(1 0 0) clip(40 40) move(2 10 10) rect(0 0 20 10 a1) back end back"
+    // These place an `<img>`, and do nothing here: `testdata/capture_svg_object_fit.mjs`.
+    for view in ["", "viewBox=\"0 0 20 10\""] { assert drawn(rect, "$view style=\"object-fit: none; object-position: 0 0\"")? == drawn(rect, view)? }
 }
 
 test "what an <svg> cannot have yet is reported" {
@@ -119,7 +121,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<path stroke-miterlimit=\"0.5\"></path>", "", "BV2002 stroke-miterlimit: 0.5")
         ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<rect width=\"50%\" height=\"9\"></rect>", "", "BV3021 width=\"50%\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"scale(2)\"></g>", "", "BV3021 transform=\"scale(2)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV2002 fill: url(#a)")
-        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
+        ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "viewBox=\"0 0 1e-40 1e-40\"", "BV3021 viewBox=\"0 0 1e-40 1e-40\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with a box"), ("", "style=\"padding: 3px\"", "BV5010 <svg> with a box"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
     ] {
         let (_, reports) = drawn(inside, attributes)?
@@ -142,6 +144,71 @@ test "a page with an <svg> is painted with the warnings about clips" {
     let scales = ["transform: scale(1.25)", "transform: scale(1.3)"]
     assert painted_reports([], nested(scales, "$sure${svg("2px")}"))? == []
     assert painted_reports([], nested(scales, "$sure${svg("1px")}$sure"))? == ["BV5013 <svg>"]
+}
+
+test "an element that could change a drawing is reported wherever it is" {
+    let animation = "<animate attributeName=\"r\" values=\"1;20\" dur=\"1.4s\"></animate>"
+    let linked: fn(str) -> str = { name => "<animate $name=\"#a\" attributeName=\"r\"></animate>" }
+    let circle = "<circle r=\"9\"></circle>"
+    // In each kind of shape, in a group, and in the <svg> itself.
+    for around in ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "g"] {
+        for inner in ["animate", "animateTransform", "animateMotion", "set", "text", "rect"] {
+            if around == "g" && inner == "rect" { continue }
+            assert drawn("<$around fill=\"none\"><$inner></$inner></$around>")?.1 == ["BV3020 <$inner> in an <svg>"]
+        }
+        assert drawn("<$around fill=\"none\"><title>a</title><desc>b</desc><metadata></metadata>c</$around>")?.1 == []
+    }
+    let wanted = ["BV3020 <animate> in an <svg>"]
+    assert drawn(animation)?.1 == wanted
+    // Where nothing is drawn, only what can reach something else.
+    for name in ["href", "xlink:href"] { assert drawn("<defs>${linked(name)}</defs>$circle")?.1 == wanted && drawn("<defs><g>${linked(name)}</g></defs>")?.1 == wanted }
+    assert drawn("<defs>$animation<circle r=\"9\">$animation</circle><text>animate</text></defs>$circle")?.1 == []
+    assert drawn("<defs><style>circle { fill: red }</style></defs>$circle")?.1 == ["BV3020 <style> in an <svg>"]
+    // An animation can show again what is hidden.
+    assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
+    assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
+    // A style sheet counts for the whole page, also in an <svg> that is hidden itself, by what is around it, or in a line of text.
+    let sheet = "<svg><defs><style>rect { fill: red }</style></defs></svg>"
+    let hidden = "<svg style=\"display: none\"><defs><style>rect { fill: red }</style></defs></svg>"
+    for page in [hidden, "<div style=\"display: none\"><p>$sheet</p></div>", "<p>a<span>b$hidden</span></p>", "<p>a<span style=\"display: none\">$sheet</span></p>"] {
+        assert [r.clone() for r in reports_of(page)? if r.contains("svg")] == ["BV3020 <style> in an <svg>"]
+    }
+    // Only an animation in a hidden <svg> can show it again.
+    assert reports_of("<svg style=\"display: none\">$animation</svg>")? == wanted
+    assert reports_of("<div style=\"display: none\"><svg>$animation$circle</svg></div>")? == [] && reports_of("<svg style=\"display: none\">$circle</svg>")? == []
+}
+
+/// What is reported about a whole page.
+priv fn reports_of(page: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: flex\">$page</div>"))?
+    ["${d.code} ${d.feature}" for d in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).found.list]
+}
+
+priv fn icon_with(style: str) -> str { "<svg width=\"20\" height=\"20\" style=\"$style\"><rect width=\"9\" height=\"9\" fill=\"red\"></rect></svg>" }
+
+test "an <svg> in a line of text is an error by name, whatever is around it" {
+    // The search for blocks in a line must not go into the drawing, whose attributes are no styles of HTML.
+    for style in ["", "display: inline-block", "display: inline-flex", "vertical-align: middle"] {
+        let one = icon_with(style)
+        for html in [one.clone(), "<span>$one</span>", "<span><b>$one</b></span>", "<span>$one<div></div></span>"] {
+            assert reports_of("<div>$html</div>")? == ["BV5001 <svg> among text"]
+        }
+    }
+    let block = icon_with("display: block")
+    for html in [block.clone(), "<span>$block</span>", icon_with("position: absolute; left: 0; top: 0"), icon_with("display: none")] { assert reports_of("<div>$html</div>")? == [] }
+}
+
+test "an inline block takes no baseline from an <svg> in it, as in Chromium" {
+    // Three of four layouts have an `<svg>`, the others an `<img>`, most of them with `overflow: hidden`, which every `<svg>` has.
+    provide { std.sys.Host } {
+        assert compare_texts("svg-in-blocks.txt")? == (160, 0, 0)
+        // The smallest page that went wrong: 97 px, and 127 px with the lower edge of the picture as the baseline.
+        for inner in ["<svg width=\"160\" height=\"120\" style=\"display: block\"></svg>", "<img src=\"lantern.png\" style=\"display: block; width: 160px; height: 120px; overflow: hidden\" />"] {
+            let (_, laid) = lay_out_page(faces()?, "<div style=\"width: 640px\"><div style=\"font-family: Poppins\"><span style=\"display: inline-block; height: 90px\">$inner</span></div></div>", 640, 360)?
+            assert laid.found.list.is_empty() && laid.placed[1].height == 97 * 64
+        }
+    }
 }
 
 test "dashes that end along a curve give one warning" {
@@ -168,27 +235,4 @@ test "dashes that end along a curve give one warning" {
     // An offset of any size ends, and one without a place on the line is refused.
     let (_, reports) = drawn(circle("stroke-dasharray=\"5 3\" stroke-dashoffset=\"1e30\""))?
     assert reports == ["BV2002 stroke-dashoffset: 1e30", "BV5013 stroke-dasharray"]
-}
-
-test "an element that could change a drawing is reported wherever it is" {
-    let animation = "<animate attributeName=\"r\" values=\"1;20\" dur=\"1.4s\"></animate>"
-    let linked: fn(str) -> str = { name => "<animate $name=\"#a\" attributeName=\"r\"></animate>" }
-    let circle = "<circle r=\"9\"></circle>"
-    // In each kind of shape, in a group, and in the <svg> itself.
-    for around in ["rect", "circle", "ellipse", "path", "line", "polyline", "polygon", "g"] {
-        for inner in ["animate", "animateTransform", "animateMotion", "set", "text", "rect"] {
-            if around == "g" && inner == "rect" { continue }
-            assert drawn("<$around fill=\"none\"><$inner></$inner></$around>")?.1 == ["BV3020 <$inner> in an <svg>"]
-        }
-        assert drawn("<$around fill=\"none\"><title>a</title><desc>b</desc><metadata></metadata>c</$around>")?.1 == []
-    }
-    let wanted = ["BV3020 <animate> in an <svg>"]
-    assert drawn(animation)?.1 == wanted
-    // Where nothing is drawn, only what can reach something else.
-    for name in ["href", "xlink:href"] { assert drawn("<defs>${linked(name)}</defs>$circle")?.1 == wanted && drawn("<defs><g>${linked(name)}</g></defs>")?.1 == wanted }
-    assert drawn("<defs>$animation<circle r=\"9\">$animation</circle><text>animate</text></defs>$circle")?.1 == []
-    assert drawn("<defs><style>circle { fill: red }</style></defs>$circle")?.1 == ["BV3020 <style> in an <svg>"]
-    // An animation can show again what is hidden.
-    assert drawn("<circle r=\"9\" display=\"none\">$animation</circle>")?.1 == wanted && drawn("<g style=\"display: none\"><g>$animation</g></g>")?.1 == wanted
-    assert drawn("<g style=\"display: none\"><text>a</text>$circle</g>")?.1 == []
 }

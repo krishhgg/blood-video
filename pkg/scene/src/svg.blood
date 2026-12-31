@@ -107,6 +107,9 @@ priv fn number_in(n: Node, name: str) -> Option<f64> {
     .None
 }
 
+/// The smallest side of a `viewBox`. Ours, far below what a drawing uses.
+priv const MIN_VIEW: f64 = 0.000001
+
 priv fn view_box(text: str) -> Option<[f64; 4]> {
     let v = Values.read(text) catch { BadValue { .. } => return .None }
     let out = [0.0f64; 4]
@@ -117,7 +120,8 @@ priv fn view_box(text: str) -> Option<[f64; 4]> {
         if value.abs() > MAX_LENGTH { return .None }
         out[i] = value
     }
-    if !v.is_empty() || out[2] <= 0.0 || out[3] <= 0.0 { return .None }
+    // Smaller ones would scale the shapes by more than the numbers of a display list can hold.
+    if !v.is_empty() || out[2] < MIN_VIEW || out[3] < MIN_VIEW { return .None }
     .Some(out)
 }
 
@@ -215,6 +219,14 @@ priv fn refuse_effects(t: Tree, place: u64, all: bool, mut found: Findings) {
     }
 }
 
+/// The same for an element with `display: none` around or on an `<svg>`: a style sheet in it still counts for the whole page.
+priv fn refuse_hidden(t: Tree, place: u64, is_outside: bool, mut found: Findings) {
+    let n = t.node(place)
+    if n.kind == .Text { return }
+    // An animation in a hidden `<svg>` could show that again, but not what is around it.
+    if n.text == "svg" { refuse_effects(t, place, !is_outside, mut found) } else { for child in t.children(place) { refuse_hidden(t, child, true, mut found) } }
+}
+
 /// The colour of a paint. Its alpha is multiplied with `fill-opacity` or `stroke-opacity`.
 priv fn ink_color(ink: Ink, opacity: f64, current: bvideo.contract.Color) -> bvideo.contract.Color {
     let c = match ink { .None => return CLEAR, .Current => current, .Color(c) => c }
@@ -307,7 +319,6 @@ fn Painter.drawing(mut p: Painter, at: u64) {
     let whole = Extent { left: x.to_f64(), top: y.to_f64(), right: (x + w).to_f64(), bottom: (y + h).to_f64() }
     if !p.is_seen(at, whole) { return }
     let is_on_page = p.is_on_page(whole)
-    if is_on_page { p.seen += 1 }
     let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
     // SVG 2, 8.2, for `xMidYMid meet`, with the size before it is rounded.
     let m = [1.0f64, 0.0, 0.0, 1.0, 0.0, 0.0]
