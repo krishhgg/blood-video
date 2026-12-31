@@ -86,7 +86,9 @@ priv fn presentation(n: Node) -> Vec<(str, str)> {
     for a in n.attributes {
         if holds(PRESENTATION, a.name) { out.push((a.name.clone(), a.value.clone())) }
         // SVG 2, 7.2: both are properties of an `<svg>`. A number alone is in pixels.
-        if n.text == "svg" && (a.name == "width" || a.name == "height") && attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) }
+        if n.text == "svg" && (a.name == "width" || a.name == "height") {
+            if attribute_length(a.value) is .Some(px) { out.push((a.name.clone(), "${px}px")) } else if svg_length(a.value, 1.0).is_some() { out.push((a.name.clone(), a.value.clone())) }
+        }
     }
     out
 }
@@ -101,6 +103,15 @@ priv fn attribute_length(text: str) -> Option<f64> {
         .Dimension { number, unit: "px" } => if number.abs() <= MAX_LENGTH { .Some(number) } else { .None },
         _ => .None,
     }
+}
+
+/// The width or the height of an `<svg>` in its attribute, in pixels, if the letters in it have the size `em`. From CSS Values 4,
+/// section 6.1.1, `rem` is the size of the letters of the page.
+priv fn svg_length(text: str, em: f64) -> Option<f64> {
+    if attribute_length(text) is .Some(px) { return .Some(px) }
+    let v = Values.read(text) catch { BadValue { .. } => return .None }
+    let length = read_length(mut v, em) catch { BadValue { .. } => return .None }
+    if v.is_empty() && length is .Px(px) && px.abs() <= MAX_LENGTH { .Some(px) } else { .None }
 }
 
 /// The length in this attribute, if it is there.
@@ -130,7 +141,7 @@ priv fn refuse_attribute(a: Named, n: Node, mut found: Findings) {
 /// Whether an attribute of an `<svg>` is one that `drawing_of` or `presentation` follows.
 priv fn is_known_on_svg(a: Named) -> bool {
     match a.name {
-        "width" | "height" => if attribute_length(a.value) is .Some(px) { px >= 0.0 } else { false },
+        "width" | "height" => (svg_length(a.value, 1.0) ?? -1.0) >= 0.0,
         "viewBox" => view_box(a.value).is_some(),
         "preserveAspectRatio" => a.value == "xMidYMid" || a.value == "xMidYMid meet",
         name => holds(PRESENTATION, name) || is_silent_in_svg(name),
@@ -255,7 +266,11 @@ priv fn outline_of(n: Node, mut found: Findings) -> Option<Outline> {
 /// The natural size of an `<svg>`, and whether layout can use it. A side that has no attribute must be set in pixels
 /// by a style, and a ratio in `viewBox` that is not that of the attributes counts only if one side follows the other.
 priv fn svg_size(n: Node, s: Style, d: Drawing, mut found: Findings) -> (i64, i64) {
-    let (width, height) = (number_in(n, "width"), number_in(n, "height"))
+    let (width, height): (Option<f64>, Option<f64>) = (.None, .None)
+    for a in n.attributes {
+        if a.name == "width" { width = svg_length(a.value, s.text.size) }
+        if a.name == "height" { height = svg_length(a.value, s.text.size) }
+    }
     let is_fixed = s.width is .Set(.Px(_)) && s.height is .Set(.Px(_))
     if !is_fixed {
         if width.is_none() || height.is_none() {

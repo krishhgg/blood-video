@@ -211,7 +211,7 @@ An `<svg>` is laid out like an `<img>`: as a flex item, as a block and as an abs
 
 | | Supported |
 |---|---|
-| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, also from `style`, which wins. `viewBox`, placed in the middle (`xMidYMid meet`). Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
+| Size of the `<svg>` | `width` and `height`, as numbers or in `px`, `em` or `rem`, also from `style`, which wins. `em` is the `font-size` of the `<svg>` itself, which it often takes over from the text around it. `viewBox`, placed in the middle (`xMidYMid meet`). Without both sizes it is reported (BV5001), and so is a `viewBox` with another ratio if a side of the box is left open. |
 | Shapes that are drawn | `<rect>`, `<circle>`, `<ellipse>`, in one colour. A `stroke` only around a `<circle>`, if it is wider than 1 px on the page, narrower than the circle and has no dashes. |
 | Read, but reported as soon as something of it would show (BV5010) | `<path>`, `<line>`, `<polyline>`, `<polygon>`, and all other strokes |
 | Around shapes | `<g>`. What is in `<defs>`, `<title>`, `<desc>` and `<metadata>` draws nothing. |
