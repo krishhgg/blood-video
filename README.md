@@ -21,10 +21,13 @@ You need Blood 0.0.23 and Clang 16 or newer.
 
 ```sh
 blood pkg fetch
+bash pkg/codecs/build.sh   # only on Linux
 blood check
 blood lint
 blood test
 ```
+
+`pkg/codecs/build.sh` builds the libraries for VP9 video and Opus sound from their official source. It needs curl, tar, make, perl, clang, sha256sum and flock, and on x86-64 also `nasm`. It installs nothing on your system. You run it once: the result is kept in `~/.cache/blood-video` for every other copy of the repository. Without it, everything works except the VP9 and Opus encoders and the programs that use it. A Mac does not need it.
 
 ## Independence
 

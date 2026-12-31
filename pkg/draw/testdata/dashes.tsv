@@ -1,0 +1,240 @@
+draws, line, 4 px, butt, 0	dashed 0,0,0,1 4 butt miter 53.66563034057617,53.66563034057617 53.66563034057617 M8,20 L56,44
+draws, line, 4 px, butt, 0.001	dashed 0,0,0,1 4 butt miter 53.66563034057617,53.66563034057617 53.6119647102356 M8,20 L56,44
+draws, line, 4 px, butt, 0.1	dashed 0,0,0,1 4 butt miter 53.66563034057617,53.66563034057617 48.29906730651856 M8,20 L56,44
+draws, line, 4 px, butt, 0.35	dashed 0,0,0,1 4 butt miter 53.66563034057617,53.66563034057617 34.882659721374516 M8,20 L56,44
+draws, line, 4 px, butt, 0.8	dashed 0,0,0,1 4 butt miter 53.66563034057617,53.66563034057617 10.733126068115231 M8,20 L56,44
+draws, line, 4 px, butt, 0.999	dashed 0,0,0,1 4 butt miter 53.66563034057617,53.66563034057617 0.05366563034057622 M8,20 L56,44
+draws, line, 4 px, butt, 1	dashed 0,0,0,1 4 butt miter 53.66563034057617,53.66563034057617 0 M8,20 L56,44
+draws, line, 4 px, round, 0	dashed 0,0,0,1 4 round miter 53.66563034057617,53.66563034057617 53.66563034057617 M8,20 L56,44
+draws, line, 4 px, round, 0.001	dashed 0,0,0,1 4 round miter 53.66563034057617,53.66563034057617 53.6119647102356 M8,20 L56,44
+draws, line, 4 px, round, 0.1	dashed 0,0,0,1 4 round miter 53.66563034057617,53.66563034057617 48.29906730651856 M8,20 L56,44
+draws, line, 4 px, round, 0.35	dashed 0,0,0,1 4 round miter 53.66563034057617,53.66563034057617 34.882659721374516 M8,20 L56,44
+draws, line, 4 px, round, 0.8	dashed 0,0,0,1 4 round miter 53.66563034057617,53.66563034057617 10.733126068115231 M8,20 L56,44
+draws, line, 4 px, round, 0.999	dashed 0,0,0,1 4 round miter 53.66563034057617,53.66563034057617 0.05366563034057622 M8,20 L56,44
+draws, line, 4 px, round, 1	dashed 0,0,0,1 4 round miter 53.66563034057617,53.66563034057617 0 M8,20 L56,44
+draws, line, 1 px, round, 0	dashed 0,0,0,1 1 round miter 53.66563034057617,53.66563034057617 53.66563034057617 M8,20 L56,44
+draws, line, 1 px, round, 0.001	dashed 0,0,0,1 1 round miter 53.66563034057617,53.66563034057617 53.6119647102356 M8,20 L56,44
+draws, line, 1 px, round, 0.1	dashed 0,0,0,1 1 round miter 53.66563034057617,53.66563034057617 48.29906730651856 M8,20 L56,44
+draws, line, 1 px, round, 0.35	dashed 0,0,0,1 1 round miter 53.66563034057617,53.66563034057617 34.882659721374516 M8,20 L56,44
+draws, line, 1 px, round, 0.8	dashed 0,0,0,1 1 round miter 53.66563034057617,53.66563034057617 10.733126068115231 M8,20 L56,44
+draws, line, 1 px, round, 0.999	dashed 0,0,0,1 1 round miter 53.66563034057617,53.66563034057617 0.05366563034057622 M8,20 L56,44
+draws, line, 1 px, round, 1	dashed 0,0,0,1 1 round miter 53.66563034057617,53.66563034057617 0 M8,20 L56,44
+draws, curve, 4 px, butt, 0	dashed 0,0,0,1 4 butt miter 76.0021743774414,76.0021743774414 76.0021743774414 M8,48 Q30,-10,56,40
+draws, curve, 4 px, butt, 0.001	dashed 0,0,0,1 4 butt miter 76.0021743774414,76.0021743774414 75.92617220306397 M8,48 Q30,-10,56,40
+draws, curve, 4 px, butt, 0.1	dashed 0,0,0,1 4 butt miter 76.0021743774414,76.0021743774414 68.40195693969727 M8,48 Q30,-10,56,40
+draws, curve, 4 px, butt, 0.35	dashed 0,0,0,1 4 butt miter 76.0021743774414,76.0021743774414 49.40141334533691 M8,48 Q30,-10,56,40
+draws, curve, 4 px, butt, 0.8	dashed 0,0,0,1 4 butt miter 76.0021743774414,76.0021743774414 15.200434875488277 M8,48 Q30,-10,56,40
+draws, curve, 4 px, butt, 0.999	dashed 0,0,0,1 4 butt miter 76.0021743774414,76.0021743774414 0.07600217437744147 M8,48 Q30,-10,56,40
+draws, curve, 4 px, butt, 1	dashed 0,0,0,1 4 butt miter 76.0021743774414,76.0021743774414 0 M8,48 Q30,-10,56,40
+draws, curve, 4 px, round, 0	dashed 0,0,0,1 4 round miter 76.0021743774414,76.0021743774414 76.0021743774414 M8,48 Q30,-10,56,40
+draws, curve, 4 px, round, 0.001	dashed 0,0,0,1 4 round miter 76.0021743774414,76.0021743774414 75.92617220306397 M8,48 Q30,-10,56,40
+draws, curve, 4 px, round, 0.1	dashed 0,0,0,1 4 round miter 76.0021743774414,76.0021743774414 68.40195693969727 M8,48 Q30,-10,56,40
+draws, curve, 4 px, round, 0.35	dashed 0,0,0,1 4 round miter 76.0021743774414,76.0021743774414 49.40141334533691 M8,48 Q30,-10,56,40
+draws, curve, 4 px, round, 0.8	dashed 0,0,0,1 4 round miter 76.0021743774414,76.0021743774414 15.200434875488277 M8,48 Q30,-10,56,40
+draws, curve, 4 px, round, 0.999	dashed 0,0,0,1 4 round miter 76.0021743774414,76.0021743774414 0.07600217437744147 M8,48 Q30,-10,56,40
+draws, curve, 4 px, round, 1	dashed 0,0,0,1 4 round miter 76.0021743774414,76.0021743774414 0 M8,48 Q30,-10,56,40
+draws, curve, 1 px, round, 0	dashed 0,0,0,1 1 round miter 76.0021743774414,76.0021743774414 76.0021743774414 M8,48 Q30,-10,56,40
+draws, curve, 1 px, round, 0.001	dashed 0,0,0,1 1 round miter 76.0021743774414,76.0021743774414 75.92617220306397 M8,48 Q30,-10,56,40
+draws, curve, 1 px, round, 0.1	dashed 0,0,0,1 1 round miter 76.0021743774414,76.0021743774414 68.40195693969727 M8,48 Q30,-10,56,40
+draws, curve, 1 px, round, 0.35	dashed 0,0,0,1 1 round miter 76.0021743774414,76.0021743774414 49.40141334533691 M8,48 Q30,-10,56,40
+draws, curve, 1 px, round, 0.8	dashed 0,0,0,1 1 round miter 76.0021743774414,76.0021743774414 15.200434875488277 M8,48 Q30,-10,56,40
+draws, curve, 1 px, round, 0.999	dashed 0,0,0,1 1 round miter 76.0021743774414,76.0021743774414 0.07600217437744147 M8,48 Q30,-10,56,40
+draws, curve, 1 px, round, 1	dashed 0,0,0,1 1 round miter 76.0021743774414,76.0021743774414 0 M8,48 Q30,-10,56,40
+draws, wave, 4 px, butt, 0	dashed 0,0,0,1 4 butt miter 88.78691864013672,88.78691864013672 88.78691864013672 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, butt, 0.001	dashed 0,0,0,1 4 butt miter 88.78691864013672,88.78691864013672 88.69813172149658 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, butt, 0.1	dashed 0,0,0,1 4 butt miter 88.78691864013672,88.78691864013672 79.90822677612304 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, butt, 0.35	dashed 0,0,0,1 4 butt miter 88.78691864013672,88.78691864013672 57.71149711608887 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, butt, 0.8	dashed 0,0,0,1 4 butt miter 88.78691864013672,88.78691864013672 17.75738372802734 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, butt, 0.999	dashed 0,0,0,1 4 butt miter 88.78691864013672,88.78691864013672 0.0887869186401368 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, butt, 1	dashed 0,0,0,1 4 butt miter 88.78691864013672,88.78691864013672 0 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, round, 0	dashed 0,0,0,1 4 round miter 88.78691864013672,88.78691864013672 88.78691864013672 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, round, 0.001	dashed 0,0,0,1 4 round miter 88.78691864013672,88.78691864013672 88.69813172149658 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, round, 0.1	dashed 0,0,0,1 4 round miter 88.78691864013672,88.78691864013672 79.90822677612304 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, round, 0.35	dashed 0,0,0,1 4 round miter 88.78691864013672,88.78691864013672 57.71149711608887 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, round, 0.8	dashed 0,0,0,1 4 round miter 88.78691864013672,88.78691864013672 17.75738372802734 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, round, 0.999	dashed 0,0,0,1 4 round miter 88.78691864013672,88.78691864013672 0.0887869186401368 M6,40 C20,-20,40,90,58,20
+draws, wave, 4 px, round, 1	dashed 0,0,0,1 4 round miter 88.78691864013672,88.78691864013672 0 M6,40 C20,-20,40,90,58,20
+draws, wave, 1 px, round, 0	dashed 0,0,0,1 1 round miter 88.78691864013672,88.78691864013672 88.78691864013672 M6,40 C20,-20,40,90,58,20
+draws, wave, 1 px, round, 0.001	dashed 0,0,0,1 1 round miter 88.78691864013672,88.78691864013672 88.69813172149658 M6,40 C20,-20,40,90,58,20
+draws, wave, 1 px, round, 0.1	dashed 0,0,0,1 1 round miter 88.78691864013672,88.78691864013672 79.90822677612304 M6,40 C20,-20,40,90,58,20
+draws, wave, 1 px, round, 0.35	dashed 0,0,0,1 1 round miter 88.78691864013672,88.78691864013672 57.71149711608887 M6,40 C20,-20,40,90,58,20
+draws, wave, 1 px, round, 0.8	dashed 0,0,0,1 1 round miter 88.78691864013672,88.78691864013672 17.75738372802734 M6,40 C20,-20,40,90,58,20
+draws, wave, 1 px, round, 0.999	dashed 0,0,0,1 1 round miter 88.78691864013672,88.78691864013672 0.0887869186401368 M6,40 C20,-20,40,90,58,20
+draws, wave, 1 px, round, 1	dashed 0,0,0,1 1 round miter 88.78691864013672,88.78691864013672 0 M6,40 C20,-20,40,90,58,20
+draws, corners, 4 px, butt, 0	dashed 0,0,0,1 4 butt miter 120.97320556640625,120.97320556640625 120.97320556640625 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, butt, 0.001	dashed 0,0,0,1 4 butt miter 120.97320556640625,120.97320556640625 120.85223236083985 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, butt, 0.1	dashed 0,0,0,1 4 butt miter 120.97320556640625,120.97320556640625 108.87588500976562 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, butt, 0.35	dashed 0,0,0,1 4 butt miter 120.97320556640625,120.97320556640625 78.63258361816406 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, butt, 0.8	dashed 0,0,0,1 4 butt miter 120.97320556640625,120.97320556640625 24.194641113281243 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, butt, 0.999	dashed 0,0,0,1 4 butt miter 120.97320556640625,120.97320556640625 0.12097320556640635 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, butt, 1	dashed 0,0,0,1 4 butt miter 120.97320556640625,120.97320556640625 0 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, round, 0	dashed 0,0,0,1 4 round miter 120.97320556640625,120.97320556640625 120.97320556640625 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, round, 0.001	dashed 0,0,0,1 4 round miter 120.97320556640625,120.97320556640625 120.85223236083985 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, round, 0.1	dashed 0,0,0,1 4 round miter 120.97320556640625,120.97320556640625 108.87588500976562 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, round, 0.35	dashed 0,0,0,1 4 round miter 120.97320556640625,120.97320556640625 78.63258361816406 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, round, 0.8	dashed 0,0,0,1 4 round miter 120.97320556640625,120.97320556640625 24.194641113281243 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, round, 0.999	dashed 0,0,0,1 4 round miter 120.97320556640625,120.97320556640625 0.12097320556640635 M10,50 L20,12 L40,48 L54,10
+draws, corners, 4 px, round, 1	dashed 0,0,0,1 4 round miter 120.97320556640625,120.97320556640625 0 M10,50 L20,12 L40,48 L54,10
+draws, corners, 1 px, round, 0	dashed 0,0,0,1 1 round miter 120.97320556640625,120.97320556640625 120.97320556640625 M10,50 L20,12 L40,48 L54,10
+draws, corners, 1 px, round, 0.001	dashed 0,0,0,1 1 round miter 120.97320556640625,120.97320556640625 120.85223236083985 M10,50 L20,12 L40,48 L54,10
+draws, corners, 1 px, round, 0.1	dashed 0,0,0,1 1 round miter 120.97320556640625,120.97320556640625 108.87588500976562 M10,50 L20,12 L40,48 L54,10
+draws, corners, 1 px, round, 0.35	dashed 0,0,0,1 1 round miter 120.97320556640625,120.97320556640625 78.63258361816406 M10,50 L20,12 L40,48 L54,10
+draws, corners, 1 px, round, 0.8	dashed 0,0,0,1 1 round miter 120.97320556640625,120.97320556640625 24.194641113281243 M10,50 L20,12 L40,48 L54,10
+draws, corners, 1 px, round, 0.999	dashed 0,0,0,1 1 round miter 120.97320556640625,120.97320556640625 0.12097320556640635 M10,50 L20,12 L40,48 L54,10
+draws, corners, 1 px, round, 1	dashed 0,0,0,1 1 round miter 120.97320556640625,120.97320556640625 0 M10,50 L20,12 L40,48 L54,10
+draws, box, 4 px, butt, 0	dashed 0,0,0,1 4 butt miter 148,148 148 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, butt, 0.001	dashed 0,0,0,1 4 butt miter 148,148 147.852 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, butt, 0.1	dashed 0,0,0,1 4 butt miter 148,148 133.20000000000002 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, butt, 0.35	dashed 0,0,0,1 4 butt miter 148,148 96.2 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, butt, 0.8	dashed 0,0,0,1 4 butt miter 148,148 29.599999999999994 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, butt, 0.999	dashed 0,0,0,1 4 butt miter 148,148 0.14800000000000013 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, butt, 1	dashed 0,0,0,1 4 butt miter 148,148 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, round, 0	dashed 0,0,0,1 4 round miter 148,148 148 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, round, 0.001	dashed 0,0,0,1 4 round miter 148,148 147.852 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, round, 0.1	dashed 0,0,0,1 4 round miter 148,148 133.20000000000002 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, round, 0.35	dashed 0,0,0,1 4 round miter 148,148 96.2 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, round, 0.8	dashed 0,0,0,1 4 round miter 148,148 29.599999999999994 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, round, 0.999	dashed 0,0,0,1 4 round miter 148,148 0.14800000000000013 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 4 px, round, 1	dashed 0,0,0,1 4 round miter 148,148 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 1 px, round, 0	dashed 0,0,0,1 1 round miter 148,148 148 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 1 px, round, 0.001	dashed 0,0,0,1 1 round miter 148,148 147.852 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 1 px, round, 0.1	dashed 0,0,0,1 1 round miter 148,148 133.20000000000002 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 1 px, round, 0.35	dashed 0,0,0,1 1 round miter 148,148 96.2 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 1 px, round, 0.8	dashed 0,0,0,1 1 round miter 148,148 29.599999999999994 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 1 px, round, 0.999	dashed 0,0,0,1 1 round miter 148,148 0.14800000000000013 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, box, 1 px, round, 1	dashed 0,0,0,1 1 round miter 148,148 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+draws, ring, 4 px, butt, 0	dashed 0,0,0,1 4 butt miter 150.81761169433594,150.81761169433594 150.81761169433594 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, butt, 0.001	dashed 0,0,0,1 4 butt miter 150.81761169433594,150.81761169433594 150.6667940826416 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, butt, 0.1	dashed 0,0,0,1 4 butt miter 150.81761169433594,150.81761169433594 135.73585052490236 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, butt, 0.35	dashed 0,0,0,1 4 butt miter 150.81761169433594,150.81761169433594 98.03144760131836 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, butt, 0.8	dashed 0,0,0,1 4 butt miter 150.81761169433594,150.81761169433594 30.163522338867182 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, butt, 0.999	dashed 0,0,0,1 4 butt miter 150.81761169433594,150.81761169433594 0.15081761169433608 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, butt, 1	dashed 0,0,0,1 4 butt miter 150.81761169433594,150.81761169433594 0 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, round, 0	dashed 0,0,0,1 4 round miter 150.81761169433594,150.81761169433594 150.81761169433594 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, round, 0.001	dashed 0,0,0,1 4 round miter 150.81761169433594,150.81761169433594 150.6667940826416 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, round, 0.1	dashed 0,0,0,1 4 round miter 150.81761169433594,150.81761169433594 135.73585052490236 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, round, 0.35	dashed 0,0,0,1 4 round miter 150.81761169433594,150.81761169433594 98.03144760131836 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, round, 0.8	dashed 0,0,0,1 4 round miter 150.81761169433594,150.81761169433594 30.163522338867182 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, round, 0.999	dashed 0,0,0,1 4 round miter 150.81761169433594,150.81761169433594 0.15081761169433608 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 4 px, round, 1	dashed 0,0,0,1 4 round miter 150.81761169433594,150.81761169433594 0 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 1 px, round, 0	dashed 0,0,0,1 1 round miter 150.81761169433594,150.81761169433594 150.81761169433594 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 1 px, round, 0.001	dashed 0,0,0,1 1 round miter 150.81761169433594,150.81761169433594 150.6667940826416 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 1 px, round, 0.1	dashed 0,0,0,1 1 round miter 150.81761169433594,150.81761169433594 135.73585052490236 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 1 px, round, 0.35	dashed 0,0,0,1 1 round miter 150.81761169433594,150.81761169433594 98.03144760131836 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 1 px, round, 0.8	dashed 0,0,0,1 1 round miter 150.81761169433594,150.81761169433594 30.163522338867182 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 1 px, round, 0.999	dashed 0,0,0,1 1 round miter 150.81761169433594,150.81761169433594 0.15081761169433608 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+draws, ring, 1 px, round, 1	dashed 0,0,0,1 1 round miter 150.81761169433594,150.81761169433594 0 M32,8 W56,8,56,32,0.7071067811865476 W56,56,32,56,0.7071067811865476 W8,56,8,32,0.7071067811865476 W8,8,32,8,0.7071067811865476 Z
+dots, straight, 5 px, butt	dashed 0,0,0,1 5 butt miter 0,11 0 M10,32 L54,32
+dots, slanted, 5 px, butt	dashed 0,0,0,1 5 butt miter 0,10 5 M10,14 L50,44
+dots, at the offset, 5 px, butt	dashed 0,0,0,1 5 butt miter 8,12,0,12 20 M10,32 L54,32
+dots, at the end, 5 px, butt	dashed 0,0,0,1 5 butt miter 8,36,0,12 0 M10,32 L54,32
+ends, a gap ends there, 5 px, butt	dashed 0,0,0,1 5 butt miter 22,22 22 M10,32 L54,32
+ends, a gap without a length, 5 px, butt	dashed 0,0,0,1 5 butt miter 11,0 0 M10,32 L54,32
+ends, an offset of a gap, 5 px, butt	dashed 0,0,0,1 5 butt miter 14,0,8,20 14 M10,32 L54,32
+parts, two, 5 px, butt	dashed 0,0,0,1 5 butt miter 14,14 0 M8,16 L40,16 M8,46 L58,46
+parts, a dot, 5 px, butt	dashed 0,0,0,1 5 butt miter 10,10 0 M32,32 L32,32
+parts, a dot in a gap, 5 px, butt	dashed 0,0,0,1 5 butt miter 10,10 15 M32,32 L32,32
+closed, over the start, 5 px, butt	dashed 0,0,0,1 5 butt miter 40,34 20 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, ends at the start, 5 px, butt	dashed 0,0,0,1 5 butt miter 40,34 34 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, all in one dash, 5 px, butt	dashed 0,0,0,1 5 butt miter 160,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, nearly in one dash, 5 px, butt	dashed 0,0,0,1 5 butt miter 147.9,160 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+whole, triangle, 5 px, butt	dashed 0,0,0,1 5 butt miter 500,10 5 M12.5,14.5 L51.5,20.5 L24.5,47.5 Z
+whole, turned box, 5 px, butt	dashed 0,0,0,1 5 butt miter 500,10 5 M30,8 L56,30 L34,56 L8,34 Z
+whole, box and a line, 5 px, butt	dashed 0,0,0,1 5 butt miter 500,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z M22.5,30.5 L41.5,30.5
+whole, box with more points, 5 px, butt	dashed 0,0,0,1 5 butt miter 500,10 5 M12.5,12.5 L30.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 L12.5,12.5 Z
+corners, inside of a dash, 5 px, butt	dashed 0,0,0,1 5 butt round 45,9 0 M10,50 L20,12 L40,48 L54,10
+dots, straight, 1 px, butt	dashed 0,0,0,1 1 butt miter 0,11 0 M10,32 L54,32
+dots, slanted, 1 px, butt	dashed 0,0,0,1 1 butt miter 0,10 5 M10,14 L50,44
+dots, at the offset, 1 px, butt	dashed 0,0,0,1 1 butt miter 8,12,0,12 20 M10,32 L54,32
+dots, at the end, 1 px, butt	dashed 0,0,0,1 1 butt miter 8,36,0,12 0 M10,32 L54,32
+ends, a gap ends there, 1 px, butt	dashed 0,0,0,1 1 butt miter 22,22 22 M10,32 L54,32
+ends, a gap without a length, 1 px, butt	dashed 0,0,0,1 1 butt miter 11,0 0 M10,32 L54,32
+ends, an offset of a gap, 1 px, butt	dashed 0,0,0,1 1 butt miter 14,0,8,20 14 M10,32 L54,32
+parts, two, 1 px, butt	dashed 0,0,0,1 1 butt miter 14,14 0 M8,16 L40,16 M8,46 L58,46
+parts, a dot, 1 px, butt	dashed 0,0,0,1 1 butt miter 10,10 0 M32,32 L32,32
+parts, a dot in a gap, 1 px, butt	dashed 0,0,0,1 1 butt miter 10,10 15 M32,32 L32,32
+closed, over the start, 1 px, butt	dashed 0,0,0,1 1 butt miter 40,34 20 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, ends at the start, 1 px, butt	dashed 0,0,0,1 1 butt miter 40,34 34 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, all in one dash, 1 px, butt	dashed 0,0,0,1 1 butt miter 160,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, nearly in one dash, 1 px, butt	dashed 0,0,0,1 1 butt miter 147.9,160 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+whole, triangle, 1 px, butt	dashed 0,0,0,1 1 butt miter 500,10 5 M12.5,14.5 L51.5,20.5 L24.5,47.5 Z
+whole, turned box, 1 px, butt	dashed 0,0,0,1 1 butt miter 500,10 5 M30,8 L56,30 L34,56 L8,34 Z
+whole, box and a line, 1 px, butt	dashed 0,0,0,1 1 butt miter 500,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z M22.5,30.5 L41.5,30.5
+whole, box with more points, 1 px, butt	dashed 0,0,0,1 1 butt miter 500,10 5 M12.5,12.5 L30.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 L12.5,12.5 Z
+corners, inside of a dash, 1 px, butt	dashed 0,0,0,1 1 butt round 45,9 0 M10,50 L20,12 L40,48 L54,10
+dots, straight, 5 px, round	dashed 0,0,0,1 5 round miter 0,11 0 M10,32 L54,32
+dots, slanted, 5 px, round	dashed 0,0,0,1 5 round miter 0,10 5 M10,14 L50,44
+dots, at the offset, 5 px, round	dashed 0,0,0,1 5 round miter 8,12,0,12 20 M10,32 L54,32
+dots, at the end, 5 px, round	dashed 0,0,0,1 5 round miter 8,36,0,12 0 M10,32 L54,32
+ends, a gap ends there, 5 px, round	dashed 0,0,0,1 5 round miter 22,22 22 M10,32 L54,32
+ends, a gap without a length, 5 px, round	dashed 0,0,0,1 5 round miter 11,0 0 M10,32 L54,32
+ends, an offset of a gap, 5 px, round	dashed 0,0,0,1 5 round miter 14,0,8,20 14 M10,32 L54,32
+parts, two, 5 px, round	dashed 0,0,0,1 5 round miter 14,14 0 M8,16 L40,16 M8,46 L58,46
+parts, a dot, 5 px, round	dashed 0,0,0,1 5 round miter 10,10 0 M32,32 L32,32
+parts, a dot in a gap, 5 px, round	dashed 0,0,0,1 5 round miter 10,10 15 M32,32 L32,32
+closed, over the start, 5 px, round	dashed 0,0,0,1 5 round miter 40,34 20 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, ends at the start, 5 px, round	dashed 0,0,0,1 5 round miter 40,34 34 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, all in one dash, 5 px, round	dashed 0,0,0,1 5 round miter 160,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, nearly in one dash, 5 px, round	dashed 0,0,0,1 5 round miter 147.9,160 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+whole, triangle, 5 px, round	dashed 0,0,0,1 5 round miter 500,10 5 M12.5,14.5 L51.5,20.5 L24.5,47.5 Z
+whole, turned box, 5 px, round	dashed 0,0,0,1 5 round miter 500,10 5 M30,8 L56,30 L34,56 L8,34 Z
+whole, box and a line, 5 px, round	dashed 0,0,0,1 5 round miter 500,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z M22.5,30.5 L41.5,30.5
+whole, box with more points, 5 px, round	dashed 0,0,0,1 5 round miter 500,10 5 M12.5,12.5 L30.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 L12.5,12.5 Z
+corners, inside of a dash, 5 px, round	dashed 0,0,0,1 5 round round 45,9 0 M10,50 L20,12 L40,48 L54,10
+dots, straight, 1 px, round	dashed 0,0,0,1 1 round miter 0,11 0 M10,32 L54,32
+dots, slanted, 1 px, round	dashed 0,0,0,1 1 round miter 0,10 5 M10,14 L50,44
+dots, at the offset, 1 px, round	dashed 0,0,0,1 1 round miter 8,12,0,12 20 M10,32 L54,32
+dots, at the end, 1 px, round	dashed 0,0,0,1 1 round miter 8,36,0,12 0 M10,32 L54,32
+ends, a gap ends there, 1 px, round	dashed 0,0,0,1 1 round miter 22,22 22 M10,32 L54,32
+ends, a gap without a length, 1 px, round	dashed 0,0,0,1 1 round miter 11,0 0 M10,32 L54,32
+ends, an offset of a gap, 1 px, round	dashed 0,0,0,1 1 round miter 14,0,8,20 14 M10,32 L54,32
+parts, two, 1 px, round	dashed 0,0,0,1 1 round miter 14,14 0 M8,16 L40,16 M8,46 L58,46
+parts, a dot, 1 px, round	dashed 0,0,0,1 1 round miter 10,10 0 M32,32 L32,32
+parts, a dot in a gap, 1 px, round	dashed 0,0,0,1 1 round miter 10,10 15 M32,32 L32,32
+closed, over the start, 1 px, round	dashed 0,0,0,1 1 round miter 40,34 20 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, ends at the start, 1 px, round	dashed 0,0,0,1 1 round miter 40,34 34 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, all in one dash, 1 px, round	dashed 0,0,0,1 1 round miter 160,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, nearly in one dash, 1 px, round	dashed 0,0,0,1 1 round miter 147.9,160 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+whole, triangle, 1 px, round	dashed 0,0,0,1 1 round miter 500,10 5 M12.5,14.5 L51.5,20.5 L24.5,47.5 Z
+whole, turned box, 1 px, round	dashed 0,0,0,1 1 round miter 500,10 5 M30,8 L56,30 L34,56 L8,34 Z
+whole, box and a line, 1 px, round	dashed 0,0,0,1 1 round miter 500,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z M22.5,30.5 L41.5,30.5
+whole, box with more points, 1 px, round	dashed 0,0,0,1 1 round miter 500,10 5 M12.5,12.5 L30.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 L12.5,12.5 Z
+corners, inside of a dash, 1 px, round	dashed 0,0,0,1 1 round round 45,9 0 M10,50 L20,12 L40,48 L54,10
+dots, straight, 5 px, square	dashed 0,0,0,1 5 square miter 0,11 0 M10,32 L54,32
+dots, slanted, 5 px, square	dashed 0,0,0,1 5 square miter 0,10 5 M10,14 L50,44
+dots, at the offset, 5 px, square	dashed 0,0,0,1 5 square miter 8,12,0,12 20 M10,32 L54,32
+dots, at the end, 5 px, square	dashed 0,0,0,1 5 square miter 8,36,0,12 0 M10,32 L54,32
+ends, a gap ends there, 5 px, square	dashed 0,0,0,1 5 square miter 22,22 22 M10,32 L54,32
+ends, a gap without a length, 5 px, square	dashed 0,0,0,1 5 square miter 11,0 0 M10,32 L54,32
+ends, an offset of a gap, 5 px, square	dashed 0,0,0,1 5 square miter 14,0,8,20 14 M10,32 L54,32
+parts, two, 5 px, square	dashed 0,0,0,1 5 square miter 14,14 0 M8,16 L40,16 M8,46 L58,46
+parts, a dot, 5 px, square	dashed 0,0,0,1 5 square miter 10,10 0 M32,32 L32,32
+parts, a dot in a gap, 5 px, square	dashed 0,0,0,1 5 square miter 10,10 15 M32,32 L32,32
+closed, over the start, 5 px, square	dashed 0,0,0,1 5 square miter 40,34 20 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, ends at the start, 5 px, square	dashed 0,0,0,1 5 square miter 40,34 34 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, all in one dash, 5 px, square	dashed 0,0,0,1 5 square miter 160,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, nearly in one dash, 5 px, square	dashed 0,0,0,1 5 square miter 147.9,160 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+whole, triangle, 5 px, square	dashed 0,0,0,1 5 square miter 500,10 5 M12.5,14.5 L51.5,20.5 L24.5,47.5 Z
+whole, turned box, 5 px, square	dashed 0,0,0,1 5 square miter 500,10 5 M30,8 L56,30 L34,56 L8,34 Z
+whole, box and a line, 5 px, square	dashed 0,0,0,1 5 square miter 500,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z M22.5,30.5 L41.5,30.5
+whole, box with more points, 5 px, square	dashed 0,0,0,1 5 square miter 500,10 5 M12.5,12.5 L30.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 L12.5,12.5 Z
+corners, inside of a dash, 5 px, square	dashed 0,0,0,1 5 square round 45,9 0 M10,50 L20,12 L40,48 L54,10
+dots, straight, 1 px, square	dashed 0,0,0,1 1 square miter 0,11 0 M10,32 L54,32
+dots, slanted, 1 px, square	dashed 0,0,0,1 1 square miter 0,10 5 M10,14 L50,44
+dots, at the offset, 1 px, square	dashed 0,0,0,1 1 square miter 8,12,0,12 20 M10,32 L54,32
+dots, at the end, 1 px, square	dashed 0,0,0,1 1 square miter 8,36,0,12 0 M10,32 L54,32
+ends, a gap ends there, 1 px, square	dashed 0,0,0,1 1 square miter 22,22 22 M10,32 L54,32
+ends, a gap without a length, 1 px, square	dashed 0,0,0,1 1 square miter 11,0 0 M10,32 L54,32
+ends, an offset of a gap, 1 px, square	dashed 0,0,0,1 1 square miter 14,0,8,20 14 M10,32 L54,32
+parts, two, 1 px, square	dashed 0,0,0,1 1 square miter 14,14 0 M8,16 L40,16 M8,46 L58,46
+parts, a dot, 1 px, square	dashed 0,0,0,1 1 square miter 10,10 0 M32,32 L32,32
+parts, a dot in a gap, 1 px, square	dashed 0,0,0,1 1 square miter 10,10 15 M32,32 L32,32
+closed, over the start, 1 px, square	dashed 0,0,0,1 1 square miter 40,34 20 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, ends at the start, 1 px, square	dashed 0,0,0,1 1 square miter 40,34 34 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, all in one dash, 1 px, square	dashed 0,0,0,1 1 square miter 160,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+closed, nearly in one dash, 1 px, square	dashed 0,0,0,1 1 square miter 147.9,160 0 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z
+whole, triangle, 1 px, square	dashed 0,0,0,1 1 square miter 500,10 5 M12.5,14.5 L51.5,20.5 L24.5,47.5 Z
+whole, turned box, 1 px, square	dashed 0,0,0,1 1 square miter 500,10 5 M30,8 L56,30 L34,56 L8,34 Z
+whole, box and a line, 1 px, square	dashed 0,0,0,1 1 square miter 500,10 5 M12.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 Z M22.5,30.5 L41.5,30.5
+whole, box with more points, 1 px, square	dashed 0,0,0,1 1 square miter 500,10 5 M12.5,12.5 L30.5,12.5 L51.5,12.5 L51.5,47.5 L12.5,47.5 L12.5,12.5 Z
+corners, inside of a dash, 1 px, square	dashed 0,0,0,1 1 square round 45,9 0 M10,50 L20,12 L40,48 L54,10
