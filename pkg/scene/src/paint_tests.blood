@@ -765,7 +765,7 @@ test "new colours are painted as in Chromium, also with an alpha" {
             }
         }
         assert "${wanted.len() / 2} $see_through" == "473 77"
-        let .Ok(pixels) = draw_page([], [], [], "$html</div>", 640, 360, 0)? else { return assert false }
+        let .Ok(pixels) = draw_page([], [], [], "$html</div>", 640, 360, "")? else { return assert false }
         let far: Vec<str> = []
         for at in 0..wanted.len() {
             let from = ((at / 160 * 4 + 1) * 640 + at % 160 * 4 + 1) * 4
