@@ -112,6 +112,7 @@ Some reports are stricter than needed. Fonts with only one of the numr and dnom 
 The 1,204 emoji of one code point that Chromium sets apart from letters are set with the glyph of the font, an outline or a [picture in colour](#colour-pictures-of-glyphs).
 
 - **The rules of the text around them** are those for [the box](#the-box-for-a-missing-emoji): no kerning between an emoji and a letter, and the kerning of the font between two emoji.
+- **A line can end between two emoji.** The first one stays on it only if it fits both with the kerning to the next one and without it. We recorded 349 such breaks, on arm64.
 - **`font-family` decides which font sets one,** in its order, as for letters. An outline in the first family wins over a picture in the second. We recorded 1,120 cases with outlines and pictures, `unicode-range` and fonts of the computer.
 - **Reported, not drawn:** an emoji whose glyph is empty, and all that needs more than one code point: skin tones, flags, joined emoji, and an emoji before U+FE0E or U+FE0F. In our recording those two make the browser look for a font with the right kind of glyph, whatever the order of `font-family`.
 
