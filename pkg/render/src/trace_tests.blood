@@ -1,0 +1,63 @@
+namespace bvideo.render
+
+/// A bundle with three lines. The first and the last are React's. In the second one `bb` is from the project and `cc` from a package.
+priv fn write_mapped(map: str) needs { std.sys.Fs } fails { bvideo.contract.Error, std.Malformed, std.sys.IoError } {
+    write_bundle("/b", b"a\nbb cc\ndd".to_vec(), [])?
+    let bundle = bvideo.contract.Bundle.from_json(std.sys.Fs.read_text("/b/bundle.json")?)?
+    bundle.source_map = bvideo.contract.BundleFile.describe("bundle.js.map", std.bytes.of_str(map))
+    std.sys.Fs.write("/b/bundle.js.map", std.bytes.of_str(map))?
+    std.sys.Fs.write("/b/bundle.json", std.bytes.of_str(bundle.to_json()?))?
+}
+
+priv fn mapped() -> str {
+    "{\"version\":3,\"sources\":[\"blood-video:npm/react/index.js\",\"src/A.tsx\",\"node_modules/dep/i.js\"],\"sourcesContent\":[\"a\",\"b\",null],\"names\":[],\"mappings\":\"AAAA;ACIE,GCJF;AFAA\"}"
+}
+
+/// The place and the stack of an error with this stack.
+priv fn placed(stack: str) -> (str, str) needs { std.sys.Fs } {
+    let list = [Found { frame: .Some(2), frames: 1, diagnostic: problem("BV3001", "component", "no", .None), stack: stack.clone() }].to_vec()
+    name_places("/b", mut list)
+    (if list[0].diagnostic.source is .Some(p) { "${p.file}:${p.line}:${p.column}" } else { "-" }, list[0].stack.clone())
+}
+
+test "a stack names the files of the project, and the error the first place in them" {
+    provide { std.sys.MemFs } {
+        write_mapped(mapped())?
+        let stack = "    at boom (bundle.js:2:4)\n    at map (native)\n    at A (bundle.js:2:1)\n    at renderWithHooks (bundle.js:1:1)\n"
+        assert placed(stack) == ("src/A.tsx:5:3", "    at boom (node_modules/dep/i.js:1:1)\n    at A (src/A.tsx:5:3)")
+        assert placed("at bundle.js:2:2") == ("src/A.tsx:5:3", "at src/A.tsx:5:3")
+        // Only a package, and only React.
+        assert placed("at boom (bundle.js:2:4)") == ("-", "at boom (node_modules/dep/i.js:1:1)")
+        assert placed("at x (bundle.js:3:1)") == ("-", "at x (blood-video:npm/react/index.js:1:1)")
+        // Places that the bundle does not have, and texts that only look like one.
+        for text in ["", "at x (native)", "bundle.js:", "bundle.js:2", "bundle.js:2:", "bundle.js:0:1", "bundle.js:2:0", "bundle.js:2:9", "bundle.js:4:1", "bundle.js:3:3", "bundle.js:99999999999999999999:1", "bundle.js:2:99999999999999999999"] { assert placed(text) == ("-", text.clone()) }
+    }
+}
+
+/// What the list has more if the map cannot be used, and whether the error itself stays as it was.
+priv fn left_alone() -> (str, str, bool) needs { std.sys.Fs } {
+    let list = [Found { frame: .Some(2), frames: 1, diagnostic: problem("BV3001", "component", "no", .None), stack: "at A (bundle.js:2:1)" }].to_vec()
+    let before = list[0].clone()
+    name_places("/b", mut list)
+    (list[1].diagnostic.code.clone(), list[1].diagnostic.feature.clone(), list.len() == 2 && list[0].diagnostic == before.diagnostic && list[0].stack == before.stack)
+}
+
+test "a place that is known already stays, and a map that cannot be used is reported" {
+    provide { std.sys.MemFs } {
+        write_mapped(mapped())?
+        let own = bvideo.contract.SourcePos { file: "src/Root.tsx", line: 1, column: 2 }
+        let list = [Found { frame: .None, diagnostic: bvideo.contract.Diagnostic { source: .Some(own.clone()), ..problem("BV3001", "component", "no", .None) }, stack: "at A (bundle.js:2:1)" }].to_vec()
+        name_places("/b", mut list)
+        assert list[0].diagnostic.source == .Some(own) && list[0].stack == "at A (src/A.tsx:5:3)"
+        for map in ["", "{}", mapped().replace("AAAA;", "AAAA;;;;;")] {
+            write_mapped(map)?
+            assert left_alone() == ("BV1030", "bundle.js.map", true)
+        }
+        std.sys.Fs.write("/b/bundle.js.map", b"changed later")?
+        assert left_alone() == ("BV1030", "bundle.js.map", true)
+        std.sys.Fs.remove_tree("/b")?
+        assert left_alone() == ("BV1030", "bundle.json", true)
+        // Nobody needs the map without a place in the bundle.
+        assert placed("at x (native)") == ("-", "at x (native)")
+    }
+}

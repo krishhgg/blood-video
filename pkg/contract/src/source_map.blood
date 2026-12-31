@@ -23,14 +23,27 @@ priv const MAX_PLACE: i64 = 2147483647
 
 @derive(std.Json)
 @std.Json(deny_unknown_fields: true)
-priv struct RawMap { version: u32, sources: Vec<Option<str>>, names: Vec<str>, mappings: str }
+priv struct RawMap {
+    version: u32
+    sources: Vec<Option<str>>
+    /// Only the map of the script has the texts of the files.
+    @std.Json(rename: "sourcesContent") texts: Option<Vec<Option<str>>> = .None
+    names: Vec<str>
+    mappings: str
+}
 
 /// Reads the source map `json` of `sheet`. `at` in an error is a byte offset into `json`, or 0 where that is not known.
-pub fn SheetMap.read(json: str, sheet: str) -> SheetMap fails { Error } {
+pub fn SheetMap.read(json: str, sheet: str) -> SheetMap fails { Error } { read_map(json, sheet, false)? }
+
+/// The same for the script of a bundle, whose map also has the texts of the files.
+pub fn SheetMap.read_script(json: str, script: str) -> SheetMap fails { Error } { read_map(json, script, true)? }
+
+priv fn read_map(json: str, sheet: str, has_texts: bool) -> SheetMap fails { Error } {
     if json.len() > MAX_JSON { fail Error.TooLarge }
     let raw = try { std.json.decode<RawMap>(json)? } catch {
         std.json.Bad { at, .. } => fail invalid(at, "JSON does not match the source map form"),
     }
+    if raw.texts.is_some() != has_texts { fail invalid(0, "JSON does not match the source map form") }
     if raw.version != 3 { fail invalid(0, "source map is not version 3") }
     let files: Vec<Option<str>> = []
     for source in raw.sources {
