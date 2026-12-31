@@ -75,6 +75,14 @@ pub enum Filter {
     Blur { deviation: f32 },
     /// The alpha of the contents, blurred, moved and in one colour, under the contents.
     DropShadow { offset: Point, deviation: f32, color: Color },
+    /// From 0 for the grey in the middle over 1 for no change to more. At least 0.
+    Contrast { amount: f32 },
+    /// From 0 for no change to 1 for the opposite colours.
+    Invert { amount: f32 },
+    /// Turns the colours around the axis from black to white, in degrees. It can be more than a full turn, or negative.
+    HueRotate { degrees: f32 },
+    /// From 0 for no change to 1 for brown tones only.
+    Sepia { amount: f32 },
 }
 
 /// Drawn in order, later over earlier. Pushes and pops form one stack and must nest.
@@ -494,8 +502,9 @@ priv fn check_color(c: Color, at: u64) -> () fails { Error } {
 
 priv fn check_filter(f: Filter, at: u64) -> () fails { Error } {
     let valid = match f {
-        .Brightness { amount } | .Saturate { amount } => amount >= 0.0,
-        .Grayscale { amount } => amount >= 0.0 && amount <= 1.0,
+        .Brightness { amount } | .Saturate { amount } | .Contrast { amount } => amount >= 0.0,
+        .Grayscale { amount } | .Invert { amount } | .Sepia { amount } => amount >= 0.0 && amount <= 1.0,
+        .HueRotate { .. } => true,
         .Blur { deviation } | .DropShadow { deviation, .. } => deviation >= 0.0,
     }
     if f is .DropShadow { color, .. } { check_color(color, at)? }
@@ -623,6 +632,10 @@ priv fn put_filter(mut out: std.bytes.Bytes, f: Filter) -> () fails { Error } {
             put_f32(mut out, deviation)?
             return put_color(mut out, color)?
         },
+        .Contrast { amount } => (6u8, amount),
+        .Invert { amount } => (7u8, amount),
+        .HueRotate { degrees } => (8u8, degrees),
+        .Sepia { amount } => (9u8, amount),
     }
     out.push_byte(kind)
     put_f32(mut out, amount)?
@@ -640,6 +653,10 @@ priv fn get_filter(mut r: std.bytes.Reader) -> Filter fails { Error } {
             let deviation = get_f32(mut r)?
             Filter.DropShadow { offset, deviation, color: get_color(mut r)? }
         },
+        6 => Filter.Contrast { amount: get_f32(mut r)? },
+        7 => Filter.Invert { amount: get_f32(mut r)? },
+        8 => Filter.HueRotate { degrees: get_f32(mut r)? },
+        9 => Filter.Sepia { amount: get_f32(mut r)? },
         _ => fail invalid(at, "unknown filter function"),
     }
 }

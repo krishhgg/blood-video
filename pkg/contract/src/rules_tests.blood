@@ -568,9 +568,9 @@ test "gradients have ordered stops" {
 }
 
 test "filters have functions with amounts in range" {
-    assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }] }, .PopFilter])? == "ok"
+    assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 0.0 }, .Grayscale { amount: 1.0 }, .Saturate { amount: 40.0 }, .Blur { deviation: 0.0 }, .Contrast { amount: 40.0 }, .Invert { amount: 1.0 }, .HueRotate { degrees: -720.0 }, .Sepia { amount: 1.0 }] }, .PopFilter])? == "ok"
     assert list_verdict([], [.PushFilter { functions: [] }, .PopFilter])? == "a filter has no function"
-    let bad = [Filter.Brightness { amount: -0.1 }, .Saturate { amount: -0.1 }, .Grayscale { amount: -0.1 }, .Grayscale { amount: 1.1 }, .Blur { deviation: -0.1 }, .DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: -0.1, color: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 } }]
+    let bad = [Filter.Brightness { amount: -0.1 }, .Contrast { amount: -0.1 }, .Invert { amount: -0.1 }, .Invert { amount: 1.1 }, .Sepia { amount: -0.1 }, .Sepia { amount: 1.1 }, .Saturate { amount: -0.1 }, .Grayscale { amount: -0.1 }, .Grayscale { amount: 1.1 }, .Blur { deviation: -0.1 }, .DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: -0.1, color: Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 } }]
     for f in bad { assert list_verdict([], [.PushFilter { functions: [.Brightness { amount: 1.0 }, f] }, .PopFilter])? == "the amount of a filter is out of range" }
     let shadow = Filter.DropShadow { offset: Point { x: 0.0, y: 0.0 }, deviation: 1.0, color: Color { r: 0.6, g: 0.0, b: 0.0, a: 0.5 } }
     assert list_verdict([], [.PushFilter { functions: [shadow] }, .PopFilter])? == "colour is not premultiplied, or is outside 0 to 1"
@@ -579,7 +579,7 @@ test "filters have functions with amounts in range" {
     // Command 128 at 32, the count of functions at 34, and the kind of the first at 38.
     let bytes = finish_message(raw_display([], [grey, .PopFilter])?)?
     assert display_error(bytes) == .None && bytes[32..43] == [128, 0, 1, 0, 0, 0, 2, 0, 0, 128, 63]
-    assert reason(display_error(patched(bytes, 38, 6))) == "unknown filter function"
+    assert reason(display_error(patched(bytes, 38, 200))) == "unknown filter function"
 }
 
 test "opacity and colours are in range everywhere" {

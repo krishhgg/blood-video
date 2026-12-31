@@ -103,6 +103,11 @@ A blur and a drop shadow read other pixels too. So their contents become a pictu
 - **The SSIM is at least 0.99,** or that without the filter is lower too. This holds for all 400. The lowest is 0.9986.
 - The largest difference is 64 steps with the filters, in a stretched image that they make much stronger, and 51 without, at letters.
 
+`contrast()`, `invert()`, `sepia()` and `hue-rotate()` were added later. `more-filters.png` has 63 drawings with them (`capture_filters.mjs more`), of images and of fills over each other. Linux x86-64 and arm64 gave the same file. 57 have a limit of 2 steps in every pixel. The other six have functions that make a difference stronger, and a limit that counts how much: 8 for `contrast(4)` and 17 for a chain of four functions. All stay within their limit. 400 random drawings with them (`MORE=1`, seed 27012) were recorded on Linux x86-64 in the same two ways, with the same bounds:
+
+- 261 are within 2 steps without the filters, and 258 of them stay within the bound. The other three are 3 steps off, where 2.2 to 2.5 were allowed. All three have a gradient.
+- The SSIM is at least 0.9986. The largest difference is 68 steps, in a stretched image whose differences `contrast()` twice and `hue-rotate()` make 9 times stronger. It is 14 without the filters.
+
 `node pkg/draw/testdata/capture_filters.mjs blurs` records 100 more on Linux x86-64: `blur()` and `drop-shadow()` with several sizes, around fills, images and texts, at the edge of the picture, in clips, groups and scales, and in each other. 95 are within 2 steps in every pixel. A text is up to 48 steps off, two round clips 5 and 11 and a turned box 3, all at edges that differ also without a filter. One image with two shadows in a row is 3 steps off.
 
 400 random drawings with blurs, drop shadows and colour functions (`BLUR=1`, seed 4713) were recorded in the same two ways as those above, and with the same bounds, also written down before. **They miss both bounds:**

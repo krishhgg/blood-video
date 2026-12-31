@@ -11,7 +11,16 @@ priv fn read_filters(mut v: Values, em: f64, current: bvideo.contract.Color) -> 
             "brightness" => bvideo.contract.Filter.Brightness { amount: read_amount(mut v)? },
             // More than all of it is all of it.
             "grayscale" => .Grayscale { amount: std.f32.min(read_amount(mut v)?, 1.0) },
+            "invert" => .Invert { amount: std.f32.min(read_amount(mut v)?, 1.0) },
+            "sepia" => .Sepia { amount: std.f32.min(read_amount(mut v)?, 1.0) },
             "saturate" => .Saturate { amount: read_amount(mut v)? },
+            "contrast" => .Contrast { amount: read_amount(mut v)? },
+            // It can go beyond a full turn, for animations.
+            "hue-rotate" => .HueRotate { degrees: if v.take(.Close) { 0.0 } else {
+                let angle = read_angle(mut v)?
+                v.expect(.Close)?
+                f(angle)
+            } },
             "blur" => .Blur { deviation: if v.take(.Close) { 0.0 } else {
                 let deviation = read_px(mut v, em)?
                 if deviation < 0.0 { fail BadValue {} }
@@ -56,13 +65,25 @@ priv fn strength_of(functions: Vec<bvideo.contract.Filter>) -> f64 {
     let all = 1.0
     for one in functions {
         all *= match one {
-            .Brightness { amount } => std.f64.max(amount.to_f64(), 1.0),
+            .Brightness { amount } | .Contrast { amount } => std.f64.max(amount.to_f64(), 1.0),
+            // The row of red has 0.393, 0.769 and 0.189 in it, which are together 1.351.
+            .Sepia { amount } => 1.0 + 0.351 * amount.to_f64(),
+            .HueRotate { degrees } => turn_strength(degrees.to_f64()),
             // The row of blue: 0.072 + 0.928 s for itself, and s - 1 times 0.213 and 0.715 for the others.
             .Saturate { amount } => std.f64.max(1.856 * amount.to_f64() - 0.856, 1.0),
             _ => 1.0,
         }
     }
     all
+}
+
+/// The largest sum of a row in the matrix of `hue-rotate()`, without the signs. The numbers are those of Filter Effects 1.
+priv fn turn_strength(degrees: f64) -> f64 {
+    let (s, c) = sin_cos(degrees)
+    let red = (0.213 + 0.787 * c - 0.213 * s).abs() + (0.715 - 0.715 * c - 0.715 * s).abs() + (0.072 - 0.072 * c + 0.928 * s).abs()
+    let green = (0.213 - 0.213 * c + 0.143 * s).abs() + (0.715 + 0.285 * c + 0.140 * s).abs() + (0.072 - 0.072 * c - 0.283 * s).abs()
+    let blue = (0.213 - 0.213 * c - 0.787 * s).abs() + (0.715 - 0.715 * c + 0.715 * s).abs() + (0.072 + 0.928 * c + 0.072 * s).abs()
+    std.f64.max(red, std.f64.max(green, blue))
 }
 
 /// Our own limit for a warning.

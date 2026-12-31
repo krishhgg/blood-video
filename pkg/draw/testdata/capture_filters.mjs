@@ -10,7 +10,8 @@
 //   filter blur 3 drop-shadow 0,4,3,0,0,0,0.5    end    (x, y, deviation, and the colour)
 //
 // `node capture_filters.mjs blurs` records blurs.png and blurs.tsv, with the functions that read other pixels too.
-// `node capture_filters.mjs SEED` records 400 random cases in place of the list. With BLUR=1 they have blurs and shadows too. With CONTROL=1 each
+// `node capture_filters.mjs more` records more-filters.png and more-filters.tsv, with the functions that were added later.
+// `node capture_filters.mjs SEED` records 400 random cases in place of the list. With BLUR=1 they have blurs and shadows too, and with MORE=1 the functions of `MORE`. With CONTROL=1 each
 // function is `brightness 1`, which changes nothing: what differs then does not come from the filter. The stored files are from Linux x86-64.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -26,6 +27,8 @@ const [WIDE, HIGH, COLUMNS] = [56, 44, 10];
 
 const VALUES = ["brightness 0", "brightness 0.8", "brightness 1", "brightness 1.08", "brightness 2.5", "grayscale 0", "grayscale 0.4", "grayscale 1", "saturate 0", "saturate 0.6", "saturate 2",
   "saturate 0.6 brightness 1.1", "brightness 1.1 saturate 0.6", "saturate 3 grayscale 1", "brightness 3 brightness 0.3"];
+const MORE = ["contrast 0", "contrast 0.7", "contrast 1", "contrast 1.25", "contrast 4", "invert 0", "invert 0.3", "invert 0.5", "invert 1", "sepia 0", "sepia 0.35", "sepia 1", "hue-rotate 0", "hue-rotate 15", "hue-rotate 90", "hue-rotate -120.5", "hue-rotate 180", "hue-rotate 540",
+  "contrast 2 contrast 0.5", "invert 1 hue-rotate 180", "sepia 0.6 saturate 2 hue-rotate -40 contrast 1.2"];
 const A = "fill 6 6 20 30 200,40,90,0.7 0";
 const B = "fill 30 6 20 30 30,220,120,1 0";
 const OVER = "fill 14 10 26 20 250,240,60,0.45 0";
@@ -53,6 +56,9 @@ const list = () => [
     "moved around, image": (f) => `move 1 0 0 1 0.3 0.4;${f};${NOISE};end;end`, "moved around, two": (f) => `move 1 0 0 1 0.3 0.4;${f};${A};${OVER};end;end`, "moved around, opaque image": (f) => `move 1 0 0 1 0.5 0;${f};${EVEN};end;end`, "moved around, text": (f) => `move 1 0 0 1 0.3 0.4;${f};text 6 28 20 200,40,90,1 Hago;end;end`,
   }).flatMap(([name, make]) => both(name, make)),
 ];
+const more = () => [
+  ...MORE.flatMap((f) => [[`opaque image, ${f}`, `filter ${f};${EVEN};end`], [`image, ${f}`, `filter ${f};${NOISE};end`], [`two fills, ${f}`, `filter ${f};${A};${OVER};end`]]),
+];
 
 const BLURS = ["blur 0", "blur 0.6", "blur 1", "blur 2.4", "blur 7", "blur 40", "drop-shadow 0,0,0,0,0,0,1", "drop-shadow 5,5,0,0,0,0,1", "drop-shadow -3,2,0,255,61,46,0.8", "drop-shadow 0.6,3.3,0,0,0,0,1", "drop-shadow -0.4,-2.5,1,0,0,0,1",
   "drop-shadow 0,8,6,0,0,0,0.4", "drop-shadow 0,4,3,0,0,0,0.07 drop-shadow 0,2,2,0,0,0,0.06", "drop-shadow 5,5,0,0,0,0,1 drop-shadow 3,3,0,0,170,255,1", "drop-shadow 60,0,2,0,0,0,1", "grayscale 1 blur 2", "drop-shadow 0,3,2,0,170,255,1 saturate 0.3", "brightness 1.4 grayscale 0.5 drop-shadow 2,2,1,200,0,0,0.5 blur 1"];
@@ -79,11 +85,12 @@ const random = (seed) => {
   const color = () => `${below(256)},${below(256)},${below(256)},${pick([1, 1, 0.75, 0.4, 0.1])}`;
   const part = (from, to) => +(from + below(1001) / 1000 * (to - from)).toFixed(1);
   const value = () => {
-    const kind = pick(process.env.BLUR ? ["brightness", "grayscale", "saturate", "blur", "drop-shadow", "drop-shadow"] : ["brightness", "grayscale", "saturate"]);
+    const kind = pick(process.env.BLUR ? ["brightness", "grayscale", "saturate", "blur", "drop-shadow", "drop-shadow"] : process.env.MORE ? ["contrast", "invert", "sepia", "hue-rotate", "contrast", "invert", "sepia", "hue-rotate", "brightness", "saturate"] : ["brightness", "grayscale", "saturate"]);
+    if (kind === "hue-rotate") return `${kind} ${below(1441) / 2 - 360}`;
     if (kind === "blur") return `blur ${part(0, 6)}`;
     // Always with a blur, because a scale could else move it by a part of a pixel.
     if (kind === "drop-shadow") return `drop-shadow ${part(-8, 8)},${part(-8, 8)},${part(1, 6)},${color()}`;
-    return `${kind} ${(below(101) / (kind === "grayscale" ? 100 : 40)).toFixed(3).replace(/\.?0+$/, "")}`;
+    return `${kind} ${(below(101) / (["grayscale", "invert", "sepia"].includes(kind) ? 100 : 40)).toFixed(3).replace(/\.?0+$/, "")}`;
   };
   const thing = () => { const [x, y, w, h] = [below(30), below(24), 6 + below(30), 6 + below(24)]; return pick([`fill ${x} ${y} ${w} ${h} ${color()} 0`, `run ${x} ${y} ${w} ${h} ${color()} ${color()}`, `image ${x} ${y} 37 24 alpha`, `image ${x - 9} ${y - 9} ${w + 12} ${h + 12} even`, `fill ${x} ${y} ${w} ${h} ${color()} ${below(6)}`, `text ${x} ${y + 14} 20 ${color()} Hago`]); };
   const around = () => pick([null, null, () => `clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} 0`, () => `group 0.${1 + below(9)}`, () => `move 1 0 0 1 ${below(12)} ${below(8)}`, () => `move 1.${below(6)} 0 0 1.${below(6)} -4 -3`]);
@@ -95,13 +102,14 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "more" ? more() : random(Number(wanted));
 
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
 const values = (name, value) => {
   if (name === "blur") return `${value}px`;
+  if (name === "hue-rotate") return `${value}deg`;
   if (name !== "drop-shadow") return value;
   const v = value.split(",");
   return `${v[0]}px ${v[1]}px ${v[2]}px rgba(${v.slice(3)})`;
@@ -143,6 +151,6 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : wanted === "blurs" ? "blurs" : `filters-${wanted}`;
+const name = !wanted ? "filters" : wanted === "blurs" ? "blurs" : wanted === "more" ? "more-filters" : `filters-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 writeFileSync(`${OUT}/${name}.tsv`, cases.map((c) => `${c.join("\t")}\n`).join(""));

@@ -261,6 +261,9 @@ test "filters that make colours very much stronger have a warning" {
         // 9.9 and 10.1 times for one function, and 2.76 times 2.72 times 3.13 for three.
         ("brightness(9.9)", false), ("brightness(10.1)", true), ("saturate(5.8)", false), ("saturate(6)", true)
         ("saturate(1.95) saturate(1.925) saturate(2.15)", true), ("brightness(3) brightness(0.1) brightness(4)", true)
+        ("contrast(9.9)", false), ("contrast(10.1)", true), ("sepia(1) contrast(7.3)", false), ("sepia(1) contrast(7.5)", true)
+        // A turn by 274 degrees counts 2.718 times, and the opposite of a colour once.
+        ("hue-rotate(274deg) invert(1) contrast(3.6)", false), ("hue-rotate(-86deg) invert(1) contrast(3.7)", true), ("hue-rotate(360deg) contrast(9.9)", false)
         ("saturate(2) brightness(3)", false), ("grayscale(1) blur(9px) brightness(0.1) drop-shadow(0 4px 9px #000)", false)
     ] { assert "$filter ${painted_reports([], "<div style=\"$box; filter: $filter\"></div>")?}" == "$filter ${if wanted { ["BV5013 filter"].to_vec() } else { [] }}" }
 }
