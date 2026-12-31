@@ -113,21 +113,21 @@ priv fn key_of(s: bvideo.contract.RoundedRect, offset: bvideo.contract.Point, de
 /// One direction on the surface: `v` of the box goes to `scale * v + shift`. The box goes from `place` to
 /// `place + size` with its spread, and is then moved by `offset`.
 @derive(Copy)
-priv struct Way { scale: f64, shift: f64, offset: f64, place: f64, size: f64 }
+priv struct ShadowWay { scale: f64, shift: f64, offset: f64, place: f64, size: f64 }
 
 /// The columns and the rows of an upright box.
-priv fn ways(r: bvideo.contract.Rect, offset: bvideo.contract.Point, m: Matrix) -> [Way; 2] {
+priv fn ways(r: bvideo.contract.Rect, offset: bvideo.contract.Point, m: Matrix) -> [ShadowWay; 2] {
     let (x, y, width, height) = (r.x.to_f64(), r.y.to_f64(), r.width.to_f64(), r.height.to_f64())
     let (right, down) = (offset.x.to_f64(), offset.y.to_f64())
     if m.b == 0.0 && m.c == 0.0 {
-        [Way { scale: m.a, shift: m.e, offset: right, place: x, size: width }, Way { scale: m.d, shift: m.f, offset: down, place: y, size: height }]
+        [ShadowWay { scale: m.a, shift: m.e, offset: right, place: x, size: width }, ShadowWay { scale: m.d, shift: m.f, offset: down, place: y, size: height }]
     } else {
-        [Way { scale: m.c, shift: m.e, offset: down, place: y, size: height }, Way { scale: m.b, shift: m.f, offset: right, place: x, size: width }]
+        [ShadowWay { scale: m.c, shift: m.e, offset: down, place: y, size: height }, ShadowWay { scale: m.b, shift: m.f, offset: right, place: x, size: width }]
     }
 }
 
 /// Where the two ends are on the surface, the lower one first.
-priv fn ends(w: Way) -> [f64; 2] {
+priv fn ends(w: ShadowWay) -> [f64; 2] {
     let from = w.place + w.offset
     let (a, b) = (w.scale * from + w.shift, w.scale * (from + w.size) + w.shift)
     if w.scale < 0.0 { [b, a] } else { [a, b] }
@@ -136,7 +136,7 @@ priv fn ends(w: Way) -> [f64; 2] {
 /// The whole pixels next to the two ends, the lower one first. Half way between two the last digit decides, so this
 /// adds with 32 bits in the order of Chromium: the offset to the move, then the side, and then the `half` pixels that
 /// the blur reaches beyond it. Chromium counts from its tiles, and we count from 0.
-priv fn near(w: Way, half: i64) -> [i64; 2] {
+priv fn near(w: ShadowWay, half: i64) -> [i64; 2] {
     let e = ends(w)
     // A huge move has no digits left for a part of a pixel.
     if w.shift.abs() >= FAR { return [to_whole((single(e[0]) + 0.5).floor()), to_whole((single(e[1]) + 0.5).floor())] }
@@ -265,7 +265,7 @@ priv fn methods(round: Vec<Method>, x: Extent, y: Extent, deviation: f64) -> Vec
 }
 
 /// The methods for round corners, ours first. There are two if a size next to a whole number decides about the room.
-priv fn round_methods(s: bvideo.contract.RoundedRect, m: Matrix, two: [Way; 2], deviation: f64, steps: f64) -> Vec<Method> {
+priv fn round_methods(s: bvideo.contract.RoundedRect, m: Matrix, two: [ShadowWay; 2], deviation: f64, steps: f64) -> Vec<Method> {
     if deviation * 3.0 < 1.0 { return [.Soft] }
     let .Ok(wide) = (try on_pixels(s, m, whole_of(two))) else { return [.Soft] }
     let (width, height, reach) = (two[0].size * two[0].scale.abs(), two[1].size * two[1].scale.abs(), reach_of(deviation))
@@ -281,7 +281,7 @@ priv const NARROW: f64 = 15.0
 priv const HALF_STEP: f64 = 0.0001220703125
 
 /// How much a pixel changes if a side of the part that is cut out goes to the other side of its centre.
-priv fn change_at_the_cut(w: Way, opaque_box: bool, ours: Vec<Shade>, start: i64, steps: f64) -> f64 {
+priv fn change_at_the_cut(w: ShadowWay, opaque_box: bool, ours: Vec<Shade>, start: i64, steps: f64) -> f64 {
     if is_exact(w) { return 0.0 }
     // An opaque box covers most of such a pixel, or all of it.
     let open = if opaque_box { std.f64.max(0.5 - w.scale.abs(), 0.0) } else { 1.0 }
@@ -302,7 +302,7 @@ priv fn strongest(v: Vec<Shade>, i: i64) -> f64 {
 }
 
 /// The same for a part with round corners. Its upper and lower ends go to quarters of a row.
-priv fn change_at_a_round_cut(w: Way, opaque_box: bool, ours: Vec<Shade>, start: i64, steps: f64) -> f64 {
+priv fn change_at_a_round_cut(w: ShadowWay, opaque_box: bool, ours: Vec<Shade>, start: i64, steps: f64) -> f64 {
     if opaque_box || is_exact(w) { return 0.0 }
     let most = 0.0f64
     for v in ends(w) {
@@ -314,7 +314,7 @@ priv fn change_at_a_round_cut(w: Way, opaque_box: bool, ours: Vec<Shade>, start:
 }
 
 /// From where to where the box surely hides its shadow, if the same is true for the other direction.
-priv fn hidden_part(box: Way, shape: bvideo.contract.RoundedRect) -> [f64; 2] {
+priv fn hidden_part(box: ShadowWay, shape: bvideo.contract.RoundedRect) -> [f64; 2] {
     let c = shape.radii
     let radius = 0.0f64
     for r in [c.top_left, c.top_right, c.bottom_right, c.bottom_left] { radius = std.f64.max(radius, std.f64.max(r.x.to_f64(), r.y.to_f64())) }
@@ -335,7 +335,7 @@ priv struct Pair { ours: Shade, other: Shade, is_hidden: bool }
 priv fn meeting(a: Shade, b: Shade) -> i64 { if a.is_middle && b.is_middle { 255 } else { mul255(a.value.to_u32(), b.value.to_u32()).to_i64() } }
 
 /// One direction of a shadow, for `length` pixels from `start` on. `is_fine` is as in a Sketch.
-priv fn profile(how: Method, e: Extent, w: Way, deviation: f64, is_fine: bool, start: i64, length: u64) -> Vec<Shade> {
+priv fn profile(how: Method, e: Extent, w: ShadowWay, deviation: f64, is_fine: bool, start: i64, length: u64) -> Vec<Shade> {
     if how == .Large {
         let middle = middle_of(deviation, e)
         let values = side(deviation, e, start, length)
@@ -372,14 +372,14 @@ priv fn pairs(ours: Vec<Shade>, other: Vec<Shade>, under: [f64; 2], start: i64) 
 }
 
 /// The whole pixels that an upright shape touches.
-priv fn whole_of(two: [Way; 2]) -> Region {
+priv fn whole_of(two: [ShadowWay; 2]) -> Region {
     let (x, y) = (ends(two[0]), ends(two[1]))
     whole_around(x[0], y[0], x[1], y[1])
 }
 
 /// All whole pixels that Chromium may have taken for the two sides, and ours first. `steps` is how many steps of an `f32` a
 /// side can be off.
-priv fn choices(w: Way, deviation: f64, is_round: bool, steps: f64) -> Vec<Extent> {
+priv fn choices(w: ShadowWay, deviation: f64, is_round: bool, steps: f64) -> Vec<Extent> {
     let half = (deviation * 6.0).ceil().to_i64() / 2
     let (exact, whole) = (ends(w), near(w, half))
     let sides: [Vec<(i64, i64)>; 2] = [[], []]
@@ -418,7 +418,7 @@ priv fn inward(k: u64, at: i64, exact: f64) -> i64 {
 }
 
 /// Whether the sums for the sides have so few digits that no order of them rounds anything.
-priv fn is_exact(w: Way) -> bool {
+priv fn is_exact(w: ShadowWay) -> bool {
     [w.shift, w.scale * w.offset, w.scale * w.place, w.scale * w.size].all { v => v.abs() < 4096.0 && v * 1024.0 == (v * 1024.0).floor() }
 }
 

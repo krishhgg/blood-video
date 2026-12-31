@@ -837,7 +837,18 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         // The baseline is on a whole pixel before any transform.
         let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        for run in runs_of(faces[piece.face].font, piece) {
+            let r = run.reach
+            let is_there = run.has_pictures && item.color.a > 0.0 && p.is_on_page(Extent { left: left + r.left, top: baseline + r.top, right: left + r.right, bottom: baseline + r.bottom })
+            if is_there {
+                match picture_fit(p.map()) {
+                    .Same => {},
+                    .Close => p.found.warning("BV5013", "font-family", "a character is a picture in colour, and it is turned or changed in height, so the picture may differ. Look at its edge: single pixels can be missing or too many", p.boxes[at].source.clone(), "Do not turn the element, and scale it by the same factor in both directions."),
+                    .Refused => p.refuse(at, "transform", "a character is a picture in colour, and it is mirrored, stretched or skewed, which is not supported", "Use an image instead of the character, or scale it by the same factor in both directions."),
+                }
+            }
+            p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs: glyphs[run.from..run.to].to_vec() })
+        }
     }
 }
 

@@ -30,10 +30,15 @@ priv const MAX_COORDINATE: i64 = 1073741824
 /// The glyph's outline, empty for a space. Composite glyphs come back as one outline.
 pub fn Font.outline(f: Font, glyph: u32) -> Outline fails { Malformed } { f.outline_at(glyph, Weight.fixed())? }
 
-/// The glyph's outline at a weight from `Font.weight_at`.
+/// The glyph's outline at a weight from `Font.weight_at`. Fails for a glyph with a picture (`Font.picture`),
+/// because an empty outline would look like a space.
 pub fn Font.outline_at(f: Font, glyph: u32, weight: Weight) -> Outline fails { Malformed } {
     if glyph >= f.glyphs { fail malformed(f.glyf, 0, .BadValue) }
     let out = Outline { points: [], ends: [] }
+    if f.pictures is .Some(p) {
+        if has_picture(p, f.data, glyph.to_u64())? { fail malformed(p.index, 0, .BadValue) }
+        if f.glyf.len == 0 { return out }
+    }
     let left = Left { parts: MAX_PARTS, moves: MAX_MOVES }
     let origin = add_glyph(f, glyph.to_u64(), weight, 0, mut left, mut out)?.origin
     if origin != 0 {
