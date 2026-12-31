@@ -769,6 +769,18 @@ test "an element is told to be only scaled if it is" {
     }
 }
 
+test "an <svg> is never told to be only scaled, but an element around it is" {
+    let inside = "<svg width=\"40\" height=\"30\" style=\"STYLE\"><rect width=\"20\" height=\"10\"></rect></svg>"
+    for (outer, own, wanted) in [("", "transform: scale(1.2)", "false false false"), ("", "transform: scaleX(-1)", "false false false"), ("transform: scale(1.2)", "", "true false false"), ("transform: scale(1.2)", "transform: scale(2)", "true false false false")] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"display: flex; $outer\">${inside.replace("STYLE", own)}</div>"))?
+        let flags: Vec<str> = []
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands { if command is .PushTransform { pure_scale, .. } { flags.push("$pure_scale") } }
+        // The last two are the place of the drawing in its box, and that of the shape in the drawing.
+        assert "$outer $own: ${std.text.join(flags, " ")}" == "$outer $own: $wanted"
+    }
+}
+
 /// The matrix of the first transform that a page paints.
 priv fn painted_matrix(transform: str) -> Option<bvideo.contract.Transform> fails { BadScene } {
     let t = Tree.new()
