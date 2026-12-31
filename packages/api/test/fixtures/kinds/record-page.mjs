@@ -23,10 +23,10 @@ function inPage(codes, objects, notThese, namesIn, tags) {
   const run = (code) => (0, eval)(`"use strict"; (${code})`);
   const answers = codes.map(([code]) => run(code));
   const kinds = {};
-  /** Behind a method there is `()`, and behind what can be written `=`. */
+  /** Behind a method there is `()`, behind what can be written `=`, and behind a constant `#`. */
   const marked = (from, name) => {
-    const { value, set, writable } = Object.getOwnPropertyDescriptor(from, name);
-    return name + (typeof value === "function" ? "()" : set || writable ? "=" : "");
+    const { value, set, writable } = Object.getOwnPropertyDescriptor(from, name) ?? {};
+    return name + (typeof value === "function" ? "()" : set || writable ? "=" : writable === false ? "#" : "");
   };
   const namesOf = (from) => Object.getOwnPropertyNames(from).filter((name) => name !== "constructor" && !/^\d+$/.test(name)).map((name) => marked(from, name));
   /** The names of an object go to its class, and those of each prototype to the class of that. */
@@ -87,7 +87,7 @@ try {
   const lines = (names) => names.join(" ").replace(/(.{1,150})(?: |$)/g, "$1\n").trimEnd();
   const text = `// Written by test/fixtures/kinds/record-page.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
 // Every name that the objects of a page have, by class, without \`constructor\`. A class also has the names of the one that it comes from. Behind
-// a method there is `()`, and behind what can be written `=`. The
+// a method there is \`()\`, behind what can be written \`=\`, and behind a constant \`#\`. The
 // renderer takes some names here for code that makes style sheets, so they have a dot in them.
 export const KIND_NAMES: Readonly<Record<string, readonly [from: string | null, names: string]>> = {
 ${Object.keys(kinds).sort().map((name) => `  ${name}: [${JSON.stringify(kinds[name].after)}, \`\n${lines(dotted(kinds[name].names.sort()))}\`],`).join("\n")}

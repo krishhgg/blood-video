@@ -3,8 +3,9 @@
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
 import { openBody } from "./body.ts";
-import { addToDocument, isEvaluating, only, onlyOf, pageSize, prototypeOfCanvas, videoTime } from "./environment.ts";
+import { addToDocument, isEvaluating, only, onlyOf, pageSize, videoTime } from "./environment.ts";
 import { AbortController, AbortSignal } from "./abort.ts";
+import { prototypeOfElements } from "./element-kinds.ts";
 import { DOMException } from "./exception.ts";
 import { madeAs } from "./kinds.ts";
 import { MessageChannel, MessagePort } from "./message-channel.ts";
@@ -92,7 +93,7 @@ function openWindow(): object {
   openBody();
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
-  knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (value) => value === page || value === globalThis, (name) => (name === "HTMLCanvasElement" ? prototypeOfCanvas() : prototypeOfList(name)));
+  knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (value) => value === page || value === globalThis, (name) => prototypeOfElements(name) ?? prototypeOfList(name));
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */

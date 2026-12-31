@@ -3,11 +3,14 @@
 // Who inherits from whom: https://dom.spec.whatwg.org/#node, #element, https://html.spec.whatwg.org/multipage/dom.html#htmlelement and
 // https://svgwg.org/svg2-draft/types.html#InterfaceSVGElement. The class of each tag, such as HTMLDivElement, is in tag-classes.ts.
 // What Chrome answers is in test/fixtures/kinds/questions.mjs.
-import { addPagePart } from "./environment.ts";
+import { addPagePart, tellOffscreen } from "./environment.ts";
 import { timeFollowsVideo } from "./host.ts";
-import { isMadeAs } from "./kinds.ts";
+import { classNamed, classString, declared, hasName, isMadeAs, madeAs, parentOf } from "./kinds.ts";
+import { missingFunction } from "./missing-function.ts";
 import { refuse } from "./problem.ts";
+import { parentOfClass } from "./tag-classes.ts";
 
+const FIX = "If a package asks for it, look for an option of the package that works without a browser. In your own code, use the element of a ref.";
 type Kind = { readonly prototype: object };
 
 /** https://dom.spec.whatwg.org/#interface-node */
@@ -18,25 +21,56 @@ const CONSTANTS: PropertyDescriptorMap = Object.fromEntries(
   [...KINDS_OF_NODES.split(" ").map((name, at) => [`${name}_NODE`, at + 1] as const), ...POSITIONS.split(" ").map((name, at) => [`DOCUMENT_POSITION_${name}`, 2 ** at] as const)].map(([name, value]) => [name, { value, enumerable: true }]),
 );
 
-/** Every name that is not known is reported, also if code only asks whether it is there: a browser has most names that somebody asks for. */
-function told(name: string, target: object, own: readonly string[], hasInstance?: (value: unknown) => boolean): object {
-  const report = (part: string) => refuse("browserGlobal", part, "this part of the browser is not supported", "If a package asks for it, look for an option of the package that works without a browser. In your own code, use the element of a ref.");
-  // A promise that resolves with the object asks for `then`, and JSON.stringify() for `toJSON`. No browser has them here.
-  const isKnown = (part: string | symbol) => typeof part === "symbol" || own.includes(part) || part in CONSTANTS || part === "then" || part === "toJSON";
-  const partOf = (part: string | symbol) => `${name}.${String(part)}`;
+const report = (part: string) => refuse("browserGlobal", part, "this part of the browser is not supported", FIX);
+/** The traps of a class and of a prototype against changes. In a browser they would reach every element. */
+const fixed = (name: string, list: () => (string | symbol)[]): ProxyHandler<object> => ({
+  set: (_, part) => report(`${name}.${String(part)} =`),
+  defineProperty: (_, part) => report(`${name}.${String(part)} =`),
+  deleteProperty: (_, part) => report(`delete ${name}.${String(part)}`),
+  ownKeys: list,
+  setPrototypeOf: () => report(`Object.setPrototypeOf() on ${name}`),
+  preventExtensions: () => report(`Object.freeze(), Object.seal() or Object.preventExtensions() on ${name}`),
+});
+
+const prototypes = new Map<string, object>();
+/**
+ * The prototype of a class of elements. Packages look there while they load, and most never use what they find. So a look gives what it gives in a
+ * browser: a method is there, and to call it is reported with its name. To read an attribute from a prototype is an error in a browser too.
+ * https://webidl.spec.whatwg.org/#interface-prototype-object
+ */
+export function prototypeOfClass(name: string, own: object | null = null): object {
+  const before = prototypes.get(name);
+  if (before !== undefined) return before;
+  const parent = parentOf(name);
+  const above = parent === null ? Object.prototype : prototypeOfClass(parent);
+  const target = Object.create(above, { ...(name === "Node" ? CONSTANTS : {}), ...classString(name) }) as object;
+  const constructorOf = () => own ?? classNamed(name) ?? report(`${name}.prototype.constructor`);
+  const method = (by: string, part: string) => missingFunction(`${by}.prototype.${part}`, "this part of the browser is not supported", FIX);
   const made = new Proxy(target, {
-    get: (_, part, receiver) => (part === Symbol.hasInstance && hasInstance ? hasInstance : isKnown(part) ? (Reflect.get(target, part, receiver) as unknown) : report(partOf(part))),
-    has: (_, part) => (isKnown(part) ? Reflect.has(target, part) : report(partOf(part))),
-    getOwnPropertyDescriptor: (_, part) => (isKnown(part) ? Reflect.getOwnPropertyDescriptor(target, part) : report(partOf(part))),
-    set: (_, part) => report(`${partOf(part)} =`),
-    defineProperty: (_, part) => report(`${partOf(part)} =`),
-    deleteProperty: (_, part) => report(`delete ${partOf(part)}`),
-    // Of a class there is nothing else to list, and of a prototype a browser has much more.
-    ownKeys: () => (hasInstance ? Reflect.ownKeys(target) : report(`the list of what is in ${name}`)),
-    setPrototypeOf: () => report(`Object.setPrototypeOf() on ${name}`),
-    preventExtensions: () => report(`Object.freeze(), Object.seal() or Object.preventExtensions() on ${name}`),
+    ...fixed(`${name}.prototype`, () => report(`the list of what is in ${name}.prototype`)),
+    get(_, part, receiver) {
+      if (part === "constructor") return constructorOf();
+      if (typeof part === "symbol" || part in CONSTANTS) return Reflect.get(target, part, receiver) as unknown;
+      const found = declared(name, part);
+      if (found === null) return Reflect.get(Object.prototype, part, receiver) as unknown;
+      if (part === "transferControlToOffscreen") return tellOffscreen();
+      return found.mark === "()" ? method(found.by, part) : report(`${found.by}.prototype.${part}`);
+    },
+    has: (_, part) => (typeof part === "symbol" ? Reflect.has(target, part) : hasName(name, part)),
+    getOwnPropertyDescriptor(_, part) {
+      if (part === "constructor") return { value: constructorOf(), writable: true, enumerable: false, configurable: true };
+      if (typeof part === "symbol" || Object.hasOwn(target, part)) return Reflect.getOwnPropertyDescriptor(target, part);
+      const found = declared(name, part);
+      if (found === null || found.by !== name) return undefined;
+      const use = () => report(`${name}.prototype.${part}`);
+      if (found.mark === "#") return use();
+      if (found.mark === "()") return { value: method(name, part), writable: true, enumerable: true, configurable: true };
+      return { get: use, ...(found.mark === "=" ? { set: use } : {}), enumerable: true, configurable: true };
+    },
   });
   addPagePart(made);
+  if (parent !== null) madeAs(made, parent);
+  prototypes.set(name, made);
   return made;
 }
 
@@ -49,16 +83,19 @@ function kind(name: string, parent: Kind | null): Kind {
       throw new TypeError("Illegal constructor");
     },
   }[name]!;
-  const constants = parent === null ? CONSTANTS : {};
-  Object.defineProperties(target, constants);
-  if (parent !== null) Object.setPrototypeOf(target, parent);
+  if (parent === null) Object.defineProperties(target, CONSTANTS);
+  else Object.setPrototypeOf(target, parent);
   function hasInstance(this: unknown, value: unknown): boolean {
     // The nodes of the page are behind no ref: `document`, <html> and <body>.
     return isOrdinaryOne.call(this as CallableFunction, value) || (this === made && isMadeAs(value, name) === true);
   }
-  const made: object = told(name, target, ["prototype", ...Object.getOwnPropertyNames(Function.prototype)], hasInstance);
-  const parts = Object.create(parent?.prototype ?? Object.prototype, { ...constants, constructor: { value: made, writable: true, configurable: true }, [Symbol.toStringTag]: { value: name, configurable: true } }) as object;
-  Object.defineProperty(target, "prototype", { value: told(`${name}.prototype`, parts, []), writable: false });
+  // A browser has no other names here than the constants, as recorded: NO_MORE_NAMES in the same file.
+  const made: object = new Proxy(target, {
+    ...fixed(name, () => Reflect.ownKeys(target)),
+    get: (_, part, receiver) => (part === Symbol.hasInstance ? hasInstance : (Reflect.get(target, part, receiver) as unknown)),
+  });
+  addPagePart(made);
+  Object.defineProperty(target, "prototype", { value: prototypeOfClass(name, made), writable: false });
   return made as Kind;
 }
 const Node = kind("Node", null);
@@ -66,8 +103,10 @@ const Element = kind("Element", Node);
 const HTMLElement = kind("HTMLElement", Element);
 const SVGElement = kind("SVGElement", Element);
 
-/** What an element behind a ref inherits from. */
-export const kindOf = (isSvg: boolean): Kind => (isSvg ? SVGElement : HTMLElement);
+/** What an element behind a ref inherits from. `name` is the class of its tag, if that is known. */
+export const prototypeFor = (name: string | null, isSvg: boolean): object => (name === null ? (isSvg ? SVGElement : HTMLElement).prototype : prototypeOfClass(name));
+/** What `X.prototype` gives for a class of elements, or null if X is none. */
+export const prototypeOfElements = (name: string): object | null => (parentOfClass(name) === null ? null : prototypeOfClass(name));
 
 if (timeFollowsVideo) {
   for (const [name, value] of Object.entries({ Node, Element, HTMLElement, SVGElement })) Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });

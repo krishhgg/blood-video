@@ -20,9 +20,11 @@ export const classString = (kind: string): PropertyDescriptorMap => ({ [Symbol.t
 
 /** Whether its names were recorded. */
 export const isRecorded = (kind: string): boolean => Object.hasOwn(KIND_NAMES, kind);
+/** The class that a class comes from, or null if there is none or it is not known. */
+export const parentOf = (kind: string): string | null => KIND_NAMES[kind]?.[0] ?? parentOfClass(kind);
 /** The class itself, and all that it comes from. */
 function* chain(kind: string): Iterable<string> {
-  for (let name: string | null = kind; name !== null; name = KIND_NAMES[name]?.[0] ?? parentOfClass(name)) yield name;
+  for (let name: string | null = kind; name !== null; name = parentOf(name)) yield name;
 }
 /** Whether an object is one of a class. Null if that is not known: nobody has noted what it is, or what its class comes from. https://webidl.spec.whatwg.org/#js-interface-object */
 export function isMadeAs(value: unknown, name: string): boolean | null {
@@ -32,10 +34,28 @@ export function isMadeAs(value: unknown, name: string): boolean | null {
   return isRecorded(kind) || parentOfClass(kind) !== null ? false : null;
 }
 
-const lists = new Map<string, ReadonlySet<string>>();
-/** Whether an object of this class has a name in a browser. Every object has `constructor` and those of Object.prototype. */
-export function hasName(kind: string, name: string): boolean {
+/** `()` is a method, `=` can be written, `#` is a constant, and the empty text is only read. */
+type Mark = "()" | "=" | "#" | "";
+const lists = new Map<string, ReadonlyMap<string, Mark>>();
+/** The names that a class adds to those of the class that it comes from. */
+function ownNames(kind: string): ReadonlyMap<string, Mark> {
   let names = lists.get(kind);
-  if (names === undefined) lists.set(kind, (names = new Set([...chain(kind)].flatMap((one) => KIND_NAMES[one]![1].replaceAll(".", "").trim().split(/\s+/)))));
-  return names.has(name) || name in Object.prototype;
+  if (names === undefined) {
+    const marked = KIND_NAMES[kind]![1].replaceAll(".", "").trim().split(/\s+/).map((one): [string, Mark] => {
+      const [, name, mark] = /^(.*?)(\(\)|=|#|)$/.exec(one) as unknown as [string, string, Mark];
+      return [name, mark];
+    });
+    lists.set(kind, (names = new Map(marked)));
+  }
+  return names;
 }
+/** The class in which a browser declares a name that an object of this class has, and what it is there. Null if it has none. */
+export function declared(kind: string, name: string): { readonly by: string; readonly mark: Mark } | null {
+  for (const one of chain(kind)) {
+    const mark = ownNames(one).get(name);
+    if (mark !== undefined) return { by: one, mark };
+  }
+  return null;
+}
+/** Whether an object of this class has a name in a browser. Every object has `constructor` and those of Object.prototype. */
+export const hasName = (kind: string, name: string): boolean => declared(kind, name) !== null || name in Object.prototype;

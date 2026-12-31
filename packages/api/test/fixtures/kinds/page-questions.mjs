@@ -111,6 +111,7 @@ export const PROTOTYPES = [
   [describe(prototypeOf("div"), "title"), null],
   [describe(prototypeOf("div"), "align"), WRITABLE],
   [`[${prototypeOf("div")} === HTMLDivElement.prototype, ${prototypeOf("rect", true)} === SVGRectElement.prototype, Object.getPrototypeOf(SVGRectElement.prototype) === SVGGeometryElement.prototype, Object.getPrototypeOf(HTMLDivElement.prototype) === HTMLElement.prototype]`, [true, true, true, true]],
+  ["[Object.getPrototypeOf(document.body) === HTMLBodyElement.prototype, Object.getPrototypeOf(document.documentElement) === HTMLHtmlElement.prototype]", [true, true]],
   ["[HTMLDivElement.prototype.constructor === HTMLDivElement, Object.prototype.toString.call(HTMLDivElement.prototype), Object.prototype.toString.call(Element.prototype)]", [true, "[object HTMLDivElement]", "[object Element]"]],
   ["[HTMLDivElement.prototype instanceof HTMLElement, HTMLDivElement.prototype instanceof HTMLDivElement, Element.prototype instanceof Node]", [true, false, true]],
   ["[Element.nope, 'nope' in Element, typeof HTMLElement.observedAttributes]", [null, false, "undefined"]],
