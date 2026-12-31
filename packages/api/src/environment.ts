@@ -15,7 +15,9 @@ import { TextDecoder, TextEncoder } from "./text-coding.ts";
 import { listKey } from "./text.ts";
 import { pageReach } from "./sizes.ts";
 import { START, VideoTime } from "./video-time.ts";
-import { DOCUMENT_METHODS, DOCUMENT_VALUES } from "./window-names.ts";
+import { hasName, isRecorded, madeAs } from "./kinds.ts";
+import { openPerformance } from "./performance.ts";
+import { DOCUMENT_METHODS } from "./window-names.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
@@ -325,7 +327,7 @@ export function handOverToProject(): void {
       reportError(error: unknown): void {
         if (refusalOf(error) === null) note(problem("componentFailed", "reportError()", `it was called with an error: ${errorText(error)}`, ""));
       },
-      performance: { now: () => clock("performance.now()"), timeOrigin: START },
+      performance: openPerformance({ now: () => clock("performance.now()"), timeOrigin: START }),
     });
     return;
   }
@@ -375,12 +377,12 @@ function tellOnce(what: string, code: "timeFollows" | "randomRepeats" | "caughtB
 
 /** What `HTMLCanvasElement.prototype` gives. canvas-confetti looks there while it loads, and draws without a worker if a canvas cannot be given to one. */
 let canvasPrototype: object | null = null;
-export const prototypeOfCanvas = (): object => (canvasPrototype ??= only("HTMLCanvasElement.prototype", {
+export const prototypeOfCanvas = (): object => (canvasPrototype ??= madeAs(only("HTMLCanvasElement.prototype", {
   get transferControlToOffscreen(): undefined {
     tellOnce("offscreen", "caughtBrowserGlobal", "HTMLCanvasElement.prototype.transferControlToOffscreen", "the code asked whether a canvas can be drawn in a worker. It was told that this is not there, so it may take another path than in a browser, and the picture may differ", "Compare the picture. If it is wrong, tell the package not to use a worker.");
     return undefined;
   },
-}, "this part of the browser does not exist here", "Pass the value in as a prop, or look for an option of the package that works without a browser."));
+}, "this part of the browser does not exist here", "Pass the value in as a prop, or look for an option of the package that works without a browser."), "HTMLElement"));
 
 let askedNavigator: { readonly names: string; readonly found: Diagnostic } | null = null;
 /** One report with all names, because many packages only look. A later one takes the place of the one before. */
@@ -620,6 +622,18 @@ let readFace: (face: FontFace) => { request: FontRequest | null; isLoaded: boole
 
 export class FontFace {
   static {
+    // Only a font has these, and not the prototype. There they are for whoever looks whether a browser knows them.
+    const get = () => {
+      throw new TypeError("Illegal invocation");
+    };
+    for (const name of ["family", "weight", "style", "stretch", "unicodeRange"]) Object.defineProperty(this.prototype, name, { get, set: get, enumerable: true, configurable: true });
+    // Which text a browser gives for these is not known here. https://drafts.csswg.org/css-font-loading/#fontface-interface
+    for (const name of ["width", "variant", "featureSettings", "variationSettings", "display", "ascentOverride", "descentOverride", "lineGapOverride", "sizeAdjust"]) {
+      const report = () => refuse("browserGlobal", `FontFace.${name}`, "this part of a font is not supported", "Set it in the style of the text.");
+      // How long a page waits for a font is no question here, because every frame waits for it.
+      const set = name === "display" ? function (this: FontFace, value: unknown) { Object.defineProperty(this, name, { value: String(value), writable: true, enumerable: true, configurable: true }); } : report;
+      Object.defineProperty(this.prototype, name, { get: report, set, enumerable: true, configurable: true });
+    }
     readFace = (face) => (#request in face ? { request: face.#request, isLoaded: face.#status === "loaded" } : { request: null, isLoaded: false });
   }
   readonly family: string;
@@ -731,9 +745,11 @@ export const fontSet = {
 const parts = new WeakSet<object>();
 /** Made by only(). To list what is in one is reported. */
 export const isPagePart = (value: object): boolean => parts.has(value);
-/** An object whose missing parts are reported instead of being undefined. */
+export const addPagePart = (value: object): void => void parts.add(value);
 /**
- * `isThere` says whether a browser has a name, or undefined if we do not know. What it does not have is undefined there too.
+ * An object whose missing parts are reported instead of being undefined.
+ * `isThere` says whether a browser has a name, or undefined if we do not know. What it does not have is undefined there too, and `in` gives this
+ * answer. If we do not know, that is reported too. If frames can come in any order, `in` only knows our own parts, as before.
  * `mayPutIn` says which names a project can write, because nothing here would have to follow them.
  */
 export function only(name: string, known: object, message: string, fix: string, isThere?: (part: string) => boolean | undefined, mayPutIn?: (part: string | symbol) => boolean): object {
@@ -741,7 +757,10 @@ export function only(name: string, known: object, message: string, fix: string, 
   const made = new Proxy(known, {
     // A promise that resolves with the object asks for "then".
     get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : isThere?.(part) === false ? undefined : report(part)),
-    has: (target, part) => part in target || (typeof part === "string" && isThere?.(part) === true),
+    has(target, part) {
+      if (part in target || typeof part === "symbol") return part in target;
+      return isThere?.(part) ?? (timeFollowsVideo && part !== "then" ? refuse("browserGlobal", `${JSON.stringify(part)} in ${name}`, message, fix) : false);
+    },
     set: (target, part, value) => (mayPutIn?.(part) ? Reflect.set(target, part, value) : report(part)),
     defineProperty: (target, part, given) => (mayPutIn?.(part) ? Reflect.defineProperty(target, part, given) : report(part)),
     deleteProperty: (target, part) => (mayPutIn?.(part) ? Reflect.deleteProperty(target, part) : report(part)),
@@ -752,7 +771,10 @@ export function only(name: string, known: object, message: string, fix: string, 
   parts.add(made);
   return made;
 }
-const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace, document.fonts.add() and document.fonts.load().");
+/** The same for an object of a class whose names were recorded. If frames can come in any order, there is no such class. */
+export const onlyOf = (kind: string, name: string, known: object, message: string, fix: string): object =>
+  timeFollowsVideo ? madeAs(only(name, known, message, fix, isRecorded(kind) ? (part) => (/^\d+$/.test(part) ? undefined : hasName(kind, part)) : undefined), kind) : only(name, known, message, fix);
+const pageFonts = onlyOf("FontFaceSet", "document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace, document.fonts.add() and document.fonts.load().");
 
 const NO_BROWSER = "there is no browser page";
 const USE_ELEMENTS = "Return the elements from the component instead.";
@@ -764,14 +786,14 @@ const LOOKS = {
   /** katex. https://dom.spec.whatwg.org/#dom-document-compatmode: "CSS1Compat" for a page that is not in quirks mode. */
   compatMode: "CSS1Compat",
   /** underscore asks whether it is a function. https://dom.spec.whatwg.org/#dom-node-childnodes: a NodeList, which is an object. */
-  childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
+  childNodes: onlyOf("NodeList", "document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
 /** If there is a window, code goes on to look whether `document.createElement` is there. */
 const missingMethods = (): object =>
   timeFollowsVideo ? Object.fromEntries(DOCUMENT_METHODS.replaceAll(".", "").trim().split(/\s+/).map((name) => [name, missingFunction(`document.${name}`, NO_BROWSER, USE_ELEMENTS)])) : {};
 const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), () => evaluating && name === "document", name === "document", name === "document" && timeFollowsVideo ? "document" : null);
 // Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
-const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
+const classList = onlyOf("DOMTokenList", "document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
 // Nobody scrolls the page, so it stays at 0.
 const atStart = timeFollowsVideo ? { scrollTop: 0, scrollLeft: 0 } : {};
 /**
@@ -786,10 +808,10 @@ const PAGE_SIZES: PropertyDescriptorMap = {
   scrollHeight: { get: () => pageReach("scrollHeight") },
 };
 const htmlParts = Object.defineProperties({ className: "", classList, lang: "en", ...atStart, ...listenersOf("document.documentElement") }, timeFollowsVideo ? PAGE_SIZES : {});
-const html = only("document.documentElement", htmlParts, NO_BROWSER, USE_ELEMENTS);
+const html = onlyOf("HTMLHtmlElement", "document.documentElement", htmlParts, NO_BROWSER, USE_ELEMENTS);
 /** The standards mode, see compatMode: https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement */
 const bodyParts = {};
-const scrolling = timeFollowsVideo ? { scrollingElement: html, body: only("document.body", bodyParts, NO_BROWSER, USE_ELEMENTS) } : {};
+const scrolling = timeFollowsVideo ? { scrollingElement: html, body: onlyOf("HTMLBodyElement", "document.body", bodyParts, NO_BROWSER, USE_ELEMENTS) } : {};
 const VISIBLE = { hidden: false, visibilityState: "visible" };
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
@@ -844,9 +866,6 @@ function ownConsole(): object {
   return Object.fromEntries(CONSOLE.map((name) => [name, methodOf(name)]));
 }
 
-const documentNames = new Set(`${DOCUMENT_METHODS} ${DOCUMENT_VALUES}`.replaceAll(".", "").trim().split(/\s+/));
-/** paper asks for `document.get` while it loads, and a browser has no such name. A name of every object, such as `toString`, is there. */
-const isInDocument = (part: string): boolean => documentNames.has(part) || part in Object.prototype;
 const documentParts = { ...missingMethods(), fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS, ...scrolling };
 /** For what needs the elements, whose file needs this one. */
 export const addToDocument = (more: object): void => void Object.defineProperties(documentParts, Object.getOwnPropertyDescriptors(more));
@@ -870,13 +889,13 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", documentParts, NO_BROWSER, USE_ELEMENTS, timeFollowsVideo ? isInDocument : undefined),
+    document: onlyOf("HTMLDocument", "document", documentParts, NO_BROWSER, USE_ELEMENTS),
     MutationObserver: observerFor(html),
-    crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
+    crypto: onlyOf("Crypto", "crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
     TextEncoder,
     TextDecoder,
-    Intl: only("Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
+    Intl: onlyOf("Intl", "Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),
   };
   for (const [name, value] of Object.entries(fixed)) Object.defineProperty(globals, name, { value, writable: true, configurable: true });
   // It has a clock and time zones of its own, and not every engine has it.

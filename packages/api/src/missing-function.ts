@@ -1,7 +1,8 @@
 // What stands in for a function or class of the browser that does not exist here. Packages look for one while they load, as in
 // `typeof window.fetch` or `!!document.createElement`, to find out where they are, and most never use it. A look gives what it gives in a
 // browser, and every use is reported with the name.
-import { isPagePart, only } from "./environment.ts";
+import { isPagePart, onlyOf } from "./environment.ts";
+import { isMadeAs } from "./kinds.ts";
 import { refuse } from "./problem.ts";
 import { WINDOW_STATICS } from "./window-names.ts";
 
@@ -18,24 +19,42 @@ export const isStandIn = (value: unknown): boolean => standIns.has(value as obje
 
 let isElement: (value: unknown) => boolean = () => false;
 let isTarget = isElement;
+let isWindow = isElement;
 let prototypeOf: (name: string) => object | null = () => null;
 /** Elements, everything that is certainly an EventTarget, and what `X.prototype` gives for the few classes where packages look at it. Their files cannot be imported here, because they need environment.ts, which needs this. */
-export function knowKinds(elements: typeof isElement, targets: typeof isElement, prototypes: typeof prototypeOf): void {
+export function knowKinds(elements: typeof isElement, targets: typeof isElement, windows: typeof isElement, prototypes: typeof prototypeOf): void {
   prototypeOf = prototypes;
   isElement = elements;
   isTarget = targets;
+  isWindow = windows;
 }
 
+const paths = new WeakSet<object>();
 /** The few that can be made. */
 const MAKES: Record<string, () => object> = {
   // Only a canvas can show what is in a path, and there is none. Packages try addPath() while they load.
-  Path2D: () =>
-    only("Path2D", {
+  Path2D: () => {
+    const path = onlyOf("Path2D", "Path2D", {
       addPath(other: unknown): void {
-        if (Object(other) !== other || !isPagePart(other as object)) throw new TypeError("addPath() needs a Path2D");
+        if (!paths.has(other as object)) throw new TypeError("addPath() needs a Path2D");
       },
-    }, "there is no canvas that could draw it", "Use an <svg> with a <path>."),
+    }, "there is no canvas that could draw it", "Use an <svg> with a <path>.");
+    paths.add(path);
+    return path;
+  },
 };
+
+/**
+ * Whether it is certainly one of a class, or certainly not. Null if we do not know. The window is the only Window, and an EventTarget:
+ * https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
+ */
+function isCertainlyOne(value: unknown, name: string): boolean | null {
+  const known = isMadeAs(value, name);
+  if (known !== null) return known;
+  if (isWindow(value)) return name === "Window" || name === "EventTarget";
+  if (name === "EventTarget" && isTarget(value)) return true;
+  return name === "Window" ? false : name === "Path2D" ? paths.has(value as object) : null;
+}
 
 /** The same one each time, because `window.fetch === fetch`. */
 export function missingFunction(name: string, why: string, fix: string): object {
@@ -46,7 +65,8 @@ export function missingFunction(name: string, why: string, fix: string): object 
   // https://webidl.spec.whatwg.org/#es-interfaces: an object is one of a class only if the browser made it. What we made may be one.
   // An element behind a ref knows whether it is of HTML or SVG, but not the class of its tag. https://dom.spec.whatwg.org/#interface-element
   const isOne = (value: unknown): boolean =>
-    name === "EventTarget" && isTarget(value) ? true : isPagePart(value as object) || isStandIn(value) || (isElement(value) && name.endsWith("Element")) ? report(`instanceof ${name}`) : false;
+    isCertainlyOne(value, name) ??
+    (isPagePart(value as object) || isStandIn(value) || (isElement(value) && name.endsWith("Element")) ? report(`instanceof ${name}`) : false);
   const made: object = new Proxy(function () {}, {
     get(target, key) {
       if (key === "name") return name.slice(name.lastIndexOf(".") + 1);

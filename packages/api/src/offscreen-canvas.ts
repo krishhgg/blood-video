@@ -3,13 +3,14 @@
 // the picture or the pattern is an error with its name.
 import { exception } from "./exception.ts";
 import { Drawing, LARGEST, type Surface } from "./canvas.ts";
-import { only } from "./environment.ts";
+import { only, onlyOf } from "./environment.ts";
+import { isMadeAs, madeAs } from "./kinds.ts";
 import { refuse } from "./problem.ts";
 
 const NOT_HERE = "this part of the browser does not exist here";
 const FIX = "Draw on a <canvas> that is in the page, or use an <svg>.";
 const bitmaps = new WeakSet<object>();
-const tagged = (name: string, parts: object = {}): object => only(name, Object.assign(Object.create({ [Symbol.toStringTag]: name }) as object, parts), NOT_HERE, FIX);
+const tagged = (name: string, parts: object = {}): object => onlyOf(name, name, Object.assign(Object.create({ [Symbol.toStringTag]: name }) as object, parts), NOT_HERE, FIX);
 
 /** https://webidl.spec.whatwg.org/#EnforceRange */
 function sideOf(given: unknown): number {
@@ -37,7 +38,7 @@ export function OffscreenCanvas(...given: unknown[]): object {
     ...sides,
     getContext(kind: unknown, options?: unknown): object {
       if (kind !== "2d" || (options !== undefined && options !== null)) refuse("browserGlobal", "OffscreenCanvas.getContext()", "only a 2D context without options is supported", FIX);
-      return (context ??= drawing.open(made));
+      return (context ??= drawing.open(made, "OffscreenCanvasRenderingContext2D"));
     },
     /** #dom-offscreencanvas-transfertoimagebitmap */
     transferToImageBitmap(): object {
@@ -50,3 +51,6 @@ export function OffscreenCanvas(...given: unknown[]): object {
   });
   return made;
 }
+const parts = Object.create(Object.prototype, { constructor: { value: OffscreenCanvas, writable: true, configurable: true }, [Symbol.toStringTag]: { value: "OffscreenCanvas", configurable: true } }) as object;
+OffscreenCanvas.prototype = madeAs(only("OffscreenCanvas.prototype", parts, NOT_HERE, FIX), "EventTarget");
+Object.defineProperty(OffscreenCanvas, Symbol.hasInstance, { value: (value: unknown) => isMadeAs(value, "OffscreenCanvas") === true });

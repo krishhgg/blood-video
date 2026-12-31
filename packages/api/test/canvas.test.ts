@@ -8,8 +8,9 @@ import { test } from "node:test";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, type Drawn, Replayer, type ReplayedNode } from "./engine-host.ts";
 import { namesIn, readFont } from "../src/canvas-font.ts";
-import { CASES } from "./fixtures/canvas/cases.mjs";
+import { CASES, NO_COLORS } from "./fixtures/canvas/cases.mjs";
 import { REFUSED, TAKEN } from "./fixtures/canvas/fonts.mjs";
+import { colorOf } from "../src/canvas.ts";
 
 const NAMES = Object.keys(CASES);
 const observed = JSON.parse(readFileSync(new URL("observed-canvas.json", import.meta.url), "utf8")) as Record<string, { pixels: string[]; value: unknown }>;
@@ -85,6 +86,13 @@ try {
       },
       textAfterReset: (canvas, c) => { c.font = "italic 900 20px a"; c.textAlign = "right"; c.textBaseline = "top"; c.fillText("b", 0, 0); canvas.width = 9; c.fillText("a", 3, 4); },
       invisible: (_, c) => { c.fillStyle = "transparent"; c.fillText("a", 1, 2); c.scale(0, 0); c.fillStyle = "#000"; c.fillText("a", 1, 2); },
+      grown: (canvas, c) => { c.fillRect(0, 0, 1, 1); canvas.width = 20000; },
+      grownAttribute: (canvas, c) => { canvas.setAttribute("height", "16385"); c.fillRect(0, 0, 1, 1); },
+      largest: (canvas, c) => { canvas.width = 20000; canvas.width = 16384; c.fillRect(0, 0, 1, 1); },
+      clearedTooFar: (_, c) => { c.fillRect(0, 0, 8, 6); c.scale(1e300, 1e300); c.scale(1e300, 1e300); c.clearRect(0, 0, 8, 6); },
+      clearedTooLarge: (_, c) => { c.fillRect(0, 0, 8, 6); c.translate(-1e308, 0); c.translate(-1e308, 0); c.clearRect(0, 0, 8, 6); },
+      filledTooFar: (_, c) => { c.scale(1e300, 1); c.scale(1e300, 1); c.fillRect(0, 0, 8, 6); },
+      circleTooFar: (_, c) => { c.scale(1e300, 1e300); c.scale(1e300, 1e300); c.beginPath(); c.arc(0, 0, 0, 0, 7); c.fill(); },
       stroke: (_, c) => { c.strokeStyle = "red"; },
       alpha: (_, c) => { c.globalAlpha = 0.5; },
       lighter: (_, c) => { c.globalCompositeOperation = "lighter"; },
@@ -247,6 +255,7 @@ test("everything else is an error with its name", async () => {
     webgl: 'getContext("webgl")', bitmap: 'getContext("2d", { alpha })', large: 'getContext("2d")', text: "strokeText", measure: "measureText", spacing: "letterSpacing", narrow: "fillText()", wide: "fillText()", upsideDown: "fillText()", font: 'font = "12px/2 a"', align: 'textAlign = "justify"', baseline: 'textBaseline = "bottom"', readFont: "font", stroke: "strokeStyle", alpha: "globalAlpha", read: "fillStyle", lighter: 'globalCompositeOperation = "lighter"',
     list: "the list of what is in its context", image: "drawImage", color: 'fillStyle = "oklch(0.5 0.1 20)"', noColor: 'fillStyle = "nonsense"', gradient: "fillStyle", part: "clearRect()",
     tooFar: "fill", half: "arc()", backwards: "arc()", below: "arc()", two: "fill()", three: "fill()", five: "fill()", twoOfFour: "fill()", fromCircle: "lineTo()", afterClosing: "lineTo()", toCircle: "arc()", toEllipse: "ellipse()", halfEllipse: "ellipse()", belowEllipse: "ellipse()", stretched: "ellipse()", mirrored: "ellipse()", ellipse: "arc()", turned: "setTransform()", matrix: "setTransform()", rule: "fill()", pixels: "getImageData()",
+    clearedTooFar: "clearRect()", clearedTooLarge: "clearRect()", filledTooFar: "fill", circleTooFar: "fill", grown: "BV3006 canvas", grownAttribute: "BV3006 canvas",
     pixel: "getImageData()", many: "fill", url: "BV3006 canvas ref: toDataURL",
   };
   for (const [code, feature] of Object.entries(wanted)) assert.equal(await said(code), feature, code);
@@ -286,6 +295,10 @@ test("the font of a canvas is read as in a browser, or it is an error", () => {
   }
   for (const text of REFUSED) assert.equal(readFont(text), null, text);
 });
+test("what is no colour in a browser is none here", () => {
+  for (const text of NO_COLORS) assert.equal(colorOf(text), null, JSON.stringify(text));
+});
+test("a canvas may be too large for a moment", async () => assert.deepEqual((await (await open())("Code", { code: "largest" })).errors, []));
 test("a renderer that cannot draw it says so", async () => {
   const old = "bloodVideo.SceneWriter = class { create() {} insert() {} setAttribute() {} finish() { return new Uint8Array(); } };";
   const host = await load(bareRealm(), `globalThis.bloodVideo = { time: "video" };\n${old}${script}`);

@@ -2,6 +2,7 @@
 // iterator of an array, and it is the same function. Some packages look for it while they load, and put one in where there is none.
 import { exception } from "./exception.ts";
 import { only } from "./environment.ts";
+import { hasName, isMadeAs, madeAs } from "./kinds.ts";
 import { WINDOW_ITERABLE, WINDOW_LISTS } from "./window-names.ts";
 
 const NOT_SUPPORTED = "this part of the list is not supported";
@@ -21,7 +22,7 @@ export function prototypeOfList(name: string): object | null {
   if (!looked.has(name)) {
     const isIterable = iterable.has(name);
     const four = isIterable ? { keys: own(all.keys), values: own(all.values), entries: own(all.entries), forEach: own(all.forEach) } : {};
-    const parts = Object.create(null, { [Symbol.iterator]: { ...own(all.values), enumerable: false }, ...four, ...tagged(name) }) as object;
+    const parts = Object.create(Object.prototype, { [Symbol.iterator]: { ...own(all.values), enumerable: false }, ...four, ...tagged(name) }) as object;
     // A package that finds none of the four may put its own in. No such list exists here, so nothing else changes with it.
     const isMissing = (part: string | symbol) => !isIterable && OF_ITERABLE.includes(part as string);
     looked.set(name, only(`${name}.prototype`, parts, "this part of the browser does not exist here", COPY, (part) => (isMissing(part) ? false : undefined), isMissing));
@@ -29,14 +30,17 @@ export function prototypeOfList(name: string): object | null {
   return looked.get(name)!;
 }
 
-type ListClass = { readonly prototype: object };
+type ListClass = { readonly prototype: object; readonly name: string };
 function listClass(name: string): ListClass {
   const made = {
     [name]: function () {
       throw new TypeError("Illegal constructor");
     },
   }[name]!;
-  const parts = Object.create(null, {
+  // https://webidl.spec.whatwg.org/#js-interface-object
+  const isOrdinaryOne = made[Symbol.hasInstance];
+  Object.defineProperty(made, Symbol.hasInstance, { value: (value: unknown) => isMadeAs(value, name) ?? Reflect.apply(isOrdinaryOne, made, [value]) });
+  const parts = Object.create(Object.prototype, {
     constructor: { ...own(made), enumerable: false },
     [Symbol.iterator]: { ...own(all.values), enumerable: false },
     keys: own(all.keys),
@@ -45,7 +49,7 @@ function listClass(name: string): ListClass {
     forEach: own(all.forEach),
     ...tagged(name),
   }) as object;
-  Object.defineProperty(made, "prototype", { value: only(`${name}.prototype`, parts, NOT_SUPPORTED, COPY), writable: false });
+  Object.defineProperty(made, "prototype", { value: only(`${name}.prototype`, parts, NOT_SUPPORTED, COPY, (part) => hasName(name, part)), writable: false });
   return made as unknown as ListClass;
 }
 export const NodeList = listClass("NodeList");
@@ -56,7 +60,7 @@ function listOf(kind: ListClass, read: () => readonly unknown[], parts: Record<s
   const known = Object.create(kind.prototype, { length: { get: () => read().length }, item: { value: (at: unknown) => read()[Number(at) >>> 0] ?? null }, ...parts }) as object;
   const report = (part: string) => Reflect.get(kind.prototype, part) as unknown;
   const isPlace = (name: string | symbol): name is string => typeof name === "string" && /^(?:0|[1-9]\d*)$/.test(name);
-  return new Proxy(known, {
+  const list = new Proxy(known, {
     get: (target, name) => (isPlace(name) ? read()[Number(name)] : (Reflect.get(target, name) as unknown)),
     has: (target, name) => (isPlace(name) ? Number(name) < read().length : Reflect.has(target, name)),
     set: (target, name, value) => (isPlace(name) ? false : typeof name === "string" && parts[name]?.set !== undefined ? Reflect.set(target, name, value) : (report(`${String(name)} =`), false)),
@@ -65,6 +69,7 @@ function listOf(kind: ListClass, read: () => readonly unknown[], parts: Record<s
     deleteProperty: (_, name) => (report(`delete ${String(name)}`), false),
     ownKeys: () => (report("the list of what is in it"), []),
   });
+  return madeAs(list, kind.name);
 }
 /** It stays as it is: https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall */
 export const listOfNodes = (nodes: readonly object[]): object => listOf(NodeList, () => nodes, {});

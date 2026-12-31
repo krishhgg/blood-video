@@ -1,6 +1,6 @@
 // AbortController and AbortSignal, if the time follows the video: https://dom.spec.whatwg.org/#aborting-ongoing-activities.
 // They need no page. AbortSignal.timeout() and AbortSignal.any() are errors.
-import { only } from "./environment.ts";
+import { onlyOf } from "./environment.ts";
 import { exception } from "./exception.ts";
 import { timeFollowsVideo } from "./host.ts";
 import { Listeners } from "./object-listeners.ts";
@@ -59,6 +59,10 @@ export class AbortSignal {
   removeEventListener(type: unknown, run: unknown, options?: unknown): void {
     this.#listeners.remove(type, run, options);
   }
+  /** Of observables, which nobody uses in a video. */
+  get when(): never {
+    return refuse("browserGlobal", "AbortSignal.when", "it is not supported", "Use addEventListener().");
+  }
   dispatchEvent(): never {
     return refuse("browserGlobal", "AbortSignal.dispatchEvent()", "it is not supported", "Call abort() of the AbortController.");
   }
@@ -69,7 +73,7 @@ export class AbortSignal {
     const algorithms = this.#algorithms;
     this.#algorithms = [];
     for (const run of algorithms) run();
-    const event = only('the "abort" event', { type: "abort", target: this, currentTarget: this, isTrusted: true }, "this part of the event is not supported", "Use the signal itself.");
+    const event = onlyOf("Event", 'the "abort" event', { type: "abort", target: this, currentTarget: this, isTrusted: true }, "this part of the event is not supported", "Use the signal itself.");
     for (const call of this.#listeners.calls(event)) call();
   }
   get [Symbol.toStringTag](): string {

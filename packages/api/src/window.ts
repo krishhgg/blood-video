@@ -3,8 +3,10 @@
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
 import { openBody } from "./body.ts";
-import { addToDocument, isEvaluating, only, pageSize, prototypeOfCanvas, videoTime } from "./environment.ts";
+import { addToDocument, isEvaluating, only, onlyOf, pageSize, prototypeOfCanvas, videoTime } from "./environment.ts";
 import { AbortController, AbortSignal } from "./abort.ts";
+import { DOMException } from "./exception.ts";
+import { madeAs } from "./kinds.ts";
 import { MessageChannel, MessagePort } from "./message-channel.ts";
 import { TextTrackCue, VTTCue } from "./cue.ts";
 import { OffscreenCanvas } from "./offscreen-canvas.ts";
@@ -53,7 +55,7 @@ function matchMedia(text: unknown): object {
     addListener: (run: unknown) => add("change", run),
     removeListener: (run: unknown) => remove("change", run),
   };
-  const list: object = only(name, parts, "this part of a media query is not supported", QUERY_FIX);
+  const list: object = onlyOf("MediaQueryList", name, parts, "this part of a media query is not supported", QUERY_FIX);
   return list;
 }
 
@@ -90,7 +92,7 @@ function openWindow(): object {
   openBody();
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
-  knowKinds(isElement, (value) => isElement(value) || value === page || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (name) => (name === "HTMLCanvasElement" ? prototypeOfCanvas() : prototypeOfList(name)));
+  knowKinds(isElement, (value) => isElement(value) || AbortSignal.isSignal(value) || MessagePort.isPort(value) || TextTrackCue.isCue(value), (value) => value === page || value === globalThis, (name) => (name === "HTMLCanvasElement" ? prototypeOfCanvas() : prototypeOfList(name)));
   const names = (list: string) => new Set(list.trim().split(/\s+/));
   const [values, attributes, readOnly] = [names(WINDOW_VALUES), names(WINDOW_ATTRIBUTES), names(WINDOW_READ_ONLY)];
   /** A browser has it, and here it is neither ours nor the project's. */
@@ -106,11 +108,15 @@ function openWindow(): object {
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
-  const made: Record<string, object> = { getComputedStyle, AbortController, AbortSignal, OffscreenCanvas, TextTrackCue, VTTCue, NodeList, DOMTokenList, MessageChannel, MessagePort, ResizeObserver, IntersectionObserver, URL, URLSearchParams };
+  const made: Record<string, object> = { getComputedStyle, AbortController, AbortSignal, OffscreenCanvas, TextTrackCue, VTTCue, NodeList, DOMTokenList, MessageChannel, MessagePort, ResizeObserver, IntersectionObserver, URL, URLSearchParams, ...(DOMException === undefined || Reflect.has(globalThis, "DOMException") ? {} : { DOMException }) };
+  for (const one of [AbortSignal, MessagePort, TextTrackCue]) madeAs(one.prototype, "EventTarget");
+  madeAs(VTTCue.prototype, "TextTrackCue");
   // The bundler gives some of them another name in the script, and a project can read the name.
   for (const [name, one] of Object.entries(made)) Object.defineProperty(one, "name", { value: name, configurable: true });
   const ours = new Map([...Object.entries(PARTS), ...Object.entries(made).map(([name, one]) => [name, () => one] as [string, () => unknown])]);
   ours.set("webkitURL", () => URL); // https://url.spec.whatwg.org/#url-class
+  const { MutationObserver } = globalThis as unknown as { MutationObserver: object };
+  ours.set("WebKitMutationObserver", () => MutationObserver); // https://dom.spec.whatwg.org/#interface-mutationobserver
   // Nobody scrolls the page.
   for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset"]) ours.set(name, () => 0);
   for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
@@ -130,6 +136,7 @@ function openWindow(): object {
       // The page is in no frame. https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-parent
       if (name === "frames" || name === "parent" || name === "top") return page;
       if (name === Symbol.toStringTag) return "Window";
+      if (name === "constructor" && !Object.hasOwn(target, name)) return missingFunction("Window", NOT_HERE, PASS_IN);
       return isMissing(name) ? report(name) : (Reflect.get(target, name) as unknown);
     },
     // Code that asks takes the way that it takes in a browser. If it then uses the part, that is reported.
@@ -139,12 +146,22 @@ function openWindow(): object {
       if (isMissing(name) && attributes.has(name)) report(`${name} =`, "a browser would do something with this value, and nothing would happen here", "Remove it.");
       return Reflect.set(target, name, value);
     },
-    // For what stands in for a function it would show our getter, which a browser does not have there.
-    getOwnPropertyDescriptor: (target, name) => {
+    // Our methods are behind getters, which a browser does not have there. A getter of the project is not called.
+    getOwnPropertyDescriptor(target, name) {
       // Object.keys() and the like ask for the first name right after the list. What they would give is not known here.
       if (isListed && name === FIRST_NAME) refuse("browserGlobal", "the list of what is in window", "it would differ from that of a browser", PASS_IN);
       isListed = false;
-      return isMissing(name) || isStandIn(Reflect.get(target, name)) ? report(String(name)) : Reflect.getOwnPropertyDescriptor(target, name);
+      if (isMissing(name)) return report(name);
+      const found = Reflect.getOwnPropertyDescriptor(target, name);
+      if (typeof name !== "string") return found;
+      const get = ours.get(name);
+      if (get === undefined || found?.get !== get) return found;
+      if (Object.hasOwn(PARTS, name) && !Object.hasOwn(methods, name)) return found; // The sizes have getters there too.
+      const value = get();
+      if (isStandIn(value)) return report(name);
+      // Some come from EventTarget: https://dom.spec.whatwg.org/#interface-eventtarget
+      // A class is not in Object.keys(): https://webidl.spec.whatwg.org/#define-the-global-property-references
+      return inherited.has(name) ? undefined : { value, writable: true, enumerable: !/^[A-Z]/.test(name), configurable: true };
     },
     // For Object.getOwnPropertyNames(). Their order is not that of a browser.
     ownKeys(target) {

@@ -2,6 +2,7 @@
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { kindOf } from "./element-kinds.ts";
+import { madeAs } from "./kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { classListOf, listOfNodes } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
@@ -47,10 +48,12 @@ const EVERY_NUMBER = new RegExp(`(^|[(, ])(${NUMBER})(?![xyz\\d(])`, "gi");
 
 /**
  * As Chrome writes a number: six digits that count, and an exponent if it is very small or large. Null if it is exactly between two numbers,
- * which Chrome does not always round the same way. This and what follows was recorded: test/observed-refs.json.
+ * which Chrome does not always round the same way, or if it is too large for a number, as 1e400 is. This and what follows was recorded:
+ * test/observed-refs.json.
  */
 function shortNumber(text: string): string | null {
   const given = Number(text);
+  if (!Number.isFinite(given)) return null;
   const number = Number(given.toPrecision(6));
   if (Number((given * (1 + 1e-12)).toPrecision(6)) !== Number((given * (1 - 1e-12)).toPrecision(6))) return null;
   const size = Math.abs(number);
@@ -69,8 +72,12 @@ function shortNumbers(text: string, cut: boolean): string | null {
   });
   return isCertain ? short : null;
 }
+const cutsWith = (angle: string) =>
+  new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${angle}\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
 /** A transform of nothing but these loses decimals, and with any other function beside them it does not. */
-const CUTS = new RegExp(`^(?:(?:translate[XYZ]\\(${PIXELS}\\)|translate\\(${PIXELS}, *${PIXELS}\\)|translate3d\\(${PIXELS}, *${PIXELS}, *${PIXELS}\\)|rotateZ?\\(${NUMBER}deg\\)|scale3d\\(${NUMBER}, *${NUMBER}, *${NUMBER}\\)) *)+$`);
+const CUTS = cutsWith(`${NUMBER}deg`);
+/** With rotate(0), without a unit, it depends on what is before it. */
+const MAY_CUT = cutsWith(ANGLE);
 
 /** The text that a browser gives back for this one, or null if it may be another: "#fff" becomes "rgb(255, 255, 255)". */
 export function readBack(name: string, text: string): string | null {
@@ -86,7 +93,7 @@ export function readBack(name: string, text: string): string | null {
   if (NUMBERS.has(name) && IS_NUMBER.test(text)) return shortNumbers(text, false);
   if (name === "transform" && IS_TRANSFORM.test(text)) {
     const short = shortNumbers(text, CUTS.test(text));
-    if (short === null) return null;
+    if (short === null || (!CUTS.test(text) && MAY_CUT.test(text) && short !== shortNumbers(text, true))) return null;
     return short
       .replace(/, */g, ", ")
       .replace(/\) *(?=[a-z])/g, ") ")
@@ -136,6 +143,8 @@ function isStyle(part: string): boolean {
 /** For setProperty() and the like. */
 const spelled = (name: string) => (name.startsWith("--") ? name : name.toLowerCase());
 const NO_STYLES = words("cssText length item parentRule getPropertyPriority");
+/** There in a browser, and not here. A few old names, such as epubTextTransform, stand for another property. */
+const isUnnamed = (part: string) => NO_STYLES.has(part) || /^epub[A-Z]/.test(part);
 
 function styleOf(node: HostElement, reportElement: Report): { style: object; writeAll: (text: string, by: string) => void } {
   const report: Report = (part, why, fix) => reportElement(part.startsWith("setAttribute(") ? part : `style.${part}`, why, fix);
@@ -219,24 +228,24 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
   const style = reporting(
     report,
     parts,
-    (part) => (NO_STYLES.has(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
+    (part) => (isUnnamed(part) || part.startsWith("--") ? report(part) : isStyle(part) ? read(nameOf(part), part) : part in Object.prototype ? report(part) : undefined),
     (part, value) => {
       if (part === "cssText") return writeAll(value === null ? "" : String(value), "cssText");
-      if (NO_STYLES.has(part) || Object.hasOwn(parts, part)) report(part);
+      if (isUnnamed(part) || Object.hasOwn(parts, part)) report(part);
       if (!part.startsWith("--")) write(nameOf(part), value, part); // A custom property can only be set with setProperty().
     },
     [],
     Object.prototype,
-    (part) => NO_STYLES.has(part) || isStyle(part) || part in Object.prototype,
+    (part) => isUnnamed(part) || isStyle(part) || part in Object.prototype,
   );
-  return { style, writeAll };
+  return { style: madeAs(style, "CSSStyleDeclaration"), writeAll };
 }
 
 const textOf = (nodes: readonly HostNode[]): string => nodes.map((node) => (node instanceof HostText ? node.text : node.tag === PROBLEM ? "" : textOf(node.shownChildren))).join("");
 
-/** The nearest <svg> around an element. */
+/** The nearest <svg> around an element, in the same picture. What is in a <foreignObject> is in none, and an <svg> there begins a new one. */
 function ownerOf(node: HostElement): object | null {
-  for (let up = node.parent; up !== null; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
+  for (let up = node.parent; up !== null && up.isSvg && up.tag !== "foreignObject"; up = up.parent) if (up.tag === "svg") return elementOfNode(up);
   return null;
 }
 

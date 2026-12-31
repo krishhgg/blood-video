@@ -70,13 +70,23 @@ export class MessagePort {
     this.start();
   }
   /** Never called, because every value that can be sent here can be read. */
-  onmessageerror: unknown = null;
+  #onmessageerror: unknown = null;
+  get onmessageerror(): unknown {
+    return this.#onmessageerror;
+  }
+  set onmessageerror(run: unknown) {
+    this.#onmessageerror = Object(run) === run ? run : null;
+  }
   addEventListener(type: unknown, run: unknown, options?: unknown): void {
     if (String(type) !== "message" && String(type) !== "messageerror") refuse("browserGlobal", `MessagePort.addEventListener(${JSON.stringify(String(type))})`, "only messages are supported", "Remove the listener.");
     addWithSignal(this.#listeners, type, run, options);
   }
   removeEventListener(type: unknown, run: unknown, options?: unknown): void {
     this.#listeners.remove(type, run, options);
+  }
+  /** Of observables, which nobody uses in a video. */
+  get when(): never {
+    return refuse("browserGlobal", "MessagePort.when", "it is not supported", "Use addEventListener().");
   }
   dispatchEvent(): never {
     return refuse("browserGlobal", "MessagePort.dispatchEvent()", "it is not supported", "Call postMessage() of the other port.");
