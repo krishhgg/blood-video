@@ -38,6 +38,8 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         check_reach(boxes, child, y.abs() + l.placed[child].y.abs() + shift.1.abs(), mut l)
         l.placed[child].x += shift.0
         l.placed[child].y += shift.1
+        l.placed[child].shift_x += shift.0
+        l.placed[child].shift_y += shift.1
         finish(boxes, faces, child, x + l.placed[child].x, y + l.placed[child].y, inner, for_fixed, mut l)?
     }
 }
@@ -74,6 +76,7 @@ priv fn shift_elements(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
         check_reach(boxes, at, shifts[look].0.abs(), mut l)
         check_reach(boxes, at, shifts[look].1.abs(), mut l)
     }
+    l.lines[at].shifts = [s.0 for s in shifts]
     for piece in mut l.lines[at].pieces {
         let (x, y) = shifts[piece.look]
         piece.x += x
@@ -96,6 +99,8 @@ priv fn shift_elements(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
         l.lines[at].images[nth].baseline += y
         l.placed[box].x += x
         l.placed[box].y += y
+        l.placed[box].shift_x += x
+        l.placed[box].shift_y += y
     }
 }
 

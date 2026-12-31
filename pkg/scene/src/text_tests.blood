@@ -225,6 +225,13 @@ test "a paragraph whose scripts are not known is refused" {
     }
 }
 
+test "a tag that takes over its display from around it is laid out as in Chromium" {
+    provide { std.sys.Host } {
+        let (pages, refused, inexact) = compare_texts("own-displays.txt")?
+        assert "$pages pages, $refused refused, $inexact inexact" == "78 pages, 0 refused, 0 inexact"
+    }
+}
+
 test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
 }

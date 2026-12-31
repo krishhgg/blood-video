@@ -164,6 +164,8 @@ test "an image is cut off without overflow and with revert, but not with the val
     assert found.list == []
 }
 
+priv fn word_of(o: Overflow) -> str { match o { .Usual | .Visible => "visible", .Hidden => "hidden", .Auto => "auto", .Scroll => "scroll", .Refused => "refused" } }
+
 /// Compares `overflow.tsv`. Returns how many lines without a report cut off, how many do not, the lines that are wrong,
 /// and those with a report that they do not need.
 priv fn compare_overflow() -> (u64, u64, Vec<str>, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
@@ -174,11 +176,11 @@ priv fn compare_overflow() -> (u64, u64, Vec<str>, Vec<str>) needs { std.sys.Fs 
         // In a style sheet, because the `style` of React has no `!important`.
         let (got, reports) = sheet_style(".a { ${p[0]} } p { ${p[1]} }")?
         let is_silent = reports == ""
-        let is_supported = p[2] == p[3] && (p[2] == "hidden" || p[2] == "visible")
+        let is_supported = p[2] is "hidden" | "visible" | "auto" | "scroll" && p[3] is "hidden" | "visible" | "auto" | "scroll"
         // A word that is no value is reported, and so is a parent with another pair.
         let is_free = p[0] == "" && !p[1].contains("nonsense")
         if is_silent {
-            if !is_supported || got.clips != (p[2] == "hidden") { bad.push(line.clone()) } else if got.clips { cut += 1 } else { open += 1 }
+            if !is_supported || got.clips != (p[2] != "visible") || (got.clips && (word_of(got.overflow_x) != p[2] || word_of(got.overflow_y) != p[3])) { bad.push(line.clone()) } else if got.clips { cut += 1 } else { open += 1 }
         } else if is_supported && is_free {
             needless.push("${p[1]}: $reports")
         }
@@ -190,19 +192,20 @@ test "overflow in two directions is read as in Chromium" {
     provide { std.sys.Host } {
         let (cut, open, bad, needless) = compare_overflow()?
         assert std.text.join(bad, "\n") == ""
-        assert (cut, open) == (36, 153)
-        // The word that is refused no longer counts here, because the last declaration takes its place. Only the whole declaration is looked at.
-        let known = "overflow: visible; overflow: scroll visible; overflow-inline: auto; overflow-inline: visible !important"
-        assert std.text.join(needless, "\n") == "$known: BV2002 p { overflow: scroll visible } (1.css:1)"
+        assert std.text.join(needless, "\n") == ""
+        assert "$cut cut off, $open open" == "307 cut off, 189 open"
     }
 }
 
-test "overflow in only one direction is reported once" {
-    for css in ["overflow-x: hidden", "overflow-y: hidden", "overflow: hidden visible", "overflow: hidden; overflow-x: visible", "overflow-x: hidden; overflow-y: scroll", "overflow: clip"] {
+test "overflow in only one direction makes the other one auto" {
+    for css in ["overflow-x: hidden; overflow-y: clip", "overflow: clip"] {
         assert refusals(css) == ["BV2002"]
     }
     assert styled("overflow-y: hidden; overflow-x: hidden").clips && !styled("overflow: hidden; overflow-inline: visible; overflow-block: visible").clips
-    assert sheet_reports("p { overflow: hidden } p { overflow-x: visible }")? == "BV2002 overflow-y: hidden"
+    for css in ["overflow-x: hidden", "overflow-x: hidden; overflow-y: visible", "overflow: hidden; overflow-y: visible", "overflow: hidden auto"] {
+        let s = styled(css)
+        assert refusals(css) == [] && s.clips && s.overflow_x == .Hidden && s.overflow_y == .Auto
+    }
     assert sheet_reports("p { overflow: hidden } p { overflow-x: visible; overflow-y: visible }")? == ""
 }
 

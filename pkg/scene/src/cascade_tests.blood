@@ -165,6 +165,13 @@ test "the style sheets of most projects have no report" {
     ] { assert sheet_reports(css)? == "" }
 }
 
+test "overflow in keyframes is reported by the animation that uses them" {
+    for value in ["overflow: auto", "overflow-y: hidden", "overflow: hidden"] {
+        assert sheet_reports("p { animation: a 1s } @keyframes a { from, to { $value } }")? == "BV2006 p { animation: a 1s } (1.css:1)"
+        assert sheet_reports("p { animation-name: a } @keyframes a { to { $value } }")? == "BV2006 p { animation-name: a } (1.css:1)"
+    }
+}
+
 test "rem on the root counts from its own size, but not in font-size" {
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
     let found = Findings { list: [] }
@@ -274,9 +281,9 @@ test "overflow in one direction on the page around the video changes nothing" {
     for css in ["body { overflow-x: hidden }", "html, body { overflow-x: hidden; overflow-y: auto }", "html, body, #video-container, #remotion-canvas { overflow-y: hidden }", "body { overflow-inline: hidden }"] {
         assert "$css: ${sheet_reports(css)?}" == "$css: "
     }
-    // The video itself is reported, and that the rule changes it too.
-    assert sheet_reports("#remotion-canvas > div { overflow-x: hidden }")? == "BV2002 overflow-x: hidden; BV2013 #remotion-canvas > div { overflow-x: hidden } (1.css:1)"
-    assert sheet_reports("#remotion-canvas { overflow-x: hidden } #remotion-canvas > div { overflow: inherit }")? == "BV2002 overflow-x: hidden; BV2013 #remotion-canvas > div { overflow: inherit } (1.css:1)"
+    // The rule must not change the video itself.
+    assert sheet_reports("#remotion-canvas > div { overflow-x: hidden }")? == "BV2013 #remotion-canvas > div { overflow-x: hidden } (1.css:1)"
+    assert sheet_reports("#remotion-canvas { overflow-x: hidden } #remotion-canvas > div { overflow: inherit }")? == "BV2013 #remotion-canvas > div { overflow: inherit } (1.css:1)"
     // A page that shows something is refused as before.
     assert sheet_reports("body { overflow-x: hidden; position: relative }")?.contains("BV2013")
 }
