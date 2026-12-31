@@ -267,6 +267,34 @@ priv fn many_pairs(count: i64, first: i64) -> Vec<u8> {
 test "a line has a limit on its work" {
     let text = "A".repeat(100)
     assert width_of(sample_with("GPOS", many_pairs(30000, 1)), text, ShapeOptions {}) == "GPOS Problem.TooComplex"
+    // Also if every third character starts a stretch of another script.
+    let mixed = "AAы".repeat(100)
+    let data = two_letters(many_pairs(30000, 1))
+    assert width_of(data, mixed, ShapeOptions {}) == "GPOS Problem.TooComplex"
+    assert width_of_part(data, mixed, scripts_of(mixed)?, ShapeOptions {}) == "GPOS Problem.TooComplex"
+    // One such stretch is not too much.
+    assert width_of(data, "AAы", ShapeOptions {}) == "1800"
+}
+
+test "parts of one text share the limit on its work" {
+    let f = parse(two_letters(many_pairs(30000, 1)))?
+    // How many parts of three letters go through, with one limit for all and with one for each.
+    for (is_shared, all) in [(true, false), (false, true)] {
+        let work = Work.new()
+        let done = 0u64
+        for _ in 0..100 {
+            if !is_shared { work = Work.new() }
+            let run: Option<Run> = try f.shape_part("AAA", [], EM, ShapeOptions {}, mut work)
+            if run.is_some() { done += 1 }
+        }
+        assert done > 0 && (done == 100) == all
+    }
+}
+
+/// The sample font with this GPOS table, and with "A" and "ы" on glyph 1.
+priv fn two_letters(move gpos: Vec<u8>) -> Vec<u8> {
+    let map = words([0, 1, 3, 10, 0, 12, 12, 0, 0, 40, 0, 0, 0, 2, 0, 0x41, 0, 0x41, 0, 1, 0, 0x44B, 0, 0x44B, 0, 1])
+    assemble(replace(replace(sample_parts(), "cmap", move map), "GPOS", move gpos))
 }
 
 test "rules for other glyphs cost nothing for each character" {

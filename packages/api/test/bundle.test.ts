@@ -31,11 +31,36 @@ const bare = async () => load(bareRealm(), titleCard);
 const inOrder = await messages(await bare(), all);
 const expected = trees(all, inOrder);
 
+test("nothing of ours looks like code that makes a style sheet", () => {
+  // `makes_sheets` in pkg/scene/src/sheet.blood looks for these. One of them would make every class an error, in every project.
+  assert.match(titleCard, /\bimport_react = __toESM\(require_react\(\)/);
+  assert.match(titleCard, /\bvar require_react = __commonJS\(\{\s+"blood-video:npm\/react\/index\.js"\(/);
+  assert.doesNotMatch(titleCard, /outerHTML|insertAdjacentHTML|createContextualFragment|parseFromString|parseHTMLUnsafe|setHTML|insertHTML|document\.write|transformToFragment|\binnerHTML(?! [a-z])/);
+  const rest = titleCard.replaceAll(/\bimport_react\d*(\.default)?\.createElement\b|\bexports\.createElement =/g, "");
+  assert.doesNotMatch(rest, /styleSheets|insertRule|addRule|appendRule|deleteRule|replaceSync|cssRules|selectorText|\.sheet\b|<style|<link|createElement|getElementsByTagName|querySelector/i);
+});
+
 test("the title card has 150 frames without a diagnostic, and it moves", () => {
   assert.equal(inOrder.length, FRAMES);
   assert.ok(new Set([...expected.values()].map((tree) => JSON.stringify(tree))).size > 100);
   const text = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? text(node.children!)).join(" ");
   assert.match(text(expected.get(100)!), /The.*River.*Keeps.*Its.*Own.*Time/s);
+});
+
+test("the six harbour notes draw without a diagnostic, with the late text only in the second half", async () => {
+  const script = await bundled(join(fixture("harbour-notes"), "src/index.ts"));
+  for (const id of ["Wide", "Tall", "Small", "WideRich", "TallRich", "SmallRich"]) {
+    const host = await load(bareRealm(), script), replayer = new Replayer(), different = new Set<string>();
+    for (let at = 0; at < 60; at++) {
+      const { bytes, diagnostics } = await frame(host, id, at);
+      assert.deepEqual(diagnostics, [], `${id}, frame ${at}`);
+      const tree = JSON.stringify(replayer.apply(bytes).tree());
+      assert.equal(tree.includes("High water"), at >= 30, `${id}, frame ${at}`);
+      assert.ok(tree.includes("Harbour notes"), `${id}, frame ${at}`);
+      different.add(tree);
+    }
+    assert.ok(different.size > 40, `${id} moves`);
+  }
 });
 
 // The Math functions that engines round differently. The Blood engine replaces them after the bundle could have kept the old ones,
@@ -211,7 +236,7 @@ test("an import that we do not have is named, not undefined", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   writeFileSync(join(folder, "package.json"), "{}");
-  const names = ["Series", "Loop", "OffthreadVideo", "random", "Html5Audio"];
+  const names = ["Video", "VERSION", "OffthreadVideo", "getInputProps", "Html5Audio"];
   const codes = async (code: string) => {
     writeFileSync(join(folder, "index.ts"), code);
     const { ok, diagnostics } = await bundle({ entry: join(folder, "index.ts") });
@@ -222,6 +247,39 @@ test("an import that we do not have is named, not undefined", async (t) => {
   const found = await codes(names.map((name) => `import { ${name} } from "remotion";\nconsole.log(${name});\n`).join(""));
   assert.deepEqual(found.map(([code, severity]) => [code, severity]), names.map(() => ["BV1002", "error"]));
   for (const [index, name] of names.entries()) assert.match(found[index]![2]!, new RegExp(`\\b${name}\\b`));
+});
+
+test("a project imports @remotion/transitions by the documented names, and what we do not have is an error by name", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, "package.json"), "{}");
+  const entry = join(folder, "index.tsx");
+  writeFileSync(entry, `import { linearTiming, springTiming, TransitionSeries, useTransitionProgress } from "@remotion/transitions";
+import { fade } from "@remotion/transitions/fade";
+import { none } from "@remotion/transitions/none";
+import { slide } from "@remotion/transitions/slide";
+import { Composition, registerRoot } from "remotion";
+const Progress = () => <>{JSON.stringify(useTransitionProgress())}</>;
+const Video = () => <TransitionSeries>
+  <TransitionSeries.Sequence durationInFrames={10}>a</TransitionSeries.Sequence>
+  <TransitionSeries.Transition timing={linearTiming({ durationInFrames: 4 })} presentation={fade()} />
+  <TransitionSeries.Sequence durationInFrames={10}><Progress /></TransitionSeries.Sequence>
+  <TransitionSeries.Transition timing={springTiming({ config: { damping: 200 }, durationInFrames: 4 })} presentation={slide()} />
+  <TransitionSeries.Sequence durationInFrames={10}>c</TransitionSeries.Sequence>
+  <TransitionSeries.Transition timing={linearTiming({ durationInFrames: 4 })} presentation={none()} />
+</TransitionSeries>;
+registerRoot(() => <Composition id="Video" component={Video} width={64} height={48} fps={30} durationInFrames={22} />);
+`);
+  const result = await ask(await load(bareRealm(), await bundled(entry)), { kind: "frame", composition: "Video", props: "{}", frame: 7 });
+  assert.ok(result.status === "frame", JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.diagnostics.map(({ code, severity, feature }) => [code, severity, feature]), [["BV3003", "warning", "slide()"]]);
+  const textOf = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
+  assert.equal(textOf(new Replayer().apply(result.bytes).tree()), 'a{"entering":0.25,"exiting":0,"isInTransitionSeries":true}');
+  for (const name of ["wipe", "flip", "clock-wipe", "iris"]) {
+    writeFileSync(entry, `import * as all from "@remotion/transitions/${name}";\nconsole.log(all);\n`);
+    const { ok, diagnostics } = await bundle({ entry });
+    assert.deepEqual([ok, diagnostics.map(({ code, feature }) => [code, feature])], [false, [["BV1001", `@remotion/transitions/${name}`]]]);
+  }
 });
 
 test("a CommonJS project with JSX renders, and a package may have JSX too", async (t) => {

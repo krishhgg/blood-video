@@ -67,6 +67,22 @@ test "a ring covers its outside less its inside" {
     }
 }
 
+test "a ring with sides of several widths has its corners on quarters of rows" {
+    provide { std.tasks.PoolTasks } {
+        let outer = box(1.0, 1.3, 4.0, 36.0)
+        let near: fn(u8, i64) -> bool = { got, wanted => (got.to_i64() - wanted).abs() <= 1 }
+        // All sides are 1 px wide, so the edges stay at 1.3 and 2.3: 0.7 of the first row, and 0.3 of the second.
+        let even = box(2.0, 2.3, 2.0, 34.0)
+        assert near(row_of(outer, even, 1.0, 1)?[2], 179) && near(row_of(outer, even, 1.0, 2)?[2], 77)
+        // Also if the corners are round and only the inside is square.
+        let round = draw_once(bvideo.contract.DisplayList { width: 6, height: 40, resources: [], commands: [fill(box(0.0, 0.0, 6.0, 40.0), 0x000000), .FillRing { outer: rounded(outer, 0.5, 0.5, 0.5, 0.5), inner: rounded(even, 0.0, 0.0, 0.0, 0.0), color: hex(0xffffff, 1.0) }] }, [])?
+        assert near(round.bytes[(2 * 6 + 2) * 4], 77)
+        // The left one is 2 px wide, and they go to 1.25 and 2.25.
+        let uneven = box(3.0, 2.3, 1.0, 34.0)
+        assert near(row_of(outer, uneven, 1.0, 1)?[2], 191) && near(row_of(outer, uneven, 1.0, 2)?[3], 64)
+    }
+}
+
 test "a ring is clipped" {
     provide { std.tasks.PoolTasks } {
         let f = draw_once(bvideo.contract.DisplayList { width: 6, height: 1, resources: [], commands: [
@@ -128,7 +144,7 @@ test "a ring as thin as a pixel on the surface is not a wide line" {
     for (sx, sy, width, wide) in [(1.0f64, 1.0f64, 1.0f32, false), (1.0, 1.0, 1.5, true), (0.5, 0.5, 2.0, false), (0.5, 0.5, 3.0, true), (2.0, 0.5, 1.0, true), (0.5, 2.0, 1.0, true), (1.0, 0.25, 1.0, false)] {
         let m = Matrix { a: sx, b: 0.0, c: 0.0, d: sy, e: 0.0, f: 0.0 }
         let inner = shape.inside(width, width, width, width)?
-        let (outside, _) = outlines_of_ring(shape, inner, m, 100, 100)
-        assert ([e.ax for e in outside.edges] != [e.ax for e in outline(shape, m, 100, 100).edges]) == wide
+        let (outside, _) = outlines_of_ring(shape, inner, m, 100, 100, .None)
+        assert ([e.ax for e in outside.edges] != [e.ax for e in outline(shape, m, 100, 100, .None).edges]) == wide
     }
 }

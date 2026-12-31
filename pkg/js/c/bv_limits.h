@@ -13,10 +13,10 @@ typedef struct BvFunctionText {
     uint32_t len; /* 0 = it has none */
 } BvFunctionText;
 
-/* The texts for one cache that a runtime has loaded. The block is shared by all runtimes of the process. */
+/* The texts for one cache that a runtime has loaded. They are in the cache. */
 typedef struct BvLoadedTexts {
     struct BvLoadedTexts *next;
-    struct BvTexts *shared;
+    struct BvCache *cache;
     const char *source;
     const BvFunctionText *functions;
     uint32_t count;
@@ -37,6 +37,8 @@ typedef struct BvLimits {
 BvLimits *bv_limits(JSContext *ctx);
 void bv_note_out_of_memory(JSRuntime *rt);
 void bv_note_over_limit(JSRuntime *rt, size_t over, size_t rounding);
+/* Needs no memory and runs no JavaScript. */
+void bv_note_undefined(JSContext *ctx, JSAtom name);
 #define BV_SOURCE_TOO_LARGE "the source has %zu bytes, more than the limit of %zu (max_source_bytes)"
 
 /* engine.c. Applies the limits to everything that is parsed, also by eval() and new Function(). */

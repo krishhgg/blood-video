@@ -1,0 +1,1424 @@
+list-style	
+list-style	none inside outside	outside	none	inside
+list-style	none outside inside	inside	none	outside
+list-style	none none url(a.png)
+list-style	none disc none
+list-style	none	none	none	outside
+list-style	NONE	none	none	outside
+list-style	inside	disc	none	inside
+list-style	outside	disc	none	outside
+list-style	Outside	disc	none	outside
+list-style	disc	disc	none	outside
+list-style	decimal	decimal	none	outside
+list-style	own-name	own-name	none	outside
+list-style	lower-roman	lower-roman	none	outside
+list-style	"- "	"- "	none	outside
+list-style	'none'	"none"	none	outside
+list-style	url(a.png)	disc	image	outside
+list-style	url("b.png")	disc	image	outside
+list-style	linear-gradient(red, blue)	disc	image	outside
+list-style	symbols('a' 'b')	symbols("a" "b")	none	outside
+list-style	calc(1px)
+list-style	inherit	disc	none	outside
+list-style	initial	disc	none	outside
+list-style	default
+list-style	1
+list-style	2px
+list-style	50%
+list-style	#a
+list-style	/
+list-style	,
+list-style	auto	auto	none	outside
+list-style	()
+list-style	-a	-a	none	outside
+list-style	--a	--a	none	outside
+list-style-type	none	none	none	outside
+list-style-type	NONE	none	none	outside
+list-style-type	inside	inside	none	outside
+list-style-type	outside	outside	none	outside
+list-style-type	Outside	Outside	none	outside
+list-style-type	disc	disc	none	outside
+list-style-type	decimal	decimal	none	outside
+list-style-type	own-name	own-name	none	outside
+list-style-type	lower-roman	lower-roman	none	outside
+list-style-type	"- "	"- "	none	outside
+list-style-type	'none'	"none"	none	outside
+list-style-type	url(a.png)
+list-style-type	url("b.png")
+list-style-type	linear-gradient(red, blue)
+list-style-type	symbols('a' 'b')	symbols("a" "b")	none	outside
+list-style-type	calc(1px)
+list-style-type	inherit	disc	none	outside
+list-style-type	initial	disc	none	outside
+list-style-type	default
+list-style-type	1
+list-style-type	2px
+list-style-type	50%
+list-style-type	#a
+list-style-type	/
+list-style-type	,
+list-style-type	auto	auto	none	outside
+list-style-type	()
+list-style-type	-a	-a	none	outside
+list-style-type	--a	--a	none	outside
+list-style-image	none	disc	none	outside
+list-style-image	NONE	disc	none	outside
+list-style-image	inside
+list-style-image	outside
+list-style-image	Outside
+list-style-image	disc
+list-style-image	decimal
+list-style-image	own-name
+list-style-image	lower-roman
+list-style-image	"- "
+list-style-image	'none'
+list-style-image	url(a.png)	disc	image	outside
+list-style-image	url("b.png")	disc	image	outside
+list-style-image	linear-gradient(red, blue)	disc	image	outside
+list-style-image	symbols('a' 'b')
+list-style-image	calc(1px)
+list-style-image	inherit	disc	none	outside
+list-style-image	initial	disc	none	outside
+list-style-image	default
+list-style-image	1
+list-style-image	2px
+list-style-image	50%
+list-style-image	#a
+list-style-image	/
+list-style-image	,
+list-style-image	auto
+list-style-image	()
+list-style-image	-a
+list-style-image	--a
+list-style-position	none
+list-style-position	NONE
+list-style-position	inside	disc	none	inside
+list-style-position	outside	disc	none	outside
+list-style-position	Outside	disc	none	outside
+list-style-position	disc
+list-style-position	decimal
+list-style-position	own-name
+list-style-position	lower-roman
+list-style-position	"- "
+list-style-position	'none'
+list-style-position	url(a.png)
+list-style-position	url("b.png")
+list-style-position	linear-gradient(red, blue)
+list-style-position	symbols('a' 'b')
+list-style-position	calc(1px)
+list-style-position	inherit	disc	none	outside
+list-style-position	initial	disc	none	outside
+list-style-position	default
+list-style-position	1
+list-style-position	2px
+list-style-position	50%
+list-style-position	#a
+list-style-position	/
+list-style-position	,
+list-style-position	auto
+list-style-position	()
+list-style-position	-a
+list-style-position	--a
+list-style	none none	none	none	outside
+list-style	none NONE	none	none	outside
+list-style	none inside	none	none	inside
+list-style	none outside	none	none	outside
+list-style	none Outside	none	none	outside
+list-style	none disc	disc	none	outside
+list-style	none decimal	decimal	none	outside
+list-style	none own-name	own-name	none	outside
+list-style	none lower-roman	lower-roman	none	outside
+list-style	none "- "	"- "	none	outside
+list-style	none 'none'	"none"	none	outside
+list-style	none url(a.png)	none	image	outside
+list-style	none url("b.png")	none	image	outside
+list-style	none linear-gradient(red, blue)	none	image	outside
+list-style	none symbols('a' 'b')	symbols("a" "b")	none	outside
+list-style	none calc(1px)
+list-style	none inherit
+list-style	none initial
+list-style	none default
+list-style	none 1
+list-style	none 2px
+list-style	none 50%
+list-style	none #a
+list-style	none /
+list-style	none ,
+list-style	none auto	auto	none	outside
+list-style	none ()
+list-style	none -a	-a	none	outside
+list-style	none --a	--a	none	outside
+list-style	NONE none	none	none	outside
+list-style	NONE NONE	none	none	outside
+list-style	NONE inside	none	none	inside
+list-style	NONE outside	none	none	outside
+list-style	NONE Outside	none	none	outside
+list-style	NONE disc	disc	none	outside
+list-style	NONE decimal	decimal	none	outside
+list-style	NONE own-name	own-name	none	outside
+list-style	NONE lower-roman	lower-roman	none	outside
+list-style	NONE "- "	"- "	none	outside
+list-style	NONE 'none'	"none"	none	outside
+list-style	NONE url(a.png)	none	image	outside
+list-style	NONE url("b.png")	none	image	outside
+list-style	NONE linear-gradient(red, blue)	none	image	outside
+list-style	NONE symbols('a' 'b')	symbols("a" "b")	none	outside
+list-style	NONE calc(1px)
+list-style	NONE inherit
+list-style	NONE initial
+list-style	NONE default
+list-style	NONE 1
+list-style	NONE 2px
+list-style	NONE 50%
+list-style	NONE #a
+list-style	NONE /
+list-style	NONE ,
+list-style	NONE auto	auto	none	outside
+list-style	NONE ()
+list-style	NONE -a	-a	none	outside
+list-style	NONE --a	--a	none	outside
+list-style	inside none	none	none	inside
+list-style	inside NONE	none	none	inside
+list-style	inside inside	inside	none	inside
+list-style	inside outside	outside	none	inside
+list-style	inside Outside	Outside	none	inside
+list-style	inside disc	disc	none	inside
+list-style	inside decimal	decimal	none	inside
+list-style	inside own-name	own-name	none	inside
+list-style	inside lower-roman	lower-roman	none	inside
+list-style	inside "- "	"- "	none	inside
+list-style	inside 'none'	"none"	none	inside
+list-style	inside url(a.png)	disc	image	inside
+list-style	inside url("b.png")	disc	image	inside
+list-style	inside linear-gradient(red, blue)	disc	image	inside
+list-style	inside symbols('a' 'b')	symbols("a" "b")	none	inside
+list-style	inside calc(1px)
+list-style	inside inherit
+list-style	inside initial
+list-style	inside default
+list-style	inside 1
+list-style	inside 2px
+list-style	inside 50%
+list-style	inside #a
+list-style	inside /
+list-style	inside ,
+list-style	inside auto	auto	none	inside
+list-style	inside ()
+list-style	inside -a	-a	none	inside
+list-style	inside --a	--a	none	inside
+list-style	outside none	none	none	outside
+list-style	outside NONE	none	none	outside
+list-style	outside inside	inside	none	outside
+list-style	outside outside	outside	none	outside
+list-style	outside Outside	Outside	none	outside
+list-style	outside disc	disc	none	outside
+list-style	outside decimal	decimal	none	outside
+list-style	outside own-name	own-name	none	outside
+list-style	outside lower-roman	lower-roman	none	outside
+list-style	outside "- "	"- "	none	outside
+list-style	outside 'none'	"none"	none	outside
+list-style	outside url(a.png)	disc	image	outside
+list-style	outside url("b.png")	disc	image	outside
+list-style	outside linear-gradient(red, blue)	disc	image	outside
+list-style	outside symbols('a' 'b')	symbols("a" "b")	none	outside
+list-style	outside calc(1px)
+list-style	outside inherit
+list-style	outside initial
+list-style	outside default
+list-style	outside 1
+list-style	outside 2px
+list-style	outside 50%
+list-style	outside #a
+list-style	outside /
+list-style	outside ,
+list-style	outside auto	auto	none	outside
+list-style	outside ()
+list-style	outside -a	-a	none	outside
+list-style	outside --a	--a	none	outside
+list-style	Outside none	none	none	outside
+list-style	Outside NONE	none	none	outside
+list-style	Outside inside	inside	none	outside
+list-style	Outside outside	outside	none	outside
+list-style	Outside Outside	Outside	none	outside
+list-style	Outside disc	disc	none	outside
+list-style	Outside decimal	decimal	none	outside
+list-style	Outside own-name	own-name	none	outside
+list-style	Outside lower-roman	lower-roman	none	outside
+list-style	Outside "- "	"- "	none	outside
+list-style	Outside 'none'	"none"	none	outside
+list-style	Outside url(a.png)	disc	image	outside
+list-style	Outside url("b.png")	disc	image	outside
+list-style	Outside linear-gradient(red, blue)	disc	image	outside
+list-style	Outside symbols('a' 'b')	symbols("a" "b")	none	outside
+list-style	Outside calc(1px)
+list-style	Outside inherit
+list-style	Outside initial
+list-style	Outside default
+list-style	Outside 1
+list-style	Outside 2px
+list-style	Outside 50%
+list-style	Outside #a
+list-style	Outside /
+list-style	Outside ,
+list-style	Outside auto	auto	none	outside
+list-style	Outside ()
+list-style	Outside -a	-a	none	outside
+list-style	Outside --a	--a	none	outside
+list-style	disc none	disc	none	outside
+list-style	disc NONE	disc	none	outside
+list-style	disc inside	disc	none	inside
+list-style	disc outside	disc	none	outside
+list-style	disc Outside	disc	none	outside
+list-style	disc disc
+list-style	disc decimal
+list-style	disc own-name
+list-style	disc lower-roman
+list-style	disc "- "
+list-style	disc 'none'
+list-style	disc url(a.png)	disc	image	outside
+list-style	disc url("b.png")	disc	image	outside
+list-style	disc linear-gradient(red, blue)	disc	image	outside
+list-style	disc symbols('a' 'b')
+list-style	disc calc(1px)
+list-style	disc inherit
+list-style	disc initial
+list-style	disc default
+list-style	disc 1
+list-style	disc 2px
+list-style	disc 50%
+list-style	disc #a
+list-style	disc /
+list-style	disc ,
+list-style	disc auto
+list-style	disc ()
+list-style	disc -a
+list-style	disc --a
+list-style	decimal none	decimal	none	outside
+list-style	decimal NONE	decimal	none	outside
+list-style	decimal inside	decimal	none	inside
+list-style	decimal outside	decimal	none	outside
+list-style	decimal Outside	decimal	none	outside
+list-style	decimal disc
+list-style	decimal decimal
+list-style	decimal own-name
+list-style	decimal lower-roman
+list-style	decimal "- "
+list-style	decimal 'none'
+list-style	decimal url(a.png)	decimal	image	outside
+list-style	decimal url("b.png")	decimal	image	outside
+list-style	decimal linear-gradient(red, blue)	decimal	image	outside
+list-style	decimal symbols('a' 'b')
+list-style	decimal calc(1px)
+list-style	decimal inherit
+list-style	decimal initial
+list-style	decimal default
+list-style	decimal 1
+list-style	decimal 2px
+list-style	decimal 50%
+list-style	decimal #a
+list-style	decimal /
+list-style	decimal ,
+list-style	decimal auto
+list-style	decimal ()
+list-style	decimal -a
+list-style	decimal --a
+list-style	own-name none	own-name	none	outside
+list-style	own-name NONE	own-name	none	outside
+list-style	own-name inside	own-name	none	inside
+list-style	own-name outside	own-name	none	outside
+list-style	own-name Outside	own-name	none	outside
+list-style	own-name disc
+list-style	own-name decimal
+list-style	own-name own-name
+list-style	own-name lower-roman
+list-style	own-name "- "
+list-style	own-name 'none'
+list-style	own-name url(a.png)	own-name	image	outside
+list-style	own-name url("b.png")	own-name	image	outside
+list-style	own-name linear-gradient(red, blue)	own-name	image	outside
+list-style	own-name symbols('a' 'b')
+list-style	own-name calc(1px)
+list-style	own-name inherit
+list-style	own-name initial
+list-style	own-name default
+list-style	own-name 1
+list-style	own-name 2px
+list-style	own-name 50%
+list-style	own-name #a
+list-style	own-name /
+list-style	own-name ,
+list-style	own-name auto
+list-style	own-name ()
+list-style	own-name -a
+list-style	own-name --a
+list-style	lower-roman none	lower-roman	none	outside
+list-style	lower-roman NONE	lower-roman	none	outside
+list-style	lower-roman inside	lower-roman	none	inside
+list-style	lower-roman outside	lower-roman	none	outside
+list-style	lower-roman Outside	lower-roman	none	outside
+list-style	lower-roman disc
+list-style	lower-roman decimal
+list-style	lower-roman own-name
+list-style	lower-roman lower-roman
+list-style	lower-roman "- "
+list-style	lower-roman 'none'
+list-style	lower-roman url(a.png)	lower-roman	image	outside
+list-style	lower-roman url("b.png")	lower-roman	image	outside
+list-style	lower-roman linear-gradient(red, blue)	lower-roman	image	outside
+list-style	lower-roman symbols('a' 'b')
+list-style	lower-roman calc(1px)
+list-style	lower-roman inherit
+list-style	lower-roman initial
+list-style	lower-roman default
+list-style	lower-roman 1
+list-style	lower-roman 2px
+list-style	lower-roman 50%
+list-style	lower-roman #a
+list-style	lower-roman /
+list-style	lower-roman ,
+list-style	lower-roman auto
+list-style	lower-roman ()
+list-style	lower-roman -a
+list-style	lower-roman --a
+list-style	"- " none	"- "	none	outside
+list-style	"- " NONE	"- "	none	outside
+list-style	"- " inside	"- "	none	inside
+list-style	"- " outside	"- "	none	outside
+list-style	"- " Outside	"- "	none	outside
+list-style	"- " disc
+list-style	"- " decimal
+list-style	"- " own-name
+list-style	"- " lower-roman
+list-style	"- " "- "
+list-style	"- " 'none'
+list-style	"- " url(a.png)	"- "	image	outside
+list-style	"- " url("b.png")	"- "	image	outside
+list-style	"- " linear-gradient(red, blue)	"- "	image	outside
+list-style	"- " symbols('a' 'b')
+list-style	"- " calc(1px)
+list-style	"- " inherit
+list-style	"- " initial
+list-style	"- " default
+list-style	"- " 1
+list-style	"- " 2px
+list-style	"- " 50%
+list-style	"- " #a
+list-style	"- " /
+list-style	"- " ,
+list-style	"- " auto
+list-style	"- " ()
+list-style	"- " -a
+list-style	"- " --a
+list-style	'none' none	"none"	none	outside
+list-style	'none' NONE	"none"	none	outside
+list-style	'none' inside	"none"	none	inside
+list-style	'none' outside	"none"	none	outside
+list-style	'none' Outside	"none"	none	outside
+list-style	'none' disc
+list-style	'none' decimal
+list-style	'none' own-name
+list-style	'none' lower-roman
+list-style	'none' "- "
+list-style	'none' 'none'
+list-style	'none' url(a.png)	"none"	image	outside
+list-style	'none' url("b.png")	"none"	image	outside
+list-style	'none' linear-gradient(red, blue)	"none"	image	outside
+list-style	'none' symbols('a' 'b')
+list-style	'none' calc(1px)
+list-style	'none' inherit
+list-style	'none' initial
+list-style	'none' default
+list-style	'none' 1
+list-style	'none' 2px
+list-style	'none' 50%
+list-style	'none' #a
+list-style	'none' /
+list-style	'none' ,
+list-style	'none' auto
+list-style	'none' ()
+list-style	'none' -a
+list-style	'none' --a
+list-style	url(a.png) none	none	image	outside
+list-style	url(a.png) NONE	none	image	outside
+list-style	url(a.png) inside	disc	image	inside
+list-style	url(a.png) outside	disc	image	outside
+list-style	url(a.png) Outside	disc	image	outside
+list-style	url(a.png) disc	disc	image	outside
+list-style	url(a.png) decimal	decimal	image	outside
+list-style	url(a.png) own-name	own-name	image	outside
+list-style	url(a.png) lower-roman	lower-roman	image	outside
+list-style	url(a.png) "- "	"- "	image	outside
+list-style	url(a.png) 'none'	"none"	image	outside
+list-style	url(a.png) url(a.png)
+list-style	url(a.png) url("b.png")
+list-style	url(a.png) linear-gradient(red, blue)
+list-style	url(a.png) symbols('a' 'b')	symbols("a" "b")	image	outside
+list-style	url(a.png) calc(1px)
+list-style	url(a.png) inherit
+list-style	url(a.png) initial
+list-style	url(a.png) default
+list-style	url(a.png) 1
+list-style	url(a.png) 2px
+list-style	url(a.png) 50%
+list-style	url(a.png) #a
+list-style	url(a.png) /
+list-style	url(a.png) ,
+list-style	url(a.png) auto	auto	image	outside
+list-style	url(a.png) ()
+list-style	url(a.png) -a	-a	image	outside
+list-style	url(a.png) --a	--a	image	outside
+list-style	url("b.png") none	none	image	outside
+list-style	url("b.png") NONE	none	image	outside
+list-style	url("b.png") inside	disc	image	inside
+list-style	url("b.png") outside	disc	image	outside
+list-style	url("b.png") Outside	disc	image	outside
+list-style	url("b.png") disc	disc	image	outside
+list-style	url("b.png") decimal	decimal	image	outside
+list-style	url("b.png") own-name	own-name	image	outside
+list-style	url("b.png") lower-roman	lower-roman	image	outside
+list-style	url("b.png") "- "	"- "	image	outside
+list-style	url("b.png") 'none'	"none"	image	outside
+list-style	url("b.png") url(a.png)
+list-style	url("b.png") url("b.png")
+list-style	url("b.png") linear-gradient(red, blue)
+list-style	url("b.png") symbols('a' 'b')	symbols("a" "b")	image	outside
+list-style	url("b.png") calc(1px)
+list-style	url("b.png") inherit
+list-style	url("b.png") initial
+list-style	url("b.png") default
+list-style	url("b.png") 1
+list-style	url("b.png") 2px
+list-style	url("b.png") 50%
+list-style	url("b.png") #a
+list-style	url("b.png") /
+list-style	url("b.png") ,
+list-style	url("b.png") auto	auto	image	outside
+list-style	url("b.png") ()
+list-style	url("b.png") -a	-a	image	outside
+list-style	url("b.png") --a	--a	image	outside
+list-style	linear-gradient(red, blue) none	none	image	outside
+list-style	linear-gradient(red, blue) NONE	none	image	outside
+list-style	linear-gradient(red, blue) inside	disc	image	inside
+list-style	linear-gradient(red, blue) outside	disc	image	outside
+list-style	linear-gradient(red, blue) Outside	disc	image	outside
+list-style	linear-gradient(red, blue) disc	disc	image	outside
+list-style	linear-gradient(red, blue) decimal	decimal	image	outside
+list-style	linear-gradient(red, blue) own-name	own-name	image	outside
+list-style	linear-gradient(red, blue) lower-roman	lower-roman	image	outside
+list-style	linear-gradient(red, blue) "- "	"- "	image	outside
+list-style	linear-gradient(red, blue) 'none'	"none"	image	outside
+list-style	linear-gradient(red, blue) url(a.png)
+list-style	linear-gradient(red, blue) url("b.png")
+list-style	linear-gradient(red, blue) linear-gradient(red, blue)
+list-style	linear-gradient(red, blue) symbols('a' 'b')	symbols("a" "b")	image	outside
+list-style	linear-gradient(red, blue) calc(1px)
+list-style	linear-gradient(red, blue) inherit
+list-style	linear-gradient(red, blue) initial
+list-style	linear-gradient(red, blue) default
+list-style	linear-gradient(red, blue) 1
+list-style	linear-gradient(red, blue) 2px
+list-style	linear-gradient(red, blue) 50%
+list-style	linear-gradient(red, blue) #a
+list-style	linear-gradient(red, blue) /
+list-style	linear-gradient(red, blue) ,
+list-style	linear-gradient(red, blue) auto	auto	image	outside
+list-style	linear-gradient(red, blue) ()
+list-style	linear-gradient(red, blue) -a	-a	image	outside
+list-style	linear-gradient(red, blue) --a	--a	image	outside
+list-style	symbols('a' 'b') none	symbols("a" "b")	none	outside
+list-style	symbols('a' 'b') NONE	symbols("a" "b")	none	outside
+list-style	symbols('a' 'b') inside	symbols("a" "b")	none	inside
+list-style	symbols('a' 'b') outside	symbols("a" "b")	none	outside
+list-style	symbols('a' 'b') Outside	symbols("a" "b")	none	outside
+list-style	symbols('a' 'b') disc
+list-style	symbols('a' 'b') decimal
+list-style	symbols('a' 'b') own-name
+list-style	symbols('a' 'b') lower-roman
+list-style	symbols('a' 'b') "- "
+list-style	symbols('a' 'b') 'none'
+list-style	symbols('a' 'b') url(a.png)	symbols("a" "b")	image	outside
+list-style	symbols('a' 'b') url("b.png")	symbols("a" "b")	image	outside
+list-style	symbols('a' 'b') linear-gradient(red, blue)	symbols("a" "b")	image	outside
+list-style	symbols('a' 'b') symbols('a' 'b')
+list-style	symbols('a' 'b') calc(1px)
+list-style	symbols('a' 'b') inherit
+list-style	symbols('a' 'b') initial
+list-style	symbols('a' 'b') default
+list-style	symbols('a' 'b') 1
+list-style	symbols('a' 'b') 2px
+list-style	symbols('a' 'b') 50%
+list-style	symbols('a' 'b') #a
+list-style	symbols('a' 'b') /
+list-style	symbols('a' 'b') ,
+list-style	symbols('a' 'b') auto
+list-style	symbols('a' 'b') ()
+list-style	symbols('a' 'b') -a
+list-style	symbols('a' 'b') --a
+list-style	calc(1px) none
+list-style	calc(1px) NONE
+list-style	calc(1px) inside
+list-style	calc(1px) outside
+list-style	calc(1px) Outside
+list-style	calc(1px) disc
+list-style	calc(1px) decimal
+list-style	calc(1px) own-name
+list-style	calc(1px) lower-roman
+list-style	calc(1px) "- "
+list-style	calc(1px) 'none'
+list-style	calc(1px) url(a.png)
+list-style	calc(1px) url("b.png")
+list-style	calc(1px) linear-gradient(red, blue)
+list-style	calc(1px) symbols('a' 'b')
+list-style	calc(1px) calc(1px)
+list-style	calc(1px) inherit
+list-style	calc(1px) initial
+list-style	calc(1px) default
+list-style	calc(1px) 1
+list-style	calc(1px) 2px
+list-style	calc(1px) 50%
+list-style	calc(1px) #a
+list-style	calc(1px) /
+list-style	calc(1px) ,
+list-style	calc(1px) auto
+list-style	calc(1px) ()
+list-style	calc(1px) -a
+list-style	calc(1px) --a
+list-style	inherit none
+list-style	inherit NONE
+list-style	inherit inside
+list-style	inherit outside
+list-style	inherit Outside
+list-style	inherit disc
+list-style	inherit decimal
+list-style	inherit own-name
+list-style	inherit lower-roman
+list-style	inherit "- "
+list-style	inherit 'none'
+list-style	inherit url(a.png)
+list-style	inherit url("b.png")
+list-style	inherit linear-gradient(red, blue)
+list-style	inherit symbols('a' 'b')
+list-style	inherit calc(1px)
+list-style	inherit inherit
+list-style	inherit initial
+list-style	inherit default
+list-style	inherit 1
+list-style	inherit 2px
+list-style	inherit 50%
+list-style	inherit #a
+list-style	inherit /
+list-style	inherit ,
+list-style	inherit auto
+list-style	inherit ()
+list-style	inherit -a
+list-style	inherit --a
+list-style	initial none
+list-style	initial NONE
+list-style	initial inside
+list-style	initial outside
+list-style	initial Outside
+list-style	initial disc
+list-style	initial decimal
+list-style	initial own-name
+list-style	initial lower-roman
+list-style	initial "- "
+list-style	initial 'none'
+list-style	initial url(a.png)
+list-style	initial url("b.png")
+list-style	initial linear-gradient(red, blue)
+list-style	initial symbols('a' 'b')
+list-style	initial calc(1px)
+list-style	initial inherit
+list-style	initial initial
+list-style	initial default
+list-style	initial 1
+list-style	initial 2px
+list-style	initial 50%
+list-style	initial #a
+list-style	initial /
+list-style	initial ,
+list-style	initial auto
+list-style	initial ()
+list-style	initial -a
+list-style	initial --a
+list-style	default none
+list-style	default NONE
+list-style	default inside
+list-style	default outside
+list-style	default Outside
+list-style	default disc
+list-style	default decimal
+list-style	default own-name
+list-style	default lower-roman
+list-style	default "- "
+list-style	default 'none'
+list-style	default url(a.png)
+list-style	default url("b.png")
+list-style	default linear-gradient(red, blue)
+list-style	default symbols('a' 'b')
+list-style	default calc(1px)
+list-style	default inherit
+list-style	default initial
+list-style	default default
+list-style	default 1
+list-style	default 2px
+list-style	default 50%
+list-style	default #a
+list-style	default /
+list-style	default ,
+list-style	default auto
+list-style	default ()
+list-style	default -a
+list-style	default --a
+list-style	1 none
+list-style	1 NONE
+list-style	1 inside
+list-style	1 outside
+list-style	1 Outside
+list-style	1 disc
+list-style	1 decimal
+list-style	1 own-name
+list-style	1 lower-roman
+list-style	1 "- "
+list-style	1 'none'
+list-style	1 url(a.png)
+list-style	1 url("b.png")
+list-style	1 linear-gradient(red, blue)
+list-style	1 symbols('a' 'b')
+list-style	1 calc(1px)
+list-style	1 inherit
+list-style	1 initial
+list-style	1 default
+list-style	1 1
+list-style	1 2px
+list-style	1 50%
+list-style	1 #a
+list-style	1 /
+list-style	1 ,
+list-style	1 auto
+list-style	1 ()
+list-style	1 -a
+list-style	1 --a
+list-style	2px none
+list-style	2px NONE
+list-style	2px inside
+list-style	2px outside
+list-style	2px Outside
+list-style	2px disc
+list-style	2px decimal
+list-style	2px own-name
+list-style	2px lower-roman
+list-style	2px "- "
+list-style	2px 'none'
+list-style	2px url(a.png)
+list-style	2px url("b.png")
+list-style	2px linear-gradient(red, blue)
+list-style	2px symbols('a' 'b')
+list-style	2px calc(1px)
+list-style	2px inherit
+list-style	2px initial
+list-style	2px default
+list-style	2px 1
+list-style	2px 2px
+list-style	2px 50%
+list-style	2px #a
+list-style	2px /
+list-style	2px ,
+list-style	2px auto
+list-style	2px ()
+list-style	2px -a
+list-style	2px --a
+list-style	50% none
+list-style	50% NONE
+list-style	50% inside
+list-style	50% outside
+list-style	50% Outside
+list-style	50% disc
+list-style	50% decimal
+list-style	50% own-name
+list-style	50% lower-roman
+list-style	50% "- "
+list-style	50% 'none'
+list-style	50% url(a.png)
+list-style	50% url("b.png")
+list-style	50% linear-gradient(red, blue)
+list-style	50% symbols('a' 'b')
+list-style	50% calc(1px)
+list-style	50% inherit
+list-style	50% initial
+list-style	50% default
+list-style	50% 1
+list-style	50% 2px
+list-style	50% 50%
+list-style	50% #a
+list-style	50% /
+list-style	50% ,
+list-style	50% auto
+list-style	50% ()
+list-style	50% -a
+list-style	50% --a
+list-style	#a none
+list-style	#a NONE
+list-style	#a inside
+list-style	#a outside
+list-style	#a Outside
+list-style	#a disc
+list-style	#a decimal
+list-style	#a own-name
+list-style	#a lower-roman
+list-style	#a "- "
+list-style	#a 'none'
+list-style	#a url(a.png)
+list-style	#a url("b.png")
+list-style	#a linear-gradient(red, blue)
+list-style	#a symbols('a' 'b')
+list-style	#a calc(1px)
+list-style	#a inherit
+list-style	#a initial
+list-style	#a default
+list-style	#a 1
+list-style	#a 2px
+list-style	#a 50%
+list-style	#a #a
+list-style	#a /
+list-style	#a ,
+list-style	#a auto
+list-style	#a ()
+list-style	#a -a
+list-style	#a --a
+list-style	/ none
+list-style	/ NONE
+list-style	/ inside
+list-style	/ outside
+list-style	/ Outside
+list-style	/ disc
+list-style	/ decimal
+list-style	/ own-name
+list-style	/ lower-roman
+list-style	/ "- "
+list-style	/ 'none'
+list-style	/ url(a.png)
+list-style	/ url("b.png")
+list-style	/ linear-gradient(red, blue)
+list-style	/ symbols('a' 'b')
+list-style	/ calc(1px)
+list-style	/ inherit
+list-style	/ initial
+list-style	/ default
+list-style	/ 1
+list-style	/ 2px
+list-style	/ 50%
+list-style	/ #a
+list-style	/ /
+list-style	/ ,
+list-style	/ auto
+list-style	/ ()
+list-style	/ -a
+list-style	/ --a
+list-style	, none
+list-style	, NONE
+list-style	, inside
+list-style	, outside
+list-style	, Outside
+list-style	, disc
+list-style	, decimal
+list-style	, own-name
+list-style	, lower-roman
+list-style	, "- "
+list-style	, 'none'
+list-style	, url(a.png)
+list-style	, url("b.png")
+list-style	, linear-gradient(red, blue)
+list-style	, symbols('a' 'b')
+list-style	, calc(1px)
+list-style	, inherit
+list-style	, initial
+list-style	, default
+list-style	, 1
+list-style	, 2px
+list-style	, 50%
+list-style	, #a
+list-style	, /
+list-style	, ,
+list-style	, auto
+list-style	, ()
+list-style	, -a
+list-style	, --a
+list-style	auto none	auto	none	outside
+list-style	auto NONE	auto	none	outside
+list-style	auto inside	auto	none	inside
+list-style	auto outside	auto	none	outside
+list-style	auto Outside	auto	none	outside
+list-style	auto disc
+list-style	auto decimal
+list-style	auto own-name
+list-style	auto lower-roman
+list-style	auto "- "
+list-style	auto 'none'
+list-style	auto url(a.png)	auto	image	outside
+list-style	auto url("b.png")	auto	image	outside
+list-style	auto linear-gradient(red, blue)	auto	image	outside
+list-style	auto symbols('a' 'b')
+list-style	auto calc(1px)
+list-style	auto inherit
+list-style	auto initial
+list-style	auto default
+list-style	auto 1
+list-style	auto 2px
+list-style	auto 50%
+list-style	auto #a
+list-style	auto /
+list-style	auto ,
+list-style	auto auto
+list-style	auto ()
+list-style	auto -a
+list-style	auto --a
+list-style	() none
+list-style	() NONE
+list-style	() inside
+list-style	() outside
+list-style	() Outside
+list-style	() disc
+list-style	() decimal
+list-style	() own-name
+list-style	() lower-roman
+list-style	() "- "
+list-style	() 'none'
+list-style	() url(a.png)
+list-style	() url("b.png")
+list-style	() linear-gradient(red, blue)
+list-style	() symbols('a' 'b')
+list-style	() calc(1px)
+list-style	() inherit
+list-style	() initial
+list-style	() default
+list-style	() 1
+list-style	() 2px
+list-style	() 50%
+list-style	() #a
+list-style	() /
+list-style	() ,
+list-style	() auto
+list-style	() ()
+list-style	() -a
+list-style	() --a
+list-style	-a none	-a	none	outside
+list-style	-a NONE	-a	none	outside
+list-style	-a inside	-a	none	inside
+list-style	-a outside	-a	none	outside
+list-style	-a Outside	-a	none	outside
+list-style	-a disc
+list-style	-a decimal
+list-style	-a own-name
+list-style	-a lower-roman
+list-style	-a "- "
+list-style	-a 'none'
+list-style	-a url(a.png)	-a	image	outside
+list-style	-a url("b.png")	-a	image	outside
+list-style	-a linear-gradient(red, blue)	-a	image	outside
+list-style	-a symbols('a' 'b')
+list-style	-a calc(1px)
+list-style	-a inherit
+list-style	-a initial
+list-style	-a default
+list-style	-a 1
+list-style	-a 2px
+list-style	-a 50%
+list-style	-a #a
+list-style	-a /
+list-style	-a ,
+list-style	-a auto
+list-style	-a ()
+list-style	-a -a
+list-style	-a --a
+list-style	--a none	--a	none	outside
+list-style	--a NONE	--a	none	outside
+list-style	--a inside	--a	none	inside
+list-style	--a outside	--a	none	outside
+list-style	--a Outside	--a	none	outside
+list-style	--a disc
+list-style	--a decimal
+list-style	--a own-name
+list-style	--a lower-roman
+list-style	--a "- "
+list-style	--a 'none'
+list-style	--a url(a.png)	--a	image	outside
+list-style	--a url("b.png")	--a	image	outside
+list-style	--a linear-gradient(red, blue)	--a	image	outside
+list-style	--a symbols('a' 'b')
+list-style	--a calc(1px)
+list-style	--a inherit
+list-style	--a initial
+list-style	--a default
+list-style	--a 1
+list-style	--a 2px
+list-style	--a 50%
+list-style	--a #a
+list-style	--a /
+list-style	--a ,
+list-style	--a auto
+list-style	--a ()
+list-style	--a -a
+list-style	--a --a
+list-style	disc  none  "- "
+list-style	inside lower-roman "- " decimal
+list-style	own-name own-name lower-roman disc inside
+list-style	disc decimal own-name
+list-style	'none' outside 'none' disc decimal
+list-style	"- " disc own-name
+list-style	NONE  'none'  disc  lower-roman
+list-style	() lower-roman inherit linear-gradient(red, blue) ,
+list-style	none 'none' url("b.png")
+list-style	Outside own-name Outside inside
+list-style	lower-roman decimal inside Outside 'none'
+list-style	-a 1 disc
+list-style	Outside url("b.png") lower-roman 'none'
+list-style	"- "  inside  'none'  url("b.png")  decimal
+list-style	lower-roman "- " Outside
+list-style	lower-roman decimal auto 2px
+list-style	Outside NONE none disc Outside
+list-style	outside NONE url("b.png")	none	image	outside
+list-style	own-name outside "- " own-name
+list-style	none initial inside auto url("b.png")
+list-style	disc  none  own-name
+list-style	inside url(a.png) own-name none
+list-style	inside Outside 'none' url("b.png") NONE
+list-style	-a 'none' --a
+list-style	"- " own-name none disc
+list-style	disc url(a.png) "- " inside outside
+list-style	decimal 'none' own-name
+list-style	-a  default  50%  calc(1px)
+list-style	"- " "- " decimal Outside none
+list-style	'none' lower-roman none
+list-style	none lower-roman url("b.png") decimal
+list-style	--a "- " / url("b.png") NONE
+list-style	disc url("b.png") none
+list-style	own-name 'none' own-name own-name
+list-style	'none'  url(a.png)  NONE  none  none
+list-style	--a / "- "
+list-style	disc 'none' NONE inside
+list-style	Outside none none NONE own-name
+list-style	'none' "- " outside
+list-style	-a initial calc(1px) outside
+list-style	"- " outside 'none' disc "- "
+list-style	disc  inside  NONE	disc	none	inside
+list-style	decimal outside outside NONE
+list-style	url(a.png) own-name default 50% lower-roman
+list-style	'none' disc none
+list-style	"- " inside NONE inside
+list-style	Outside 'none' lower-roman url("b.png") NONE
+list-style	decimal  none  'none'  url("b.png")
+list-style	Outside Outside "- " none inside
+list-style	decimal 'none' "- "
+list-style	disc decimal url("b.png") 1
+list-style	lower-roman "- " own-name outside outside
+list-style	lower-roman "- " "- "
+list-style	none url("b.png") url(a.png) url(a.png)
+list-style	auto  NONE  outside  Outside  symbols('a' 'b')
+list-style	Outside outside inside
+list-style	'none' none inside decimal
+list-style	'none' own-name own-name none none
+list-style	default lower-roman -a
+list-style	inside outside Outside outside
+list-style	none outside NONE disc inside
+list-style	inside  none  "- "	"- "	none	inside
+list-style	50% 50% / calc(1px)
+list-style	none lower-roman 'none' own-name inside
+list-style	lower-roman NONE none
+list-style	url(a.png) disc Outside url("b.png")
+list-style	-a 1 2px --a "- "
+list-style	outside decimal Outside
+list-style	own-name  outside  url("b.png")  url("b.png")
+list-style	inside outside NONE "- " url(a.png)
+list-style	"- " inside inherit
+list-style	lower-roman NONE "- " url(a.png)
+list-style	"- " inside disc lower-roman url(a.png)
+list-style	none 'none' outside	"none"	none	outside
+list-style	NONE url(a.png) Outside lower-roman
+list-style	url("b.png")  disc  'none'  Outside  inside
+list-style	inside inside url(a.png)	inside	image	inside
+list-style	own-name none lower-roman url("b.png")
+list-style	/ decimal url(a.png) -a --a
+list-style	own-name decimal own-name
+list-style	NONE url(a.png) disc 'none'
+list-style	'none' own-name decimal NONE url("b.png")
+list-style	none  /  symbols('a' 'b')
+list-style	"- " "- " 'none' Outside
+list-style	'none' 'none' disc Outside decimal
+list-style	url(a.png) outside inside	inside	image	outside
+list-style	default --a / 50%
+list-style	Outside "- " inside Outside url("b.png")
+list-style	decimal lower-roman "- "
+list-style	decimal  url("b.png")  'none'  lower-roman
+list-style	Outside NONE "- " symbols('a' 'b') --a
+list-style	NONE lower-roman decimal
+list-style	url("b.png") decimal 'none' NONE
+list-style	lower-roman inside outside Outside 'none'
+list-style	linear-gradient(red, blue) --a -a
+list-style	Outside 'none' disc decimal
+list-style	'none'  'none'  outside  Outside  Outside
+list-style	NONE outside "- "	"- "	none	outside
+list-style	calc(1px) 50% initial initial
+list-style	Outside url("b.png") NONE 'none' inside
+list-style	url("b.png") url(a.png) inside
+list-style	url("b.png") 'none' own-name lower-roman
+list-style	outside  url("b.png")  none	none	image	outside
+list-style	inside decimal NONE 'none'
+list-style	url("b.png") url(a.png) none disc disc
+list-style	NONE "- " disc decimal
+list-style	NONE disc decimal decimal none
+list-style	none disc url("b.png")
+list-style	Outside  inherit  url(a.png)  1
+list-style	disc 'none' NONE disc NONE
+list-style	lower-roman Outside Outside
+list-style	url(a.png) outside decimal lower-roman
+list-style	url(a.png) none url(a.png)
+list-style	disc NONE NONE url("b.png")
+list-style	decimal  none  own-name  inside  outside
+list-style	url(a.png) calc(1px) url("b.png")
+list-style	own-name none lower-roman "- "
+list-style	none Outside Outside Outside outside
+list-style	disc outside url(a.png)	disc	image	outside
+list-style	NONE NONE own-name decimal inside
+list-style	outside  url(a.png)  own-name	own-name	image	outside
+list-style	url(a.png) lower-roman inside url(a.png)
+list-style	url("b.png") 1 NONE symbols('a' 'b') disc
+list-style	none none 'none'
+list-style	own-name "- " own-name disc
+list-style	Outside "- " url("b.png") 'none' inside
+list-style	1 'none' "- "
+list-style	url("b.png")  "- "  decimal  inside
+list-style	own-name "- " inside url("b.png") inside
+list-style	disc lower-roman 'none'
+list-style	1 decimal "- " none
+list-style	NONE outside NONE lower-roman inside
+list-style	"- " none inside	"- "	none	inside
+list-style	Outside url("b.png") disc outside
+list-style	'none'  disc  inside  default  outside
+list-style	NONE Outside outside	outside	none	outside
+list-style	url("b.png") none decimal Outside
+list-style	'none' "- " url(a.png) NONE lower-roman
+list-style	symbols('a' 'b') own-name #a
+list-style	"- " 'none' inside inside
+list-style	Outside inside 'none' url("b.png") lower-roman
+list-style	url(a.png)  NONE  Outside	none	image	outside
+list-style	inside "- " "- " lower-roman url(a.png)
+list-style	'none' disc "- "
+list-style	outside url(a.png) lower-roman NONE
+list-style	default linear-gradient(red, blue) 50% , inside
+list-style	outside none 'none'	"none"	none	outside
+list-style	"- "  outside  outside  'none'
+list-style	url(a.png) none NONE decimal decimal
+list-style	default none outside
+list-style	url("b.png") own-name decimal none
+list-style	url("b.png") url(a.png) outside disc url("b.png")
+list-style	lower-roman disc "- "
+list-style	--a decimal #a Outside
+list-style	none  inside  decimal  Outside  none
+list-style	'none' inside url("b.png")	"none"	image	inside
+list-style	url(a.png) 'none' Outside url("b.png")
+list-style	default url("b.png") disc () /
+list-style	url(a.png) url("b.png") disc
+list-style	own-name url("b.png") url(a.png) inside
+list-style	inside "- " Outside lower-roman disc
+list-style	url(a.png)  symbols('a' 'b')  none
+list-style	"- " inside outside url(a.png)
+list-style	outside Outside disc url(a.png) inside
+list-style	url(a.png) url("b.png") url("b.png")
+list-style	inside "- " "- " url("b.png") own-name
+list-style	url("b.png") url("b.png") lower-roman
+list-style	none  url(a.png)  url("b.png")  'none'
+list-style	own-name none disc
+list-style	url(a.png) 'none' 'none' disc
+list-style	disc Outside lower-roman decimal url(a.png)
+list-style	disc 'none' calc(1px)
+list-style	'none' lower-roman disc url("b.png")
+list-style	disc  disc  'none'  own-name  none
+list-style	decimal url(a.png) disc
+list-style	-a url(a.png) inherit -a
+list-style	"- " url("b.png") inside inside lower-roman
+list-style	url(a.png) Outside none	none	image	outside
+list-style	url("b.png") Outside 'none' decimal
+list-style	initial disc , decimal own-name
+list-style	disc  url(a.png)  disc
+list-style	NONE own-name decimal "- "
+list-style	disc decimal decimal "- " outside
+list-style	50% url("b.png") --a
+list-style	outside inside Outside own-name
+list-style	lower-roman url(a.png) 'none' own-name "- "
+list-style	inside NONE none	none	none	inside
+list-style	disc  NONE  ()  linear-gradient(red, blue)
+list-style	outside 'none' disc "- " NONE
+list-style	own-name inside 'none'
+list-style	'none' none own-name Outside
+list-style	symbols('a' 'b') #a lower-roman calc(1px) "- "
+list-style	NONE outside lower-roman	lower-roman	none	outside
+list-style	lower-roman lower-roman NONE own-name
+list-style	url("b.png")  url(a.png)  inside  Outside  disc
+list-style	calc(1px) --a default
+list-style	outside disc NONE none
+list-style	outside Outside NONE disc "- "
+list-style	inside own-name Outside
+list-style	NONE lower-roman 1 url("b.png")
+list-style	none url(a.png) url(a.png) decimal decimal
+list-style	outside  url("b.png")  none	none	image	outside
+list-style	'none' 'none' lower-roman lower-roman
+list-style	none url("b.png") --a symbols('a' 'b') Outside
+list-style	disc url("b.png") Outside	disc	image	outside
+list-style	disc url(a.png) Outside url("b.png")
+list-style	NONE inside disc url("b.png") "- "
+list-style	"- " disc ,
+list-style	outside  decimal  NONE  "- "
+list-style	none disc outside inside own-name
+list-style	none decimal url(a.png)
+list-style	50% url(a.png) / symbols('a' 'b')
+list-style	url("b.png") lower-roman disc url(a.png) decimal
+list-style	own-name url(a.png) NONE
+list-style	outside inside own-name Outside
+list-style	decimal url(a.png) url("b.png")
+list-style	Outside url(a.png) none NONE
+list-style	own-name lower-roman inside "- " url(a.png)
+list-style	calc(1px) outside 1
+list-style	Outside 'none' own-name url("b.png")
+list-style	lower-roman lower-roman 'none' 'none' url(a.png)
+list-style	NONE  inside  Outside	Outside	none	inside
+list-style	own-name url(a.png) url("b.png") lower-roman lower-roman
+list-style	disc 'none' "- "
+list-style	lower-roman "- " url("b.png") disc
+list-style	'none' lower-roman outside
+list-style	own-name  disc  disc  "- "
+list-style	outside lower-roman url("b.png") url(a.png) decimal
+list-style	default 2px NONE
+list-style	decimal disc none Outside
+list-style	"- " inside 'none' url(a.png) "- "
+list-style	url(a.png) decimal "- "
+list-style	, initial lower-roman disc
+list-style	disc  "- "  lower-roman  'none'  own-name
+list-style	lower-roman url("b.png") lower-roman
+list-style	url("b.png") "- " url(a.png) Outside
+list-style	own-name --a NONE calc(1px) disc
+list-style	own-name lower-roman "- "
+list-style	inside decimal none Outside
+list-style	inside outside url(a.png) none "- "
+list-style	Outside  "- "  auto
+list-style	none 'none' inside outside
+list-style	NONE 'none' none Outside inside
+list-style	none own-name inside	own-name	none	inside
+list-style	, inherit -a "- "
+list-style	lower-roman Outside 'none' lower-roman url(a.png)
+list-style	'none' decimal Outside
+list-style	url("b.png")  inside  "- "  NONE
+list-style	auto --a disc symbols('a' 'b') url(a.png)
+list-style	'none' lower-roman inside
+list-style	'none' own-name outside url(a.png)
+list-style	NONE url("b.png") outside outside lower-roman
+list-style	lower-roman none 50%
+list-style	decimal outside own-name outside
+list-style	decimal  own-name  own-name  url(a.png)  "- "
+list-style	none url("b.png") 'none'
+list-style	own-name none url(a.png) own-name 'none'
+list-style	outside url("b.png") Outside	Outside	image	outside
+list-style	url(a.png) inside own-name url("b.png")
+list-style	1 outside own-name inside linear-gradient(red, blue)
+list-style	lower-roman  NONE  disc
+list-style	Outside Outside url("b.png") lower-roman
+list-style	url(a.png) 'none' url(a.png) decimal "- "
+list-style	, auto inside
+list-style	none outside url(a.png) NONE
+list-style	decimal NONE decimal inside url("b.png")
+list-style	decimal outside "- "
+list-style	lower-roman  url(a.png)  disc  calc(1px)
+list-style	disc lower-roman "- " disc 'none'
+list-style	"- " outside inside
+list-style	Outside disc 'none' decimal
+list-style	auto auto / Outside inside
+list-style	none decimal inside	decimal	none	inside
+list-style	'none' inside inside "- "
+list-style	own-name  lower-roman  none  outside  own-name
+list-style	-a symbols('a' 'b') 2px
+list-style	outside none 'none' decimal
+list-style	url(a.png) url(a.png) 'none' Outside Outside
+list-style	inside decimal NONE	decimal	none	inside
+list-style	url(a.png) inside none url("b.png") inside
+list-style	own-name  "- "  "- "
+list-style	url("b.png") inside none none
+list-style	url(a.png) none auto lower-roman --a
+list-style	none url(a.png) none
+list-style	inside 'none' none 'none'
+list-style	NONE disc own-name 'none' Outside
+list-style	symbols('a' 'b') url("b.png") 'none'
+list-style	none  url(a.png)  decimal  Outside
+list-style	"- " own-name none decimal outside
+list-style	disc inside Outside
+list-style	50% initial 50% ,
+list-style	NONE url("b.png") decimal 'none' none
+list-style	NONE none url("b.png")
+list-style	decimal 'none' lower-roman disc
+list-style	inside  ()  50%  Outside  -a
+list-style	none disc Outside	disc	none	outside
+list-style	decimal url(a.png) lower-roman lower-roman
+list-style	'none' url(a.png) decimal inside "- "
+list-style	outside () 2px
+list-style	decimal decimal lower-roman decimal
+list-style	url("b.png") 'none' outside none own-name
+list-style	'none'  none  none
+list-style	2px , disc disc
+list-style	NONE disc none NONE outside
+list-style	none decimal none
+list-style	outside inside lower-roman NONE
+list-style	decimal Outside lower-roman 'none' inside
+list-style	url(a.png) none url(a.png)
+list-style	'none'  url("b.png")  'none'  Outside
+list-style	outside NONE own-name none url("b.png")
+list-style	-a inherit 1
+list-style	NONE disc lower-roman none
+list-style	outside disc "- " decimal Outside
+list-style	none outside lower-roman	lower-roman	none	outside
+list-style	linear-gradient(red, blue) 50% NONE decimal
+list-style	disc  inside  none  none  NONE
+list-style	none own-name decimal
+list-style	inside NONE 'none' NONE
+list-style	none / disc disc ,
+list-style	lower-roman 'none' inside
+list-style	'none' NONE 'none' none
+list-style	url(a.png) Outside NONE none "- "
+list-style	none  outside  50%
+list-style	url("b.png") url("b.png") decimal url("b.png")
+list-style	disc lower-roman decimal "- " "- "
+list-style	url(a.png) outside url(a.png)
+list-style	outside symbols('a' 'b') #a ,
+list-style	Outside outside decimal outside decimal
+list-style	lower-roman url(a.png) own-name
+list-style	disc  lower-roman  lower-roman  disc
+list-style	lower-roman url(a.png) url(a.png)
+list-style	lower-roman url(a.png) decimal url(a.png)
+list-style	inside none NONE none lower-roman
+list-style	inherit lower-roman none
+list-style	inside lower-roman lower-roman NONE
+list-style	Outside  lower-roman  "- "  "- "  decimal
+list-style	"- " lower-roman lower-roman
+list-style	none 1 inside decimal
+list-style	'none' Outside outside 'none' url("b.png")
+list-style	inside none lower-roman	lower-roman	none	inside
+list-style	outside 'none' inside decimal
+list-style	2px #a inherit auto initial
+list-style	decimal  disc  inside
+list-style	url("b.png") lower-roman Outside 'none'
+list-style	none inside disc 'none' NONE
+list-style	url(a.png) 'none' inside url("b.png")
+list-style	lower-roman lower-roman outside "- " disc
+list-style	decimal lower-roman url("b.png")
+list-style	"- "  50%  -a  50%
+list-style	outside 'none' NONE NONE none
+list-style	outside url(a.png) lower-roman	lower-roman	image	outside
+list-style	none url(a.png) outside outside
+list-style	lower-roman url(a.png) url(a.png)
+list-style	inside outside inside outside
+list-style	inside  NONE  none  decimal  own-name
+list-style	() 1 1
+list-style	own-name decimal 'none' own-name
+list-style	"- " own-name url("b.png") outside inside
+list-style	decimal lower-roman none
+list-style	() 'none' , 2px
+list-style	disc 'none' "- " Outside inside
+list-style	outside  url("b.png")  decimal	decimal	image	outside
+list-style	inside Outside outside decimal
+list-style	none 'none' url(a.png) url("b.png") 2px
+list-style	url(a.png) disc Outside	disc	image	outside
+list-style	outside "- " url(a.png) own-name
+list-style	"- " NONE outside own-name "- "
+list-style	, calc(1px) own-name
+list-style	url(a.png)  url("b.png")  NONE  outside
+list-style	lower-roman 'none' lower-roman url("b.png") 'none'
+list-style	outside "- " 'none'
+list-style	#a url("b.png") disc outside
+list-style	decimal outside "- " lower-roman url("b.png")
+list-style	lower-roman lower-roman disc
+list-style	none disc decimal 'none'
+list-style	disc disc url("b.png")
+list-style	"- " "- " own-name none
+list-style	none decimal decimal url("b.png") own-name
+list-style	2px calc(1px) "- "
+list-style	own-name decimal decimal Outside
+list-style	inside NONE 'none' url("b.png") "- "
+list-style	Outside  Outside  url("b.png")	Outside	image	outside
+list-style-type	'none' 'none'
+list-style-type	disc lower-roman
+list-style-type	NONE Outside
+list-style-type	"- " url(a.png)
+list-style-type	"- " url("b.png")
+list-style-type	disc "- "
+list-style-type	none 'none'
+list-style-type	outside lower-roman
+list-style-type	disc none
+list-style-type	lower-roman lower-roman
+list-style-type	url(a.png) NONE
+list-style-type	'none' 'none'
+list-style-type	url(a.png) inside
+list-style-type	none lower-roman
+list-style-type	disc 'none'
+list-style-type	url("b.png") lower-roman
+list-style-type	outside 'none'
+list-style-type	disc none
+list-style-type	disc disc
+list-style-type	Outside Outside
+list-style-type	outside outside
+list-style-type	lower-roman decimal
+list-style-type	Outside Outside
+list-style-type	lower-roman disc
+list-style-type	NONE outside
+list-style-type	inside lower-roman
+list-style-type	NONE own-name
+list-style-type	'none' decimal
+list-style-type	disc 'none'
+list-style-type	NONE "- "
+list-style-type	decimal outside
+list-style-type	decimal url(a.png)
+list-style-type	decimal Outside
+list-style-type	disc url("b.png")
+list-style-type	disc lower-roman
+list-style-type	Outside url(a.png)
+list-style-type	own-name NONE
+list-style-type	outside url("b.png")
+list-style-type	outside 'none'
+list-style-type	url("b.png") outside
+list-style-image	inside NONE
+list-style-image	'none' url("b.png")
+list-style-image	none NONE
+list-style-image	lower-roman decimal
+list-style-image	decimal lower-roman
+list-style-image	none NONE
+list-style-image	none url("b.png")
+list-style-image	outside none
+list-style-image	url(a.png) outside
+list-style-image	outside Outside
+list-style-image	url(a.png) url(a.png)
+list-style-image	Outside lower-roman
+list-style-image	lower-roman url("b.png")
+list-style-image	disc lower-roman
+list-style-image	outside url("b.png")
+list-style-image	inside url(a.png)
+list-style-image	disc url(a.png)
+list-style-image	inside "- "
+list-style-image	inside url(a.png)
+list-style-image	own-name inside
+list-style-image	NONE inside
+list-style-image	'none' Outside
+list-style-image	outside url(a.png)
+list-style-image	outside url(a.png)
+list-style-image	none url("b.png")
+list-style-image	Outside 'none'
+list-style-image	own-name Outside
+list-style-image	disc 'none'
+list-style-image	NONE inside
+list-style-image	lower-roman url(a.png)
+list-style-image	"- " decimal
+list-style-image	url(a.png) Outside
+list-style-image	disc decimal
+list-style-image	inside own-name
+list-style-image	lower-roman url(a.png)
+list-style-image	'none' inside
+list-style-image	none disc
+list-style-image	url("b.png") decimal
+list-style-image	outside NONE
+list-style-image	url(a.png) url(a.png)

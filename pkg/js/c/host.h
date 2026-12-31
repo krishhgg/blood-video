@@ -1,5 +1,6 @@
-/* C side of bvideo.js. One host owns one QuickJS-ng runtime and context. It
- * creates no threads and takes no locks: any thread may call it, one at a time. */
+/* C side of bvideo.js. One host owns one QuickJS-ng runtime and context. Any
+ * thread may call it, one at a time. Caches belong to the process: any number of threads may use them at once,
+ * and one lock guards the list of them. Nothing here creates threads. */
 #ifndef BVJS_HOST_H
 #define BVJS_HOST_H
 
@@ -27,7 +28,7 @@
 typedef struct BvjsConfig {
     uint64_t max_stack_bytes;
     uint64_t memory_limit_bytes; /* 0 = no limit. The parser may take more, and one block may go over by its rounding, see README.md. */
-    uint64_t max_source_bytes;   /* also for eval() and new Function(), 0 = BVJS_MAX_SOURCE */
+    uint64_t max_source_bytes;   /* also for eval() and new Function(), but not for a cache, 0 = BVJS_MAX_SOURCE */
     uint64_t random_seed;
     double epoch_ms;
     double wait_limit_ms; /* virtual time one frame may wait for */
@@ -64,19 +65,29 @@ void bvjs_close(uint64_t host);
 /* After BVJS_OUT_OF_MEMORY, _EXCEPTION, _BAD_FRAME_RESULT, _STALLED, _WAIT_LIMIT or _RUN_LIMIT from a
  * call that ran the bundle, every later call returns BVJS_FAILED. */
 
-/* Runs a bundle. `cache` comes from bvjs_compile for the same name and source, or is empty. */
-int32_t bvjs_load(uint64_t host, const uint8_t *name, size_t name_len,
-                  const uint8_t *source, size_t source_len,
-                  const uint8_t *cache, size_t cache_len);
+/* Compiles a bundle without running it, and gives the number of a cache, or 0 with an error. Every number that was given
+ * needs one bvjs_cache_close. */
 int32_t bvjs_compile(uint64_t host, const uint8_t *name, size_t name_len,
-                     const uint8_t *source, size_t source_len);
+                     const uint8_t *source, size_t source_len, uint64_t *cache);
+/* Puts the text, which must be UTF-8, into bloodVideo.inputProps. It does not look at it. BVJS_BAD_INPUT after a load has
+ * begun. After any error, what was there before stays, so do not load the bundle then. */
+int32_t bvjs_set_input_props(uint64_t host, const uint8_t *props, size_t props_len);
+/* Runs a bundle from a cache. Several threads may do this with the same cache at once. BVJS_BAD_CACHE if it was closed. */
+int32_t bvjs_load(uint64_t host, uint64_t cache);
+int32_t bvjs_load_source(uint64_t host, const uint8_t *name, size_t name_len,
+                         const uint8_t *source, size_t source_len);
+/* Runtimes that have loaded the cache go on. Does nothing for a number that was closed. */
+void bvjs_cache_close(uint64_t cache);
+/* Once after a failed load: what the handler of bloodVideo.onFailedLoad returns, as JSON in the output. An error if there is none,
+ * if the load failed for lack of memory or time, or if the handler fails. Every other call still returns BVJS_FAILED. */
+int32_t bvjs_load_problems(uint64_t host);
 int32_t bvjs_render(uint64_t host, uint32_t frame, double time_ms);
 
 /* The frame handler may return a promise. Rendering then runs timers in virtual time until it settles. */
 
 /* JSON list of compositions in the output. */
 int32_t bvjs_compositions(uint64_t host, const uint8_t *props_json, size_t props_len);
-/* SceneOps bytes in the output, a JSON list in the diagnostics, and { fonts, stack } as JSON in the details. */
+/* SceneOps bytes in the output, a JSON list in the diagnostics, and { made, fonts, stack } as JSON in the details. */
 int32_t bvjs_evaluate(uint64_t host, const uint8_t *composition, size_t composition_len,
                       const uint8_t *props_json, size_t props_len, uint32_t frame, double time_ms);
 uint64_t bvjs_diagnostics_len(uint64_t host);
@@ -84,7 +95,7 @@ uint64_t bvjs_diagnostics_read(uint64_t host, uint8_t *out, size_t out_len);
 uint64_t bvjs_details_len(uint64_t host);
 uint64_t bvjs_details_read(uint64_t host, uint8_t *out, size_t out_len);
 
-/* Bytes of the last call: the frame, list or cache if it returned BVJS_OK, else the error text. */
+/* Bytes of the last call: the frame or list if it returned BVJS_OK, else the error text. */
 /* For a caller that finds the result of a call wrong. Every later call then returns BVJS_FAILED. */
 void bvjs_mark_failed(uint64_t host);
 

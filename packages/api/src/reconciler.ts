@@ -2,8 +2,9 @@ import { createContext, type ReactNode } from "react";
 import createReconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants.js";
 import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh } from "./environment.ts";
+import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
-import { type Diagnostic, refuse } from "./problem.ts";
+import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 import { ID_PREFIX } from "./style.ts";
 import { append, type Container, HostElement, type HostNode, HostText, NO_NODES, onlyText, place, type Props, take } from "./tree.ts";
@@ -40,16 +41,37 @@ function publicInstance(node: HostNode): object {
   const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
   const report = (part: string | symbol) =>
     refuse("elementAccess", `${tag} ref: ${String(part)}`, "there is no DOM element behind this ref", "Calculate sizes and positions in the component.", source);
-  return new Proxy({}, { get: (_, part) => (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
+  const listeners = quietListeners((part, why) => refuse("elementAccess", `${tag} ref: ${part}`, why, LISTENER_FIX, source), null);
+  return new Proxy({}, { get: (_, part) => part === "addEventListener" || part === "removeEventListener" ? listeners[part] : (typeof part === "symbol" || part === "then" || part === "toJSON" ? undefined : report(part)), set: (_, part) => report(part) });
 }
 const instances = new WeakMap<HostNode, object>();
+
+/** The tag of the element that createPortal() of react-dom gives. No tag that a project writes has a space. */
+export const PORTAL = "react-dom createPortal";
+const inPackage = ({ file }: SourcePosition) => /(^|\/)node_modules\//.test(file);
+/** The place of what is in the portal, or of the nearest element around it, that the project itself has written. */
+function placeOfPortal(within: unknown, around: Fiber | null): SourcePosition | null {
+  const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
+  const own = (props: unknown) => {
+    const found = isObject(props) ? sourceOf(props) : null;
+    return found !== null && !inPackage(found) ? found : null;
+  };
+  let found = isObject(within) && "props" in within ? own(within.props) : null;
+  for (let fiber = around; found === null && fiber !== null; fiber = fiber.return) found = own(fiber.memoizedProps);
+  return found;
+}
+function refusePortal({ within, by }: Props, fiber: Fiber): never {
+  const who = typeof by === "string" ? `. The npm package "${by}" calls it` : "";
+  refuse("reactDom", "react-dom: createPortal", `it puts elements into another part of a page, and there is no page here${who}`, "Return the elements from the component itself. For a dialog, a menu or a tooltip of a package, look for a way to show it without a portal.", placeOfPortal(within, fiber.return));
+}
 
 const reconciler = createReconciler({
   supportsMutation: true,
   supportsPersistence: false,
   supportsHydration: false,
   isPrimaryRenderer: true,
-  createInstance(type: string, props: Props) {
+  createInstance(type: string, props: Props, _root: unknown, _context: unknown, fiber: Fiber) {
+    if (type === PORTAL) refusePortal(props, fiber);
     if (type === "") refuse("componentProp", "an element without a name", "a tag cannot be empty", "Check the value that is used as the tag.", sourceOf(props));
     return new HostElement(type, props);
   },

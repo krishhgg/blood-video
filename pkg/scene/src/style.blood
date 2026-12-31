@@ -79,13 +79,21 @@ pub struct TextStyle {
     /// In order of preference. Empty means the browser's own choice.
     pub families: Vec<str> = []
     pub size: f64 = 16.0
+    /// Whether an element up to here has a size that is more than a share of its parent's, in `px` or `rem`.
+    pub has_size: bool = false
     pub weight: u32 = 400
+    pub italic: bool = false
     pub line_height: LineHeight = .Normal
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
     pub wraps: bool = true
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
+    /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
+    pub has_marker: bool = true
+    pub has_marker_image: bool = false
+    /// Whether this is in a list, at any depth.
+    pub in_list: bool = false
     /// The nearest `lang` attribute. The pages of a Remotion project are in English, as recorded in
     /// `fixtures/title-card/reference/linux-x64/values/page.json`.
     pub language: Option<str> = .Some("en")
@@ -95,6 +103,8 @@ pub struct Style {
     pub text: TextStyle = TextStyle {}
 
     pub display: Display = .Inline
+    /// `display: list-item`, which is a block with a marker.
+    pub is_list_item: bool = false
     pub position: Position = .Static
     /// `z-index`, or none for `auto`.
     pub layer: Option<i64> = .None

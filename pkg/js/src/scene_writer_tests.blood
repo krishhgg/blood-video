@@ -3,7 +3,7 @@ namespace bvideo.js
 priv fn render_once(source: str) -> Vec<u8> needs { Engine } fails { Error } {
     let rt = Runtime.open(Config {})?
     defer Runtime.close(move rt)
-    rt.load("writer.js", source)?
+    rt.load_source("writer.js", source)?
     rt.render(0, 0.0)?
 }
 
@@ -173,7 +173,7 @@ test "the largest message needs no more than its own size while it is written" {
         // 64 MiB for the message, as much for its copy, and 32 for the text. With twice the buffer it would be 224.
         let rt = Runtime.open(Config { memory_limit_bytes: 199229440 })?
         defer Runtime.close(move rt)
-        rt.load("a.js", r#"
+        rt.load_source("a.js", r#"
             const size = 64 * 1024 * 1024, half = "x".repeat(size / 2 - 1000);
             bloodVideo.onFrame(() => {
                 const w = new bloodVideo.SceneWriter(0);

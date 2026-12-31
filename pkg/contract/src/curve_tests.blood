@@ -1,0 +1,95 @@
+namespace bvideo.contract
+
+/// The exponents of the curves in CSS Color 4.
+priv const EXPONENTS: [f64; 9] = [2.4, 0.4166666666666667, 0.3333333333333333, 0.45, 2.2222222222222223, 2.19921875, 0.4547069271758437, 1.8, 0.5555555555555556]
+
+test "powers are those of the mathematics library, and have the same bits everywhere" {
+    let hash = std.bytes.Bytes.new()
+    let worst = 0.0f64
+    for y in EXPONENTS {
+        for i in 0..20001u64 {
+            // Small and large ones, and evenly between 0 and 2.
+            let x = if i % 2 == 0 { i.to_f64() / 10000.0 + 0.00001 } else { std.f64.exp2(i.to_f64() / 300.0 - 33.0) }
+            let ours = power(x, y)
+            let theirs = std.f64.pow(x, y)
+            worst = std.f64.max(worst, (ours / theirs - 1.0).abs())
+            if i % 2 == 0 { hash.push_u64_le(ours.to_bits()) }
+        }
+    }
+    assert worst < 1e-13
+    assert std.enc.hex_str(std.crypto.sha256(hash)) == "a3b0b91e65a556e68ce7556dc27ea78053d83d08ca989f95e993040dceb4d1cb"
+}
+
+test "powers without any library" {
+    for i in 1..2000u64 {
+        let x = i.to_f64() / 700.0
+        assert (power(x, 0.5) / x.sqrt() - 1.0).abs() < 1e-13
+        assert (power(x, 3.0) / (x * x * x) - 1.0).abs() < 1e-13
+        let root = cube_root(x)
+        assert (root * root * root / x - 1.0).abs() < 1e-13
+        assert cube_root(-x) == -root
+    }
+    assert power(1.0, 2.4) == 1.0 && power(0.0, 2.4) == 0.0 && power(-1.0, 2.0) == 0.0
+    assert cube_root(0.0) == 0.0
+    assert (power(2.0, 100.0) / 1267650600228229401496703205376.0 - 1.0).abs() < 1e-13
+}
+
+test "powers of very large and very small numbers" {
+    let inf = 1.0f64 / 0.0
+    let nan = inf - inf
+    let worst = 0.0f64
+    let n = 0u64
+    for y in EXPONENTS {
+        for i in 0..4200u64 {
+            // From 2^-1074 to 2^1024, with steps of a half in the exponent.
+            let x = std.f64.exp2(i.to_f64() / 2.0 - 1074.0)
+            let theirs = std.f64.pow(x, y)
+            let ours = power(x, y)
+            if theirs.is_infinite() || theirs == 0.0 { assert ours == theirs } else if theirs > 2.3e-308 {
+                worst = std.f64.max(worst, (ours / theirs - 1.0).abs())
+                n += 1
+            }
+        }
+    }
+    assert worst < 2.5e-13 && n == 28660
+    // The smallest number there is, and one below 2^-1022.
+    assert (cube_root(5e-324) / 1.7031839360032603e-108 - 1.0).abs() < 1e-13
+    assert (cube_root(1e-310) / 4.6415888336127784e-104 - 1.0).abs() < 1e-13 && cube_root(-1e-310) == -cube_root(1e-310)
+    // A result below 2^-1022 has fewer digits.
+    assert (power(1e-155, 2.0) / 1e-310 - 1.0).abs() < 1e-10
+    assert power(1e200, 2.0) == inf && power(1e-200, 2.0) == 0.0 && power(1e200, -2.0) == 0.0 && power(1e-200, -2.0) == inf
+    assert power(2.0, 1e308) == inf && power(0.5, 1e308) == 0.0 && power(1.0, 1e308) == 1.0
+    assert power(inf, 2.4) == inf && power(inf, -1.0) == 0.0 && power(inf, 0.0) == 1.0 && power(-inf, 2.0) == 0.0
+    assert cube_root(inf) == inf && cube_root(-inf) == -inf
+    for x in [1.7976931348623157e308f64, 5e-324, 0.1, inf] { assert power(x, 1.0) == x && power(-x, 1.0) == 0.0 && signed_power(-x, 1.0) == -x }
+    // Below the largest number by 2e-12 of it, other exponents still have a result.
+    assert (power(1.340780792993e154, 2.0) / 1.340780792993e154 / 1.340780792993e154 - 1.0).abs() < 2.5e-13
+    for bad in [power(nan, 1.0), power(1.0, nan), power(1.0, inf), power(-1.0, nan), signed_power(nan, 1.0), cube_root(nan), srgb_encoded(nan), srgb_linear(nan)] { assert bad.is_nan() }
+}
+
+test "the curve of sRGB has a value for every number" {
+    let inf = 1.0f64 / 0.0
+    assert srgb_linear(1e150) == inf && srgb_linear(-1e150) == -inf && srgb_linear(inf) == inf && srgb_linear(-inf) == -inf
+    assert (srgb_linear(1e100) / std.f64.pow(1e100 / 1.055, 2.4) - 1.0).abs() < 1e-12
+    assert srgb_encoded(inf) == inf && srgb_encoded(-inf) == -inf && (srgb_encoded(1e300) / (1.055 * 1e125) - 1.0).abs() < 1e-12
+    assert srgb_encoded(1e-310) == 12.92 * 1e-310 && srgb_linear(1e-310) == 1e-310 / 12.92
+}
+
+test "the step in the curve of sRGB is that of the standard" {
+    let joint = 0.0031308f64
+    assert srgb_encoded(joint) == 0.040449936
+    assert srgb_encoded(std.f64.from_bits(joint.to_bits() + 1)) == 0.04044990748269011
+}
+
+test "the curve of sRGB goes up and back" {
+    let last = -1.0f64
+    for i in 0..100001u64 {
+        let x = i.to_f64() / 100000.0
+        let y = srgb_encoded(x)
+        assert y >= last && (srgb_linear(y) - x).abs() < 0.0000001 && srgb_encoded(-x) == -y
+        last = y
+    }
+    assert srgb_encoded(0.0) == 0.0 && (srgb_encoded(1.0) - 1.0).abs() < 1e-15 && srgb_linear(1.0) == 1.0
+    // 0.5 in sRGB is 21.4% of the light.
+    assert (srgb_linear(0.5) - 0.21404114048223255).abs() < 1e-14
+}
