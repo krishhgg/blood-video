@@ -75,22 +75,26 @@ priv fn held_by(first: bvideo.contract.Command, c: bvideo.contract.Command, last
     ]
 }
 
+/// One command of each kind that keeps edges, tiles or colours of its own.
+priv fn one_of_each() -> Vec<bvideo.contract.Command> {
+    let square = box(3.0, 2.0, 24.0, 18.0)
+    let shades: bvideo.contract.Paint = colours_of("linear:0,0,10,20:srgb:pad:0,1,0,0,1/1,0,0,1,0.4")
+    let plain: bvideo.contract.Paint = .Solid { color: hex(0x3b6ea5, 0.75) }
+    [
+        filled_path(["M2,3", "C30,-8,34,30,4,20", "Z"], .NonZero, 0xc0566a, 0.8), line_along(["M2,3", "L30,12", "L8,20"], 4.0, .Round, .Round), bent_line([6.0, 3.5], 3.0, plain.clone()), bent_line([], 0.5, plain), bent_line([], 0.5, shades.clone())
+        .FillPaint { shape: rounded(square, 5.0, 0.0, 5.0, 0.0), paint: shades.clone() }
+        .FillTiles { rect: square, tile: box(1.0, 1.0, 5.0, 7.0), repeat_x: true, repeat_y: true, paint: shades.clone() }
+        tiled(box(1.0, 1.0, 5.0, 7.0), square)
+    ]
+}
+
 test "what stands in a blur or a shadow is drawn as in a group" {
     provide { std.tasks.PoolTasks } {
-        let square = box(3.0, 2.0, 24.0, 18.0)
-        let shades: bvideo.contract.Paint = colours_of("linear:0,0,10,20:srgb:pad:0,1,0,0,1/1,0,0,1,0.4")
-        let plain: bvideo.contract.Paint = .Solid { color: hex(0x3b6ea5, 0.75) }
-        let kinds: Vec<bvideo.contract.Command> = [
-            filled_path(["M2,3", "C30,-8,34,30,4,20", "Z"], .NonZero, 0xc0566a, 0.8), line_along(["M2,3", "L30,12", "L8,20"], 4.0, .Round, .Round), bent_line([6.0, 3.5], 3.0, plain.clone()), bent_line([], 0.5, plain), bent_line([], 0.5, shades.clone())
-            .FillPaint { shape: rounded(square, 5.0, 0.0, 5.0, 0.0), paint: shades.clone() }
-            .FillTiles { rect: square, tile: box(1.0, 1.0, 5.0, 7.0), repeat_x: true, repeat_y: true, paint: shades.clone() }
-            tiled(box(1.0, 1.0, 5.0, 7.0), square)
-        ]
         // A clear shadow at the same place changes nothing, but needs a picture of the contents.
         let clear: bvideo.contract.Command = .PushFilter { functions: [.DropShadow { offset: at(0.0, 0.0), deviation: 0.0, color: hex(0, 0.0) }] }
         // All of them together too, so that each finds its own edges and tiles.
         let (all, want): (Vec<bvideo.contract.Command>, Vec<bvideo.contract.Command>) = ([], [])
-        for c in kinds {
+        for c in one_of_each() {
             let (own, group) = (held_by(clear, c, .PopFilter), held_by(.PushGroup, c, .PopLayer))
             for one in own { all.push(one.clone()) }
             for one in group { want.push(one.clone()) }
@@ -134,5 +138,42 @@ test "groups with a mask are within 2 steps of Chromium" {
         assert (cases, near, pixels) == (106u64, 85u64, 51510u64)
         // The same on all machines, with any number of threads.
         assert std.enc.hex_str(std.crypto.sha256(all)) == "8646cdd927419a58f2bc4b420e9bc8b76f977e0cbb0d068a5162245485436da9"
+    }
+}
+
+/// The list with a mask in place of the filter in it: a rectangle of black with this opacity, over all of the contents.
+priv fn masked(list: Vec<bvideo.contract.Command>, opacity: f32) -> Vec<bvideo.contract.Command> {
+    let out: Vec<bvideo.contract.Command> = []
+    for c in list {
+        match c {
+            .PushFilter { .. } => {
+                out.push(.PushMask)
+                out.push(.FillRect { rect: box(-20.0, -20.0, 90.0, 90.0), color: hex(0, opacity) })
+                out.push(.UseMask)
+            },
+            .PopFilter => out.push(.PopMask),
+            _ => out.push(c.clone()),
+        }
+    }
+    out
+}
+
+test "what stands in a mask is drawn as in a filter" {
+    provide { std.tasks.PoolTasks } {
+        let first = tiled(box(0.0, 0.0, 2.0, 2.0), box(0.0, 0.0, 4.0, 4.0))
+        let (all, want): (Vec<bvideo.contract.Command>, Vec<bvideo.contract.Command>) = ([], [])
+        for c in one_of_each() {
+            // This one changes nothing, and its result is rounded as that of a mask. A group rounds once and not twice.
+            let group = held_by(.PushFilter { functions: [.Brightness { amount: 1.0 }] }, c, .PopFilter)
+            for one in group { want.push(one.clone()) }
+            for one in masked(group, 1.0) { all.push(one.clone()) }
+            // A mask of full opacity changes nothing, and through a clear one nothing is seen.
+            let got = with_tile(masked(group, 1.0))?
+            assert got == with_tile(group.clone())?
+            let bare = with_tile([first.clone(), c.clone()])?
+            assert got != bare
+            assert with_tile(masked(group, 0.0))? == bare
+        }
+        assert with_tile(all)? == with_tile(want)?
     }
 }
