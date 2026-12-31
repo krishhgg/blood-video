@@ -215,9 +215,8 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
     if !p.boxes[at].style.clip.is_empty() {
-        let (x, y, w, h) = p.exact(at)
-        let outline = p.boxes[at].style.clip[0].outline(x, y, w, h)
-        if outline.is_empty() { return }
+        if p.outline(at).is_empty() { return }
+        p.check_own_box(at)
         if p.boxes[at].place == ROOT { p.refuse(at, "clip-path", "a shape on an element around the video is not supported", "Put it on an element in the video.") }
         if !p.boxes[at].style.backdrop.is_empty() { p.refuse(at, "clip-path", "it is not supported together with `backdrop-filter` on the same element", "Put it on an element around it.") }
     }
@@ -312,10 +311,9 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.layers += 2
     }
     if !s.clip.is_empty() {
-        let (x, y, w, h) = p.exact(at)
         // Its own group is not around it.
         let own: Option<SmallGroup> = if p.moves_edges(at) { (try p.small_groups.pop()).ok() } else { .None }
-        p.open_outline(at, s.clip[0].outline(x, y, w, h))
+        p.open_outline(at, p.outline(at))
         if own is .Some(group) { p.small_groups.push(group) }
     }
     if !s.filters.is_empty() {
@@ -650,6 +648,21 @@ fn Painter.edges(p: Painter, at: u64) -> (f64, f64, f64, f64) {
 fn Painter.exact(p: Painter, at: u64) -> (f64, f64, f64, f64) {
     let box = p.raw(at, Edges {}, Edges {})
     (box.left, box.top, box.right - box.left, box.bottom - box.top)
+}
+
+priv fn own_sides(s: Style, at: Placed) -> OwnSides { OwnSides { border: at.border, padding: at.padding, corners: s.corners } }
+
+/// The edge of the `clip-path` that this box has.
+fn Painter.outline(p: Painter, at: u64) -> Outline {
+    let (x, y, w, h) = p.exact(at)
+    p.boxes[at].style.clip[0].outline(x, y, w, h, own_sides(p.boxes[at].style, p.placed[at]))
+}
+
+fn Painter.check_own_box(mut p: Painter, at: u64) {
+    let (_, _, w, h) = p.exact(at)
+    if p.boxes[at].style.clip[0] is .Own(which) && is_crowded(which, own_sides(p.boxes[at].style, p.placed[at]), w, h) {
+        p.refuse(at, "clip-path", "the round corners inside of the border or the padding do not fit beside each other, and the shape of Chromium is not known for that", "Use a smaller `border-radius`, or cut with `inset()` and `round`.")
+    }
 }
 
 priv fn radius(c: Corner, width: f64, height: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: f(part_of(c.x, width)), y: f(part_of(c.y, height)) } }

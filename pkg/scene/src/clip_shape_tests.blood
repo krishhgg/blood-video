@@ -5,11 +5,11 @@ priv fn clip_of(shape: str) -> Vec<ClipShape> { styled("clip-path: $shape").clip
 priv fn rect_of(value: str) -> Vec<Four<Option<f64>>> { styled("clip: $value").rect }
 
 priv fn rounded_of(shape: ClipShape, x: f64, y: f64, w: f64, h: f64) -> bvideo.contract.RoundedRect fails { BadValue } {
-    if shape.outline(x, y, w, h) is .Rounded(s) { s } else { fail BadValue {} }
+    if shape.outline(x, y, w, h, OwnSides {}) is .Rounded(s) { s } else { fail BadValue {} }
 }
 
 priv fn lines_of(shape: ClipShape, x: f64, y: f64, w: f64, h: f64) -> (Vec<bvideo.contract.Point>, bool) fails { BadValue } {
-    if shape.outline(x, y, w, h) is .Lines { points, is_even_odd } { (points, is_even_odd) } else { fail BadValue {} }
+    if shape.outline(x, y, w, h, OwnSides {}) is .Lines { points, is_even_odd } { (points, is_even_odd) } else { fail BadValue {} }
 }
 
 /// How far a point is inside of a polygon, in px, or outside if it is negative.
@@ -155,7 +155,7 @@ test "the shapes between two keyframes are those of Chromium" {
 test "clip-path" {
     assert clip_of("none") == [] && styled("clip-path: circle(); clip-path: initial").clip == []
     assert clip_of("circle(5px)") == clip_of("CIRCLE(5PX at center)")
-    for wrong in ["polygon(round 5px, 0 0, 5px 5px, 0 5px)", "polygon(0 0, 5px 5px, 0 5px) content-box", "path(\"M0 0\")", "url(#a)", "content-box", "inset(0) border-box", "rect(0 5px 5px 0)"] { assert "$wrong ${std.text.join(refusals("clip-path: $wrong"), " ")}" == "$wrong BV2002" }
+    for wrong in ["polygon(round 5px, 0 0, 5px 5px, 0 5px)", "polygon(0 0, 5px 5px, 0 5px) content-box", "path(\"M0 0\")", "url(#a)", "margin-box", "fill-box", "content-box padding-box", "inset(0) border-box", "rect(0 5px 5px 0)"] { assert "$wrong ${std.text.join(refusals("clip-path: $wrong"), " ")}" == "$wrong BV2002" }
     // It is not inherited, and has no shape between two kinds.
     assert !can_mix_clips(clip_of("circle(5px)"), clip_of("ellipse(5px 5px)")) && !can_mix_clips([], clip_of("inset(0)"))
 }
@@ -200,6 +200,38 @@ priv fn cut_and_filled(style: str) -> (bvideo.contract.Rect, bvideo.contract.Rec
     let commands = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands
     for i in 1..commands.len() { if commands[i - 1] is .PushClipPath { shape } && commands[i] is .FillRect { rect, .. } { return (shape.rect, rect) } }
     fail BadValue {}
+}
+
+test "the boxes of an element have its round corners" {
+    let at: fn(f32, f32) -> bvideo.contract.Point = { x, y => bvideo.contract.Point { x, y } }
+    let own = styled("border-radius: 10px 6px 0 20px / 12px")
+    let sides = OwnSides { border: Edges { top: 2 * PX, right: 3 * PX, bottom: 4 * PX, left: 5 * PX }, padding: Edges { top: PX / 2, right: PX, bottom: 0, left: 5 * PX }, corners: own.corners }
+    let shape_of: fn(str, OwnSides) -> Outline = { word, sides => clip_of(word)[0].outline(10.5, 20.0, 100.0, 80.0, sides) }
+    assert shape_of("border-box", sides) == .Rounded(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 10.5, y: 20.0, width: 100.0, height: 80.0 }, radii: bvideo.contract.Radii { top_left: at(10.0, 12.0), top_right: at(6.0, 12.0), bottom_right: at(0.0, 12.0), bottom_left: at(20.0, 12.0) } })
+    assert shape_of("PADDING-box", sides) == .Rounded(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 15.5, y: 22.0, width: 92.0, height: 74.0 }, radii: bvideo.contract.Radii { top_left: at(5.0, 10.0), top_right: at(3.0, 10.0), bottom_right: at(0.0, 0.0), bottom_left: at(15.0, 8.0) } })
+    // Nothing is left of the upper left corner in one direction, so it is sharp.
+    assert shape_of("content-box", sides) == .Rounded(bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 20.5, y: 22.5, width: 86.0, height: 73.5 }, radii: bvideo.contract.Radii { top_left: at(0.0, 0.0), top_right: at(2.0, 9.5), bottom_right: at(0.0, 0.0), bottom_left: at(10.0, 8.0) } })
+    // A border that fills the box.
+    assert shape_of("padding-box", OwnSides { border: Edges { top: 0, right: 60 * PX, bottom: 0, left: 40 * PX } }).is_empty()
+    // The older name means the same, and the last one counts.
+    assert styled("-webkit-clip-path: padding-box").clip == clip_of("padding-box") && styled("clip-path: inset(1px); -webkit-clip-path: padding-box").clip == clip_of("padding-box")
+    assert !can_mix_clips(clip_of("padding-box"), clip_of("padding-box")) && !can_mix_clips(clip_of("padding-box"), clip_of("inset(0)")) && !is_cut_away(styled("clip-path: padding-box"))
+}
+
+test "corners that do not fit beside each other inside of a border are reported" {
+    let box = "position: absolute; left: 30px; top: 30px; box-sizing: border-box; background-color: #000; border: 0 solid red"
+    // All of these are from random boxes in Chromium 161 on Linux arm64: the first ones have another shape there than `inset()` with the
+    // corners that are left, and the last ones have the same. Some borders are reported too, as round corners on uneven sides are not drawn.
+    for (style, is_known) in [
+        ("width: 58px; height: 88px; border-width: 3px; padding: 5px 5px 11px 14px; border-radius: 19px 25px 44px 12px; clip-path: content-box", false)
+        ("width: 126px; height: 35px; border-width: 4px 14px 18px 5px; border-radius: 29px; clip-path: padding-box", false)
+        ("width: 85.296875px; height: 39.6875px; border-width: 12px; border-radius: 95px 95px 49px 225px; clip-path: padding-box", false)
+        ("width: 126px; height: 35px; border-width: 4px 14px 18px 5px; border-radius: 29px; clip-path: border-box", true)
+        ("width: 58px; height: 88px; border-width: 3px; padding: 5px; border-radius: 19px; clip-path: content-box", true)
+        ("width: 90px; height: 60px; border-width: 9px 2px 0 1px; border-radius: 5px; clip-path: padding-box", true)
+        // The `::before` of a button with a gradient around it.
+        ("width: 90px; height: 40px; padding: 1px; border-radius: 9999px; clip-path: padding-box", true)
+    ] { assert "$style: ${std.text.join([r.clone() for r in painted_reports([], "<div style=\"$box; $style\"></div>")? if r.contains("clip-path")], " ")}" == "$style: ${if is_known { "" } else { "BV5010 clip-path" }}" }
 }
 
 test "a shape counts from the box before it is moved to whole pixels" {

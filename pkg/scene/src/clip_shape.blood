@@ -5,6 +5,13 @@ namespace bvideo.scene
 @derive(Copy, Eq, Show)
 pub enum Reach { Closest, Farthest, To(Length) }
 
+/// A box of the element itself.
+@derive(Copy, Eq, Show)
+pub enum OwnBox { Border, Padding, Content }
+
+/// What else the edge of an `OwnBox` depends on.
+priv struct OwnSides { border: Edges = Edges {}, padding: Edges = Edges {}, corners: Four<Corner> = SQUARE }
+
 /// A shape that cuts an element. It lies in the border box, and what it says is not rounded to pixels.
 @derive(Eq, Show)
 pub enum ClipShape {
@@ -12,6 +19,8 @@ pub enum ClipShape {
     Circle { radius: Reach, x: Length, y: Length },
     Ellipse { across: Reach, down: Reach, x: Length, y: Length },
     Polygon { points: Vec<(Length, Length)>, is_even_odd: bool },
+    /// With the round corners that the element has there.
+    Own(OwnBox),
 }
 
 /// Where the edge of a shape is in a box.
@@ -22,9 +31,10 @@ pub enum Outline {
     Lines { points: Vec<bvideo.contract.Point>, is_even_odd: bool },
 }
 
-/// None for `none`. Boxes such as `content-box`, and the other shapes, are not read.
+/// None for `none`. A box beside a shape, the other boxes and the other shapes are not read.
 priv fn read_clip(mut v: Values, em: f64) -> Vec<ClipShape> fails { BadValue } {
     if v.take_word("none") { return [] }
+    for (word, own) in [("border-box", OwnBox.Border), ("padding-box", .Padding), ("content-box", .Content)] { if v.take_word(word) { return [ClipShape.Own(own)] } }
     let .Open(name) = v.next()? else { fail BadValue {} }
     let shape = match name {
         "inset" => {
@@ -81,9 +91,46 @@ fn Outline.is_empty(o: Outline) -> bool {
     }
 }
 
+/// How far this box is inside of the border box, in px: at the top, right, bottom and left.
+priv fn OwnBox.widths(o: OwnBox, own: OwnSides) -> [f64; 4] {
+    let (b, p) = (own.border, own.padding)
+    let px: fn(i64) -> f64 = { n => n.to_f64() / 64.0 }
+    match o {
+        .Border => [0.0, 0.0, 0.0, 0.0],
+        .Padding => [px(b.top), px(b.right), px(b.bottom), px(b.left)],
+        .Content => [px(b.top + p.top), px(b.right + p.right), px(b.bottom + p.bottom), px(b.left + p.left)],
+    }
+}
+
+priv fn border_box(x: f64, y: f64, width: f64, height: f64, c: Four<Corner>) -> bvideo.contract.RoundedRect {
+    bvideo.contract.RoundedRect.reduced(bvideo.contract.Rect { x: f(x), y: f(y), width: f(width), height: f(height) }, bvideo.contract.Radii {
+        top_left: radius(c.a, width, height), top_right: radius(c.b, width, height), bottom_right: radius(c.c, width, height), bottom_left: radius(c.d, width, height)
+    })
+}
+
+/// Whether the corners inside no longer fit beside each other. They are those outside less the border and the padding. Where that
+/// takes away a whole corner, the one beside it can be larger than its side. Chromium has another shape then, and all 118 boxes that
+/// were up to 255 of 255 off among 4,800 random ones are of this kind: docs/css.md, "Cutting with a shape".
+priv fn is_crowded(o: OwnBox, own: OwnSides, width: f64, height: f64) -> bool {
+    let w = o.widths(own)
+    let r = border_box(0.0, 0.0, width, height, own.corners).radii
+    let left_of: fn(bvideo.contract.Point, f64, f64) -> (f64, f64) = { q, dx, dy =>
+        let (x, y) = (q.x.to_f64() - dx, q.y.to_f64() - dy)
+        if x > 0.0 && y > 0.0 { (x, y) } else { (0.0, 0.0) }
+    }
+    let (a, b, c, d) = (left_of(r.top_left, w[3], w[0]), left_of(r.top_right, w[1], w[0]), left_of(r.bottom_right, w[1], w[2]), left_of(r.bottom_left, w[3], w[2]))
+    // A thousandth of a pixel is what the sums may be off by. That number is ours.
+    let (across, down) = (width - w[1] - w[3] + 0.001, height - w[0] - w[2] + 0.001)
+    a.0 + b.0 > across || d.0 + c.0 > across || a.1 + d.1 > down || b.1 + c.1 > down
+}
+
 /// The outline of the shape for a box at this place, of this size.
-fn ClipShape.outline(c: ClipShape, x: f64, y: f64, width: f64, height: f64) -> Outline {
+fn ClipShape.outline(c: ClipShape, x: f64, y: f64, width: f64, height: f64, own: OwnSides) -> Outline {
     let (mx, my, rx, ry) = match c {
+        .Own(which) => {
+            let (box, w) = (border_box(x, y, width, height, own.corners), which.widths(own))
+            return .Rounded(if which == .Border { box } else { less(box, w[0], w[1], w[2], w[3]) })
+        },
         .Inset { sides, corners } => {
             let (left, top) = (sides.d.of(width), sides.a.of(height))
             let rect = bvideo.contract.Rect { x: f(x + left), y: f(y + top), width: f(std.f64.max(width - left - sides.b.of(width), 0.0)), height: f(std.f64.max(height - top - sides.c.of(height), 0.0)) }
@@ -210,6 +257,7 @@ priv fn is_cut_away(s: Style) -> bool {
         .Inset { sides, .. } => is_all_cut(sides.a, sides.c) || is_all_cut(sides.b, sides.d),
         .Circle { radius: r, .. } => is_no_reach(r),
         .Ellipse { across, down, .. } => is_no_reach(across) || is_no_reach(down),
+        .Own(_) => false,
         .Polygon { points, .. } => points.len() < 3 || points.all({ q => q.0 == points[0].0 }) || points.all({ q => q.1 == points[0].1 }),
     } })
     // `clip` does nothing on other boxes.
