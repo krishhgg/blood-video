@@ -29,7 +29,7 @@ priv fn name_of(f: Fonts, choice: Choice) -> str {
     }
 }
 
-priv fn ask(f: Fonts, families: Vec<Listed>, weight: f64, c: str) -> str needs { Library, std.sys.Fs } fails { Error } {
+priv fn ask(f: Fonts, families: Vec<Listed>, weight: f64, c: str) -> str needs { Library } fails { Error } {
     let character = std.text.decode_char(c, 0).c
     name_of(f, f.choose(Question { families: families.clone(), weight, is_slanted: false, character, made_of: [] })?)
 }
