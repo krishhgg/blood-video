@@ -27,11 +27,20 @@ Chrome can draw an installed font differently from the same file as a web font. 
 
 Measured with `testdata/hinting.mjs`: one page with four lines of PT Serif, 13 to 56 px, in Chrome 161 on Linux x86-64 and arm64. With `hintnone` in the settings of fontconfig the installed font gave the same bytes as the web font. With `hintslight`, 2,550 pixels were more than 40 of 255 off, and the largest difference was 255. The widths of the lines were the same in all three. Another font, DejaVu Serif, was so too in one line at 56 px on arm64. `hintmedium` and `hintfull` are not measured.
 
+Whole frames: 30 pages of text with lists such as `Menlo, Consolas, monospace` and `Inter, system-ui, sans-serif`, 13 to 40 px, 400 and 700, each with two sets of installed fonts (DejaVu, and DejaVu with Liberation). Chrome 161 drew them on Linux x86-64, and our program on arm64 with the same font files. The pass line was written down before: SSIM at least 0.985, at most 2 of 255 off in flat areas, and SSIM at least 0.97 in every block of 32 px.
+
+| Hinting in Chrome | Frames on the pass line | Lowest SSIM of a frame | Lowest SSIM of a block |
+| --- | --- | --- | --- |
+| `hintnone` | 60 of 60 | 1.0000 | 0.9867 |
+| as Ubuntu 24.04 sets it | 7 of 60 | 0.9978 | 0.6822 |
+
+So the right font is at the right place, and with the usual settings of a computer Chrome draws the edges of its letters differently.
+
 ## Bold letters
 
 Chromium makes the letters of an installed font bolder itself if a text asks for **more than 200 above the weight of the file**. A file of weight 400 is drawn as it is up to 600, one of 600 up to 800, and one of 700 up to 900. For a web font the limits are others. We cannot make letters bolder, so such a text is the error BV4005.
 
-Measured with `testdata/bolder.mjs`: 12 families with files of the weights 400 to 900, 16 weights from 400 to 1000, upright and slanted, in Chromium 161 on Linux arm64 with `hintnone`. Each text was compared with the file that DevTools names, loaded as a web font for all weights. The rule is right in 384 of 384 cases, for text of the page and for text on a canvas. Linux x86-64 is not measured. A file with a weight between two names of fontconfig counts as the lower one, which is our own choice.
+Measured with `testdata/bolder.mjs`: 12 families with files of the weights 400 to 900, 16 weights from 400 to 1000, upright and slanted, in Chromium 161 on Linux arm64 with `hintnone`. Each text was compared with the file that DevTools names, loaded as a web font for all weights. The rule is right in 384 of 384 cases, for text of the page and for text on a canvas. On Linux x86-64 it is right in 416 of 416 cases, with 13 families of the packages there. A file with a weight between two names of fontconfig counts as the lower one, which is our own choice.
 
 ## The rules
 
@@ -65,7 +74,7 @@ Such a font does not touch the others. `count_unusable` counts them, and `has_un
 
 **Known difference.** Rarely, Chromium gives a text the font of another text on the same page; alone on a page it follows the rules. All recorded cases have the weights 631, 815, 839 or 933.
 
-**Not measured:** web font files (WOFF) among the installed fonts, fontconfig settings of a user, other distributions than Ubuntu, emoji made of several characters, scripts that join letters or run from right to left. Of variable fonts, DevTools only tells the family, so their weights are not checked.
+**Not measured:** web font files (WOFF) among the installed fonts, fontconfig settings of a user, other distributions than Ubuntu 24.04, Debian 12 and Fedora 45, emoji made of several characters, scripts that join letters or run from right to left. Of variable fonts, DevTools only tells the family, so their weights are not checked.
 
 ## Where the rules come from
 
@@ -93,6 +102,15 @@ The rules failed the first four checks, on x86-64 and arm64, and changed after e
 So the last check missed its pass line by 3 rows. All three ask for a slanted `⁍` or `‱` and lead to that Caslon. The 13 rows of its column "right only alone" have the two names of Cabin Sketch. The last two cases without a claim came after that, so no fresh check has tested them; they only take claims away. With them, the same questions have nothing wrong.
 
 arm64 and x86-64 chose the same fonts in all 4,260 rows of the one set that was recorded on both.
+
+**Other distributions.** The same questions in containers of Debian 12 and Fedora 45 on x86-64, with the font names that are installed there. The pass line was again written down before, and both met it:
+
+| System | fontconfig | Fonts | Right | Right, by family only | No claim | Wrong |
+| --- | --- | --- | --- | --- | --- | --- |
+| Debian 12, five font packages | 2.14.1 | 319 | 4,253 | 0 | 7 | 0 |
+| Fedora 45, its group `fonts` | 2.18.4 | 387 | 2,878 | 1,371 | 11 | 0 |
+
+"By family only" are variable fonts. On Fedora they are the usual ones: `sans-serif`, `serif`, `monospace` and `Arial` all lead to a variable Noto font there. The packages on Debian were DejaVu, Liberation, FreeFont, Noto without Chinese, Japanese and Korean, and Noto Color Emoji.
 
 `testdata/reference.json` is the recording of the reference machine: a GitHub runner with Ubuntu 24.04 after `playwright install --with-deps chromium`, fontconfig 2.15.0. Its 90 fonts include Noto Color Emoji. There `sans-serif` is Liberation Sans, `serif` Liberation Serif, `monospace` DejaVu Sans Mono and `system-ui` DejaVu Sans. `scripts/system-fonts.test.ts` and `src/choose_tests.blood` compare it with the rules.
 
