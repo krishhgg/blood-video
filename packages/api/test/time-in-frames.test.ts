@@ -376,7 +376,9 @@ test("a listener for resize may put off its work with a timer, and then has to d
       SizeNeverAtRest: size((id, run) => { clearTimeout(id.current); id.current = setTimeout(run, 100); }),
       SizeFrame: size((id, run) => { cancelAnimationFrame(id.current); id.current = requestAnimationFrame(run); }),
       SizeFrameNotStopped: size((id, run) => { requestAnimationFrame(run); }),
-      // Two timers of one listener, and neither is late because the other one was looked at.
+      // Starts one only if there is a reason, and later there is none.
+      OnlyIfNew: own((set) => { let seen = 0; return () => { if (seen === window.innerWidth) return; seen = window.innerWidth; setTimeout(() => set(seen), 10); }; }),
+      // More than the simple form: two in one call.
       Two: own((set) => { let [a, b] = [0, 0]; const got = { a: 0, b: 0 }; const show = () => set(got.a + "," + got.b); return () => { clearTimeout(a); clearTimeout(b); a = setTimeout(() => { got.a = window.innerWidth; show(); }, 10); b = setTimeout(() => { got.b = window.innerHeight; show(); }, 30); }; }),
       TwoFrames: own((set) => { let [a, b] = [0, 0]; const got = { a: 0, b: 0 }; return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); a = requestAnimationFrame(() => { got.a = window.innerWidth; }); b = requestAnimationFrame(() => { got.b = window.innerHeight; set(got.a + "," + got.b); }); }; }),
       TwoListeners: () => {
@@ -384,6 +386,39 @@ test("a listener for resize may put off its work with a timer, and then has to d
         for (const [set, wait] of [[setA, 10], [setB, 30]]) useEffect(() => { let id; const run = () => { clearTimeout(id); id = setTimeout(() => set(window.innerWidth), wait); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
         return h("p", null, useCurrentFrame() + " " + a + "," + b);
       },
+      // More than the simple form, and each could count without a word.
+      Ticks: own((set) => { let id; return () => { clearInterval(id); id = setInterval(() => set(window.innerWidth), 10); }; }),
+      Chain: own((set, id) => { let k = 0; return () => { clearTimeout(id.current); id.current = setTimeout(() => { k++; setTimeout(() => set(k), 5); }, 10); }; }),
+      LooksAtTheTime: own((set) => { let k = 0, last = 0, id; const wait = () => { const left = last + 20 - Date.now(); if (left > 0) id = setTimeout(wait, left); else { id = undefined; set(k); } }; return () => { k++; last = Date.now(); if (id === undefined) id = setTimeout(wait, 20); }; }),
+      WorkLooksAtTheTime: own((set, id) => () => { clearTimeout(id.current); id.current = setTimeout(() => set(Math.round(performance.now())), 10); }),
+      StopsAnother: () => {
+        const [shown, setShown] = useState("no"), [width, setWidth] = useState(0);
+        const id = useRef(0);
+        useEffect(() => { id.current = setTimeout(() => setShown("yes"), 50); }, [width]);
+        useResize(() => { clearTimeout(id.current); id.current = setTimeout(() => setWidth(window.innerWidth), 10); });
+        return h("p", null, useCurrentFrame() + " " + width + " " + shown);
+      },
+      AddedAgain: () => {
+        const [width, setWidth] = useState(0);
+        useEffect(() => { let id; const run = () => { clearTimeout(id); inModule++; id = setTimeout(() => setWidth(inModule), 10); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, [width]);
+        return h("p", null, useCurrentFrame() + " " + width);
+      },
+      // Another call of the listener would stop what hides it again.
+      Hides: () => {
+        const [shown, show] = useState(false);
+        const hide = useRef(0), id = useRef(0);
+        useResize(() => { clearTimeout(hide.current); clearTimeout(id.current); id.current = setTimeout(() => show(true), 5); });
+        useEffect(() => { if (shown) hide.current = setTimeout(() => show(false), 10); }, [shown]);
+        return h("p", null, useCurrentFrame() + " " + shown);
+      },
+      AddedInEachRender: () => {
+        const [n, set] = useState(0);
+        const id = useRef(0);
+        useEffect(() => { const run = () => { clearTimeout(id.current); id.current = setTimeout(() => set((n) => n + 1), 10); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); });
+        return h("p", null, useCurrentFrame() + " " + n);
+      },
+      TakesItselfAway: own((set) => { const run = () => { setTimeout(() => { window.removeEventListener("resize", run); set((n) => n + 1); }, 10); }; return run; }),
+      OtherInClosure: own((set) => { let id, k = 0; return () => { clearTimeout(id); k = 1 - k; id = setTimeout(() => set(window.innerWidth), 10 + k); }; }),
       // These count how often they were called.
       Short: later((kept, run) => { clearTimeout(kept.id); kept.id = setTimeout(run, 10); }),
       Frame: later((kept, run) => { cancelAnimationFrame(kept.id); kept.id = requestAnimationFrame(run); }),
@@ -398,7 +433,7 @@ test("a listener for resize may put off its work with a timer, and then has to d
       AllInClosure: own((set) => { let k = 0, id; const show = () => set(k); return () => { clearTimeout(id); k++; id = setTimeout(show, 10); }; }),
       CountsBeforeItWaits: own((set) => { let k = 0, waits = false; return () => { k++; if (waits) return; waits = true; requestAnimationFrame(() => { waits = false; set(k); }); }; }),
     };`);
-  const same = { SizeTimer: "6 6x4", SizeTimerNotStopped: "6 6x4", SizeFrame: "6 6x4", SizeFrameNotStopped: "6 6x4", SizeNeverAtRest: "6 0x0", Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", Two: "6 6,4", TwoFrames: "6 6,4", TwoListeners: "6 6,6" };
+  const same = { SizeTimer: "6 6x4", SizeTimerNotStopped: "6 6x4", SizeFrame: "6 6x4", SizeFrameNotStopped: "6 6x4", SizeNeverAtRest: "6 0x0", Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", OnlyIfNew: "6 6", TwoListeners: "6 6,6" };
   for (const [scene, wanted] of Object.entries(same)) {
     // A new realm for each: the time does not go back.
     for (const [engine, realm] of await engines(t)) {
@@ -406,7 +441,62 @@ test("a listener for resize may put off its work with a timer, and then has to d
       assert.deepEqual([text, errors(diagnostics)], [wanted, []], `${scene}, ${engine}`);
     }
   }
-  for (const scene of ["Short", "Frame", "Stacks", "Longer", "Counts", "Other", "InClosure", "InModule", "InClosureFrame", "Toggles", "AllInClosure", "CountsBeforeItWaits"]) {
-    for (const [engine, realm] of await engines(t)) assert.deepEqual(errors((await viewer(await load(realm, FOLLOWS + script))(scene, 6)).diagnostics), ["BV3008"], `${scene}, ${engine}`);
+  for (const scene of ["Two", "TwoFrames", "Ticks", "Chain", "LooksAtTheTime", "WorkLooksAtTheTime", "StopsAnother", "AddedAgain", "Hides", "AddedInEachRender", "TakesItselfAway", "OtherInClosure", "Short", "Frame", "Stacks", "Longer", "Counts", "Other", "InClosure", "InModule", "InClosureFrame", "Toggles", "AllInClosure", "CountsBeforeItWaits"]) {
+    for (const [engine, realm] of await engines(t)) assert.deepEqual(errors((await viewer(await load(realm, FOLLOWS + script))(scene, 6)).diagnostics), scene === "Longer" || scene === "Other" ? ["BV3008", "BV3008"] : ["BV3008"], `${scene}, ${engine}`); // Those two do two things wrong.
   }
+});
+
+test("a warning says that the work of a listener for resize never gets its turn, from the frame on in which that is certain", async (t) => {
+  const script = await scriptOf(`
+    const waits = (wait, stops = true) => () => {
+      const [width, setWidth] = useState(0);
+      useEffect(() => { let id; const onResize = () => { if (stops) clearTimeout(id); id = setTimeout(() => setWidth(window.innerWidth), wait); }; window.addEventListener("resize", onResize); return () => window.removeEventListener("resize", onResize); }, []);
+      return h("p", null, useCurrentFrame() + " " + width);
+    };
+    const scenes = {
+      // One frame has 33.3 ms.
+      In33: waits(33),
+      In34: waits(34),
+      In100: waits(100),
+      In100NotStopped: waits(100, false),
+      InFrame: () => {
+        const [width, setWidth] = useState(0);
+        useEffect(() => { let id; const run = () => { cancelAnimationFrame(id); id = requestAnimationFrame(() => setWidth(window.innerWidth)); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+        return h("p", null, useCurrentFrame() + " " + width);
+      },
+      // The component has the right width before.
+      RightBefore: () => {
+        const [width, setWidth] = useState(window.innerWidth);
+        useEffect(() => { let id; const run = () => { clearTimeout(id); id = setTimeout(() => setWidth(window.innerWidth), 100); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+        return h("p", null, useCurrentFrame() + " " + width);
+      },
+      // The effect stops the timer, and adds the listener again in every frame.
+      AddedInEachFrame: () => {
+        const frame = useCurrentFrame();
+        const [width, setWidth] = useState(0);
+        useEffect(() => { let id; const run = () => { clearTimeout(id); id = setTimeout(() => setWidth(window.innerWidth), 100); }; window.addEventListener("resize", run); return () => { clearTimeout(id); window.removeEventListener("resize", run); }; }, [frame]);
+        return h("p", null, frame + " " + width);
+      },
+    };`);
+  // The picture of frame 6, and the first frame with the warning.
+  const wanted: Record<string, [string, number | null]> = { In33: ["6 6", null], In34: ["6 0", 2], In100: ["6 0", 3], In100NotStopped: ["6 6", null], InFrame: ["6 6", null], RightBefore: ["6 6", 3], AddedInEachFrame: ["6 0", 3] };
+  const never = (found: readonly Diagnostic[]) => found.filter(({ code }) => code === "BV3014");
+  for (const [scene, [text, first]] of Object.entries(wanted)) {
+    for (const [engine, realm] of await engines(t)) {
+      const show = viewer(await load(realm, FOLLOWS + script));
+      let last;
+      for (let frame = 0; frame <= 6; frame++) {
+        last = await show(scene, frame);
+        assert.equal(never(last.diagnostics).length, first !== null && frame >= first ? 1 : 0, `${scene}, frame ${frame}, ${engine}`);
+        assert.deepEqual(errors(last.diagnostics), [], `${scene}, ${engine}`);
+      }
+      assert.equal(last!.text, text, `${scene}, ${engine}`);
+      // The same if it is the first frame that a worker is asked for.
+      const alone = await viewer(await load(bareRealm(), FOLLOWS + script))(scene, 6);
+      assert.deepEqual([alone.text, never(alone.diagnostics)], [text, never(last!.diagnostics)], `${scene}, ${engine}`);
+    }
+  }
+  const [found] = never((await viewer(await load(bareRealm(), FOLLOWS + script))("In100", 3)).diagnostics);
+  assert.deepEqual([found!.severity, found!.feature], ["warning", 'a listener for "resize"']);
+  assert.match(found!.message, /^onResize\(\) stops its timer of 100 ms /);
 });

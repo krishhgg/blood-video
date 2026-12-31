@@ -2,6 +2,7 @@
 // effects and before the picture: recorded in 60 frames on Linux x64 and macOS, with one and four tabs, also for listeners from the top of a
 // module. What the listener set was in the picture in every frame that was checked.
 import { whileNotAborted } from "./abort.ts";
+import { callingPackage } from "./caller.ts";
 import { startNextFrameFresh, undoAfterFrame } from "./environment.ts";
 
 interface Listener {
@@ -14,7 +15,11 @@ interface Listener {
   /** Whether Remotion was seen to send this event in every frame. */
   isCertain: boolean;
   event: () => object;
+  /** For messages: `onResize()`, or `onResize() of a-package`. */
+  name: string;
 }
+/** Who listens, for whoever has to call the same one again. */
+export type Heard = Pick<Listener, "type" | "name">;
 let listeners: readonly Listener[] = [];
 /** One from the top of a module stays for all frames. */
 function change(next: readonly Listener[]): void {
@@ -23,13 +28,24 @@ function change(next: readonly Listener[]): void {
   undoAfterFrame(() => void (listeners = before));
 }
 const captures = (options: unknown): boolean => Boolean(Object(options) === options ? (options as { capture?: unknown }).capture : options);
+const { getOwnPropertyDescriptor } = Object;
+function nameOf(run: unknown): string {
+  let name: unknown;
+  try {
+    if (typeof run === "function") name = getOwnPropertyDescriptor(run, "name")?.value;
+  } catch {
+    // A Proxy that does not want to be looked at.
+  }
+  const by = callingPackage();
+  return (typeof name === "string" && name !== "" ? `${name}()` : "a function without a name") + (by === null ? "" : ` of ${by}`);
+}
 const findListener = (target: object, type: string, run: unknown, options: unknown) => listeners.find((one) => one.target === target && one.type === type && one.run === run && one.capture === captures(options));
 
 export function addPageListener(target: object, type: string, run: unknown, options: unknown, isCertain: boolean, event: () => object): void {
   if (run === null || run === undefined || findListener(target, type, run, options)) return;
   if (Object(run) !== run) throw new TypeError("addEventListener() needs a function or an object");
   const once = Boolean((Object(options) as { once?: unknown }).once);
-  const added = { target, type, run, capture: captures(options), once, isCertain, event };
+  const added = { target, type, run, capture: captures(options), once, isCertain, event, name: nameOf(run) };
   whileNotAborted(
     options,
     () => change([...listeners, added]),
@@ -41,14 +57,12 @@ export function removePageListener(target: object, type: string, run: unknown, o
   if (found) change(listeners.filter((one) => one !== found));
 }
 
-export const hasPageListeners = (onlyCertain: boolean): boolean => listeners.some(({ isCertain }) => isCertain || !onlyCertain);
-
 function call({ run, target, event }: Listener): void {
   if (typeof run === "function") Reflect.apply(run, target, [event()]);
   else (run as { handleEvent?: (event: object) => void }).handleEvent?.(event());
 }
-/** Who listens, for whoever has to call the same one again. */
-export type Heard = Pick<Listener, "type">;
+export const hasPageListeners = (onlyCertain: boolean): boolean => listeners.some(({ isCertain }) => isCertain || !onlyCertain);
+
 /** False if it is gone. */
 export function callPageListener(one: Heard): boolean {
   const isThere = listeners.includes(one as Listener);

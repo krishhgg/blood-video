@@ -420,6 +420,7 @@ const ITS_TIME = "Pass a date in as a prop. Set the time of an animation from us
 function clock(feature: string): number {
   if (videoTime !== null) {
     if (evaluating && hasPackage(MOVES_BY_CLOCK)) refuseMover(callingPackage());
+    videoTime.isUnsure("reads the time");
     if (feature === "performance.now()") {
       tellTime(feature);
       return videoTime.now;

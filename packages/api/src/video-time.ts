@@ -3,16 +3,24 @@
 import { problem, type Diagnostic } from "./problem.ts";
 
 type Callback = (...args: unknown[]) => void;
-/** A timer or an animation frame that a listener has started. `wait` is null for an animation frame. */
-interface PutOff {
-  id: number;
-  by: object;
-  wait: number | null;
+/** A timer or an animation frame that a listener has started. */
+export interface PutOff {
+  readonly id: number;
+  readonly by: object;
+  /** Null for an animation frame. */
+  readonly wait: number | null;
+  readonly at: number;
+  /** When the listener first put this off: one in place of another that did not run keeps the moment of that. */
+  since: number;
+  /** What its work did that cannot be checked, or null. */
+  wrong: string | null;
 }
-/** What a listener did when it was called again: the new numbers of what it had started before, and what is to run now. */
-export interface Again {
-  numbers: ReadonlyMap<unknown, number>;
-  now: number[];
+/** What a listener did, or its work. `wrong` is the first thing that cannot be checked, `never` the wait of a timer that never gets its turn. */
+export interface Call {
+  started: PutOff[];
+  stopped: PutOff[];
+  wrong: string | null;
+  never: number | null;
 }
 interface Timer {
   due: number;
@@ -59,16 +67,16 @@ export class VideoTime {
   #running = new Map<number, (time: number) => void>();
   /** The number of the last timer or animation frame. Not from 1 on, so that what a project counts is not taken for one, see isRestarted(). */
   #last = 1_000_000;
-  /** What was stopped since watchStops(). */
-  #stopped: Map<unknown, Timer | null> | null = null;
-  /** The listener that is being called, and what listeners have started that did not run yet. */
-  #by: object | null = null;
+  /** What listeners have started, as long as it waits. */
   #putOff = new Map<number, PutOff>();
-  /** Of these, what has run since the last event, and how many of them takeRun() has given. */
+  /** The listener or its work, while it is called. */
+  #call: (Call & { by: object }) | null = null;
+  /** What of it has run, for takeRun(). */
   #ran: PutOff[] = [];
-  #taken = 0;
-  /** While a listener is called again. */
-  #stops: { one: PutOff; due: number }[] | null = null;
+  /** Stopped by somebody else, such as an effect that is cleaned up. */
+  #lost: { one: PutOff; at: number }[] = [];
+  /** Numbers in this frame, and those that have taken their place. */
+  #restarted = new Map<unknown, number>();
   #depth = 0;
   #calls = 0;
   /** Of the frame that is being reached: its time, the one before, and the animation frames in between. */
@@ -84,13 +92,11 @@ export class VideoTime {
     const wait = this.#atLeast(asked > 0 && asked < 2147483648 ? asked : 0, this.#depth);
     this.#timers.set(++this.#last, { due: (this.#wait?.now ?? this.now) + wait, every: repeat ? wait : null, depth: this.#depth + 1, waits: this.#wait !== null, run: () => (run as Callback)(...args) });
     this.#note(wait);
+    if (repeat) this.isUnsure("starts an interval");
     return this.#last;
   }
   stopTimer(id: unknown): void {
-    const timer = this.#timers.get(id as number);
-    if (timer !== undefined) this.#stopped?.set(id, timer);
-    this.#forgetPutOff(id, timer?.due ?? 0);
-    this.#timers.delete(id as number);
+    if (this.#timers.delete(id as number)) this.#noteStop(id as number);
   }
   requestFrame(run: unknown): number {
     if (typeof run !== "function") throw new TypeError("requestAnimationFrame() needs a function");
@@ -99,102 +105,95 @@ export class VideoTime {
     return this.#last;
   }
   cancelFrame(id: unknown): void {
-    if (this.#waiting.has(id as number)) this.#stopped?.set(id, null);
-    this.#forgetPutOff(id, 0);
-    this.#waiting.delete(id as number);
-    this.#running.delete(id as number);
+    const [waited, ran] = [this.#waiting.delete(id as number), this.#running.delete(id as number)];
+    if (waited || ran) this.#noteStop(id as number);
   }
   #atLeast(wait: number, depth: number): number {
     return depth > DEEP ? Math.max(wait, LEAST_WAIT) : wait;
   }
 
-  /** From now on, isRestarted() knows what is stopped. */
-  watchStops(): void {
-    this.#stopped = new Map();
-  }
   /**
-   * Whether `before` is the number of a timer that was stopped since watchStops(), and `now` that of one that waits in its place for the same
-   * moment. Or the same with an animation frame. So a listener that only puts off its work, again and again, does the same each time.
+   * Whether `before` is the number of something that a listener has put off, and `now` that of the same in its place, after another call. So a
+   * listener that only puts off its work, again and again, does the same each time.
    */
-  isRestarted(before: unknown, now: unknown): boolean {
-    const old = this.#stopped?.get(before);
-    if (old === undefined) return false;
-    if (old === null) return this.#waiting.has(now as number);
-    const timer = this.#timers.get(now as number);
-    return timer !== undefined && timer.due === old.due && timer.every === old.every && timer.waits === old.waits;
-  }
+  isRestarted = (before: unknown, now: unknown): boolean => now !== undefined && this.#restarted.get(before) === now;
 
   #note(wait: number | null): void {
-    if (this.#by !== null) this.#putOff.set(this.#last, { id: this.#last, by: this.#by, wait });
+    if (this.#call === null) return;
+    const one = { id: this.#last, by: this.#call.by, wait, at: this.now, since: this.now, wrong: null };
+    this.#call.started.push(one);
+    this.#putOff.set(one.id, one);
   }
-  #forgetPutOff(id: unknown, due: number): void {
-    const one = this.#putOff.get(id as number);
-    if (one === undefined) return;
-    this.#stops?.push({ one, due });
-    this.#putOff.delete(one.id);
-  }
-  #hasRun(id: number, isOver: boolean): void {
+  #noteStop(id: number): void {
     const one = this.#putOff.get(id);
-    if (one === undefined) return;
-    this.#ran.push(one);
-    if (isOver) this.#putOff.delete(id);
+    this.#putOff.delete(id);
+    if (one !== undefined) this.#call === null ? this.#lost.push({ one, at: this.now }) : this.#call.stopped.push(one);
+    if (one?.by !== this.#call?.by) this.isUnsure("stops a timer or an animation frame of something else");
   }
-  /** Calls a listener, and keeps in mind what it starts. */
-  listen(by: object, call: () => void): void {
-    this.#by = by;
+  /** Something that a listener may only do if it puts off nothing. */
+  isUnsure(what: string): void {
+    if (this.#call !== null) this.#call.wrong ??= what;
+  }
+  #calling(by: object, run: () => void): Call {
+    const call = (this.#call = { by, started: [], stopped: [], wrong: null, never: null } as Call & { by: object });
     try {
-      call();
+      run();
     } finally {
-      this.#by = null;
+      this.#call = null;
     }
-  }
-  /** Before the listeners are called for a new event. */
-  beginEvent(): void {
-    this.#ran = this.#ran.slice(this.#taken);
-    this.#taken = 0;
-  }
-  /** The listener of the next thing that was put off and has run, or null. */
-  takeRun(): object | null {
-    const one = this.#ran[this.#taken];
-    if (one === undefined) return null;
-    this.#taken++;
-    return one.by;
+    return call;
   }
   /**
-   * Calls a listener again after what it had put off has run. What it starts in place of something that still waits keeps the moment of that, so
-   * nothing gets late. What it starts in place of something that has run is to run now. Null if it starts or stops anything else.
+   * Calls a listener. What it does now can be compared at once. What it puts off cannot, so that has one simple form: one timer or animation
+   * frame in each call, in place of the last one or next to it.
    */
-  again(by: object, call: () => void): Again | null {
-    const stops: { one: PutOff; due: number }[] = (this.#stops = []);
-    const from = this.#last;
-    try {
-      this.listen(by, call);
-    } finally {
-      this.#stops = null;
-    }
-    const ran = this.#ran.filter((one) => one.by === by);
-    const numbers = new Map<unknown, number>();
-    const now: number[] = [];
-    for (const one of [...this.#putOff.values()].filter(({ id }) => id > from)) {
-      const takesPlaceOf = (other: PutOff) => other.wait === one.wait && !numbers.has(other.id);
-      const stopped = stops.find((stop) => stop.one.id <= from && takesPlaceOf(stop.one));
-      const before = stopped?.one ?? ran.findLast(takesPlaceOf);
-      if (before === undefined) return null;
-      numbers.set(before.id, one.id);
-      if (stopped === undefined) now.push(one.id);
-      else if (one.wait !== null) this.#timers.get(one.id)!.due = stopped.due;
-    }
-    return stops.every(({ one }) => one.id > from || numbers.has(one.id)) ? { numbers, now } : null;
+  listen(by: object, run: () => void): Call {
+    const call = this.#look(by, run);
+    return call.started.length > 0 ? call : { ...call, wrong: null };
   }
-  /** Runs something that again() has named. Nobody has to look at it once more. */
-  runNow(id: number): void {
-    this.#putOff.delete(id);
+  #look(by: object, run: () => void): Call {
+    const call = this.#calling(by, run);
+    const [next, more] = call.started;
+    if (next === undefined) return call;
+    if (more !== undefined) call.wrong ??= "starts more than one timer or animation frame";
+    for (const one of [...call.stopped, ...this.#lost.filter(({ at }) => at === this.now).map(({ one }) => one)]) {
+      if (one.wait === next.wait) next.since = Math.min(next.since, one.since);
+      else if (one.by === by && one.at === this.now) call.wrong ??= "waits for another time in each call";
+      if (one.wait === next.wait && one.at === this.now) this.#restarted.set(one.id, next.id);
+    }
+    if (next.wait !== null && this.now > next.since && this.now - next.since >= next.wait) call.never = next.wait;
+    next.wrong = call.wrong;
+    return call;
+  }
+  /** Of what listeners have put off, the next one that has run. */
+  takeRun = (): PutOff | undefined => this.#ran.shift();
+  /** Calls the listener again after its work has run. What it puts off now is to run at once, with runNow(). */
+  again(ran: PutOff, run: () => void): Call {
+    const call = this.#look(ran.by, run);
+    const [next] = call.started;
+    if (call.stopped.length > 0) call.wrong ??= "stops work of another call";
+    if (next !== undefined && next.wait !== ran.wait) call.wrong ??= "waits for another time in each call";
+    if (next !== undefined) this.#restarted.set(ran.id, next.id);
+    return call;
+  }
+  runNow({ id }: PutOff): void {
     const [timer, frame] = [this.#timers.get(id), this.#waiting.get(id)];
-    this.#calls++;
-    if (timer?.every === null) this.#timers.delete(id);
+    this.#timers.delete(id);
     this.#waiting.delete(id);
+    this.#putOff.delete(id);
+    this.#calls++;
     if (timer !== undefined) timer.run();
     else frame?.(this.now);
+  }
+  /** Runs a timer or an animation frame. If a listener has put it off, its work may not put off anything either. */
+  #run(id: number, run: () => void): void {
+    const one = this.#putOff.get(id);
+    if (one === undefined) return run();
+    if (!this.#timers.has(id)) this.#putOff.delete(id); // An interval stays.
+    const { wrong, started, stopped } = this.#calling(one.by, run);
+    one.wrong ??= started.length > 0 ? "starts another timer or animation frame in that work" : (wrong ?? (stopped.length > 0 ? "stops work of another call" : null));
+    for (const next of started) next.wrong = one.wrong;
+    this.#ran.push(one);
   }
 
   /** What dropAfter() needs to forget everything that was started from now on. */
@@ -210,6 +209,8 @@ export class VideoTime {
     this.#ticks = frame === 0 ? 1 : ticksPerFrame(fps);
     this.#tick = 1;
     this.#calls = 0;
+    this.#lost = [];
+    this.#restarted.clear();
   }
   /**
    * Runs the next thing that is due before the time of the frame, and says whether there was one. The promise jobs have to run after each.
@@ -293,10 +294,9 @@ export class VideoTime {
       timer.waits = this.#wait !== null;
       timer.due += this.#atLeast(timer.every, timer.depth);
     }
-    this.#hasRun(id, timer.every === null);
     this.#depth = timer.every === null ? timer.depth : timer.depth++;
     try {
-      timer.run();
+      this.#run(id, timer.run);
     } finally {
       this.#depth = 0;
     }
@@ -312,9 +312,8 @@ export class VideoTime {
   #runNext(): boolean {
     for (const [id, run] of this.#running) {
       this.#running.delete(id);
-      this.#hasRun(id, true);
       this.#calls++;
-      run(this.now);
+      this.#run(id, () => run(this.now));
       return true;
     }
     return false;

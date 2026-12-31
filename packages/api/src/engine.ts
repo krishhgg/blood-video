@@ -15,7 +15,7 @@ import { forgetObservers, isTelling, resizeStep } from "./resize-observer.ts";
 import { isSameSnapshot } from "./snapshot.ts";
 import { inputProps, tellLoaded } from "./host.ts";
 import { listKey } from "./text.ts";
-import { type Again, MOST_FRAMES_IN_ORDER } from "./video-time.ts";
+import { MOST_FRAMES_IN_ORDER, type PutOff } from "./video-time.ts";
 
 /** `props` is a JSON object. */
 export type Request = { kind: "list"; props?: string } | { kind: "frame"; composition: string; props: string; frame: number };
@@ -82,7 +82,6 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
   if (done !== null && done.more.length > 0) return false;
   if (calls === 0 && hasPageListeners(true)) {
     calls = 1;
-    videoTime?.beginEvent();
     for (const name of callPageListeners(true, listen)) heard.add(name);
     return true;
   }
@@ -103,7 +102,6 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
       return true;
     }
     remembered = mount.snapshot();
-    videoTime?.watchStops();
     heardAgain = callPageListeners(false, listen);
     for (const name of heardAgain) heard.add(name);
     return true;
@@ -128,37 +126,50 @@ function sendPageEvents(mount: Mount, stage: HostElement): boolean {
   pictured = null;
   return false;
 }
-function reportChange(name: string, isLarge: boolean): void {
-  const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
-  const found = problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig().");
+function tell(found: Diagnostic): void {
   addNew(diagnostics, found);
   if (order !== null) addNew(order.soFar, found);
 }
-const listen = (one: Heard, run: () => void): void => (videoTime === null ? run() : videoTime.listen(one, run));
-/** A listener whose work was put off and has run, and was called again: what the components remembered before, and what is still to run. */
-let retried: { one: Heard; before: unknown[] | null; again: Again | null } | null = null;
+function reportChange(name: string, isLarge: boolean): void {
+  const what = isLarge ? "the components remember too much to check that the listener does the same each time" : "it changed something when it was called again, so the picture depends on how often the event came. In Remotion that differs with the number of tabs and the order of the frames";
+  tell(problem("notRepeatable", name, what, "Let it do the same each time, such as setWidth(window.innerWidth), or remove it and use width and height from useVideoConfig()."));
+}
+/** What a listener has put off can only be checked if it has one simple form, see VideoTime. */
+const reportUnsure = (one: Heard, what: string): void => tell(problem("notRepeatable", listenerFor([one.type]), `${one.name} puts off its work and ${what}, so it cannot be checked that it does the same each time`, "Write the size at once, such as setWidth(window.innerWidth), or use width and height from useVideoConfig(). In place of a debounce from a package, stop your own timer and start it again: clearTimeout(id); id = setTimeout(measure, 10)."));
+function listen(one: Heard, run: () => void): void {
+  if (videoTime === null) return run();
+  const { wrong, never } = videoTime.listen(one, run);
+  if (wrong !== null) reportUnsure(one, wrong);
+  else if (never !== null && one.type === "resize") tell(problem("timerLeft", listenerFor([one.type]), `${one.name} stops its timer of ${never} ms and starts it again in every frame, because the event comes in every frame. So what it waits for never happens, and the picture may differ`, "Write the size at once, without a timer, or use width and height from useVideoConfig().", null, "warning"));
+}
+/** The work that has run, what the components remembered after it, and what the listener has put off when it was called again. */
+let retried: { ran: PutOff; before: unknown[] | null; next: PutOff | undefined } | null = null;
 /**
- * What a listener has put off with a timer or an animation frame must not change anything either when it comes again. So once it has run, the
- * listener is called again, and what it puts off then runs at once. Returns false when there is nothing left to do.
+ * What a listener has put off must not change anything either when the event comes again. So once it has run, the listener is called again, and
+ * what it puts off then runs at once. Returns false when there is nothing left to do.
  */
 function retryPutOff(mount: Mount): boolean {
   if (retried === null) {
-    const one = videoTime!.takeRun() as Heard | null;
-    if (one === null) return false;
+    const ran = videoTime!.takeRun();
+    if (ran === undefined) return false;
+    const one = ran.by as Heard;
+    if (ran.wrong !== null) return (reportUnsure(one, ran.wrong), true);
     const before = mount.snapshot();
     let isThere = false;
-    const again = videoTime!.again(one, () => void (isThere = callPageListener(one)));
-    if (isThere) retried = { one, before, again };
+    const { wrong, started } = videoTime!.again(ran, () => void (isThere = callPageListener(one)));
+    if (!isThere) reportUnsure(one, "is taken away, or added again, before that has run");
+    else if (wrong !== null) reportUnsure(one, wrong);
+    else retried = { ran, before, next: started[0] };
     return true;
   }
-  const { one, before, again } = retried;
-  const next = again?.now.shift();
+  const { ran, before, next } = retried;
   if (next !== undefined) {
+    retried.next = undefined;
     videoTime!.runNow(next);
     return true;
   }
   retried = null;
-  if (again === null || !isSameSnapshot(before, mount.snapshot(), (old, now) => again.numbers.get(old) === now)) reportChange(listenerFor([one.type]), before === null);
+  if (!isSameSnapshot(before, mount.snapshot(), videoTime!.isRestarted)) reportChange(listenerFor([(ran.by as Heard).type]), before === null);
   return true;
 }
 /**
@@ -293,6 +304,7 @@ function copyOf(given: Request): Request {
 // Not as JSON. With a toJSON on Array.prototype, every composition would have the same key, and one would be shown for another.
 const keyOf = (one: Request) => (one.kind === "list" ? listKey([one.props ?? "{}"]) : listKey([one.composition, one.props]));
 function callsBegin(): void {
+  retried = null;
   calls = 0;
   heardAgain = [];
   heard = new Set();
