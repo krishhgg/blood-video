@@ -2,6 +2,7 @@
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
+import { findElementsWith } from "./mutation-observer.ts";
 import { refuse } from "./problem.ts";
 import { inPage, layoutPart } from "./sizes.ts";
 import { NAMES_IN_TABLE, whenTaken } from "./short-forms.ts";
@@ -150,15 +151,31 @@ const NO_STYLES = words("cssText length item parentRule getPropertyPriority");
 function styleOf(node: HostElement, reportElement: Report): { style: object; writeAll: (text: string, by: string) => void } {
   const report: Report = (part, why, fix) => reportElement(part.startsWith("setAttribute(") ? part : `style.${part}`, why, fix);
 
+  /** While all of it is written at once, which counts as one write. */
+  let isWhole = false;
+  const writeStyle = (next: Content) => {
+    const isNew = next !== node.writable;
+    node.write(next);
+    if (isNew && !isWhole) node.tell("style");
+  };
   const takeAway = (name: string, part: string) => {
     if (node.writable.style.names.some((other) => other !== name && belongTogether(name, other))) report(part, TOGETHER, FIX);
     const less = withoutStyle(node.writable, name);
     if (less === null) report(part, `this is one part of a short form that is set too, such as margin-top of margin, and what is left of that has no text here`, "Set the other parts one by one, and not the short form.");
-    else node.write(less);
+    else writeStyle(less);
   };
   /** https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext. Nothing of what was there stays. */
   const writeAll = (text: string, by: string) => {
     if (/[\\{}]|\/\*/.test(text)) report(by, "comments, escapes and blocks in it are not supported here", "Set the parts of .style one by one.");
+    isWhole = true;
+    try {
+      writeParts(text, by);
+    } finally {
+      isWhole = false;
+    }
+    node.tell("style");
+  };
+  const writeParts = (text: string, by: string) => {
     node.write({ ...node.writable, written: null, style: { names: [], values: [] } });
     // Not at a semicolon in brackets or quotes.
     for (const one of text.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;])+/g) ?? []) {
@@ -177,7 +194,7 @@ function styleOf(node: HostElement, reportElement: Report): { style: object; wri
       // A browser needs a unit here, and keeps what was there. Any other text that it cannot read stops the frame later, in the renderer.
       if (LENGTHS.has(name) && IS_NUMBER.test(text) && Number(text) !== 0) return;
     }
-    node.write(withStyle(node.writable, name, text));
+    writeStyle(withStyle(node.writable, name, text));
   };
   const read = (name: string, part: string): string => {
     const { names, values } = node.writable.style;
@@ -279,15 +296,21 @@ function build(node: HostElement): object {
     if (className !== "") return className;
     return node.written === null && (node.props["className"] ?? node.props["class"] ?? null) === null ? null : report(`${method}("class")`, "it is empty, and it is not known here if the attribute is there", FIX);
   };
-  const change = (next: Content) => node.write(next);
   const methods = {
     ...listeners,
     setAttribute: (name: unknown, value: unknown): void => {
       // The same as writing cssText: https://drafts.csswg.org/cssom/#dom-elementcssinlinestyle-style
       if (/^style$/i.test(String(name))) return writeAll(String(value), 'setAttribute("style")');
-      change(withAttribute(node.writable, attribute(name, "setAttribute"), String(value)));
+      const own = attribute(name, "setAttribute");
+      node.write(withAttribute(node.writable, own, String(value)));
+      node.tell(own);
     },
-    removeAttribute: (name: unknown): void => change(withAttribute(node.writable, attribute(name, "removeAttribute"), null)),
+    removeAttribute: (name: unknown): void => {
+      const own = attribute(name, "removeAttribute");
+      const isThere = node.watchers.length > 0 && read(own, "removeAttribute") !== null;
+      node.write(withAttribute(node.writable, own, null));
+      if (isThere) node.tell(own);
+    },
     getAttribute: (name: unknown): string | null => read(name, "getAttribute"),
     hasAttribute: (name: unknown): boolean => read(name, "hasAttribute") !== null,
     /** https://dom.spec.whatwg.org/#dom-node-getrootnode. Its option is about shadow trees, and there are none. */
@@ -339,6 +362,7 @@ class Behind extends Given {
 export const elementOfNode = (node: HostElement): object => (node.instance ??= new Behind(build(node), node));
 /** The node of an element that a project hands in, for example to an observer. Null for anything else. */
 export const elementOf = (value: unknown): HostElement | null => (Object(value) === value ? Behind.nodeOf(value as object) : null);
+findElementsWith(elementOf);
 
 /** The first element of the project with this id. https://dom.spec.whatwg.org/#dom-nonelementparentnode-getelementbyid */
 export function elementById(given: unknown): object | null {

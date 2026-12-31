@@ -55,9 +55,9 @@ test("an event that may come is an error that names it, also if the project catc
       ObservesText: ["BV3001 component", /TypeError: .*characterData is false/],
       HtmlStyle: ["BV3007 document.documentElement.style", /^there is no browser page\./],
       // The standard throws only if the option for the old value is true: https://dom.spec.whatwg.org/#dom-mutationobserver-observe, steps 4 and 6.
-      ObservesFalseAndFalse: ["BV3007 MutationObserver.observe()", /only its attributes/],
-      ObservesRef: ["BV3007 MutationObserver.observe()", /only document\.documentElement/],
-      ObservesTree: ["BV3007 MutationObserver.observe()", /only its attributes/],
+      ObservesFalseAndFalse: ["BV3007 MutationObserver.observe()", /only the attributes of the element itself/],
+      ObservesRef: ["BV3007 MutationObserver.observe()", /only document\.documentElement and the element of a ref/],
+      ObservesTree: ["BV3007 MutationObserver.observe()", /only the attributes of the element itself/],
       Replaces: ["BV3007 window.addEventListener =", /cannot change the window/],
     };
     for (const [scene, [said, message]] of Object.entries(cases)) {

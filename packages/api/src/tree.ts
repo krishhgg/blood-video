@@ -6,7 +6,7 @@ import { type Diagnostic, note, problem, type SourcePosition } from "./problem.t
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
-import { shownAgain, withChanges } from "./written.ts";
+import { shownAgain, withChanges, writtenNames } from "./written.ts";
 
 export type Props = Record<string, unknown>;
 
@@ -46,6 +46,8 @@ const MOVED = ["transform", "opacity", "-webkit-transform", "all"];
 let styleElements = false;
 /** Whether React has made a <style> since the project was loaded. */
 export const hasStyleElement = (): boolean => styleElements;
+const NO_WATCHERS: readonly never[] = Object.freeze([]);
+
 export class HostElement {
   /** 0 until the node has been sent. */
   id = 0;
@@ -67,6 +69,8 @@ export class HostElement {
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
   instance: object | null = null;
+  /** Each is told the name of an attribute, once for each time that somebody writes it. See mutation-observer.ts. */
+  watchers: readonly ((attribute: string) => void)[] = NO_WATCHERS;
 
   constructor(tag: string, props: Props, isSvg = false) {
     this.tag = tag;
@@ -85,9 +89,14 @@ export class HostElement {
   }
   update(props: Props) {
     const before = this.props;
+    // Read before the new props are there: of an element that React has hidden, it is made from them.
+    const shown = this.watchers.length > 0 ? this.writable : null;
     this.props = props;
     this.source = sourceOf(props);
     const { written } = this;
+    if (shown !== null) {
+      for (const name of writtenNames(shown, before, props, contentOf(this.tag, props, this.source))) this.tell(name);
+    }
     if (written !== null) {
       written.own = contentOf(this.tag, props, this.source, written.own);
       written.shown = withChanges(written.shown, before, props, written.own, (name) => this.#unclear(`React takes away ${name}`, "the project has written a short form that covers it, and what is left of that has no text here"));
@@ -114,6 +123,7 @@ export class HostElement {
   }
   /** React hides what it has already built while something beside it is still loading. */
   setHidden(hidden: boolean) {
+    if (this.hidden !== hidden) this.tell("style");
     this.hidden = hidden;
     if (!hidden && this.written !== null) this.written.shown = shownAgain(this.written.shown, this.written.own);
     this.#show();
@@ -131,6 +141,10 @@ export class HostElement {
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
   get writable(): Content {
     return this.written?.shown ?? (this.hidden ? contentOf(this.tag, this.props, this.source) : this.content);
+  }
+  /** Somebody has written this attribute, also if its text is the same as before. */
+  tell(attribute: string) {
+    for (const watcher of this.watchers) watcher(attribute);
   }
   /** Writes what the project gives through a ref. It is in `content` at once. */
   write(shown: Content) {

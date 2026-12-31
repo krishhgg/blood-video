@@ -82,6 +82,33 @@ export function withChanges(shown: Content, before: Values, after: Values, own: 
   }
   return content.problems === own.problems ? content : { ...content, problems: own.problems };
 }
+/**
+ * The attributes that React writes between two renders, in its order: first what is gone, then the others as they stand in the new props. Each
+ * style is a write of its own. Taking away what is not there is none, and neither is a style that stays as it is.
+ */
+export function writtenNames(shown: Content, before: Values, after: Values, own: Content): string[] {
+  const names: string[] = [];
+  let content = shown;
+  for (const key of changedKeys(before, after)) {
+    if (key === "style") {
+      const [styleBefore, styleAfter] = [before[key] ?? {}, after[key] ?? {}] as [Values, Values];
+      for (const part of changedKeys(styleBefore, styleAfter)) {
+        const text = part === "" ? null : styleText(part, styleAfter[part], null, null);
+        const { name } = cssName(part);
+        const next = text !== null ? withStyle(content, name, text) : isNothing(styleAfter[part]) ? withoutStyle(content, name) : content;
+        if (next !== content) names.push("style");
+        content = next ?? content;
+      }
+      continue;
+    }
+    const name = key === "className" ? "class" : attributeOf(key);
+    if (name === null) continue;
+    const isGone = after[key] === null || after[key] === undefined || (name !== "class" && !own.attributes.has(name));
+    const wasThere = name === "class" ? shown.className !== "" || (before[key] ?? null) !== null : shown.attributes.has(name);
+    if (!isGone || wasThere) names.push(name);
+  }
+  return names;
+}
 /** React shows an element again by writing the `display` of its props. */
 export function shownAgain(content: Content, own: Content): Content {
   const at = own.style.names.indexOf("display");
