@@ -365,6 +365,15 @@ test "a warning says where a moving box can have other edges in Chromium" {
         ("background: none", "${child("background: red")}${child("margin-top: 3px; background: lime")}", false, false)
         // The same in a box that is moved in it.
         ("background: none", "<div style=\"transform: translate(3px, 4px); border: 1px solid red; background: blue\">x</div>", true, true)
+        // The same in a box in it that is not moved itself.
+        ("background: none", "<div style=\"margin: 5px; height: 24px; background: blue\"><div style=\"margin-left: 5px; width: 20px; height: 9px; background: red; transform: translate(-5px, 0)\"></div></div>", true, true)
+        ("background: none", "<div style=\"margin: 5px; height: 24px; background: blue\"><div style=\"margin-left: 5px; width: 20px; height: 9px; background: red; transform: translate(-2px, 3px)\"></div></div>", false, false)
+        // A shadow without blur, straight below the box, beside it, and all around it.
+        ("box-shadow: 0 6px 0 #000", "", false, true)
+        ("box-shadow: 6px 0 0 #000", "", true, false)
+        ("box-shadow: 6px 6px 0 #000", "", false, false)
+        ("box-shadow: 0 0 0 3px #000", "", false, false)
+        ("box-shadow: 0 6px 0 transparent", "", false, false)
         ("", "", false, false)
     ] {
         let text = inner.replace(">x<", "><")

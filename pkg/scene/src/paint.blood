@@ -1330,12 +1330,14 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
     // Every box comes after the one around it.
     let order: Vec<u64> = [0]
     let group: Vec<u64> = [0 for _ in p.boxes]
+    let around: Vec<u64> = [0 for _ in p.boxes]
     let next = 0u64
     let edges: Vec<PaintedEdge> = []
     while next < order.len() {
         let at = order[next]
         next += 1
         for child in p.boxes[at].children {
+            around[child] = at
             group[child] = if p.boxes[child].style.transform.is_empty() { group[at] } else { child }
             order.push(child)
         }
@@ -1344,6 +1346,11 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             let (x, y, w, h) = p.edges(at)
             let area = Extent { left: x, top: y, right: x + w, bottom: y + h }
             add_edges(group[at], area, mut edges)
+            // A shadow without blur has edges too. One that lies exactly under the box shows nothing.
+            for c in s.shadows {
+                if c.blur > 0.0 || c.color.a == 0.0 || (c.x == 0.0 && c.y == 0.0 && c.spread == 0.0) { continue }
+                add_edges(group[at], Extent { left: x + c.x - c.spread, top: y + c.y - c.spread, right: x + w + c.x + c.spread, bottom: y + h + c.y + c.spread }, mut edges)
+            }
             // The inner edge of a border.
             if s.border.a.width > 0 || s.border.b.width > 0 || s.border.c.width > 0 || s.border.d.width > 0 {
                 let (left, top, wide, high) = p.padding_box(at)
@@ -1357,8 +1364,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
         // For the group around it, a box with a transform is one that lies where the transform puts it.
         if group[at] == at && next > 1 && (is_decorated(s) || p.boxes[at].content is .Image { .. }) {
             let (x, y, w, h) = p.edges(at)
-            let around = p.boxes[at].owner
-            add_edges(group[around], mapped(numbers_of(p.matrix(at)), Extent { left: x, top: y, right: x + w, bottom: y + h }), mut edges)
+            add_edges(group[around[at]], mapped(numbers_of(p.matrix(at)), Extent { left: x, top: y, right: x + w, bottom: y + h }), mut edges)
         }
     }
     edges.sort_by { a, b => a.group.cmp(b.group).then(a.is_level.cmp(b.is_level)).then(a.line.cmp(b.line)).then(a.from.cmp(b.from)) }
