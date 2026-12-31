@@ -2,7 +2,7 @@
 // name. The renderer has the cascade, and this does not. Only if the time follows the video.
 // https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts.
 import { elementOf, readBack } from "./element.ts";
-import { only } from "./environment.ts";
+import { isPagePart, only } from "./environment.ts";
 import { sheetText } from "./host.ts";
 import { refuse } from "./problem.ts";
 import { SheetNames } from "./sheet-names.ts";
@@ -47,6 +47,7 @@ export function getComputedStyle(element: unknown, pseudo?: unknown): object {
   const node = elementOf(element);
   if (node === null) {
     if (Object(element) !== element) throw new TypeError("getComputedStyle() needs an element");
+    if (isPagePart(element as object)) return only("getComputedStyle() of the page", {}, "it is only known for the element of a ref", FIX);
     return stop("getComputedStyle()", "it is only known for the element of a ref");
   }
   if (pseudo !== undefined && pseudo !== null && pseudo !== "") return stop(`getComputedStyle(element, ${JSON.stringify(String(pseudo))})`, "it is only known for elements");

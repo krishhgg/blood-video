@@ -84,7 +84,7 @@ test("everything else is an error with its name", async () => {
   assert.deepEqual(await refused("custom"), ['BV3007 getComputedStyle().getPropertyValue("--x")']);
   assert.deepEqual(await refused("before"), ['BV3007 getComputedStyle(element, "::before")']);
   assert.deepEqual(await refused("list"), ["BV3007 the list of what is in getComputedStyle()"]);
-  assert.deepEqual(await refused("page"), ["BV3007 getComputedStyle()"]);
+  assert.deepEqual(await refused("page"), ["BV3007 getComputedStyle() of the page.opacity"]);
   assert.deepEqual(await refused("gone", 1), ["BV3007 getComputedStyle().opacity"]);
   assert.deepEqual(await show(bareRealm(), "", "nothing"), { text: '"TypeError"', said: [], why: "" });
 });

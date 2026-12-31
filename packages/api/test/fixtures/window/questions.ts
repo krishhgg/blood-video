@@ -13,6 +13,11 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   // Nothing in this list is one of those.
   ["[[], {}, null, () => {}].some((value) => value instanceof NodeList || value instanceof Worker || value instanceof Event)", false],
   ["[typeof window.CSS, typeof window.localStorage]", ["object", "object"]],
+  // The page is exactly as large as its window, and nothing in it is larger, as in a render. So it cannot be scrolled.
+  // https://drafts.csswg.org/cssom-view/#dom-document-scrollingelement, #dom-element-scrollheight and #dom-element-clientheight, for the root.
+  ["document.scrollingElement === document.documentElement", true],
+  ["((page) => [page.scrollTop, page.scrollLeft, page.scrollWidth - innerWidth, page.scrollHeight - innerHeight, page.clientWidth - innerWidth, page.clientHeight - innerHeight])(document.scrollingElement)", [0, 0, 0, 0, 0, 0]],
+  ["[scrollX, scrollY, pageXOffset, pageYOffset]", [0, 0, 0, 0]],
   // A variable of the page.
   ["(window.madeUp = 1, madeUp)", 1],
   ["(delete window.madeUp, typeof madeUp)", "undefined"],
