@@ -3,6 +3,7 @@
 // follows the video, there is one, for the project and for packages, because a browser has one for both. See the end of this file.
 // The values were recorded with Remotion 4.0.550 on Linux x64 and macOS.
 import { openBody } from "./body.ts";
+import { notScrolled } from "./browser.ts";
 import { addToDocument, isEvaluating, only, pageSize, prototypeOfCanvas, videoTime } from "./environment.ts";
 import { AbortController, AbortSignal } from "./abort.ts";
 import { MessageChannel, MessagePort } from "./message-channel.ts";
@@ -113,7 +114,10 @@ function openWindow(): object {
   ours.set("webkitURL", () => URL); // https://url.spec.whatwg.org/#url-class
   // Nobody scrolls the page.
   for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset"]) ours.set(name, () => 0);
-  for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
+  for (const name of names(WINDOW_FUNCTIONS)) {
+    const { why, fix } = notScrolled(name) ?? { why: NOT_HERE, fix: PASS_IN };
+    if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, why, fix));
+  }
   for (const [name, get] of ours) {
     const set = (value: unknown): void => void Object.defineProperty(globalThis, name, { value, writable: true, enumerable: true, configurable: true });
     Object.defineProperty(globalThis, name, { get, set, enumerable: true, configurable: true });

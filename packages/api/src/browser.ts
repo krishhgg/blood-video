@@ -7,6 +7,9 @@ import { type Diagnostic, problem, refusalOf } from "./problem.ts";
 const whoUses = (by: string | null | undefined) => (by === undefined ? "" : by === null ? ", and the project's own code uses it" : ', and the npm package "' + by + '" uses it');
 /** In the messages for code that moves by real time. */
 export const BY_FRAME = "interpolate(frame, [0, 30], [0, 1])";
+/** What is said about a part that follows the scrolling of a page, or null for any other. https://drafts.csswg.org/scroll-animations-1/ */
+export const notScrolled = (name: string): { why: string; fix: string } | null =>
+  name === "ScrollTimeline" || name === "ViewTimeline" ? { why: "it follows the scrolling of a page, and a video does not scroll", fix: "Calculate the progress from the frame, for example with " + BY_FRAME + ", and frame from useCurrentFrame()." } : null;
 const OwnReferenceError = ReferenceError;
 const OwnTypeError = TypeError;
 // From before the project loads, because it can replace them.
@@ -43,6 +46,8 @@ export function missingBrowserPart(error: unknown): Diagnostic | null {
   const name = apply(exec, /^'?([\w$]+)'? is not defined$/, [error.message])?.[1];
   if (name === undefined || !isMissingPart(name)) return null;
   const by = throwerOf(error);
+  const scrolls = notScrolled(name);
+  if (scrolls !== null) return problem("browserGlobal", name, scrolls.why + whoUses(by), scrolls.fix);
   const moves = typeof by !== "string" && (name === "requestAnimationFrame" || name === "cancelAnimationFrame");
   const fix = moves ? "It moves things by real time. Calculate them from the frame, for example with " + BY_FRAME + ", and frame from useCurrentFrame()." : typeof by === "string" ? "Look for an option or a version of the package that works without a browser." : "Remove the code that needs it, or pass the value in as a prop. A check such as typeof " + name + " only hides this, because the code then takes another path than in a browser. If this is a variable or a component of your own, declare or import it.";
   return problem("browserGlobal", name, "this part of the browser does not exist here" + whoUses(by), fix);

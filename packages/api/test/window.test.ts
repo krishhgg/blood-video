@@ -48,6 +48,7 @@ const ASKS: Record<string, [code: string, answer: unknown]> = {
   // The bundler gives some of them another name in the script.
   names: ["['getComputedStyle', 'AbortController', 'AbortSignal', 'DOMTokenList', 'IntersectionObserver', 'MessageChannel', 'MessagePort', 'NodeList', 'OffscreenCanvas', 'ResizeObserver', 'TextTrackCue', 'URL', 'URLSearchParams', 'VTTCue'].filter((name) => window[name].name !== name)", []],
   readOnly: ["['window', 'document', 'top', 'navigator'].map((name) => { try { window[name] = 1; } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError"]],
+  looksForTimelines: ["[typeof ViewTimeline, typeof window.ScrollTimeline, 'ViewTimeline' in window, !!window.ViewTimeline]", ["function", "function", true, true]],
 };
 const REFUSED: Record<string, [code: string, feature: string]> = {
   value: ["window.CSS", "window.CSS"],
@@ -55,6 +56,8 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   bound: ["window.requestIdleCallback.bind(window)(() => {})", "requestIdleCallback()"],
   called: ["window.scrollTo.call(window, 0, 0)", "scrollTo()"],
   made: ["new Worker('a.js')", "new Worker()"],
+  followsBox: ["new ViewTimeline({ subject: document.createElement('div') })", "new ViewTimeline()"],
+  followsPage: ["new window.ScrollTimeline()", "new ScrollTimeline()"],
   extended: ["class extends window.Worker {}", "Worker.prototype"],
   part: ["window.Notification.permission", "Notification.permission"],
   mayBeOne: ["window.document instanceof Document", "instanceof Document"],
@@ -224,6 +227,13 @@ test("window answers as a browser does", async () => {
 });
 test("what a browser has and we do not is an error with its name, also if it is caught", async () => {
   for (const [scene, [, feature]] of Object.entries(REFUSED)) await inBoth(async (show) => assert.deepEqual((await show(scene)).said, [`BV3007 ${feature}`], scene));
+});
+test("what follows scrolling says that a video does not scroll, and what to do instead", async () => {
+  for (const [scene, name] of [["followsBox", "ViewTimeline"], ["followsPage", "ScrollTimeline"]] as const) {
+    const result = await ask(await load(bareRealm(), FOLLOWS + script), { kind: "frame", composition: scene, props: "{}", frame: 0 });
+    const errors = result.diagnostics.filter(({ severity }) => severity === "error").map(({ feature, message, fix }) => ({ feature, message, fix }));
+    assert.deepEqual(errors, [{ feature: `new ${name}()`, message: "it follows the scrolling of a page, and a video does not scroll", fix: "Calculate the progress from the frame, for example with interpolate(frame, [0, 30], [0, 1]), and frame from useCurrentFrame()." }]);
+  }
 });
 test("a package has the same window, also while it loads", () => inBoth(async (show) => assert.deepEqual(await show("inPackage"), { text: '["object","object",6]', said: [] })));
 test("listeners from the top of a module hear once that the page has loaded, before the first component", () =>

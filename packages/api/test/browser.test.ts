@@ -60,6 +60,15 @@ test("for code that moves by real time, the report shows how to calculate with t
     assert.match(said[0]!.fix, /interpolate\(frame, \[0, 30\], \[0, 1\]\), and frame from useCurrentFrame\(\)/);
   }));
 
+test("for code that follows scrolling, the report says that a video does not scroll", () =>
+  inBoth(async (realm) => {
+    const show = await viewer(realm);
+    const { said } = await show("OwnScrolls");
+    assert.deepEqual(said.map(({ code, message }) => [code, message]), [["error BV3007 ViewTimeline", "it follows the scrolling of a page, and a video does not scroll, and the project's own code uses it"]]);
+    assert.match(said[0]!.fix, /^Calculate the progress from the frame, .* from useCurrentFrame\(\)\.$/);
+    assert.deepEqual(await show("LooksForTimelines"), { text: "undefined,undefined,false", said: [], stack: null });
+  }));
+
 test("any other error stays as it was, such as that of a misspelled variable", () =>
   inBoth(async (realm) => {
     const show = await viewer(realm);
