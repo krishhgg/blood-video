@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { SheetNames } from "../src/sheet-names.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import { ask, Replayer, type ReplayedNode } from "./engine-host.ts";
-import { type Case, CASES } from "./fixtures/computed/cases.ts";
+import { type Case, CASES, NOT_CSS, STILL_CSS } from "./fixtures/computed/cases.ts";
 import { PAGE_CASES } from "./fixtures/computed/page-cases.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
@@ -36,6 +36,10 @@ const script = await (async () => {
         pageBody: Says(plain, () => getComputedStyle(document.body).width),
         bodyWritingMode: Says(plain, () => [getComputedStyle(document.body).writingMode, window.getComputedStyle(document.body).getPropertyValue("writing-mode")]),
         bodyFlexDirection: Says(plain, () => [getComputedStyle(document.body).flexDirection, window.getComputedStyle(document.body, "").getPropertyValue("flex-direction")]),
+        position: Says(plain, () => [getComputedStyle(document.documentElement).position, window.getComputedStyle(document.documentElement).getPropertyValue("position")]),
+        bodyPosition: Says(plain, () => [getComputedStyle(document.body).position, window.getComputedStyle(document.body).getPropertyValue("Position")]),
+        noCss: Says(plain, (element) => [element, document.body, document.documentElement].map((one) => { const computed = getComputedStyle(one); return ${JSON.stringify(NOT_CSS)}.filter((name) => name in computed || computed[name] !== undefined || computed.getPropertyValue(name) !== ""); })),
+        ...Object.fromEntries(${JSON.stringify(STILL_CSS)}.flatMap((name) => [["css-" + name, Says(plain, (element) => getComputedStyle(element)[name])], ["body-" + name, Says(plain, () => getComputedStyle(document.body)[name])]])),
         pageCustom: Says(plain, () => getComputedStyle(document.documentElement).getPropertyValue("--x")),
         pageBefore: Says(plain, () => getComputedStyle(document.documentElement, "::before").writingMode),
         writingMode: Says(plain, () => [getComputedStyle(document.documentElement).writingMode, window.getComputedStyle(document.documentElement).getPropertyValue("writing-mode")]),
@@ -129,11 +133,13 @@ test("everything else is an error with its name", async () => {
   assert.deepEqual(await show(bareRealm(), "", "nothing"), { text: '"TypeError"', said: [], why: "" });
 });
 test("it says of the page what Chrome says, or that it does not know", async () => {
-  for (const [name, { sheet = "", writingMode = "horizontal-tb", flexDirection = "row", direction = "ltr", unsure = [], body = {} }] of Object.entries(PAGE_CASES)) {
+  for (const [name, { sheet = "", writingMode = "horizontal-tb", flexDirection = "row", direction = "ltr", position = "static", unsure = [], body = {} }] of Object.entries(PAGE_CASES)) {
     const all = [
       ["writingMode", "writingMode", writingMode, "documentElement", unsure],
       ["flexDirection", "flexDirection", flexDirection, "documentElement", unsure],
       ["direction", "direction", direction, "documentElement", unsure],
+      ["position", "position", position, "documentElement", unsure],
+      ["bodyPosition", "position", body.position ?? "static", "body", body.unsure ?? []],
       ["bodyDirection", "direction", body.direction ?? "ltr", "body", body.unsure ?? []],
       ["bodyWritingMode", "writingMode", body.writingMode ?? "horizontal-tb", "body", body.unsure ?? []],
       ["bodyFlexDirection", "flexDirection", body.flexDirection ?? "row", "body", body.unsure ?? []],
@@ -145,6 +151,18 @@ test("it says of the page what Chrome says, or that it does not know", async () 
     }
     // The sheet and what is in the page never change the size. The composition is 6 by 4.
     assert.equal((await show(bareRealm(), sheet, "pageSize")).text, "[6,4]", name);
+  }
+});
+test("a name that is no CSS property is not there, and one that could be a property is an error", async (t) => {
+  const quickjs = await quickJsRealm();
+  t.after(() => quickjs.dispose());
+  for (const realm of [bareRealm(), quickjs]) {
+    const { text, said } = await show(realm, "", "noCss");
+    assert.deepEqual({ text, said }, { text: "[[],[],[]]", said: [] });
+  }
+  for (const name of STILL_CSS) {
+    assert.deepEqual((await show(bareRealm(), "", `css-${name}`)).said, [`BV3007 getComputedStyle().${name}`]);
+    assert.deepEqual((await show(bareRealm(), "", `body-${name}`)).said, [`BV3007 getComputedStyle(document.body).${name}`]);
   }
 });
 test("a page whose style sheets are not known has a size, and its values are an error", async () => {
