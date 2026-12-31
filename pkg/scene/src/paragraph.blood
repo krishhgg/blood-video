@@ -104,6 +104,8 @@ priv struct Paragraph {
     next_safe: Vec<u64> = []
     /// For each part with text, how much wider it is if nothing comes after it.
     ends: Vec<i64> = []
+    /// Whether spaces keep their places, as in `pre` and `pre-wrap`.
+    keeps: bool = false
     /// Whether white space without a place of its own counts for nothing here: after text that ends with white space,
     /// after a `<br>` and at the start, but not at the start of an inline element or after one.
     is_after_space: bool = true
@@ -204,7 +206,8 @@ priv fn check_images(p: Paragraph, mut b: Builder) {
     }
 }
 
-priv fn is_space_at(p: Paragraph, at: u64) -> bool { at < p.text.len() && p.text.byte(at) == ' ' }
+/// Whether there is a space that has no effect at the end of a line.
+priv fn is_space_at(p: Paragraph, at: u64) -> bool { !p.keeps && at < p.text.len() && p.text.byte(at) == ' ' }
 
 /// The elements with a side that takes room and is next to white space without text, or to an element with nothing in
 /// it, inside of the element. Also those with nothing in them after a space. Chromium does not break such lines in a simple order.
@@ -220,7 +223,7 @@ priv fn next_to_space(p: Paragraph) -> Vec<u64> {
                 let is_loose = match p.parts[at] {
                     // An element with only a space in it, before any text, is one with nothing in it.
                     .Blank { .. } => at + 1 < i || at == 0 || !(p.parts[at - 1] is .Open { .. }),
-                    .Text { from, to, .. } => to == from + 1 && p.text.byte(from) == ' ',
+                    .Text { from, to, .. } => to == from + 1 && is_space_at(p, from),
                     _ => false,
                 }
                 if is_loose && sides_of(p.looks[look].style).1 { out.push(look) }
@@ -292,21 +295,31 @@ priv fn check_frames(p: Paragraph, mut found: Findings) {
 }
 
 priv fn start_paragraph(b: LayoutBox) -> Paragraph {
-    let p = Paragraph {}
+    let p = Paragraph { keeps: b.style.text.spaces == .Keep }
     p.looks.push(Look { place: b.place, parent: 0, source: b.source.clone(), style: b.style.clone(), is_decorated: b.is_decorated, has_box: true })
     p
 }
 
 priv fn collect_text(place: u64, written: str, look: u64, mut p: Paragraph, mut b: Builder) {
-    let from = p.text.len()
-    if !is_blank(written) { start_flow(mut p, mut b) }
+    let (first, from) = (p.text.len(), p.text.len())
+    let spaces = p.looks[0].style.text.spaces
+    if has_effect(written, spaces, false) { start_flow(mut p, mut b) }
     let text = change_case(written, p.looks[look], b.last, mut b.found)
     for c in text.chars() {
-        if !collapses(c) { p.text.push_char(c) } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
+        if c == '\n' && spaces != .Collapse {
+            // Like a <br>.
+            add_text(place, look, from, mut p)
+            p.text.push("\n")
+            from = p.text.len()
+        } else if !collapses(c) || p.keeps {
+            if c == '\t' || c == '\r' {
+                b.found.error("BV5001", "white-space", "a tab or a carriage return that it keeps is not supported", p.looks[look].source, "Write spaces instead.")
+                p.text.push(" ")
+            } else { p.text.push_char(c) }
+        } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
     }
-    if p.text.len() > from {
-        p.parts.push(.Text { node: place, look, from, to: p.text.len(), is_apart: p.is_apart })
-        p.is_apart = false
+    add_text(place, look, from, mut p)
+    if p.text.len() > first {
         for c in text.chars() { b.last = code(c) }
         p.is_after_space = collapses(b.last)
         b.texts += 1
@@ -314,8 +327,25 @@ priv fn collect_text(place: u64, written: str, look: u64, mut p: Paragraph, mut 
         // White space that takes no place counts for `capitalize`, except after other white space.
         if !p.is_after_space { b.last = ' ' }
         p.is_after_space = true
-        p.parts.push(.Blank { at: from })
+        p.parts.push(.Blank { at: first })
     }
+}
+
+/// Makes a part of the text from `from` on, if there is any. With `pre-wrap`, Chromium sets the spaces of a node at
+/// the start of the text or after a line feed alone, so that kerning does not reach across: `testdata/spaces.txt`.
+priv fn add_text(node: u64, look: u64, from: u64, mut p: Paragraph) {
+    let to = p.text.len()
+    let start = from
+    if p.keeps && p.looks[0].style.text.wraps && starts_line(p, from) {
+        while start < to && p.text.byte(start) == ' ' { start += 1 }
+        if start > from {
+            p.parts.push(.Text { node, look, from, to: start, is_apart: p.is_apart })
+            p.is_apart = true
+        }
+    }
+    if start == to { return }
+    p.parts.push(.Text { node, look, from: start, to, is_apart: p.is_apart })
+    p.is_apart = false
 }
 
 /// Something in the flow comes next.
@@ -380,7 +410,7 @@ priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, pla
     p.parts.push(.Open { look: own, at: from, is_empty: false })
     p.is_after_space = false
     for child in t.children(place) { collect(t, images, faces, at, child, own, mut p, mut b) }
-    if p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") { p.looks[own].has_box = true }
+    if (if p.keeps { p.text.len() == from } else { p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") }) { p.looks[own].has_box = true }
     p.parts[open] = .Open { look: own, at: from, is_empty: p.text.len() == from }
     p.parts.push(.Close { look: own, at: p.text.len() })
     p.is_after_space = false
@@ -407,7 +437,7 @@ priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bo
         return false
     }
     if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
-    if s.text.wraps != p.looks[0].style.text.wraps {
+    if s.text.wraps != p.looks[0].style.text.wraps || s.text.spaces != p.looks[0].style.text.spaces {
         found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
     true
@@ -497,12 +527,13 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
 }
 
 /// A line can also end between an image and a <br> if an element starts there, or an absolute box is there. It
-/// does so if the image is too wide: `testdata/inline.txt`.
+/// does so if the image is too wide: `testdata/inline.txt`. Kept spaces there do the same: `testdata/spaces.txt`.
 priv fn allow_before_forced(mut p: Paragraph) {
     for i in 0..p.parts.len() {
         let .Image { to, .. } = p.parts[i] else { continue }
-        let at = if to < p.text.len() && p.text.byte(to) == ' ' { to + 1 } else { to }
-        if at < p.text.len() && p.text.byte(at) == '\n' && start_after(p, i + 1, at, true) is .Some(_) { p.breaks[at] = true }
+        let at = to
+        while at < p.text.len() && p.text.byte(at) == ' ' { at += 1 }
+        if at < p.text.len() && p.text.byte(at) == '\n' && ((p.keeps && at > to) || start_after(p, i + 1, at, true) is .Some(_)) { p.breaks[at] = true }
     }
 }
 
@@ -681,6 +712,9 @@ priv struct End {
     is_last: bool
     /// Whether the line is too long because of an image at its end.
     is_image_over: bool = false
+    /// Where the kept spaces at the end of the line start, unless it is 0, and whether glyphs do not reach across.
+    spaces: u64 = 0
+    is_split: bool = false
 }
 
 /// The glyphs of a line from `from`, which is in part `first`. The text up to `past` can move them,
@@ -716,9 +750,19 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
     }
     for i in 0..out.len() {
         let .Text { from: a, to: b, .. } = p.parts[out[i].part] else { continue }
-        add_up(p, mut out[i], out[i].from > a, to < b && line.next == to)
+        if line.spaces > out[i].from && line.spaces < out[i].to { round_apart(line.spaces, mut out[i]) } else { add_up(p, mut out[i], out[i].from > a, to < b && line.next == to) }
     }
     .Some(out)
+}
+
+/// At a break, Chromium rounds up the width of kept spaces apart from that of the word before: `testdata/spaces.txt`.
+priv fn round_apart(spaces: u64, mut s: Shaped) {
+    let word = 0i64
+    for g in s.glyphs { if s.from + g.at < spaces { word += g.advance } }
+    for g in mut s.glyphs {
+        if s.from + g.at >= spaces { g.x += round_up(word) * UNIT - word }
+    }
+    s.width = round_up(word) + round_up(s.exact - word)
 }
 
 /// Chromium keeps the glyphs in the middle of a line, and sets again those at its start that depend on
@@ -877,7 +921,12 @@ priv fn options_of(k: Look) -> font.ShapeOptions {
 priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64, line: End, first: u64, mut out: Vec<Shaped>, mut found: Findings) -> bool {
     let k = p.looks[look]
     let message = try {
-        let run = set_text(p, faces, k, from, to)?
+        let middle = if line.is_split && line.spaces > from && line.spaces < to { line.spaces } else { to }
+        let run = set_text(p, faces, k, from, middle)?
+        if middle < to {
+            let rest = set_text(p, faces, k, middle, to)?
+            for g in rest.glyphs { run.glyphs.push(font.Glyph { at: g.at + middle - from, x: g.x + run.width, ..g }) }
+        }
         // The next glyph, and where it is without letter spacing.
         let (at, pen) = (0u64, 0i64)
         for i in first..out.len() {

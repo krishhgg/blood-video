@@ -86,6 +86,17 @@ pub enum Transform {
     Matrix(bvideo.contract.Transform),
 }
 
+/// What `white-space` does with spaces and line feeds in a text.
+@derive(Copy, Eq, Show)
+pub enum KeptSpaces {
+    /// Any number of both is one space.
+    Collapse,
+    /// Any number of spaces is one, and a line feed ends the line, as in `pre-line`.
+    KeepLines,
+    /// All of them stay, as in `pre` and `pre-wrap`.
+    Keep,
+}
+
 /// What children take over from their parent.
 @derive(Eq, Show)
 pub struct TextStyle {
@@ -101,6 +112,7 @@ pub struct TextStyle {
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    pub spaces: KeptSpaces = .Collapse
     /// `text-transform`
     pub letter_case: LetterCase = .AsWritten
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.

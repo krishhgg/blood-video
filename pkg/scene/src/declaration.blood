@@ -84,7 +84,11 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "text-transform" => c.style.text.letter_case = pick(mut v, [("none", LetterCase.AsWritten), ("uppercase", .Upper), ("lowercase", .Lower), ("capitalize", .Capital)])?,
-        "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
+        "white-space" => {
+            let (wraps, spaces) = pick(mut v, [("normal", (true, KeptSpaces.Collapse)), ("nowrap", (false, .Collapse)), ("pre", (false, .Keep)), ("pre-wrap", (true, .Keep)), ("pre-line", (true, .KeepLines))])?
+            c.style.text.wraps = wraps
+            c.style.text.spaces = spaces
+        },
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")

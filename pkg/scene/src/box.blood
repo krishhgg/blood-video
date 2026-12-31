@@ -95,6 +95,11 @@ priv fn is_blank(text: str) -> bool {
     true
 }
 
+/// Whether a text makes a line. Spaces that `white-space` keeps do, but in a flex box they never make an item.
+priv fn has_effect(text: str, spaces: KeptSpaces, is_flex: bool) -> bool {
+    !is_blank(text) || (!is_flex && !text.is_empty() && match spaces { .Collapse => false, .KeepLines => text.contains("\n"), .Keep => true })
+}
+
 /// Makes the children of a box that holds blocks or flex items.
 priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
     let is_flex = b.boxes[at].content == .Flex
@@ -104,7 +109,7 @@ priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b:
     for place in t.children(b.boxes[at].place) {
         let n = t.node(place)
         if n.kind == .Text {
-            if !is_blank(n.text) { has_line = true }
+            if has_effect(n.text, b.boxes[at].style.text.spaces, is_flex) { has_line = true }
             made.push((place, Style { display: .Inline }))
             continue
         }
@@ -148,7 +153,7 @@ priv fn close_run(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     let inline: Vec<u64> = []
     for (place, style) in run {
         let n = t.node(place)
-        if style.position != .Absolute && (n.kind != .Text || !is_blank(n.text)) { blank = false }
+        if style.position != .Absolute && (n.kind != .Text || has_effect(n.text, b.boxes[at].style.text.spaces, b.boxes[at].content == .Flex)) { blank = false }
         inline.push(place)
     }
     let taken = std.mem.take(mut run)
