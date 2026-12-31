@@ -1,0 +1,144 @@
+/// Draws the frames and stores them as PNG files in a new folder. It gets its name when all of them are there.
+namespace bvideo.render
+
+/// Asks a render to stop. Each worker looks at it before every frame. Use a new one for each render, because a render
+/// that fails can ask its own workers. End it with [[Stop.close]].
+pub linear struct Stop { priv asked: std.sync.Shared<std.sync.Atomic<bool>> }
+
+pub fn Stop.new() -> Stop { Stop { asked: std.sync.Shared.new_atomic(false) } }
+
+pub fn Stop.ask(s: Stop) { s.asked.with({ a => a.store(true, .SeqCst) }) }
+
+fn Stop.is_asked(s: Stop) -> bool { s.asked.with({ a => a.load(.SeqCst) }) }
+
+/// The same one for another thread. End each of them.
+fn Stop.share(s: Stop) -> Stop { Stop { asked: s.asked.share() } }
+
+/// For a `fork`, which can share only this type: `Stop.of(flag.share())`. Release it.
+fn Stop.flag(s: Stop) -> std.sync.Shared<std.sync.Atomic<bool>> { s.asked.share() }
+
+fn Stop.of(move flag: std.sync.Shared<std.sync.Atomic<bool>>) -> Stop { Stop { asked: move flag } }
+
+pub fn Stop.close(move s: Stop) {
+    let Stop { asked } = move s
+    std.sync.Shared.release_atomic(move asked)
+}
+
+priv fn interrupted() -> Stopped { stopped(problem("BV6021", "render", "stopped by the user", .None)) }
+
+priv fn disk(path: str, e: std.sys.IoError) -> Stopped { stopped(problem("BV6020", path, "cannot be written: ${e.kind.message()}", .Some("Check that the folder exists, the free space and your rights."))) }
+
+/// `000000.png` and so on, with more digits from a million on.
+priv fn png_name(folder: str, n: u32) -> str {
+    let digits = "$n"
+    std.path.join(folder, "${std.text.repeat("0", std.num.max(digits.len(), 6) - digits.len())}$digits.png")
+}
+
+/// PNG stores colours that are not multiplied by alpha.
+priv fn divide_by_alpha(mut pixels: Vec<u8>) {
+    for i in 0..pixels.len() / 4 {
+        let alpha = pixels[i * 4 + 3].to_u32()
+        if alpha == 0 || alpha == 255 { continue }
+        for c in i * 4..i * 4 + 3 { pixels[c] = std.num.min((pixels[c].to_u32() * 255 + alpha / 2) / alpha, 255).to_u8() }
+    }
+}
+
+/// Gives the drawer the pictures of a display list that it does not have.
+fn Worker.load_pictures(mut w: Worker, p: Content, list: bvideo.contract.DisplayList) -> () needs { std.sys.Fs } fails { Stopped } {
+    for r in list.resources {
+        if r.kind != .Image || w.pictures.any({ t => t.sha256 == r.sha256 }) { continue }
+        w.drawer.add_picture(r.sha256, p.decode(r)?)
+        w.pictures.push(Tried { sha256: r.sha256, wrong: [] })
+    }
+}
+
+/// Draws frame `n` and stores it. Returns the memory of its pixels for the next one.
+fn Worker.save(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, n: u32, folder: str, move buffer: Vec<u8>) -> Vec<u8> needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } fails { Stopped } {
+    let found: Vec<Found> = []
+    let painted = w.look(mut rt, job, n, mut found) catch { e => fail Stopped { list: [Found { frame: .Some(n), frames: 1, ..explain(e) }] } }
+    let .Some(page) = painted else { fail Stopped { list: move found } }
+    if errors_in(found) > 0 { fail Stopped { list: move found } }
+    w.load_pictures(job.project, page.list)?
+    let frame = w.drawer.draw(page.list, move buffer) catch { e => fail Stopped { list: [at_frame(n, cannot_draw(e))] } }
+    if frame.picture.alpha != .Opaque { divide_by_alpha(mut frame.bytes) }
+    let path = png_name(folder, n)
+    let picture = image.Image { w: frame.picture.width, h: frame.picture.height, pixels: move frame.bytes }
+    let packed = image.png_encode(picture) catch { e => fail Stopped { list: [at_frame(n, problem("BV6020", path, "the PNG file cannot be made: $e", .None))] } }
+    std.sys.Fs.write(path, packed) catch { e => fail disk(path, e) }
+    picture.pixels
+}
+
+/// The frames of worker `k`. After an error in any frame, only those before it still matter.
+priv fn save_part(job: Job, k: u64, folder: str, failed: std.sync.Atomic<u64>) -> Option<(u32, Stopped)> needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } {
+    let w = new_worker()
+    let first = (job.first.to_u64() + k).to_u32()
+    let at: Option<u32> = .Some(first)
+    let result: Result<(), Stopped> = try {
+        let rt = job.project.open_runtime(job.engine) catch { e => fail Stopped { list: [explain(e)] } }
+        defer bvideo.js.Runtime.close(move rt)
+        let buffer: Vec<u8> = []
+        while at is .Some(n) {
+            if job.stop.is_asked() || n.to_u64() > failed.load(.SeqCst) { break }
+            buffer = w.save(mut rt, job, n, folder, move buffer)?
+            at = next_of(job, n)
+        }
+    }
+    let .Err(s) = result else { return .None }
+    let n = at ?? first
+    let known = failed.load(.SeqCst)
+    while n.to_u64() < known {
+        let (now, is_done) = failed.compare_exchange(known, n.to_u64(), .SeqCst, .SeqCst)
+        if is_done { break }
+        known = now
+    }
+    .Some((n, s))
+}
+
+/// Stores all frames in `folder`. If several fail, the first one counts, whichever worker is faster.
+fn Job.save(job: Job, folder: str) -> () needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+    std.sys.Fs.make_dir_all(folder) catch { e => fail disk(folder, e) }
+    let parts = job.on_threads(folder, { move seat, options => std.sys.Thread.spawn(move seat, options, { move s => {
+        let failure = s.failed.with({ failed => save_part(s.job(), s.k, s.folder, failed) })
+        Seat.close(move s)
+        failure
+    } }) })?
+    if job.stop.is_asked() { fail interrupted() }
+    let first: Option<(u32, Stopped)> = .None
+    for part in move parts {
+        let .Some((n, s)) = part else { continue }
+        if (if first is .Some((m, _)) { n < m } else { true }) { first = .Some((n, s)) }
+    }
+    if first is .Some((_, s)) { fail s }
+}
+
+/// Fails if anything has this name, also a link to nothing.
+priv fn is_free(output: str) -> () needs { std.sys.Fs } fails { Stopped } {
+    let _ = std.sys.Fs.stat(output) catch {
+        std.sys.IoError { kind: .NotFound, .. } => return
+        e => fail disk(output, e)
+    }
+    fail stopped(problem("BV6020", output, "something with this name exists", .Some("Give the name of a new folder, or remove the old one.")))
+}
+
+/// Checks the frames from `first` to `last`, then stores each as a PNG file in the new folder `output`. Returns the
+/// warnings. After an error or a stop nothing has that name, and what was stored is deleted. `props` is JSON.
+pub fn Project.save_pngs(p: Project, video: Composition, props: str, first: u32, last: u32, workers: u64, stop: Stop, output: str) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+    is_free(output)?
+    let job = Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop }
+    let found = job.check()?
+    if errors_in(found) > 0 { fail Stopped { list: move found } }
+    let (process, number) = std.sys.Fs.temp_seed(output)
+    let folder = "$output.$process-$number.part"
+    try {
+        job.save(folder)?
+        // This fails if somebody made something with the name and content meanwhile.
+        std.sys.Fs.rename(folder, output) catch { e => fail disk(output, e) }
+    } catch { Stopped { list } => {
+        let all = list.clone()
+        std.sys.Fs.remove_tree(folder) catch {
+            std.sys.IoError { kind, .. } => if kind != .NotFound { all.push(Found { frame: .None, diagnostic: problem("BV6020", folder, "these unfinished files cannot be deleted: ${kind.message()}", .Some("Delete them.")) }) }
+        }
+        fail Stopped { list: move all }
+    } }
+    found
+}

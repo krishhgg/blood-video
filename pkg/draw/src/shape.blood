@@ -263,7 +263,8 @@ priv fn Pen.cut_end(mut pen: Pen, curve: (Spot, Spot, Spot), start: (Spot, Spot)
     pen.add_end_part((at, control, b), room)
 }
 
-/// A part that bends by less than 1/1000 px is a line.
+/// A part that is less than 1/1000 px away from the line between its ends is that line. The middle of a curve is the farthest point, and it is a
+/// quarter of `length_of` away. So the limit for the length is 0.004.
 priv fn Pen.add_end_part(mut pen: Pen, part: (Spot, Spot, Spot), room: Bounds) {
     if length_of(part.0, part.1, part.2) < 0.004 { pen.cut_line(part.0, part.2, room) } else { pen.add_part(part, room) }
 }
