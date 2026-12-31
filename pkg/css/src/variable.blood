@@ -194,7 +194,7 @@ priv fn no_variables() -> Variables { Variables { scopes: [], known: Map.new(), 
 priv const NOWHERE: u64 = 0xFFFF_FFFF_FFFF
 
 /// The value of a custom property of the element at `at`, and the first in the chain that it uses again.
-priv fn Cascader.variable(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Value, u64) fails { TooMuchWork } {
+fn Cascader.variable(mut c: Cascader, s: Styles, at: u64, name: u32) -> (Value, u64) fails { TooMuchWork } {
     let registered = s.registered.lookup(name)
     let place = at
     let inherits = if registered is .Some(one) { one.inherits } else { true }

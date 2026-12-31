@@ -29,6 +29,8 @@ priv struct Matches {
     has_starting_style: bool = false
     /// Custom properties with a type.
     typed: Vec<str> = []
+    /// For each place, the values of those that its `transition-property` names, if they are known.
+    typed_values: Map<u64, Vec<(str, str)>> = Map.new()
     /// While the style of `html` is worked out. Its own `rem` count from its new size, but in `font-size` from the
     /// initial one: CSS Values and Units Level 4, section 6.1.1.
     is_root: bool = false
@@ -83,15 +85,18 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
             let winners = look_at(n, m.inner_lists.contains(place), at, styles, page, mut c)?
             keep_texts(styles, winners, mut m.texts)
             keep_frame_values(styles, winners, t.node(place), place, at, mut c, mut m)?
+            let typed_values = typed_values_of(styles, winners, n, .Some(at), m, mut c)?
+            if !typed_values.is_empty() { m.typed_values.insert(place, typed_values) }
             for (content, part) in [(winners.before, bvideo.css.Pseudo.Before), (winners.after, bvideo.css.Pseudo.After)] {
                 // Recorded: these two have no parts.
                 if content.is_none() || n.text == "img" || n.text == "br" { continue }
                 let w = c.look_part(styles, page, at, part)?
                 keep_texts(styles, w, mut m.texts)
                 if read_content(w, m, n.source, mut found) is .Some(text) {
+                    let typed_values = typed_values_of(styles, w, n, .None, m, mut c)?
                     // Only this function reads it.
                     w.wins.retain({ win => !(win.from is .Sheet(i) && m.texts.lookup(i) is .Some(d) && d.name == "content") })
-                    parts.push(NewPart { owner: place, part, text, winners: move w })
+                    parts.push(NewPart { owner: place, part, text, winners: move w, typed_values: move typed_values })
                 }
             }
             m.elements[place] = winners
@@ -106,7 +111,7 @@ priv fn match_all(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, m
 }
 
 /// A `::before` or `::after` that a frame has. `text` is what its `content` says.
-priv struct NewPart { owner: u64, part: bvideo.css.Pseudo, text: str, winners: bvideo.css.Winners }
+priv struct NewPart { owner: u64, part: bvideo.css.Pseudo, text: str, winners: bvideo.css.Winners, typed_values: Vec<(str, str)> }
 
 /// The text of a `::before` or `::after`, or none if there is no such box: CSS Generated Content 3, section 2.
 priv fn read_content(w: bvideo.css.Winners, m: Matches, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> Option<str> {
@@ -139,6 +144,7 @@ priv fn add_parts(t: Tree, parts: Vec<NewPart>, mut m: Matches) {
         let place = new.add_child(p.owner, new_node(0, .Element, "#${match p.part { .Before => "before", .After => "after" }} of <$tag>", source), p.part == .Before)
         m.elements.push(bvideo.css.Winners { wins: p.winners.wins.clone(), doubts: p.winners.doubts.clone() })
         m.part_owners.push((p.owner, p.part == .After))
+        if !p.typed_values.is_empty() { m.typed_values.insert(place, p.typed_values.clone()) }
         if p.text.is_empty() { continue }
         let _ = new.add_child(place, new_node(0, .Text, p.text, .None), false)
         m.elements.push(no_winners())
@@ -173,17 +179,41 @@ priv fn keep_texts(styles: bvideo.css.Styles, w: bvideo.css.Winners, mut texts: 
     for doubt in w.doubts { if !texts.contains(doubt.declaration) { texts.insert(doubt.declaration, styles.text(doubt.declaration)) } }
 }
 
+/// The name of a declaration and its value, with the values of all `var()` in it. None for one of the browser.
+priv fn stated(win: bvideo.css.Win, n: Node, m: Matches) -> Option<(str, str)> {
+    let (name, value) = match win.from {
+        .Browser(_) => return .None,
+        .Inline(i) => (n.style[i].name.clone(), n.style[i].value.clone()),
+        .Sheet(i) => {
+            let text = m.texts.lookup(i)?
+            (text.name.clone(), text.value.clone())
+        },
+    }
+    .Some((name, (win.value ?? value).clone()))
+}
+
+/// The custom properties with a type that `transition-property` names, and what they are. A name with an escape is not
+/// found here, and `look_at_motion` reports it then.
+priv fn typed_values_of(styles: bvideo.css.Styles, w: bvideo.css.Winners, n: Node, at: Option<u64>, m: Matches, mut c: bvideo.css.Cascader) -> Vec<(str, str)> fails { bvideo.css.TooMuchWork } {
+    let out: Vec<(str, str)> = []
+    if m.typed.is_empty() { return out }
+    for win in w.wins {
+        let .Some((name, text)) = stated(win, n, m) else { continue }
+        if !bvideo.css.is_shared(name, "transition-property") { continue }
+        for one in m.typed {
+            if !text.contains(one) || out.any({ pair => pair.0 == one }) { continue }
+            if c.typed_value(styles, at, one)? is .Some(value) { out.push((one.clone(), value)) }
+        }
+    }
+    out
+}
+
 /// Works out the `var()` in the keyframes that this element may have.
 priv fn keep_frame_values(styles: bvideo.css.Styles, w: bvideo.css.Winners, n: Node, place: u64, at: u64, mut c: bvideo.css.Cascader, mut m: Matches) -> () fails { bvideo.css.TooMuchWork } {
     if m.keyframes.is_empty() { return }
     for win in w.wins {
-        let (name, value) = match win.from {
-            .Browser(_) => continue,
-            .Inline(i) => (n.style[i].name.clone(), n.style[i].value.clone()),
-            .Sheet(i) => if m.texts.lookup(i) is .Some(text) { (text.name.clone(), text.value.clone()) } else { continue },
-        }
+        let .Some((name, text)) = stated(win, n, m) else { continue }
         if !bvideo.css.is_shared(name, "animation-name") { continue }
-        let text = win.value ?? value
         for k in m.keyframes {
             // A name with an escape is not found here, and `animate` reports it then.
             if !text.contains(k.name) || !k.frames.any({ f => f.declarations.any({ d => bvideo.css.has_variables(d.name, d.value) }) }) { continue }

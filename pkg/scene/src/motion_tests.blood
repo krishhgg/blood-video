@@ -137,11 +137,35 @@ test "transitions of style sheets are reported with their rule" {
         assert starts("$sheet .a { transition: opacity 1s }", one, [])? == "BV2007 .a { transition: opacity 1s } (1.css:1): with an `@starting-style` a browser can start this transition when the element appears, and that is not supported"
         assert starts("$sheet .a { transition: opacity 0s }", one, [])? == ""
     }
-    // Custom properties move only with a type, and only by their name.
-    for (syntax, property, count) in [("<length>", "--g", 1u64), ("<length>", "--G", 0), ("<length>", "all", 0), ("*", "--g", 0)] {
-        let css = "@property --g { syntax: \"$syntax\"; inherits: false; initial-value: 0px } .a { transition: $property 1s; width: var(--g) }"
-        assert starts(css, one, [])?.split("a transition of `--g`").len() - 1 == count
+}
+
+test "a custom property with a type starts a transition only if its value changes" {
+    let one = all_of([div(0, 1, ""), [.SetClass { id: 1, class: "a" }]])
+    let to_b: fn() -> Vec<bvideo.contract.Op> = { => [bvideo.contract.Op.SetClass { id: 1, class: "a b" }] }
+    // They move only with a type, and only by their name.
+    for (syntax, property, moves) in [("<length>", "--g", true), ("<length>", "--G", false), ("<length>", "all", false), ("*", "--g", false)] {
+        let css = "@property --g { syntax: \"$syntax\"; inherits: false; initial-value: 0px } .a { transition: $property 1s } .b { --g: 5px }"
+        assert starts(css, one, [])? == ""
+        assert starts(css, one, to_b())? == if moves { "BV2007 .a { transition: --g 1s } (1.css:1): --g" } else { "" }
     }
+    // As Tailwind writes it. The values come from other custom properties too.
+    let typed: fn(str) -> str = { name => "@property $name { syntax: \"<color>\"; inherits: false; initial-value: #0000 }" }
+    let css = "${typed("--from")} ${typed("--to")} .a { --dark: #111; --from: var(--dark); transition-property: color, --from, --to; transition-duration: var(--time, 150ms) }"
+    let said = "BV2007 .a { transition-duration: var(--time, 150ms) } (1.css:1)"
+    for (rule, wanted) in [
+        ("", ""), ("--from: #111", ""), ("color: red", "$said: color"), ("--time: 1s", ""), ("--other: red", "")
+        ("--dark: red", "$said: --from"), ("--to: red; color: red", "$said: color, --to"), ("--from: initial; --to: red", "$said: --from, --to")
+        ("--from: red; --time: 0s", "")
+    ] { assert "$rule > ${starts("$css .b { $rule }", one, to_b())?}" == "$rule > $wanted" }
+    // It is an error in every frame if the value is not worked out here, or can change with the colour of the text.
+    let unknown = "$said: a transition of `--to` is not supported, because it runs by the clock of the browser"
+    for value in ["currentColor", "color-mix(in oklab, currentcolor 50%, transparent)", "rgb(1em 0 0)"] { assert "$value ${starts("$css .a { --to: $value }", one, [])?}" == "$value $unknown" }
+    // With a transition that is new nobody knows it.
+    assert starts(".b { --from: #111; transition: --from 1s } ${typed("--from")}", all_of([div(0, 1, ""), [.SetClass { id: 1, class: "a" }]]), to_b())? == "BV2007 .b { transition: --from 1s } (1.css:1): --from, whose value before is not known, perhaps"
+    // On a part of an element, and in the frame in which the element appears.
+    let part = "${typed("--to")} .a::before { content: \"\"; transition: --to 1s } .b::before { --to: red }"
+    assert starts(part, one, [])? == "" && starts(part, one, to_b())? == "BV2007 .a::before { transition: --to 1s } (1.css:1): --to"
+    assert starts("$css .b { --to: red }", [], all_of([div(0, 1, ""), [.SetClass { id: 1, class: "a b" }]]))? == ""
 }
 
 test "every animation that moves something in Chromium is reported" {
