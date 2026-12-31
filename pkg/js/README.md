@@ -38,6 +38,8 @@ rt.load(cache)?
 
 The bundle finds this text in `bloodVideo.inputProps`. Without the call, the property does not exist. After a load has begun, the call fails with `BadInput`, because nobody would read the text. If the call fails, do not load: the bundle would get the props from before, or none. The host does not look at the text. The writing API checks it if it [reads the input props](../../packages/api/README.md), and then it also refuses a later request with other props. A bundle that does not read them ignores the text without a word, even if it is not JSON. A module may keep what it has read, so other props need another runtime. The compiled bundle does not contain them, so all runtimes can still share one cache.
 
+**`Config.time` says what the writing API does when the project asks for the time or a random number.** `.Stops`, the default, makes both errors. `.FollowsVideo` lets [the time follow the video](../../packages/api/README.md#time-that-follows-the-video): then evaluate every frame from 0 on, in order, and open another runtime to go back or after an error. `.Asks` is like `.Stops`, and `rt.uses_time()` says afterwards whether the project has asked, also in a call that failed. The bundle finds the choice in `bloodVideo.time` (nothing, `"asks"` or `"video"`) and answers with `bloodVideo.usesTime()`. The host's own clocks and timers do not change, so a bundle without the writing API behaves the same with all three.
+
 **With the writing API, a project cannot reach `bloodVideo`.** The API takes `connect` and `SceneWriter` and then removes the global, before the first module of the project runs. Otherwise a component could connect another project, and the pictures would change without a report. A bundle that does not use the writing API keeps the global.
 
 There is also a smaller interface for benchmarks and tests. `bloodVideo.onFrame((frame, timeMs) => bytes)` registers a function, and `Runtime.render` calls it.
@@ -130,7 +132,7 @@ The project takes security reports only as public issues.
 
 ## Threads
 
-A `Runtime` starts no threads and takes no locks. Any thread may use it, one at a time. For parallel rendering, open one per thread and give each a contiguous range of frames.
+A `Runtime` starts no threads, and takes no locks unless it has a [desk](#questions-about-sizes). Any thread may use it, one at a time. For parallel rendering, open one per thread and give each a contiguous range of frames.
 
 The JavaScript stack never takes more than the calling thread has left, so endless recursion throws a `RangeError`. A thread with 512 KiB, as on macOS, leaves JavaScript about 380 KiB. Give a rendering thread 2 MiB or more, so that deep component trees fit.
 
@@ -213,6 +215,28 @@ There may be others. **[Projects from strangers](#projects-from-strangers) need 
 Timers that are left when a frame is done are dropped, so that they cannot change a later frame. `stats().left_timers()` says that it happened. Timers set while the bundle loads run before `load` returns, also in virtual time. Intervals that are left then are dropped in the same way.
 
 At most 10,000 timers can wait at once. They count towards `memory_limit_bytes`.
+
+## Questions about sizes
+
+A project can read the size of an element in the middle of a frame, and only the layout knows it. So the script waits while another thread answers. The thread that has the tree and the fonts opens a `Desk` and answers there. The runtime runs on a second thread and is opened with the key of the desk:
+
+```blood
+let desk = bvideo.js.Desk.open()?
+defer bvideo.js.Desk.close(move desk)
+// A second thread calls Runtime.open_at(config, desk.key()) and evaluates frames there.
+match desk.next() {
+    .Asked(q) => desk.answer([12.5, 40.0]), // or desk.refuse("why it cannot be said")
+    .CallEnded => (),                       // evaluate or compositions has ended: its result is ready
+    .Left => (),                            // the runtime is closed
+}
+```
+
+A question has the operations since the last question (`q.ops`, a whole SceneOps message, or none if nothing has changed), the element (`q.node`) and every font that text may use now (`q.fonts`). Those operations will not come again in the frame's own `ops`. In the bundle it is `bloodVideo.sizes(ops or null, node, fonts as JSON)`, which returns the numbers. Without a desk it does not exist. The host does not look inside the operations or the numbers.
+
+- **Nobody waits for a thread that is gone.** If the desk is closed, the call fails, also if the script catches the error. If the runtime closes, cannot be opened or its call ends, `next()` says so. A thread that ends before it opens a runtime must call `leave()` on the key.
+- `run_limit_ms` also ends the waiting for an answer. It does not stop the thread that answers.
+- After `refuse`, the script gets an `Error` with the text. The script can catch it, so the bundle has to report it itself.
+- A question without an answer is refused at the next `next()`, and so is one whose list of fonts cannot be read.
 
 ## What JavaScript has
 

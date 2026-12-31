@@ -18,7 +18,7 @@ priv fn keyword_of(value: str) -> Option<Keyword> {
 
 /// Properties whose value children take over, as each specification says under "Inherited".
 priv fn is_inherited(name: str) -> bool {
-    name is "color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "line-height" | "letter-spacing" | "text-align" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
+    name is "color" | "font" | "font-size" | "font-family" | "font-weight" | "font-style" | "font-kerning" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "white-space" | "list-style" | "list-style-type" | "list-style-image"
 }
 
 /// What a property has if nobody gives it a value. The start of a `Style` has `border-box`, which is a rule
@@ -36,15 +36,17 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, parent: Style) -> 
     }
     let side = physical(name)
     if side != name { return apply_keyword(mut c, side, keyword, parent)? }
+    if holds(IN_LINES, name) && keyword is .Inherit && parent.is_placed_in_line { fail UnknownProperty {} }
     // No element has another value of a property that we do not know, or it is reported there.
     if !holds(EVERY, name) && pair_of(name) is .None && !is_supported_shorthand(name) {
-        if !bvideo.css.is_property(name) || (holds(IN_LINES, name) && keyword is .Inherit && parent.is_placed_in_line) { fail UnknownProperty {} }
+        if !bvideo.css.is_property(name) { fail UnknownProperty {} }
         return
     }
     let takes_over = keyword is .Inherit || (keyword is .Unset && is_inherited(name))
     if takes_over {
         copy_value(name, parent, mut c.style)?
-        if !is_inherited(name) && follows_color(name, parent) && c.style.text.color != parent.text.color { fail BadValue {} }
+        if !is_inherited(name) && follows_color(name, parent) && c.style.text.wide != parent.text.wide { fail BadValue {} }
+        if !is_inherited(name) && parent.mixes_current && follows_color(name, parent) { c.style.mixes_current = true }
     } else {
         copy_value(name, initial_style(), mut c.style)?
     }
@@ -55,6 +57,8 @@ fn apply_keyword(mut c: Cascade, name: str, keyword: Keyword, parent: Style) -> 
 priv fn follows_color(name: str, parent: Style) -> bool {
     let color = parent.text.color
     match name {
+        "background" | "background-color" | "background-image" | "box-shadow" if parent.mixes_current => true,
+        _ if parent.mixes_current && name.starts_with("border") && !name.ends_with("radius") => true,
         "background-color" => parent.background == color,
         "background" | "background-image" => (name == "background" && parent.background == color) || has_stop(parent, color),
         "box-shadow" => parent.shadows.any({ s => s.color == color }),
@@ -67,7 +71,10 @@ priv fn has_stop(s: Style, color: bvideo.contract.Color) -> bool { if s.gradient
 /// Copies what one property says, also if it stands for several.
 priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownProperty } {
     match name {
-        "color" => to.text.color = from.text.color,
+        "color" => {
+            to.text.color = from.text.color
+            to.text.wide = from.text.wide.clone()
+        },
         "font-size" => {
             to.text.size = from.text.size
             to.text.has_size = from.text.has_size
@@ -85,12 +92,17 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         "line-height" => to.text.line_height = from.text.line_height,
         "letter-spacing" => to.text.letter_spacing = from.text.letter_spacing,
         "text-align" => to.text.align = from.text.align,
-        "white-space" => to.text.wraps = from.text.wraps,
+        "text-transform" => to.text.letter_case = from.text.letter_case,
+        "white-space" => {
+            to.text.wraps = from.text.wraps
+            to.text.spaces = from.text.spaces
+        },
         "display" => {
             to.display = from.display
             to.is_list_item = from.is_list_item
         },
         "position" => to.position = from.position,
+        "vertical-align" => to.vertical_align = from.vertical_align,
         "z-index" => to.layer = from.layer,
         "box-sizing" => to.border_box = from.border_box,
         "width" => to.width = from.width,
@@ -150,7 +162,15 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         },
         "justify-items" => to.justifies_items = from.justifies_items,
         "justify-self" => to.justifies_self = from.justifies_self,
-        "overflow" => to.clips = from.clips,
+        "overflow" => {
+            to.clips = from.clips
+            to.shows_overflow = !from.clips
+        },
+        "object-fit" => to.fit = from.fit,
+        "object-position" => {
+            to.fit_x = from.fit_x
+            to.fit_y = from.fit_y
+        },
         "opacity" => to.opacity = from.opacity,
         "background-color" => {
             to.background = from.background
@@ -162,7 +182,10 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
             to.gradient = from.gradient.clone()
         },
         "box-shadow" => to.shadows = from.shadows.clone(),
-        "transform" => to.transform = from.transform.clone(),
+        "transform" => to.moves.list = from.moves.list.clone(),
+        "translate" => to.moves.translate = from.moves.translate,
+        "rotate" => to.moves.rotate = from.moves.rotate,
+        "scale" => to.moves.scale = from.moves.scale,
         "transform-origin" => {
             to.origin_x = from.origin_x
             to.origin_y = from.origin_y
@@ -186,17 +209,17 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 77] = [
-    "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
+priv const EVERY: [str; 84] = [
+    "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "white-space", "vertical-align", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "row-gap", "column-gap",
-    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",
+    "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "object-fit", "object-position", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin", "translate", "rotate", "scale",
     "transition-property", "transition-duration", "transition-delay", "transition-behavior", "animation-name", "animation-duration", "animation-fill-mode",
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
+    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style" | "transition" | "animation"
 }
 
 /// The two parts of `overflow` and of `white-space` are one value here.

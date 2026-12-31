@@ -270,14 +270,14 @@ priv fn can_move(s: Style) -> bool {
     false
 }
 
-/// Whether a browser finds something between the two sizes. It does not with `auto` or `none`.
-priv fn is_between(a: Size, b: Size) -> bool { a != b && a != .Auto && b != .Auto }
+/// Whether a browser finds something between the two sizes. It does not with a word, such as `auto`, `none` or `fit-content`.
+priv fn is_between(a: Size, b: Size) -> bool { a is .Set(_) && b is .Set(_) && a != b }
 
 /// The properties with values that a browser goes from one to the other of. Recorded in `testdata/transitions.jsonl`:
 /// all pairs of values that this package reads, and which of them start a transition. Words never do.
 priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     let out: Vec<str> = []
-    if a.text.color != b.text.color { out.push("color") }
+    if a.text.wide != b.text.wide { out.push("color") }
     if a.text.size != b.text.size { out.push("font-size") }
     if a.text.weight != b.text.weight { out.push("font-weight") }
     if a.text.letter_spacing != b.text.letter_spacing { out.push("letter-spacing") }
@@ -306,7 +306,12 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     // Chromium keeps the word, also where both are the same colour.
     if a.background_is_current != b.background_is_current || (!a.background_is_current && a.background != b.background) { out.push("background-color") }
     if shadows_differ(a.shadows, b.shadows) { out.push("box-shadow") }
-    if a.transform != b.transform { out.push("transform") }
+    if a.moves.translate != b.moves.translate { out.push("translate") }
+    if a.moves.rotate != b.moves.rotate { out.push("rotate") }
+    if a.moves.scale != b.moves.scale { out.push("scale") }
+    if a.moves.list != b.moves.list { out.push("transform") }
+    if a.fit_x != b.fit_x || a.fit_y != b.fit_y { out.push("object-position") }
+    if a.vertical_align is .Raised(x) && b.vertical_align is .Raised(y) && x != y { out.push("vertical-align") }
     if a.origin_x != b.origin_x || a.origin_y != b.origin_y { out.push("transform-origin") }
     out
 }
@@ -381,7 +386,7 @@ fn Laid.moving(l: Laid) -> Vec<(str, Option<bvideo.contract.SourcePos>)> {
     let out: Vec<(str, Option<bvideo.contract.SourcePos>)> = []
     for s in l.outside { if can_move(s) { out.push((s.motion[0].by.clone(), .None)) } }
     for b in l.boxes {
-        if !b.is_anonymous && can_move(b.style) { out.push((b.style.motion[0].by.clone(), b.source.clone())) }
+        if !b.is_anonymous && (can_move(b.style) || b.computed.any({ s => can_move(s) })) { out.push((own_style(b).motion[0].by.clone(), b.source.clone())) }
         // The first one is that of the box.
         for i in 1..std.num.max(b.paragraph.looks.len(), 1) {
             let look = b.paragraph.looks[i]
@@ -402,7 +407,7 @@ pub fn Laid.styled(l: Laid, t: Tree) -> Styled {
     let since = moves_of(t)
     for b in l.boxes {
         if !b.is_anonymous && b.place != ROOT {
-            kept.elements.insert(b.place, Kept { since: since[b.place], style: b.style.clone(), source: b.source.clone() })
+            kept.elements.insert(b.place, Kept { since: since[b.place], style: own_style(b), source: b.source.clone() })
             kept.order.push(b.place)
         }
         // The first one is that of the box.

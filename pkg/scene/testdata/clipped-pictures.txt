@@ -1,0 +1,360 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3392 2648,0,3840,2880 2648,0,3840,2880
+0,3,0,1536,2648,1792 0,5,6488,1536,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3264 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3392 2648,0,3840,2880 2648,0,3840,2880 2648,0,3840,2880
+0,3,0,1536,2648,1792 0,5,6488,1536,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,4800 0,0,3840,4800 0,0,3840,1920 0,1920,3840,2880
+0,4,0,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4608 2499,0,3840,4608 2499,0,3840,1728 2499,1728,3840,2880
+0,3,0,0,2499,1728 0,4,2499,0,2962,1728 0,5,6339,0,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span></div></div>
+0,0,40960,23040 0,0,19200,4608 0,0,3840,4608 0,0,3840,2880 0,2880,3840,1728
+0,4,0,2880,2962,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4608 2499,0,3840,4608 2499,0,3840,2880 2499,2880,3840,1728
+0,3,0,2880,2499,1728 0,4,2499,2880,2962,1728 0,5,6339,2880,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span></div></div>
+0,0,40960,23040 0,0,19200,4288 0,0,3840,3776 0,448,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4288 2648,0,3840,3776 2648,448,3840,2880
+0,3,0,2432,2648,1792 0,5,6488,2432,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,6272 0,0,3840,5760 0,0,3840,2880 0,2880,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,6144 2499,0,3840,5760 2499,0,3840,2880 2499,2880,3840,2880
+0,3,0,4416,2499,1728 0,5,6339,4416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,4992 0,0,3840,4608 0,0,3840,1728 0,1728,3840,2880 0,1728,3840,2880
+0,4,0,0,2962,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4992 2499,0,3840,4608 2499,0,3840,1728 2499,1728,3840,2880 2499,1728,3840,2880
+0,3,0,3264,2499,1728 0,4,2499,0,2962,1728 0,5,6339,3264,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3392 2648,0,3840,2880 2648,0,3840,2880 2648,0,3840,2880
+0,3,0,1536,2648,1792 0,5,6488,1536,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,6272 0,0,3840,5760 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,6144 2499,0,3840,5760 2499,0,3840,2880
+0,3,0,4416,2499,1728 0,5,6339,4416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span></div></div>
+0,0,40960,23040 0,0,19200,6144 0,0,3840,5760 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,6144 2499,0,3840,5760 2499,0,3840,2880
+0,3,0,4416,2499,1728 0,5,6339,4416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,6272 0,0,3840,5760 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,6272 2648,0,3840,5760 2648,0,3840,2880 2648,0,3840,2880
+0,3,0,4416,2648,1792 0,5,6488,4416,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,5760 0,0,3840,5760 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5760 2499,0,3840,5760 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,5760 0,0,3840,5760 0,0,3840,1728 0,1728,3840,2880
+0,4,0,0,2962,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5760 2499,0,3840,5760 2499,0,3840,1728 2499,1728,3840,2880
+0,3,0,0,2499,1728 0,4,2499,0,2962,1728 0,5,6339,0,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span></div></div>
+0,0,40960,23040 0,0,19200,5760 0,0,3840,5760 0,0,3840,2880 0,2880,3840,1920
+0,4,0,2944,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5760 2648,0,3840,5760 2648,0,3840,2880 2648,2880,3840,1920
+0,3,0,2944,2648,1792 0,4,2648,2944,3083,1792 0,5,6488,2944,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span></div></div>
+0,0,40960,23040 0,0,19200,6272 0,0,3840,5760 0,448,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,6144 2499,0,3840,5760 2499,448,3840,2880
+0,3,0,4416,2499,1728 0,5,6339,4416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,6144 0,0,3840,5760 0,0,3840,2880 0,2880,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,6144 2499,0,3840,5760 2499,0,3840,2880 2499,2880,3840,2880
+0,3,0,4416,2499,1728 0,5,6339,4416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,5760 0,0,3840,5760 0,0,3840,1920 0,1920,3840,2880 0,1920,3840,2880
+0,4,0,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5760 2648,0,3840,5760 2648,0,3840,1920 2648,1920,3840,2880 2648,1920,3840,2880
+0,3,0,3456,2648,1792 0,4,2648,64,3083,1792 0,5,6488,3456,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; height: 90px"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,5760 0,0,3840,5760 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; height: 90px"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5760 2499,0,3840,5760 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,3264 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3392 2648,0,3840,2880 2648,0,3840,2880
+0,3,0,1536,2648,1792 0,5,6488,1536,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3264 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,5312 0,0,3840,4800 0,0,3840,1920 0,1920,3840,2880
+0,4,0,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5312 2648,0,3840,4800 2648,0,3840,1920 2648,1920,3840,2880
+0,3,0,3456,2648,1792 0,4,2648,64,3083,1792 0,5,6488,3456,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span></div></div>
+0,0,40960,23040 0,0,19200,5312 0,0,3840,4800 0,0,3840,2880 0,2880,3840,1920
+0,4,0,2944,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4992 2499,0,3840,4608 2499,0,3840,2880 2499,2880,3840,1728
+0,3,0,3264,2499,1728 0,4,2499,2880,2962,1728 0,5,6339,3264,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span></div></div>
+0,0,40960,23040 0,0,19200,4160 0,0,3840,3776 0,448,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4160 2499,0,3840,3776 2499,448,3840,2880
+0,3,0,2432,2499,1728 0,5,6339,2432,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,6272 0,0,3840,5760 0,0,3840,2880 0,2880,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,6272 2648,0,3840,5760 2648,0,3840,2880 2648,2880,3840,2880
+0,3,0,4416,2648,1792 0,5,6488,4416,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,5312 0,0,3840,4800 0,0,3840,1920 0,1920,3840,2880 0,1920,3840,2880
+0,4,0,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4992 2499,0,3840,4608 2499,0,3840,1728 2499,1728,3840,2880 2499,1728,3840,2880
+0,3,0,3264,2499,1728 0,4,2499,0,2962,1728 0,5,6339,3264,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; overflow: hidden"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3264 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; overflow: hidden"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,4352 0,0,4224,3264 192,192,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4352 2648,0,4224,3264 2840,192,3840,2880
+0,3,0,2496,2648,1792 0,5,6872,2496,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span></div></div>
+0,0,40960,23040 0,0,19200,4352 0,0,4224,3264 192,192,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4224 2499,0,4224,3264 2691,192,3840,2880
+0,3,0,2496,2499,1728 0,5,6723,2496,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,4224 0,0,4224,3264 192,192,3840,2880 192,192,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4224 2499,0,4224,3264 2691,192,3840,2880 2691,192,3840,2880
+0,3,0,2496,2499,1728 0,5,6723,2496,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,0,4224,3264 192,192,3840,2880 192,192,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3840 2648,0,4224,3264 2840,192,3840,2880 2840,192,3840,2880
+0,3,0,1728,2648,1792 0,5,6872,1728,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,5760 0,0,4224,5184 192,192,3840,1920 192,2112,3840,2880
+0,4,192,256,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5568 2499,0,4224,4992 2691,192,3840,1728 2691,1920,3840,2880
+0,3,0,192,2499,1728 0,4,2691,192,2962,1728 0,5,6723,192,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span></div></div>
+0,0,40960,23040 0,0,19200,5568 0,0,4224,4992 192,192,3840,2880 192,3072,3840,1728
+0,4,192,3072,2962,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5568 2499,0,4224,4992 2691,192,3840,2880 2691,3072,3840,1728
+0,3,0,3072,2499,1728 0,4,2691,3072,2962,1728 0,5,6723,3072,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span></div></div>
+0,0,40960,23040 0,0,19200,5248 0,0,4224,4160 192,640,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5248 2648,0,4224,4160 2840,640,3840,2880
+0,3,0,3392,2648,1792 0,5,6872,3392,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,7232 0,0,4224,6144 192,192,3840,2880 192,3072,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,7104 2499,0,4224,6144 2691,192,3840,2880 2691,3072,3840,2880
+0,3,0,5376,2499,1728 0,5,6723,5376,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,5568 0,0,4224,4992 192,192,3840,1728 192,1920,3840,2880 192,1920,3840,2880
+0,4,192,192,2962,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5568 2499,0,4224,4992 2691,192,3840,1728 2691,1920,3840,2880 2691,1920,3840,2880
+0,3,0,3456,2499,1728 0,4,2691,192,2962,1728 0,5,6723,3456,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,0,4224,3264 192,192,3840,2880 192,192,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; margin-bottom: 9px; padding: 3px"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3840 2648,0,4224,3264 2840,192,3840,2880 2840,192,3840,2880
+0,3,0,1728,2648,1792 0,5,6872,1728,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span></div></div>
+0,0,40960,23040 0,0,19200,3264 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-flex"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3392 2648,0,3840,2880 2648,0,3840,2880 2648,0,3840,2880
+0,3,0,1536,2648,1792 0,5,6488,1536,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-flex"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-flex"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,2880 0,0,6802,2880 0,0,2962,2880 2962,0,3840,2880
+0,4,0,0,2962,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,2880 2499,0,6802,2880 2499,0,2962,2880 5461,0,3840,2880
+0,3,0,0,2499,1728 0,4,2499,0,2962,1728 0,5,9301,0,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,6923,2880 0,0,3840,2880 3840,0,3083,2880
+0,4,3840,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3392 2648,0,6923,2880 2648,0,3840,2880 6488,0,3083,2880
+0,3,0,1536,2648,1792 0,4,6488,64,3083,1792 0,5,9571,1536,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,0,3840,3776 0,448,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3776 2499,0,3840,3776 2499,448,3840,2880
+0,3,0,1984,2499,1728 0,5,6339,1984,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,3264 0,0,7680,2880 0,0,3840,2880 3840,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,7680,2880 2499,0,3840,2880 6339,0,3840,2880
+0,3,0,1536,2499,1728 0,5,10179,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-flex"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,2880 0,0,6923,2880 0,0,3083,2880 3083,0,3840,2880 3083,0,3840,2880
+0,4,0,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,2880 2648,0,6923,2880 2648,0,3083,2880 5731,0,3840,2880 5731,0,3840,2880
+0,3,0,64,2648,1792 0,4,2648,64,3083,1792 0,5,9571,64,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-flex"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,3392 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-flex"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3264 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,1536,2499,1728 0,5,6339,1536,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,416,2499,1728 0,5,6339,416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span></div></div>
+0,0,40960,23040 0,0,19200,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,2880 2648,0,3840,2880 2648,0,3840,2880
+0,3,0,447,2648,1792 0,5,6488,447,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,2880 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,2880 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,416,2499,1728 0,5,6339,416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,2880 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,2880 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,416,2499,1728 0,5,6339,416,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,4800 0,0,3840,4800 0,0,3840,1920 0,1920,3840,2880
+0,4,0,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><div>River</div><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4800 2648,0,3840,4800 2648,0,3840,1920 2648,1920,3840,2880
+0,3,0,1407,2648,1792 0,4,2648,64,3083,1792 0,5,6488,1407,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span></div></div>
+0,0,40960,23040 0,0,19200,4800 0,0,3840,4800 0,0,3840,2880 0,2880,3840,1920
+0,4,0,2944,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><div>River</div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4608 2499,0,3840,4608 2499,0,3840,2880 2499,2880,3840,1728
+0,3,0,1280,2499,1728 0,4,2499,2880,2962,1728 0,5,6339,1280,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span></div></div>
+0,0,40960,23040 0,0,19200,3776 0,0,3840,3776 0,448,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden; margin: 7px 0"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,3776 2499,0,3840,3776 2499,448,3840,2880
+0,3,0,864,2499,1728 0,5,6339,864,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span></div></div>
+0,0,40960,23040 0,0,19200,5760 0,0,3840,5760 0,0,3840,2880 0,2880,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,5760 2648,0,3840,5760 2648,0,3840,2880 2648,2880,3840,2880
+0,3,0,1887,2648,1792 0,5,6488,1887,4122,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'Poppins'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,4800 0,0,3840,4800 0,0,3840,1920 0,1920,3840,2880 0,1920,3840,2880
+0,4,0,64,3083,1792
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><div>River</div><div style="overflow: hidden"><img src="lantern.png" style="display: block; width: 60px; height: 45px"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,4608 2499,0,3840,4608 2499,0,3840,1728 2499,1728,3840,2880 2499,1728,3840,2880
+0,3,0,1280,2499,1728 0,4,2499,0,2962,1728 0,5,6339,1280,3523,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="display: inline-block; vertical-align: middle"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span></div></div>
+0,0,40960,23040 0,0,19200,2880 0,0,3840,2880 0,0,3840,2880 0,0,3840,2880
+
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The <span style="display: inline-block; vertical-align: middle"><div style="display: flex"><img src="lantern.png" style="display: block; width: 60px; height: 45px; overflow: hidden"></div></span> keeps</div></div>
+0,0,40960,23040 0,0,19200,2880 2499,0,3840,2880 2499,0,3840,2880 2499,0,3840,2880
+0,3,0,416,2499,1728 0,5,6339,416,3523,1728

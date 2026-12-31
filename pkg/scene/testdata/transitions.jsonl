@@ -1544,3 +1544,125 @@
 {"around":"","before":"right: calc(10% + 3px); transition: margin 1s steps(2, end), color 1s linear(0, 0.5 20%, 1)","after":"border-top-left-radius: 0; right: 10%; border-top-left-radius: 1px 5%; padding: 0; right: 10%; transition: font-size 1s","starts":[]}
 {"around":"color: lime","before":"font-kerning: auto; line-height: 30px; font-kerning: auto; border-radius: 1px 2px / 3px; line-height: 2; transition: all 1s","after":"font-kerning: none; color: red; font-kerning: normal; height: 0; transition: all 1s","starts":["border-bottom-left-radius","border-bottom-right-radius","border-top-left-radius","border-top-right-radius","color"]}
 {"around":"","before":"transform-origin: left; transform-origin: 50% 50%; border-radius: 0; margin: 0; margin-left: 2em; transform-origin: 0 0; transition-property: margin; transition-duration: 1s, 0s, 2s; transition-delay: -1s","after":"transform-origin: left; transform-origin: 50% 50%; border-radius: 0; flex-shrink: 1; flex-shrink: 2; transition: all 1s -0.5s","starts":["flex-shrink","margin-left","transform-origin"]}
+{"around":"color: lime","before":"object-fit: fill","after":"object-fit: cover; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"object-fit: cover","after":"object-fit: fill; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"object-position: 50% 50%","after":"object-position: 0 0; transition: all 1s","starts":["object-position"]}
+{"around":"color: lime","before":"object-position: 50% 50%","after":"object-position: right 10px top 5%; transition: all 1s","starts":["object-position"]}
+{"around":"color: lime","before":"object-position: 0 0","after":"object-position: 50% 50%; transition: all 1s","starts":["object-position"]}
+{"around":"color: lime","before":"object-position: 0 0","after":"object-position: right 10px top 5%; transition: all 1s","starts":["object-position"]}
+{"around":"color: lime","before":"object-position: right 10px top 5%","after":"object-position: 50% 50%; transition: all 1s","starts":["object-position"]}
+{"around":"color: lime","before":"object-position: right 10px top 5%","after":"object-position: 0 0; transition: all 1s","starts":["object-position"]}
+{"around":"color: lime","before":"vertical-align: baseline","after":"vertical-align: middle; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: baseline","after":"vertical-align: 3px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: baseline","after":"vertical-align: -2px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: baseline","after":"vertical-align: 20%; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: middle","after":"vertical-align: baseline; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: middle","after":"vertical-align: 3px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: middle","after":"vertical-align: -2px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: middle","after":"vertical-align: 20%; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: 3px","after":"vertical-align: baseline; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: 3px","after":"vertical-align: middle; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: 3px","after":"vertical-align: -2px; transition: all 1s","starts":["vertical-align"]}
+{"around":"color: lime","before":"vertical-align: 3px","after":"vertical-align: 20%; transition: all 1s","starts":["vertical-align"]}
+{"around":"color: lime","before":"vertical-align: -2px","after":"vertical-align: baseline; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: -2px","after":"vertical-align: middle; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: -2px","after":"vertical-align: 3px; transition: all 1s","starts":["vertical-align"]}
+{"around":"color: lime","before":"vertical-align: -2px","after":"vertical-align: 20%; transition: all 1s","starts":["vertical-align"]}
+{"around":"color: lime","before":"vertical-align: 20%","after":"vertical-align: baseline; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: 20%","after":"vertical-align: middle; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"vertical-align: 20%","after":"vertical-align: 3px; transition: all 1s","starts":["vertical-align"]}
+{"around":"color: lime","before":"vertical-align: 20%","after":"vertical-align: -2px; transition: all 1s","starts":["vertical-align"]}
+{"around":"color: lime","before":"text-transform: none","after":"text-transform: uppercase; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"text-transform: uppercase","after":"text-transform: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"display: block","after":"display: inline-block; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"display: block","after":"display: inline-flex; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"display: inline-block","after":"display: block; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"display: inline-block","after":"display: inline-flex; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"display: inline-flex","after":"display: block; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"display: inline-flex","after":"display: inline-block; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: auto","after":"width: 7px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: auto","after":"width: fit-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: auto","after":"width: min-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: auto","after":"width: max-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: 7px","after":"width: auto; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: 7px","after":"width: fit-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: 7px","after":"width: min-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: 7px","after":"width: max-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: fit-content","after":"width: auto; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: fit-content","after":"width: 7px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: fit-content","after":"width: min-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: fit-content","after":"width: max-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: min-content","after":"width: auto; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: min-content","after":"width: 7px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: min-content","after":"width: fit-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: min-content","after":"width: max-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: max-content","after":"width: auto; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: max-content","after":"width: 7px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: max-content","after":"width: fit-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"width: max-content","after":"width: min-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"max-height: none","after":"max-height: 7px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"max-height: none","after":"max-height: fit-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"max-height: 7px","after":"max-height: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"max-height: 7px","after":"max-height: fit-content; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"max-height: fit-content","after":"max-height: none; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"max-height: fit-content","after":"max-height: 7px; transition: all 1s","starts":[]}
+{"around":"color: lime","before":"translate: none","after":"translate: 0px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: none","after":"translate: 3px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: none","after":"translate: 10% 2px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 0px","after":"translate: none; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 0px","after":"translate: 3px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 0px","after":"translate: 10% 2px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 3px","after":"translate: none; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 3px","after":"translate: 0px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 3px","after":"translate: 10% 2px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 10% 2px","after":"translate: none; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 10% 2px","after":"translate: 0px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"translate: 10% 2px","after":"translate: 3px; transition: all 1s","starts":["translate"]}
+{"around":"color: lime","before":"rotate: none","after":"rotate: 0deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: none","after":"rotate: 30deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: none","after":"rotate: 390deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 0deg","after":"rotate: none; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 0deg","after":"rotate: 30deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 0deg","after":"rotate: 390deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 30deg","after":"rotate: none; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 30deg","after":"rotate: 0deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 30deg","after":"rotate: 390deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 390deg","after":"rotate: none; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 390deg","after":"rotate: 0deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"rotate: 390deg","after":"rotate: 30deg; transition: all 1s","starts":["rotate"]}
+{"around":"color: lime","before":"scale: none","after":"scale: 1; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: none","after":"scale: 2; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: none","after":"scale: 2 3; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 1","after":"scale: none; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 1","after":"scale: 2; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 1","after":"scale: 2 3; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 2","after":"scale: none; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 2","after":"scale: 1; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 2","after":"scale: 2 3; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 2 3","after":"scale: none; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 2 3","after":"scale: 1; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"scale: 2 3","after":"scale: 2; transition: all 1s","starts":["scale"]}
+{"around":"color: lime","before":"color: rgb(100 20 0)","after":"color: rgb(100.4 20 0); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: rgb(100 20 0)","after":"color: oklch(0.7 0.15 40); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: rgb(100 20 0)","after":"color: color-mix(in srgb, currentcolor, red); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: rgb(100.4 20 0)","after":"color: rgb(100 20 0); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: rgb(100.4 20 0)","after":"color: oklch(0.7 0.15 40); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: rgb(100.4 20 0)","after":"color: color-mix(in srgb, currentcolor, red); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: oklch(0.7 0.15 40)","after":"color: rgb(100 20 0); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: oklch(0.7 0.15 40)","after":"color: rgb(100.4 20 0); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: oklch(0.7 0.15 40)","after":"color: color-mix(in srgb, currentcolor, red); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: color-mix(in srgb, currentcolor, red)","after":"color: rgb(100 20 0); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: color-mix(in srgb, currentcolor, red)","after":"color: rgb(100.4 20 0); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"color: color-mix(in srgb, currentcolor, red)","after":"color: oklch(0.7 0.15 40); transition: all 1s","starts":["color"]}
+{"around":"color: lime","before":"background-color: rgb(100 20 0)","after":"background-color: oklch(0.7 0.15 40); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: rgb(100 20 0)","after":"background-color: color-mix(in srgb, currentcolor, red); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: rgb(100 20 0)","after":"background-color: currentcolor; transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: oklch(0.7 0.15 40)","after":"background-color: rgb(100 20 0); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: oklch(0.7 0.15 40)","after":"background-color: color-mix(in srgb, currentcolor, red); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: oklch(0.7 0.15 40)","after":"background-color: currentcolor; transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: color-mix(in srgb, currentcolor, red)","after":"background-color: rgb(100 20 0); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: color-mix(in srgb, currentcolor, red)","after":"background-color: oklch(0.7 0.15 40); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: color-mix(in srgb, currentcolor, red)","after":"background-color: currentcolor; transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: currentcolor","after":"background-color: rgb(100 20 0); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: currentcolor","after":"background-color: oklch(0.7 0.15 40); transition: all 1s","starts":["background-color"]}
+{"around":"color: lime","before":"background-color: currentcolor","after":"background-color: color-mix(in srgb, currentcolor, red); transition: all 1s","starts":["background-color"]}

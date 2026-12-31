@@ -1,0 +1,6 @@
+Package {
+    name: "bvideo.webm"
+    deps: [Dep { name: "bvideo.contract" }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+    caps: []
+}
