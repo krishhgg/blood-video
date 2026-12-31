@@ -271,6 +271,8 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
     if s.mask is .Some(g) {
         // It fills the border box. Chromium also cuts each drawing there, so an edge between two pixels counts twice.
         let (x, y, w, h) = p.edges(at)
+        // No form that we tried is as in Chromium at round corners and also between two pixels. With a backdrop `open_backdrop` has refused it.
+        if s.backdrop.is_empty() && w > 0.0 && h > 0.0 && p.shape(at).radii != SQUARE_RADII && p.is_box_on_page(at) { p.refuse(at, "mask-image", "it is not supported together with `border-radius` on the same element", "Put the mask on an element of the same size around this one, without a `border-radius`.") }
         p.commands.push(.PushMask)
         if w > 0.0 && h > 0.0 { p.commands.push(gradient_command(g, square(p.shape(at)), x, y, w, h)) }
         p.commands.push(.UseMask)
