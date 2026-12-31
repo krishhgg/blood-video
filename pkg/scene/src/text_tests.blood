@@ -271,6 +271,10 @@ test "inline blocks in lines of text are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("inline-blocks.txt")? == (300, 3, 0) }
 }
 
+test "an inline block takes no baseline from a picture that clips" {
+    provide { std.sys.Host } { assert compare_texts("clipped-pictures.txt")? == (120, 0, 0) }
+}
+
 /// 2 of them have an element on two lines.
 test "absolute boxes in inline elements on one line are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("boxes-in-words.txt")? == (100, 2, 0) }

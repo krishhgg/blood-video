@@ -1,0 +1,11 @@
+Package {
+    name: "bvideo.video_file"
+    deps: [
+        Dep { name: "bvideo.codecs", allow_ffi: true }
+        Dep { name: "bvideo.contract" }
+        Dep { name: "bvideo.file", caps: [.Fs] }
+        Dep { name: "bvideo.webm" }
+        Dep { name: "timeline", source: .Blood }
+    ]
+    caps: [.Fs]
+}

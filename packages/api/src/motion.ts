@@ -1,13 +1,17 @@
 // The components of the npm packages motion and framer-motion, such as <motion.div>. They animate by changing the page by real time, and
 // there is no page here. So only their first render counts. Observed with version 15.0.3; test/motion.test.ts shows it.
 import { BY_FRAME } from "./browser.ts";
+import { timeFollowsVideo } from "./host.ts";
 import { type Diagnostic, problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
 
 /** What we read of the internal node that React has for each element. react-reconciler is pinned to one version. */
 export interface Fiber {
   tag: number;
+  key: string | null;
   elementType: unknown;
+  /** What a lazy component or a simple memo() turned out to be. Otherwise the same. */
+  type: unknown;
   memoizedProps: Record<string, unknown>;
   subtreeFlags: number;
   memoizedState: unknown;
@@ -162,6 +166,9 @@ const canLeaveSlowly = (fiber: Fiber): boolean => answerAbove(fiber, (value) => 
 /** In <MotionConfig isStatic> a component never moves, and reads everything anew each time. */
 const isStatic = (fiber: Fiber): boolean => answerAbove(fiber, (value) => (Object.hasOwn(value, "isStatic") && Object.hasOwn(value, "reducedMotion") ? heldBy(value, "isStatic") === true : null)) === true;
 
+const CHANGED = ["it changed after the component was first rendered in this frame, and the component may keep the first value", "Render the component only when its values are known. Define functions outside the component, because a new one counts as a change."] as const;
+/** If the frames come in order, the component is still there from an earlier one. */
+const CHANGED_SINCE = ["it changed after the component was first rendered, in this frame or an earlier one, and the component may keep the first value", "If it changes with the frame, make the component anew in each one, with key={frame}. If not, render it only when its values are known, and define functions outside the component."] as const;
 function problemsOf(fiber: Fiber): Diagnostic[] {
   const now = fiber.memoizedProps;
   const source = sourceOf(now);
@@ -179,8 +186,9 @@ function problemsOf(fiber: Fiber): Diagnostic[] {
   // One that starts as its parent does is fine if the parent is.
   if (movesWithParent(fiber)) moves("animate of a parent", `${IN_STYLE} Or set inherit={false} here.`);
   if (isSet(now["whileInView"])) moves("whileInView", IN_STYLE);
+  const [message, fix] = timeFollowsVideo ? CHANGED_SINCE : CHANGED;
   for (const name of missed(now, firstOf(fiber) ?? now)) {
-    found.push(problem("motionComponent", `${name} on a motion component`, "it changed after the component was first rendered in this frame, and the component may keep the first value", "Render the component only when its values are known. Define functions outside the component, because a new one counts as a change.", source));
+    found.push(problem("motionComponent", `${name} on a motion component`, message, fix, source));
   }
   for (const name of ["layout", "layoutId"]) {
     if (isSet(now[name])) found.push(problem("motionComponent", `${name} on a motion component`, "in a browser it moves to a new place by real time, but here it is there at once", "Remove it, or calculate the way from useCurrentFrame().", source, "warning"));
