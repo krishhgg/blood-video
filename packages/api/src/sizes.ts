@@ -1,6 +1,5 @@
 // The sizes of elements, for a host that has the layout. Only it knows how large an element is, so the script stops until it has answered.
 // pkg/js/README.md describes the call. Without it, or if frames can come in any order, a size behind a ref stays an error.
-import { showAnimations } from "./animation.ts";
 import { computed, pageScroll, sizes, visiblePart } from "./host.ts";
 import { type Diagnostic, note, refuse } from "./problem.ts";
 import type { FontRequest } from "./environment.ts";
@@ -88,7 +87,6 @@ function askFor<T, R, N extends HostElement | null = HostElement>(node: N, { cod
   const stop = (why: string, fix = usual) => refuse(code, feature, why, fix, node?.source ?? null);
   if (ask === null) return stop(`whoever renders this video does not say ${without}`);
   if (node?.isInBody === true) return stop("a script has put it into document.body, and the layout does not know it there");
-  showAnimations(); // One that has just been cancelled counts no more.
   const now = source();
   if (now === null) return stop(`there is ${what} only while a frame of a composition is made`);
   if (node === null && now.hasMoreInBody) return stop("a script has put an element into document.body, and the layout does not know it there");

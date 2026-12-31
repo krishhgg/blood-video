@@ -249,6 +249,7 @@ measureWith(() => {
   const [stage] = find(mounted.mount.container, STAGE);
   if (!stage) return null;
   const { frame } = order;
+  showAnimations(); // One that has just been cancelled counts no more.
   return { frame, version: commitCount() + writeCount(), isChanging: isChanging(), fonts: addedFonts(), children: stage.children, hasMoreInBody: boxesInBody().length > 0, changes: () => scene.message(frame, stage, headToSend()) };
 });
 
