@@ -60,7 +60,8 @@ fn Painter.warn_of_bright(mut p: Painter, source: Option<bvideo.contract.SourceP
             _ => CLEAR,
         }
         drawings += 1
-        if std.f32.max(own.r, std.f32.max(own.g, own.b)) > own.a + 0.5 / 255.0 { is_bright = true }
+        // An opaque one is cut to 1, which is its alpha.
+        if std.f32.min(std.f32.max(own.r, std.f32.max(own.g, own.b)), 1.0) > own.a + 0.5 / 255.0 { is_bright = true }
     }
     if !is_bright || (drawings == 1 && is_flat) { return }
     p.found.warning("BV5013", "opacity", "a translucent colour in this element is brighter than sRGB can show, so on a light background the picture may differ. A browser can show single channels as 0 there, for example yellow instead of white. Here the colour is right", source, "Use a colour inside of sRGB, or give the element an opaque background.")

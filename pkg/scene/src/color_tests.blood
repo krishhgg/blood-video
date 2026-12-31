@@ -134,7 +134,7 @@ test "new colours are those of Chromium" {
             }
         }
         assert far == []
-        assert "$checked $refused" == "1472 78"
+        assert "$checked $refused" == "1527 23"
     }
 }
 

@@ -94,5 +94,5 @@ test "a colour above its alpha in a layer has a warning" {
 
 test "colours outside of sRGB with an alpha are those of Chromium" {
     // 2,000 cells of SEED 9917 from Linux x86-64. docs/css.md, "Colours outside of sRGB".
-    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged_colors("pkg/scene/testdata/bright-colors.tsv")? == "background 250 up to 2, letter 250 up to 2, border 250 up to 2, shadow 250 up to 2, faded background 250 up to 2, faded letter 250 up to 1, faded border 250 up to 2, faded shadow 250 up to 1; 0 refused, 65 warned, 13 of them wrong, 2 shifted" }
+    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged_colors("pkg/scene/testdata/bright-colors.tsv")? == "background 250 up to 2, letter 250 up to 2, border 250 up to 2, shadow 250 up to 2, faded background 250 up to 2, faded letter 250 up to 1, faded border 250 up to 2, faded shadow 250 up to 1; 0 refused, 60 warned, 13 of them wrong, 2 shifted" }
 }
