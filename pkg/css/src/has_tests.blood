@@ -59,6 +59,7 @@ test ":has() matches what it matches in Chromium" { provide { std.sys.Host } {
         (".btn:has(+ .wrap)", "b1? b2? b3?"), (".btn:has(~ .wrap)", "b1? b2? b3?"),
         (":has(> span > svg)", "a1? b1? b2? b3? b4? body? c1? c2? d? h1? h2? html? p1? s1? s2? w2?"),
         (":has(span svg)", "a1? b1? b2? b3? b4? body? c1? c2? d? h1? h2? html? p1? s1? s2? w2?"),
+        (".btn:has(+ .wrap:not(:hover))", "b1? b2? b3?"), (".btn:has(+ .none:hover, + .wrap)", "b1? b2? b3?"), (".btn:has(+ :is(:hover, .wrap))", "b1? b2? b3?")
         (":has(> svg, + .wrap)", "a1? b1 b2? b3? b4? body? c1? c2? d? h1? h2? html? p1? s1? s2? w2"),
     ]
     let cases = 0u64
@@ -108,7 +109,7 @@ test ":has() matches what it matches in Chromium" { provide { std.sys.Host } {
             assert "${change.what}: ${watched[i]} $found" == "${change.what}: ${watched[i]} ${names_in(change.on[i])}"
         }
     }
-    assert (cases, changes, left_open) == (63, 11, 5)
+    assert (cases, changes, left_open) == (74, 11, 8)
 } }
 
 test "what is beside a known element in :has() makes it not known, unless another one matches" {

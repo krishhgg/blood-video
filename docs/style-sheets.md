@@ -60,6 +60,7 @@ This is only about selectors. In a video, `dir="ltr"` is the only value that an 
 
 - **Known:** one compound in each place of the list, such as `:has(> svg)`, `:has([data-slot=action], .icon)` or `:has(button:not(:hover))`. States such as `:focus-visible` are the same inside as outside.
 - **Not known:** `:has(+ p)`, `:has(~ p)`, a longer chain such as `:has(> span > svg)`, also in an `:is()` inside, and `:scope` or `&` for the element itself. If another place of the same list matches, the answer is still yes.
+- **States that nothing has in a video**, such as `:hover`, decide it wherever they stand: `:has(+ span:hover)` and `:has(> a:focus > svg)` match nothing. `:has(+ span:not(:hover))` stays *not known*.
 - **`html`, `body` and `head`** have children that we do not know, so a no is *not known* there.
 - **The weight** is that of the heaviest selector in the list, also if another one matches.
 - **A wrong selector in the list**, another `:has()` or a pseudo-element drops the rule, or its place in a list of `:is()`.
@@ -194,7 +195,7 @@ The work for one selector grows with its length and the number of elements that 
 
 `directions.jsonl` has 300 random trees with `dir` attributes, right and wrong ones, and 35 ways to write `:dir()`, recorded in Chromium. The tests compare 2,005 of the 2,648 elements, and the other 643 depend on their text.
 
-`has.jsonl` has 63 ways to write `:has()` with the matched elements and the weight, and 11 changes of a page with what matches after each of them. `record_has.mjs` has what we expected from the standard, written down before the first run, and nothing was different. What a frame shows cannot depend on the frames before it: `has_tests.blood` in `pkg/scene` changes, adds and removes what the rules ask for, and compares each picture with one that has seen no other frame and with a page without rules, in mixed order and with 1, 4 and 8 workers.
+`has.jsonl` has 74 ways to write `:has()` with the matched elements and the weight, and 11 changes of a page with what matches after each of them. `record_has.mjs` has what we expected from the standard, written down before the first run, and nothing was different. What a frame shows cannot depend on the frames before it: `has_tests.blood` in `pkg/scene` changes, adds and removes what the rules ask for, and compares each picture with one that has seen no other frame and with a page without rules, in mixed order and with 1, 4 and 8 workers.
 
 For every tree the tests also compare the answers of the index with those without it.
 
