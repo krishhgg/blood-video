@@ -219,7 +219,7 @@ priv const EVERY: [str; 84] = [
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
+    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style" | "transition" | "animation"
 }
 
 /// The two parts of `overflow` and of `white-space` are one value here.
