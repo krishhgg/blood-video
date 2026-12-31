@@ -306,8 +306,11 @@ export async function readConfig(root: string): Promise<ConfigReport> {
   const uses = configs.flatMap((config) => (configs.length === 1 ? config.settings : config.settings.map((use) => ({ ...use, runs: false }))));
   const settings = [...outputSettings(uses), ...configs.flatMap(({ unread }) => unread)];
   const envCalls = uses.filter(({ name }) => name === "setDotEnvLocation");
-  const lastEnv = envCalls.at(-1);
-  const envLocation = lastEnv === undefined ? null : { path: envCalls.every(({ runs }) => runs) && typeof lastEnv.value === "string" ? lastEnv.value : null, at: lastEnv.at };
+  // If Config is reached in a way that is not followed, that can set any file.
+  const unfollowed = found.find(({ feature }) => feature === "Config")?.source;
+  const envAt = envCalls.at(-1)?.at ?? unfollowed;
+  const envValue = envCalls.at(-1)?.value;
+  const envLocation = !envAt ? null : { path: !unfollowed && envCalls.every(({ runs }) => runs) && typeof envValue === "string" ? envValue : null, at: envAt };
   const overrides = sorted.flatMap(([file, code]) => {
     const override = locate(file, code, /\boverride(Webpack|Rspack|Bundler)Config\b/);
     return override ? [problem("ignoredSettings", override.found, "this override is not applied", "Move path aliases to compilerOptions.paths in tsconfig.json. If it is for Tailwind or PostCSS, import stylesheets that are already compiled. Then pass --ignore-bundler-settings to bundle without the override. The output may then differ.", override.at)] : [];
