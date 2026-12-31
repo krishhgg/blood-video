@@ -118,7 +118,7 @@ priv fn read_sequence(nal: [u8]) -> Sequence fails { Error } {
     let across = b.ue()? + 1
     let down = b.ue()? + 1
     let frames_only = b.flag()?
-    if !frames_only { fail convert("interlaced H.264") }
+    if !frames_only { fail Error.Unsupported { feature: "interlaced H.264", fix: CONVERT_INTERLACED.clone() } }
     let _ = b.flag()?
     if across > MAX_PIXELS / 256 || down > MAX_PIXELS / 256 || across * down > MAX_PIXELS / 256 { fail convert("pictures of more than 139,264 blocks of 16 by 16") }
     let (width, height) = (across * 16, down * 16)

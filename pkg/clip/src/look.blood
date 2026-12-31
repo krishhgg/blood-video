@@ -19,7 +19,11 @@ pub enum Matrix { Bt601, Bt709 }
 pub struct Look { pub matrix: Matrix, pub full_range: bool }
 
 pub fn Info.look(i: Info, element: Element) -> Look fails { Error } {
-    let .Says(c) = i.colours else { fail colours("the stream and the container name different ones") }
+    let c = match i.colours {
+        .Says(c) => c,
+        .Contradiction => fail colours("the stream and the container name different ones"),
+        .Vp9 { stream, track } => return vp9_look(i, stream, track, element)?,
+    }
     let limited = c.full_range != .Some(true)
     let is_named = c.full_range.is_some()
     let alone = c.primaries.is_none() && c.transfer.is_none()
@@ -39,6 +43,60 @@ pub fn Info.look(i: Info, element: Element) -> Look fails { Error } {
     fail colours(said(c))
 }
 
+/// What the track of a VP9 clip says. `.Other` was not recorded.
+@derive(Copy, Eq)
+priv enum Track {
+    Nothing
+    Range(bool)
+    /// Matrix, transfer and primaries are the same number, 1 or 6. Then the range.
+    All(u16, bool)
+    Matrix(u16, bool)
+    /// Primaries of BT.709 with the transfer of sRGB, limited, and with or without the matrix of BT.709.
+    Srgb { has_matrix: bool }
+    Other
+}
+
+priv fn track_of(c: Colours) -> Track {
+    let has_no_curve = c.primaries.is_none() && c.transfer.is_none()
+    let .Some(full) = c.full_range else { return if has_no_curve && c.matrix.is_none() { .Nothing } else { .Other } }
+    if c.primaries == .Some(1) && c.transfer == .Some(13) && !full && (c.matrix ?? 1) == 1 { return .Srgb { has_matrix: c.matrix.is_some() } }
+    let .Some(m) = c.matrix else { return if has_no_curve { .Range(full) } else { .Other } }
+    if m != 1 && m != 6 { return .Other }
+    if has_no_curve { return .Matrix(m, full) }
+    if c.primaries == .Some(m) && c.transfer == .Some(m) { .All(m, full) } else { .Other }
+}
+
+/// `OffthreadVideo` reads only the stream, and `Video` prefers the track. Each arm is a row that was recorded, and what
+/// was recorded for one element only is an error for the other.
+priv fn vp9_look(i: Info, s: bvideo.vp9.Colours, c: Colours, element: Element) -> Look fails { Error } {
+    let what = "a VP9 stream with matrix ${s.space} and ${if s.full_range { "full" } else { "limited" }} range, and in the track ${said(c)}"
+    if element == .Html5 { fail Error.Unsupported { feature: "the colours of a VP9 clip in Html5Video", fix: "Use OffthreadVideo or Video." } }
+    let is_media = element == .Media
+    // 2 and 3 are BT.709 and SMPTE 170M in section 7.2.2 of the VP9 specification. 1 is BT.601.
+    let named: Option<u16> = match s.space { 2 => .Some(1), 3 => .Some(6), _ => .None }
+    let track = track_of(c)
+    if named is .Some(m) {
+        let from_stream = Look { matrix: matrix_of(m), full_range: s.full_range }
+        match track {
+            .Nothing => return from_stream,
+            .Srgb { has_matrix: true } if m == 1 && !s.full_range => return from_stream,
+            // The matrix differs in limited range, or the range differs with BT.709, or nothing does.
+            .All(n, full) if n == m && full == s.full_range || n != m && !full && !s.full_range || n == 1 && m == 1 => {
+                return if is_media { Look { matrix: matrix_of(n), full_range: full } } else { from_stream }
+            },
+            _ => fail colours(what),
+        }
+    }
+    match (s.space, s.full_range, track) {
+        (0, false, .Nothing) | (0, false, .Range(false)) | (0, false, .Srgb { has_matrix: false }) => return if is_media { Look { matrix: .Bt709, full_range: false } } else { by_height(i)? },
+        (0, false, .All(n, false)) | (0, false, .Matrix(n, false)) if is_media => return Look { matrix: matrix_of(n), full_range: false },
+        (0, true, .Nothing) | (0, true, .Range(true)) if !is_media && holds_size(i) => return Look { matrix: .Bt601, full_range: true },
+        (1, false, .Nothing) if !is_media => return Look { matrix: .Bt601, full_range: false },
+        _ => {},
+    }
+    fail colours(what)
+}
+
 priv fn matrix_of(matrix: u16) -> Matrix { if matrix == 1 { .Bt709 } else { .Bt601 } }
 
 /// The two sizes at which a full range without a matrix was recorded.
@@ -55,7 +113,7 @@ priv fn by_height(i: Info) -> Look fails { Error } {
 }
 
 priv fn colours(what: str) -> Error {
-    Error.Unsupported { feature: "the colours of this clip ($what)", fix: "Convert the clip to BT.709 in limited range, and let the file say so." }
+    Error.Unsupported { feature: "the colours of this clip ($what)", fix: CONVERT_COLOURS.clone() }
 }
 
 priv fn said(c: Colours) -> str {

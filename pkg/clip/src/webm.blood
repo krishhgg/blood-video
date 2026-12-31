@@ -345,7 +345,7 @@ priv fn read_track(b: [u8], parts: Vec<(u32, Part)>, track: u64, scale: u64) -> 
     if width == 0 || height == 0 { fail damaged("the size of the pictures") }
     if width > 65536 || height > 65536 || width * height > MAX_PIXELS { fail other("a picture of $width x $height") }
     for side in [0x54aau32, 0x54bb, 0x54cc, 0x54dd] { if value(video, says, side, 0)? != 0 { fail other("a picture that is cut by its container") } }
-    if value(video, says, 0x9a, 0)? == 1 { fail other("an interlaced picture") }
+    if value(video, says, 0x9a, 0)? == 1 { fail Error.Unsupported { feature: "an interlaced picture", fix: CONVERT_INTERLACED.clone() } }
     if value(video, says, 0x53b8, 0)? != 0 { fail other("a picture for two eyes") }
     if value(video, says, 0x53c0, 0)? != 0 { fail other("a transparent clip") }
     if inner(says, 0x7670) is .Some(p) { check_projection(video[p.from..p.to])? }
@@ -398,13 +398,14 @@ priv fn code_point(v: u64) -> Option<u16> fails { Error } {
     if v == 2 { .None } else { .Some(v.to_u16()) }
 }
 
-/// The name of a codec for people. Only names that we know are shown.
+/// The name of a codec for people. The file's own name is shown if we do not know it, as long as it looks like one.
 priv fn webm_codec(id: [u8]) -> str {
     let known: [(str, str); 6] = [
-        ("V_VP8", "VP8"), ("V_AV1", "AV1"), ("V_MPEG4/ISO/AVC", "H.264 in a Matroska file"), ("V_MPEGH/ISO/HEVC", "H.265"), ("V_THEORA", "Theora"), ("V_PRORES", "ProRes"),
+        ("V_VP8", "VP8"), ("V_AV1", "AV1"), ("V_MPEG4/ISO/AVC", "H.264"), ("V_MPEGH/ISO/HEVC", "H.265"), ("V_THEORA", "Theora"), ("V_PRORES", "ProRes"),
     ]
-    for (name, text) in known { if std.bytes.of_str(name).view_of() == id { return text.clone() } }
-    "an unknown codec"
+    for (name, text) in known { if std.bytes.of_str(name).view_of() == id { return "a WebM or Matroska file with $text" } }
+    let is_name = !id.is_empty() && id.len() <= 32 && id.all({ c => (c >= 0x41 && c <= 0x5a) || (c >= 0x30 && c <= 0x39) || c == 0x5f || c == 0x2f || c == 0x2e })
+    if is_name { "a WebM or Matroska file with the codec ${std.text.from_utf8_lossy(id)}" } else { "a WebM or Matroska file with an unknown codec" }
 }
 
 /// A block: the number of its track, its time after that of the cluster in 16 bits, and 8 bits of flags.
@@ -431,7 +432,7 @@ priv fn WebmReader.read_block(mut r: WebmReader, head: [u8], from: u64, to: u64,
     if frame.is_key && frame.size != .Some((video.width, video.height)) { fail other("a picture track that says another size than its video stream") }
     if r.samples.is_empty() {
         if !frame.is_key { fail damaged("the first picture, which needs one before it") }
-        if frame.colours is .Some(c) { r.colours = .Some(with_stream(video.colours, c)?) }
+        if frame.colours is .Some(c) { r.colours = .Some(ColourAnswer.Vp9 { stream: c, track: video.colours }) }
     }
     let is_key = if is_simple { flags & 128 != 0 } else { r.group()?.is_key }
     let lasts: Option<u64> = if r.open is .Some(p) { p.lasts } else { .None }
@@ -454,23 +455,6 @@ priv fn WebmReader.close_block(mut r: WebmReader) -> () fails { Error } {
     r.last = p.lasts
 }
 
-/// The colours of the container together with those of the stream, which always says its range. Section 7.2.2 of the
-/// VP9 specification names the matrices, and ITU-T H.273 has their numbers.
-priv fn with_stream(c: Colours, s: bvideo.vp9.Colours) -> ColourAnswer fails { Error } {
-    if differ(c.full_range, .Some(s.full_range)) { return ColourAnswer.Contradiction }
-    let named: Vec<u16> = match s.space {
-        0 => return ColourAnswer.Says(Colours { full_range: .Some(s.full_range), ..c }),
-        // BT.601 has two numbers for the same matrix.
-        1 | 3 => [6, 5],
-        2 => [1],
-        4 => [7],
-        5 => [9, 10],
-        _ => fail other("a VP9 stream with unknown colours"),
-    }
-    if c.matrix is .Some(m) && !named.contains(m) { return ColourAnswer.Contradiction }
-    ColourAnswer.Says(Colours { matrix: .Some(c.matrix ?? named[0]), full_range: .Some(s.full_range), ..c })
-}
-
 priv fn vp9_error(e: bvideo.vp9.Error) -> Error {
     match e { .Damaged { why } => damaged("a picture: $why"), .Unsupported { why } => other("a VP9 clip of which we cannot be sure: $why") }
 }
@@ -478,5 +462,5 @@ priv fn vp9_error(e: bvideo.vp9.Error) -> Error {
 priv fn cut() -> Error { damaged("the end of the file, which is missing") }
 
 priv fn other(feature: str) -> Error {
-    Error.Unsupported { feature: feature.clone(), fix: "Convert the clip to a WebM file with VP9, profile 0, 8 bit, 4:2:0, or use another file." }
+    Error.Unsupported { feature: feature.clone(), fix: CONVERT.clone() }
 }

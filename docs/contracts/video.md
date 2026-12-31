@@ -235,6 +235,23 @@ Recorded with H.264 clips of flat colours, made by libx264. `Html5Video` was rec
 - **How the numbers become RGB** is known for every pixel, and different for the elements: the formulas come with the code, in `docs/clip-colours.md`. `OffthreadVideo` is up to 3 of 255 away from what the ITU matrix gives. `Video` is too, with one exception.
 - **The exception is blue in `Video`**, with BT.709 and limited range, whether the file says it or says nothing. It is up to 15 away. The factor for Cb should be 2.11 there and is 2.0. In BT.601 it is 2.0 as well, where 2.02 would be right. An earlier version of this page therefore said that the decoder takes blue from BT.601.
 
+### VP9 in WebM
+
+Recorded on 30 December 2026 on Linux x64, with 55 clips of flat colours and the same Remotion and Chromium as above: each row at 640 x 360 and 1280 x 720, the first also at heights of 576, 718 and 1080, and three others at 1080. `Html5Video` was not recorded, so it is an error with every VP9 clip. Before the run we wrote down what we expected, and a cell that came out differently is an error here too, marked with "missed".
+
+| The stream says | The track says | `Video` | `OffthreadVideo` |
+|---|---|---|---|
+| limited, no matrix | nothing, or limited range, or that with primaries BT.709 and transfer sRGB | BT.709, limited | by the height, limited |
+| limited, no matrix | limited range and a matrix: BT.709 or code 6, alone or with the same transfer and primaries | what the track says | an error (missed: it goes by the height) |
+| limited, BT.601 as VP9 code 1 | nothing | an error (missed) | BT.601, limited |
+| full, no matrix, at 640 x 360 or 1280 x 720 | nothing, or full range | an error (missed: BT.709, full) | BT.601, full |
+| BT.709 or SMPTE 170M, limited or full | nothing, or the same | what both say | what both say |
+| BT.709, limited | the same with the transfer sRGB | BT.709, limited | BT.709, limited |
+| BT.709 or SMPTE 170M, limited | the other one, limited | the track | the stream |
+| BT.709, limited or full | BT.709 with the other range | the track | the stream |
+
+So `OffthreadVideo` reads the stream only, and `Video` believes the track where it names something. That a named matrix holds at every size, and that the height decides at the heights between the recorded ones, is our choice, as above. All other combinations are an error. The formulas are those of H.264, and every square was exact.
+
 **So one picture of one file can have up to three results.** The decoder and the DisplayList have to know which one is meant.
 
 ## SceneOps
@@ -322,11 +339,12 @@ This is a proposal, and nothing here was recorded. The layout needs it to refuse
 |---|---|
 | matrix, transfer, primaries and range, each with its value or "not named" | The stream and the container do not contradict each other. The code 2, "unspecified", is "not named". |
 | "stream and container say different things" | Both name one of the four, with different values. |
-| "not known" | The track has another type than `avc1`, such as `avc3`, or it has several descriptions that do not say the same about the colours. Also for every codec and container other than H.264 in MP4, until this page describes them. |
+| "not known" | The track has another type than `avc1`, such as `avc3`, or it has several descriptions that do not say the same about the colours. Also for every codec and container other than H.264 in MP4 and VP9 in WebM, until this page describes them. |
 
 - **No decoder is needed for H.264 in MP4.** With `avc1`, the parameter sets of the stream are in the description of the track (`avcC`), and what the container says itself is beside them (`colr`). With `avc3` they may be between the pictures. The W3C page on [MP4 as a byte stream](https://www.w3.org/TR/mse-byte-stream-format-isobmff/) names the two types for these two places.
 - **`info` relies on the type.** This is our choice. An `avc1` file can still have a parameter set inside a picture. If it is one that the description does not have, the decoder stops [with an error](#errors) when it reads that picture. It never takes the new one silently.
 - **If only one of the two names a value, that value counts.** This is our choice and was not recorded: the file says it once, and nothing contradicts it.
+- **For VP9 in WebM** `info` gives both sides as they are, those of the stream and those of the track, because the elements [follow different ones](#vp9-in-webm). The first key picture is needed for it.
 - The layout refuses the second and the third answer, and of the first everything that [the table](#colours) does not have.
 
 ## Errors
@@ -354,6 +372,6 @@ These must be recorded before code depends on them:
 - **A clip that `Video` cannot read**, H.265 in the recording. It then shows the same pixels as `OffthreadVideo`, while its sound stays its own. Which rule chooses the picture then was not recorded.
 - **Pixels that are not square:** the size is recorded, the scaling is not compared.
 - **Why ties of `Html5Video`** sometimes show the older picture.
-- **Colours:** the combinations that [the table](#colours) does not have, full range without a matrix at other sizes than 640 x 360 and 1280 x 720, other codecs, and HDR with `toneMapped`.
+- **Colours:** the combinations that [the table](#colours) does not have, full range without a matrix at other sizes than 640 x 360 and 1280 x 720, VP9 in `Html5Video`, other codecs, and HDR with `toneMapped`.
 - **A new parameter set in an earlier group of pictures.** The decoder starts at the group of the picture that it is asked for, so it does not see one that came before. The later pictures are then read with the description of the track. What the two components show for such a file was not recorded.
 - **Transparent clips.** `OffthreadVideo` needs `transparent` for them.

@@ -9,7 +9,7 @@ priv fn timed(starts: [i64], timescale: u32) -> bvideo.clip.Info {
         pictures: [bvideo.clip.Shown { start: starts[i], sample: i.to_u32() } for i in 0..n]
         edit_end: .None
         length: bvideo.clip.Length { ticks: (starts[n - 1] + last).to_u64(), timescale }
-        sound: .None, config: []
+        sound: .None, codec: .H264, config: []
     }
 }
 
