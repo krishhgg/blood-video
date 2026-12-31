@@ -1,0 +1,52 @@
+namespace bvideo.draw
+
+/// All transforms around a group, on it and inside of it together, and its size.
+@derive(Copy)
+pub enum GroupKind {
+    /// Only moves by whole pixels. `straight` says that nothing in the group has an image or a round corner: not its own box,
+    /// not its clips, and also not what lies inside of its box.
+    WholeMoves { straight: bool }
+    /// Only moves and scales by factors above 0, and the group is as large as the picture and begins at its corner, without the
+    /// transforms. This is for a slow zoom into an image that is larger than its frame.
+    WholeFrame
+    /// All others.
+    Other
+}
+
+/// How much a group can differ from Chromium's at most, in steps of 255, because Chromium may draw it by itself first and
+/// put the finished picture in its place. What is in it is then blurred or moved a little, and we never do that. 0 if it
+/// does not happen. The caller should warn from 3 steps on: a flat area may differ by 2.
+///
+/// This is for an element with an opacity below 1, or in a pure scale with an `opacity` of 1. `leaves` says that
+/// `leaves_group` is true for any element in it. Elements with nothing to draw count too, because they can cause this, and
+/// they are not in the list. So only the maker of the list can tell.
+///
+/// We do not know when exactly it happens, only that it did not in the other cases that we recorded. So this also counts
+/// groups that are the same in Chromium.
+pub fn unsure_group_steps(leaves: bool, opacity: f32) -> u32 {
+    if leaves { (opacity.to_f64() * 255.0).ceil().to_u32() } else { 0 }
+}
+
+/// Whether an element in a group reaches out of the group's border box `own` in a way that matters. `inside` is the border
+/// box of the element after the transforms inside of the group. Both are in the space of the group, without its own
+/// transform. What an `overflow: hidden` in the group or on it cuts off is not part of `inside`, and neither are shadows,
+/// outlines and glyphs.
+///
+/// This is the only place with the condition. The caller only says what is in the group.
+///
+/// In a whole frame an element that covers all of `own` does not count. In smaller groups it does: one of about 1,900 was a
+/// little blurred.
+pub fn leaves_group(own: bvideo.contract.Rect, inside: bvideo.contract.Rect, kind: GroupKind) -> bool {
+    let (a, b) = (own.x.to_f64(), inside.x.to_f64())
+    let (c, d) = (own.y.to_f64(), inside.y.to_f64())
+    let over = [a - b, c - d, b + inside.width.to_f64() - a - own.width.to_f64(), d + inside.height.to_f64() - c - own.height.to_f64()]
+    let lies_in = over.all { v => v <= OVER }
+    match kind {
+        .WholeMoves { straight } => !straight && !lies_in
+        .WholeFrame => !lies_in && !over.all { v => v >= -OVER }
+        .Other => !lies_in
+    }
+}
+
+/// Layout places boxes on 1/64 px. A box that reaches out by less than half of that does so only by rounding.
+priv const OVER: f64 = 0.0078125
