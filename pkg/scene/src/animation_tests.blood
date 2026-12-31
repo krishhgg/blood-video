@@ -285,6 +285,29 @@ test "an animated transform holds and lifts its element also where it does nothi
     assert [(one.is_lifted, one.holds_children) for one in s] == [(true, false)] && found.list == []
 }
 
+test "an animation that was over from the start lifts its element only by its value" {
+    // Chromium was asked for each: `L` if what has a negative `z-index` in it stays in it, `H` if absolute boxes do.
+    let look: fn(str, str) -> str = { css, style =>
+        let found = Findings { list: [] }
+        match try { styles_at(css, style, [500.0], mut found)? } {
+            .Ok(list) => "${if is_group(list[0]) { "L" } else { "-" }}${if holds_absolutes(list[0]) { "H" } else { "-" }}",
+            .Err(_) => "error",
+        }
+    }
+    let over = ["0s forwards", "0s both", "0s infinite forwards", "1s -5s forwards", "1s -1s forwards", "1s -5s 2 reverse both", "1s 0 forwards", "1s -5s forwards paused"]
+    let later = ["1s -0.999s forwards", "0s forwards 0.2s", "0.001s forwards"]
+    for places in ["from, to", "to", "from", "50%"] {
+        for value in ["transform: none", "translate: none", "rotate: none", "scale: none", "opacity: 1", "translate: 0px", "rotate: 0deg", "scale: 1", "transform: translateX(0)"] {
+            let css = "@keyframes a { $places { $value } }"
+            let is_open = places != "from, to" && !value.starts_with("transform") && value != "opacity: 1"
+            let shows = is_open || !(value.ends_with("none") || value == "opacity: 1")
+            for one in over { assert "$places $value $one ${look(css, "animation: a $one")}" == "$places $value $one ${if shows { "LH" } else { "--" }}" }
+            for one in later { assert "$places $value $one ${look(css, "animation: a $one")}" == "$places $value $one ${if value == "opacity: 1" { "L-" } else { "LH" }}" }
+            assert look(css, "animation: a 0s") == "--" && look(css, "animation: a 1s -5s") == "--"
+        }
+    }
+}
+
 test "what an animation moves starts no transition" {
     let sheets = Sheets.read([("1.css", "@keyframes op { from { opacity: 0 } to { opacity: 1 } }")], false, 640, 360)
     let t = Tree.new()

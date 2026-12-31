@@ -77,10 +77,13 @@ priv struct Progress {
     is_early: bool
 }
 
+/// The "active duration" of Web Animations Level 1, section 4.8.1, in seconds.
+priv fn active_length(duration: f64, count: f64) -> f64 { if duration == 0.0 || count == 0.0 { 0.0 } else { duration * count } }
+
 /// Web Animations Level 1, sections 4.6 to 4.10. `local` is the time since the start and `late` what a frame is later, in ms. The others
 /// are in seconds.
 priv fn progress(local: f64, late: f64, delay: f64, duration: f64, count: f64, fill: Fill, turn: Turn) -> Progress {
-    let length = if duration == 0.0 || count == 0.0 { 0.0 } else { duration * count }
+    let length = active_length(duration, count)
     let inside = (local + late) / 1000.0 - delay
     let is_before = inside < 0.0
     let is_after = !is_before && inside >= length
@@ -131,20 +134,23 @@ priv fn animate(n: Node, place: u64, m: Matches, parent: Style, time: f64, mut s
         let .Some(k) = m.keyframes.find({ k => k.name == one.name }) else { continue }
         // One that is held at its start has not moved at all.
         let late = if one.held is .Some(at) && at == 0.0 { 0.0 } else { LATE_MS }
-        let where_now = progress(one.held ?? time - one.start, late, motion.animation_delays[i % motion.animation_delays.len()], motion.animation_durations[i % motion.animation_durations.len()], motion.counts[i % motion.counts.len()], motion.fills[i % motion.fills.len()], motion.turns[i % motion.turns.len()])
+        let (delay, duration, count) = (motion.animation_delays[i % motion.animation_delays.len()], motion.animation_durations[i % motion.animation_durations.len()], motion.counts[i % motion.counts.len()])
+        let where_now = progress(one.held ?? time - one.start, late, delay, duration, count, motion.fills[i % motion.fills.len()], motion.turns[i % motion.turns.len()])
         if !k.is_sure {
             found.error("BV2006", "@keyframes ${shortened(k.name)}", "it is not known which of the rules with this name counts, because one is in a condition", n.source, "Give them different names.")
             continue
         }
         let values: Vec<Vec<Option<str>>> = []
         if m.now.values.lookup(place) is .Some(all) { for (name, own) in all { if name == k.name { values = own.clone() } } }
-        let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone() }
+        let mover = Mover { base: base.clone(), k, fixed: fixed.clone(), easing: motion.easings[i % motion.easings.len()].clone(), was_over: delay + active_length(duration, count) <= 0.0 }
         mover.move_to(where_now, values, m, parent, n.source, mut s, mut found)
     }
 }
 
 /// One animation and what it moves.
-priv struct Mover { base: Style, k: bvideo.css.Keyframes, fixed: Vec<str>, easing: Easing }
+///
+/// `was_over` says that it ended before it began, as with `0s forwards` and `1s -5s forwards`.
+priv struct Mover { base: Style, k: bvideo.css.Keyframes, fixed: Vec<str>, easing: Easing, was_over: bool }
 
 /// A keyframe as a style, and the properties that it names.
 priv struct Stop { at: f64, style: Style, names: Vec<str>, easing: Option<Easing> }
@@ -160,7 +166,12 @@ priv fn Mover.move_to(o: Mover, now: Progress, values: Vec<Vec<Option<str>>>, m:
     if now.is_there {
         for name in names {
             // Also where the value at this moment does nothing.
-            let moves = name == "transform" || name == "translate" || name == "rotate" || name == "scale"
+            let is_single = name == "translate" || name == "rotate" || name == "scale"
+            let moves = name == "transform" || is_single
+            // Recorded: with one that was over from the start only the value counts, and that of `translate` and the like is never
+            // `none` if it comes from a place without a keyframe.
+            let has_both_ends = [0.0f64, 1.0].all({ end => stops.any({ stop => stop.at == end && stop.names.contains(name) }) })
+            if o.was_over && !(is_single && !has_both_ends) { continue }
             if name == "opacity" || moves { s.is_lifted = true }
             if moves { s.holds_children = true }
         }
