@@ -1,7 +1,7 @@
 // Records where Chromium draws an <image> in an <svg>, for svg_image.blood.
 //
 //   npm install playwright@1.66.1 && npx playwright install chromium-headless-shell
-//   SEED=4711 N=120 node pkg/scene/testdata/capture_svg_images.mjs OUT.txt    (from the root of the repository)
+//   GENERATOR=short SEED=4711 N=120 node pkg/scene/testdata/capture_svg_images.mjs OUT.txt    (from the root of the repository)
 //
 // Every line compares two pictures: the largest difference of a channel, and the pixels that differ. A: a random picture of noise in a random
 // place, with an <img> under one CSS matrix that takes it to the same place. For `slice` that <img> is a box 1000 times as large with
@@ -10,12 +10,17 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const lines = []; const say = (...l) => lines.push(l.join(' '));
 const { chromium } = createRequire(process.env.REQ ?? process.cwd() + '/')('playwright');
-let s = Number(process.env.SEED ?? 5); const R = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+// The generator `short` runs into one cycle of 10,466 numbers from any seed, so two seeds give many of the same drawings.
+// `svg-images.txt` was recorded with it: GENERATOR=short SEED=4711 gives those again.
+let s = Number(process.env.SEED ?? 5);
+const short = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+const long = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const R = process.env.GENERATOR === 'short' ? short : long;
 const q = (a, b, n = 2) => +(a + R() * (b - a)).toFixed(n); const pick = (l) => l[Math.floor(R() * l.length)];
 const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--force-color-profile=srgb'] }); const p = await b.newPage({ viewport: { width: 300, height: 300 } });
 const shot = async (h) => { await p.setContent(`<body style="margin:0;background:#fff">${h}`); await p.evaluate(() => Promise.all([...document.querySelectorAll('img, image')].map((i) => i.decode?.().catch(() => {})))); return (await p.screenshot({ clip: { x: 0, y: 0, width: 120, height: 100 } })).toString('base64'); };
 const diff = (x, y) => p.evaluate(async ([x, y]) => { const px = async (d) => { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); const c = new OffscreenCanvas(120, 100).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, 120, 100).data; }; const [a, b] = [await px(x), await px(y)]; let m = 0, n = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d > 0) n++; m = Math.max(m, d); } return `${m}/${n}`; }, [x, y]);
-const noise = (w, h, seed) => p.evaluate(([w, h, s]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), d = g.createImageData(w, h); for (let i = 0; i < d.data.length; i++) { s = (s * 1103515245 + 12345) % 2147483648; d.data[i] = i % 4 === 3 ? 255 : (s >> 8) & 255; } g.putImageData(d, 0, 0); return c.toDataURL(); }, [w, h, seed]);
+const noise = (w, h, seed) => p.evaluate(([w, h, s, short]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), d = g.createImageData(w, h); for (let i = 0; i < d.data.length; i++) { s = short ? (s * 1103515245 + 12345) % 2147483648 : (Math.imul(s, 1103515245) + 12345) >>> 0; d.data[i] = i % 4 === 3 ? 255 : (s >> (short ? 8 : 24)) & 255; } g.putImageData(d, 0, 0); return c.toDataURL(); }, [w, h, seed, process.env.GENERATOR === 'short']);
 const S = (i) => `<svg style="display:block" width="120" height="100">${i}</svg>`;
 const count = {}; const N = Number(process.env.N ?? 60); const at = { Min: 0, Mid: 0.5, Max: 1 };
 for (let i = 0; i < N; i++) {
