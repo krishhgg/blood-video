@@ -8,6 +8,9 @@
 // flex boxes and more grids in the items, and grids in flex boxes and lines; "limits" is like that without images, and
 // most of its tracks are `minmax(auto, <length or %>)`.
 // "moved" is like "items", with `position: relative` and `left`, `top`, `right` and `bottom` on the items.
+// "pressed" is like "items", with rows that can be lower than their contents, row gaps in %, and `height`, `min-height` and `max-height` in all
+// combinations. "shared" has empty tracks from 0 to a limit, some of them without a name, in a grid that has room for some of the limits only.
+// "images" has images whose height follows from that of the grid, in all kinds of columns, and a grid that is often too low for them.
 // Two lines per grid: the HTML, and for each element x,y,width,height in 1/64 px.
 import { pathToFileURL } from "node:url";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
@@ -21,6 +24,7 @@ const whole = (from, to) => from + Math.floor(next() * (to - from + 1));
 const px = (most) => pick([`${whole(0, most)}px`, `${(next() * most).toFixed(2)}px`]);
 const fr = () => pick(["1fr", "1fr", "1fr", "2fr", "3fr", "1.5fr", "0.3fr", "0.1fr", "0.25fr", "7fr", `${(next() * 4).toFixed(2)}fr`]);
 const content = layer !== "shares";
+const tight = layer === "pressed";
 const least = () => pick([() => px(60), () => "0", () => "auto", () => "min-content", () => "max-content", () => `${whole(2, 30)}%`])();
 const track = () => {
   if (!content || some(0.45)) return some(0.7) ? fr() : some(0.7) ? px(90) : `${pick([10, 25, 33.3, 12.5, whole(1, 40)])}%`;
@@ -66,7 +70,7 @@ function inside(depth) {
   const add = (chance, name, value) => some(chance) && out.push(`${name}: ${value()}`);
   add(0.2, "width", () => pick([amount, share])()); add(0.2, "height", () => pick([amount, amount, share])());
   add(0.25, "padding", () => pick(["4px", "8px 12px", "3.3px", "5%"])); add(0.12, "margin", () => pick(["4px", "0 auto", "auto", "auto 0 0", "2.5px 7px", "5%"])); add(0.12, "border", () => "1px solid #000");
-  add(0.08, "min-width", () => pick(["0", "50px", "100%"])); add(0.08, "min-height", () => pick(["0", "50px"])); add(0.06, "max-width", () => pick(["50px", "80%"])); add(0.05, "max-height", () => "30px"); add(0.15, "overflow", () => "hidden");
+  add(0.08, "min-width", () => pick(["0", "50px", "100%"])); add(0.08, "min-height", () => pick(["0", "50px"])); add(0.06, "max-width", () => pick(["50px", "80%"])); add(0.05, "max-height", () => "30px"); add(tight ? 0.6 : 0.15, "overflow", () => "hidden");
   add(0.12, "justify-self", () => pick(align)); add(0.12, "align-self", () => pick(align));
   add(0.2, "grid-column", () => pick(["span 2 / span 2", "1 / -1", "span 2", "2"])); add(0.1, "grid-row", () => pick(["span 2 / span 2", "1 / -1", "2"])); if (some(0.04)) out.push("grid-area: 1/1");
   if (layer === "moved") { add(0.6, "position", () => "relative"); for (const side of ["left", "top", "right", "bottom"]) add(0.3, side, () => pick(["10%", "50%", "-25%", "33.3%", "7px", "auto"])); }
@@ -81,7 +85,7 @@ function inside(depth) {
 function held(depth, out = ["box-sizing: border-box"]) {
   out.push(`display: ${pick(["grid", "grid", "grid", "grid", "inline-grid"])}`);
   const add = (chance, name, value) => some(chance) && out.push(`${name}: ${value()}`);
-  add(0.8, "grid-template-columns", usual); add(0.35, "grid-template-rows", rowsOf); add(0.3, "grid-auto-rows", () => pick(["min-content", "50px", "1fr", "minmax(0, 1fr)", "auto"]));
+  add(0.8, "grid-template-columns", usual); add(0.35, "grid-template-rows", tight ? () => pick(["minmax(20px, 100px) auto", "auto minmax(0, 70px)", "minmax(10px, max-content)", "auto auto", "minmax(0, auto) 1fr"]) : rowsOf); add(0.3, "grid-auto-rows", () => pick(["min-content", "50px", "1fr", "minmax(0, 1fr)", "auto"]));
   add(0.6, "gap", () => pick(["8px", "16px", "4px 12px", "2%"])); add(0.25, "place-items", () => pick(["center", "start", "end center", "stretch"])); add(0.15, "align-content", () => pick(spread)); add(0.15, "justify-content", () => pick(spread));
   return `<div style="${out.join("; ")}">${Array.from({ length: whole(1, 5) }, () => inside(depth)).join("")}</div>`;
 }
@@ -91,13 +95,41 @@ function scene() {
   if (some(0.35)) own.push(`height: ${pick(["200px", "123.4px", "100%"])}`);
   if (some(0.2)) own.push("padding: 10px");
   if (some(0.08)) own.push("position: absolute; left: 10px; top: 5px");
+  if (tight) {
+    if (some(0.6)) own.push(`row-gap: ${pick(["2%", "5%", "12.5%", "0.3%"])}`);
+    if (some(0.6)) own.push(`max-height: ${pick(["40px", "80px", "133.3px", "200px", "30%", "55%"])}`);
+    if (some(0.5)) own.push(`min-height: ${pick(["60px", "120px", "150px", "20%", "50%"])}`);
+    if (some(0.3) && !own.some((v) => v.startsWith("height"))) own.push(`height: ${pick(["25%", "50%", "90%"])}`);
+  }
   if (some(0.1)) own.push(pick(["min-height: 150px", "max-width: 200px", "max-height: 80px"]));
   const inner = held(0, own), text = `font-family: 'PT Serif'; font-size: ${pick(["16px", "20px", "13.3px"])}; line-height: ${pick(["1.3", "24px"])}`;
   const around = pick(["", "", "", "display: flex", "display: flex; flex-direction: column; align-items: center", "display: flex; align-items: center; justify-content: center", "display: flex; align-items: baseline"]);
   const beside = some(0.3) ? `<div>${pick(texts)}</div>` : "";
   return `<div style="position: relative; width: 640px; height: 360px; ${text}; ${around}">${beside}${inner}</div>`;
 }
-const grids = Array.from({ length: count }, ["items", "limits", "moved"].includes(layer) ? scene : grid);
+// The item is in the last track, or in the first one before the named ones.
+function shared() {
+  const list = (most) => Array.from({ length: whole(1, most) }, () => whole(0, 90)), named = list(4), more = list(3);
+  const [rows, before, extra] = [some(0.5), some(0.5), some(0.2) ? 0 : whole(1, 6)];
+  const text = (limits) => limits.map((v) => `minmax(0, ${v}px)`).join(" "), sum = (limits) => limits.reduce((a, b) => a + b, 0);
+  const room = whole(10, sum(named) + Math.ceil(extra / more.length) * sum(more) + 20), at = extra === 0 ? 1 : before ? -(named.length + 1 + extra) : named.length + extra;
+  const [way, other] = rows ? ["row", "column"] : ["column", "row"];
+  // One track in the other direction, and an item in each of the first tracks to show where they start.
+  const items = Array.from({ length: named.length }, (_, i) => `<div style="grid-${way}: ${i + 1}; grid-${other}: 1; min-width: 0; min-height: 0"></div>`).join("");
+  return `<div style="display: grid; align-content: start; justify-content: start; width: ${rows ? 50 : room}px; height: ${rows ? room : 50}px; grid-template-${way}s: ${text(named)}; grid-auto-${way}s: ${text(more)}">${items}<div style="grid-${way}: ${at}; grid-${other}: 1; min-width: 0; min-height: 0"></div></div>`;
+}
+function images() {
+  const one = () => `<img src="${pick(["lantern.png", "../title-card/public/river.png"])}" style="${[pick(["width: 300px", "width: 120px", "width: 50%", "width: 100%", ""]), pick(["overflow: hidden", "min-height: 0", "min-height: 20px", ""]), pick(["", "", "align-self: stretch", "align-self: start", "height: 100%", "max-height: 100%", "height: 80px"])].filter(Boolean).join("; ")}">`;
+  const item = () => pick([() => `<div style="height: ${whole(10, 150)}px"></div>`, () => `<div style="overflow: hidden"><div style="height: ${whole(10, 150)}px"></div></div>`, one, one, () => `<div style="overflow: hidden">${one()}</div>`, () => `<div style="overflow: hidden; display: flex">${one()}</div>`])();
+  const own = ["display: grid", `width: ${pick([600, 333])}px`, `grid-template-columns: ${pick(["1fr", "1fr 1fr", "auto", "auto 1fr", "40.5px 1fr", "minmax(0, 1fr)", "repeat(2, minmax(0, 1fr))", "100px 200px", "min-content"])}`];
+  if (some(0.5)) own.push("place-items: stretch");
+  if (some(0.3)) own.push(`grid-auto-rows: ${pick(["minmax(0, auto)", "min-content", "minmax(20px, max-content)", "1fr"])}`);
+  if (some(0.8)) own.push(pick(["max-height: 200px", "max-height: 90px", "max-height: 400px", "max-height: 40%", "height: 200px"]));
+  if (some(0.25)) own.push(pick(["min-height: 150px", "min-height: 300px"]));
+  return `<div style="position: relative; width: 640px; height: 360px"><div style="${own.join("; ")}">${Array.from({ length: whole(1, 4) }, item).join("")}</div></div>`;
+}
+const make = layer === "images" ? images : layer === "shared" ? shared : ["items", "limits", "moved", "pressed"].includes(layer) ? scene : grid;
+const grids = Array.from({ length: count }, make);
 const browser = await launch();
 const lines = new Array(count);
 let at = 0;

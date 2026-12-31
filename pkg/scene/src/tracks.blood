@@ -16,9 +16,10 @@ pub enum Breadth {
     Share(f64),
 }
 
-/// A column or a row, from `minmax(least, most)`.
+/// A column or a row, from `minmax(least, most)`. `repeats` if the grid has other tracks with a
+/// name, does not name this one, and has at least two more such tracks on one side than sizes in `grid-auto-rows` or `grid-auto-columns`.
 @derive(Copy, Eq, Show)
-pub struct Track { pub least: Breadth = .Auto, pub most: Breadth = .Auto }
+pub struct Track { pub least: Breadth = .Auto, pub most: Breadth = .Auto, pub repeats: bool = false }
 
 /// Where an item starts or ends.
 @derive(Copy, Eq, Show)
