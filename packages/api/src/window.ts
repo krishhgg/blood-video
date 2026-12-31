@@ -111,6 +111,8 @@ function openWindow(): object {
     setPrototypeOf: () => refuse("browserGlobal", "Object.setPrototypeOf() on window", "a project cannot change the window like this", "Remove it."),
     preventExtensions: () => refuse("browserGlobal", "Object.freeze(), Object.seal() or Object.preventExtensions() on window", "a project cannot change the window like this", "Remove it."),
   });
+  // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-document-defaultview
+  addToDocument({ defaultView: page });
   Object.defineProperty(globalThis, "window", { value: page, enumerable: true, configurable: true });
   Object.defineProperty(globalThis, "self", { value: page, writable: true, enumerable: true, configurable: true });
   return page;
