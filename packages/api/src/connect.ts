@@ -30,7 +30,6 @@ export interface ProjectProblems {
   stack: string | null;
 }
 export interface Project {
-  /** The props change nothing until calculateMetadata is supported. */
   compositions(request: { props: object }): Promise<(ProjectProblems | CompositionInfo)[]>;
   evaluate(request: { composition: string; frame: number; props: object }): Promise<Evaluation>;
   waitingFor(): string[];
@@ -77,8 +76,8 @@ export function projectFor(afterJobs: (run: () => void) => void): Project {
 
   return {
     waitingFor: () => waitingFor,
-    async compositions() {
-      await settle({ kind: "list" });
+    async compositions({ props }) {
+      await settle({ kind: "list", props: jsonOf(props) });
       const result = takeAnswer();
       const { diagnostics } = result;
       const list: (ProjectProblems | CompositionInfo)[] = result.status === "compositions" ? result.compositions : [];
