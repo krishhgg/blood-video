@@ -407,6 +407,8 @@ The rule for a copy that starts before the box is newer than the counts above, w
 
 In the last kind 31 boxes have the warning BV5013, because the copy reaches less than a pixel into the box and we leave it out. In 15 of them Chromium paints a row or a column there, which we miss.
 
+The places of these boxes are shares of 5 to 150 %. With a larger share the two ways of counting lie further apart, up to one pixel for each 100 %. Such a gradient is drawn by the same rule, with the warning BV5013, unless its end is outside of the box.
+
 Read from recordings: all of this. Nothing was recalled.
 
 ### Hard edges on the centre of a pixel

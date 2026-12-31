@@ -667,6 +667,22 @@ test "a gradient that starts before an element between two pixels ends as in Chr
     }
 }
 
+test "a gradient that is placed by a larger share than was compared is drawn with a warning" {
+    let light = "background-image: linear-gradient(#000, #fff); background-repeat: no-repeat; background-size: 100% 47px"
+    let between = "top: 55.28125px; height: 52.265625px"
+    for (box, place, wanted) in [
+        // The largest share that was recorded, and one above it.
+        ("$between", "-150%", ""), ("$between", "-151%", "BV5013"), ("$between", "calc(-484% + 20px)", "BV5013")
+        // It is left out here, although it ends 3.5 px in the element if one counts from that. Chromium shows nothing either.
+        ("$between", "calc(-484% - 18px)", "BV5013")
+        // It ends long before the element, covers it to its end, or the element lies on whole pixels.
+        ("$between", "calc(-484% - 90px)", ""), ("top: 55.28125px; height: 40.265625px", "calc(400% + 25px)", ""), ("top: 55px; height: 52px", "calc(-484% + 20px)", "")
+    ] {
+        let html = "<div style=\"position: absolute; left: 20px; width: 30px; $box; $light; background-position: 0 $place\"></div>"
+        assert "$box $place ${painted_reports([], html)?}" == "$box $place ${if wanted.is_empty() { "[]" } else { "[$wanted background-position]" }}"
+    }
+}
+
 test "a strip of light between two pixels that a transform moves is only drawn in the form that was compared" {
     provide { std.sys.Host } {
         let strip = "background-image: linear-gradient(90deg, red, lime, blue); background-size: 200%"
