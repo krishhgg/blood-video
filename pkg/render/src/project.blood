@@ -134,9 +134,10 @@ priv fn compile(script: str) -> bvideo.js.Cache needs { bvideo.js.Engine } fails
 
 /// A runtime in which the project has been loaded. Code of the project can ask for `props` while it loads, so every
 /// request to this runtime must have the same ones. `asks_time` becomes true if the project has asked for the time while
-/// it loaded, also if it cannot be loaded.
-fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, mut asks_time: bool) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
-    let rt = bvideo.js.Runtime.open(engine)?
+/// it loaded, also if it cannot be loaded. With a desk, the project can ask questions there, and whoever owns the desk has to
+/// answer them already while it loads.
+fn Content.open_runtime(p: Content, engine: bvideo.js.Config, props: str, mut asks_time: bool, desk: Option<bvideo.js.DeskKey> = .None) -> bvideo.js.Runtime needs { bvideo.js.Engine } fails { bvideo.js.Error } {
+    let rt = if desk is .Some(key) { bvideo.js.Runtime.open_at(engine, key)? } else { bvideo.js.Runtime.open(engine)? }
     let loaded: Result<(), bvideo.js.Error> = try { rt.set_input_props(props)?; rt.load_key(p.script)? }
     if rt.uses_time() { asks_time = true }
     if loaded is .Err(e) { bvideo.js.Runtime.close(move rt); fail e }

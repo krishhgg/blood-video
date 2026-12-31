@@ -1,0 +1,159 @@
+/// The sizes that a script gets, against those of Chromium.
+namespace bvideo.scene
+
+priv fn sizes_in_group(group: str) -> Vec<f64> { [std.num.parse_f64(n) ?? -1000000.0 for n in group.split(",")] }
+
+/// How far the numbers of an element are off, or a text that says what is wrong.
+priv fn size_miss(got: ElementSize, wanted: str, ids: Vec<u32>) -> (f64, str) {
+    let groups = wanted.split("|")
+    let r = got.rect
+    let o = got.offset
+    let c = got.client
+    let n = got.content
+    let (away, large) = (0.0f64, 1.0f64)
+    let rect = sizes_in_group(groups[0])
+    for (mine, theirs) in [(r.x, rect[0]), (r.y, rect[1]), (r.width, rect[2]), (r.height, rect[3])] {
+        away = std.f64.max(away, (mine - theirs).abs())
+        large = std.f64.max(large, theirs.abs())
+    }
+    let parent = if got.offset_parent is .Some(id) { "$id" } else { "-" }
+    let whole = "${o.x},${o.y},${o.width},${o.height},$parent|${c.x},${c.y},${c.width},${c.height}"
+    let theirs = groups[1].split(",")
+    let named = if theirs[4] == "-" { "-" } else { "${ids[(std.num.parse_f64(theirs[4]) ?? 0.0).to_u64()]}" }
+    if whole != "${std.text.join(theirs[0..4].to_vec(), ",")},$named|${groups[2]}" { return (away / large, "offset or client $whole") }
+    let (content, border) = (sizes_in_group(groups[3]), sizes_in_group(groups[4]))
+    if [n.x, n.y, n.width, n.height].to_vec() != content || got.border_box.to_vec() != border { return (away / large, "content $n ${got.border_box[0]},${got.border_box[1]}") }
+    (away / large, "")
+}
+
+test "elements have the sizes of Chromium" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let lines = std.sys.Fs.read_text("pkg/scene/testdata/sizes.txt")?.split("\n")
+        let (count, refused, skipped) = (0u64, 0u64, 0u64)
+        let wrong: Vec<str> = []
+        for i in 0..lines.len() / 2 {
+            let html = lines[2 * i]
+            let (t, laid) = lay_out_page(fonts, html, 640, 360)?
+            let sizes = try { sizes_in(t, laid)? } catch { Unsure { .. } => { refused += 1; continue } }
+            let ids = [t.nodes[p].id for p in in_order(t) if p != ROOT && t.nodes[p].kind != .Text]
+            let wanted = lines[2 * i + 1].split(" ")
+            assert ids.len() == wanted.len()
+            for k in 0..ids.len() {
+                let size = try { sizes.of(ids[k])? } catch { NoSize { .. } => { skipped += 1; continue } }
+                let .Some(size) = size else { assert false; continue }
+                let (away, what) = size_miss(size, wanted[k], ids)
+                count += 1
+                if (what != "" || away > 0.000001) && wrong.len() < 3 { wrong.push("$i $k $what ${size.rect} ${wanted[k]}") }
+            }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        assert "${lines.len() / 2} $count $refused $skipped" == "150 1697 12 51"
+    }
+}
+
+/// What is visible of the elements of recorded layouts. Gives how many elements were compared, how many of them have nothing
+/// left, how many layouts and elements were refused, and what differs.
+priv fn compare_visible(file: str) -> (u64, u64, u64, u64, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, font.Malformed, font.Unsupported, BadScene } {
+    let fonts = faces()?
+    let lines = std.sys.Fs.read_text(file)?.split("\n")
+    let (count, nothing, refused, skipped) = (0u64, 0u64, 0u64, 0u64)
+    let wrong: Vec<str> = []
+    for i in 0..lines.len() / 2 {
+        let (t, laid) = lay_out_page(fonts, lines[2 * i], 640, 360)?
+        let sizes = try { sizes_in(t, laid)? } catch { Unsure { .. } => { refused += 1; continue } }
+        let ids = [t.nodes[p].id for p in in_order(t) if p != ROOT && t.nodes[p].kind != .Text]
+        let wanted = lines[2 * i + 1].split(" ")
+        if ids.len() != wanted.len() { wrong.push("$i has ${wanted.len()} elements") }
+        for k in 0..std.num.min(ids.len(), wanted.len()) {
+            let part = try { sizes.visible(ids[k])? } catch { NoSize { .. } => { skipped += 1; continue } }
+            let last = wanted[k].split("|")[5]
+            count += 1
+            let fits = match part ?? .Nothing {
+                .Nothing => last == "-",
+                .Part(r) => last != "-" && {
+                    let n = sizes_in_group(last)
+                    let (away, large) = (0.0f64, 1.0f64)
+                    for (mine, theirs) in [(r.x, n[0]), (r.y, n[1]), (r.width, n[2]), (r.height, n[3])] {
+                        away = std.f64.max(away, (mine - theirs).abs())
+                        large = std.f64.max(large, theirs.abs())
+                    }
+                    away <= large * 0.000001
+                },
+            }
+            if last == "-" { nothing += 1 }
+            if !fits { wrong.push("$i $k ${part ?? .Nothing} $last") }
+        }
+    }
+    (count, nothing, refused, skipped, wrong)
+}
+
+test "sizes of elements that are not there" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"display: none\"><div>x</div></div><div style=\"width: 30px; height: 20px\"></div>"))?
+    let sizes = sizes_of(t, [], [], 640, 360)?
+    // Hidden ones have zeros, also inside, and the text and the root are no elements.
+    assert sizes.of(1)? == .Some(ElementSize {}) && sizes.of(2)? == .Some(ElementSize {})
+    assert sizes.of(0)? == .None && sizes.of(3)? == .None && sizes.of(9)? == .None
+    assert (if sizes.of(4)? is .Some(s) { s.offset.width } else { -1 }) == 30
+    // A removed element has none, although the tree still knows its place.
+    t.apply([.Remove { id: 4 }])?
+    assert sizes_of(t, [], [], 640, 360)?.of(4)? == .None
+}
+
+test "there are no sizes if the layout has an error" {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"width: 30px\"></div><div style=\"float: left\"></div>"))?
+    let found = try { let _ = sizes_of(t, [], [], 640, 360)?; Findings { list: [] } } catch { Unsure { found } => found }
+    assert found.list.len() == 1 && found.list[0].feature.contains("float")
+}
+
+test "a size that we do not know has a reason" {
+    provide { std.sys.Host } {
+        let t = Tree.new()
+        // The outer block, one with a <br>, the <br>, an element with a block in it, that block, an element after it, and a plain block. The two inside count from the element with the block.
+        let html = "<div style=\"font-family: 'PT Serif'\"><div><br /></div><span style=\"position: relative\">a<div></div><span>b</span></span><div>c</div></div>"
+        t.apply(operations(html))?
+        let sizes = sizes_of(t, [], faces()?, 640, 360)?
+        let answers: Vec<str> = []
+        for p in in_order(t) {
+            if p == ROOT || t.nodes[p].kind == .Text { continue }
+            answers.push(try { if sizes.of(t.nodes[p].id)? is .Some(s) { "${s.offset.width > 0}" } else { "none" } } catch { NoSize { reason } => reason.clone() })
+        }
+        assert answers == ["true", "true", "we do not know the size of a <br>", MIXED, IN_MIXED, IN_MIXED, "true"]
+    }
+}
+
+test "the visible part of an element is that of Chromium" {
+    provide { std.sys.Host } {
+        let (count, nothing, refused, skipped, wrong) = compare_visible("pkg/scene/testdata/visible.txt")?
+        assert std.text.join([w.clone() for w in wrong[0..std.num.min(wrong.len(), 3)]], "\n") == ""
+        assert "$count $nothing $refused $skipped" == "1471 392 11 36"
+    }
+}
+
+test "what is visible where elements touch and where there are none" {
+    let t = Tree.new()
+    let one = "<div style=\"width: 40px; height: 40px; transform: SHIFT\"></div>"
+    let boxes = [std.text.replace(one, "SHIFT", shift) for shift in ["translateX(50%)", "translateX(100%)", "translateX(101%)"]]
+    let clip = "width: 40px; height: 40px; overflow: hidden"
+    t.apply(operations("<div style=\"$clip\">${boxes[0]}</div><div style=\"$clip\">${boxes[1]}</div><div style=\"$clip\">${boxes[2]}</div><div style=\"display: none\"></div>"))?
+    let sizes = sizes_of(t, [], [], 640, 360)?
+    assert sizes.visible(2)? == .Some(.Part(SizeRect { x: 20.0, y: 0.0, width: 20.0, height: 40.0 }))
+    // It touches the edge, so it is not gone.
+    assert sizes.visible(4)? == .Some(.Part(SizeRect { x: 40.0, y: 40.0, width: 0.0, height: 40.0 }))
+    assert sizes.visible(6)? == .Some(.Nothing) && sizes.visible(7)? == .Some(.Nothing) && sizes.visible(9)? == .None
+}
+
+test "nothing is said of what is visible if rounding decides whether two clips touch" {
+    let t = Tree.new()
+    // The element itself goes across the edge.
+    let clip = "position: absolute; top: 0; width: 40px; height: 40px; overflow: hidden"
+    let inner = "<div style=\"$clip; left: 0\"><div style=\"$clip; left: 40px\"><div style=\"height: 10px; margin-left: -10px\"></div></div></div>"
+    t.apply(operations("<div style=\"width: 40px; height: 40px; transform: scale(0.333)\">$inner</div><div style=\"position: relative; height: 40px\">$inner</div>"))?
+    let sizes = sizes_of(t, [], [], 640, 360)?
+    let part = try { sizes.visible(4)?; "known" } catch { NoSize { reason } => reason.clone() }
+    assert part.contains("may or may not touch") && sizes.of(4)?.is_some()
+    // Without a transform the edges are exact, and the clips touch.
+    assert sizes.visible(8)? == .Some(.Part(SizeRect { x: 40.0, y: 40.0, width: 0.0, height: 10.0 }))
+}

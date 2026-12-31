@@ -24,6 +24,9 @@ void bvjs_desk_close(uint64_t desk);
  * failed. A question that is still open is refused. */
 int32_t bvjs_desk_next(uint64_t desk);
 /* Of the last question. They stay until the next one. */
+#define BVJS_ABOUT_SIZES 0
+#define BVJS_ABOUT_VISIBLE_PART 1
+int32_t bvjs_desk_about(uint64_t desk);
 uint32_t bvjs_desk_node(uint64_t desk);
 bool bvjs_desk_has_ops(uint64_t desk);
 uint64_t bvjs_desk_ops_len(uint64_t desk);
@@ -46,6 +49,7 @@ void bv_desk_drop(BvDesk *desk);
 void bv_desk_call_ended(BvDesk *desk);
 
 typedef struct BvQuestion {
+    int32_t about; /* BVJS_ABOUT_* */
     uint32_t node;
     const uint8_t *ops; /* NULL if nothing has changed since the last question */
     size_t ops_len;

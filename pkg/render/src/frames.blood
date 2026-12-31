@@ -30,19 +30,19 @@ fn Easel.close(move e: Easel) {
 }
 
 /// Draws the frames of worker `k`, until one fails or nobody wants them any more.
-priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.CpuFrame, Stopped>>) needs { bvideo.js.Engine, std.sys.Fs, std.tasks.Tasks } {
+priv fn draw_part(job: Job, k: u64, sink: std.sync.Sink<Result<bvideo.contract.CpuFrame, Stopped>>) needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } {
     let w = new_worker(job.pictures)
     let at: Option<u32> = .Some(if job.follows_video() { 0 } else { (job.first.to_u64() + k).to_u32() })
     let result: Result<(), Stopped> = try {
         let asks_time = false
-        let rt = job.project.open_runtime(job.engine, job.props, mut asks_time) catch { e => fail Stopped { list: [explain(e)] } }
-        defer bvideo.js.Runtime.close(move rt)
+        let js = job.open_script(mut asks_time)?
+        defer js.close()
         while at is .Some(n) {
             if job.stop.is_asked() { break }
             if job.is_own(k, n) {
-                let frame = w.draw(mut rt, job, n, [])?
+                let frame = w.draw(mut js, job, n, [])?
                 if sink.send(.Ok(move frame)).is_err() { break }
-            } else { w.pass(mut rt, job, n)? }
+            } else { w.pass(mut js, job, n)? }
             at = next_of(job, n)
         }
     }

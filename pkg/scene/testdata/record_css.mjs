@@ -121,9 +121,17 @@ const special = ["serif", "sans-serif", "monospace", "cursive", "fantasy", "syst
 for (const word of special) {
   for (const value of [word, word.toUpperCase(), `${word} Foo`, `Foo ${word}`, `${word}, Arial`, `Arial, ${word}`, `Arial, ${word} Foo`, `"${word}"`, `"${word}" Foo`]) cases.set(`font-family\t${value}`, ["font-family", value]);
 }
-for (const [name, value] of [["line-height", "-1"], ["box-shadow", "0 0 -1px red"]]) cases.set(`${name}\t${value}`, [name, value]);
+for (const [name, value] of [["line-height", "-1"], ["box-shadow", "0 0 -1px red"], ...["baseline", "middle", "super", "sub", "text-top", "text-bottom", "top", "bottom", "MIDDLE", "3.5px", "-1em", "25%", "0", "7", "auto", "center", "normal", "top left"].map((v) => ["vertical-align", v])]) cases.set(`${name}\t${value}`, [name, value]);
 const source = readFileSync(new URL("../src/color.blood", import.meta.url), "utf8");
 for (const name of source.match(/NAMED: str = "(.*)"/)[1].split(" ").filter((_, i) => i % 2 === 0)) cases.set(`color\t${name}`, ["color", name]);
+// How a picture lies in its box. The values stand after all others, so that those stay as they are.
+for (const [name, make] of [["object-fit", word("fill", "contain", "cover", "none", "scale-down")], ["object-position", () => some(1, 4, place, " ")]]) {
+  for (let i = 0; i < 150; i++) {
+    const value = make();
+    cases.set(`${name}\t${value}`, [name, value]);
+  }
+}
+for (const value of ["right 10px bottom 20px", "top 3px left 10%", "left 1em center"]) cases.set(`object-position\t${value}`, ["object-position", value]);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 await page.setContent("<!doctype html><body></body>");

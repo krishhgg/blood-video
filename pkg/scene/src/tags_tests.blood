@@ -20,12 +20,13 @@ priv fn same_px(a: Size, b: Size) -> bool {
 priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<bool> {
     // None of these is drawn, so each has to be reported.
     if name == "text-decoration-line" { return .Some(reports.contains("text-decoration-line: $value")) }
-    if name == "white-space-collapse" { return .Some(reports.contains("white-space: pre")) }
     if reports.contains("font-family: monospace") && (name == "font-size" || name.starts_with("margin")) { return .None }
     let wanted = styled("$name: $value")
     .Some(match name {
         "display" => s.display == wanted.display && s.is_list_item == wanted.is_list_item,
         "font-style" => s.text.italic == wanted.text.italic,
+        "white-space-collapse" => s.text.spaces == match value { "preserve" => KeptSpaces.Keep, "preserve-breaks" => .KeepLines, _ => .Collapse },
+        "text-wrap-mode" => s.text.wraps == (value != "nowrap"),
         "list-style-type" => s.text.has_marker == wanted.text.has_marker,
         "padding" => s.padding == wanted.padding,
         "font-size" => near(s.text.size, wanted.text.size),
@@ -41,21 +42,23 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
         "padding-right" => s.padding.b == wanted.padding.b,
         "padding-bottom" => s.padding.c == wanted.padding.c,
         "padding-left" => s.padding.d == wanted.padding.d,
-        // What no picture shows, and what `text-decoration-line` and `white-space-collapse` say.
-        "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" | "text-wrap-mode" => return .None,
-        // Only text from right to left could show it.
+        // What no picture shows, and what `text-decoration-line` says.
+        "cursor" | "text-decoration-style" | "-webkit-text-decorations-in-effect" => return .None,
+        // `isolates_text` knows these.
         "unicode-bidi" if value == "isolate" => return .None,
         _ => false,
     })
 }
 
-priv const COMPARED: [str; 14] = ["font-style", "list-style-type", "font-family", "padding-left", "padding-top", "display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
+priv const COMPARED: [str; 16] = ["font-style", "white-space-collapse", "text-wrap-mode", "list-style-type", "font-family", "padding-left", "padding-top", "display", "font-size", "font-weight", "margin-top", "margin-right", "margin-bottom", "margin-left", "color", "background-color"]
 
 /// The value of one of these properties as text, to see whether it is that of a plain element.
 priv fn shown_value(s: Style, name: str) -> str {
     match name {
         "display" => "${s.display} ${s.is_list_item}",
         "font-style" => "${s.text.italic}",
+        "white-space-collapse" => "${s.text.spaces}",
+        "text-wrap-mode" => "${s.text.wraps}",
         "list-style-type" => "${s.text.has_marker}",
         "font-family" => "${s.text.families}",
         "padding-left" => "${s.padding.d}",
@@ -110,7 +113,6 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
         let is_right = reports.all({ r => match r.clone() {
             // Each of these is looked for below, but only if Chromium has it.
             "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
-            "white-space: pre" => p[3].contains("white-space-collapse"),
             "font-family: monospace" => p[3].contains("font-family: monospace") && !p[1].contains("font-size"),
             _ => false,
         } })

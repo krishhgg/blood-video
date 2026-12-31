@@ -1,0 +1,300 @@
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: middle"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,6112 0,2496,3904,1728 1344,0,2560,3840 0,4384,19200,1728 0,4384,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4384,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: middle"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3616 0,1888,19200,1728 0,1888,19200,1728
+0,1,0,0,1344,1728 0,1,0,1888,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: middle"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3616 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: top"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,2496,3904,1728 1344,0,2560,3840 0,4224,19200,1728 0,4224,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4224,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: top"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1344,1728 0,1,0,1728,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: top"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: bottom"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,2496,3904,1728 1344,0,2560,3840 0,4224,19200,1728 0,4224,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4224,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: bottom"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1344,1728 0,1,0,1728,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: bottom"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: 6px"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,2496,3904,1728 1344,0,2560,3840 0,4224,19200,1728 0,4224,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4224,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: 6px"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,2112,19200,1728 0,2112,19200,1728
+0,1,0,384,1344,1728 0,1,0,2112,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3840 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,2112,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: -6px"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,6336 0,2496,3904,1728 1344,0,2560,3840 0,4608,19200,1728 0,4608,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4608,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: -6px"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,2112,19200,1728 0,2112,19200,1728
+0,1,0,0,1344,1728 0,1,0,2112,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: -6px"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3840 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: text-top"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,2496,3904,1728 1344,0,2560,3840 0,4224,19200,1728 0,4224,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4224,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: text-top"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1344,1728 0,1,0,1728,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: text-top"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: super"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,2496,3904,1728 1344,0,2560,3840 0,4224,19200,1728 0,4224,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4224,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: super"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3946 0,2218,19200,1728 0,2218,19200,1728
+0,1,0,490,1344,1728 0,1,0,2218,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: super"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3946 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,2218,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: baseline"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,2496,3904,1728 1344,0,2560,3840 0,4224,19200,1728 0,4224,19200,1728
+0,1,0,2496,1344,1728 0,1,0,4224,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: baseline"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1344,1728 0,1,0,1728,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: baseline"><div>cd</div></span>ab</div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>cd</div></span></div></div>
+0,0,40960,23040 0,0,19200,1728 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: 6px"><span><div>cd</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,2112,19200,1728 0,2112,19200,1728 0,2112,19200,1728
+0,1,0,384,1344,1728 0,1,0,2112,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span><span style="vertical-align: 6px"><div>cd</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,2112,19200,1728 0,2112,19200,1728 0,2112,19200,1728
+0,1,0,384,1344,1728 0,1,0,2112,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The quick brown fox jumps over the lazy dog and runs away from it <span style="vertical-align: 6px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,10752 0,5568,19200,5184 0,5568,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3840,861,1728 0,29,0,5568,18100,1728+31,61,0,7296,18388,1728+63,64,0,9024,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,5184 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span>The quick brown fox jumps over the lazy dog and runs away from it </div></div>
+0,0,40960,23040 0,0,19200,10752 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5568,18100,1728+31,61,0,7296,18388,1728+63,64,0,9024,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: 6px"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,6336 0,2112,19200,4224 0,2112,19200,4224 1618,2112,2560,3840
+0,1,0,384,1344,1728 0,2,0,4608,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,4224 0,0,19200,4224 0,0,19200,4224 1618,0,2560,3840
+0,2,0,2496,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>ab</div><span style="vertical-align: 6px"><div><img src="lantern.png" style="width: 40px; height: 60px"></div></span><div>ef</div>gh</div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,19200,1728 0,1728,19200,4224 0,1728,19200,4224 0,1728,2560,3840 0,5952,19200,1728
+0,1,0,0,1344,1728 0,1,0,5952,1082,1728 0,1,0,7680,1425,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>cd</div></span><span style="vertical-align: super"><div>ef</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1082,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><span style="vertical-align: 6px"><div>cd</div></span>ab</span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,0,19200,3840 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,2112,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<span style="vertical-align: 6px"><div>cd</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,384,19200,3456 0,2112,19200,1728 0,2112,19200,1728
+0,1,0,384,1344,1728 0,1,0,2112,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The quick brown fox jumps over the lazy dog and runs away from it <span style="vertical-align: middle"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,10528 0,5344,19200,5184 0,5344,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5344,18100,1728+31,61,0,7072,18388,1728+63,64,0,8800,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: middle"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,5184 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: middle"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span>The quick brown fox jumps over the lazy dog and runs away from it </div></div>
+0,0,40960,23040 0,0,19200,10528 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5184,18100,1728+31,61,0,7072,18388,1728+63,64,0,8800,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: middle"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,6112 0,1888,19200,4224 0,1888,19200,4224 1618,1888,2560,3840
+0,1,0,0,1344,1728 0,2,0,4384,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: middle"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,4224 0,0,19200,4224 0,0,19200,4224 1618,0,2560,3840
+0,2,0,2496,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>ab</div><span style="vertical-align: middle"><div><img src="lantern.png" style="width: 40px; height: 60px"></div></span><div>ef</div>gh</div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,19200,1728 0,1728,19200,4224 0,1728,19200,4224 0,1728,2560,3840 0,5952,19200,1728
+0,1,0,0,1344,1728 0,1,0,5952,1082,1728 0,1,0,7680,1425,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: middle"><div>cd</div></span><span style="vertical-align: super"><div>ef</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1082,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><span style="vertical-align: middle"><div>cd</div></span>ab</span></div></div>
+0,0,40960,23040 0,0,19200,3616 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<span style="vertical-align: middle"><div>cd</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,3616 0,0,19200,3616 0,1888,19200,1728 0,1888,19200,1728
+0,1,0,0,1344,1728 0,1,0,1888,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The quick brown fox jumps over the lazy dog and runs away from it <span style="vertical-align: top"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,10368 0,5184,19200,5184 0,5184,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5184,18100,1728+31,61,0,6912,18388,1728+63,64,0,8640,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: top"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,5184 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: top"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span>The quick brown fox jumps over the lazy dog and runs away from it </div></div>
+0,0,40960,23040 0,0,19200,10368 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5184,18100,1728+31,61,0,6912,18388,1728+63,64,0,8640,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: top"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,1728,19200,4224 0,1728,19200,4224 1618,1728,2560,3840
+0,1,0,0,1344,1728 0,2,0,4224,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: top"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,4224 0,0,19200,4224 0,0,19200,4224 1618,0,2560,3840
+0,2,0,2496,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>ab</div><span style="vertical-align: top"><div><img src="lantern.png" style="width: 40px; height: 60px"></div></span><div>ef</div>gh</div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,19200,1728 0,1728,19200,4224 0,1728,19200,4224 0,1728,2560,3840 0,5952,19200,1728
+0,1,0,0,1344,1728 0,1,0,5952,1082,1728 0,1,0,7680,1425,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: top"><div>cd</div></span><span style="vertical-align: super"><div>ef</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1082,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><span style="vertical-align: top"><div>cd</div></span>ab</span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<span style="vertical-align: top"><div>cd</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,3456 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1344,1728 0,1,0,1728,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The quick brown fox jumps over the lazy dog and runs away from it <span style="vertical-align: baseline"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,10368 0,5184,19200,5184 0,5184,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5184,18100,1728+31,61,0,6912,18388,1728+63,64,0,8640,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: baseline"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,5184 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: baseline"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span>The quick brown fox jumps over the lazy dog and runs away from it </div></div>
+0,0,40960,23040 0,0,19200,10368 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5184,18100,1728+31,61,0,6912,18388,1728+63,64,0,8640,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: baseline"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,5952 0,1728,19200,4224 0,1728,19200,4224 1618,1728,2560,3840
+0,1,0,0,1344,1728 0,2,0,4224,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: baseline"><div>cd <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,4224 0,0,19200,4224 0,0,19200,4224 1618,0,2560,3840
+0,2,0,2496,1618,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>ab</div><span style="vertical-align: baseline"><div><img src="lantern.png" style="width: 40px; height: 60px"></div></span><div>ef</div>gh</div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,19200,1728 0,1728,19200,4224 0,1728,19200,4224 0,1728,2560,3840 0,5952,19200,1728
+0,1,0,0,1344,1728 0,1,0,5952,1082,1728 0,1,0,7680,1425,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: baseline"><div>cd</div></span><span style="vertical-align: super"><div>ef</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1082,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><span style="vertical-align: baseline"><div>cd</div></span>ab</span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,3456 0,0,19200,1728 0,0,19200,1728
+0,1,0,0,1307,1728 0,1,0,1728,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span>ab<span style="vertical-align: baseline"><div>cd</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,3456 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1344,1728 0,1,0,1728,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: bottom"><span style="vertical-align: bottom"><span style="vertical-align: 50%"><div>xy</div><div>zz</div></span> </span></span> <img src="lantern.png" style="width: 40px; height: 60px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></div></div>
+0,0,40960,23040 0,0,19200,12864 0,0,19200,3456 0,0,19200,3456 0,0,19200,3456 0,0,19200,1728 0,1728,19200,1728 0,3456,2560,3840 0,7680,19200,5184
+0,1,0,0,1311,1728 0,1,0,1728,1220,1728 - - 0,29,0,7680,18100,1728+31,61,0,9408,18388,1728+63,64,0,11136,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: top"><span style="vertical-align: 6px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span> </span>The quick brown fox jumps over the lazy dog and runs away from it The quick brown fox jumps over the lazy dog and runs away from it </div></div>
+0,0,40960,23040 0,0,19200,14208 0,0,19200,5184 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 - 0,29,0,5184,18100,1728+31,61,0,7296,18388,1728+63,90,0,9024,16514,1728+92,122,0,10752,18092,1728+124,130,0,12480,3913,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><img src="lantern.png" style="width: 40px; height: 60px"><span style="vertical-align: 50%"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,2560,3840 0,4224,19200,5184 0,4224,19200,5184
+0,29,0,4224,18100,1728+31,61,0,5952,18388,1728+63,64,0,7680,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div><span style="vertical-align: text-top"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,19200,5184 0,5184,19200,4224 0,5184,19200,4224 1622,5184,2560,3840
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,2,0,7680,1622,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The quick brown fox jumps over the lazy dog and runs away from it  <span style="vertical-align: super"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span><div>xy</div></div></div>
+0,0,40960,23040 0,0,19200,11626 0,5674,19200,4224 0,5674,19200,4224 1622,5674,2560,3840 0,9898,19200,1728
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3946,861,1728 0,2,0,8170,1622,1728 0,1,0,9898,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><img src="lantern.png" style="width: 40px; height: 60px"><span style="vertical-align: 6px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div><div>xy</div></span><img src="lantern.png" style="width: 40px; height: 60px"> </div></div>
+0,0,40960,23040 0,0,19200,15360 0,0,2560,3840 0,4224,19200,6912 0,4224,19200,5184 0,9408,19200,1728 0,11136,2560,3840
+0,29,0,4224,18100,1728+31,61,0,5952,18388,1728+63,64,0,7680,861,1728 0,1,0,9408,1311,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div>ab<span style="vertical-align: middle"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span><div>xy</div></div></div>
+0,0,40960,23040 0,0,19200,13024 0,0,19200,5184 0,7072,19200,4224 0,7072,19200,4224 1622,7072,2560,3840 0,11296,19200,1728
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,1,0,5184,1344,1728 0,2,0,9568,1622,1728 0,1,0,11296,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><span style="vertical-align: top"><span style="vertical-align: super"><div>xy</div></span><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></span></div></div>
+0,0,40960,23040 0,0,19200,6912 0,0,19200,6912 0,0,19200,6912 0,0,19200,1728 0,0,19200,1728 0,1728,19200,5184
+0,1,0,0,1311,1728 0,29,0,1728,18100,1728+31,61,0,3456,18388,1728+63,64,0,5184,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><img src="lantern.png" style="width: 40px; height: 60px"><span style="vertical-align: -6px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div> <div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></span></div></div>
+0,0,40960,23040 0,0,19200,14016 0,2496,19200,11520 0,0,2560,3840 0,4608,19200,9408 0,4608,19200,4224 1622,4608,2560,3840 0,8832,19200,5184
+0,2,0,7104,1622,1728 - 0,29,0,8832,18100,1728+31,61,0,10560,18388,1728+63,64,0,12288,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 50%"><div>The quick brown fox jumps over the lazy dog and runs away from it </div><div>xy</div></span></div></div>
+0,0,40960,23040 0,0,19200,6912 0,0,19200,6912 0,0,19200,5184 0,5184,19200,1728
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,1,0,5184,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: text-top"><div>xy</div></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1344,1728 0,1,0,1728,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span>ab<div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></div></div>
+0,0,40960,23040 0,0,19200,11520 0,0,19200,5184 0,0,19200,5184 0,7296,19200,4224 1622,7296,2560,3840
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,1,0,5568,1344,1728 0,2,0,9792,1622,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><span><span style="vertical-align: 6px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span> ef</span><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span><div>xy</div> ab</div></div>
+0,0,40960,23040 0,0,19200,14016 0,0,19200,10560 0,0,19200,6336 0,0,19200,4224 0,0,19200,4224 1622,0,2560,3840 0,6336,19200,4224 1622,6336,2560,3840 0,10560,19200,1728
+0,2,0,2496,1622,1728 1,2,0,4608,1082,1728 0,2,0,8832,1622,1728 0,1,0,10560,1311,1728 1,2,0,12288,1344,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div><div>xy</div><span style="vertical-align: bottom"><span><div>The quick brown fox jumps over the lazy dog and runs away from it </div><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span><span><span style="vertical-align: sub"><div>zz</div><div>zz</div></span></span></span><img src="lantern.png" style="width: 40px; height: 60px"></div></div>
+0,0,40960,23040 0,0,19200,24960 0,0,19200,5184 0,5184,19200,1728 0,6912,19200,13824 0,6912,19200,10368 0,6912,19200,5184 0,12096,19200,5184 0,17280,19200,3456 0,17280,19200,3456 0,17280,19200,1728 0,19008,19200,1728 0,20736,2560,3840
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,1,0,5184,1311,1728 0,29,0,6912,18100,1728+31,61,0,8640,18388,1728+63,64,0,10368,861,1728 0,29,0,12096,18100,1728+31,61,0,13824,18388,1728+63,64,0,15552,861,1728 0,1,0,17280,1220,1728 0,1,0,19008,1220,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><img src="lantern.png" style="width: 40px; height: 60px"></span><span style="vertical-align: 6px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span><img src="lantern.png" style="width: 40px; height: 60px"><div>xy</div></div></div>
+0,0,40960,23040 0,0,19200,14400 0,2496,2560,1728 0,0,2560,3840 0,4224,19200,4224 0,4224,19200,4224 1622,4224,2560,3840 0,8448,2560,3840 0,12672,19200,1728
+0,2,0,6720,1622,1728 0,1,0,12672,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><img src="lantern.png" style="width: 40px; height: 60px"><span style="vertical-align: -6px"><span style="vertical-align: 6px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span></span><div>The quick brown fox jumps over the lazy dog and runs away from it </div><div>The quick brown fox jumps over the lazy dog and runs away from it </div></div></div>
+0,0,40960,23040 0,0,19200,19200 0,0,2560,3840 0,4608,19200,4224 0,4608,19200,4224 0,4608,19200,4224 1622,4608,2560,3840 0,8832,19200,5184 0,14016,19200,5184
+0,2,0,7104,1622,1728 0,29,0,8832,18100,1728+31,61,0,10560,18388,1728+63,64,0,12288,861,1728 0,29,0,14016,18100,1728+31,61,0,15744,18388,1728+63,64,0,17472,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: text-bottom"><div>The quick brown fox jumps over the lazy dog and runs away from it </div><span style="vertical-align: text-bottom"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span></span></div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,19200,9408 0,0,19200,5184 0,5184,19200,4224 0,5184,19200,4224 1622,5184,2560,3840
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,2,0,7680,1622,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div><span><span style="vertical-align: text-bottom"><div>zz</div></span></span><span>ab<div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div>ab</span></span><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></div></div>
+0,0,40960,23040 0,0,19200,17856 0,0,19200,13632 0,0,19200,4224 1622,0,2560,3840 0,4224,19200,1728 0,4224,19200,1728 0,4224,19200,1728 0,5952,19200,7680 0,7680,19200,4224 1622,7680,2560,3840 0,13632,19200,4224 1622,13632,2560,3840
+0,2,0,2496,1622,1728 0,1,0,4224,1220,1728 0,1,0,5952,1344,1728 0,2,0,10176,1622,1728 0,1,0,11904,1344,1728 0,2,0,16128,1622,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: middle"> <div>xy</div></span></div></div>
+0,0,40960,23040 0,0,19200,3616 0,1888,19200,1728 0,1888,19200,1728
+0,1,0,0,1344,1728 - 0,1,0,1888,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>xy</div><span style="vertical-align: middle"><span><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span></span>cd </div></div>
+0,0,40960,23040 0,0,19200,7840 0,0,19200,1728 0,1728,19200,4224 0,1728,19200,4224 0,1728,19200,4224 1622,1728,2560,3840
+0,1,0,0,1311,1728 0,2,0,4224,1622,1728 0,1,0,5952,1307,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div><span style="vertical-align: -6px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div><span style="vertical-align: bottom"><div>zz</div></span> </span></span>cd <span><img src="lantern.png" style="width: 40px; height: 60px"></span>The quick brown fox jumps over the lazy dog and runs away from it </div></div>
+0,0,40960,23040 0,0,19200,18240 0,0,19200,10176 0,0,19200,4224 1622,0,2560,3840 0,4224,19200,5952 0,4224,19200,4224 1622,4224,2560,3840 0,8448,19200,1728 0,8448,19200,1728 1618,12672,2560,1728 1618,10176,2560,3840
+0,2,0,2496,1622,1728 0,2,0,6720,1622,1728 0,1,0,8448,1220,1728 - 0,2,0,12672,1618,1728 0,18,4178,12672,11545,1728+20,51,0,14784,18708,1728+53,64,0,16512,7096,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div><img src="lantern.png" style="width: 40px; height: 60px"><span><span style="vertical-align: -6px"><div>xy</div><div>xy</div></span><div>xy</div></span></div></div>
+0,0,40960,23040 0,0,19200,14016 0,0,19200,4224 1622,0,2560,3840 0,4224,2560,3840 0,8832,19200,5184 0,8832,19200,3456 0,8832,19200,1728 0,10560,19200,1728 0,12288,19200,1728
+0,2,0,2496,1622,1728 0,1,0,8832,1311,1728 0,1,0,10560,1311,1728 0,1,0,12288,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: super"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span><div>The quick brown fox jumps over the lazy dog and runs away from it </div></div></div>
+0,0,40960,23040 0,0,19200,10368 0,0,19200,5184 0,0,19200,5184 0,5184,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,29,0,5184,18100,1728+31,61,0,6912,18388,1728+63,64,0,8640,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: sub"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span></div></div>
+0,0,40960,23040 0,0,19200,5184 0,0,19200,5184 0,0,19200,5184
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: 6px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div><div>The quick brown fox jumps over the lazy dog and runs away from it </div> </span><span><div>The quick brown fox jumps over the lazy dog and runs away from it </div><span><span><div>zz</div></span></span></span></div></div>
+0,0,40960,23040 0,0,19200,16320 0,0,19200,9408 0,0,19200,4224 1622,0,2560,3840 0,4224,19200,5184 0,9408,19200,6912 0,9408,19200,5184 0,14592,19200,1728 0,14592,19200,1728 0,14592,19200,1728
+0,2,0,2496,1622,1728 0,29,0,4224,18100,1728+31,61,0,5952,18388,1728+63,64,0,7680,861,1728 - 0,29,0,9408,18100,1728+31,61,0,11136,18388,1728+63,64,0,12864,861,1728 0,1,0,14592,1220,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><img src="lantern.png" style="width: 40px; height: 60px"><span style="vertical-align: 6px"><span><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div><div>xy</div></span><span style="vertical-align: super"><span> <div>zz</div></span></span></span></div></div>
+0,0,40960,23040 0,0,19200,11904 0,0,2560,3840 0,4224,19200,7680 0,4224,19200,5952 0,4224,19200,4224 1622,4224,2560,3840 0,8448,19200,1728 0,10176,19200,1728 0,10176,19200,1728 0,10176,19200,1728
+0,2,0,6720,1622,1728 0,1,0,8448,1311,1728 - 0,1,0,10176,1220,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: text-bottom"><span style="vertical-align: text-top"><span style="vertical-align: -6px"><div>zz</div><div>zz</div> </span></span></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,3456 0,0,19200,3456 0,0,19200,3456 0,0,19200,1728 0,1728,19200,1728
+0,1,0,0,1220,1728 0,1,0,1728,1220,1728 -
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: text-top"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></div></div>
+0,0,40960,23040 0,0,19200,9408 0,0,19200,5184 0,0,19200,5184 0,5184,19200,4224 1622,5184,2560,3840
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,2,0,7680,1622,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: sub"><div>xy</div><span style="vertical-align: -6px"><span><div>zz</div></span></span></span></div></div>
+0,0,40960,23040 0,0,19200,3456 0,0,19200,3456 0,0,19200,1728 0,1728,19200,1728 0,1728,19200,1728 0,1728,19200,1728
+0,1,0,0,1311,1728 0,1,0,1728,1220,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">ab<span style="vertical-align: -6px"><div>The quick brown fox jumps over the lazy dog and runs away from it </div></span><img src="lantern.png" style="width: 40px; height: 60px"><div>xy</div></div></div>
+0,0,40960,23040 0,0,19200,13632 0,2112,19200,5184 0,2112,19200,5184 0,7296,2560,3840 0,11904,19200,1728
+0,1,0,0,1344,1728 0,29,0,2112,18100,1728+31,61,0,3840,18388,1728+63,64,0,5568,861,1728 0,1,0,11904,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">cd <span style="vertical-align: top"><span style="vertical-align: 6px"><div>xy</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,3840 0,2112,19200,1728 0,2112,19200,1728 0,2112,19200,1728
+0,1,0,0,1307,1728 0,1,0,2112,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><img src="lantern.png" style="width: 40px; height: 60px"><span style="vertical-align: -6px"><div>xy</div></span></div></div>
+0,0,40960,23040 0,0,19200,6336 0,0,2560,3840 0,4608,19200,1728 0,4608,19200,1728
+0,1,0,4608,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: text-bottom"> <span><div>xy</div></span></span></div></div>
+0,0,40960,23040 0,0,19200,1728 0,0,19200,1728 0,0,19200,1728 0,0,19200,1728
+- 0,1,0,0,1311,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px">The quick brown fox jumps over the lazy dog and runs away from it <span style="vertical-align: sub"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span></div></div>
+0,0,40960,23040 0,0,19200,9728 0,5504,19200,4224 0,5504,19200,4224 1622,5504,2560,3840
+0,29,0,0,18100,1728+31,61,0,1728,18388,1728+63,64,0,3456,861,1728 0,2,0,8000,1622,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div>ab<span style="vertical-align: middle"><div>The quick brown fox jumps over the lazy dog and runs away from it </div><span style="vertical-align: 50%"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span></span><div>The quick brown fox jumps over the lazy dog and runs away from it </div></div></div>
+0,0,40960,23040 0,0,19200,20704 0,0,19200,4224 1622,0,2560,3840 0,6112,19200,9408 0,6112,19200,5184 0,11296,19200,4224 0,11296,19200,4224 1622,11296,2560,3840 0,15520,19200,5184
+0,2,0,2496,1622,1728 0,1,0,4224,1344,1728 0,29,0,6112,18100,1728+31,61,0,7840,18388,1728+63,64,0,9568,861,1728 0,2,0,13792,1622,1728 0,29,0,15520,18100,1728+31,61,0,17248,18388,1728+63,64,0,18976,861,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: middle"><span><div>xy</div></span><div>The quick brown fox jumps over the lazy dog and runs away from it </div><span style="vertical-align: text-top"><div>xy</div></span></span><span><span> ef</span></span></div></div>
+0,0,40960,23040 0,0,19200,10528 0,0,19200,8640 0,0,19200,1728 0,0,19200,1728 0,1728,19200,5184 0,6912,19200,1728 0,6912,19200,1728 0,8640,1082,1728 0,8640,1082,1728
+0,1,0,0,1311,1728 0,29,0,1728,18100,1728+31,61,0,3456,18388,1728+63,64,0,5184,861,1728 0,1,0,6912,1311,1728 1,2,0,8640,1082,1728
+<div style="position: relative; width: 640px; height: 360px"><div style="font-family: 'PT Serif'; font-size: 20px; width: 300px"><span style="vertical-align: bottom"><div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></span><img src="lantern.png" style="width: 40px; height: 60px"> ef<div>xy <img src="lantern.png" style="width: 40px; height: 60px"></div></div></div>
+0,0,40960,23040 0,0,19200,12672 0,0,19200,4224 0,0,19200,4224 1622,0,2560,3840 0,4224,2560,3840 0,8448,19200,4224 1622,8448,2560,3840
+0,2,0,2496,1622,1728 0,2,2560,6720,1393,1728 0,2,0,10944,1622,1728

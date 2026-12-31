@@ -1,0 +1,248 @@
+/// The sizes that a script gets when it asks the elements of a page. The rules are those of `testdata/sizes.txt`, recorded in Chromium.
+namespace bvideo.scene
+
+/// In pixels.
+@derive(Copy, Eq, Show)
+pub struct SizeRect { pub x: f64 = 0.0, pub y: f64 = 0.0, pub width: f64 = 0.0, pub height: f64 = 0.0 }
+
+/// In whole pixels.
+@derive(Copy, Eq, Show)
+pub struct WholeRect { pub x: i64 = 0, pub y: i64 = 0, pub width: i64 = 0, pub height: i64 = 0 }
+
+/// All of it is 0 for an element without a box, such as one with `display: none`.
+@derive(Eq, Show)
+pub struct ElementSize {
+    /// `getBoundingClientRect()`, after all transforms. For an inline element, around all of its lines.
+    pub rect: SizeRect = SizeRect {}
+    /// `offsetLeft`, `offsetTop`, `offsetWidth` and `offsetHeight`, before transforms.
+    pub offset: WholeRect = WholeRect {}
+    /// The id of the `offsetParent`. None if that is outside the tree.
+    pub offset_parent: Option<u32> = .None
+    /// `clientLeft`, `clientTop`, `clientWidth` and `clientHeight`. 0 for an inline element, as are the next two.
+    pub client: WholeRect = WholeRect {}
+    /// The `contentRect` of a `ResizeObserver`.
+    pub content: SizeRect = SizeRect {}
+    /// Its `borderBoxSize`: width and height.
+    pub border_box: [f64; 2] = [0.0; 2]
+}
+
+/// The sizes of the elements of one layout.
+pub struct Sizes { priv known: Map<u32, Known> }
+
+/// `visible` is None if we cannot tell it.
+priv enum Known { Size { size: ElementSize, visible: Option<Visible> }, Not(str) }
+
+/// The part of an element that the boxes around it leave over, as in the `intersectionRect` of an `IntersectionObserver`.
+@derive(Copy, Eq, Show)
+pub enum Visible { Nothing, Part(SizeRect) }
+
+/// Why there are no sizes: the layout has an error, so they could be wrong.
+pub struct Unsure { pub found: Findings }
+
+/// We cannot tell the size of this element: it is a `<br>` or an inline element with blocks in it, or such an element with
+/// `position: relative` is its `offsetParent`.
+pub struct NoSize { pub reason: str }
+
+/// The sizes in a frame of this size, in pixels. `images` and `faces` are as for `lay_out`.
+pub fn sizes_of(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Sizes fails { Unsure } {
+    sizes_in(t, lay_out(t, images, faces, width, height))?
+}
+
+/// None if the tree has no element with this id.
+pub fn Sizes.of(s: Sizes, id: u32) -> Option<ElementSize> fails { NoSize } {
+    let known = try { s.known.get(id)? } catch { std.NotFound { .. } => return .None }
+    match known {
+        .Size { size, .. } => .Some(size.clone()),
+        .Not(reason) => fail NoSize { reason: reason.clone() },
+    }
+}
+
+/// The part of the border box, on the page after transforms, that no `overflow` around it cuts off. The edge of the page
+/// does not cut, and round corners do not count. A part without a width or height is one that touches. None if the tree
+/// has no element with this id.
+pub fn Sizes.visible(s: Sizes, id: u32) -> Option<Visible> fails { NoSize } {
+    let known = try { s.known.get(id)? } catch { std.NotFound { .. } => return .None }
+    match known {
+        .Size { visible: .Some(visible), .. } => .Some(visible),
+        .Size { visible: .None, .. } => fail NoSize { reason: "after a transform, it may or may not touch the edge of a box with `overflow: hidden`" },
+        .Not(reason) => fail NoSize { reason: reason.clone() },
+    }
+}
+
+/// An element that `offsetLeft` and `offsetTop` count from, and where they start on the page before transforms. That is not
+/// `known` in an inline element with blocks in it.
+@derive(Copy)
+priv struct SizeOrigin { id: Option<u32>, x: i64, y: i64, known: bool = true }
+
+/// A box that is still to be looked at: where the box around it is on the page before transforms, the transforms there
+/// as one, the origins for it, and what clips it.
+priv struct Visit { at: u64, x: i64, y: i64, map: Option<[f64; 6]>, origin: SizeOrigin, view: View }
+
+/// How the elements in a box are cut. `map` goes from the coordinates of its `Site` to the page. `cut` is what is left on
+/// the page, and `around` the same for the absolute boxes in it.
+priv struct View { map: Option<[f64; 6]>, cut: Extent, around: Extent, is_unsure: bool = false }
+
+/// A part of an inline element on one line, before transforms. The first part has the lowest `baseline`, then the lowest `left`.
+priv struct Span { left: i64, top: i64, right: i64, bottom: i64, start: i64, baseline: i64, seen: Extent }
+
+/// The same for a tree that is laid out already.
+pub fn sizes_in(t: Tree, laid: Laid) -> Sizes fails { Unsure } {
+    if laid.found.list.any({ d => d.severity == .Error }) { fail Unsure { found: Findings { list: laid.found.list.clone() } } }
+    let known: Map<u32, Known> = Map.new()
+    for e in t.ids {
+        if e.place == NONE { continue }
+        let n = t.nodes[e.place]
+        if n.kind == .Element { let _ = known.insert(n.id, if n.text == "br" { Known.Not("we do not know the size of a <br>") } else { Known.Size { size: ElementSize {}, visible: .Some(.Nothing) } }) }
+    }
+    let next: Vec<Visit> = [Visit { at: 0, x: 0, y: 0, map: .None, origin: SizeOrigin { id: .None, x: 0, y: 0 }, view: View { map: .None, cut: EVERYWHERE, around: EVERYWHERE } }]
+    let sites = sites_of(laid.boxes, laid.placed)
+    while (try next.pop()).ok() is .Some(v) {
+        let b = laid.boxes[v.at]
+        let p = laid.placed[v.at]
+        let (x, y) = (v.x + p.x, v.y + p.y)
+        let (map, view) = (v.map, v.view)
+        let (left, top) = (sites[v.at].x, sites[v.at].y)
+        if !b.style.transform.is_empty() {
+            map = .Some(times(v.map ?? NO_TRANSFORM, turn_of(b.style, px_of(x), px_of(y), p)))
+            // On the way to the page, a box with a transform starts where it is painted.
+            let start: [f64; 6] = [1.0, 0.0, 0.0, 1.0, sites[v.at].start_x.to_f64(), sites[v.at].start_y.to_f64()]
+            view.map = .Some(times(times(view.map ?? NO_TRANSFORM, start), turn_of(b.style, px_of(left), px_of(top), p)))
+        }
+        let origin = v.origin
+        if !b.is_anonymous && v.at != 0 {
+            let id = t.nodes[b.place].id
+            let _ = known.insert(id, if b.holds_blocks { Known.Not(MIXED) } else if !v.origin.known { Known.Not(IN_MIXED) } else { Known.Size { size: size_of_box(x, y, p, map, v.origin), visible: visible_in(view, left, top, left + p.width, top + p.height) } })
+            if holds_absolutes(b.style) { origin = SizeOrigin { id: .Some(id), x: x + p.border.left, y: y + p.border.top, known: !b.holds_blocks } }
+        }
+        if b.style.clips {
+            let clip = seen_at(view.map, left + p.border.left, top + p.border.top, left + p.width - p.border.right, top + p.height - p.border.bottom)
+            if may_touch(clip, view.cut) { view.is_unsure = true }
+            view.cut = both(view.cut, clip)
+            // In Chromium, two clips that do not even touch leave the point at 0,0 of the page. So an element that covers
+            // that point counts as touching it.
+            if lies_apart(view.cut) { view.cut = Extent { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 } }
+        }
+        if v.at == 0 || holds_absolutes(b.style) { view.around = view.cut }
+        let origins = add_inline(t, laid, v.at, x, y, map, origin, view, (left - x, top - y), mut known)
+        for child in b.children {
+            let c = laid.boxes[child]
+            // An absolute box leaves the clips that are inside of the box it refers to.
+            let around = if c.holder == 0 { view.around } else { view.cut }
+            next.push(Visit {
+                at: child, x, y, map
+                origin: if c.holder < origins.len() { origins[c.holder] } else { origin }
+                view: View { map: view.map, is_unsure: view.is_unsure, cut: if c.style.position == .Absolute { around } else { view.cut }, around }
+            })
+        }
+    }
+    Sizes { known: move known }
+}
+
+/// The box around these edges on the page, cut by the boxes around each clip there. So a turned clip leaves more than it
+/// shows. The specification cuts before each transform, but Chromium does not.
+priv fn visible_in(v: View, left: i64, top: i64, right: i64, bottom: i64) -> Option<Visible> {
+    let area = seen_at(v.map, left, top, right, bottom)
+    if v.is_unsure || may_touch(area, v.cut) { return .None }
+    let e = both(area, v.cut)
+    .Some(if lies_apart(e) { .Nothing } else { .Part(rect_of(e, v.map.is_some())) })
+}
+
+priv fn lies_apart(e: Extent) -> bool { e.left > e.right || e.top > e.bottom }
+
+/// Whether the rounding of Chromium to 32 bits decides if two areas touch or lie apart.
+priv fn may_touch(a: Extent, b: Extent) -> bool {
+    let is_close: fn(f64, f64) -> bool = { m, n => (m - n).abs() <= std.f64.max(std.f64.max(m.abs(), n.abs()), 1.0) * 0.000001 && !(is_exact(m) && is_exact(n)) }
+    // If they lie apart in the other direction, nothing depends on it.
+    let (across, down) = (a.right < b.left || b.right < a.left, a.bottom < b.top || b.bottom < a.top)
+    let (near_across, near_down) = (is_close(a.right, b.left) || is_close(b.right, a.left), is_close(a.bottom, b.top) || is_close(b.bottom, a.top))
+    (near_across && (near_down || !down)) || (near_down && !across)
+}
+
+/// Whether a number has few enough digits that it is the same in 32 bits.
+priv fn is_exact(v: f64) -> bool { v.abs() < 8192.0 && (v * 1024.0).floor() == v * 1024.0 }
+
+priv const MIXED: str = "we do not know the size of an inline element with a block in it"
+priv const IN_MIXED: str = "its offsetParent is an inline element with a block in it, and we do not know where that starts"
+
+priv const NO_TRANSFORM: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+
+/// The transform of a box at this place.
+priv fn turn_of(s: Style, x: f64, y: f64, p: Placed) -> [f64; 6] {
+    let (w, h) = (px_of(p.width), px_of(p.height))
+    let (left, top) = (x + part_of(s.origin_x, w), y + part_of(s.origin_y, h))
+    times(product([1.0, 0.0, 0.0, 1.0, left, top], s.transform, w, h), [1.0, 0.0, 0.0, 1.0, -left, -top])
+}
+
+priv fn px_of(units: i64) -> f64 { units.to_f64() / 64.0 }
+
+/// Where these edges are after the transforms.
+priv fn seen_at(map: Option<[f64; 6]>, left: i64, top: i64, right: i64, bottom: i64) -> Extent {
+    let plain = Extent { left: px_of(left), top: px_of(top), right: px_of(right), bottom: px_of(bottom) }
+    if map is .Some(m) { mapped(m, plain) } else { plain }
+}
+
+/// Chromium has numbers of 32 bits after a transform. The last digit can still differ, because it also rounds on the way.
+priv fn rect_of(e: Extent, is_turned: bool) -> SizeRect {
+    if !is_turned { return SizeRect { x: e.left, y: e.top, width: e.right - e.left, height: e.bottom - e.top } }
+    let (left, top) = (single(e.left) + 0.0, single(e.top) + 0.0)
+    SizeRect { x: left, y: top, width: single(single(e.right) - left), height: single(single(e.bottom) - top) }
+}
+
+priv fn size_of_box(x: i64, y: i64, p: Placed, map: Option<[f64; 6]>, origin: SizeOrigin) -> ElementSize {
+    let (wide, high) = (p.width - p.border.across(), p.height - p.border.down())
+    ElementSize {
+        rect: rect_of(seen_at(map, x, y, x + p.width, y + p.height), map.is_some())
+        // Rounded by themselves: the painted width goes from one rounded edge to the other and can differ by a pixel.
+        offset: WholeRect { x: snap(x - origin.x), y: snap(y - origin.y), width: snap(p.width), height: snap(p.height) }
+        offset_parent: origin.id
+        client: WholeRect { x: snap(p.border.left), y: snap(p.border.top), width: snap(wide), height: snap(high) }
+        content: SizeRect { x: px_of(p.padding.left), y: px_of(p.padding.top), width: px_of(wide - p.padding.across()), height: px_of(high - p.padding.down()) }
+        border_box: [px_of(p.width), px_of(p.height)]
+    }
+}
+
+priv fn span_at(map: Option<[f64; 6]>, left: i64, top: i64, width: i64, height: i64, baseline: i64) -> Span {
+    Span { left, top, right: left + width, bottom: top + height, start: left, baseline, seen: seen_at(map, left, top, left + width, top + height) }
+}
+
+/// Adds the inline elements in the lines of a box. Returns what `offsetLeft` counts from in each look.
+priv fn add_inline(t: Tree, laid: Laid, at: u64, x: i64, y: i64, map: Option<[f64; 6]>, around: SizeOrigin, view: View, shift: (i64, i64), mut known: Map<u32, Known>) -> Vec<SizeOrigin> {
+    let looks = laid.boxes[at].paragraph.looks
+    let spans: Vec<Option<Span>> = Vec.filled(looks.len(), .None)
+    for f in laid.lines[at].fragments { if looks[f.look].has_box { spans[f.look] = with_part(spans[f.look], span_at(map, x + f.x, y + f.y, f.width, f.height, f.baseline)) } }
+    for piece in laid.lines[at].pieces { if !looks[piece.look].has_box { spans[piece.look] = with_part(spans[piece.look], span_at(map, x + piece.x, y + piece.baseline - piece.ascent, piece.width, piece.ascent + piece.descent, piece.baseline)) } }
+    // An element without a box of its own is as large as what is in it. One with nothing in it has only its place.
+    for f in laid.lines[at].fragments { if !looks[f.look].has_box && spans[f.look].is_none() { spans[f.look] = .Some(span_at(map, x + f.x, y + f.y, f.width, f.height, f.baseline)) } }
+    for i in 1..looks.len() {
+        let look = looks.len() - i
+        let up = looks[look].parent
+        if up != 0 && !looks[up].has_box && spans[look] is .Some(s) { spans[up] = with_part(spans[up], s) }
+    }
+    let origins = Vec.filled(looks.len(), around)
+    for look in 1..looks.len() {
+        let k = looks[look]
+        origins[look] = origins[k.parent]
+        let .Some(s) = spans[look] else { continue }
+        let from = origins[k.parent]
+        let offset = WholeRect { x: snap(s.start - from.x), y: snap(s.top - from.y), width: snap(s.right - s.left), height: snap(s.bottom - s.top) }
+        let id = t.nodes[k.place].id
+        let _ = known.insert(id, if from.known { Known.Size { size: ElementSize { rect: rect_of(s.seen, map.is_some()), offset, offset_parent: from.id }, visible: visible_in(view, s.left + shift.0, s.top + shift.1, s.right + shift.0, s.bottom + shift.1) } } else { Known.Not(IN_MIXED) })
+        // Without the border, unlike a box.
+        if k.is_moved { origins[look] = SizeOrigin { id: .Some(id), x: s.start, y: s.top } }
+    }
+    origins
+}
+
+/// Around both. One without a size counts only if there is no other.
+priv fn with_part(known: Option<Span>, b: Span) -> Option<Span> {
+    let .Some(a) = known else { return .Some(b.clone()) }
+    if b.right == b.left { return .Some(a.clone()) }
+    if a.right == a.left { return .Some(b.clone()) }
+    let is_later = a.baseline < b.baseline || (a.baseline == b.baseline && a.start <= b.start)
+    let (one, two) = (a.seen, b.seen)
+    .Some(Span {
+        left: std.num.min(a.left, b.left), top: std.num.min(a.top, b.top), right: std.num.max(a.right, b.right), bottom: std.num.max(a.bottom, b.bottom)
+        start: if is_later { a.start } else { b.start }, baseline: std.num.min(a.baseline, b.baseline)
+        seen: Extent { left: std.f64.min(one.left, two.left), top: std.f64.min(one.top, two.top), right: std.f64.max(one.right, two.right), bottom: std.f64.max(one.bottom, two.bottom) }
+    })
+}

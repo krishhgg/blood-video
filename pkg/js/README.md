@@ -231,7 +231,7 @@ match desk.next() {
 }
 ```
 
-A question has the operations since the last question (`q.ops`, a whole SceneOps message, or none if nothing has changed), the element (`q.node`) and every font that text may use now (`q.fonts`). Those operations will not come again in the frame's own `ops`. In the bundle it is `bloodVideo.sizes(ops or null, node, fonts as JSON)`, which returns the numbers. Without a desk it does not exist. The host does not look inside the operations or the numbers.
+A question has the operations since the last question (`q.ops`, a whole SceneOps message, or none if nothing has changed), the element (`q.node`) and every font that text may use now (`q.fonts`). Those operations will not come again in the frame's own `ops`. In the bundle it is `bloodVideo.sizes(ops or null, node, fonts as JSON)`, which returns the numbers. `bloodVideo.visiblePart` takes the same and asks for what the elements around it leave of its border box; `q.about` says which of the two it is. Both share one row of operations, so each operation comes once. Without a desk neither exists. The host does not look inside the operations or the numbers.
 
 - **Nobody waits for a thread that is gone.** If the desk is closed, the call fails, also if the script catches the error. If the runtime closes, cannot be opened or its call ends, `next()` says so. A thread that ends before it opens a runtime must call `leave()` on the key.
 - `run_limit_ms` also ends the waiting for an answer. It does not stop the thread that answers.

@@ -6,14 +6,24 @@ namespace bvideo.scene
 pub enum Length { Px(f64), Percent(f64) }
 
 @derive(Copy, Eq, Show)
-pub enum Size { Auto, Set(Length) }
+pub enum Size { Auto, Set(Length), Content(ContentSize) }
+
+/// A size that follows from the contents, from CSS Box Sizing: `min-content`, `max-content` and `fit-content`.
+@derive(Copy, Eq, Show)
+pub enum ContentSize { Least, Most, Room }
 
 /// One value for each side or each corner, clockwise from the top or the top left.
 @derive(Copy, Eq, Show)
 pub struct Four<T> { pub a: T, pub b: T, pub c: T, pub d: T }
 
 @derive(Copy, Eq, Show)
-pub enum Display { None, Block, Inline, Flex }
+pub enum Display { None, Block, Inline, Flex, InlineBlock, InlineFlex }
+
+/// Whether something goes into a line of text.
+pub fn Display.is_in_line(d: Display) -> bool { d == .Inline || d == .InlineBlock || d == .InlineFlex }
+
+/// What it is outside of a line, from CSS Display 3, section 2.7.
+pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineBlock => .Block, .InlineFlex => .Flex, _ => d } }
 
 @derive(Copy, Eq, Show)
 pub enum Position { Static, Relative, Absolute }
@@ -25,6 +35,10 @@ pub struct Direction { pub column: bool = false, pub reverse: bool = false }
 @derive(Copy, Eq, Show)
 pub enum Wrap { NoWrap, Wrap, Reverse }
 
+/// `object-fit`
+@derive(Copy, Eq, Show)
+pub enum Fit { Fill, Contain, Cover, None, ScaleDown }
+
 /// `justify-content`, and `align-content` with `Stretch` as its initial value.
 @derive(Copy, Eq, Show)
 pub enum Spread { Start, End, Center, Between, Around, Evenly, Stretch }
@@ -34,6 +48,10 @@ pub enum Align { Stretch, Start, End, Center, Baseline }
 
 @derive(Copy, Eq, Show)
 pub enum TextAlign { Left, Right, Center }
+
+/// `vertical-align` of an image in a line. A share is one of its own line height.
+@derive(Copy, Eq, Show)
+pub enum Alignment { Baseline, Middle, Super, Sub, TextTop, TextBottom, Top, Bottom, Raised(Length) }
 
 @derive(Copy, Eq, Show)
 pub enum LineHeight { Normal, Times(f64), Px(f64) }
@@ -72,6 +90,17 @@ pub enum Transform {
     Matrix(bvideo.contract.Transform),
 }
 
+/// What `white-space` does with spaces and line feeds in a text.
+@derive(Copy, Eq, Show)
+pub enum KeptSpaces {
+    /// Any number of both is one space.
+    Collapse,
+    /// Any number of spaces is one, and a line feed ends the line, as in `pre-line`.
+    KeepLines,
+    /// All of them stay, as in `pre` and `pre-wrap`.
+    Keep,
+}
+
 /// What children take over from their parent.
 @derive(Eq, Show)
 pub struct TextStyle {
@@ -87,6 +116,9 @@ pub struct TextStyle {
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    pub spaces: KeptSpaces = .Collapse
+    /// `text-transform`
+    pub letter_case: LetterCase = .AsWritten
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
@@ -106,6 +138,8 @@ pub struct Style {
     /// `display: list-item`, which is a block with a marker.
     pub is_list_item: bool = false
     pub position: Position = .Static
+    /// Without an effect on blocks and flex items.
+    pub vertical_align: Alignment = .Baseline
     /// `z-index`, or none for `auto`.
     pub layer: Option<i64> = .None
     /// `box-sizing: border-box`
@@ -142,6 +176,13 @@ pub struct Style {
 
     /// `overflow: hidden`
     pub clips: bool = false
+    /// Whether `overflow: visible` is declared. Only an image differs then from one without it: what `object-fit`
+    /// moves out of its box is shown.
+    pub shows_overflow: bool = false
+    pub fit: Fit = .Fill
+    /// `object-position`
+    pub fit_x: Length = HALF
+    pub fit_y: Length = HALF
     pub background: bvideo.contract.Color = CLEAR
     pub gradient: Option<Gradient> = .None
     pub border: Four<Border> = NO_BORDERS
@@ -156,7 +197,7 @@ pub struct Style {
 }
 
 priv const ZERO: Length = Length.Px(0.0)
-priv const HALF: Length = Length.Percent(50.0)
+const HALF: Length = Length.Percent(50.0)
 priv const ZERO_SIZE: Size = Size.Set(Length.Px(0.0))
 priv const ZERO_LENGTHS: Four<Length> = Four { a: ZERO, b: ZERO, c: ZERO, d: ZERO }
 priv const ZERO_SIZES: Four<Size> = Four { a: ZERO_SIZE, b: ZERO_SIZE, c: ZERO_SIZE, d: ZERO_SIZE }
