@@ -508,6 +508,22 @@ test "the computer's fonts never stand in for a font of a style element" {
     }
 }
 
+test "a font of the computer needs artificial bold more than 200 above its own weight" {
+    provide { std.sys.Host } {
+        for (own, asked, is_plain) in [(400u32, 599u32, true), (400, 600, true), (400, 601, false), (400, 900, false), (300, 400, true), (300, 501, false), (600, 800, true), (600, 801, false), (600, 900, false), (700, 900, true), (700, 901, false), (900, 1000, true)] {
+            let faces = faces()?
+            let wish = FontWish { families: ["Own"], weight: asked, italic: false }
+            faces.push(Face { family: "Own", weight: own, answer: .Some(Answer { wish, nth: 0 }), ..faces[2].clone() })
+            let t = Tree.new()
+            t.apply(with_styles(["style { display: block; font-family: Own; font-weight: $asked }"]))?
+            let found = lay_out(t, [], faces, 640, 360, .WithoutRules).found
+            let reports = std.text.join(["${d.code} ${d.feature}: ${d.message}" for d in found.list], "; ")
+            let expected = if is_plain { "" } else { "BV4005 font-weight: $asked: the computer's font \"Own\" only has the weight $own, and artificial bold is not supported" }
+            assert "$own $asked $reports" == "$own $asked $expected"
+        }
+    }
+}
+
 test "the scale of the output counts for a style element without other sheets" {
     let t = Tree.new()
     t.apply(with_styles(["@media (resolution: 2dppx) { .a { width: 1em } }"]))?

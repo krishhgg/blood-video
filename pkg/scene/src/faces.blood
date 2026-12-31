@@ -74,9 +74,16 @@ priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, 
     (files, gap)
 }
 
+/// Chromium makes the letters of an installed font bolder if a text asks for more than this above the weight of its file. Recorded,
+/// see "Bold letters" in pkg/sysfont/README.md. A font of the project follows another rule.
+priv const BOLDER_ABOVE: u32 = 200
+
 /// Whether a browser makes the letters of the file bold. It leaves pictures of glyphs as they are: docs/fonts.md, "Colour
 /// pictures of glyphs".
-priv fn needs_bold(face: Face, s: TextStyle) -> bool { s.weight >= 600 && face.weight < 600 }
+priv fn needs_bold(face: Face, s: TextStyle) -> bool {
+    if face.answer.is_some() { return s.weight > face.weight + BOLDER_ABOVE }
+    s.weight >= 600 && face.weight < 600
+}
 
 /// For reports.
 priv fn first_family(s: TextStyle) -> str { if s.families.is_empty() { "the browser's own font" } else { "\"${s.families[0]}\"" } }
@@ -105,14 +112,14 @@ priv fn gap_at(faces: Vec<Face>, s: TextStyle, nth: u64) -> Option<str> {
     .None
 }
 
-/// Adds the font of the computer for an entry of the list, if there is one. How a browser makes a font bold or slanted that is not,
-/// is not measured for these.
+/// Adds the font of the computer for an entry of the list, if there is one. How the letters look that a browser makes bolder or slants
+/// itself is not measured.
 priv fn add_installed(faces: Vec<Face>, nth: u64, mut look: Look) -> Option<Gap> {
     let s = look.style.text
     for i in 0..faces.len() {
         if answers(faces[i], s) != .Some(nth) { continue }
         let f = faces[i]
-        if needs_bold(f, s) && !f.font.has_pictures() { return .Some(Gap { feature: "font-weight: ${s.weight}", message: "the computer's font \"${f.family}\" is not bold, and artificial bold is not supported", fix: "Load a bold font file, or use a lower weight." }) }
+        if needs_bold(f, s) && !f.font.has_pictures() { return .Some(Gap { feature: "font-weight: ${s.weight}", message: "the computer's font \"${f.family}\" only has the weight ${f.weight}, and artificial bold is not supported", fix: "Load a bold font file, or use a weight up to ${f.weight + BOLDER_ABOVE}." }) }
         if s.italic && !f.italic { return .Some(Gap { feature: "font-style: italic", message: "the computer's font \"${f.family}\" is not slanted, and slanting it is not supported", fix: "Load a font file with this name." }) }
         if !look.files.contains(i) { look.files.push(i) }
     }
