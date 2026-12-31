@@ -82,7 +82,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 
 ## Paths
 
-`pkg/draw` draws FillPath, and StrokePath without dashes. It refuses dashes for now, and lines of at most 1 px on the surface if a transform stretches them. [drawing.md](../drawing.md#thin-lines) says how it measures the width and the stretch.
+`pkg/draw` draws FillPath and StrokePath. It refuses lines of at most 1 px on the surface if a transform stretches them. [drawing.md](../drawing.md#thin-lines) says how it measures the width and the stretch.
 
 **The path** has 2 to 65,536 segments. A `Move` begins a subpath. The first segment is a `Move`, and so is each one after a `Close`. No `Move` stands before another `Move` or at the end. The writer leaves such a move out, because nothing is drawn for it, and so equal shapes get equal bytes.
 
@@ -109,7 +109,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - Every dash has a cap at both ends, and a join at each corner that it goes over.
 - A dash with a length of 0 in `dashes` is only its two caps: a circle if they are round, a square if they are square, and nothing if they are butt.
 
-Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`, which come with the pull request that draws dashes (#143).
+Chromium differs from that text in four points, and this contract follows Chromium. Each was seen on Linux x86-64 and arm64, in pairs of pictures: one with dashes, and one with the pieces drawn by hand. The cells named here are recorded on x86-64 in `pkg/draw/testdata/dashes.png` and `dashes.tsv`. [drawing.md](../drawing.md#dashes) has the other rules of the drawing.
 
 - **An offset that is just the end of a dash.** The line begins with the gap after it. In the specification it begins with a dash of length 0, which would be a dot with round caps. Cells "ends, an offset of a gap" and "dots, at the offset".
 - **The square of a dash of length 0** lies along the axes of the path's own space, like that of a subpath without a length. In the specification it is turned with the path. Cells "dots, slanted".

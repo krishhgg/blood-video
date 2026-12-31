@@ -60,6 +60,11 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at(v[0], v[1]), end: at(v[0], v[1] + v[3]), stops: ends })
         },
         "path" => add(mut s, .FillPath { path: segments_of(word[3..word.len()]), rule: if word[1] == "evenodd" { .EvenOdd } else { .NonZero }, smooth: true, paint: .Solid { color: rgba_of(word[2]) } }),
+        "dashed" => add(mut s, .StrokePath {
+            path: segments_of(word[7..word.len()]), width: v[1], miter_limit: 4.0, smooth: true, paint: .Solid { color: rgba_of(word[1]) }
+            dashes: [(std.num.parse_f64(n) ?? 0.0).to_f32() for n in word[5].split(",")], dash_offset: v[5]
+            cap: match word[3] { "round" => .Round, "square" => .Square, _ => .Butt }, join: match word[4] { "round" => .Round, "bevel" => .Bevel, _ => .Miter }
+        }),
         "stroke" => add(mut s, .StrokePath {
             path: segments_of(word[6..word.len()]), width: v[1], miter_limit: v[4], dashes: [], dash_offset: 0.0, smooth: true, paint: .Solid { color: rgba_of(word[1]) }
             cap: match word[3] { "round" => .Round, "square" => .Square, _ => .Butt }, join: match word[4] { "round" => .Round, "bevel" => .Bevel, _ => .Miter }

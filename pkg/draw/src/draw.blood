@@ -261,19 +261,23 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 let filled = trace_path(path, rule, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
                 steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
             },
-            .StrokePath { path, width, cap, join, miter_limit, dashes, smooth, paint, .. } => {
+            .StrokePath { path, width, cap, join, miter_limit, dashes, dash_offset, smooth, paint } => {
                 if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
-                if !dashes.is_empty() { fail Error.Unsupported { command: i, why: "dashes are not drawn yet" } }
                 // Under a transform that flattens nothing is drawn.
                 let is_flat = flattens(matrix)
-                if !is_flat && is_thin(width, matrix) {
+                let thin = !is_flat && is_thin(width, matrix)
+                if !dashes.is_empty() && !is_flat { check_reach(path, matrix, i)? }
+                let along = if is_flat { [] } else if dashes.is_empty() { path.clone() } else { dashes_of(path, dashes, dash_offset, largest_scale(matrix), thin, edges.pieces, i)? }
+                // All of it can lie in a gap.
+                let is_seen = !along.is_empty()
+                if thin && is_seen {
                     if is_unsure_width(width, matrix) { fail Error.Unsupported { command: i, why: "thin lines under a transform that stretches are not drawn yet" } }
-                    let line = trace_thin(path, width, cap, matrix, w, h, mut edges, i)?
+                    let line = trace_thin(along, width, cap, matrix, w, h, mut edges, i)?
                     let .Solid { color } = paint
                     steps.push(Step.Thin { line, color: without_alpha(color), alpha: rgba(color, 1.0).a })
                 } else {
                     let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
-                    let line = if is_flat { [] } else { outline_of_stroke(path, stroke, matrix, edges.pieces, i)? }
+                    let line = if !is_seen { [] } else { outline_of_stroke(along, stroke, matrix, edges.pieces, i)? }
                     let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut edges, i)?
                     steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
                 }
