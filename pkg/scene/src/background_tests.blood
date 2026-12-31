@@ -279,6 +279,10 @@ priv fn is_round(kind: str) -> bool { kind == "round" || kind == "roundborder" |
 /// does not decide, or has an SSIM below 0.985. That set missed it: four round boxes did, by up to 62 steps. So round boxes are
 /// refused. docs/pictures.md has all numbers, and the four are in `testdata/backgrounds`.
 ///
+/// The line for a second set, from before its recording (SEED 10151, 420 pages with `tints`, Linux x86-64): the same two halves, the share
+/// of each kind for those with at least 50 cells, and every round box refused. Four open sets on arm64 had 496 of 547 cells of the first
+/// half right, 170 of 206 translucent ones and 99 of 110 scaled ones, and none that breaks the second half.
+///
 /// `groups` has how many cells are right and how many there are, by kind, with translucent pictures in a group of their own. `failed`
 /// names each cell that breaks the second half of the line, or that is round and not refused.
 priv struct Tally { groups: Vec<(str, u64, u64)>, refused: u64, failed: Vec<str> }
