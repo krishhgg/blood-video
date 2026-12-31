@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 80 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 84 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -116,6 +116,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 `ring-masks.html` has 108 boxes: each of three operators with an opaque or a clear mask in each of the three boxes, above and below. All corners are square, and no pixel may differ by more than 3 of 255.
 
 `ring-masks-round.html` has 32 rings with round corners, in the four forms that projects use. Some are 2 or 3 px wide, placed between two pixels, moved by whole pixels, or in a group with an opacity. Next to each one is the same ring as a border without a mask, for comparison. No pixel outside of the corners may differ by more than 3 of 255; it was at most 2. At the corners of the rings it was up to 37, and at those of the plain borders up to 95. The limits, 48 and 100, were set before the recording.
+
+### Hidden elements
+
+`hidden-boxes.html` has 20 boxes with `visibility: hidden` on them or in them: with a shadow, a border, an opacity, a filter, a clip, a transform, a mask, in a flex box, and images. `hidden-trees.html` and `hidden-trees-more.html` have random trees of such boxes. All edges are on whole pixels, and no pixel may differ by more than 2 of 255. `hidden-words.html` has letters and words that only keep their space, and is judged like the other pages with text. The limits were set before the recording.
 
 ### Images in groups with an opacity
 

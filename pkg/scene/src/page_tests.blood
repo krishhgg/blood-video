@@ -187,7 +187,8 @@ test "the layout pages are as in Chromium" {
             for i in 0..got.len() {
                 let e = wanted.elements[i]
                 // Not only within half a pixel, but exact.
-                assert miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0))) == .Some(0.0)
+                let off = miss(got[i], .Some((e.box.x * 64.0, e.box.y * 64.0, e.box.width * 64.0, e.box.height * 64.0)))
+                assert "$name ${e.path} $off" == "$name ${e.path} ${Option.Some(0.0f64)}"
                 let mine: Vec<Spot> = []
                 for child in t.children(places[i]) { for s in spots[child] { mine.push(s.clone()) } }
                 let lines: Vec<TextLine> = []
@@ -209,7 +210,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 2974
+        assert letters == 3158
     }
 }
 
@@ -355,11 +356,11 @@ test "images that are missing are reported" {
     assert page("<img style=\"display: block\"/>", 9, 9)?.1 == ["BV5003"]
 }
 
-priv const PAGES: [str; 80] = [
+priv const PAGES: [str; 84] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "clip-polygons", "clip-shapes", "covered", "decorations", "filters", "backdrops", "blurs", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
-    "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
+    "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients", "hidden-boxes", "hidden-trees", "hidden-trees-more", "hidden-words",
     "image-fixed", "image-opacity", "image-scaled", "image-translucent", "masks", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "path-beams", "path-beams-large", "percentages", "rounded-clip",
     "pure-scales", "ring-beams", "ring-masks", "ring-masks-round", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",

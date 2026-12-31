@@ -24,7 +24,7 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 51] = [
+priv const WITHOUT_EFFECT: [(str, str); 50] = [
     ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
@@ -36,7 +36,7 @@ priv const WITHOUT_EFFECT: [(str, str); 51] = [
     ("outline", "none"), ("outline-style", "none"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
-    ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
+    ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"),
     ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
 ]
 
@@ -209,6 +209,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         // `anywhere` also makes the narrowest width of a box smaller, and is not supported.
+        "visibility" => c.style.text.is_hidden = pick(mut v, [("visible", false), ("hidden", true)])?,
         "overflow-wrap" => c.style.text.breaks_words = pick(mut v, [("normal", false), ("break-word", true)])?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
 

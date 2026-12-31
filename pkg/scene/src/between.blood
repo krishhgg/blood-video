@@ -97,6 +97,8 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         },
         "clip-path" => to.clip = mix_clips(a.clip, b.clip, p)?,
         "clip" => to.rect = mix_rects(a.rect, b.rect, p),
+        // Web Animations 1, "Animation of visibility": on the way between the two an element can always be seen.
+        "visibility" => to.text.is_hidden = if a.text.is_hidden == b.text.is_hidden || p <= 0.0 { a.text.is_hidden } else { p >= 1.0 && b.text.is_hidden },
         "opacity" => to.opacity = std.f64.clamp(mix(a.opacity, b.opacity, p), 0.0, 1.0),
         "background-color" => {
             to.background_is_current = a.background_is_current && b.background_is_current

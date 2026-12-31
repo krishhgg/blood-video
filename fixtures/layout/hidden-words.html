@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>hidden-words</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <!-- Letters and words with `visibility: hidden`: they keep their space, and what is around them stays where it is. -->
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 20px; top: 12px; width: 280px">The old ferry runs ac<span style="visibility: hidden; ">ross the river twice a day</span></div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 330px; top: 12px; width: 280px"><span style="visibility: visible; ">The </span><span style="visibility: hidden; ">old </span><span style="visibility: visible; ">ferry </span><span style="visibility: visible; ">runs </span><span style="visibility: hidden; ">across </span><span style="visibility: visible; ">the </span><span style="visibility: visible; ">river </span><span style="visibility: hidden; ">twice</span></div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 20px; top: 120px; width: 280px; visibility: hidden">AVATAR <span style="visibility: visible; ">To Wave</span> Tomorrow</div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 330px; top: 120px; width: 280px; font-family: 'Poppins'">AV<span style="visibility: hidden; ">AT</span>AR W<span style="visibility: hidden; ">a</span>ve T<span style="visibility: hidden; ">o</span></div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 20px; top: 176px; width: 280px; visibility: hidden; background-color: #e8a35c">One <span style="visibility: visible; background-color: #2f7f79; color: #ffffff">two</span> <span style="background-color: #c0566a">three <span style="visibility: visible; ">four</span></span> six</div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 330px; top: 176px; display: flex; gap: 12px; background-color: #ffffff"><div style="">12</div><div style="visibility: hidden; font-weight: 700">3,456</div><div style="">km</div></div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 20px; top: 264px; width: 280px; height: 40px; overflow: hidden; visibility: hidden"><span style="visibility: visible; font-size: 40px; line-height: 52px">Cut at the</span></div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 330px; top: 240px; width: 280px; border-radius: 14px; background-color: #18282e; visibility: hidden; opacity: 0.6">Half <span style="visibility: visible; color: #c0566a">there</span></div>
+      <div style="position: absolute; font-family: 'PT Serif'; font-size: 26px; line-height: 34px; color: #12282e; left: 330px; top: 290px; width: 200px; visibility: hidden; transform: rotate(-4deg)">Turned <span style="visibility: visible; ">words</span></div>
+      <div style="position: absolute; left: 20.4px; top: 320.3px; width: 100px; height: 30px; border-radius: 10px; background-color: #2f7f79"><div style="visibility: hidden; height: 30px; background-color: #e8a35c"></div></div>
+    </div>
+  </body>
+</html>

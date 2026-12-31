@@ -193,6 +193,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
                 if name == "pure-scales" && (different_in(pixels, wanted, page.width, 0, 560, 1) > 0 || different_in(pixels, wanted, page.width, 560, 640, 43) > 0) { wrong.push("$name: a scaled box is not cut as a whole, or another one is\n") }
+                // Whole pixels, square corners and no letters. The words are judged like those of all pages.
+                if name.starts_with("hidden-") && name != "hidden-words" && different(pixels, wanted, 2) > 0 { wrong.push("$name: something is hidden, or should be\n") }
                 // The corners of round clips are up to 18 off, and what is missing by far more.
                 if name == "ring-masks" && different(pixels, wanted, 3) > 0 { wrong.push("$name: a mask leaves another part of a box\n") }
                 if name == "ring-masks-round" { wrong.push(far_rings(page, pixels, wanted)) }

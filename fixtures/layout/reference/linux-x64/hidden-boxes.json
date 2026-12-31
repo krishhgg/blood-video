@@ -1,0 +1,379 @@
+{
+  "name": "hidden-boxes",
+  "width": 640,
+  "height": 360,
+  "elements": [
+    {
+      "path": "root",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 0, "y": 0, "width": 640, "height": 360 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 20, "y": 14, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 144, "y": 14, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.1.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 142, "y": 32, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 268, "y": 14, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.2.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 266, "y": 32, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.3",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 392, "y": 14, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.3.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 390, "y": 32, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.4",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 516, "y": 14, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.4.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 514, "y": 32, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.5",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 20, "y": 102, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.5.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 18, "y": 120, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.6",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 144, "y": 102, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.6.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 142, "y": 120, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.7",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 268, "y": 102, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4],
+      "transform": "matrix(1, 0, 0, 1, 12, 6)",
+      "transformOrigin": "49px 34px",
+      "paintedBounds": { "x": 280, "y": 108, "width": 98, "height": 68 }
+    },
+    {
+      "path": "root.7.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 266, "y": 120, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0],
+      "paintedBounds": { "x": 278, "y": 126, "width": 44, "height": 30 }
+    },
+    {
+      "path": "root.8",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 392, "y": 102, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.8.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 390, "y": 120, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.9",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 516, "y": 102, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.9.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 520, "y": 106, "width": 30, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.10",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 20, "y": 190, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.11",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 144, "y": 190, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.11.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 142, "y": 208, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.11.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 152, "y": 222, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.12",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 268, "y": 190, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.12.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 266, "y": 208, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.13",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 392, "y": 190, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.13.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 396, "y": 194, "width": 44, "height": 14 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.13.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 396, "y": 208, "width": 44, "height": 14 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.13.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 396, "y": 222, "width": 44, "height": 14 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.14",
+      "tag": "div",
+      "display": "flex",
+      "box": { "x": 516, "y": 190, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.14.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 520, "y": 194, "width": 20, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.14.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 550, "y": 194, "width": 30, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.14.2",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 590, "y": 194, "width": 20, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.15",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 20, "y": 278, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.15.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 18, "y": 296, "width": 44, "height": 30 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.16",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 144, "y": 278, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.16.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 148, "y": 282, "width": 80, "height": 40 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.16.1",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 148, "y": 322, "width": 44, "height": 14 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.17",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 268, "y": 278, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.17.0",
+      "tag": "img",
+      "display": "block",
+      "box": { "x": 232, "y": 252, "width": 160, "height": 120 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.18",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 392, "y": 278, "width": 90, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.18.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 392, "y": 278, "width": 90, "height": 60 },
+      "padding": [0, 0, 0, 0],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.19",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 516, "y": 278, "width": 98, "height": 68 },
+      "padding": [0, 0, 0, 0],
+      "border": [4, 4, 4, 4]
+    },
+    {
+      "path": "root.19.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 510, "y": 272, "width": 110, "height": 108 },
+      "padding": [6, 6, 6, 6],
+      "border": [0, 0, 0, 0]
+    },
+    {
+      "path": "root.19.0.0",
+      "tag": "div",
+      "display": "block",
+      "box": { "x": 516, "y": 278, "width": 98, "height": 96 },
+      "padding": [0, 0, 0, 0],
+      "border": [3, 3, 3, 3]
+    }
+  ]
+}

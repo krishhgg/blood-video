@@ -128,6 +128,8 @@ pub struct TextStyle {
     pub kerning: Option<bool> = .None
     /// `font-variant-numeric: tabular-nums`
     pub tabular_numbers: bool = false
+    /// `visibility: hidden`. Such an element keeps its place and paints nothing of its own.
+    pub is_hidden: bool = false
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
     pub has_marker: bool = true
     pub has_marker_image: bool = false
