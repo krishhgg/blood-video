@@ -150,7 +150,7 @@ PushClipPath cuts everything up to its PopClipPath at `shape`, with the same edg
 For the writer:
 
 - **The order on one element** is that of [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement): filter, then clip, then mask, then opacity. So the PushClipPath comes inside of the PushTransform, PushLayer and PushMask, and around the PushFilter.
-- **The numbers are not rounded.** Layout puts boxes on whole px, but the sides of `inset()` and the centre and radius of `circle()` stay as they are.
+- **The numbers are not rounded.** The box itself is drawn on whole px, but its shape counts from the place and size that layout gave it, in 1/64 px. The sides of `inset()`, the centre and radius of `circle()` and the points of `polygon()` stay as they are too. So `inset(0)` on a box at 100.3 px also takes a part of its first column away.
 - **The shapes.** `inset()`, also with `round`, is a RoundedRect. `circle()` and `ellipse()` are one whose radii are half of its width and height.
 - **An outline without an area,** such as `inset(50%)` or an `inset()` whose sides cross, is sent with a width or height of 0. Then nothing is drawn. That is no error.
 - **It must not be left out** if a PushBackdrop is in it, also if it cuts nothing.

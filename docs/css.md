@@ -162,9 +162,9 @@ With `container-type: inline-size` the contents of a box count as nothing for it
 
 ### Cutting with a shape
 
-`clip-path` cuts an element with everything in it, also its border, its shadows and absolute boxes. The shape lies in the border box. If it leaves nothing, such as `inset(50%)` in the `sr-only` class of Tailwind, or `polygon(0 0, 0 0, 0 0)`, the element is not painted. `inset()`, `circle()`, `ellipse()` and `polygon()` are drawn. [drawing.md](drawing.md#polygons-as-a-clip) says how close a polygon comes to Chromium.
+`clip-path` cuts an element with everything in it, also its border, its shadows and absolute boxes. The shape lies in the border box, at the exact place that the box has before it is moved to whole pixels. If it leaves nothing, such as `inset(50%)` in the `sr-only` class of Tailwind, or `polygon(0 0, 0 0, 0 0)`, the element is not painted. `inset()`, `circle()`, `ellipse()` and `polygon()` are drawn. [drawing.md](drawing.md#polygons-as-a-clip) says how close a polygon comes to Chromium.
 
-An element with a shape cannot have a `backdrop-filter` of its own (BV5010). An element in it can, and sees only what is in the shape. If the shape is scaled, and it is a polygon or one of its edges lies between two pixels, that is a warning (BV5013), because Chromium draws such an edge in a way that we do not know. A shape on an element around the video, such as `body`, is BV5010.
+An element with a shape cannot have a `backdrop-filter` of its own (BV5010). An element in it can, and sees only what is in the shape. If a shape with such an element in it is scaled, and the shape is a polygon or one of its edges lies between two pixels, that is a warning (BV5013), because Chromium draws the edge in a way that we do not know. Without a `backdrop-filter` in it there is no warning. A shape on an element around the video, such as `body`, is BV5010.
 
 `polygon()` with `round`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Two polygons need the same number of points and the same rule, `nonzero` or `evenodd`; otherwise the shape changes in the middle, as in a browser. Between `none` and a shape they are BV2006.
 

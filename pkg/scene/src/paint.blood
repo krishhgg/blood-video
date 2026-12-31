@@ -204,7 +204,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
     if !p.boxes[at].style.clip.is_empty() {
-        let (x, y, w, h) = p.edges(at)
+        let (x, y, w, h) = p.exact(at)
         let outline = p.boxes[at].style.clip[0].outline(x, y, w, h)
         if outline.is_empty() { return }
         if p.boxes[at].place == ROOT { p.refuse(at, "clip-path", "a shape on an element around the video is not supported", "Put it on an element in the video.") }
@@ -300,7 +300,7 @@ fn Painter.enter(mut p: Painter, at: u64) -> u64 {
         p.layers += 2
     }
     if !s.clip.is_empty() {
-        let (x, y, w, h) = p.edges(at)
+        let (x, y, w, h) = p.exact(at)
         p.open_outline(at, s.clip[0].outline(x, y, w, h))
     }
     if !s.filters.is_empty() {
@@ -536,6 +536,13 @@ fn Painter.refuse(mut p: Painter, at: u64, feature: str, message: str, fix: str)
 fn Painter.edges(p: Painter, at: u64) -> (f64, f64, f64, f64) {
     let (left, top) = (p.sites[at].x, p.sites[at].y)
     (snap(left).to_f64(), snap(top).to_f64(), extent(left, p.placed[at].width).to_f64(), extent(top, p.placed[at].height).to_f64())
+}
+
+/// The border box as it was laid out: x, y, width and height. Chromium counts a `clip-path` from it, also between two pixels, while
+/// it paints the box itself on whole ones. Read from sixteen small pages recorded on Linux x86-64: docs/drawing.md, "Clip paths".
+fn Painter.exact(p: Painter, at: u64) -> (f64, f64, f64, f64) {
+    let box = p.raw(at, Edges {}, Edges {})
+    (box.left, box.top, box.right - box.left, box.bottom - box.top)
 }
 
 priv fn radius(c: Corner, width: f64, height: f64) -> bvideo.contract.Point { bvideo.contract.Point { x: f(part_of(c.x, width)), y: f(part_of(c.y, height)) } }

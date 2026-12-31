@@ -193,6 +193,23 @@ test "a shape cuts all of an element, and nothing is painted if it leaves nothin
     assert first_box("<div style=\"display: flex\"><span style=\"clip-path: inset(50%)\"></span></div>")? == "0,0,640,0"
 }
 
+/// The first shape of `clip-path` that is painted, and the box that is filled in it.
+priv fn cut_and_filled(style: str) -> (bvideo.contract.Rect, bvideo.contract.Rect) fails { BadScene, BadValue } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; background-color: #000; $style\"></div>"))?
+    let commands = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands
+    for i in 1..commands.len() { if commands[i - 1] is .PushClipPath { shape } && commands[i] is .FillRect { rect, .. } { return (shape.rect, rect) } }
+    fail BadValue {}
+}
+
+test "a shape counts from the box before it is moved to whole pixels" {
+    // Layout counts in 1/64 px, cut off: 100.3 px are 6419 of them. The box itself is still filled on whole pixels.
+    assert cut_and_filled("left: 100.3px; top: 20.5px; width: 90px; height: 59.75px; clip-path: inset(0)")? == (bvideo.contract.Rect { x: 100.296875, y: 20.5, width: 90.0, height: 59.75 }, bvideo.contract.Rect { x: 100.0, y: 21.0, width: 90.0, height: 59.0 })
+    assert cut_and_filled("left: 100.5px; top: 20px; width: 60.5px; height: 60px; clip-path: ellipse(50% 25%)")?.0 == bvideo.contract.Rect { x: 100.5, y: 35.0, width: 60.5, height: 30.0 }
+    // On whole pixels nothing changes.
+    assert cut_and_filled("left: 100px; top: 20px; width: 90px; height: 60px; clip-path: inset(5px 10%)")? == (bvideo.contract.Rect { x: 109.0, y: 25.0, width: 72.0, height: 50.0 }, bvideo.contract.Rect { x: 100.0, y: 20.0, width: 90.0, height: 60.0 })
+}
+
 test "a backdrop in a shape sees only what is in it, and is warned about under a scale" {
     let glass = "<div style=\"position: absolute; left: 0; top: 0; width: 30px; height: 20px; backdrop-filter: blur(2px)\"></div>"
     let around: fn(str, str) -> str = { style, inside => "<div style=\"position: absolute; left: 0; top: 0; width: 50px; height: 40px; transform-origin: 0 0; $style\">$inside</div>" }
