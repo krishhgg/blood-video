@@ -2,11 +2,14 @@
 namespace bvideo.scene
 
 /// What the caller of [[lay_out]] knows about the style sheets of the project.
-@derive(Copy, Eq, Show)
 pub enum Sheets {
     MayHaveRules
     /// [[has_rules]] is false for each of them, or there are none.
     WithoutRules
+    /// All of them, in their order.
+    Rules(bvideo.css.Styles)
+    /// The same, but a package can make more of them while the page runs, see [[makes_sheets]].
+    SomeRules(bvideo.css.Styles)
 }
 
 /// Whether a style sheet has anything but comments, `@charset` and `@font-face`. True if in doubt:
@@ -136,6 +139,23 @@ pub fn has_font_face(css: str, family: str) -> bool {
         }
     }
     false
+}
+
+/// Whether an `@font-face` of the project has the family, in any case of letters. `texts` are the
+/// style sheets that `sheets` was read from. True if in doubt.
+pub fn Sheets.has_font_face(sheets: Sheets, texts: Vec<(str, str)>, family: str) -> bool {
+    if sheets is .Rules(styles) | .SomeRules(styles) { return styles.notes.any({ n => n.kind == .FontFace && names_family(n.text, family) }) }
+    texts.any({ sheet => has_font_face(sheet.1, family) })
+}
+
+/// Whether the value of a `font-family` has this name. True if in doubt.
+priv fn names_family(value: str, family: str) -> bool {
+    try {
+        let v = Values.read(value)?
+        let names = read_families(mut v)?
+        v.finish()?
+        names.any({ name => name.lower() == family.lower() })
+    } catch { BadValue { .. } => true }
 }
 
 /// Whether a script has code that might make a style sheet while the page runs. Some packages leave
@@ -386,26 +406,45 @@ pub fn Sheets.of(sheets: Vec<str>, script: str) -> Sheets {
     if sheets.any({ css => has_rules(css) }) || makes_sheets(script) { .MayHaveRules } else { .WithoutRules }
 }
 
+/// The style sheets of a project, with their names, in the order in which the page loads them. `can_grow`
+/// is what [[makes_sheets]] says about its script. The size is that of the composition, for `@media`, and `scale` is
+/// how much larger the picture is.
+pub fn Sheets.read(sheets: Vec<(str, str)>, can_grow: bool, width: u32, height: u32, scale: f64 = 1.0) -> Sheets {
+    if !can_grow && !sheets.any({ sheet => has_rules(sheet.1) }) { return .WithoutRules }
+    let styles = bvideo.css.Styles.new(width, height, scale)
+    for (name, css) in sheets { styles.add(name, css) }
+    if can_grow { .SomeRules(styles) } else { .Rules(styles) }
+}
+
 /// Most class names that the warning about them has.
 priv const MOST_NAMES: u64 = 3
 
 /// The first classes of a video, for one warning about all of them. The result is the same for every
 /// order of the frames, and if several workers each look at some of them.
-pub struct Classes { priv first: Vec<FirstClass> }
+pub struct Classes {
+    priv first: Vec<FirstClass>
+    /// All of them, if they are counted.
+    priv names: Set<str>
+}
 
 @derive(Eq)
 priv struct FirstClass { frame: u32, at: u64, name: str, source: Option<bvideo.contract.SourcePos> }
 
-pub fn Classes.new() -> Classes { Classes { first: [] } }
+pub fn Classes.new() -> Classes { Classes { first: [], names: Set.new() } }
 
-/// Notes the classes of a frame.
-pub fn Classes.look(mut c: Classes, t: Tree, frame: u32) {
-    if c.first.len() == MOST_NAMES && c.first[MOST_NAMES - 1].frame < frame { return }
+/// Notes the classes of a frame on which the style sheets have no say. With `SomeRules` these are the ones that no
+/// selector names, and they are counted.
+pub fn Classes.look(mut c: Classes, t: Tree, frame: u32, sheets: Sheets) {
+    if !(sheets is .WithoutRules | .SomeRules(_)) { return }
+    let counts = sheets is .SomeRules(_)
+    if !counts && c.first.len() == MOST_NAMES && c.first[MOST_NAMES - 1].frame < frame { return }
     let at = 0u64
     let open = [ROOT].to_vec()
     while open.try_pop() is .Some(place) {
         let n = t.node(place)
         for name in n.class.split_whitespace() {
+            if sheets is .SomeRules(styles) && styles.names_class(name) { continue }
+            if counts { let _ = c.names.insert(name.clone()) }
             c.add(FirstClass { frame, at, name: name.clone(), source: n.source.clone() })
             at += 1
         }
@@ -417,6 +456,7 @@ pub fn Classes.look(mut c: Classes, t: Tree, frame: u32) {
 /// Adds what another worker has found.
 pub fn Classes.join(mut c: Classes, other: Classes) {
     for found in other.first { c.add(found.clone()) }
+    for name in other.names.items_view() { let _ = c.names.insert(name.clone()) }
 }
 
 /// Keeps the first place of each name, and only the first names.
@@ -442,6 +482,26 @@ pub fn Classes.to_diagnostic(c: Classes) -> Option<bvideo.contract.Diagnostic> {
         source: c.first[0].source.clone()
         fix: "If a package should have styled them, it needs a browser. Write the styles in the inline `style` prop."
     })
+}
+
+/// The warning for a project that is [[Sheets]] `SomeRules`.
+pub fn Classes.unseen_sheets(c: Classes) -> bvideo.contract.Diagnostic {
+    let message = "a package in the project can make style sheets while the video runs. Their rules are not seen, so the picture may differ"
+    let source: Option<bvideo.contract.SourcePos> = .None
+    if !c.first.is_empty() {
+        let others = c.names.len() - c.first.len()
+        let more = if others == 0 { "" } else if others == 1 { " and 1 other" } else { " and $others others" }
+        message = "$message. No style sheet of the project has a rule for the classes ${std.text.join([shortened(f.name) for f in c.first], ", ")}$more"
+        source = c.first[0].source.clone()
+    }
+    bvideo.contract.Diagnostic {
+        code: "BV2014"
+        severity: .Warning
+        feature: "style sheets"
+        message
+        source
+        fix: "Compare a frame with the browser if a package gives this video its look. Style sheets that the project imports are read."
+    }
 }
 
 test "a style sheet without rules" {
@@ -476,6 +536,22 @@ test "the families of @font-face" {
     // In doubt.
     let odd: Vec<str> = ["@font-face { font-family: \\61 }", "@font-face { font-family: b/**/ }", "@font-face { font-family }", "@font-face { font-family: 1px }", "@font-face { font-family: \"b", "/* a", "@font-face { src: xurl(/* ) \" */); font-family: b; x: \" */ }"]
     assert [one.clone() for one in odd if !has_font_face(one, "zz")] == []
+}
+
+test "the families of @font-face next to rules" {
+    let has: fn(str, str) -> bool = { css, family => {
+        let texts: Vec<(str, str)> = [("a.css", css.clone())]
+        Sheets.read(texts, false, 9, 9).has_font_face(texts, family)
+    } }
+    // The escape in the class name says nothing about a font.
+    let rules = ".w-1\\/2 { width: 50% } .a { font-family: Other }"
+    assert !has(rules, "Other") && !has("", "Other")
+    assert has("${rules} @font-face { font-family: \"My Font\"; src: url(a) }", "my font") && has("@font-face { font-family: My Font }", "my font")
+    assert !has("${rules} @font-face { font-family: My Font }", "Font")
+    assert has("${rules} @font-face { font-family: M\\79  Font }", "My Font")
+    assert !has("${rules} @media print { @font-face { font-family: a } }", "a") && has("${rules} @media screen { @font-face { font-family: a } }", "a")
+    // In doubt.
+    assert has("${rules} @font-face { font-family: 1px }", "a")
 }
 
 /// How a bundle starts if a package has a `react.js` and is loaded before React.
@@ -543,8 +619,10 @@ test "scripts that can make a style sheet" {
         "/^(a|createElement|createElementNS|b)$/",
     ]
     assert [one.clone() for one in none if makes_sheets(one)] == []
-    assert Sheets.of([], "") == .WithoutRules && Sheets.of(["/* a */", ""], "jsx()") == .WithoutRules
-    assert Sheets.of(["", "a{}"], "") == .MayHaveRules && Sheets.of([], "insertRule") == .MayHaveRules
+    assert Sheets.of([], "") is .WithoutRules && Sheets.of(["/* a */", ""], "jsx()") is .WithoutRules
+    assert Sheets.of(["", "a{}"], "") is .MayHaveRules && Sheets.of([], "insertRule") is .MayHaveRules
+    assert Sheets.read([("a.css", "/* a */")], false, 9, 9) is .WithoutRules && Sheets.read([("a.css", "a{}")], false, 9, 9) is .Rules(_)
+    assert Sheets.read([("a.css", "a{}")], true, 9, 9) is .SomeRules(_) && Sheets.read([], true, 9, 9) is .SomeRules(_)
 }
 
 test "one warning names the first classes, in every order of the frames" {
@@ -559,14 +637,14 @@ test "one warning names the first classes, in every order of the frames" {
         trees.push(move t)
     }
     let none = Classes.new()
-    none.look(trees[0], 0)
+    none.look(trees[0], 0, .WithoutRules)
     assert none.to_diagnostic() == .None
     let orders: Vec<Vec<u64>> = [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1], [1, 3, 0, 2]]
     for order in orders {
         for split in 0..5 {
             let one = Classes.new()
             let two = Classes.new()
-            for i in 0..4 { if i < split { one.look(trees[order[i]], order[i].to_u32()) } else { two.look(trees[order[i]], order[i].to_u32()) } }
+            for i in 0..4 { if i < split { one.look(trees[order[i]], order[i].to_u32(), .WithoutRules) } else { two.look(trees[order[i]], order[i].to_u32(), .WithoutRules) } }
             one.join(two)
             let .Some(d) = one.to_diagnostic() else { assert false; return }
             assert d.feature == "className b, a, c"
@@ -574,4 +652,36 @@ test "one warning names the first classes, in every order of the frames" {
             assert d.source.map({ move s => s.line }) == .Some(2)
         }
     }
+}
+
+test "the warning about unseen style sheets counts the classes without a rule" {
+    let trees: Vec<Tree> = []
+    for class in ["known b", "a b", "e d known", "c"] {
+        let t = Tree.new()
+        let source = bvideo.contract.SourcePos { file: "a.tsx", line: trees.len().to_u32() + 1, column: 1 }
+        t.apply([.Create { id: 1, tag: "div", source: .Some(source) }, .SetClass { id: 1, class: class.clone() }, .Insert { parent: 0, id: 1, before: 0 }])?
+        trees.push(move t)
+    }
+    let sheets = Sheets.read([("a.css", ".known { width: 1px }")], true, 9, 9)
+    let orders: Vec<Vec<u64>> = [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1]]
+    for order in orders {
+        for split in 0..5 {
+            let one = Classes.new()
+            let two = Classes.new()
+            for i in 0..4 { if i < split { one.look(trees[order[i]], order[i].to_u32(), sheets) } else { two.look(trees[order[i]], order[i].to_u32(), sheets) } }
+            one.join(two)
+            let d = one.unseen_sheets()
+            assert d.message.ends_with("has a rule for the classes b, a, e and 2 others")
+            assert d.code == "BV2014" && d.severity == .Warning && d.is_valid()
+            assert d.source.map({ move s => s.line }) == .Some(1)
+        }
+    }
+    let known = Classes.new()
+    known.look(trees[0], 0, Sheets.read([("a.css", ".known, .b {}")], true, 9, 9))
+    let d = known.unseen_sheets()
+    assert d.message.ends_with("so the picture may differ") && d.source == .None && d.is_valid()
+    // All of them are known, so there is nothing to say.
+    let rules = Classes.new()
+    rules.look(trees[1], 0, Sheets.read([("a.css", ".known {}")], false, 9, 9))
+    assert rules.to_diagnostic() == .None
 }

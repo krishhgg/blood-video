@@ -245,7 +245,7 @@ test "the comparison sees a wrong picture" {
 test "text under a transform is compared where it is painted" {
     let line = TextLine { x: 30.0, y: 20.5, width: 100.0, height: 40.0, baseline: 50.0, text: "a", glyphs: [] }
     let place = Bounds { x: 30.0, y: 20.0, width: 100.0, height: 40.0 }
-    let plain = Element { path: "root.0", box: place, text: [TextNode { lines: [line] }] }
+    let plain = Element { path: "root.0", tag: "div", box: place, text: [TextNode { lines: [line] }] }
     let larger = Element { paintedBounds: .Some(Bounds { x: 30.5, y: 100.25, width: 200.0, height: 80.0 }), ..plain.clone() }
     // An element without text has no area, and one that is painted outside of the page has none either.
     let empty = Element { text: [], ..larger.clone() }

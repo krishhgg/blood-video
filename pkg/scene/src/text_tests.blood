@@ -351,6 +351,27 @@ test "an absolute box beside an element with a block in it is as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("boxes-by-blocks.txt")? == (100, 70, 0) }
 }
 
+test "what is beside an element with a block in it is checked with the rules of a style sheet" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (css, html, report) in [
+            ("b { vertical-align: 6px }", "a<b><div>b</div></b>", "BV5001 a block in an inline element")
+            ("div { vertical-align: 6px } b { vertical-align: inherit }", "a<b><div>b</div></b>", "BV5001 a block in an inline element")
+            ("b { vertical-align: top }", "a<b><div>b</div></b>", "")
+            ("i { position: absolute }", "a<b><i>x</i><div>b</div></b>", "BV5001 position: absolute")
+            ("i { position: absolute; left: 0; top: 0 }", "a<b><i>x</i><div>b</div></b>", "")
+            ("p { display: inline; position: absolute }", "a<b><p>x</p><div>b</div></b>", "BV5001 position: absolute")
+            ("h1 { display: inline }", "a<h1>b</h1>", "BV5013 <h1> with `display: inline`")
+        ] {
+            let t = Tree.new()
+            t.apply(operations("<div>$html</div>"))?
+            let sheets = Sheets.read([("1.css", "* { font-family: Poppins; font-size: 20px; font-weight: 400; font-style: normal; line-height: 1.5; margin: 0 } $css")], false, 640, 360)
+            let reports = ["${d.code} ${d.feature}" for d in lay_out(t, [], fonts, 640, 360, sheets).found.list]
+            assert "$css $html: ${std.text.join(reports, ", ")}" == "$css $html: $report"
+        }
+    }
+}
+
 /// 5 of them have something that is reported.
 test "sizes that follow from the contents are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("content-sizes.txt")? == (478, 5, 0) }
@@ -678,7 +699,9 @@ test "a page searches the file of a character only once for each list of fonts" 
         let html = "<div style=\"font-family: 'PT Serif'\">$text<div>$text</div><div style=\"font-family: Poppins, 'PT Serif'\">$text</div></div>"
         let t = Tree.new()
         t.apply(operations(html))?
-        let b = build(t, [], fonts, false, page_style(), Findings { list: [] })
+        let found = Findings { list: [] }
+        let matches = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut found)
+        let b = build(t, [], fonts, false, move matches, move found)
         assert b.found.list.is_empty()
         // Five letters and the space, for two lists.
         assert b.choices.searches == 12

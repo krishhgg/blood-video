@@ -1,0 +1,110 @@
+namespace bvideo.css
+
+// Every text of testdata/cases.mjs, some of them with faults, and what `read` made of it when compare.mjs found no
+// difference to Chromium.
+test "reads what Chromium reads" { provide { std.sys.Host } {
+    let lines: Vec<str> = [line.clone() for line in std.sys.Fs.read_text("pkg/css/testdata/sheets.jsonl")?.lines()]
+    assert lines.len() > 1_700 && lines.len() % 2 == 0
+    let wrong: Vec<str> = []
+    let i = 0u64
+    while i < lines.len() {
+        let css = std.json.decode<str>(lines[i])?
+        let answer = match try read(css) { .Ok(sheet) => "{\"Ok\":${std.json.encode(sheet)}}", .Err(e) => "$e" }
+        if answer != lines[i + 1] { wrong.push(css) }
+        i += 2
+    }
+    assert wrong == []
+} }
+
+/// Names and values of the declarations in the first rule.
+priv fn first(css: str) -> str {
+    let sheet = match try read(css) { .Ok(sheet) => sheet, .Err(e) => return "$e" }
+    if sheet.rules.is_empty() { return "none" }
+    let out = ""
+    for item in sheet.rules[0].body {
+        out.push(match item {
+            .Declaration(d) => {
+                let mark = if d.important { "!" } else { "" }
+                "${d.name}=${d.value}$mark;"
+            },
+            .Rule(rule) => "[${rule.prelude}]",
+        })
+    }
+    out
+}
+
+/// "ok", or the error.
+priv fn outcome(css: str) -> str { match try read(css) { .Ok(_) => "ok", .Err(e) => "$e" } }
+
+test "keeps values as written and takes names apart" {
+    assert first("a{ COLOR : Red ;--Up: a /* b */ c ! IMPORTANT;\\74op:0}") == "color=Red;--Up=a /* b */ c!;top=0;"
+    assert first("a{top:0;b c{left:0}&:hover{left:1px}left:2px") == "top=0;[b c][&:hover]left=2px;"
+    assert first("a{--x:\"b") == "--x=\"b\";"
+    let sheet = read("@layer a.\\62 , c;@keyframes \"d e\"{to{top:0}}")?
+    assert sheet.rules[0].kind == .LayerOrder { names: [["a", "b"], ["c"]] }
+    assert sheet.rules[1].kind == .Keyframes { name: "d e" }
+}
+
+test "says what was dropped and what is not read" {
+    let sheet = read("a{\n  colour: red; top: 0;\n  -moz-zed: 1 }\n@tailwind base;\n@zed b { c { d: e } }\n\n@page { margin: 0 }")?
+    assert sheet.dropped == [Dropped { name: "colour", line: 2 }, Dropped { name: "-moz-zed", line: 3 }, Dropped { name: "@tailwind", line: 4 }]
+    assert sheet.rules[1].kind == .Unknown { name: "zed", text: "@zed b { c { d: e } }" }
+    assert sheet.rules[1].line == 5
+    assert sheet.rules[2].kind == .Unread { name: "page", text: "@page { margin: 0 }" }
+    assert sheet.rules[2].line == 7
+    let many = "zed:0;".repeat(200)
+    assert read("a{$many}")?.dropped.len() == MAX_DROPPED
+}
+
+test "refuses what is too large" {
+    let space = " ".repeat(MAX_BYTES - 4)
+    assert read("${space}a{} ")?.rules.len() == 1
+    assert outcome("${space}a{}  ") == "SheetError.TooLarge"
+    let opens: Vec<str> = ["a{", "@media print{", "@layer{", "@supports (top:0){"]
+    let ends = "}".repeat(MAX_DEPTH)
+    for open in opens {
+        let most = open.repeat(MAX_DEPTH)
+        assert outcome("$most$ends") == "ok"
+        assert outcome("\n$most$open") == "SheetError.TooDeep { line: 2 }"
+    }
+    let round = "(".repeat(5_000)
+    let mixed = "[{".repeat(5_000)
+    assert outcome("a{--x:\n$round") == "SheetError.TooDeep { line: 2 }"
+    assert outcome("a{--x:$mixed") == "SheetError.TooDeep { line: 1 }"
+    let rules = "a{}".repeat(MAX_RULES)
+    assert read(rules)?.rules.len() == MAX_RULES
+    assert outcome("$rules\nb{}") == "SheetError.TooManyRules { line: 2 }"
+    assert outcome("a{$rules}") == "SheetError.TooManyRules { line: 1 }"
+}
+
+// 200,000 bytes of each. If every piece looked at all others, some would take minutes. Now all are far below a second.
+test "takes time in line with the length" { provide { std.sys.Host } {
+    let pieces: Vec<str> = [
+        "a:b ", "a:b{}", "a:b;", "zed:0;", "a{}", "()", "(", ")", "]{", "\\", "\"\n", "\"", "'\\", "/*", "/**/", " \n", "url(", "url(\\", "url( \"",
+        "@a ", "@a;", "@media ", "@media,", "@layer a,", "a.", "--x:", "!", "!important ", "<!--", "-", "1e", "#", "\n;", "{}", "a,", "@container{}",
+    ]
+    let slow: Vec<str> = []
+    let starts: Vec<str> = ["", "a{", "@media print{", "a{--x:", "@layer ", "@font-face{", "@media "]
+    for piece in pieces {
+        let text = piece.repeat(200_000 / piece.len())
+        for start in starts {
+            let from = std.perf.now_ns()
+            let _ = outcome("$start$text")
+            let took = (std.perf.now_ns() - from) / 1_000_000
+            if took >= 5_000 { slow.push("$start$piece took $took ms") }
+        }
+    }
+    assert slow == []
+} }
+
+test "every list of names is in order" {
+    let lists: Vec<[str]> = [PROPERTIES, AT_RULES, DROPPED_AT_RULES, PSEUDO_CLASSES, DROPPED_PSEUDO_CLASSES, PSEUDO_ELEMENTS, DROPPED_PSEUDO_ELEMENTS]
+    for list in lists {
+        for i in 1u64..list.len() { assert list[i - 1] < list[i] }
+        for name in list { assert knows(list, name) }
+    }
+    for i in 1u64..OLD_NAMES.len() { assert OLD_NAMES[i - 1].0 < OLD_NAMES[i].0 }
+    for (old, new) in OLD_NAMES { assert modern_name(old) == new }
+    assert modern_name("color") == "color" && modern_name("") == "" && modern_name("zzz") == "zzz"
+    assert !knows(PROPERTIES, "colour") && !knows(PROPERTIES, "") && !knows(PROPERTIES, "zzz")
+}

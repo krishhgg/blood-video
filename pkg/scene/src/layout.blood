@@ -160,7 +160,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let set_height: Option<i64> = if space.is_natural { .None } else { outer(s.height, space.base_height, s.border_box, frame.down()) }
     let width = 0i64
     let known_height = if space.height.is_some() { space.height } else { set_height.map({ move h => fit_height(s, h, space.base_height, frame.down()) }) }
-    if boxes[at].content is .Image { width: natural_width, height: natural_height, .. } {
+    if natural_size(boxes[at].content) is .Some((natural_width, natural_height)) {
         let (w, h) = image_size(s, true, natural_width, natural_height, space, .Some(space.base), border, padding)
         width = w
         known_height = .Some(h)
@@ -200,7 +200,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         .Blocks => stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
         .Flex => flex(boxes, faces, at, inside, write, mut l)?,
         .Lines => lines(boxes, faces, at, inside, write, mut l)?,
-        .Image { .. } => Filled {},
+        .Image { .. } | .Drawing { .. } => Filled {},
     }
 
     // Margins of the first and last child move out through a side without border or padding.
@@ -231,9 +231,8 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     }
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
-    // A picture has none, also if it clips: `testdata/clipped-pictures.txt`.
-    let is_picture = boxes[at].content is .Image { .. }
-    let last = if boxes[at].content == .Flex { baseline } else if s.clips && !is_picture { Option.Some(height + margin.bottom) } else { filled.last }
+    // A picture has none, also if it clips, as every `<svg>` does: `testdata/clipped-pictures.txt` and `testdata/svg-in-blocks.txt`.
+    let last = if boxes[at].content == .Flex { baseline } else if s.clips && natural_size(boxes[at].content).is_none() { Option.Some(height + margin.bottom) } else { filled.last }
     let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline, last }
     if !write { l.measured[at].push((space, outcome.clone())) }
     outcome
@@ -403,13 +402,24 @@ pub struct Laid {
 
 /// Lays out a tree in a frame of this size, in pixels.
 ///
-/// A class is an error, because style sheets are not applied. With `WithoutRules` it has no effect
-/// and is none, unless the tree has a style sheet of its own.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, page_style(), sheets) }
+/// With `MayHaveRules` a class is an error, because no style sheet is applied. So it is always if the tree has a
+/// style sheet of its own.
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, sheets, false) }
 
-/// The same with another element around the tree, for recorded pages.
-priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style, sheets: Sheets = .MayHaveRules) -> Laid {
-    let Builder { boxes, found, .. } = build(t, images, faces, sheets == .WithoutRules && !t.has_sheet(), host, Findings { list: [] })
+priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {
+    report_notes(styles, mut found)
+    match_all(t, styles, width, height, mut found)
+}
+
+/// With `in_block` the element around the tree is a plain block, as in many recorded pages.
+priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, in_block: bool) -> Laid {
+    let first = Findings { list: [] }
+    let matches = match sheets {
+        .Rules(styles) | .SomeRules(styles) => match_with(t, styles, width, height, mut first),
+        _ => match_all(t, bvideo.css.Styles.new(width, height), width, height, mut first),
+    }
+    if in_block { matches.page = Style { text: matches.page.text.clone(), display: .Block, position: .Relative } }
+    let Builder { boxes, found, .. } = build(t, images, faces, !(sheets is .MayHaveRules) && !t.has_sheet(), move matches, move first)
     let n = boxes.len()
     let (letters, looks) = (0u64, 0u64)
     for b in boxes {

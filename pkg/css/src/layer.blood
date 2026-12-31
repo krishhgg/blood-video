@@ -1,0 +1,75 @@
+/// The order of the rules in `@layer`, by CSS Cascading and Inheritance Level 5, section 6.4.
+namespace bvideo.css
+
+/// Most layers in all style sheets of a project.
+pub const MAX_LAYERS: u64 = 10_000
+
+/// The first one is that of the rules without a layer.
+pub struct Layers {
+    priv list: Vec<Layer>
+    /// For each one its place in the order, from weak to strong.
+    priv ranks: Vec<u32>
+}
+
+priv struct Layer {
+    /// None for one without a name, which nobody can find again.
+    name: Option<str>
+    inside: Vec<u32>
+    /// The condition around the place that names it first, if nobody knows whether that counts.
+    condition: Option<str>
+}
+
+priv const NO_LAYER: u32 = 0
+
+/// `is_unsure`: its place in the order depends on a condition that is not known.
+@derive(Copy)
+priv struct FoundLayer { layer: u32, is_unsure: bool }
+
+fn Layers.new() -> Layers { Layers { list: [Layer { name: .None, inside: [], condition: .None }], ranks: [0] } }
+
+/// The layer with this name in `parent`, which is new if nothing has named it before.
+fn Layers.find(mut l: Layers, parent: u32, name: str, condition: Option<str>) -> FoundLayer {
+    let inside = l.list[parent.to_u64()].inside.clone()
+    for i in 0..inside.len() {
+        let at = inside[i].to_u64()
+        if l.list[at].name != .Some(name.clone()) { continue }
+        // Without that condition, this would be the first place, and it would come after the others.
+        let is_moved = l.list[at].condition.is_some() && l.list[at].condition != condition
+        let is_unsure = is_moved && i + 1 < inside.len()
+        if is_moved && (is_unsure || condition.is_none()) { l.list[at].condition = .None }
+        return FoundLayer { layer: inside[i], is_unsure }
+    }
+    FoundLayer { layer: l.add(parent, .Some(name.clone()), condition), is_unsure: false }
+}
+
+fn Layers.add(mut l: Layers, parent: u32, name: Option<str>, condition: Option<str>) -> u32 {
+    let new = l.list.len().to_u32()
+    l.list.push(Layer { name: name.clone(), inside: [], condition: condition.clone() })
+    l.list[parent.to_u64()].inside.push(new)
+    new
+}
+
+/// Section 6.4.4.1: in the order of their first names, and what is in a layer but in none of its layers comes last.
+fn Layers.sort(mut l: Layers) {
+    l.ranks = Vec.filled(l.list.len(), 0)
+    let left = l.list.len().to_u32()
+    let open = [NO_LAYER].to_vec()
+    // From strong to weak.
+    while open.try_pop() is .Some(at) {
+        left -= 1
+        l.ranks[at.to_u64()] = left
+        for one in l.list[at.to_u64()].inside { open.push(one) }
+    }
+}
+
+/// The levels of the cascade from weak to strong: the browser, attributes such as `fill`, the layers, the `style` attribute, and the layers
+/// the other way round for `!important`. The browser has no `!important` for our tags, and React cannot set it inline.
+priv const BROWSER: u32 = 0
+/// Attributes such as `fill`: CSS Cascading and Inheritance 5, section 6.5, "author presentational hint origin". `revert` counts it to the project, and `revert-layer` does not.
+priv const HINTS: u32 = 1
+
+fn Layers.normal(l: Layers, layer: u32) -> u32 { l.ranks[layer.to_u64()] + 2 }
+
+fn Layers.inline(l: Layers) -> u32 { l.list.len().to_u32() + 2 }
+
+fn Layers.important(l: Layers, layer: u32) -> u32 { l.inline() + l.list.len().to_u32() - l.ranks[layer.to_u64()] }

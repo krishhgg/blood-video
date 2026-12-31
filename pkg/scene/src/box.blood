@@ -24,6 +24,16 @@ priv enum Content {
     Lines,
     /// The natural size of the image, and its place in the list of images.
     Image { width: i64, height: i64, image: u64 },
+    /// An `<svg>`, and its natural size.
+    Drawing { width: i64, height: i64 },
+}
+
+/// The natural size of an image or a drawing. Their boxes have the same rules.
+priv fn natural_size(c: Content) -> Option<(i64, i64)> {
+    match c {
+        .Image { width, height, .. } | .Drawing { width, height } => .Some((width, height)),
+        _ => .None,
+    }
 }
 
 priv struct LayoutBox {
@@ -62,12 +72,15 @@ priv struct LayoutBox {
     /// For `Lines`, the places of the children in the tree.
     inline: Vec<u64>
     paragraph: Paragraph
+    /// What is in an `<svg>`.
+    drawing: Drawing = Drawing {}
 }
 
 priv struct Builder {
     boxes: Vec<LayoutBox>
     /// Means that no class can have an effect.
     allows_classes: bool
+    matches: Matches
     found: Findings
     choices: Choices
     /// The last character so far, as it is shown, for `capitalize`. Text goes on in and after an absolute box. At
@@ -80,20 +93,15 @@ priv struct Builder {
     holds_blocks: bool = false
 }
 
-/// The element around a composition. The outermost elements of a project are items of this column. Recorded from the
-/// output of an installed copy, version 4.0.550, on Linux x64 with Chromium 158.
-priv fn page_style() -> Style {
-    Style { display: .Flex, position: .Absolute, direction: Direction { column: true }, inset: Four.all(Size.Set(.Px(0.0))), width: .Set(.Percent(100.0)), height: .Set(.Percent(100.0)) }
-}
-
 /// Whether heights in % of the children refer to the box around this one.
 priv fn passes_height(b: LayoutBox) -> bool { b.is_anonymous || b.holds_blocks }
 
-/// The box at 0 has the style `host`, and is as large as the frame.
-priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, allows_classes: bool, move host: Style, move found: Findings) -> Builder {
-    let b = Builder { boxes: [], allows_classes, found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
+/// The box at 0 is the element around the video, as large as the frame.
+priv fn build(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, allows_classes: bool, move matches: Matches, move found: Findings) -> Builder {
+    let style = matches.page.clone()
+    let b = Builder { boxes: [], allows_classes, matches, found: move found, choices: Choices { lists: Map.new(), files: Map.new(), searches: 0 } }
     let root = LayoutBox {
-        place: ROOT, is_anonymous: false, owner: 0, was_inline: false, source: .None, content: if host.display == .Flex { Content.Flex } else { Content.Blocks }, style: host, isolated: true, children: [], inline: [], paragraph: Paragraph {}
+        place: ROOT, is_anonymous: false, owner: 0, was_inline: false, source: .None, content: if style.display == .Flex { Content.Flex } else { Content.Blocks }, style, isolated: true, children: [], inline: [], paragraph: Paragraph {}
     }
     b.boxes.push(move root)
     fill(t, images, faces, 0, mut b)
@@ -116,9 +124,9 @@ priv struct Made { place: u64, style: Style, computed: Vec<Style> = [] }
 
 /// The style of an element in the box at `parent`. What it inherits is what the project wrote there. That is not always the
 /// style of the box: an inline block is a block in layout, and an inline element with blocks in it loses its width.
-priv fn child_style(n: Node, parent: u64, has_parent: bool, mut b: Builder) -> Style {
-    if !b.boxes[parent].computed.is_empty() { return style_of(n, b.boxes[parent].computed[0], has_parent, b.allows_classes, mut b.found) }
-    style_of(n, b.boxes[parent].style, has_parent, b.allows_classes, mut b.found)
+priv fn child_style(n: Node, place: u64, parent: u64, mut b: Builder) -> Style {
+    if !b.boxes[parent].computed.is_empty() { return style_of(n, place, b.matches, b.boxes[parent].computed[0], b.allows_classes, mut b.found) }
+    style_of(n, place, b.matches, b.boxes[parent].style, b.allows_classes, mut b.found)
 }
 
 /// Whether a text makes a line. Spaces that `white-space` keeps do, but in a flex box they never make an item.
@@ -179,12 +187,15 @@ priv fn styles_in(t: Tree, at: u64, mut b: Builder) -> (Vec<Made>, bool, Vec<u64
             made.push(Made { place, style: Style { display: .Inline } })
             continue
         }
-        let style = child_style(n, at, b.boxes[at].place != ROOT, mut b)
+        let style = child_style(n, place, at, mut b)
         let computed: Vec<Style> = []
-        if style.display == .None { continue }
+        if style.display == .None {
+            refuse_hidden(t, place, false, mut b.found)
+            continue
+        }
         if is_flex && n.text != "br" && style.position != .Absolute { style.display = style.display.out_of_line() }
-        if !is_flex && style.position != .Absolute && is_inline_element(n, style) && holds_block(mut b.holders, t, place, style) {
-            let has_text = holds_line(mut b.holders, t, place, style)
+        if !is_flex && style.position != .Absolute && is_inline_element(n, style) && holds_block(mut b.holders, t, b.matches, place, style) {
+            let has_text = holds_line(mut b.holders, t, b.matches, place, style)
             computed.push(style.clone())
             style = as_block(move style, b.boxes[around].style.text, has_text, n.source, mut b.found)
             holders.push(place)
@@ -233,7 +244,7 @@ priv fn open_anonymous(t: Tree, at: u64, move inline: Vec<u64>, mut b: Builder) 
 /// Makes a box from `made`, whose style is empty then, and all that is in it.
 priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, mut made: Made, mut b: Builder) {
     let at = open_box(t, images, parent, made.place, std.mem.replace(mut made.style, Style {}), std.mem.take(mut made.computed), mut b)
-    if !(b.boxes[at].content is .Image { .. }) { fill(t, images, faces, at, mut b) }
+    if natural_size(b.boxes[at].content).is_none() { fill(t, images, faces, at, mut b) }
 }
 
 priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move style: Style, move computed: Vec<Style>, mut b: Builder) -> u64 {
@@ -246,7 +257,11 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
+    let drawing = if n.text == "svg" { drawing_of(t, place, style, b.matches, b.allows_classes, mut b.found) } else { Drawing {} }
+    let content = if n.text == "img" { image_content(n, images, mut b.found) } else if n.text == "svg" {
+        let (width, height) = svg_size(n, style, drawing, mut b.found)
+        Content.Drawing { width, height }
+    } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
@@ -265,7 +280,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     let block = if b.boxes[parent].holds_blocks { b.boxes[parent].block } else { parent }
     if style.position != .Absolute { b.last = 0 }
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, computed, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
+    b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, holds_blocks, block, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), source: n.source.clone(), style, computed, content, isolated, children: [], inline: [], paragraph: Paragraph {}, drawing })
     at
 }
 
@@ -293,7 +308,7 @@ priv fn mark_widths(mut boxes: Vec<LayoutBox>) {
     for i in 0..boxes.len() {
         let at = boxes.len() - 1 - i
         for child in boxes[at].children {
-            if boxes[child].content is .Image { .. } || has_image[child] { has_image[at] = true }
+            if natural_size(boxes[child].content).is_some() || has_image[child] { has_image[at] = true }
             if boxes[at].holds_blocks && (boxes[child].is_anonymous || boxes[child].has_lines) { boxes[at].has_lines = true }
         }
     }

@@ -181,7 +181,7 @@ priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item:
     let free = room - item.cross_margin.0 - item.cross_margin.1
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
     if s.width == .Auto && boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
-    if boxes[item.at].content is .Image { .. } { return .None }
+    if natural_size(boxes[item.at].content).is_some() { return .None }
     let widths = child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?
     .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(inside.width), frame))
 }
@@ -418,7 +418,7 @@ priv fn has_image_share(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool f
     for child in boxes[at].children {
         let c = boxes[child].style
         if c.position == .Absolute { continue }
-        if boxes[child].content is .Image { .. } {
+        if natural_size(boxes[child].content).is_some() {
             if c.height.is_share() || c.min_height.is_share() || c.max_height.is_share() { return true }
         } else if has_image_share(boxes, child, mut l)? { return true }
     }
@@ -435,7 +435,7 @@ priv fn has_plain_columns(boxes: Vec<LayoutBox>, at: u64, columns: u64, mut l: L
         let c = boxes[child].style
         if c.position == .Absolute { continue }
         count += 1
-        if (c.align_self ?? s.align_items) == .Baseline || boxes[child].content is .Image { .. } { return false }
+        if (c.align_self ?? s.align_items) == .Baseline || natural_size(boxes[child].content).is_some() { return false }
         for size in [c.width, c.min_width, c.max_width, c.height, c.min_height, c.max_height, c.margin.a, c.margin.b, c.margin.c, c.margin.d] {
             if size.is_share() { return false }
         }
@@ -469,7 +469,7 @@ priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fa
         let c = boxes[child].style
         let only_moves = if c.position == .Absolute { c.inset.a == .Auto || c.inset.c == .Auto || c.height != .Auto } else { boxes[at].content == .Blocks }
         if !only_moves && (c.margin.a.is_share() || c.margin.c.is_share()) { return true }
-        if boxes[child].content is .Image { .. } && (c.padding.a.is_share() || c.padding.c.is_share()) { return true }
+        if natural_size(boxes[child].content).is_some() && (c.padding.a.is_share() || c.padding.c.is_share()) { return true }
         if has_share_down(boxes, child, mut l)? { return true }
     }
     false
