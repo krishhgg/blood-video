@@ -567,19 +567,28 @@ fn Painter.push_letters(mut p: Painter, faces: Vec<Face>, at: u64) {
 /// not upright. The control points of a letter lie around it, so this can be true for one that ends just before the edge.
 fn Painter.letters_cross(p: Painter, faces: Vec<Face>, shape: bvideo.contract.RoundedRect) -> bool {
     let m = p.map()
+    if m[1] == 0.0 && m[2] == 0.0 { return false }
+    let first = p.commands.len()
+    while first > 0 && p.commands[first - 1] != .PushMask { first -= 1 }
+    p.letter_reaches(faces, first, shape)
+}
+
+/// Whether one of the letters from this command on, or a line around one, reaches over the edge of this shape. One that is closer to it than a
+/// pixel counts too, unless the page is not scaled or turned there, because the edge is on whole pixels then.
+fn Painter.letter_reaches(p: Painter, faces: Vec<Face>, first: u64, shape: bvideo.contract.RoundedRect) -> bool {
+    let m = p.map()
     let area = (m[0] * m[3] - m[1] * m[2]).abs()
-    if (m[1] == 0.0 && m[2] == 0.0) || area == 0.0 { return false }
+    if area == 0.0 { return false }
+    let pixel = if (m[0], m[1], m[2], m[3]) == (1.0, 0.0, 0.0, 1.0) { 0.0 } else { 1.0 }
     // A pixel, across each pair of edges. A round corner leaves less than a third of its radius free.
     let r = shape.radii
     let largest = 0.0f64
     for c in [r.top_left, r.top_right, r.bottom_right, r.bottom_left] { largest = std.f64.max(largest, std.f64.max(c.x.to_f64(), c.y.to_f64())) }
     let corner = largest * 0.3
-    let (across, down) = (std.f64.hypot(m[2], m[3]) / area + corner, std.f64.hypot(m[0], m[1]) / area + corner)
+    let (across, down) = (pixel * std.f64.hypot(m[2], m[3]) / area + corner, pixel * std.f64.hypot(m[0], m[1]) / area + corner)
     let (left, top) = (shape.rect.x.to_f64() + across, shape.rect.y.to_f64() + down)
     let (right, bottom) = ((shape.rect.x + shape.rect.width).to_f64() - across, (shape.rect.y + shape.rect.height).to_f64() - down)
-    let i = p.commands.len()
-    while i > 0 && p.commands[i - 1] != .PushMask {
-        i -= 1
+    for i in first..p.commands.len() {
         // Half of a line lies outside of the letter, and its longest corner reaches four times as far.
         let (file, size, glyphs, more) = match p.commands[i] {
             .DrawGlyphs { font: file, size, glyphs, .. } => (file, size, glyphs.clone(), 0.0f64),
@@ -645,7 +654,14 @@ fn Painter.mask_letters(mut p: Painter, faces: Vec<Face>, at: u64) {
         }
         return
     }
-    for child in p.boxes[at].children.clone() { if p.has_flat_letters(child) { p.mask_letters(faces, child) } }
+    for child in p.boxes[at].children.clone() {
+        if !p.has_flat_letters(child) { continue }
+        let first = p.commands.len()
+        p.mask_letters(faces, child)
+        if p.boxes[child].style.clips && p.letter_reaches(faces, first, p.inside(child)) {
+            p.refuse(child, "background-clip", "an element with `overflow: hidden` that cuts its letters is not supported inside of one with `background-clip: text`: a browser can show the letters whole there", "Put `overflow: hidden` on the element with `background-clip: text`, or make this one large enough for its text.")
+        }
+    }
 }
 
 /// Whether the letters of a box belong into the mask of an element around it. How a box counts that is moved or drawn as a
