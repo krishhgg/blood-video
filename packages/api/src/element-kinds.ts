@@ -6,6 +6,7 @@
 import { addPagePart, tellOffscreen } from "./environment.ts";
 import { timeFollowsVideo } from "./host.ts";
 import { classNamed, classString, declared, hasName, isMadeAs, madeAs, parentOf } from "./kinds.ts";
+import { isListClass } from "./lists.ts";
 import { missingFunction } from "./missing-function.ts";
 import { refuse } from "./problem.ts";
 import { parentOfClass } from "./tag-classes.ts";
@@ -43,7 +44,7 @@ export function prototypeOfClass(name: string, own: object | null = null): objec
   if (before !== undefined) return before;
   const parent = parentOf(name);
   const above = parent === null ? Object.prototype : prototypeOfClass(parent);
-  const target = Object.create(above, { ...(name === "Node" ? CONSTANTS : {}), ...classString(name) }) as object;
+  const target = Object.create(above, { ...(name === "Node" ? CONSTANTS : {}), ...classString(name), ...(isListClass(name) ? { [Symbol.iterator]: { value: Array.prototype.values, writable: true, configurable: true } } : {}) }) as object;
   const constructorOf = () => own ?? classNamed(name) ?? report(`${name}.prototype.constructor`);
   const method = (by: string, part: string) => missingFunction(`${by}.prototype.${part}`, "this part of the browser is not supported", FIX);
   const made = new Proxy(target, {

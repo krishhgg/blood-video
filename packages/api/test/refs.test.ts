@@ -305,8 +305,8 @@ const MORE = await scriptOf(`
       return h("main", { ref: to("all") }, h("p", { key: "p" }, text), h("div", { key: "a", ref: to("a") }, "text", h("i", { ref: to("inA") })), ...(frame ? ["c", "b"] : ["b", "c"]).map((key) => h("div", { key, ref: to(key) })));
     },
     ...Object.fromEntries(Object.entries({
-      looksInClass: () => "closest" in Element.prototype, describes: () => Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style"), listsClass: () => Object.keys(Node.prototype), unknownStatic: () => SVGElement.DOCUMENT_POSITION_BEFORE, looksStatic: () => "observedAttributes" in HTMLElement, writesStatic: () => { Node.TEXT_NODE = 4; }, endless: (el) => { el.style.opacity = "1e400"; return el.style.opacity; }, endlessTurn: (el) => { el.style.transform = "rotate(1e400deg)"; return el.style.transform; },
-      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.supports("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: () => HTMLElement.prototype.click, cssText: (el) => el.style.cssText,
+      looksInClass: () => "closest" in Element.prototype, describes: () => Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style"), describesAndReads: (el) => Object.getOwnPropertyDescriptor(HTMLElement.prototype, "title").get.call(el), readsInClass: () => HTMLElement.prototype.title, listsClass: () => Object.keys(Node.prototype), unknownStatic: () => SVGElement.DOCUMENT_POSITION_BEFORE, looksStatic: () => "observedAttributes" in HTMLElement, writesStatic: () => { Node.TEXT_NODE = 4; }, endless: (el) => { el.style.opacity = "1e400"; return el.style.opacity; }, endlessTurn: (el) => { el.style.transform = "rotate(1e400deg)"; return el.style.transform; },
+      innerHTML: (el) => { el.innerHTML = "x"; }, orderOfNothing: (el) => el.compareDocumentPosition(null), offsetWidth: (el) => el.offsetWidth, classList: (el) => el.classList.supports("x"), patches: () => { HTMLElement.prototype.focus = () => {}; }, takes: (el) => HTMLElement.prototype.click.call(el), cssText: (el) => el.style.cssText,
       style: (el) => { el.style = "color: red"; }, lists: (el) => Object.keys(el.style), unknownStyle: (el) => el.style.accentColor, color: (el) => { el.style.color = "#fff"; return el.style.color; },
       digits: (el) => { el.style.width = "0.012345678px"; return el.style.width; }, part: (el) => { el.style.margin = "1px"; return el.style.marginTop; },
       undefinedValue: (el) => { el.style.animationName = undefined; }, important: (el) => { el.style.color = "red !important"; }, event: (el) => el.setAttribute("onclick", "x"),
@@ -355,11 +355,15 @@ test("what classList writes is in the picture until React writes the class again
 });
 
 test("what is not certain or not supported is an error with its name, also if the project catches it", async () => {
-  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "looksInClass", "describes", "listsClass", "unknownStatic", "looksStatic", "writesStatic", "endless", "endlessTurn", "style", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
+  for (const name of ["innerHTML", "orderOfNothing", "offsetWidth", "classList", "cssText", "patches", "takes", "describesAndReads", "readsInClass", "listsClass", "writesStatic", "endless", "endlessTurn", "style", "lists", "unknownStyle", "color", "digits", "part", "undefinedValue", "important", "event", "caught", "oldValue"]) {
     const { errors } = await (await more())(`refuses-${name}`, 0);
     assert.match(errors.join(), /^(BV3006 div ref: |BV3007 (the list of what is in )?(Node|DOMTokenList|(HTML|SVG)?Element)\b)[^,]*$/, name);
   }
   assert.deepEqual((await (await more())("Removes", 0)).errors, []);
+});
+
+test("a look at a class or its prototype is no error, as recorded in fixtures/kinds/page-questions.mjs", async () => {
+  for (const name of ["looksInClass", "describes", "unknownStatic", "looksStatic"]) assert.deepEqual((await (await more())(`refuses-${name}`, 0)).errors, [], name);
 });
 
 test("a count that was in the picture of an earlier frame is told, also if only a later one is asked for", async () => {

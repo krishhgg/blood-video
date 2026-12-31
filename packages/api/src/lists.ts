@@ -12,6 +12,8 @@ const own = (value: unknown) => ({ value, writable: true, enumerable: true, conf
 const tagged = (name: string) => ({ [Symbol.toStringTag]: { value: name, configurable: true } });
 const names = new Set(WINDOW_LISTS.trim().split(/\s+/));
 const iterable = new Set(WINDOW_ITERABLE.trim().split(/\s+/));
+/** Two elements are lists too, a form and a <select>. */
+export const isListClass = (name: string): boolean => names.has(name);
 /** https://webidl.spec.whatwg.org/#js-iterable: only a class that is declared as iterable has them. core-js looks for each while it loads. */
 const OF_ITERABLE = ["keys", "values", "entries", "forEach"];
 

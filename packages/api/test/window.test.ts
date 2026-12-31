@@ -84,7 +84,7 @@ const REFUSED: Record<string, [code: string, feature: string]> = {
   freezes: ["(Object.freeze(window), 1)", "Object.freeze(), Object.seal() or Object.preventExtensions() on window"],
   described: ["Object.getOwnPropertyDescriptor(window, 'fetch')", "window.fetch"],
   bare: ["location", "location"],
-  canvasPrototype: ["HTMLCanvasElement.prototype.toBlob", "HTMLCanvasElement.prototype.toBlob"],
+  canvasPrototype: ["HTMLCanvasElement.prototype.toBlob()", "HTMLCanvasElement.prototype.toBlob()"],
   offscreenPart: ["new OffscreenCanvas(1, 1).convertToBlob()", "OffscreenCanvas.convertToBlob"],
   offscreenKind: ["new OffscreenCanvas(1, 1).getContext('webgl')", "OffscreenCanvas.getContext()"],
   navigatorPart: ["navigator.permissions.query({ name: 'midi' })", "navigator.permissions.query"],
