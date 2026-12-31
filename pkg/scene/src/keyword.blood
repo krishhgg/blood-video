@@ -143,15 +143,44 @@ priv fn copy_value(name: str, from: Style, mut to: Style) -> () fails { UnknownP
         },
         "row-gap" => to.row_gap = from.row_gap,
         "column-gap" => to.column_gap = from.column_gap,
-        "justify-content" => to.justify = from.justify,
-        "align-content" => to.align_content = from.align_content,
-        "align-items" => to.align_items = from.align_items,
+        "justify-content" => {
+            to.justify = from.justify
+            to.justify_stretches = from.justify_stretches
+            to.justify_names_start = from.justify_names_start
+        },
+        "align-content" => {
+            to.align_content = from.align_content
+            to.content_names_start = from.content_names_start
+        },
+        "align-items" => {
+            to.align_items = from.align_items
+            to.items_are_normal = from.items_are_normal
+            to.items_name_start = from.items_name_start
+        },
         "align-self" => {
             to.align_self = from.align_self
             to.self_is_normal = from.self_is_normal
+            to.self_names_start = from.self_names_start
         },
-        "justify-items" => to.justifies_items = from.justifies_items,
-        "justify-self" => to.justifies_self = from.justifies_self,
+        "justify-items" => to.justify_items = from.justify_items,
+        "justify-self" => to.justify_self = from.justify_self,
+        "grid-template-columns" => to.grid.columns = from.grid.columns.clone(),
+        "grid-template-rows" => to.grid.rows = from.grid.rows.clone(),
+        "grid-auto-columns" => to.grid.more_columns = from.grid.more_columns.clone(),
+        "grid-auto-rows" => to.grid.more_rows = from.grid.more_rows.clone(),
+        "grid-row" => {
+            to.place.a = from.place.a
+            to.place.c = from.place.c
+        },
+        "grid-column" => {
+            to.place.b = from.place.b
+            to.place.d = from.place.d
+        },
+        "grid-area" => to.place = from.place,
+        "grid-row-start" => to.place.a = from.place.a,
+        "grid-column-start" => to.place.b = from.place.b,
+        "grid-row-end" => to.place.c = from.place.c,
+        "grid-column-end" => to.place.d = from.place.d,
         "overflow" => {
             to.clips = from.clips
             to.shows_overflow = !from.clips
@@ -196,7 +225,8 @@ priv fn copy_border(name: str, from: Four<Side>, mut to: Four<Side>) -> () fails
 }
 
 /// Every property that `Style` has a value for, without those that stand for several.
-priv const EVERY: [str; 77] = [
+priv const EVERY: [str; 85] = [
+    "grid-template-columns", "grid-template-rows", "grid-auto-columns", "grid-auto-rows", "grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end",
     "color", "font-size", "font-family", "font-weight", "font-style", "list-style-type", "list-style-image", "font-kerning", "line-height", "letter-spacing", "text-align", "text-transform", "white-space", "vertical-align", "display", "position", "z-index", "box-sizing", "width", "height", "min-width", "min-height", "max-width", "max-height",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "top", "right", "bottom", "left",
     "border-top-width", "border-top-style", "border-top-color", "border-right-width", "border-right-style", "border-right-color", "border-bottom-width", "border-bottom-style", "border-bottom-color", "border-left-width", "border-left-style", "border-left-color",
@@ -205,7 +235,7 @@ priv const EVERY: [str; 77] = [
 ]
 
 priv fn is_supported_shorthand(name: str) -> bool {
-    name is "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
+    name is "grid-row" | "grid-column" | "grid-area" | "margin" | "padding" | "inset" | "border" | "border-top" | "border-right" | "border-bottom" | "border-left" | "border-width" | "border-style" | "border-color" | "border-radius" | "flex" | "gap" | "background" | "list-style"
 }
 
 /// The two parts of `overflow` and of `white-space` are one value here.

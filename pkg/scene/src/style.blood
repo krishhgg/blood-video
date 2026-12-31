@@ -210,21 +210,35 @@ pub struct Style {
     pub direction: Direction = Direction {}
     pub wrap: Wrap = .NoWrap
     pub justify: Spread = .Start
-    /// None for `normal`, which is `stretch` in a flex box.
+    /// Whether `justify-content` is `normal` or `stretch`. In a flex box both are `flex-start`, but not in a grid.
+    pub justify_stretches: bool = true
+    /// None for `normal`, which is `stretch` in a flex box and in a grid.
     pub align_content: Option<Spread> = .None
     pub align_items: Align = .Stretch
+    /// Whether these three, and `align-self`, have the word `start` or `end`. They are `flex-start` and `flex-end`,
+    /// except in a flex box that is reversed.
+    pub justify_names_start: bool = false
+    pub content_names_start: bool = false
+    pub items_name_start: bool = false
+    pub self_names_start: bool = false
+    /// Whether `align-items` is `normal`. That is `stretch`, except for images in a grid.
+    pub items_are_normal: bool = true
     pub align_self: Option<Align> = .None
     /// Whether `align-self` is the word `normal`. That is `stretch`, except for absolute images.
     pub self_is_normal: bool = false
-    /// Whether `justify-items` or `justify-self` would move or shrink boxes in a block layout.
-    pub justifies_items: bool = false
-    pub justifies_self: bool = false
     pub grow: f64 = 0.0
     pub shrink: f64 = 1.0
     /// `Auto` takes the width or height.
     pub basis: Size = .Auto
     pub row_gap: Length = ZERO
     pub column_gap: Length = ZERO
+
+    pub grid: Grid = Grid {}
+    /// `justify-items`. The initial value is `legacy`, which is `normal` unless a parent says more.
+    pub justify_items: Justify = .Normal
+    pub justify_self: Justify = .Auto
+    /// `grid-row-start`, `grid-column-start`, `grid-row-end` and `grid-column-end`, in the order of `grid-area`.
+    pub place: Four<GridLine> = Four { a: .Auto, b: .Auto, c: .Auto, d: .Auto }
 
     /// `overflow: hidden`
     pub clips: bool = false

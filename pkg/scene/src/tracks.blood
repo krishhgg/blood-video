@@ -1,0 +1,131 @@
+/// Reads the tracks and lines of a grid, from CSS Grid Layout 2, chapters 7 and 8.
+namespace bvideo.scene
+
+/// More tracks than this, or a line further away, are not read. Browsers have a limit too, and none is written down.
+priv const MOST_TRACKS: u64 = 1000
+
+/// One side of `minmax()`, or both sides of a track.
+@derive(Copy, Eq, Show)
+pub enum Breadth {
+    Set(Length),
+    Auto,
+    /// `min-content` and `max-content`
+    Least,
+    Most,
+    /// A number of `fr`.
+    Share(f64),
+}
+
+/// A column or a row, from `minmax(least, most)`. `repeats` if the grid has other tracks with a
+/// name, does not name this one, and has at least two more such tracks on one side than sizes in `grid-auto-rows` or `grid-auto-columns`.
+@derive(Eq, Show)
+pub struct Track { pub least: Breadth = .Auto, pub most: Breadth = .Auto, pub repeats: bool = false }
+
+/// Where an item starts or ends.
+@derive(Copy, Eq, Show)
+pub enum GridLine {
+    Auto,
+    /// Counts from 1. Below 0 it counts from the end.
+    At(i64),
+    Span(u64),
+}
+
+/// `justify-items` and `justify-self`: where an item of a grid is in its columns. `Auto` takes the value of the grid.
+@derive(Copy, Eq, Show)
+pub enum Justify { Auto, Normal, Stretch, Start, End, Center, Baseline }
+
+/// What a grid has of its own. The tracks that no property names repeat `more_columns` and `more_rows`.
+@derive(Eq, Show)
+pub struct Grid {
+    pub columns: Vec<Track> = []
+    pub rows: Vec<Track> = []
+    /// Empty stands for `auto`.
+    pub more_columns: Vec<Track> = []
+    pub more_rows: Vec<Track> = []
+}
+
+/// A list of tracks, with `repeat()` written out.
+priv fn read_tracks(mut v: Values, em: f64) -> Vec<Track> fails { BadValue } {
+    let out: Vec<Track> = []
+    if v.take_word("none") { return out }
+    while out.is_empty() || !v.is_empty() {
+        if v.take(.Open("repeat")) {
+            // `auto-fill` and `auto-fit` depend on the width of the grid.
+            let .Number { value: n, whole: true } = v.next()? else { fail BadValue {} }
+            if n < 1.0 || n > MOST_TRACKS.to_f64() { fail BadValue {} }
+            v.expect(.Comma)?
+            let some: Vec<Track> = []
+            while !v.take(.Close) { some.push(read_track(mut v, em)?) }
+            if some.is_empty() || out.len() + n.to_u64() * some.len() > MOST_TRACKS { fail BadValue {} }
+            for _ in 0..n.to_u64() { for track in some { out.push(track.clone()) } }
+        } else {
+            out.push(read_track(mut v, em)?)
+        }
+    }
+    if out.len() > MOST_TRACKS { fail BadValue {} }
+    out
+}
+
+/// `grid-auto-columns` and `grid-auto-rows`, which have no `none` and no `repeat()`.
+priv fn read_more_tracks(mut v: Values, em: f64) -> Vec<Track> fails { BadValue } {
+    let out: Vec<Track> = []
+    while out.is_empty() || !v.is_empty() { out.push(read_track(mut v, em)?) }
+    if out.len() > MOST_TRACKS { fail BadValue {} }
+    out
+}
+
+priv fn read_track(mut v: Values, em: f64) -> Track fails { BadValue } {
+    if v.take(.Open("minmax")) {
+        let least = read_breadth(mut v, em)?
+        // Only the upper side can be a share.
+        if least is .Share(_) { fail BadValue {} }
+        v.expect(.Comma)?
+        let most = read_breadth(mut v, em)?
+        v.expect(.Close)?
+        return Track { least, most }
+    }
+    let both = read_breadth(mut v, em)?
+    Track { least: if both is .Share(_) { .Auto } else { both }, most: both }
+}
+
+priv fn read_breadth(mut v: Values, em: f64) -> Breadth fails { BadValue } {
+    for (word, value) in [("auto", Breadth.Auto), ("min-content", .Least), ("max-content", .Most)] {
+        if v.take_word(word) { return value }
+    }
+    if !v.is_empty() && v.tokens[v.at] is .Dimension { number, unit: "fr" } {
+        let share = number
+        if share < 0.0 { fail BadValue {} }
+        v.at += 1
+        return .Share(share)
+    }
+    .Set(read_extent(mut v, em)?)
+}
+
+/// One to `most` lines with slashes between them. Those that are left out are `auto`, because no line has a name.
+priv fn read_lines(mut v: Values, most: u64) -> [GridLine; 4] fails { BadValue } {
+    let out: [GridLine; 4] = [.Auto, .Auto, .Auto, .Auto]
+    let n = 0u64
+    while true {
+        if n == most { fail BadValue {} }
+        out[n] = read_grid_line(mut v)?
+        n += 1
+        if !v.take(.Slash) { return out }
+    }
+    out
+}
+
+priv fn read_grid_line(mut v: Values) -> GridLine fails { BadValue } {
+    if v.take_word("auto") { return .Auto }
+    let is_span = v.take_word("span")
+    let .Number { value: n, whole: true } = v.next()? else { fail BadValue {} }
+    // `2 span` is the same as `span 2`.
+    let spans = is_span || v.take_word("span")
+    let limit = MOST_TRACKS.to_f64()
+    if n == 0.0 || n > limit || n < -limit || (spans && n < 0.0) { fail BadValue {} }
+    if spans { .Span(n.to_u64()) } else { .At(n.to_i64()) }
+}
+
+/// `justify-items` and `justify-self`. The words `left` and `right` are not read, and a grid refuses baselines.
+priv fn read_justify(mut v: Values) -> Justify fails { BadValue } {
+    pick(mut v, [("normal", Justify.Normal), ("stretch", .Stretch), ("start", .Start), ("flex-start", .Start), ("self-start", .Start), ("end", .End), ("flex-end", .End), ("self-end", .End), ("center", .Center), ("baseline", .Baseline)])?
+}
