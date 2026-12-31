@@ -8,8 +8,8 @@ export const EVERY_NUMBER = new RegExp(`(?<![\\w#.-])${NUMBER}`, "gi");
 /** CSS has fewer blanks than JavaScript. One that does not break the line is none. */
 export const trimmed = (text: string): string => text.replace(/^[ \t\r\n\f]+|[ \t\r\n\f]+$/g, "");
 
-/** Not calculated here, so nobody knows what is in them. The words are for every property. */
-const UNSURE = /\b(?:calc|var|env|min|max|clamp|attr|url)\(|[\\"']|\/\*|^(?:inherit|initial|unset|revert|revert-layer)$/i;
+/** Texts, comments, words for every property, and a colour or `at` without a blank before it. */
+const UNSURE = /[\\"']|\/\*|^(?:inherit|initial|unset|revert|revert-layer|revert-rule)$|[^ \t\r\n\f(]#|[\d%.a-z]at[ \t\r\n\f]/i;
 const isNumber = (text: string) => new RegExp(`^${NUMBER}$`, "i").test(text);
 const isShare = (text: string) => new RegExp(`^${NUMBER}%?$`, "i").test(text);
 const isZero = (text: string) => isNumber(text) && Number(text) === 0;
@@ -63,17 +63,28 @@ const BOXES = /^(?:(?:border|padding|content|margin|fill|stroke|view)-box)$/i;
 /** The functions of a list, or null if there is something else between them. */
 function functionsOf(text: string): [name: string, inside: string][] | null {
   const found: [string, string][] = [];
-  const rest = text.replace(/([a-z][a-z0-9-]*)\(((?:[^()]|\([^()]*\))*)\)/gi, (_, name: string, inside: string) => {
+  const rest = text.replace(/([a-z][a-z0-9-]*)\(([^()]*)\)/gi, (_, name: string, inside: string) => {
     found.push([name.toLowerCase(), trimmed(inside)]);
     return " ";
   });
   return found.length > 0 && trimmed(rest) === "" ? found : null;
 }
 
+/**
+ * Whether a value is written in a way that is not judged or calculated here. CSS gets new functions, so there is no list of those: brackets
+ * inside brackets, a bracket that does not close, and every function that is not in the tables above.
+ */
+export function isUnsure(text: string): boolean {
+  if (UNSURE.test(text)) return true;
+  const rest = text.replace(/([a-z][\w-]*)\([^()]*\)/gi, (all, name: string) => ([TRANSFORMS, FILTERS, SHAPES].some((table) => Object.hasOwn(table, name.toLowerCase())) || OTHER_SHAPES.includes(name.toLowerCase()) ? " " : all));
+  // A function name that stands apart from its bracket is certainly none.
+  return /[\w-]\(/.test(rest) || (text.match(/\(/g) ?? []).length !== (text.match(/\)/g) ?? []).length;
+}
+
 /** Whether CSS certainly does not know this value of the property. A browser then leaves it out. `false` is no promise that it does. */
 export function isUnknown(name: string, text: string): boolean {
   if (text === "") return true;
-  if (UNSURE.test(text)) return false;
+  if (isUnsure(text)) return false;
   if (name === "opacity") return !isShare(text);
   if (/^none$/i.test(text)) return false;
   if (name === "clip-path") {

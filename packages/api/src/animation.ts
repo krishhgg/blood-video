@@ -2,7 +2,7 @@
 // Only for what can be mixed number by number. Everything else is an error with its name. Only if the time follows the video.
 // The rules are those of https://www.w3.org/TR/web-animations-1/ (WA below) and https://www.w3.org/TR/css-easing-2/.
 // What `motion` asks for, and what Chrome shows, is in test/observed-animations.json.
-import { EVERY_NUMBER, isUnknown, limitsOf, trimmed } from "./animation-values.ts";
+import { EVERY_NUMBER, isUnknown, isUnsure, limitsOf, trimmed } from "./animation-values.ts";
 import { Easing } from "./easing.ts";
 import { elementOf } from "./element.ts";
 import { videoTime } from "./environment.ts";
@@ -93,7 +93,7 @@ function mix(name: string, a: string, b: string, part: number): string {
   if (a === b) return a;
   const [before, after] = [a, b].map((text) => (text.match(EVERY_NUMBER) ?? []).map(Number)) as [number[], number[]];
   const [form, other] = [a, b].map((text) => text.replace(EVERY_NUMBER, "0").replace(/\s+/g, " "));
-  if (form !== other || NOT_BY_NUMBER.test(a) || before.length === 0) return stop(`${name} from ${a} to ${b} in animate()`, "only values with the same functions and units in the same order can be mixed");
+  if (form !== other || NOT_BY_NUMBER.test(a) || isUnsure(a) || isUnsure(b) || before.length === 0) return stop(`${name} from ${a} to ${b} in animate()`, "only values with the same functions and units in the same order can be mixed");
   // A spring goes past its end. A filter and a shape hold what was given at the limits too, before it is mixed, but an opacity does not.
   const limits = limitsOf(name, a);
   const hold = (value: number, at: number) => Math.min(Math.max(value, limits[at]![0]), limits[at]![1]);
@@ -177,7 +177,7 @@ function others(name: string, all: string, methods: string): object {
 
 /** Whether there may be an edge or a letter in it. Where a style sheet has a say, only the renderer knows. */
 const PAINTS = /^(?:background|border|outline|box-shadow)/;
-const mayPaint = (node: HostElement): boolean => sheetText !== "" || /^(?:img|svg|canvas|video)$/i.test(node.tag) || node.writable.style.names.some((name) => PAINTS.test(name)) || node.shownChildren.some((one) => (one instanceof HostText ? one.text.trim() !== "" : mayPaint(one)));
+const mayPaint = (node: HostElement): boolean => sheetText !== "" || /^(?:img|svg|canvas|video|hr)$/i.test(node.tag) || node.writable.style.names.some((name) => PAINTS.test(name)) || node.shownChildren.some((one) => (one instanceof HostText ? one.text.trim() !== "" : mayPaint(one)));
 
 export class KeyframeEffect {
   readonly #node: HostElement;
