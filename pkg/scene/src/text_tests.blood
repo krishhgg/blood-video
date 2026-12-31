@@ -290,6 +290,11 @@ test "blocks in inline elements are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("blocks-in-elements.txt")? == (394, 61, 0) }
 }
 
+/// 52 of them have a `vertical-align` that moves an empty piece on a line with something else, which is reported.
+test "an element with a vertical-align around a block is as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("aligned-blocks.txt")? == (100, 52, 0) }
+}
+
 /// 5 of them have something that is reported.
 test "sizes that follow from the contents are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("content-sizes.txt")? == (478, 5, 0) }
@@ -357,6 +362,8 @@ test "text that we cannot set as Chromium does is refused" {
             // A block in an inline element, and absolute boxes that refer to one.
             ("", "a<span>c<div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span><div>b</div>c</span>a", "BV5001 a block in an inline element"), ("", "a<span><div>b</div></span>c", ""),
             ("", "a<span style=\"line-height: 3\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"line-height: 3\"><div>b</div></span>a", "BV5001 a block in an inline element"), ("", "a<span><span style=\"font-size: 30px\"><div>b</div></span></span>", "BV5001 a block in an inline element"),
+            ("", "a<span style=\"vertical-align: 6px\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"vertical-align: 6px\"><div>b</div></span>a", "BV5001 a block in an inline element"), ("", "a<span><span style=\"vertical-align: middle\"><div>b</div></span></span>", "BV5001 a block in an inline element"),
+            ("", "<span style=\"vertical-align: 6px\"><div>b</div></span>", ""), ("", "a<span style=\"vertical-align: top\"><div>b</div></span>", ""),
             // An italic file has heights of its own.
             ("", "a<span style=\"font-style: italic\"><div style=\"font-style: normal\">b</div></span>", "BV5001 a block in an inline element"),
             ("", "<span style=\"line-height: 3\"><div>b</div></span>", ""), ("", "<div>c</div><span style=\"line-height: 3\"><div>b</div></span><div>c</div>a", ""), ("", "<span style=\"padding: 1px\"><div>b</div></span>", "BV5001 a block in an inline element"),
