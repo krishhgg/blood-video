@@ -109,6 +109,8 @@ A blur and a drop shadow read other pixels too. So their contents become a pictu
 
 `node pkg/draw/testdata/capture_filters.mjs blurs` records 100 more on Linux x86-64: `blur()` and `drop-shadow()` with several sizes, around fills, images and texts, at the edge of the picture, in clips, groups and scales, and in each other. 95 are within 2 steps in every pixel. A text is up to 5 steps off, two round clips 5 and 11 and a turned box 3, all at edges that differ also without a filter. One image with two shadows in a row is 3 steps off.
 
+**A curve that leaves the clip around a filter.** For a path in `blur()` or `drop-shadow()`, `pkg/draw` cuts the curves where the blur ends, and not at the clip around the filter. In a test with a clear shadow, pixels at the edge of the curve were up to 5 steps of 255 away from the same path without a filter, where the curves are cut at the clip. We did not record this in Chromium, so we do not know which of the two is closer.
+
 400 random drawings with blurs, drop shadows and colour functions (`BLUR=1`, seed 4713) were recorded in the same two ways as those above, and with the same bounds, also written down before. **They miss both bounds:**
 
 - 276 are within 2 steps without the filters. With them, **40 are beyond the bound,** 37 of these with a drop shadow. 30 are 3 steps off and seven 4 or 5, in single pixels anywhere in the group. We found no rule that is better.
