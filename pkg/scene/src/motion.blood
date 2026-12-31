@@ -386,7 +386,7 @@ fn Laid.moving(l: Laid) -> Vec<(str, Option<bvideo.contract.SourcePos>)> {
     let out: Vec<(str, Option<bvideo.contract.SourcePos>)> = []
     for s in l.outside { if can_move(s) { out.push((s.motion[0].by.clone(), .None)) } }
     for b in l.boxes {
-        if !b.is_anonymous && can_move(b.style) { out.push((b.style.motion[0].by.clone(), b.source.clone())) }
+        if !b.is_anonymous && (can_move(b.style) || b.computed.any({ s => can_move(s) })) { out.push((own_style(b).motion[0].by.clone(), b.source.clone())) }
         // The first one is that of the box.
         for i in 1..std.num.max(b.paragraph.looks.len(), 1) {
             let look = b.paragraph.looks[i]
@@ -407,7 +407,7 @@ pub fn Laid.styled(l: Laid, t: Tree) -> Styled {
     let since = moves_of(t)
     for b in l.boxes {
         if !b.is_anonymous && b.place != ROOT {
-            kept.elements.insert(b.place, Kept { since: since[b.place], style: b.style.clone(), source: b.source.clone() })
+            kept.elements.insert(b.place, Kept { since: since[b.place], style: own_style(b), source: b.source.clone() })
             kept.order.push(b.place)
         }
         // The first one is that of the box.

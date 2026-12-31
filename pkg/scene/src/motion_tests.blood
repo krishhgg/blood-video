@@ -92,6 +92,21 @@ test "only elements that stay and are displayed start a transition" {
     assert starts("", all_of([div(0, 3, "width: 100px"), div(3, 1, "transition: all 1s; width: 50%")]), [set(3, "width", "300px")])? == ""
 }
 
+test "an element that layout makes something else of starts its transitions too" {
+    let inside: Vec<bvideo.contract.Op> = [.Create { id: 2, tag: "div", source: .None }, .Insert { parent: 1, id: 2, before: 0 }]
+    for (display, holds_block) in [("inline", true), ("inline", false), ("inline-block", true), ("inline-flex", true)] {
+        let style = "display: $display; transition: all 1s; opacity: 1; width: 9px"
+        let one = all_of([div(0, 1, style), if holds_block { inside.clone() } else { [] }])
+        assert starts("", one, [set(1, "opacity", "0.5"), set(1, "width", "5px")])? == "BV2007 transition: all 1s: width, opacity"
+        assert starts("", one, [])? == ""
+        // A block that comes or goes is no change of the style.
+        if holds_block { assert starts("", one, [.Remove { id: 2 }])? == "" }
+        let t = Tree.new()
+        t.apply(one)?
+        assert codes_of(lay_out(t, [], [], 640, 360)) == ["BV2007"]
+    }
+}
+
 test "every way to another value starts a transition" {
     // CSS Transitions Level 1, section 3: the computed values before and after count, whatever has changed them.
     let css = ".a { transition: all 1s; width: var(--w, 1px) } .b { width: 5px } .c { --w: 5px }"
