@@ -149,7 +149,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let set_height: Option<i64> = if space.is_natural { .None } else { outer(s.height, space.base_height, s.border_box, frame.down()) }
     let width = 0i64
     let known_height = if space.height.is_some() { space.height } else { set_height.map({ move h => fit_height(s, h, space.base_height, frame.down()) }) }
-    if boxes[at].content is .Image { width: natural_width, height: natural_height, .. } {
+    if natural_size(boxes[at].content) is .Some((natural_width, natural_height)) {
         let (w, h) = image_size(s, true, natural_width, natural_height, space, .Some(space.base), border, padding)
         width = w
         known_height = .Some(h)
@@ -184,7 +184,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         .Blocks => stack(boxes, faces, at, inside, boxes[at].isolated || frame.top > 0, write, mut l)?,
         .Flex => flex(boxes, faces, at, inside, write, mut l)?,
         .Lines => lines(boxes, faces, at, inside, write, mut l)?,
-        .Image { .. } => Filled {},
+        .Image { .. } | .Canvas { .. } => Filled {},
     }
 
     // Margins of the first and last child move out through a side without border or padding.

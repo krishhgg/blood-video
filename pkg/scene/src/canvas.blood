@@ -1,0 +1,139 @@
+/// `<canvas>`: the shapes that a project has drawn on it. Its box is laid out like that of an image.
+///
+/// Sections are those of https://html.spec.whatwg.org/multipage/canvas.html. What it does not say is recorded, see "Canvas" in docs/css.md.
+namespace bvideo.scene
+
+/// #attr-canvas-width: `width` and `height` are the natural size, and nothing else than a whole number counts.
+priv fn canvas_content(n: Node) -> Content {
+    Content.Canvas { width: limited(canvas_side(n, "width", 300) * PX), height: limited(canvas_side(n, "height", 150) * PX) }
+}
+
+/// https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers. `sizeIn` of
+/// packages/api/src/canvas.ts reads it in the same way.
+priv fn canvas_side(n: Node, name: str, without: i64) -> i64 {
+    for a in n.attributes {
+        if a.name != name { continue }
+        let b = std.bytes.of_str(a.value)
+        let at = 0u64
+        while is_space(peek_byte(b, at)) { at += 1 }
+        let is_negative = peek_byte(b, at) == '-'
+        if is_negative || peek_byte(b, at) == '+' { at += 1 }
+        if !is_digit(peek_byte(b, at)) { return without }
+        let value = 0i64
+        while is_digit(peek_byte(b, at)) {
+            value = value * 10 + (peek_byte(b, at) - '0').to_i64()
+            if value > 2_147_483_647 { return without }
+            at += 1
+        }
+        return if is_negative && value > 0 { without } else { value }
+    }
+    without
+}
+
+/// Paints what is on a `<canvas>`. All of it is one picture, which goes onto the page once.
+fn Painter.canvas(mut p: Painter, at: u64) {
+    let .Some(d) = std.mem.take(mut p.boxes[at].canvas) else { return }
+    if d.shapes.is_empty() { return }
+    let (x, y, w, h) = p.content_box(at)
+    if w == 0 || h == 0 || d.width == 0 || d.height == 0 { return }
+    p.clip_to(p.sites[at].clips.clone(), at)
+    let raw = p.raw(at, p.placed[at].border, p.placed[at].padding)
+    if !p.is_seen(at, outward(raw)) { return }
+    if !p.is_canvas_in_place(raw, d) {
+        if p.is_on_page(raw) {
+            p.refuse(at, "<canvas> that is scaled or between two pixels", "it is supported only if one of its pixels is exactly one of the video. This one has ${d.width}x${d.height} pixels, and its box is ${raw.right - raw.left}x${raw.bottom - raw.top}", "Give `width` and `height` of the <canvas> the size of its box, and put it at a whole pixel, without a scale or a turn.")
+        }
+        return
+    }
+    if p.is_on_page(raw) { p.seen += 1 }
+    p.commands.push(.PushTransform { matrix: matrix_of([1.0, 0.0, 0.0, 1.0, x.to_f64(), y.to_f64()]), pure_scale: false })
+    p.push_clip(at, "<canvas>", bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: 0.0, y: 0.0, width: w.to_f32(), height: h.to_f32() }, radii: SQUARE_RADII })
+    p.commands.push(.PushGroup)
+    p.layers += 4 // An ellipse has a transform of its own.
+    p.check_depth(at, "<canvas>")
+    let colors = [canvas_color(c) for c in d.colors]
+    // With one more pixel on each side.
+    let room = Extent { left: -1.0, top: -1.0, right: d.width.to_f64() + 1.0, bottom: d.height.to_f64() + 1.0 }
+    for shape in d.shapes {
+        match shape {
+            .Rectangle { color, x: left, y: top, width, height } => {
+                // Cut there, because the numbers can be too large for a display list.
+                let seen = both(Extent { left, top, right: left + width, bottom: top + height }, room)
+                if seen.left >= seen.right || seen.top >= seen.bottom { continue }
+                p.commands.push(.FillRect { rect: bvideo.contract.Rect { x: f(seen.left), y: f(seen.top), width: f(seen.right - seen.left), height: f(seen.bottom - seen.top) }, color: colors[color.to_u64()] })
+            },
+            .Circle { color, x: middle_x, y: middle_y, radius } => {
+                let seen = both(Extent { left: middle_x - radius, top: middle_y - radius, right: middle_x + radius, bottom: middle_y + radius }, room)
+                if seen.left >= seen.right || seen.top >= seen.bottom { continue }
+                if radius > MAX_LENGTH {
+                    p.refuse(at, "<canvas> with a circle that is too large", "its radius is more than $MAX_LENGTH pixels", "Draw a smaller one.")
+                    continue
+                }
+                if f(radius) == 0.0 { continue } // It covers nothing, and a path of it has no segments.
+                let path = [segment_of(s) for s in bvideo.svg.circle(f(middle_x), f(middle_y), f(radius)).segments]
+                p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
+            },
+            .Ellipse { color, x: middle_x, y: middle_y, radius_x, radius_y, turn } => {
+                let far = std.num.max(radius_x, radius_y)
+                let seen = both(Extent { left: middle_x - far, top: middle_y - far, right: middle_x + far, bottom: middle_y + far }, room)
+                if seen.left >= seen.right || seen.top >= seen.bottom { continue }
+                if far > MAX_LENGTH {
+                    p.refuse(at, "<canvas> with an ellipse that is too large", "one of its radii is more than $MAX_LENGTH pixels", "Draw a smaller one.")
+                    continue
+                }
+                if f(radius_x) == 0.0 || f(radius_y) == 0.0 { continue }
+                let path = [segment_of(s) for s in bvideo.svg.ellipse(0.0, 0.0, .Some(f(radius_x)), .Some(f(radius_y))).segments]
+                let (cos, sin) = (turn.cos(), turn.sin())
+                p.commands.push(.PushTransform { matrix: matrix_of([cos, sin, -sin, cos, middle_x, middle_y]), pure_scale: false })
+                p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
+                p.commands.push(.PopTransform)
+            },
+            .Quadrilateral { color, corners: c } => {
+                let around = Extent {
+                    left: std.num.min(std.num.min(c[0], c[2]), std.num.min(c[4], c[6])), top: std.num.min(std.num.min(c[1], c[3]), std.num.min(c[5], c[7]))
+                    right: std.num.max(std.num.max(c[0], c[2]), std.num.max(c[4], c[6])), bottom: std.num.max(std.num.max(c[1], c[3]), std.num.max(c[5], c[7]))
+                }
+                let seen = both(around, room)
+                if seen.left >= seen.right || seen.top >= seen.bottom { continue }
+                if around.right - around.left > MAX_LENGTH || around.bottom - around.top > MAX_LENGTH {
+                    p.refuse(at, "<canvas> with a shape that is too large", "it is more than $MAX_LENGTH pixels wide or high", "Draw a smaller one.")
+                    continue
+                }
+                let path: Vec<bvideo.contract.Segment> = [.Move { to: bvideo.contract.Point { x: f(c[0]), y: f(c[1]) } }]
+                for i in 1u64..4 { path.push(.Line { to: bvideo.contract.Point { x: f(c[i * 2]), y: f(c[i * 2 + 1]) } }) }
+                path.push(.Close)
+                p.commands.push(.FillPath { path, rule: .NonZero, smooth: true, paint: .Solid { color: colors[color.to_u64()] } })
+            },
+        }
+    }
+    p.layers -= 4
+    p.commands.push(.PopLayer)
+    p.commands.push(.PopClip)
+    p.commands.push(.PopTransform)
+}
+
+/// Whether each pixel of the canvas is one of the page. Everything else would need its pixels scaled or moved.
+fn Painter.is_canvas_in_place(p: Painter, box: Extent, d: bvideo.contract.Drawing) -> bool {
+    let m = p.map()
+    let is_whole: fn(f64) -> bool = { v => v == v.round() }
+    m[0..4] == [1.0, 0.0, 0.0, 1.0] && is_whole(m[4]) && is_whole(m[5]) && is_whole(box.left) && is_whole(box.top)
+        && box.right - box.left == d.width.to_f64() && box.bottom - box.top == d.height.to_f64()
+}
+
+/// The contract has red in the lowest byte, and a display list has colours multiplied by alpha.
+priv fn canvas_color(c: u32) -> bvideo.contract.Color { bvideo.contract.Color.from_srgb8(canvas_part(c), canvas_part(c >> 8), canvas_part(c >> 16), f(canvas_part(c >> 24).to_f64() / 255.0)) }
+
+priv fn canvas_part(c: u32) -> u8 { (c & 255).to_u8() }
+
+priv fn matrix_of(m: [f64; 6]) -> bvideo.contract.Transform { bvideo.contract.Transform { a: f(m[0]), b: f(m[1]), c: f(m[2]), d: f(m[3]), e: f(m[4]), f: f(m[5]) } }
+
+priv fn segment_of(s: bvideo.svg.Segment) -> bvideo.contract.Segment {
+    match s {
+        .Move { to } => .Move { to },
+        .Line { to } => .Line { to },
+        .Quad { control, to } => .Quad { control, to },
+        .Cubic { first, second, to } => .Cubic { first, second, to },
+        .Conic { control, to, weight } => .Conic { control, to, weight },
+        .Close => .Close,
+    }
+}

@@ -24,6 +24,16 @@ priv enum Content {
     Lines,
     /// The natural size of the image, and its place in the list of images.
     Image { width: i64, height: i64, image: u64 },
+    /// A `<canvas>`, and its natural size.
+    Canvas { width: i64, height: i64 },
+}
+
+/// The natural size of an image or a canvas. Their boxes have the same rules.
+priv fn natural_size(c: Content) -> Option<(i64, i64)> {
+    match c {
+        .Image { width, height, .. } | .Canvas { width, height } => .Some((width, height)),
+        _ => .None,
+    }
 }
 
 priv struct LayoutBox {
@@ -50,6 +60,8 @@ priv struct LayoutBox {
     /// For `Lines`, the places of the children in the tree.
     inline: Vec<u64>
     paragraph: Paragraph
+    /// What is on a `<canvas>`.
+    canvas: Option<bvideo.contract.Drawing> = .None
 }
 
 /// `allows_classes` means that no class can have an effect.
@@ -157,15 +169,15 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "<${n.text}> with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
+    let content = if n.text == "img" { image_content(n, images, mut b.found) } else if n.text == "canvas" { canvas_content(n) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
     let isolated = style.clips || style.position == .Absolute || b.boxes[parent].content == .Flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
-    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })
-    if content is .Image { .. } { return }
+    b.boxes.push(LayoutBox { place, is_anonymous: false, was_inline, is_flex_item: b.boxes[parent].content == .Flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {}, canvas: n.drawing.clone() })
+    if natural_size(content).is_some() { return }
     fill(t, images, faces, at, mut b)
 }
 
@@ -193,7 +205,7 @@ priv fn mark_widths(mut boxes: Vec<LayoutBox>) {
     for i in 0..boxes.len() {
         let at = boxes.len() - 1 - i
         for child in boxes[at].children {
-            if boxes[child].content is .Image { .. } || has_image[child] { has_image[at] = true }
+            if natural_size(boxes[child].content).is_some() || has_image[child] { has_image[at] = true }
         }
     }
     boxes[0].knows_width = true
