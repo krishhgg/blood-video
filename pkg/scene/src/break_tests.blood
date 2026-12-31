@@ -1,10 +1,10 @@
 namespace bvideo.scene
 
 test "lines break where they do in Chromium" {
-    provide { std.sys.Host } {
+    for (file, texts) in [("breaks", 9732u64), ("breaks-emoji", 4077)] { provide { std.sys.Host } {
         let count = 0u64
         let wrong: Vec<str> = []
-        for line in std.sys.Fs.read_text("pkg/scene/testdata/breaks.tsv")?.lines() {
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/$file.tsv")?.lines() {
             let part = line.split("\t")
             let (breaks, unknown) = breaks_of(part[0], [])
             // With a third column, that many characters fit on the first line, and without it none.
@@ -34,11 +34,71 @@ test "lines break where they do in Chromium" {
             count += 1
         }
         assert wrong == []
-        assert count == 9732
+        assert count == texts
+    } }
+}
+
+test "every symbol and emoji breaks lines as in Chromium, or is not known" {
+    let lines = provide { std.sys.Host } { std.sys.Fs.read_text("pkg/scene/testdata/break-kinds.tsv")? }.lines()
+    let texts = lines[1].split("\t")
+    let wrong: Vec<str> = []
+    let (known, refused) = (0u64, 0u64)
+    for line in lines[2..] {
+        let part = line.split("\t")
+        let (first, last) = (std.num.parse_u64_radix(part[0], 16)?.to_u32(), std.num.parse_u64_radix(part[1], 16)?.to_u32())
+        let answers = part[2].split(";")
+        for c in first..last + 1 {
+            if kind_of(c).is_none() {
+                refused += 1
+                continue
+            }
+            known += 1
+            // One kind for the whole run, so its two ends stand for the rest.
+            assert kind_of(c) == kind_of(first) && is_wide(c) == is_wide(first)
+            if c != first && c != last { continue }
+            for i in 0..texts.len() {
+                let text = texts[i].replace("C", char_of(c))
+                let (breaks, unknown) = breaks_of(text, [])
+                if unknown.is_some() { continue }
+                if starts_of(text, breaks) != answers[i] { wrong.push("$text: ${starts_of(text, breaks)}, not ${answers[i]}") }
+            }
+        }
+    }
+    assert wrong == []
+    assert (known, refused) == (4748, 116)
+}
+
+priv fn char_of(c: u32) -> str {
+    let out = ""
+    let _ = out.push_scalar(c)
+    out
+}
+
+/// Where the lines start in a box without width, counted in characters.
+priv fn starts_of(text: str, breaks: Vec<bool>) -> str {
+    let (at, n, from, is_blank) = (0u64, 0u64, 0u64, true)
+    let starts = ""
+    for char in text.chars() {
+        if breaks[at] && !is_blank && !keeps_hyphen(text, from, at) {
+            starts.push(if starts.is_empty() { "$n" } else { ",$n" })
+            from = at
+        }
+        n += 1
+        if char != ' ' { is_blank = false }
+        at = char_end(text, at)
+    }
+    starts
+}
+
+/// The narrowest width of a box in Chromium 161 says which breaks count there. It does not see what is before the element, but what is after it.
+test "a quote between two emoji looks across the start of an element" {
+    for (text, start, wanted) in [("👋”👋", 4u64, ""), ("👋”👋", 7, "2"), ("👋“👋", 4, "1"), ("👋“👋", 7, "1")] {
+        assert "$text $start: ${starts_of(text, breaks_of(text, [0, start]).0)}" == "$text $start: $wanted"
     }
 }
 
 test "characters that were not measured are not known" {
-    // A soft hyphen, a Hebrew and a Chinese character, a combining accent and an emoji.
-    for c in [0xADu32, 0x5D0, 0x4E00, 0x301, 0x1F600] { assert kind_of(c).is_none() }
+    // A soft hyphen, a Hebrew and a Chinese character, and a combining accent. Then what is only a part of an emoji: a joiner, a selector, skin tones
+    // and the letters of flags.
+    for c in [0xADu32, 0x5D0, 0x4E00, 0x301, 0x200D, 0xFE0E, 0xFE0F, 0x20E3, 0x1F3FB, 0x1F3FF, 0x1F1E6, 0x1F1FF] { assert kind_of(c).is_none() }
 }
