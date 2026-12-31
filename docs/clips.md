@@ -22,7 +22,7 @@ while r.wants() is .Some((at, size)) { r.take(read(at, size))? }
 let info = (move r).finish()?
 ```
 
-Each step is at most 47 bytes, apart from the two headers `Info` and `Tracks`. The pictures themselves are skipped.
+Each step is at most 47 bytes, apart from the two headers `Info` and `Tracks`. The pictures and the sound are skipped.
 
 ## What it gives
 
@@ -51,6 +51,17 @@ Each step is at most 47 bytes, apart from the two headers `Info` and `Tracks`. T
 | Length of the sound | the length of the whole file, because no track has its own. Without one, the start of the last sound packet |
 
 No element takes colours from a WebM file yet: those of VP9 clips were not recorded. So no render shows such a clip.
+
+**Sound of a WebM file.** `packets` has the first sound track, still coded. Nothing decodes it yet.
+
+| Part | From |
+|---|---|
+| Header of the sound | `CodecPrivate`, which RFC 7845, section 5.1, describes. It is given as it is and not checked |
+| Place, size and time of each packet | its block. The time counts from the start of the file, in ticks |
+| How much earlier a packet is heard than its time says | `CodecDelay`, in nanoseconds |
+| How much of the end of the last packet is not heard | `DiscardPadding`, in nanoseconds |
+
+If we cannot read the sound, `packets` is `Refused` with the reason, and the pictures are still there: a muted clip needs no sound. That is so for every codec but Opus, for packed or encrypted sound, another speed of the track, several packets in a block, a cut that is not at the end of the last packet, times that go back, and more than 4 million packets. The sound of an MP4 file is always refused for now.
 
 **Even rate.** `rate` says whether all pictures come in equal steps. A file can only say whole ticks, so 33, 33 and 34 ms count as even: every picture must start less than one tick beside its place on an even line from the first start to the last. If the steps differ and a tick is longer than a millisecond, or if there is only one picture, the answer is "unknown".
 
@@ -81,7 +92,7 @@ No element takes colours from a WebM file yet: those of VP9 clips were not recor
 
 `testdata/make_files.sh` makes small clips with ffmpeg from test patterns, so they are our own work and under the licence of this repository. It also writes what ffprobe says about each picture. The test compares place, size, key flag, time and order of all of them. Other tests change single numbers, cut a file after each of its bytes, and put five values into every byte of three indexes.
 
-`damage_tests.blood` damages eight of the clips at random, from a seed: sizes, counts and offsets that are 0, 1, the largest or one beside the right one, boxes inside each other or with the name of another, and cut files. Every file must end in an error by name or in an index that fits the file, in less than a second, and the process may not take more than 256 MiB. A stop of the program fails the test. `webm_tests.blood` does the same with WebM files, which `testdata/make_webm.sh` makes. There ffprobe names the SHA-256 of each picture's bytes instead of its place. More seeds:
+`damage_tests.blood` damages eight of the clips at random, from a seed: sizes, counts and offsets that are 0, 1, the largest or one beside the right one, boxes inside each other or with the name of another, and cut files. Every file must end in an error by name or in an index that fits the file, in less than a second, and the process may not take more than 256 MiB. A stop of the program fails the test. `webm_tests.blood` does the same with WebM files, which `testdata/make_webm.sh` makes. There ffprobe names the SHA-256 of the bytes of each picture and each sound packet instead of its place. More seeds:
 
 ```bash
 blood test pkg/clip -k "damaged at random" --seeds 1000

@@ -382,7 +382,7 @@ priv fn read_video(b: [u8], t: TrackBox, movie_scale: u32, file_size: u64, sound
     if last <= 0 { fail damaged("the edit list, which shows no picture") }
     Info {
         codec: .H264, width: says.sequence.width, height: says.sequence.height, pixel: says.pixel, turn, timescale: scale, colours: says.colours, samples, pictures,
-        edit_end, length: Length { ticks: last.to_u64(), timescale: scale }, sound, config: says.config,
+        edit_end, length: Length { ticks: last.to_u64(), timescale: scale }, sound, packets: if sound is .Some(_) { .Refused(mute("the sound of an MP4 file")) } else { .None }, config: says.config,
     }
 }
 

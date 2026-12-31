@@ -1,0 +1,101 @@
+/// The sound packets of a WebM file: RFC 9559 for the elements, and its section on Opus for what their numbers mean.
+///
+/// Nothing here stops the file. What we cannot read becomes the answer `.Refused`, and the pictures go on.
+namespace bvideo.clip
+
+/// Most packets of sound. Of the usual 20 ms that is 22 hours.
+priv const MAX_PACKETS: u64 = 4_000_000
+
+struct SoundReader {
+    /// The first reason, which stays.
+    refused: Option<Error>
+    is_there: bool
+    head: Vec<u8>
+    delay: u64
+    packets: Vec<SoundPacket>
+    /// Packets in the group that is open, and what it says about their end.
+    in_group: u64
+    padding: i64
+    /// Of the last packet.
+    discard: u64
+}
+
+fn SoundReader.empty() -> SoundReader {
+    SoundReader { refused: .None, is_there: false, head: [], delay: 0, packets: [], in_group: 0, padding: 0, discard: 0 }
+}
+
+/// Reads the entry of the track. It fails only where the list of tracks itself is damaged.
+fn SoundReader.open(b: [u8], parts: Vec<(u32, Part)>) -> SoundReader fails { Error } {
+    let r = SoundReader { is_there: true, ..SoundReader.empty() }
+    let codec = if inner(parts, 0x86) is .Some(p) { sound_codec(b[p.from..p.to]) } else { "sound of an unknown kind" }
+    if codec != "" { r.refuse(mute(codec)) }
+    if inner(parts, 0x6d80) is .Some(_) { r.refuse(mute("a sound track that is packed or encrypted")) }
+    if inner(parts, 0x23_314f) is .Some(p) && float(b[p.from..p.to])? != 1.0 { r.refuse(mute("a sound track with another speed")) }
+    if inner(parts, 0x63a2) is .Some(p) { r.head = b[p.from..p.to].to_vec() } else { r.refuse(damaged("the header of the sound track, which is missing")) }
+    r.delay = value(b, parts, 0x56aa, 0)?
+    if r.delay > 1_000_000_000 { r.refuse(damaged("the delay of the sound track")) }
+    r
+}
+
+fn SoundReader.refuse(mut r: SoundReader, e: Error) { if r.refused is .None { r.refused = .Some(e.clone()) } }
+
+fn SoundReader.start_group(mut r: SoundReader) {
+    r.in_group = 0
+    r.padding = 0
+}
+
+/// A block of this track, whose content lies from `from` to `to`.
+fn SoundReader.read_block(mut r: SoundReader, start: i64, flags: u8, from: u64, to: u64, is_simple: bool) {
+    if r.refused is .Some(_) { return }
+    if is_simple { r.start_group() }
+    r.in_group += 1
+    if r.in_group > 1 { return r.refuse(damaged("a group with two blocks of sound")) }
+    if flags & 6 != 0 { return r.refuse(mute("a sound track with several packets in a block")) }
+    let size = to - from
+    if size == 0 || size > 0xffff_ffff { return r.refuse(damaged("the size of a sound packet")) }
+    if r.packets.len() == MAX_PACKETS { return r.refuse(mute("a sound track of more than four million packets")) }
+    if r.discard > 0 { return r.refuse(mute("a sound track with a cut in the middle")) }
+    if !r.packets.is_empty() && r.packets[r.packets.len() - 1].start > start { return r.refuse(damaged("the times of the sound, which go back")) }
+    r.packets.push(SoundPacket { start, offset: from, size: size.to_u32() })
+}
+
+/// `DiscardPadding`, a signed number of nanoseconds. It can come before its block, and the block can be of another track,
+/// so it counts when the group ends.
+fn SoundReader.read_discard(mut r: SoundReader, b: [u8], size: u64) {
+    if size > 8 || size > b.len() { return r.refuse(damaged("the end of the sound")) }
+    // No bytes at all is 0.
+    if size == 0 { return }
+    let v = b[0].to_i64()
+    if v >= 128 { v -= 256 }
+    for i in 1..size { v = v * 256 + b[i].to_i64() }
+    r.padding = v
+}
+
+fn SoundReader.close_group(mut r: SoundReader) {
+    // Below 0 it cuts the start of the packet.
+    if r.in_group == 1 && r.padding < 0 { r.refuse(mute("a sound track with a cut in the middle")) }
+    if r.in_group == 1 && r.padding > 1_000_000_000 { r.refuse(damaged("the end of the sound")) }
+    if r.in_group == 1 && r.padding > 0 { r.discard = r.padding.to_u64() }
+    r.start_group()
+}
+
+fn SoundReader.finish(move r: SoundReader, timescale: u32) -> SoundPackets {
+    let SoundReader { refused, is_there, head, delay, packets, discard, .. } = move r
+    if !is_there { return SoundPackets.None }
+    if refused is .Some(e) { return .Refused(e.clone()) }
+    if packets.is_empty() { return .Refused(damaged("the sound track, which has no sound")) }
+    .Opus(OpusTrack { head, delay, timescale, packets, discard })
+}
+
+/// What a sound track has instead of Opus, or nothing. Only names that we know are shown.
+priv fn sound_codec(id: [u8]) -> str {
+    let known: [(str, str); 7] = [
+        ("A_OPUS", ""), ("A_VORBIS", "Vorbis sound"), ("A_FLAC", "FLAC sound"), ("A_MPEG/L3", "MP3 sound"), ("A_AC3", "AC-3 sound"), ("A_PCM/INT/LIT", "PCM sound"), ("A_AAC", "AAC sound"),
+    ]
+    for (name, text) in known { if std.bytes.of_str(name).view_of() == id { return text.clone() } }
+    "sound of an unknown kind"
+}
+
+priv fn mute(feature: str) -> Error {
+    Error.Unsupported { feature: feature.clone(), fix: "Convert the clip to a WebM file with Opus sound, or make it `muted` if nobody needs to hear it." }
+}

@@ -1,0 +1,103 @@
+namespace bvideo.clip
+
+priv fn why_silent(bytes: [u8]) -> str fails { Error } {
+    match read_webm(bytes)?.packets {
+        .None => "no sound",
+        .Opus(t) => "${t.packets.len()} packets, ${t.discard} ns cut",
+        .Refused(.Unsupported { feature, .. }) => feature,
+        .Refused(.Damaged { what }) => "damaged: $what",
+    }
+}
+
+test "every packet of sound has the time, the size and the bytes that ffprobe names" {
+    provide { std.sys.Host } {
+        let seen: u64 = 0
+        for line in std.sys.Fs.read_text("$PLACE/expected-sound.tsv")?.lines() {
+            let cells = line.split("\t")
+            let bytes = std.sys.Fs.read("$PLACE/webm/${cells[0]}")?
+            let .Opus(t) = read_webm(bytes)?.packets else { assert false; return }
+            assert std.enc.hex_str(std.crypto.sha256(t.head)) == cells[1]
+            let ours = [{
+                let hash = std.enc.hex_str(std.crypto.sha256(bytes.view_of()[p.offset..p.offset + p.size.to_u64()]))
+                "${p.start}:${p.size}:$hash"
+            } for p in t.packets]
+            assert ours == cells[2..cells.len()].to_vec()
+            // 312 samples before the first sound, and 648 after the last one, both at 48,000 a second.
+            assert t.delay == 6_500_000 && t.discard == 13_500_000 && t.timescale == 1000
+            seen += 1
+        }
+        assert seen == 2
+    }
+}
+
+test "a clip keeps its pictures when we cannot read its sound" {
+    provide { std.sys.Host } {
+        assert why_silent(webm("plain")?)? == "no sound"
+        assert why_silent(webm("vorbis")?)? == "Vorbis sound"
+        assert read_webm(webm("vorbis")?)?.pictures.len() == 24
+        let .Refused(e) = read_mp4(file("sound.mp4")?)?.packets else { assert false; return }
+        assert e is .Unsupported { .. }
+        assert read_mp4(file("plain.mp4")?)?.packets == .None
+    }
+}
+
+/// The two pictures and a sound track with these parts, and these elements after the pictures.
+priv fn sounding(track: Vec<Vec<u8>>, parts: Vec<Vec<u8>>) -> Vec<u8> {
+    let video = put([0xae], join([put([0xd7], [1]), put([0x83], [1]), put([0x86], b"V_VP9".to_vec()), put([0xe0], join([put([0xb0], [64]), put([0xba], [36])]))]))
+    let sound = put([0xae], join([put([0xd7], [2]), put([0x83], [2]), join(track)]))
+    let tracks = put([0x16, 0x54, 0xae, 0x6b], join([video, sound]))
+    let cluster = put([0x1f, 0x43, 0xb6, 0x75], join([two(), join(parts)]))
+    join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], join([tracks, cluster]))])
+}
+
+priv fn opus() -> Vec<Vec<u8>> { [put([0x86], b"A_OPUS".to_vec()), put([0x63, 0xa2], [1, 2, 3])] }
+
+priv fn heard(later: u8, flags: u8) -> Vec<u8> { [0x82, 0, later, flags, 9, 9] }
+
+priv fn simple(later: u8) -> Vec<u8> { put([0xa3], heard(later, 128)) }
+
+/// A group with a block of sound and `DiscardPadding` with these bytes.
+priv fn cut_group(later: u8, by: Vec<u8>) -> Vec<u8> { put([0xa0], join([put([0x75, 0xa2], by), put([0xa1], heard(later, 0))])) }
+
+priv fn silent(parts: Vec<Vec<u8>>) -> str fails { Error } { why_silent(sounding(opus(), parts))? }
+
+test "sound that contradicts itself, or that we cannot read, has a reason" {
+    assert silent([simple(0), simple(20)])? == "2 packets, 0 ns cut"
+    assert silent([])? == "damaged: the sound track, which has no sound"
+    // The last packet can be cut at its end, by the element before or after its block.
+    assert silent([simple(0), cut_group(20, [0x0f, 0x42, 0x40])])? == "2 packets, 1000000 ns cut"
+    let after = put([0xa0], join([put([0xa1], heard(20, 0)), put([0x75, 0xa2], [100])]))
+    assert silent([simple(0), after])? == "2 packets, 100 ns cut"
+    let middle = "a sound track with a cut in the middle"
+    assert silent([cut_group(0, [100]), simple(20)])? == middle
+    assert silent([cut_group(0, [0xff])])? == middle
+    assert silent([cut_group(0, []), simple(20)])? == "2 packets, 0 ns cut"
+    assert silent([cut_group(0, [0x3b, 0x9a, 0xca, 0x00])])? == "1 packets, 1000000000 ns cut"
+    assert silent([cut_group(0, [0x3b, 0x9a, 0xca, 0x01])])? == "damaged: the end of the sound"
+    assert silent([cut_group(0, Vec.filled<u8>(9, 0))])? == "damaged: the end of the sound"
+    assert silent([put([0xa3], heard(0, 130))])? == "a sound track with several packets in a block"
+    assert silent([put([0xa3], [0x82, 0, 0, 128])])? == "damaged: the size of a sound packet"
+    assert silent([simple(20), simple(0)])? == "damaged: the times of the sound, which go back"
+    assert silent([put([0xa0], join([put([0xa1], heard(0, 0)), put([0xa1], heard(1, 0))]))])? == "damaged: a group with two blocks of sound"
+    // The cut of a picture's block is not one of the sound.
+    assert silent([simple(0), put([0xa0], join([put([0x75, 0xa2], [100]), put([0xa1], block(60, 0, NEXT)), put([0xfb], [236])])), simple(20)])? == "2 packets, 0 ns cut"
+}
+
+/// A track with one more element.
+priv fn with_part(part: Vec<u8>) -> str fails { Error } {
+    let track = opus()
+    track.push(part.clone())
+    why_silent(sounding(track, [simple(0)]))?
+}
+
+test "the entry of the sound track" {
+    let one: Vec<Vec<u8>> = [simple(0)]
+    assert with_part(put([0x6d, 0x80], []))? == "a sound track that is packed or encrypted"
+    assert with_part(put([0x23, 0x31, 0x4f], [0x40, 0, 0, 0]))? == "a sound track with another speed"
+    assert with_part(put([0x23, 0x31, 0x4f], [0x3f, 0x80, 0, 0]))? == "1 packets, 0 ns cut"
+    assert with_part(put([0x56, 0xaa], [0x3b, 0x9a, 0xca, 0x01]))? == "damaged: the delay of the sound track"
+    assert why_silent(sounding([put([0x86], b"A_OPUS".to_vec())], one))? == "damaged: the header of the sound track, which is missing"
+    assert why_silent(sounding([put([0x63, 0xa2], [1])], one))? == "sound of an unknown kind"
+    let .Opus(t) = read_webm(sounding([put([0x86], b"A_OPUS".to_vec()), put([0x63, 0xa2], [1, 2, 3]), put([0x56, 0xaa], [0x63, 0x2e, 0xa0])], one))?.packets else { assert false; return }
+    assert t.delay == 6_500_000 && t.head == [1, 2, 3]
+}

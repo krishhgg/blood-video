@@ -228,13 +228,18 @@ test "a file is read in small steps, and its pictures are not among them" {
 priv fn fits_webm(i: Info, size: u64) -> bool {
     for s in i.samples { if s.size == 0 || s.offset > size || s.size.to_u64() > size - s.offset { return false } }
     for n in 1..i.pictures.len() { if i.pictures[n].start <= i.pictures[n - 1].start { return false } }
+    if i.packets is .Opus(t) {
+        for p in t.packets { if p.size == 0 || p.offset > size || p.size.to_u64() > size - p.offset { return false } }
+        for n in 1..t.packets.len() { if t.packets[n].start < t.packets[n - 1].start { return false } }
+        if t.packets.is_empty() || t.delay > 1_000_000_000 || t.discard > 1_000_000_000 { return false }
+    }
     i.samples.len() == i.pictures.len() && i.samples[0].is_key && i.width.to_u64() * i.height.to_u64() <= MAX_PIXELS && i.length.ticks > 0
 }
 
 test "no changed byte of a WebM file stops the reader" {
     provide { std.sys.Host } {
         let (shown, refused) = (0u64, 0u64)
-        for name in ["plain", "live"] {
+        for name in ["plain", "live", "late-sound"] {
             let whole = webm(name)?
             for i in 0..whole.len() {
                 for v in [0u8, 1, 127, 128, 255] {
@@ -257,7 +262,7 @@ test "no changed byte of a WebM file stops the reader" {
 test "WebM files damaged at random get an answer" (seed: u64) {
     provide { std.sys.Host } {
         let state = 0x9E37_79B9_7F4A_7C15 ^ (seed + 1)
-        let wholes = [webm("plain")?, webm("live")?, webm("sound")?, webm("ours")?, made([], [], [two(), two()])]
+        let wholes = [webm("plain")?, webm("live")?, webm("sound")?, webm("late-sound")?, webm("ours")?, made([], [], [two(), two()])]
         let refused: u64 = 0
         for _ in 0..FILES {
             let b = wholes[next_random(mut state) % wholes.len()].clone()

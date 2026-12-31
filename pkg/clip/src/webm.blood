@@ -57,6 +57,8 @@ pub struct WebmReader {
     priv colours: Option<ColourAnswer>
     priv sounds: Vec<u64>
     priv heard: i64
+    /// The first of `sounds`.
+    priv coded: SoundReader
     priv open: Option<Pending>
     priv samples: Vec<Sample>
     priv pictures: Vec<Shown>
@@ -67,7 +69,7 @@ pub struct WebmReader {
 pub fn WebmReader.open(file_size: u64) -> WebmReader {
     WebmReader {
         file_size, at: 0, whole: .None, segment: .None, cluster: .None, is_in_cluster: false, clock: .None, elements: 0, scale: 1_000_000, length: .None,
-        video: .None, colours: .None, sounds: [], heard: 0, open: .None, samples: [], pictures: [], last: .None,
+        video: .None, colours: .None, sounds: [], heard: 0, coded: SoundReader.empty(), open: .None, samples: [], pictures: [], last: .None,
     }
 }
 
@@ -148,6 +150,7 @@ pub fn WebmReader.take(mut r: WebmReader, b: [u8]) -> () fails { Error } {
         },
         GROUP if r.is_in_cluster && r.open is .None => {
             // The group is entered. Its block is found among the elements inside.
+            r.coded.start_group()
             r.open = .Some(Pending { place: 0, size: 0, start: 0, lasts: .None, is_key: true, starts_key: true, end: to })
             r.at = e.from
             return
@@ -162,6 +165,7 @@ pub fn WebmReader.take(mut r: WebmReader, b: [u8]) -> () fails { Error } {
             if v > MAX_TICKS { fail damaged("the length of a picture") }
             r.open = .Some(Pending { lasts: .Some(v), ..r.group()? })
         },
+        0x75a2 if r.open is .Some(_) => r.coded.read_discard(head, to - e.from),
         // It needs another picture.
         0xfb if r.open is .Some(_) => r.open = .Some(Pending { is_key: false, ..r.group()? }),
         _ => {},
@@ -173,7 +177,7 @@ pub fn WebmReader.take(mut r: WebmReader, b: [u8]) -> () fails { Error } {
 pub fn WebmReader.finish(move r: WebmReader) -> Info fails { Error } {
     if r.wants() is .Some(_) { fail damaged("the end of the file") }
     if r.open is .Some(_) { r.close_block()? }
-    let WebmReader { video, colours, samples, pictures, last, length, sounds, heard, scale, .. } = move r
+    let WebmReader { video, colours, samples, pictures, last, length, sounds, heard, scale, coded, .. } = move r
     let .Some(track) = video else { fail damaged("the list of tracks, which is missing") }
     let .Some(answer) = colours else { fail damaged("the picture track, which has no pictures") }
     let count = pictures.len()
@@ -191,7 +195,7 @@ pub fn WebmReader.finish(move r: WebmReader) -> Info fails { Error } {
     }
     Info {
         codec: .Vp9, width: track.width, height: track.height, pixel: track.pixel, turn: .None, timescale, colours: answer, samples, pictures,
-        edit_end: .None, length: Length { ticks: start.to_u64() + lasts, timescale }, sound, config: [],
+        edit_end: .None, length: Length { ticks: start.to_u64() + lasts, timescale }, sound, packets: (move coded).finish(timescale), config: [],
     }
 }
 
@@ -309,6 +313,7 @@ priv fn WebmReader.read_tracks(mut r: WebmReader, b: [u8]) -> () fails { Error }
             // Every block is looked up in this list.
             if r.sounds.len() == MAX_SOUNDS { fail other("a WebM file with more than $MAX_SOUNDS sound tracks") }
             r.sounds.push(track)
+            if r.sounds.len() == 1 { r.coded = SoundReader.open(entry, parts)? }
         }
         if kind != 1 { continue }
         videos += 1
@@ -419,6 +424,7 @@ priv fn WebmReader.read_block(mut r: WebmReader, head: [u8], from: u64, to: u64,
     let start = clock.to_i64() + if later >= 32768 { later - 65536 } else { later }
     let flags = head[width + 2]
     if r.sounds.contains(track) && start > r.heard { r.heard = start }
+    if !r.sounds.is_empty() && track == r.sounds[0] { r.coded.read_block(start, flags, from + width + 3, to, is_simple) }
     let .Some(video) = r.video else { return }
     if track != video.number { return }
     if flags & 6 != 0 { fail other("a picture track with several pictures in a block") }
@@ -442,6 +448,7 @@ priv fn WebmReader.read_block(mut r: WebmReader, head: [u8], from: u64, to: u64,
 priv fn WebmReader.close_block(mut r: WebmReader) -> () fails { Error } {
     let .Some(p) = r.open else { return }
     r.open = .None
+    r.coded.close_group()
     // A block of another track.
     if p.size == 0 { return }
     // Some writers mark no key pictures at all in groups, but nobody may call another picture one.
