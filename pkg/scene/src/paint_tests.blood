@@ -514,10 +514,77 @@ test "a backdrop takes the place of the group for the opacity" {
     for (style, wanted) in [("", "behind fill end"), ("opacity: 0.5; transform: scale(2); overflow: hidden", "move behind fill end back"), ("height: 0", "behind end")] {
         assert "$style: ${painted_words([], "<div style=\"$box; $style\"></div>")?}" == "$style: $wanted"
     }
-    for (style, wanted) in [("", ""), ("transform: rotate(4deg)", "BV5010 backdrop-filter"), ("transform: scaleX(-1)", "BV5010 backdrop-filter"), ("transform: scale(1.2, 1)", "BV5010 backdrop-filter"), ("transform: scale(1.2)", ""), ("transform: scale(0)", ""), ("transform: rotate(4deg); opacity: 0", ""), ("filter: grayscale(1)", "BV5010 backdrop-filter"), ("mask-image: linear-gradient(#000, #fff)", "BV5010 backdrop-filter"), ("backdrop-filter: brightness(11)", "BV5013 backdrop-filter")] {
+    for (style, wanted) in [("", ""), ("transform: rotate(4deg)", "BV5010 backdrop-filter"), ("transform: scaleX(-1)", "BV5010 backdrop-filter"), ("transform: scale(1.2, 1)", "BV5010 backdrop-filter"), ("transform: scale(1.2)", ""), ("transform: scale(0)", ""), ("transform: rotate(4deg); opacity: 0", ""), ("filter: grayscale(1)", "BV5010 backdrop-filter"), ("backdrop-filter: brightness(11)", "BV5013 backdrop-filter")] {
         assert "$style: ${std.text.join(painted_reports([], "<div style=\"$box; $style\"></div>")?, ", ")}" == "$style: $wanted"
     }
     assert painted_reports([], "<div style=\"filter: blur(2px)\"><div style=\"$box\"></div></div>")? == ["BV5010 backdrop-filter"]
+}
+
+test "a mask on an element with a backdrop comes right after it, and counts for its result" {
+    let box = "width: 40px; height: 30px; background-color: #000; backdrop-filter: blur(2px); mask-image: linear-gradient(#000, transparent)"
+    let t = Tree.new()
+    t.apply(operations("<div style=\"$box; opacity: 0.5\"></div>"))?
+    let commands = paint(move lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands
+    assert commands[0] is .PushBackdrop { masks_result: true, .. } && commands[1] is .PushMask && commands[commands.len() - 2] is .PopMask && commands[commands.len() - 1] is .PopBackdrop
+    let refused = "BV5010 backdrop-filter"
+    for (style, wanted) in [
+        ("", ""), ("position: relative; left: 0.25px", ""), ("transform: translate(3px)", ""), ("transform: scale(2)", ""), ("filter: grayscale(1)", refused.clone()), ("border-radius: 4px", refused.clone())
+        ("transform: translate(0.5px)", refused.clone()), ("transform: scale(1.01)", refused.clone()), ("transform: translate(0.5px); opacity: 0", "")
+    ] { assert "$style: ${std.text.join(painted_reports([], "<div style=\"$box; $style\"></div>")?, ", ")}" == "$style: $wanted" }
+    let around = "width: 30px; height: 20px; overflow: hidden"
+    assert painted_reports([], "<div style=\"$around\"><div style=\"$box\"></div></div>")? == []
+    // Not recorded: a round clip around it, and a filter that ends in another pixel than the background.
+    assert painted_reports([], "<div style=\"$around; border-radius: 6px\"><div style=\"$box\"></div></div>")? == [refused.clone()]
+    assert painted_reports([], "<div style=\"$box; width: 40.4px; position: relative; left: 0.25px\"></div>")? == [refused.clone()]
+    let cut = painted_reports([], "<div style=\"$around; transform: translate(0.5px)\"><div style=\"transform: translate(0.5px)\"><div style=\"$box\"></div></div></div>")?
+    // The second one is for any backdrop in a box that cuts between two pixels.
+    assert std.text.join(cut, ", ") == "$refused, BV5013 backdrop-filter"
+}
+
+test "eight masked backdrops over each other look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let layers = ""
+        for (i, level) in [(0u64, "0.5"), (1, "1"), (2, "2"), (3, "4"), (4, "8"), (5, "16"), (6, "32"), (7, "64")] {
+            let s = i.to_f64() * 12.5
+            let mask = if i == 7 { "rgba(0,0,0,0) 87.5%, rgba(0,0,0,1) 100%" } else { "rgba(0,0,0,0) $s%, rgba(0,0,0,1) ${s + 12.5}%, rgba(0,0,0,1) ${s + 25.0}%, rgba(0,0,0,0) ${s + 37.5}%" }
+            layers.push("<div style=\"position: absolute; left: 0; top: 240px; width: 1198px; height: 160px; z-index: ${i + 1}; backdrop-filter: blur(${level}px); mask-image: linear-gradient(to bottom, $mask)\"></div>")
+        }
+        let html = "<div id=\"root\" style=\"position: relative; width: 1280px; height: 720px\"><img src=\"a.png\" style=\"position: absolute; left: 0; top: 0\"/><div style=\"position: absolute; left: 41px; top: 160px; width: 1198px; height: 400px; overflow: hidden\">$layers</div></div></body>"
+        for (name, others) in [("rows", 4005u64), ("colours", 3939)] {
+            // Recorded with testdata/capture_mask_stack.mjs, without the eight and with them. `others` counts the values that are one step off.
+            let bytes = std.sys.Fs.read("pkg/scene/testdata/mask-stack-$name-before.png")?
+            let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 1280, height: 720, opaque: true, sha256: std.crypto.sha256(bytes) }]
+            let got = match draw_page([], images, [("a.png", move bytes)], html, 1280, 720, "")? { .Ok(pixels) => pixels, .Err(why) => {
+                assert "$name: $why" == ""
+                continue
+            } }
+            let want = image.decode(std.sys.Fs.read("pkg/scene/testdata/mask-stack-$name.png")?, image.Caps.default())?.pixels
+            let (most, changed) = (0u8, 0u64)
+            for i in 0..got.len() {
+                let off = if got[i] > want[i] { got[i] - want[i] } else { want[i] - got[i] }
+                if off > most { most = off }
+                if off > 0 { changed += 1 }
+            }
+            assert "$name ${most <= 1} $changed" == "$name true $others"
+            assert ssim(got, want, 1280, (41, 400, 1198, 160)) >= 0.999
+        }
+    }
+}
+
+test "a masked backdrop with a blur warns in an element with a mask or an opacity" {
+    let mask = "mask-image: linear-gradient(#000, transparent)"
+    let small = "width: 40px; height: 30px"
+    let blurred = "<div style=\"$small; backdrop-filter: blur(2px); $mask\"></div>"
+    let sharp = "<div style=\"$small; backdrop-filter: grayscale(1); $mask\"></div>"
+    for (around, inside, warns) in [
+        ("opacity: 0.5", blurred.clone(), true), (mask.clone(), blurred.clone(), true), ("backdrop-filter: grayscale(1); $mask", blurred.clone(), true), ("opacity: 0.5", "<div>${blurred.clone()}</div>", true)
+        // Faded in, or without one of the three.
+        ("opacity: 1", blurred.clone(), false), ("", blurred.clone(), false), ("filter: grayscale(1)", blurred.clone(), false), ("opacity: 0.5", sharp, false), ("opacity: 0.5", "<div style=\"$small; backdrop-filter: blur(2px)\"></div>", false)
+        ("", "<div style=\"opacity: 0.5\"><div style=\"$small\"></div></div>$blurred", false), ("opacity: 0.5", "$blurred$blurred", true)
+    ] {
+        let reports = painted_reports([], "<div style=\"width: 60px; height: 70px; $around\">$inside</div>")?
+        assert "$around $inside: ${std.text.join(reports, ", ")}" == "$around $inside: ${if warns { "BV5013 backdrop-filter" } else { "" }}"
+    }
 }
 
 test "the sides of a border are drawn by themselves where Chromium does" {

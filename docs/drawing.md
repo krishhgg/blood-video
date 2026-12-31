@@ -203,6 +203,24 @@ These drawings and the 106 above were compared again with the same recordings af
 
 **Where these rules come from.** What ends a backdrop: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2, and each entry was tried in Chromium. All other rules were read from recordings, each against other forms: how round clips cut the contents and the result, the whole pixels of the box, the mirror at its edges and its place under a scale, the opacity that counts twice, and the picture of the contents that is moved. That moving has 16 places between two pixels: we recorded the values at .2, .4, .6 and .8 first. That scaled images often have 16 such places is general knowledge, source unknown, and gave the idea. 29 more places then confirmed it, on Linux arm64 and x86-64.
 
+### Backdrops with a mask
+
+An element can have a `backdrop-filter` and a `mask-image`. [The contract](contracts/display-list.md#backdrops) has the rule. `capture_masked_backdrops.mjs` records 60 drawings on Linux x86-64, with opaque, clear and partly transparent colours in the mask, behind it and in the contents. 58 are within 2 steps of 255 in every pixel. The other two have a blur in an element with a mask of its own, and are 3 and 7 steps off.
+
+For 400 random drawings (seed 7002, Linux x86-64) the bounds were written down and the code was frozen before they were compared: an SSIM of at least 0.985, and at most 2 steps in every pixel. The SSIM holds, with 0.9975 as the lowest. **The other bound is missed by 114 of 400:** 89 are 3 steps off, 14 are 4, seven are 5 or 6, and single ones are 10, 13, 15 and 18. The same drawings without a `backdrop-filter` miss it in 23 cases, by at most 4 steps. An earlier set (seed 7001) decided how the numbers are rounded, and missed the bound in just as many. The code was not changed after seed 7002.
+
+Three steps are mostly single steps that add up: of the drawings of seed 7001 that are within 2 steps without a backdrop, one backdrop that lies in no other group misses in 6 of 71, and two or three in about a third.
+
+In all 860 drawings together, 45 have a pixel that is 4 steps off or more:
+
+- **20 of them have more than 10 such pixels, or are 7 steps off or more.** 19 of the 20 have a `blur()` in an element that lies in one with a mask or an opacity below 1. Such an element gets a [warning](css.md#painting). It covers 233 of the drawings, and 202 of those are below 4 steps. The cause is not known.
+- **The last of the 20 has no warning:** three masked backdrops over each other under `scale(2)`, one of them with a blur. 14 of its pixels are 4 steps off or more, the most 5. A warning for two or more under a scale with a blur would take along 47 more drawings, of which 42 are fine.
+- **The other 25 have 1 to 10 such pixels,** at most 6 steps off. 12 of them also have the warning.
+
+**The case that this is for:** eight elements over each other, with `blur(0.5px)` to `blur(64px)` and a mask of its own each, as sites fade a list into a blur. `capture_mask_stack.mjs` records three such pages of 1280 by 720 px on Linux x86-64. The largest difference is 1 step on a list of cards and on coloured cards, and 2 steps over a gradient. The lowest SSIM in the box of the eight is 0.9996.
+
+**Where these rules come from.** Our own recordings on Linux x86-64. We expected one mask for the result and the contents together, and they showed that each has the mask by itself. How each step is rounded was tried in many forms against seed 7001, and the one that fits is in the contract.
+
 ### Clips
 
 [The contract](contracts/display-list.md#clips-inside-each-other) says which clips become one shape and which multiply their coverage. `capture_clips.mjs` records 485 drawings on Linux x86-64: two to four clips inside each other, with and without round corners, under eight transforms, with a transform, a group or a drawing between them, and with fills, images and groups inside. 100 of them are random. No case has a text. How far shadows and texts reach was tried one by one, and is only in our own tests.

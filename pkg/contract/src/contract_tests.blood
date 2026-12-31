@@ -83,7 +83,7 @@ priv fn golden_display() -> DisplayList {
             .UseMask,
             .FillRoundedRect { shape: shape(352.0, 500.0, 576.0, 8.0, 4.0), color: Color.from_srgb8(56, 189, 248, 1.0) },
             .PopMask,
-            .PushBackdrop { shape: shape(700.0, 420.0, 200.0, 80.0, 12.0), box: Rect { x: 700.0, y: 420.0, width: 199.0, height: 81.0 }, functions: [.Blur { deviation: 8.0 }, .Saturate { amount: 1.5 }], opacity: 0.75 },
+            .PushBackdrop { shape: shape(700.0, 420.0, 200.0, 80.0, 12.0), box: Rect { x: 700.0, y: 420.0, width: 199.0, height: 81.0 }, functions: [.Blur { deviation: 8.0 }, .Saturate { amount: 1.5 }], opacity: 0.75, masks_result: false },
             .FillRoundedRect { shape: shape(700.0, 420.0, 200.0, 80.0, 12.0), color: Color.from_srgb8(255, 255, 255, 0.25) },
             .PopBackdrop,
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
@@ -190,8 +190,14 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "283ca22c6c51c298aa05a8ff1e0349210d1d0c7b4ff90702a137a2cfbb97e9d6"
+        assert std.enc.hex_str(display_hash(want)) == "e648d2ccb580d3fb89a5e6613b476aef2b73f92204b9555198000e982e42c941"
     }
+}
+
+test "a list without a backdrop has the bytes from before `masks_result`" {
+    let list = golden_display()
+    list.commands = [c.clone() for c in list.commands if !(c is .PushBackdrop { .. } | .PopBackdrop)]
+    assert std.enc.hex_str(display_hash(list.encode()?)) == "9795bf0da051c55239cecd332802c2c4d41874fc200a0ec355129260e1732866"
 }
 
 test "Diagnostics match their golden text and JSON" {
@@ -390,7 +396,7 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     ]
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {
-        let scope = t.pick(7)
+        let scope = t.pick(8)
         if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
@@ -401,7 +407,13 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
             if t.pick(2) == 1 { list.commands.push(draw_paint(mut t)) }
             list.commands.push(.UseMask)
         }
-        if scope == 6 { list.commands.push(.PushBackdrop { shape: draw_shape(mut t), box: draw_rect(mut t), functions: [Filter.Grayscale { amount: draw_unit(mut t) }, .Blur { deviation: draw_size(mut t) }][t.pick(2)..].to_vec(), opacity: draw_unit(mut t) }) }
+        if scope == 6 { list.commands.push(.PushBackdrop { shape: draw_shape(mut t), box: draw_rect(mut t), functions: [Filter.Grayscale { amount: draw_unit(mut t) }, .Blur { deviation: draw_size(mut t) }][t.pick(2)..].to_vec(), opacity: draw_unit(mut t), masks_result: false }) }
+        if scope == 7 {
+            list.commands.push(.PushBackdrop { shape: draw_shape(mut t), box: draw_rect(mut t), functions: [.Blur { deviation: draw_size(mut t) }], opacity: draw_unit(mut t), masks_result: true })
+            list.commands.push(.PushMask)
+            if t.pick(2) == 1 { list.commands.push(draw_paint(mut t)) }
+            list.commands.push(.UseMask)
+        }
         list.commands.push(draw_paint(mut t))
         if scope == 0 { list.commands.push(.PopTransform) }
         if scope == 1 { list.commands.push(.PopClip) }
@@ -409,6 +421,10 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
         if scope == 4 { list.commands.push(.PopFilter) }
         if scope == 5 { list.commands.push(.PopMask) }
         if scope == 6 { list.commands.push(.PopBackdrop) }
+        if scope == 7 {
+            list.commands.push(.PopMask)
+            list.commands.push(.PopBackdrop)
+        }
     }
     list
 }

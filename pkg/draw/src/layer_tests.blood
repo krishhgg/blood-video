@@ -37,6 +37,15 @@ priv fn corners(rect: bvideo.contract.Rect, field: str) -> bvideo.contract.Round
     if r.len() == 4 { rounded(rect, r[0], r[1], r[2], r[3]) } else { rounded(rect, r[0], r[0], r[0], r[0]) }
 }
 
+/// Where a gradient of CSS begins and ends in a box, for this angle.
+priv fn ends_of_gradient(x: f32, y: f32, width: f32, height: f32, angle: f32) -> (bvideo.contract.Point, bvideo.contract.Point) {
+    let turn = angle.to_f64() * std.f64.PI / 180.0
+    let (across, down) = (std.f64.sin(turn), -std.f64.cos(turn))
+    let half = ((width.to_f64() * across).abs() + (height.to_f64() * down).abs()) / 2.0
+    let (cx, cy) = (x.to_f64() + width.to_f64() / 2.0, y.to_f64() + height.to_f64() / 2.0)
+    (at((cx - half * across).to_f32(), (cy - half * down).to_f32()), at((cx + half * across).to_f32(), (cy + half * down).to_f32()))
+}
+
 /// The functions of a backdrop from this word on.
 priv fn functions_of(word: Vec<str>, from: u64) -> Vec<bvideo.contract.Filter> {
     let out: Vec<bvideo.contract.Filter> = []
@@ -85,7 +94,7 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
         // The box and its radius, the opacity, and the functions. What follows is drawn in the element.
         "backdrop" => {
             let own = box(v[0], v[1], v[2], v[3])
-            add(mut s, .PushBackdrop { shape: corners(own, word[5]), box: own, functions: functions_of(word, 7), opacity: v[5] })
+            add(mut s, .PushBackdrop { shape: corners(own, word[5]), box: own, functions: functions_of(word, 7), opacity: v[5], masks_result: false })
             open.push(.PopBackdrop)
         },
         // The same at any place, with a colour for its background. `pkg/scene` puts it on whole pixels like this.
@@ -93,7 +102,7 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             let nearest: fn(f32) -> f32 = { n => (n + 0.5).floor() }
             let (x, y) = (nearest(v[0]), nearest(v[1]))
             let own = box(x, y, nearest(v[0] + v[2]) - x, nearest(v[1] + v[3]) - y)
-            add(mut s, .PushBackdrop { shape: corners(box(x, y, nearest(v[2]), nearest(v[3])), word[5]), box: own, functions: functions_of(word, 8), opacity: v[5] })
+            add(mut s, .PushBackdrop { shape: corners(box(x, y, nearest(v[2]), nearest(v[3])), word[5]), box: own, functions: functions_of(word, 8), opacity: v[5], masks_result: false })
             if word[7] != "-" { add(mut s, .FillRoundedRect { shape: corners(own, word[5]), color: rgba_of(word[7]) }) }
             open.push(.PopBackdrop)
         },
@@ -104,7 +113,7 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             let own = box(x, y, nearest(v[0] + v[2]) - x, nearest(v[1] + v[3]) - y)
             let (left, top) = (v[0].floor(), v[1].floor())
             let seen = if word[6] == "line" { own } else { box(left, top, (v[0] + v[2]).ceil() - left, (v[1] + v[3]).ceil() - top) }
-            add(mut s, .PushBackdrop { shape: corners(box(x, y, nearest(v[2]), nearest(v[3])), word[5]), box: seen, functions: functions_of(word, 7), opacity: 1.0 })
+            add(mut s, .PushBackdrop { shape: corners(box(x, y, nearest(v[2]), nearest(v[3])), word[5]), box: seen, functions: functions_of(word, 7), opacity: 1.0, masks_result: false })
             let shape = corners(own, word[5])
             let line = box(own.x + own.width - 2.0, own.y, 2.0, own.height)
             let red = rgba_of("200,40,90,1")
@@ -128,16 +137,36 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             }
             open.push(.PopBackdrop)
         },
+        // An element with a backdrop and a mask: its box, the opacity, the angle and the colours of the mask, and the functions.
+        "glass" => {
+            let functions: Vec<bvideo.contract.Filter> = []
+            for i in 0..(v.len() - 7) / 2 {
+                let amount = v[i * 2 + 8]
+                functions.push(match word[8 + i * 2] {
+                    "brightness" => bvideo.contract.Filter.Brightness { amount },
+                    "blur" => .Blur { deviation: amount },
+                    "grayscale" => .Grayscale { amount },
+                    _ => .Saturate { amount },
+                })
+            }
+            let shape = rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0)
+            let (from, to) = ends_of_gradient(v[0], v[1], v[2], v[3], v[5])
+            let colours = word[7].split("/")
+            let stops = [bvideo.contract.Stop { offset: i.to_f32() / (colours.len() - 1).to_f32(), color: rgba_of(colours[i]) } for i in 0..colours.len()]
+            add(mut s, .PushBackdrop { shape, box: shape.rect, functions, opacity: v[4], masks_result: true })
+            add(mut s, .PushMask)
+            add(mut s, .FillLinearGradient { shape, start: from, end: to, stops })
+            add(mut s, .UseMask)
+            add(mut s, .PushClip { shape })
+            // Stands for all three of its ends.
+            open.push(.UseMask)
+        },
         "mask" => {
-            // Where a gradient of CSS begins and ends, for this angle.
-            let turn = v[4].to_f64() * std.f64.PI / 180.0
-            let (x, y) = (std.f64.sin(turn), -std.f64.cos(turn))
-            let half = ((v[2].to_f64() * x).abs() + (v[3].to_f64() * y).abs()) / 2.0
-            let (cx, cy) = (v[0].to_f64() + v[2].to_f64() / 2.0, v[1].to_f64() + v[3].to_f64() / 2.0)
+            let (from, to) = ends_of_gradient(v[0], v[1], v[2], v[3], v[4])
             let ends = [bvideo.contract.Stop { offset: i.to_f32(), color: rgba_of(word[6 + i]) } for i in 0..2u64]
             // pkg/scene writes both the mask and the clip.
             add(mut s, .PushMask)
-            add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: at((cx - half * x).to_f32(), (cy - half * y).to_f32()), end: at((cx + half * x).to_f32(), (cy + half * y).to_f32()), stops: ends })
+            add(mut s, .FillLinearGradient { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0), start: from, end: to, stops: ends })
             add(mut s, .UseMask)
             add(mut s, .PushClip { shape: rounded(box(v[0], v[1], v[2], v[3]), 0.0, 0.0, 0.0, 0.0) })
             open.push(.PopMask)
@@ -154,6 +183,10 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
         },
         "end" => if (try open.pop()) is .Ok(end) {
             if end is .PopMask { add(mut s, .PopClip) }
+            if end is .UseMask {
+                for c in [bvideo.contract.Command.PopClip, .PopMask, .PopBackdrop] { add(mut s, c.clone()) }
+                return
+            }
             add(mut s, end)
         },
         "shadow" => {

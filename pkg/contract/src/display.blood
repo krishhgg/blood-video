@@ -129,8 +129,10 @@ pub enum Command {
     /// An element that changes what lies behind it. That is what the surface around it has so far in the box `shape`. It
     /// goes through `functions`, is cut by `shape`, and is drawn with `opacity`. What follows up to `PopBackdrop` is drawn
     /// to a clear surface and composited once with `opacity`. `shape` does not cut that. `box` is the border box as the
-    /// element's own background fills it. It can be a pixel larger or smaller than `shape`.
-    PushBackdrop { shape: RoundedRect, box: Rect, functions: Vec<Filter>, opacity: f32 },
+    /// element's own background fills it. It can be a pixel larger or smaller than `shape`. If it `masks_result`, the first
+    /// command after it is a PushMask, whose PopMask is the last one before `PopBackdrop`. The changed surface is
+    /// multiplied by the alpha of that mask too, by itself.
+    PushBackdrop { shape: RoundedRect, box: Rect, functions: Vec<Filter>, opacity: f32, masks_result: bool },
     PopBackdrop,
 }
 
@@ -178,7 +180,7 @@ pub fn DisplayList.encode(list: DisplayList) -> Vec<u8> fails { Error } {
     }
     check_unique(list.resources, out.len())?
     put_count(mut out, list.commands.len())?
-    let rules = Rules { open: [], used: 0 }
+    let rules = Rules { open: [], used: 0, next: .Anything }
     for command in list.commands {
         rules.check(command, list.resources, out.len())?
         put_command(mut out, command)?
@@ -200,7 +202,7 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
     for _ in 0..get_count(mut r, 37)? { resources.push(get_resource(mut r)?) }
     check_unique(resources, r.pos())?
     let commands: Vec<Command> = []
-    let rules = Rules { open: [], used: 0 }
+    let rules = Rules { open: [], used: 0, next: .Anything }
     for _ in 0..get_count(mut r, 2)? {
         let command_at = r.pos()
         let command = get_command(mut r)?
@@ -213,12 +215,19 @@ pub fn DisplayList.decode(bytes: [u8]) -> DisplayList fails { Error } {
 }
 
 @derive(Copy, Eq)
-priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked, Backdrop }
+priv enum Scope { Transform, Clip, Layer, Filter, Mask, Masked, Backdrop, MaskedBackdrop }
+
+/// What has to be the next command, because of a backdrop with a mask for its result.
+@derive(Copy, Eq)
+priv enum Next { Anything, PushMask, PopBackdrop }
 
 /// Rules that both directions check, so nothing can be written that cannot be read.
-priv struct Rules { open: Vec<Scope>, used: u64 }
+priv struct Rules { open: Vec<Scope>, used: u64, next: Next }
 
 priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at: u64) -> () fails { Error } {
+    if s.next == .PushMask && !(command is .PushMask) { fail invalid(at, "a backdrop that masks its result does not begin with a mask") }
+    if s.next == .PopBackdrop && !(command is .PopBackdrop) { fail invalid(at, "a backdrop that masks its result goes on after its mask") }
+    s.next = .Anything
     match command {
         .PushTransform { matrix, pure_scale } => {
             if pure_scale && !(matrix.b == 0.0 && matrix.c == 0.0 && !(matrix.a == 1.0 && matrix.d == 1.0)) { fail invalid(at, "a pure scale turns, skews or does nothing") }
@@ -247,15 +256,19 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
             s.pop(.Mask, at)?
             s.push(.Masked, at)?
         },
-        .PopMask => s.pop(.Masked, at)?,
-        .PushBackdrop { shape, box, functions, opacity } => {
+        .PopMask => {
+            s.pop(.Masked, at)?
+            if s.open.len() > 0 && s.open[s.open.len() - 1] == .MaskedBackdrop { s.next = .PopBackdrop }
+        },
+        .PushBackdrop { shape, box, functions, opacity, masks_result } => {
             if !shape_is_valid(shape) || !rect_is_valid(box) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             if functions.is_empty() { fail invalid(at, "a filter has no function") }
             for f in functions { check_filter(f, at)? }
             if !(opacity >= 0.0 && opacity <= 1.0) { fail invalid(at, "opacity is outside 0 to 1") }
-            s.push(.Backdrop, at)?
+            s.push(if masks_result { .MaskedBackdrop } else { .Backdrop }, at)?
+            if masks_result { s.next = .PushMask }
         },
-        .PopBackdrop => s.pop(.Backdrop, at)?,
+        .PopBackdrop => s.pop(if s.open.len() > 0 && s.open[s.open.len() - 1] == .MaskedBackdrop { .MaskedBackdrop } else { .Backdrop }, at)?,
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -683,13 +696,14 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
         .PushMask => out.push_u16_le(130),
         .UseMask => out.push_u16_le(131),
         .PopMask => out.push_u16_le(132),
-        .PushBackdrop { shape, box, functions, opacity } => {
+        .PushBackdrop { shape, box, functions, opacity, masks_result } => {
             out.push_u16_le(133)
             put_shape(mut out, shape)?
             put_rect(mut out, box)?
             put_count(mut out, functions.len())?
             for f in functions { put_filter(mut out, f)? }
             put_f32(mut out, opacity)?
+            put_bool(mut out, masks_result)
         },
         .PopBackdrop => out.push_u16_le(134),
     }
@@ -858,7 +872,8 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let functions: Vec<Filter> = []
             for _ in 0..get_count(mut r, 5)? { functions.push(get_filter(mut r)?) }
             let opacity = get_f32(mut r)?
-            Command.PushBackdrop { shape, box, functions, opacity }
+            let masks_result = get_bool(mut r)?
+            Command.PushBackdrop { shape, box, functions, opacity, masks_result }
         },
         134 => Command.PopBackdrop,
         _ => fail invalid(at, "unknown command number"),
