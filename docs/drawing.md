@@ -404,7 +404,7 @@ The rule was made from the 598 boxes of `SEED=77 COUNT=800`. The limits were set
 
 All 7 start at the first pixel after the painted box, and the raw box ends in that pixel. Chromium paints one row or column of pixels there, outside of the painted box. Such a gradient is an error now, so 1,153 of the boxes are drawn and 43 refused. That was decided with these same cells, and no others were recorded after it.
 
-Also refused by name, because we know no rule or have not recorded it: a copy that starts before the box and whose end is on another pixel if its place counts from the painted box, a gradient that repeats in one direction only, a copy that is up to half a pixel larger or smaller than its box, and any such gradient under a transform that does more than move it by whole pixels.
+Also refused by name, because we know no rule or have not recorded it: a copy that starts before the box and whose end is on another pixel if its place counts from the painted box, a gradient that repeats in one direction only, a repeated copy that is below 1 px or up to half a pixel larger or smaller than its box, and any such gradient under a transform that does more than move it by whole pixels.
 
 Read from recordings: all of this. Nothing was recalled.
 
@@ -426,11 +426,26 @@ The last limit found a mistake in the comparison itself: at first it looked at n
 
 Most of the refused cells have a hard edge exactly on a pixel of a copy, for which there is no rule. The test has the first 20 cells of each kind.
 
+**Clear colours, hard steps and small copies.** None of the colours in those 600 cells is fully clear. So three more sets were recorded on Linux x86-64 with the same script, with the same limits for the steps and the SSIM, written down before. In all of them, no pixel outside of round corners is more than 2 steps off, and no cell is below the SSIM.
+
+| Set | Drawn | Refused | Warned |
+| --- | --- | --- | --- |
+| `REPEATING=1 CLEAR=1 SEED=9855`: the same kinds, with a fifth of the translucent colours fully clear | 577 of 600 | 23 | 5 |
+| `STEPS=1 SEED=9899`: grids, dots, stripes and soft ends. Two thirds have a hard step between a colour and `transparent`, or a clear one | 288 of 300 | 12 | 0 |
+| `EDGES=1 SEED=9866`: one copy below 1 px or almost as large as its box, and hard edges at 45 degrees | 300 of 300 | 0 | 94, of them 86 for an edge at 45 degrees |
+
+Cells with a warning are not compared. Moved by one pixel, 1 to 10 of 100 cells of each kind in the first set are still right, and 0 to 2 of 50 in the second.
+
+- **A copy up to half a pixel larger or smaller than its box,** with `no-repeat`, follows the rule for all other sizes: it is not stretched, and its last pixel is there if at least half of it is covered.
+- **A copy below 1 px** covers one pixel with the share of its size, also if that is less than half. Up to 1/16 px nothing is left of it. This limit was read from Linux arm64, and the 200 cells agree with it.
+
 Read from recordings: all of this. Nothing was recalled.
 
 ### Hard edges on the centre of a pixel
 
-`linear-gradient(90deg, red 50%, blue 50%)` on a width of 101 px changes its colour exactly in the middle of a column. `capture_gradient_edges.mjs` records 1,200 gradients on Linux x86-64, at 0, 90, 180 and 270 degrees, with stops in px and in `%`, on whole widths and on sizes with half a pixel. 928 edges lie on such a centre. That row or column has the first colour in 349 of them and the second one in 579, and no angle or way to write the stops always has the same. So we did not look for a rule, and the render warns (BV5013). Everything else of the picture is right. The 272 edges between two pixels are all right, and have no warning.
+`linear-gradient(90deg, red 50%, blue 50%)` on a width of 101 px changes its colour exactly in the middle of a column. `capture_gradient_edges.mjs` records 1,200 gradients on Linux x86-64, at 0, 90, 180 and 270 degrees, with stops in px and in `%`, on whole widths and on sizes with half a pixel. 928 edges lie on such a centre. That row or column has the first colour in 349 of them and the second one in 579, and no angle or way to write the stops always has the same. So we did not look for a rule, and the render warns (BV5013). Everything else of these pictures is right. The 272 edges between two pixels are all right, and have no warning.
+
+**At 45 degrees** an edge can go through the centre of one pixel in each row, as with `linear-gradient(45deg, red 50%, blue 50%)` on a square of 100 px. Those pixels have one or the other of the two colours, and sometimes both along one edge. In 36 of 54 squares on Linux arm64 at least one of them was different from ours, and never a pixel beside them. So these edges have the warning too. Of 100 slanted edges from Linux x86-64 (`capture_placed_gradients.mjs`, `EDGES=1 SEED=9866`), 86 have it, and the other 14 are right. At other angles an edge meets single centres at most. That is not recorded, and there is no warning.
 
 ### Shadows
 

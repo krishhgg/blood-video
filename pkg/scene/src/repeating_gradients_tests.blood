@@ -94,7 +94,22 @@ test "only the corners of a round box may be off" {
 test "circles and gradients that repeat inside of a copy look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         // The first 20 of each kind of SEED=9601, from Linux x86-64: docs/drawing.md, "Circles and repeats in a copy".
-        assert judged_cells("pkg/scene/testdata/repeating_gradients")? == "radial: 17 drawn, 3 refused, 0 warned, 0 off, 0 below, 0 moved\nrepeating: 17 drawn, 3 refused, 1 warned, 0 off, 0 below, 0 moved\nbetween: 17 drawn, 3 refused, 0 warned, 0 off, 0 below, 1 moved\ninline: 19 drawn, 1 refused, 1 warned, 0 off, 0 below, 4 moved\ndressed: 18 drawn, 2 refused, 0 warned, 0 off, 0 below, 0 moved\nround: 20 drawn, 0 refused, 0 warned, 0 off, 0 below, 4 moved\n"
+        assert judged_cells("pkg/scene/testdata/repeating_gradients")? == "radial: 18 drawn, 2 refused, 0 warned, 0 off, 0 below, 0 moved\nrepeating: 17 drawn, 3 refused, 1 warned, 0 off, 0 below, 0 moved\nbetween: 17 drawn, 3 refused, 0 warned, 0 off, 0 below, 1 moved\ninline: 19 drawn, 1 refused, 1 warned, 0 off, 0 below, 4 moved\ndressed: 18 drawn, 2 refused, 0 warned, 0 off, 0 below, 0 moved\nround: 20 drawn, 0 refused, 0 warned, 0 off, 0 below, 4 moved\n"
+    }
+}
+
+test "one copy below a pixel or almost as large as its box, and slanted hard edges look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // The first 20 of each kind of SEED=9866, and the first 10 of SEED=9855 with CLEAR=1, both from Linux x86-64.
+        assert judged_cells("pkg/scene/testdata/edge_gradients")? == "wide: 20 drawn, 0 refused, 0 warned, 0 off, 0 below, 3 moved\nhigh: 20 drawn, 0 refused, 0 warned, 0 off, 0 below, 2 moved\ndiagonal: 20 drawn, 0 refused, 16 warned, 0 off, 0 below, 0 moved\n"
+    }
+}
+
+test "copies with clear colours, and with hard steps next to them, look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        assert judged_cells("pkg/scene/testdata/clear_gradients")? == "radial: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 1 moved\nrepeating: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 0 moved\nbetween: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 1 moved\ninline: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 1 moved\ndressed: 9 drawn, 1 refused, 0 warned, 0 off, 0 below, 0 moved\nround: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 2 moved\n"
+        // The first 10 of each kind of SEED=9899 with STEPS=1, from Linux x86-64.
+        assert judged_cells("pkg/scene/testdata/stepped_gradients")? == "grid: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 0 moved\ndots: 9 drawn, 1 refused, 0 warned, 0 off, 0 below, 0 moved\nstripes: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 0 moved\nsoft: 10 drawn, 0 refused, 0 warned, 0 off, 0 below, 0 moved\nbetween: 9 drawn, 1 refused, 0 warned, 0 off, 0 below, 0 moved\ninline: 9 drawn, 1 refused, 0 warned, 0 off, 0 below, 0 moved\n"
     }
 }
 
@@ -104,7 +119,7 @@ test "one copy can be almost as large as the box, or below a pixel" {
     ] {
         let html = "<div style=\"position: absolute; left: 8px; top: 8px; width: 100px; height: 50px; background-image: linear-gradient(red, blue); background-size: $size; background-repeat: $repeat\"></div>"
         assert "$size $repeat ${std.text.join(painted_reports([], html)?, ", ")}" == "$size $repeat $wanted"
-        let between = html.replace("left: 8px", "left: 8.5px")
+        let between = html.replace("8px", "8.5px")
         assert painted_reports([], between)? == ["BV5010 background-size"]
     }
 }

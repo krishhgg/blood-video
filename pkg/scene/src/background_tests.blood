@@ -103,7 +103,7 @@ test "a copy without a pixel is reported in boxes between two pixels too" {
 }
 
 test "gradients with a size, a place and copies of their own look as in Chromium" {
-    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged("placed_gradients")? == (140, 7) }
+    provide { std.sys.Host, std.tasks.PoolTasks } { assert judged("placed_gradients")? == (140, 5) }
 }
 
 test "translucent ones do too, on paper, on nothing and in a group" {
