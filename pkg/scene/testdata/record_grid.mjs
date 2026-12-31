@@ -12,7 +12,8 @@
 // combinations. "shared" has empty tracks from 0 to a limit, some of them without a name, in a grid that has room for some of the limits only.
 // "images" has images whose height follows from that of the grid, in all kinds of columns, and a grid that is often too low for them.
 // "contained" is like "items", with `container-type: inline-size` on grids and on items, and "sized" is that with `size`, but not on the
-// grids themselves. "asked" is like "contained", with `cqw` and `cqi` in what is in the items.
+// grids themselves. "asked" is like "contained", with `cqw` and `cqi` in what is in the items, and "tall" is like "sized", with `cqh` and `cqb`
+// there and more items with a `min-height`.
 // Two lines per grid: the HTML, and for each element x,y,width,height in 1/64 px.
 import { pathToFileURL } from "node:url";
 import { launch } from "../../../tools/reference/lib/browser.mjs";
@@ -27,7 +28,7 @@ const px = (most) => pick([`${whole(0, most)}px`, `${(next() * most).toFixed(2)}
 const fr = () => pick(["1fr", "1fr", "1fr", "2fr", "3fr", "1.5fr", "0.3fr", "0.1fr", "0.25fr", "7fr", `${(next() * 4).toFixed(2)}fr`]);
 const content = layer !== "shares";
 const tight = layer === "pressed";
-const container = { contained: "inline-size", asked: "inline-size", sized: "size" }[layer];
+const container = { contained: "inline-size", asked: "inline-size", sized: "size", tall: "size" }[layer];
 const least = () => pick([() => px(60), () => "0", () => "auto", () => "min-content", () => "max-content", () => `${whole(2, 30)}%`])();
 const track = () => {
   if (!content || some(0.45)) return some(0.7) ? fr() : some(0.7) ? px(90) : `${pick([10, 25, 33.3, 12.5, whole(1, 40)])}%`;
@@ -64,7 +65,8 @@ const share = () => pick(["100%", "50%", "33.3%"]);
 const amount = () => pick(["20px", "40.5px", "77px", "120px"]);
 const limited = () => Array.from({ length: whole(1, 3) }, () => (some(0.7) ? `minmax(auto, ${some(0.6) ? px(90) : `${whole(2, 30)}%`})` : pick(["1fr", "auto", "40px"]))).join(" ");
 // A text, sometimes in a box that asks for the size of the container.
-const said = () => layer === "asked" && some(0.5) ? `<div style="box-sizing: border-box; ${pick(["width: 40cqw", "padding: 3cqw", "margin-left: 10cqi; height: 20cqw", "font-size: 5cqi", "width: 70cqw; padding: 5px 2cqi"])}">${pick(texts)}</div>` : pick(texts);
+const heights = ["height: 50cqh", "height: 30cqb; width: 20px", "min-height: 80cqh", "padding-top: 10cqh", "height: 100cqh"];
+const said = () => layer === "tall" && some(0.7) ? `<div style="box-sizing: border-box; ${pick(heights)}"></div>` : layer === "asked" && some(0.5) ? `<div style="box-sizing: border-box; ${pick(["width: 40cqw", "padding: 3cqw", "margin-left: 10cqi; height: 20cqw", "font-size: 5cqi", "width: 70cqw; padding: 5px 2cqi"])}">${pick(texts)}</div>` : pick(texts);
 const usual = () => layer === "limits" ? limited() : pick([
   () => `repeat(${whole(1, 4)}, minmax(0, 1fr))`, () => pick(["2fr 1fr", "1fr 2fr", "1fr 1fr", "1fr 1fr 1fr"]), () => pick(["auto 1fr", "1fr auto", "auto auto", "auto", "auto 1fr auto"]),
   () => `${amount()} 1fr`, () => pick(["max-content 1fr", "min-content auto", "min-content", "fit"]).replace("fit", "minmax(60px, 1fr) 2fr"), () => Array.from({ length: whole(1, 4) }, track).join(" "),
@@ -75,7 +77,7 @@ function inside(depth) {
   const add = (chance, name, value) => some(chance) && out.push(`${name}: ${value()}`);
   add(0.2, "width", () => pick([amount, share])()); add(0.2, "height", () => pick([amount, amount, share])());
   add(0.25, "padding", () => pick(["4px", "8px 12px", "3.3px", "5%"])); add(0.12, "margin", () => pick(["4px", "0 auto", "auto", "auto 0 0", "2.5px 7px", "5%"])); add(0.12, "border", () => "1px solid #000");
-  add(0.08, "min-width", () => pick(["0", "50px", "100%"])); add(0.08, "min-height", () => pick(["0", "50px"])); add(0.06, "max-width", () => pick(["50px", "80%"])); add(0.05, "max-height", () => "30px"); add(tight ? 0.6 : 0.15, "overflow", () => "hidden");
+  add(0.08, "min-width", () => pick(["0", "50px", "100%"])); add(layer === "tall" ? 0.45 : 0.08, "min-height", () => pick(layer === "tall" ? ["40px", "50px", "120px"] : ["0", "50px"])); add(0.06, "max-width", () => pick(["50px", "80%"])); add(0.05, "max-height", () => "30px"); add(tight ? 0.6 : 0.15, "overflow", () => "hidden");
   add(0.12, "justify-self", () => pick(align)); add(0.12, "align-self", () => pick(align));
   add(0.2, "grid-column", () => pick(["span 2 / span 2", "1 / -1", "span 2", "2"])); add(0.1, "grid-row", () => pick(["span 2 / span 2", "1 / -1", "2"])); if (some(0.04)) out.push("grid-area: 1/1");
   if (layer === "moved") { add(0.6, "position", () => "relative"); for (const side of ["left", "top", "right", "bottom"]) add(0.3, side, () => pick(["10%", "50%", "-25%", "33.3%", "7px", "auto"])); }
@@ -143,7 +145,7 @@ function images() {
   if (some(0.25)) own.push(pick(["min-height: 150px", "min-height: 300px"]));
   return `<div style="position: relative; width: 640px; height: 360px"><div style="${own.join("; ")}">${Array.from({ length: whole(1, 4) }, item).join("")}</div></div>`;
 }
-const make = layer === "images" ? images : layer === "shared" ? shared : ["items", "limits", "moved", "pressed", "contained", "sized", "asked"].includes(layer) ? scene : grid;
+const make = layer === "images" ? images : layer === "shared" ? shared : ["items", "limits", "moved", "pressed", "contained", "sized", "asked", "tall"].includes(layer) ? scene : grid;
 const grids = Array.from({ length: count }, make);
 const browser = await launch();
 const lines = new Array(count);
