@@ -292,7 +292,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | Supported | How |
 | --- | --- |
 | `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
-| `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for `style` and events |
+| `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for events. Of `style`, only `setAttribute()`, which replaces all of it |
 | `textContent` | The text goes in place of the children |
 | Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
 | `"x" in style` | For the 758 styles that Chrome 161 has a name for, in `src/style-names.ts`. Any other name is not there, also when it is read |
@@ -326,6 +326,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `ResizeObserver`, `IntersectionObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as `appendChild()` |
 | `document.defaultView` | The `window` |
+| `document.getElementById()` | The first element of the project with this id, or `null`. What else is on the page of a render is not known here |
 | `document.body` | An object to compare with. Every use of it is BV3007 |
 | `new Path2D()` | An object with `addPath()`. Nothing can draw it, because there is no canvas |
 | Anything else that a browser has and we do not, such as `window.localStorage` | `"localStorage" in window` is `true`, and reading it is BV3007. Without `window.` it is still missing: `typeof localStorage` is `"undefined"` |
