@@ -396,10 +396,10 @@ test "a warning says where a turning element can have other edges in Chromium" {
         let sheets = Sheets.read([("1.css", css.clone())], false, 160, 120)
         let t = Tree.new()
         if (try { t.apply(operations("<div style=\"width: 60px; height: 40px; background: #00c; $style\">$inner</div>"))? }) is .Err(_) { return "error" }
-        let before = lay_out(t, [], fonts, 160, 120, sheets, true, .Some(0.0)).styled(t)
-        let laid = lay_out(t, [], fonts, 160, 120, sheets, true, .Some(100.0), .Some(before))
+        let before = lay_out(t, [ImageFacts { url: "lantern.png", width: 160, height: 120 }], fonts, 160, 120, sheets, true, .Some(0.0)).styled(t)
+        let laid = lay_out(t, [ImageFacts { url: "lantern.png", width: 160, height: 120 }], fonts, 160, 120, sheets, true, .Some(100.0), .Some(before))
         let list = ["${d.code} ${d.feature}" for d in laid.found.list]
-        for d in paint(move laid, [], fonts, 160, 120).found.list { list.push("${d.code} ${d.feature}") }
+        for d in paint(move laid, [ImageFacts { url: "lantern.png", width: 160, height: 120 }], fonts, 160, 120).found.list { list.push("${d.code} ${d.feature}") }
         std.text.join(list, ", ")
     }
     provide { std.sys.Host } {
@@ -417,12 +417,24 @@ test "a warning says where a turning element can have other edges in Chromium" {
             ("border-radius: 50%; background: none", "", false, false)
             ("", "", false, false)
             ("border: 4px solid red", "", true, false)
-            ("border: 4px solid red; background: none", "", false, false)
+            // Its inner edge.
+            ("border: 4px solid red; background: none", "", true, false)
             ("box-shadow: 0 0 6px #000", "", true, false)
             ("background: none; box-shadow: 0 0 0 3px #000", "", true, false)
-            // Only what is cut off, and not a child that has room.
+            // A gradient has an edge inside only if a color changes at once.
+            ("background: linear-gradient(red 50%, blue 50%)", "", true, false)
+            ("background: linear-gradient(red, blue 9px, lime 3px)", "", true, false)
+            ("background: linear-gradient(red 9px, blue 50%)", "", true, false)
+            ("background: linear-gradient(red, blue)", "", false, false)
+            ("background: linear-gradient(45deg, red 10%, blue, lime 60%)", "", false, false)
+            ("background: none", "<div style=\"margin: 5px; height: 9px; background: linear-gradient(red 3px, blue 3px)\"></div>", true, false)
+            ("background: none", "<img src=\"lantern.png\" style=\"display: block; margin: 5px; width: 20px; height: 20px\" />", true, false)
+            // A child is an edge inside. If nothing is painted around it, it is a plain box.
+            ("", part.clone(), true, false)
+            ("background: none", part.clone(), false, false)
+            // Something that is cut off counts there too.
+            ("background: none; overflow: hidden", "<div style=\"margin: 5px; width: 90px; height: 9px; background: red\"></div>", true, false)
             ("overflow: hidden", "<div style=\"margin: 5px; width: 90px; height: 9px; background: red\"></div>", true, false)
-            ("overflow: hidden", part.clone(), false, false)
         ] {
             for (angle, warns) in [(45u64, at_45), (12, at_45), (90, at_90), (180, false), (270, at_90), (360, false)] {
                 for turn in ["transform: rotate(${angle}deg)", "rotate: ${angle}deg"] {
@@ -432,7 +444,7 @@ test "a warning says where a turning element can have other edges in Chromium" {
                 }
             }
         }
-        // Scaled as well, a box with something else painted in it differs, and a plain one does not.
+        // The same if it is scaled as well.
         for (inner, report) in [(part.clone(), "BV5013 transform"), ("", "")] {
             for turn in ["transform: rotate(45deg) scale(0.9)", "rotate: 45deg; scale: 0.9"] { assert look("@keyframes a { from, to { $turn } }", "margin: 40px; animation: a 1s infinite", inner, fonts) == report }
         }

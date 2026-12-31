@@ -663,6 +663,18 @@ priv fn without_ends(s: bvideo.contract.RoundedRect, part: Fragment, more: f32) 
     bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: s.rect.x - before, y: s.rect.y - more, width: s.rect.width + before + after, height: s.rect.height + 2.0 * more }, radii: ALMOST_SQUARE }
 }
 
+/// Whether a color changes at once somewhere. Also true where that depends on the size of the box.
+priv fn has_hard_edge(g: Gradient) -> bool {
+    let last = Length.Percent(0.0)
+    for i in 0..g.stops.len() {
+        let Some(at) = g.stops[i].at else { continue }
+        let is_after = if at is .Percent(to) && last is .Percent(from) { to > from } else if at is .Px(to) && last is .Px(from) { to > from } else { false }
+        if i > 0 && !is_after { return true }
+        last = at
+    }
+    false
+}
+
 priv fn is_opaque_gradient(g: Gradient) -> bool { g.stops.all { stop => is_opaque(stop.color) } }
 
 /// Whether next to nothing of a thin box lies behind the pixel on which it starts. It shows no gradient then.
@@ -1309,6 +1321,8 @@ priv struct HeldIn {
     has_shadow: bool = false
     /// Whether a box in it cuts off something.
     has_cut: bool = false
+    /// Whether it has an image or a gradient with a hard edge.
+    has_inner: bool = false
     /// How many painted boxes there are. A border counts as one more.
     painted: u64 = 0
 }
@@ -1369,6 +1383,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             out[at].has_round = is_round_to_half(s, w, h)
             out[at].has_shadow = s.shadows.any({ c => is_soft_shadow(s, c) })
             out[at].painted = 1
+            out[at].has_inner = p.boxes[at].content is .Image { .. } || (if s.gradient is .Some(g) { has_hard_edge(g) } else { false })
             add_edges(group[at], area, mut edges)
             // A shadow without blur has edges too. One that lies exactly under the box shows nothing.
             for c in s.shadows {
@@ -1392,6 +1407,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             out[at].has_round = out[at].has_round || is_round_to_half(look, place.right - place.left, place.bottom - place.top)
             out[at].has_shadow = out[at].has_shadow || look.shadows.any({ c => is_soft_shadow(look, c) })
             out[at].painted += 1
+            out[at].has_inner = out[at].has_inner || (if look.gradient is .Some(g) { has_hard_edge(g) } else { false })
             add_edges(group[at], place, mut edges)
         }
         // For the group around it, a box with a transform is one that lies where the transform puts it.
@@ -1436,6 +1452,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             out[at].has_round = out[at].has_round || out[child].has_round
             out[at].has_shadow = out[at].has_shadow || out[child].has_shadow
             out[at].has_cut = out[at].has_cut || out[child].has_cut
+            out[at].has_inner = out[at].has_inner || out[child].has_inner
             out[at].painted += out[child].painted
         }
         if p.boxes[at].style.clips && out[at].reach.left <= out[at].reach.right {
@@ -1465,14 +1482,14 @@ priv fn note_part_of_a_pixel(mut p: Painter, at: u64) {
     let is_scaled = (m[0] * m[0] + m[1] * m[1] - 1.0).abs() > 0.000001 || (m[2] * m[2] + m[3] * m[3] - 1.0).abs() > 0.000001
     let is_round = inside.has_round && (is_tilted || (is_quarter && is_scaled))
     let is_cut = is_tilted && inside.has_cut
-    let has_parts = is_tilted && is_scaled && inside.painted > 1
+    let has_inner = is_tilted && (inside.has_inner || inside.painted > 1)
     if !is_off_x && !is_off_y && !is_round { return }
     let area = mapped(m, inside.reach)
     let reaches_out = !p.boxes[at].style.clips && inside.reach.left <= inside.reach.right && (area.left < p.page.left || area.right > p.page.right) && (is_off_x || is_off_y)
     let shares = (is_off_x && inside.shares_x) || (is_off_y && inside.shares_y)
-    if !reaches_out && !shares && !is_round && !inside.has_shadow && !is_cut && !has_parts { return }
+    if !reaches_out && !shares && !is_round && !inside.has_shadow && !is_cut && !has_inner { return }
     let how = if is_tilted { "turns this element" } else if is_round && !reaches_out && !shares && !is_off_x && !is_off_y { "turns and scales this element" } else { "moves this element by a part of a pixel" }
-    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else if inside.has_shadow { "there is a shadow in it" } else if is_round { "there is a circle or a round border in it" } else if is_cut { "a box in it cuts off something" } else { "it changes its size too and has several painted parts" }
+    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else if inside.has_shadow { "there is a shadow in it" } else if is_round { "there is a circle or a round border in it" } else if is_cut { "a box in it cuts off something" } else { "something is painted in it that has edges inside, such as an image, a gradient with a hard edge or a box on a box" }
     let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else if is_tilted || is_round { "Compare this frame with a browser." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
     p.found.warning("BV5013", "transform", "an animation $how, and $why, so the picture may differ. Look at the edges in it: they can be sharper or have another colour in Chromium", p.boxes[at].source.clone(), fix)
 }
