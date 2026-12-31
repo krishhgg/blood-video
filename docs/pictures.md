@@ -31,6 +31,8 @@ The hashes were recorded on Linux arm64. On Linux x86-64, the reference for this
 | The eight EXIF rotations | 0 | 0 |
 | Extra chunks that are damaged or there twice, as far as they are shown | 0 | 0 |
 
+The zeros for the EXIF rotations hold at a picture's own size. We rotate a picture and then scale it, and Chromium's result differs a little from that. In pictures of our own, scaled to between a tenth and one and a half times their size on Linux x86-64, sharp edges were up to 42 steps off, and up to 38 without a rotation. Photo-like pictures were at most 5 steps off. The worst block of 32 by 32 pixels had an SSIM of 0.978.
+
 These rules come from the measurement:
 
 - **Rotation.** The first EXIF segment of a JPEG decides, and in a PNG the first `eXIf` chunk before the pixels. An orientation that is damaged or unknown counts as upright.
