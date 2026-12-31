@@ -1,5 +1,6 @@
 // React's props to CSS text and HTML attributes. The rules are React's own, and test/content.test.ts compares them with react-dom.
-import { type Diagnostic, problem, type SourcePosition } from "./problem.ts";
+import { timeFollowsVideo } from "./host.ts";
+import { type Diagnostic, note, problem, type SourcePosition } from "./problem.ts";
 import { listKey } from "./text.ts";
 
 /** Names and their values, side by side. They never change once they are in a Content. */
@@ -244,7 +245,11 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
   }
   if (attributes !== null) content.attributes = attributes;
   if (props["dangerouslySetInnerHTML"] != null) {
-    addProblem(content, problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source));
+    const found = problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source);
+    // Some packages for styles give each rule only once in a run. The frames after that have the class and not the rule, so they need the error
+    // too. What is noted stays for all later frames.
+    if (timeFollowsVideo && tag === "style") note(found);
+    else addProblem(content, found);
   }
   return content;
 }
