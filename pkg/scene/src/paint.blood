@@ -304,6 +304,16 @@ priv fn turns_alone(m: [f64; 6]) -> bool {
     (m[1] != 0.0 || m[2] != 0.0) && (m[0] - m[3]).abs() <= k * 1.0e-7 && (m[1] + m[2]).abs() <= k * 1.0e-7
 }
 
+/// `blur(0px)` changes no pixel, but Chromium still draws what is in it upright and turns the finished picture. We draw it turned. To be called
+/// when all of the element is in the list.
+fn Painter.look_at_empty_blur(mut p: Painter, at: u64) {
+    let (functions, m) = (p.boxes[at].style.filters.clone(), p.map())
+    if reach_of(functions) > 0.0 || !functions.any({ f => f is .Blur { .. } }) || m[0] * m[3] == m[1] * m[2] { return }
+    if m[1] == 0.0 && m[2] == 0.0 && m[0] > 0.0 && m[3] > 0.0 { return }
+    if p.commands[p.commands.len() - 1] is .PushFilter { .. } { return }
+    p.found.warning("BV5013", "filter", "`blur(0px)` is on or in an element that is turned, skewed or mirrored. A browser then turns the finished picture of this element, and we draw it turned, so the picture may differ. Look at the edges of its text and images", p.boxes[at].source.clone(), "Leave out the filter while its blur is 0, or put the turn on an element inside of the one with the filter.")
+}
+
 /// A turned blur is drawn only around one box with a colour or a gradient, see docs/contracts/display-list.md. To be called when all of the
 /// element is in the list.
 fn Painter.look_at_turned_blur(mut p: Painter, at: u64) {
@@ -409,6 +419,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     while p.open.len() > p.base { p.close_clip() }
     if !s.filters.is_empty() {
         p.look_at_turned_blur(at)
+        p.look_at_empty_blur(at)
         p.commands.push(.PopFilter)
         p.layers -= 1
         if reach_of(s.filters) > 0.0 && (try p.around.pop()) is .Ok((_, page)) { p.page = page }

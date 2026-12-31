@@ -318,6 +318,24 @@ test "a blur in a turned element is drawn around one box, and refused around any
     }
 }
 
+test "`blur(0px)` in an element that is turned has a warning" {
+    provide { std.sys.Host } {
+        let box = "position: absolute; left: 40px; top: 40px; width: 90px; height: 40px"
+        for (around, style, inside, wanted) in [
+            // On the element, and in one that is turned or skewed.
+            ("none", "filter: blur(0px); transform: rotate(-5deg)", "a", true), ("rotate(-5deg)", "filter: blur(0px)", "a", true), ("skewX(5deg)", "filter: blur()", "a", true), ("scaleX(-1)", "filter: blur(0px)", "a", true)
+            ("rotate(9deg)", "filter: brightness(1.2) blur(0px)", "a", true), ("rotate(9deg)", "filter: blur(0px)", "<div style=\"width: 9px; height: 9px; background-color: red\"></div>", true)
+            // It lies upright, or only its contents are turned.
+            ("none", "filter: blur(0px)", "a", false), ("scale(0.93)", "filter: blur(0px)", "a", false), ("none", "filter: blur(0px)", "<div style=\"transform: rotate(9deg)\">a</div>", false)
+            // Other functions, and nothing to be seen.
+            ("rotate(9deg)", "filter: brightness(1)", "a", false), ("rotate(9deg)", "filter: grayscale(0)", "a", false), ("rotate(9deg)", "filter: blur(0px)", "", false), ("rotate(9deg)", "filter: blur(0px); opacity: 0", "a", false), ("rotate(9deg) scale(0)", "filter: blur(0px)", "a", false)
+        ] {
+            let found = painted_reports(faces()?, "<div style=\"font-family: Poppins; transform: $around\"><div style=\"$box; $style\">$inside</div></div>")?
+            assert "$around $style $inside ${std.text.join(found, ", ")}" == "$around $style $inside ${if wanted { "BV5013 filter" } else { "" }}"
+        }
+    }
+}
+
 priv fn glass(style: str, inside: str) -> str { "<div style=\"position: absolute; left: 0; top: 0; width: 60px; height: 40px; backdrop-filter: blur(2px); $style\">$inside</div>" }
 
 test "a scaled image that is alone in a backdrop, or before it in a group, gets a warning" {

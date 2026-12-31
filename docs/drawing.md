@@ -129,6 +129,10 @@ A blur and a drop shadow read other pixels too. So their contents become a pictu
 | Deviation of 4 pixels or more | 250 | 238 | 2 | 42 | 0.9974 |
 | Less | 150 | 140 | 0 | 31 | 0.9985 |
 
+**A blur of 0** is not drawn this way. The writer lets it pass as a filter that changes nothing, draws the contents turned, and gives [a warning](css.md#painting). The six drawings above with a blur of 0.6 px, which changes no pixel, show how far that can be off. Drawn turned, they differ from Chromium by 16 to 49 steps at the edges, and as a finished picture by 1, 1, 2, 2, 6 and 18.
+
+Functions that only change colours are not like that, and have no warning. In the six recorded drawings of an image or two fills under a turn with `saturate(0.6) brightness(1.1)` or `grayscale(1)`, contents that are drawn turned are at most 4 steps off. There is no text among them, and no function with an amount that changes nothing.
+
 **Where these rules come from.** That a filter comes before the transform: [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement). That drawing libraries blur in the space of the element and turn the result is general knowledge, source unknown. We wrote it down before the recording, and the 148 drawings confirmed it: 104 were within 2 steps, against 35 for a blur along the rows of the page, and 96 if the pixels are counted from the corner of the box. 25 of the 148 had a box between two px in that first recording, which Chromium moves to whole ones.
 
 ### Masks
@@ -630,6 +634,7 @@ The difference of 228 is one pixel of a turned box, see "The cut of a shadow alo
 
 ### Known differences
 
+- **Large smooth cubic curves.** The edges of a wide curve in an SVG, as in a line chart, are mostly 0.1 to 0.3 px away from those of Chromium, and in places up to 1.2 px. On three such pages on Linux x86-64 the worst block of 32 by 32 px has an SSIM of 0.9625. The number of pieces of a curve is [our own choice](#paths). There is no warning.
 - **Lines between two rows.** If the baseline of scaled text comes out almost exactly between two rows of pixels, the last digit decides, and the line can be 1 px higher or lower than in Chromium in that frame. This is rare: 456 of 115,230 lines in slow zooms are within 0.0001 px of such a tie. [The rule](fonts.md#what-a-renderer-does) puts 3 of these 456 on the other row on Linux x86-64, and we do not know why. They are lines 187, 189 and 242 of `baselines.tsv`. An older rule of ours had line 242 right. The numbers below are for lines that are as close to a tie, in a local Chromium on Linux arm64, which agrees with x86-64 on all 456:
 
   | Lines | On the other row |
