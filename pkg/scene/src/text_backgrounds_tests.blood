@@ -86,6 +86,14 @@ priv fn steps_of(ours: [u8], theirs: [u8], plain: [u8]) -> (u8, u8) {
     (flat, largest)
 }
 
+test "a background in the letters looks as in Chromium" {
+    // The first 15 of each kind of SEED=9931, from Linux x86-64: docs/drawing.md, "Backgrounds in letters".
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let told = ""
+        assert judged_letters("pkg/scene/testdata/text_backgrounds", mut told)? == "plain: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\nsizes: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\ninline: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\ndressed: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\nmoved: 11 drawn, 4 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 1 moved\nblocks: 15 drawn, 0 refused, 0 warned, 0 off in the letters, 0 off at an edge, 0 below, 0 moved\n"
+    }
+}
+
 test "behind letters an edge goes to the pixel where at least half is left" {
     for (from, size, scale, by, wanted) in [
         (0.0f64, 10.0f64, 1.0f64, 0.0f64, (-1.0f64, 11.0f64, false)), (0.0, 10.25, 1.0, 0.0, (-1.0, 10.0, true)), (0.0, 10.75, 1.0, 0.0, (-1.0, 12.0, false))

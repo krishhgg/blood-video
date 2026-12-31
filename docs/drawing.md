@@ -441,6 +441,23 @@ Cells with a warning are not compared. Moved by one pixel, 1 to 10 of 100 cells 
 
 Read from recordings: all of this. Nothing was recalled.
 
+### Backgrounds in letters
+
+`background-clip: text` is a [mask](contracts/display-list.md#masks): the letters of the element in opaque black, and through it the background. `capture_text_backgrounds.mjs` records random elements with such a background: a gradient that fills the box, with a size of its own, on an element in a line of text, with a colour, a border, a shadow or an opacity, under a move or a scale, and with blocks inside.
+
+The limits were written down before 600 cells of `SEED=9931` were recorded on Linux x86-64. Another set from Linux arm64 was looked at before (`SEED=8713`).
+
+| Limit for every cell that is drawn | Result |
+| --- | --- |
+| at most 2 steps of 255 off in the letters and beside them, away from their edges | **missed by 1 of 570**, with 3 steps |
+| at most 64 steps off at an edge | 19 |
+| an SSIM of at least 0.985 | 0.9995 or more |
+| at most a twentieth also right if the picture of Chromium is moved by one pixel | 5 |
+
+30 cells are refused. All of them have a gradient with a size or a place of its own under a transform that does more than move it by whole pixels, which is refused without letters too. The test has the first 15 cells of each kind.
+
+Read from recordings: that the letters in the mask are black, the order of background, border and text, and that a part of a pixel below one half is not drawn at the edge of the background. Nothing was recalled.
+
 ### Hard edges on the centre of a pixel
 
 `linear-gradient(90deg, red 50%, blue 50%)` on a width of 101 px changes its colour exactly in the middle of a column. `capture_gradient_edges.mjs` records 1,200 gradients on Linux x86-64, at 0, 90, 180 and 270 degrees, with stops in px and in `%`, on whole widths and on sizes with half a pixel. 928 edges lie on such a centre. That row or column has the first colour in 349 of them and the second one in 579, and no angle or way to write the stops always has the same. So we did not look for a rule, and the render warns (BV5013). Everything else of these pictures is right. The 272 edges between two pixels are all right, and have no warning.
