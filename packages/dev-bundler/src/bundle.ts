@@ -136,8 +136,8 @@ interface Context {
   readable: readonly string[];
   entry: string;
   publicFolder: string;
-  /** Whether the config leaves the public folder at public/, as far as that can be told. */
-  usualPublicFolder: boolean;
+  /** Whether the config can set no other public folder than this one. */
+  isPublicFolderSure: boolean;
   api: ApiPackage;
   own: OwnFiles;
   /** By absolute path. */
@@ -160,10 +160,10 @@ const TAILWIND = {
  * The file a/b.png of the project, if `/a/b.png` in a stylesheet can only mean that one: not a file in public/, and none outside,
  * also through a link. It is not recorded what `%20` in such a path means.
  */
-function projectFile({ root, publicFolder, usualPublicFolder }: Context, name: string): string | null {
+function projectFile({ root, publicFolder, isPublicFolderSure }: Context, name: string): string | null {
   const isFile = (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
   const file = join(root, name);
-  if (!usualPublicFolder || name.includes("%") || name.split(/[\\/]/).includes("..") || !isFile(file) || isFile(join(publicFolder, name))) return null;
+  if (!isPublicFolderSure || name.includes("%") || name.split(/[\\/]/).includes("..") || !isFile(file) || isFile(join(publicFolder, name))) return null;
   return isInside(realPath(root), realPath(file)) ? realPath(file) : null;
 }
 
@@ -845,8 +845,20 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   if (entryPath.startsWith("../") || isAbsolute(entryPath)) {
     return fail(problem("badOption", options.entry, "this entry file is outside the project root", "Pass a root that contains the entry file."));
   }
-  if (lstatSync(join(root, "public"), { throwIfNoEntry: false }) && !statSync(join(root, "public"), { throwIfNoEntry: false })?.isDirectory()) {
-    return fail(problem("notFound", "public", "this is not a folder, or a link that leads nowhere", "Make it a folder, or remove it.", { file: "public", line: 1, column: 1 }));
+  const config = await readConfig(root);
+  // Recorded with Remotion 4.0.550: a relative path starts at the project's folder, wherever the config is.
+  const publicPath = resolve(root, config.publicFolder?.path ?? "public");
+  const publicName = toPosix(relative(root, publicPath));
+  const publicAt = config.publicFolder?.at ?? { file: "public", line: 1, column: 1 };
+  if (config.publicFolder !== null && isInside(realLocation(publicPath), root)) {
+    return fail(problem("ignoredSettings", "setPublicDir", "this folder has the whole project in it", "Set a folder that only has files for the video.", publicAt));
+  }
+  const setWarnings: Diagnostic[] = [];
+  if (!statSync(publicPath, { throwIfNoEntry: false })?.isDirectory()) {
+    if (lstatSync(publicPath, { throwIfNoEntry: false })) {
+      return fail(problem("notFound", config.publicFolder === null ? "public" : "setPublicDir", "this is not a folder, or a link that leads nowhere", "Make it a folder, or remove it.", publicAt));
+    }
+    if (config.publicFolder !== null) setWarnings.push({ ...problem("ignoredSettings", "setPublicDir", "this folder does not exist, so staticFile() finds no file", "Correct the path, or make the folder. A relative path starts at the project's folder.", publicAt), severity: "warning" });
   }
   const readable = [root];
   for (const folder of options.alsoRead ?? []) {
@@ -857,11 +869,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     }
     readable.push(realPath(path));
   }
-  const publicFolder = realLocation(join(root, "public"));
+  const publicFolder = realLocation(publicPath);
   const publicFiles = existsSync(publicFolder) ? walk(readable, publicFolder) : { files: [], folders: [publicFolder], unreadable: [], outside: [] };
   const outFolder = options.outFolder === undefined ? null : realLocation(resolve(options.outFolder));
   if (options.outFolder !== undefined && outFolder !== null && publicFiles.folders.some((folder) => isInside(folder, outFolder))) {
-    return fail(problem("badOption", options.outFolder, "the output folder is inside public/, so the next run would bundle this one", "Choose an output folder outside public/."));
+    return fail(problem("badOption", options.outFolder, "the output folder is inside the public folder, so the next run would bundle this one", "Choose an output folder outside the public folder."));
   }
   if (options.outFolder !== undefined && !isReplaceable(options.outFolder)) {
     return fail(problem("badOption", options.outFolder, "this is not a folder that holds a bundle and nothing else", "Choose a new or empty folder, or one with an unchanged earlier bundle."));
@@ -883,12 +895,12 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     return fail(problem("badOption", options.tsconfig, "this tsconfig file does not exist", "Pass an existing tsconfig file."));
   }
 
-  const { ignored, publicFolders, usualPublicFolder } = await readConfig(root);
+  const { ignored, publicFolders, isPublicFolderSure } = config;
   const lock = readFontLock(root);
-  const context: Context = { root, readable, entry, publicFolder, usualPublicFolder, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
+  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets: [], fonts: lock.families, loaded: new Set() };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
-  const settings = [...ofConfig, ...lock.problems];
+  const settings = [...setWarnings, ...ofConfig, ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
@@ -1001,10 +1013,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     const breaks = diagnostic.code === CODES.computedImport || diagnostic.code === CODES.remotionExport;
     return (breaks && !fromDependency) || diagnostic.code === CODES.needsBrowser ? { ...diagnostic, severity: "error" as const } : diagnostic;
   });
-  const nameOf = (file: string) => (file === publicFolder ? "public" : toPosix(relative(root, file)));
+  const nameOf = (file: string) => (file === publicFolder ? publicName : toPosix(relative(root, file)));
   const publicProblems = [
-    ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from public/ or correct the link.", { file, line: 1, column: 1 })),
-    ...publicFiles.outside.map((folder) => outsideRoot(root, realPath(folder), nameOf(folder), { file: nameOf(folder), line: 1, column: 1 })),
+    ...publicFiles.unreadable.map(nameOf).map((file) => problem("notFound", file, "this is a link that leads nowhere, or not a file", "Remove it from the public folder or correct the link.", { file, line: 1, column: 1 })),
+    ...publicFiles.outside.map((folder) => outsideRoot(root, realPath(folder), nameOf(folder), folder === publicFolder ? publicAt : { file: nameOf(folder), line: 1, column: 1 })),
   ];
   const diagnostics = [
     ...messages,
