@@ -122,3 +122,28 @@ test "nothing can be added after the end or an error" {
         assert names()? == ["a.webm"]
     }
 }
+
+@target(os: "linux")
+test "finish_new makes a video only if the name is still free" {
+    provide { std.sys.MemFs, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+        std.sys.Fs.make_dir_all("/out")?
+        let _ = save(1, false)?
+        let whole = std.sys.Fs.read(PATH)?
+        std.sys.Fs.remove(PATH)?
+        for taken in [false, true] {
+            let v = VideoFile.create(PATH, config(1))?
+            defer v.close()
+            for n in 0..40 {
+                v.add(picture(n, .Opaque))?
+                v.add_sound(Vec.filled<f32>(1600, 0.25))?
+            }
+            if taken { std.sys.Fs.write(PATH, [1, 2, 3])? }
+            let done = try v.finish_new()
+            assert done.is_err() == taken
+            let now = std.sys.Fs.read(PATH)?
+            assert if taken { now == [1, 2, 3] } else { now == whole }
+            assert (try v.add(picture(40, .Opaque))).is_err()
+        }
+        assert names()? == ["a.webm"]
+    }
+}

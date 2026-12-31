@@ -71,6 +71,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
     "reactDomClient": "./src/react-dom-client.ts",
     "needsPage": { "react-dom": ["createPortal"], "react-dom/client": ["createRoot"] },
     "googleFont": "./src/google-fonts.ts",
+    "window": { "file": "./src/window.ts", "names": ["addEventListener", "removeEventListener"] },
     "provides": { "remotion": "./src/index.ts" }
   }
 }
@@ -81,6 +82,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
 - `reactDom` and `reactDomClient` are what code gets that imports `react-dom` and `react-dom/client`. Their default export has the same parts, as in the npm packages.
 - `needsPage` names the exports of the two that need a page and whose absence could change a picture. The bundler warns if one of them is still in the bundle.
 - `googleFont` exports `googleFont(name, family, files)`. For `@remotion/google-fonts/Inter` the bundler makes a module that calls it with the Latin files that the [font lock file](../../docs/contracts/font-lock.md) of the project lists for Inter. This entry is optional. Without it, such an import is an error.
+- `window.file` exports `pageWindow`. For each X in `window.names`, the bundler turns `window.X`, `globalThis.X`, `self.X` and `globalThis.window.X` into `pageWindow.X`, in the project and in packages. It also does so with writing to them, so `pageWindow` has to refuse that. Everything else stays as it is without a window: `typeof window`, `window` alone, `X` alone, `"X" in window`, `const { X } = window`, and a `window` that the code declares itself.
 - `provides` maps each exact import name to a file. Any other `remotion` or `@remotion/*` import is an error. It never falls through to the npm package.
 
 `react` always comes from the API package, for all code, because react-reconciler only works with the React version it was released with. The command prints the version that the project has installed.

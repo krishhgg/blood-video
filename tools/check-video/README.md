@@ -18,7 +18,7 @@ It fails unless the video is H.264 with the right size, square pixels, the right
 | title card, right, CRF 18 | 0.9892 to 0.9990 |
 | moved by 0.5 px, 20 Mbit/s | 0.9364 to 0.9708 |
 
-Right pictures of the title card at CRF 23 go down to 0.972: 2 of 146 fail. libx264 is neither of our encoders. Apple's encoder and OpenH264 are not measured yet: the one video that we have from Apple's encoder was not checked for detail or order. If one of them misses the line, that is a result to publish, and no reason to move the line.
+Right pictures of the title card at CRF 23 go down to 0.972: 2 of 146 fail. libx264 is not our encoder. Apple's encoder is not measured yet: the one video that we have from it was not checked for detail or order. If it misses the line, that is a result to publish, and no reason to move the line.
 
 Pictures without edges or text are named as "detail not checked". If no picture has any, the output says that a shift would not be found.
 
