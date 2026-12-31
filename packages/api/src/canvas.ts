@@ -157,7 +157,7 @@ class Context {
   #add(kind: number, ...numbers: number[]): void {
     if (this.#color >>> 24 === 0) return; // #dom-context-2d-globalcompositeoperation: with source-over, nothing changes.
     if (!numbers.every(Number.isFinite)) this.stop("fill", "a shape is too large or too far away for a number", "Use smaller numbers.");
-    if (this.#drawing.count + numbers.length / 4 > MOST_SHAPES) this.stop("fill", `more than ${MOST_SHAPES} shapes are on it`, "Clear the whole canvas before each frame with clearRect(), or draw fewer shapes.");
+    if (this.#drawing.count + numbers.length / 4 > MOST_SHAPES) this.stop("fill", `more than ${MOST_SHAPES} entries are on it, and an ellipse or a shape with four corners is two of them`, "Clear the whole canvas before each frame with clearRect(), or draw fewer shapes.");
     for (let at = 0; at < numbers.length; at += 4) this.#drawing.add(kind + at / 4, this.#color, numbers[at]!, numbers[at + 1]!, numbers[at + 2]!, numbers[at + 3]!);
   }
   /** The numbers of a call, or null if it does nothing because one of them is not finite. */
