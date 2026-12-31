@@ -51,6 +51,7 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
     let frame = borders(s).across() + paddings(s, 0).across()
     let set = outer(s.width, .None, s.border_box, frame)
     let (least, most) = child_widths(boxes, faces, at, if passes_height(boxes[at]) { base_height } else { height_for(boxes, parent, at, base_height, 0) }, base_height, .None, mut l)?
+    let child_least = least
     match s.width { .Content(.Least) => set = .Some(least), .Content(.Most) => set = .Some(most), _ => {} }
     let low = outer(s.min_width, .None, s.border_box, frame)
     let high = outer(s.max_width, .None, s.border_box, frame)
@@ -62,7 +63,9 @@ priv fn outer_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u
         return (a + margin, b + margin)
     }
     least = if gives { frame } else { set ?? least }
-    (between(least, low, high) + margin, between(set ?? most, low, high) + margin)
+    // A table is never narrower than what is in it.
+    let floor = if s.is_table { child_least } else { 0 }
+    (std.num.max(between(least, low, high), floor) + margin, std.num.max(between(set ?? most, low, high), floor) + margin)
 }
 
 /// A width that follows from the contents, with this much space.

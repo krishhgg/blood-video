@@ -169,8 +169,11 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
         let wanted = if s.width is .Content(fit) {
             let inner = known_height.map({ move h => std.num.max(h - frame.down(), 0) })
             by_contents(fit, child_widths(boxes, faces, at, inner, space.base_height, .Some(space.base), mut l)?, room)
+        } else if s.is_table && s.width == .Auto {
+            by_contents(.Room, child_widths(boxes, faces, at, .None, space.base_height, .Some(space.base), mut l)?, room)
         } else { outer(s.width, .Some(space.base), s.border_box, frame.across()) ?? room }
         width = fit_width(s, wanted, .Some(space.base), frame.across())
+        if s.is_table { width = std.num.max(width, child_widths(boxes, faces, at, .None, space.base_height, .Some(space.base), mut l)?.0) }
     }
     let least = std.num.max((outer(s.min_height, space.base_height, s.border_box, frame.down()) ?? 0) - frame.down(), 0)
     let most = outer(s.max_height, space.base_height, s.border_box, frame.down()).map({ move h => std.num.max(h - frame.down(), 0) })
@@ -220,6 +223,8 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     }
     let natural = limited(std.num.max(content, 0) + frame.down())
     let height = known_height ?? if space.is_natural { natural } else { fit_height(s, natural, space.base_height, frame.down()) }
+    // A table is never lower than what is in it, whatever `max-height` is.
+    if s.is_table { height = std.num.max(height, natural) }
     // Where a limit cuts in, the margin of the last child does not reach the outside.
     if open_bottom && height != natural { bottom = Strut.of(margin.bottom) }
     if write {

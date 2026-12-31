@@ -345,6 +345,43 @@ test "layouts with every other word are as in Chromium" {
     provide { std.sys.Host } { assert compare("words.txt")? == (51, 5) }
 }
 
+test "tables around blocks are as in Chromium or refused" {
+    // Refused are also `align-content` and `align-self` as above.
+    provide { std.sys.Host } { assert compare("tables.txt")? == (142, 5) }
+}
+
+test "tables of any width are as in Chromium or refused" {
+    provide { std.sys.Host } { assert compare("table-widths.txt", faces()?)? == (62, 4) }
+}
+
+priv fn codes_for(around: str, own: str, inner: str) -> Vec<str> fails { BadScene } {
+    page("<div style=\"$around\"><div style=\"display: table; $own\">$inner</div></div>", 640, 360)?.1
+}
+
+test "a table is refused where more would have to be known" {
+    let small = "<div style=\"width: 40px; height: 9px\"></div>"
+    let full = "min-width: 100%"
+    assert codes_for("width: 40px", full, small)? == []
+    assert codes_for("position: absolute", full, small)? == []
+    assert codes_for("width: 39px", full, small)? == []
+    assert codes_for("width: 40px", "$full; padding-left: 1px", small)? == []
+    assert codes_for("width: 40px", "$full; padding-left: 1px; box-sizing: border-box", small)? == []
+    for margin in ["margin-left: 1px", "margin: -1px 0", "margin-left: -1px", "margin-right: -1px"] { assert codes_for("width: 90px", "$full; $margin", small)? == [] }
+    for own in ["", "min-width: 99%", "width: 9px", "$full; max-width: 90px", "max-height: 3px"] { assert "$own: ${std.text.join(codes_for("width: 90px", own, small)?, " ")}" == "$own: " }
+    for own in ["$full; height: 90px", "height: 100%", "overflow: hidden", "position: absolute; left: -1px; right: 0; margin-left: auto", "position: absolute; left: 0; right: -1px; margin: auto"] { assert "$own: ${std.text.join(codes_for("width: 90px", own, small)?, " ")}" == "$own: BV5001" }
+    for around in ["display: flex", "display: flex; flex-direction: column", "display: grid"] { assert codes_for(around, full, small)? == ["BV5001"] }
+    // A block gets longer between them, and a table keeps the height of its content.
+    for own in ["top: 0; bottom: 0", "inset: 0; margin: auto", "top: 5%; bottom: 9px; min-height: 90px"] { assert codes_for("width: 90px", "$full; position: absolute; $own", small)? == ["BV5001"] }
+    for own in ["position: absolute; top: 0", "position: absolute; left: 0; right: 0; margin: auto", "position: relative; top: 0; bottom: 0"] { assert codes_for("width: 90px", "$full; $own", small)? == [] }
+    // It is in a line of text, and no font is loaded for that.
+    assert codes_for("display: inline-block", full, small)? == ["BV4004", "BV5001"]
+    // They count in a table, also from an element around it, and are of no interest anywhere else.
+    for more in ["border-spacing: 5px", "border-collapse: collapse", "table-layout: fixed"] {
+        assert !codes_for("width: 90px", "$full; $more", small)?.is_empty()
+        if more != "table-layout: fixed" { assert !codes_for("width: 90px; $more", full, small)?.is_empty() }
+    }
+}
+
 test "layouts that once differed are as in Chromium or refused" {
     provide { std.sys.Host } { assert compare("reduced.txt")? == (77, 16) }
 }
