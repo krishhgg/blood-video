@@ -149,6 +149,35 @@ test "sound before the picture before a key picture stays where it is" {
     assert times(mux([video(40), sound()], packets)?) == [[(2, 0), (1, 0), (1, 25), (1, 50), (2, 60), (1, 75)], [(1, 100)]]
 }
 
+test "sound that has ended stays before a later key picture" {
+    // Two pictures of 70 s and 40 ms of sound.
+    let slides: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(0, 70, true, 9, 1)), (0, picture(70, 70, true, 9, 2)), (1, tone(-312, 960, 1)), (1, tone(648, 960, 2))]
+    assert times(mux([video(1), sound()], slides)?) == [[(2, 0), (1, 0), (2, 20)], [(1, 70000)]]
+    // 20 ms of sound, and the first picture at 40 s.
+    assert times(mux([video(30), sound()], [(0, picture(1200, 1, true, 9, 1)), (1, tone(-312, 960, 1))])?) == [[(2, 0)], [(1, 40000)]]
+    // The last sound starts at 980 ms. 480 samples of it end at 990 ms, and all 960 at 1000 ms. A key
+    // picture that starts at that moment or later does not take it along.
+    for (scale, key, cut, last) in [(30u32, 30i64, 480u64, [(1u64, 1000u64)]), (30, 30, 960, [(1, 1000)]), (100, 99, 480, [(1, 990)])] {
+        let packets: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i, 1, i == 0 || i == key, 9, 1)) for i in 0i64..key + 1]
+        for i in 0i64..50i64 { packets.push((1, tone(i * 960 - 312, if i == 49 { cut } else { 960 }, 1))) }
+        let got = times(mux([video(scale), sound()], packets)?)
+        assert got.len() == 2 && got[1] == std.slice.to_vec(last)
+    }
+    // 504 samples are 10.5 ms, so in whole ms it ends at 991 and is heard when the picture at 990 ms appears.
+    let heard: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(0, 99, true, 9, 1)), (0, picture(99, 99, true, 9, 1))]
+    for i in 0i64..50i64 { heard.push((1, tone(i * 960 - 312, if i == 49 { 504 } else { 960 }, 1))) }
+    assert times(mux([video(100), sound()], heard)?)[1] == [(2, 980), (1, 990)]
+}
+
+test "a time in a cluster that does not fit is refused and not cut" {
+    // The time is in the two bytes after the ID, the size and the track.
+    assert block_head(1, 32767, true, 9, 0)?[3..5].to_vec() == [0x7F, 0xFF]
+    for silence in [0u64, 1000] {
+        let made = try block_head(1, 32768, true, 9, silence)
+        assert (move made).err() == limit("a block is 32768 ms after the start of its cluster, and WebM can say at most 32767")
+    }
+}
+
 test "a cluster ends before five seconds and before five megabytes" {
     let long: Vec<(u32, bvideo.contract.Packet)> = [(0, picture(i, 1, i == 0, 9, 1)) for i in 0i64..12i64]
     let file = mux([video(1)], long)?
@@ -351,7 +380,8 @@ test "random packets come back with their times, keys and bytes" {
         let scales = [24u32, 30, 60, 30000, 24000]
         let scale = scales[t.pick(5)]
         let step: u64 = if scale > 1000 { 1001 } else { 1 }
-        let start = t.pick(40).to_i64()
+        // Sometimes the pictures start long after the sound has ended.
+        let start = (if t.bool() { t.pick(40) } else { t.pick(3000) }).to_i64()
         let pictures: Vec<bvideo.contract.Packet> = [picture((start + i) * step.to_i64(), step, i == 0 || t.pick(9) == 0, 1 + t.pick(300), i.to_u8()) for i in 0i64..1i64 + t.pick(300).to_i64()]
         let count = 1 + t.pick(300)
         let sounds: Vec<bvideo.contract.Packet> = [tone(i * 960 - 312, if i.to_u64() + 1 == count { 313 + t.pick(647) } else { 960 }, i.to_u8()) for i in 0i64..count.to_i64()]
@@ -380,7 +410,13 @@ test "random packets come back with their times, keys and bytes" {
             for b in c { got[b.track - 1].push(b.clone()) }
             // A key picture can only have sound before it.
             let before = true
+            let key_at: Option<u64> = .None
+            for b in c { if b.track == 1 && b.key { key_at = .Some(b.time) } }
             for b in c {
+                // Sound that has ended is not with the picture.
+                if key_at is .Some(at) {
+                    if b.track == 2 && b.time + 20 <= at { return false }
+                }
                 if b.track == 1 && b.key && !before { return false }
                 if b.track == 1 { before = false }
             }
