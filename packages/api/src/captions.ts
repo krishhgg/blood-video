@@ -2,6 +2,9 @@
 // a call in test/observed-captions.json, made with version 4.0.552.
 import { refuse } from "./problem.ts";
 
+export { parseSrt, parseVtt, serializeSrt, serializeVtt } from "./subtitles.ts";
+export type { ParseVttInput, ParseVttOutput, SerializeVttInput } from "./subtitles.ts";
+
 /** Docs, caption. */
 export interface Caption {
   text: string;
