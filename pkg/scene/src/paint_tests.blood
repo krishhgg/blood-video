@@ -195,6 +195,8 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name == "own-clips" && different(pixels, wanted, 60) > 0 { wrong.push("$name: something is not cut off, or should not be\n") }
                 // Upright edges between two pixels, which are up to 56 off if the wrong way is taken. The two columns from 320 on are turned.
                 if name.starts_with("border-widths") && (different_in(pixels, wanted, page.width, 0, 320, 2) > 0 || different_in(pixels, wanted, page.width, 320, 448, 15) > 0 || different_in(pixels, wanted, page.width, 448, 640, 2) > 0) { wrong.push("$name: a border lies in another place\n") }
+                // Single rows and columns of pictures, where a place falls exactly between two weights.
+                if name == "image-fit" && different(pixels, wanted, 15) > 0 { wrong.push("$name: a picture lies in another place\n") }
                 if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
@@ -788,5 +790,45 @@ test "every page can be written or is reported" (seed: u64) {
         }
         // Layout refuses the others.
         assert reached >= 30 && written > 0
+    }
+}
+
+/// `from` and `to` of the image in this page, and whether its background is painted. The picture has 40 by 20 px.
+priv fn fitted_image(style: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"width: 300px; height: 200px\"><img src=\"a.png\" style=\"position: absolute; left: 10px; top: 10px; background-color: #f00; $style\"></div>"))?
+    let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 40, height: 20, opaque: true, sha256: [1; 32] }]
+    let out = ""
+    for command in paint(lay_out(t, images, [], 640, 360), images, [], 640, 360).list.commands {
+        match command {
+            .DrawImage { from, to, .. } => out.push("${from.x},${from.y} ${from.width}x${from.height} > ${to.x},${to.y} ${to.width}x${to.height}"),
+            .FillRect { .. } | .FillRoundedRect { .. } => out.push("background "),
+            _ => {},
+        }
+    }
+    out
+}
+
+test "a picture lies in its box as `object-fit` and `object-position` say" {
+    for (style, wanted) in [
+        ("width: 40px; height: 40px", "0.0,0.0 40.0x20.0 > 10.0,10.0 40.0x40.0")
+        ("width: 40px; height: 40px; object-fit: contain", "background 0.0,0.0 40.0x20.0 > 10.0,20.0 40.0x20.0")
+        ("width: 40px; height: 40px; object-fit: contain; object-position: 0 0", "background 0.0,0.0 40.0x20.0 > 10.0,10.0 40.0x20.0")
+        // Twice as large, and half of it is cut off.
+        ("width: 40px; height: 40px; object-fit: cover", "10.0,0.0 20.0x20.0 > 10.0,10.0 40.0x40.0")
+        ("width: 40px; height: 40px; object-fit: cover; object-position: right", "background 20.0,0.0 20.0x20.0 > 10.0,10.0 40.0x40.0")
+        ("width: 20px; height: 10px; object-fit: none", "background 10.0,5.0 20.0x10.0 > 10.0,10.0 20.0x10.0")
+        ("width: 20px; height: 10px; object-fit: scale-down", "background 0.0,0.0 40.0x20.0 > 10.0,10.0 20.0x10.0")
+        ("width: 80px; height: 60px; object-fit: scale-down", "background 0.0,0.0 40.0x20.0 > 30.0,30.0 40.0x20.0")
+        // The place is that in the content box, and nothing is shown beside it.
+        ("width: 40px; height: 40px; padding: 5px; object-fit: none; object-position: 25px 100%", "background 0.0,0.0 5.0x20.0 > 40.0,25.0 5.0x20.0")
+        ("width: 40px; height: 40px; object-position: 40px 0", "background ")
+        ("width: 40px; height: 40px; object-position: 30px 0; overflow: visible", "background 0.0,0.0 40.0x20.0 > 40.0,10.0 40.0x40.0")
+        ("width: 40px; height: 40px; object-position: 30px 0; overflow: hidden", "background 0.0,0.0 10.0x20.0 > 40.0,10.0 10.0x40.0")
+        // The box ends at 50.25, which is 50 in whole pixels, where the picture begins.
+        ("width: 40.25px; height: 40px; object-position: 40px 0", "background ")
+    ] {
+        let got = fitted_image("box-sizing: border-box; $style")?
+        assert "$style: $got" == "$style: $wanted"
     }
 }
