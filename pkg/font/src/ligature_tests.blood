@@ -75,6 +75,19 @@ test "rules for the default variation go before all others" {
     assert shaped(replace(sample_parts(), "GSUB", two_features("liga", "rvrn")), "ABB")? == [3]
 }
 
+test "other rules see the glyph that the weight puts there" {
+    // Glyph 1 becomes 3 in the last lookup of the font. The ligatures of 1 and of 3 with 2 come before it.
+    let one = TestLookup { kind: 4, flags: 0, body: ligatures([(1, [2])]) }
+    let three = TestLookup { kind: 4, flags: 0, body: words([1, 8, 1, 14, 1, 1, 3, 1, 4, 4, 2, 2]) }
+    let last = TestLookup { kind: 1, flags: 0, body: swap() }
+    let gsub = rules([TestFeature { tag: "liga", lookups: [0, 1] }, TestFeature { tag: "rvrn", lookups: [2] }], [move one, move three, move last], NO_FEATURE)
+    assert shaped(replace(sample_parts(), "GSUB", move gsub), "ABA")? == [4, 3]
+    // Glyph 3 before glyph 2 is kerned, glyph 1 is not.
+    let gpos = rule("kern", 2, 0, words([1, 18, 4, 0, 1, 12, 1, 2, -50, 1, 1, 3]))
+    let f = parse(assemble(replace(replace(sample_parts(), "GSUB", rule("rvrn", 1, 0, swap())), "GPOS", move gpos)))?
+    assert [g.advance / FONT_UNIT for g in f.shape("AB", EM, ShapeOptions {})?.glyphs] == [400, 400]
+}
+
 /// "ABB" where 1 and 2 become 3, and then 3 and 2 become 4 in a lookup with the flags.
 priv fn after(flags: i64, gdef: Option<Vec<u8>>) -> str {
     let next = words([1, 8, 1, 14, 1, 1, 3, 1, 4, 4, 2, 2])

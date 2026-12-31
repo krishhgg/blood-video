@@ -27,8 +27,10 @@ priv fn conditions_hold(d: [u8], t: Table, set: u64, weight: Weight, mut work: u
     for i in 0..u16_at(d, t, set)? {
         let at = set + u32_at(d, t, set + 2 + 4 * i)?
         spend(mut work, 4, t, at)?
-        // Chromium takes a condition of an unknown kind as one that does not hold.
-        if u16_at(d, t, at)? != 1 { return false }
+        // Chromium takes a condition of kind 0 as one that holds, and one of another unknown kind as one that does not.
+        let kind = u16_at(d, t, at)?
+        if kind == 0 { continue }
+        if kind != 1 { return false }
         // It takes an axis that the font does not have as one in the middle.
         let place = if u16_at(d, t, at + 2)? == 0 { weight.place.to_i64() } else { 0 }
         if place < i16_at(d, t, at + 4)? || place > i16_at(d, t, at + 6)? { return false }
