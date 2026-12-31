@@ -64,7 +64,7 @@ static const struct {
 
 /* A computer with every font of a distribution has some thousands. */
 #define MAX_FONTS 100000
-/* A font with a longer name or path cannot be used. More families than this are not read. */
+/* A font with a longer name or path, or with more families, cannot be used. */
 #define MAX_TEXT 4096
 #define MAX_FAMILIES 64
 
@@ -123,7 +123,10 @@ static int32_t problem_of(FcPattern *font) {
     for (int i = 0; i < MAX_FAMILIES; i++) {
         has_long = has_long || is_long(raw_text(font, "family", i));
     }
-    return has_long ? BVSF_LONG_TEXT : 0;
+    if (has_long) {
+        return BVSF_LONG_TEXT;
+    }
+    return raw_text(font, "family", MAX_FAMILIES) == NULL ? 0 : BVSF_MANY_FAMILIES;
 }
 
 static int32_t number_of(FcPattern *font, const char *property, int32_t otherwise) {
@@ -356,7 +359,8 @@ int64_t bvsf_match(uint64_t handle, const uint8_t *family, size_t family_len, in
     if (p != NULL) {
         int result = FC_RESULT_MATCH;
         FcPattern *font = fc.FontMatch(f->config, p, &result);
-        found = font == NULL ? BVSF_NONE : number_in(f->all, font);
+        /* If there is any font, fontconfig always has a best one. Without it, something failed, such as its memory. */
+        found = font != NULL ? number_in(f->all, font) : f->all->nfont == 0 ? BVSF_NONE : BVSF_FAILED;
         if (font != NULL) {
             fc.PatternDestroy(font);
         }

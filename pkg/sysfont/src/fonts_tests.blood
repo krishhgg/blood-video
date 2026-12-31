@@ -53,6 +53,20 @@ test "fonts from a private folder" {
         assert ask(f, [.Name { name: "Poppins" }], 400.0, "漢")? == "lacking"
         assert ask(f, [.Project { has: false, has_parts: false }], 400.0, "漢")? == "lacking"
         assert ask(f, [.Project { has: true, has_parts: false }, .Name { name: "Poppins" }], 400.0, "a")? == "project 0"
+        // Words without a rule, but only if the list comes to them.
+        for word in ["cursive", "Fantasy", "math"] {
+            let why = "unsure, we have no rule for the font that a browser takes for `$word`: "
+            assert ask(f, [.Generic { name: word.clone() }], 400.0, "a")?.starts_with(why)
+            assert ask(f, [.Name { name: "Menlo" }, .Name { name: word.clone() }, .Name { name: "Poppins" }], 400.0, "a")?.starts_with(why)
+            assert ask(f, [.Name { name: "Poppins" }, .Generic { name: word.clone() }], 400.0, "a")? == "Poppins-Regular"
+            assert ask(f, [.Name { name: "Poppins" }, .Generic { name: word.clone() }], 400.0, "Ж")?.starts_with(why)
+            assert ask(f, [.Project { has: true, has_parts: false }, .Generic { name: word.clone() }], 400.0, "a")? == "project 0"
+        }
+        assert ask(f, [.Generic { name: "Sans-Serif" }], 400.0, "a")?.starts_with("unsure, we have no rule")
+        assert ask(f, [.Name { name: "System-UI" }], 400.0, "a")?.starts_with("unsure, we have no rule")
+        for known in [Listed.Generic { name: "SERIF" }, .Generic { name: "System-UI" }, .Name { name: "Sans-Serif" }, .Name { name: "system-ui" }] {
+            assert !ask(f, [known.clone()], 400.0, "a")?.starts_with("unsure")
+        }
         assert ask(f, [.Name { name: "Menlo" }, .Project { has: false, has_parts: true }], 400.0, "é")?.starts_with("unsure, it lacks the character")
     }
 }
@@ -98,11 +112,15 @@ test "bad fonts beside good ones" {
         // fontconfig lists this one with both of its families.
         std.sys.Fs.write(dir.join("fonts/long.ttf")?, renamed(poppins, [(1, "a".repeat(5000)), (6, "Long"), (16, "Long Name")]))?
 
+        let names: Vec<(u64, str)> = [(6, "Many")]
+        for i in 1u64..66 { names.push((1, "Many Names $i")) }
+        std.sys.Fs.write(dir.join("fonts/many.ttf")?, renamed(poppins, names))?
+
         let f = Fonts.open_with(settings)?
         defer Fonts.close(move f)
         // fontconfig leaves out what is no font, and names the damaged one after its file.
         assert !f.all().any { font => font.path.ends_with("text.ttf") }
-        assert f.count_unusable() == 1
+        assert f.count_unusable() == 2
         assert f.has_unusable("long name")
         assert !f.has_unusable("Poppins")
 
@@ -111,6 +129,8 @@ test "bad fonts beside good ones" {
         assert ask(f, [.Name { name: "Poppins" }, .Name { name: "PT Serif" }], 400.0, "Ж")? == "PTSerif-Regular"
         assert ask(f, [.Name { name: "Poppins" }, .Name { name: "Long Name" }], 400.0, "a")? == "Poppins-Regular"
         assert ask(f, [.Name { name: "Long Name" }], 400.0, "a")? == "unsure, a name or its path is too long: Long"
+        // Also by its 65th name, which was not read.
+        for name in ["Many Names 1", "Many Names 65"] { assert ask(f, [.Name { name: name.clone() }], 400.0, "a")? == "unsure, it has too many family names: Many" }
     }
 }
 
