@@ -244,6 +244,9 @@ export const NOT_THERE: [code: string, answer: unknown][] = [
   // https://webidl.spec.whatwg.org/#js-iterable: only a class that is declared as iterable has the four.
   ["['CSSRuleList', 'HTMLCollection', 'NamedNodeMap', 'StyleSheetList', 'NodeList', 'DOMTokenList'].map((name) => typeof window[name].prototype.values)", ["undefined", "undefined", "undefined", "undefined", "function", "function"]],
   [`'${LISTS_OF_LISTS}'.split(' ').filter((name) => window[name] !== undefined && new Set(['keys', 'values', 'entries', 'forEach'].map((part) => window[name].prototype[part] === Array.prototype[part] || (window[name].prototype[part] === undefined ? 'none' : 'other'))).size !== 1)`, []],
+  // They can be put in, and taken out again.
+  ["(() => { const p = CSSRuleList.prototype; const own = () => 7; const out = [typeof p.values]; p.values = own; out.push(p.values === own, 'values' in p, Object.getOwnPropertyDescriptor(p, 'values').enumerable, delete p.values, 'values' in p); return out; })()", ["undefined", true, true, true, true, false]],
+  ["(() => { const p = HTMLCollection.prototype; const own = () => 7; Object.defineProperty(p, 'forEach', { value: own, configurable: true, writable: true }); const is = Object.getOwnPropertyDescriptor(p, 'forEach'); return [p.forEach === own, is.enumerable, is.writable, delete p.forEach, typeof p.forEach, typeof StyleSheetList.prototype.forEach]; })()", [true, false, true, true, "undefined", "undefined"]],
   ["[document.get, document.documentMode, 'get' in document, 'cookie' in document, 'styleSheets' in document, 'ontouchstart' in document, 'toString' in document]", [null, null, false, true, true, false, true]],
   // https://html.spec.whatwg.org/multipage/dom.html#dom-document-readystate, while the script runs. Remotion 4.0.550 gives the same there.
   ["(() => { const at = document.readyState; return at === 'loading' || at === 'complete'; })()", true],

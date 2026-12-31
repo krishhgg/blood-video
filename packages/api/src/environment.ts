@@ -721,16 +721,19 @@ const parts = new WeakSet<object>();
 /** Made by only(). To list what is in one is reported. */
 export const isPagePart = (value: object): boolean => parts.has(value);
 /** An object whose missing parts are reported instead of being undefined. */
-/** `isThere` says whether a browser has a name, or undefined if we do not know. What it does not have is undefined there too. */
-export function only(name: string, known: object, message: string, fix: string, isThere?: (part: string) => boolean | undefined): object {
+/**
+ * `isThere` says whether a browser has a name, or undefined if we do not know. What it does not have is undefined there too.
+ * `mayPutIn` says which names a project can write, because nothing here would have to follow them.
+ */
+export function only(name: string, known: object, message: string, fix: string, isThere?: (part: string) => boolean | undefined, mayPutIn?: (part: string | symbol) => boolean): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
   const made = new Proxy(known, {
     // A promise that resolves with the object asks for "then".
     get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : isThere?.(part) === false ? undefined : report(part)),
     has: (target, part) => part in target || (typeof part === "string" && isThere?.(part) === true),
-    set: (_, part) => report(part),
-    defineProperty: (_, part) => report(part),
-    deleteProperty: (_, part) => report(part),
+    set: (target, part, value) => (mayPutIn?.(part) ? Reflect.set(target, part, value) : report(part)),
+    defineProperty: (target, part, given) => (mayPutIn?.(part) ? Reflect.defineProperty(target, part, given) : report(part)),
+    deleteProperty: (target, part) => (mayPutIn?.(part) ? Reflect.deleteProperty(target, part) : report(part)),
     ownKeys: () => refuse("browserGlobal", `the list of what is in ${name}`, message, fix),
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
