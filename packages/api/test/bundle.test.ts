@@ -31,6 +31,15 @@ const bare = async () => load(bareRealm(), titleCard);
 const inOrder = await messages(await bare(), all);
 const expected = trees(all, inOrder);
 
+test("nothing of ours looks like code that makes a style sheet", () => {
+  // `makes_sheets` in pkg/scene/src/sheet.blood looks for these. One of them would make every class an error, in every project.
+  assert.match(titleCard, /\bimport_react = __toESM\(require_react\(\)/);
+  assert.match(titleCard, /\bvar require_react = __commonJS\(\{\s+"blood-video:npm\/react\/index\.js"\(/);
+  assert.doesNotMatch(titleCard, /outerHTML|insertAdjacentHTML|createContextualFragment|parseFromString|parseHTMLUnsafe|setHTML|insertHTML|document\.write|transformToFragment|\binnerHTML(?! [a-z])/);
+  const rest = titleCard.replaceAll(/\bimport_react\d*(\.default)?\.createElement\b|\bexports\.createElement =/g, "");
+  assert.doesNotMatch(rest, /styleSheets|insertRule|addRule|appendRule|deleteRule|replaceSync|cssRules|selectorText|\.sheet\b|<style|<link|createElement|getElementsByTagName|querySelector/i);
+});
+
 test("the title card has 150 frames without a diagnostic, and it moves", () => {
   assert.equal(inOrder.length, FRAMES);
   assert.ok(new Set([...expected.values()].map((tree) => JSON.stringify(tree))).size > 100);
@@ -227,7 +236,7 @@ test("an import that we do not have is named, not undefined", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   writeFileSync(join(folder, "package.json"), "{}");
-  const names = ["Video", "VERSION", "OffthreadVideo", "getInputProps", "Html5Audio"];
+  const names = ["Video", "VERSION", "OffthreadVideo", "getStaticFiles", "Html5Audio"];
   const codes = async (code: string) => {
     writeFileSync(join(folder, "index.ts"), code);
     const { ok, diagnostics } = await bundle({ entry: join(folder, "index.ts") });

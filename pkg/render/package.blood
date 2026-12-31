@@ -11,6 +11,6 @@ Package {
         Dep { name: "image", source: .Blood }
         Dep { name: "timeline", source: .Blood }
     ]
-    caps: [.Fs, .Scheduler]
-    test_caps: [.Env]
+    caps: [.Fs, .Stdio, .Scheduler]
+    test_caps: [.Env, .Fs, .Process, .Stdio, .Scheduler]
 }

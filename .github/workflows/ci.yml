@@ -44,6 +44,22 @@ jobs:
         run: bash scripts/install-blood-ci.sh
       - name: Fetch packages pinned in package.lock
         run: blood pkg fetch
+      # Only the x86-64 code of libvpx needs nasm.
+      - name: Install nasm for libvpx
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
+      - uses: actions/cache@v4
+        if: runner.os == 'Linux'
+        with:
+          path: ${{ runner.temp }}/codec-sources
+          key: codec-sources-${{ hashFiles('pkg/codecs/build.sh') }}
+      - name: Build and check the VP9 and Opus libraries
+        if: runner.os == 'Linux'
+        env:
+          DOWNLOADS: ${{ runner.temp }}/codec-sources
+        run: |
+          bash pkg/codecs/build.sh
+          bash pkg/codecs/check.sh
       - run: blood check
       - run: blood lint
       # On macOS the next step runs the hardware tests, so this one leaves them out.
@@ -55,15 +71,33 @@ jobs:
       - name: Run the drawing tests in a release build
         if: runner.os == 'Linux'
         run: blood test pkg/draw --release
-      # ffmpeg only makes the input and checks the output. Our code does not use it.
-      - name: Install ffmpeg for the MP4 check
+      # The packages of ffmpeg fit the image of the machine, so each new image gets new ones.
+      - name: Name the kept packages of ffmpeg
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: Check MP4 files with ffmpeg
+        run: echo "FFMPEG_KEY=ffmpeg-$ImageOS-$ImageVersion" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        if: runner.os == 'Linux'
+        with:
+          path: ~/.cache/ffmpeg-ci
+          key: ${{ env.FFMPEG_KEY }}-${{ runner.arch }}
+      # ffmpeg only makes the input and checks the output. Our code does not use it.
+      - name: Install ffmpeg for the MP4 and WebM checks
+        if: runner.os == 'Linux'
+        run: bash scripts/install-ffmpeg-ci.sh ~/.cache/ffmpeg-ci
+      - name: Check MP4 and WebM files with ffmpeg
         if: runner.os == 'Linux'
         run: |
           blood build bvideo.remux.main --release -o "$RUNNER_TEMP/remux"
           python3 pkg/remux/check.py "$RUNNER_TEMP/remux"
+          python3 pkg/remux/check_webm.py "$RUNNER_TEMP/remux"
+      - name: Encode complete videos with VP9 and Opus and check them with ffmpeg
+        if: runner.os == 'Linux'
+        run: |
+          blood build bvideo.encode_frames.main --release -o "$RUNNER_TEMP/encode_frames"
+          python3 pkg/encode_frames/check.py "$RUNNER_TEMP/encode_frames" 1280 720
+      - name: Check how the encoders use the memory of the C library
+        if: runner.os == 'Linux'
+        run: blood test --asan pkg/codecs
       - name: Check that the JavaScript engine's C code gives the same results on every platform
         run: bash pkg/js/check-determinism.sh
       - name: Check the JavaScript engine for undefined behaviour and leaks
@@ -71,6 +105,18 @@ jobs:
         run: |
           blood test --ubsan pkg/js benchmarks/js
           bash pkg/js/check-memory.sh
+      # The development bundler needs Node. Rendering a bundle does not.
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Render whole projects with the finished program
+        if: runner.os == 'Linux'
+        run: |
+          npm ci --ignore-scripts
+          blood build bvideo.cli.main --release -o "$RUNNER_TEMP/blood-video"
+          node tools/end-to-end/end-to-end.mjs "$RUNNER_TEMP/blood-video"
 
   node:
     name: Node
@@ -87,7 +133,17 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
+      # Users get the compiled files.
+      - run: |
+          node scripts/compile.ts dist
+          NODE_OPTIONS="--import=$PWD/scripts/use-compiled.mjs" node --test packages/*/test/*.test.ts
       - run: node --test fixtures/scripts/*.test.mjs
+      # As in the job above.
+      - run: echo "FFMPEG_KEY=ffmpeg-$ImageOS-$ImageVersion" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ffmpeg-ci
+          key: ${{ env.FFMPEG_KEY }}-${{ runner.arch }}
       # It compares whole videos, which ffmpeg makes and decodes. Without ffmpeg those tests would be skipped.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: bash scripts/install-ffmpeg-ci.sh ~/.cache/ffmpeg-ci
       - run: node --test tools/check-video/*.test.mjs

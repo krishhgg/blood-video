@@ -1,16 +1,19 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
-import { callingPackage, takePackageLines } from "./caller.ts";
+import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { utcDates } from "./dates.ts";
 import { getCanonicalLocales, structuredClone } from "./language.ts";
-import { takeUndefinedNames } from "./host.ts";
+import { takeUndefinedNames, timeFollowsVideo } from "./host.ts";
+import { LISTENER_FIX, observerFor, quietListeners } from "./listeners.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
+import { START, VideoTime } from "./video-time.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
 
 /** True once React and the project have loaded and frames are being evaluated. */
 let evaluating = false;
+export const isEvaluating = (): boolean => evaluating;
 let loadProblems: Diagnostic[] = [];
 /** From while the project loaded, and about what packages have asked for since then. They hold for every later frame. */
 export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
@@ -32,7 +35,8 @@ let undoing = false;
 /** Records how to undo a change. While the project loads there is nothing to undo. */
 export function undoAfterFrame(undo: () => void, what = "something"): void {
   if (undoing) refuse("browserGlobal", `a change to ${what} while a frame is undone`, "it would never be undone itself", "Remove the Proxy that makes it.");
-  if (evaluating) changes.push(undo);
+  // If the time follows the video, a frame begins with what those before it have left.
+  if (evaluating && videoTime === null) changes.push(undo);
 }
 /** For what a tree would keep from this frame, so that a later one would differ from the same frame rendered alone. */
 export const startNextFrameFresh = (): void => undoAfterFrame(() => {});
@@ -205,6 +209,8 @@ export function dropTimers(): Diagnostic[] {
 }
 const TIMER_FIX = "To show something later, compare the frame: frame >= 30 is true from second 1 on at 30 fps, with frame from useCurrentFrame(). To wait for data, call delayRender() first and continueRender() at the end. Stop a time limit with clearTimeout() once it is not needed.";
 
+/** For something that stays wrong for as long as the bundle is loaded. */
+export const keepForAllFrames = (found: Diagnostic): void => keep([found]);
 /** What the project has noted while it loaded holds for every frame, even if it caught the error. */
 export const keepNoted = (): void => keep(takeNoted());
 /**
@@ -227,14 +233,18 @@ export function explainFailedLoad(error: unknown): { diagnostics: readonly Diagn
   if (stopped !== null) addNew(diagnostics, stopped);
   return { diagnostics, explained: stopped !== null };
 }
-/** For timers that the project set while it loaded. Returns false if there is none left, or if a font has to be settled first. */
-export function fireLoadTimer(): boolean {
+/**
+ * For timers that the project set while it loaded. If the time follows the video, they run when it gets there, unless loading waits for them.
+ * Returns false if there is none left, or if a font has to be settled first.
+ */
+export function fireLoadTimer(isWaiting: boolean): boolean {
   if (evaluating) return false;
   keepNoted();
+  if (videoTime !== null && !isWaiting) return false;
   // As in a frame, fonts take no time. So a timer that is a time limit for a font does not fire before it.
   if (pendingFonts().length > 0) return false;
   try {
-    return fireNextTimer();
+    return videoTime === null ? fireNextTimer() : videoTime.early();
   } catch (error) {
     // The project is not as it should be, so this holds for every frame.
     const noted = takeNoted();
@@ -246,7 +256,8 @@ export function fireLoadTimer(): boolean {
 export function beginEvaluating(): void {
   if (evaluating) return;
   keepNoted();
-  keep(dropTimers());
+  if (videoTime === null) keep(dropTimers());
+  else videoTime.endWait();
   takePackageLines(); // If the host has not run the promise jobs yet.
   reportCaughtNames(loadProblems);
   evaluating = true;
@@ -269,6 +280,21 @@ export function doReactWork(): boolean {
 
 /** Called after React has loaded. From here on, timers and clocks belong to the project. */
 export function handOverToProject(): void {
+  if (videoTime !== null) {
+    const time = videoTime;
+    const start = (repeat: boolean) => (run: unknown, delay?: unknown, ...args: unknown[]) => (tellTime(repeat ? "setInterval()" : "setTimeout()"), time.startTimer(repeat, run, delay, args));
+    const stop = (id?: unknown) => time.stopTimer(id);
+    Object.assign(globals, {
+      setTimeout: start(false),
+      clearTimeout: stop,
+      setInterval: start(true),
+      clearInterval: stop,
+      requestAnimationFrame: (run: unknown) => (tellTime("requestAnimationFrame()"), time.requestFrame(run)),
+      cancelAnimationFrame: (id?: unknown) => time.cancelFrame(id),
+      performance: { now: () => clock("performance.now()"), timeOrigin: START },
+    });
+    return;
+  }
   Object.assign(globals, { setTimeout: startTimer(false), clearTimeout: stopTimer, setInterval: startTimer(true), clearInterval: stopTimer });
   globals["performance"] = { now: () => clock("performance.now()") };
 }
@@ -282,13 +308,59 @@ const RANDOM_FROM_SEED = {
   "random(null)": 'Give it a seed, such as random("a name"). Then it gives the same number in every render.',
   "crypto.randomUUID()": "Write a fixed text, or use useId() from react if an element needs an id.",
 } as Record<string, string>;
+/** Null if they are errors. */
+export const videoTime = timeFollowsVideo ? new VideoTime() : null;
+const SHOWS_LAST = "A component shows the time at which it was last rendered. If it has to be right in every frame, call useCurrentFrame() in it.";
+/** Whoever looks at the picture has to know that this is not the real time. The first call is told, and also the first that asks for a date. */
+function tellTime(feature: string): void {
+  tellOnce("time", "timeFollows", feature, "the time follows the video, and is the same in every render", SHOWS_LAST);
+}
+function tellDate(feature: string): void {
+  told.add("time"); // If this is the first call, one is enough.
+  tellOnce("date", "timeFollows", feature, "the date is that of the video, which starts at 2026-01-01T00:00:00Z, and not today's", `Pass a real date in as a prop. ${SHOWS_LAST}`);
+}
+/** What is rendered between this and the call of the result takes no number from the series. */
+export function keepRandom(): () => void {
+  const before = randomState;
+  return () => void (randomState = before);
+}
+/** The list of compositions is no part of the video. This forgets the timers and random numbers that it took. */
+export function leaveOut(): () => void {
+  const [mark, random] = [videoTime?.mark() ?? 0, randomState];
+  return () => {
+    videoTime?.dropAfter(mark);
+    randomState = random;
+  };
+}
+const told = new Set<string>();
+function tellOnce(what: string, code: "timeFollows" | "randomRepeats", feature: string, message: string, fix: string): void {
+  if (told.has(what)) return;
+  told.add(what);
+  keep([problem(code, feature, message, fix, null, "warning")]);
+}
 
 /** Packages that move things by the clock on their own. With us they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
 
+/** Also if the time follows the video, because an element does not take yet what such a package writes into it. */
+function refuseMover(name: string | null): void {
+  if (name !== null && MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
+}
+
 /** In milliseconds. */
 let frameTime = 0;
 export const setFrameTime = (time: number): void => void (frameTime = time);
+
+export interface Size {
+  width: number;
+  height: number;
+}
+let size: Size | null = null;
+/** Null until the composition is known. */
+export const setPageSize = (next: Size | null): void => void (size = next);
+/** Recorded in Remotion 4.0.550: the page is as large as the composition, also with a scale. */
+export const pageSize = (feature: string): Size =>
+  size ?? refuse("browserGlobal", feature, "the page is as large as the composition, and it is not known yet which one is rendered", "Ask for it inside the component of the composition, or use width and height from useVideoConfig() there.");
 
 /** What packages have asked for. */
 const asked = new Set<string>();
@@ -316,13 +388,22 @@ const ITS_TIME = "Pass a date in as a prop. Set the time of an animation from us
  * time of the frame. While the project loads the answer is the same in every run, so a warning is enough.
  */
 function clock(feature: string): number {
+  if (videoTime !== null) {
+    if (evaluating && hasPackage(MOVES_BY_CLOCK)) refuseMover(callingPackage());
+    if (feature === "performance.now()") {
+      tellTime(feature);
+      return videoTime.now;
+    }
+    tellDate(feature);
+    return START + videoTime.now;
+  }
   if (!evaluating) {
     warnWhileLoading(feature, "while the project loads, the clock stands still at 1970-01-01T00:00:00Z. If a package animates by itself, the picture is wrong", ITS_TIME);
     return 0;
   }
   const name = callingPackage();
   if (name === null) refuse("notRepeatable", feature, "the time differs between runs, so this frame cannot be repeated", TIME_FROM_FRAME);
-  if (MOVES_BY_CLOCK.includes(name)) refuse("notRepeatable", `the time in ${name}`, "this package moves things by the clock and not by the frame, so the picture would be wrong", "Use useCurrentFrame() with interpolate() or spring().");
+  refuseMover(name);
   answerPackage(`the time in ${name}`, "this package asked for the time, and got the time of the frame, counted from 1970-01-01. If a date is shown, it is in 1970. If the package animates by itself, this picture is wrong", ITS_TIME);
   return frameTime + now; // A package that waits for a timer must see that time has passed.
 }
@@ -359,10 +440,12 @@ export function reportCaughtNames(found: readonly Diagnostic[]): void {
 /** What a tree that is gone asked for while it was cleaned up. It is not in the next picture, so it does not count either if that was too much. */
 export const forgetCaughtNames = (): void => void takeUndefinedNames?.();
 
+/** The seed is our own choice. Any fixed number would do. */
 let randomState = 1;
 export { random as randomNow };
 function random(feature: string): number {
-  if (evaluating) {
+  if (videoTime !== null) tellOnce("random", "randomRepeats", feature, "the numbers are the same in every render", "If one of them has to stay the same when the project changes, write it into the project.");
+  else if (evaluating) {
     const name = callingPackage();
     if (name === null) refuse("notRepeatable", feature, "the value differs between runs, so this frame cannot be repeated", RANDOM_FROM_SEED[feature] ?? RANDOM_FROM_SEED["Math.random()"]!);
     answerPackage(`random numbers in ${name}`, "this package asked for random numbers, and gets the same ones in every frame and every render. In a browser the picture would look a little different each time", "Give the package a fixed seed if it takes one.");
@@ -579,10 +662,16 @@ export const fontSet = {
   },
 };
 
+const parts = new WeakMap<object, string>();
+/** Made by only(). To list what is in one is reported. */
+export const isPagePart = (value: object): boolean => parts.has(value);
+/** The name that a problem with it has. */
+export const pagePartName = (value: unknown): string | undefined => parts.get(value as object);
+export const addPagePart = (value: object, name: string): void => void parts.set(value, name);
 /** An object whose missing parts are reported instead of being undefined. */
-function only(name: string, known: object, message: string, fix: string): object {
+export function only(name: string, known: object, message: string, fix: string): object {
   const report = (part: string | symbol) => refuse("browserGlobal", `${name}.${String(part)}`, message, fix);
-  return new Proxy(known, {
+  const made = new Proxy(known, {
     // A promise that resolves with the object asks for "then".
     get: (target, part) => (part in target || typeof part === "symbol" || part === "then" ? (Reflect.get(target, part) as unknown) : report(part)),
     set: (_, part) => report(part),
@@ -592,6 +681,8 @@ function only(name: string, known: object, message: string, fix: string): object
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
+  parts.set(made, name);
+  return made;
 }
 const pageFonts = only("document.fonts", fontSet, "this part of the font list is not supported", "Use FontFace and document.fonts.add().");
 
@@ -607,6 +698,11 @@ const LOOKS = {
   /** underscore asks whether it is a function. https://dom.spec.whatwg.org/#dom-node-childnodes: a NodeList, which is an object. */
   childNodes: only("document.childNodes", {}, NO_BROWSER, USE_ELEMENTS),
 };
+const listenersOf = (name: string) => quietListeners((part, why) => refuse("browserGlobal", `${name}.${part}`, why, LISTENER_FIX), name === "document" ? isEvaluating : null, name === "document");
+// Recorded in Remotion 4.0.550 on Linux x64 and macOS: <html> has only lang="en", and the page is visible.
+const classList = only("document.documentElement.classList", { contains: () => false }, NO_BROWSER, "Set the class on an element of the component instead.");
+const html = only("document.documentElement", { className: "", classList, lang: "en", ...listenersOf("document.documentElement") }, NO_BROWSER, USE_ELEMENTS);
+const VISIBLE = { hidden: false, visibilityState: "visible" };
 
 let hostTimer: ((run: () => void, delay: number) => unknown) | null = null;
 /** For a host that runs promise jobs first and timers after them. */
@@ -678,7 +774,8 @@ export function installEnvironment(): void {
   const fixed = {
     console: ownConsole(),
     FontFace,
-    document: only("document", { fonts: pageFonts, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    document: only("document", { fonts: pageFonts, documentElement: html, ...listenersOf("document"), ...VISIBLE, ...LOOKS }, NO_BROWSER, USE_ELEMENTS),
+    MutationObserver: observerFor(html),
     crypto: only("crypto", randomSource, "this part of crypto is not supported", "Calculate the value before the render, and pass it in as a prop."),
     structuredClone,
     Intl: only("Intl", { getCanonicalLocales }, NO_LOCALE, "Build the text yourself, or pass it in as a prop."),

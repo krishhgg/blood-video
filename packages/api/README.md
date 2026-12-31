@@ -133,6 +133,7 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
 | `useDelayRender` | The three functions above |
 | `useRemotionEnvironment`, `getRemotionEnvironment` | Always `isRendering: true`, and everything else false |
+| `getInputProps` | In components, also in the root component. At the top of a module only with a host that gives [`bloodVideo.inputProps`](#input-props), otherwise an error there. |
 | `random` | Everything, but [with other numbers](#random-numbers) |
 | `Audio` | Always refused, at the place where it is written |
 | `TransitionSeries` | What `Sequence` has |
@@ -145,10 +146,44 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 Anything else in this table's right column is reported when it is used. Other names from `remotion` and `@remotion/transitions` are reported by the bundler, and so are the other presentations, such as `@remotion/transitions/wipe`.
 
 - **Styles** go out as React writes them for a browser: `marginTop: 5` is `margin-top` and `5px`. Shorthands stay as they are. The CSS side decides what is supported.
+- **React is always version 19**, also for a project written for React 18. Two things that 19 took away change the picture without an error of React, so they get a warning here (BV3019), also in npm packages. With React 19 installed, Remotion shows the same picture as we do:
+  - `defaultProps` of a function component, also inside `memo()`, `forwardRef()` and `lazy()`. The warning is only for elements where a value was missing. `React.createElement()` still fills them in, and classes keep them. A component that throws because a value was missing gets no such warning. React says only its name, which others can have too, so the error (BV3001) says that name. Then look for `defaultProps` in it.
+  - The old context with `contextTypes`, if a component around it gives the value, for classes and functions.
+
+  For string refs, `createFactory()` and components that return an object with `render()`, React 19 throws. `propTypes` never changed a picture.
 - **Class names** that look like Tailwind's switch off the inline styles of `AbsoluteFill` and `Sequence` that they would override, as observed.
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
-- **Refs** have no DOM element. Reading anything from one is an error.
+- **Refs** have no DOM element. Reading anything from one is an error, except `addEventListener` and `removeEventListener`.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
+- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS, with the counts in [`observed-listeners.json`](test/observed-listeners.json):
+
+  | In Remotion | Events | Here |
+  | --- | --- | --- |
+  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that, and so does `scrollend`, because nothing scrolls. | Never |
+  | For each browser tab, before the first effect | `load` and `pageshow` on `window`, `DOMContentLoaded` on both, `readystatechange` on `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
+  | In every frame | `resize` on `window` | In every frame, [see below](#resize) |
+  | By real time | `transitionend`, `animationend` and the like | An error |
+
+  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. `window` and `document` get `mouseover`, and an element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
+- **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. Any other use is an error.
+- **Parts of the page answer as recorded in Remotion 4.0.550** on Linux x64 and macOS:
+
+  | Name | Answer |
+  | --- | --- |
+  | `window.innerWidth`, `window.innerHeight` | The size of the composition. An error at the top of a module and in the list of compositions, where it is not known yet. |
+  | `window.devicePixelRatio` | 1. In Remotion it is the scale of the render, which we do not have. |
+  | `window.matchMedia()` | `min-`, `max-` or exact `width` and `height` in px, `orientation`, `prefers-reduced-motion`, `prefers-color-scheme`, `hover`, `any-hover`, `pointer`, `any-pointer: fine`, joined by `and` or commas, after `screen` or `all`. The page is light, and nobody asks for less motion. There is no mouse, as on Linux; on macOS there is one. Any other query is an error. |
+  | `document.hidden`, `document.visibilityState` | `false`, `"visible"` |
+  | `document.documentElement` | `className` is empty, `classList.contains()` is `false`, `lang` is `"en"`. Changing them is an error. |
+
+- <a id="resize"></a>**A listener for `resize` is called in every frame, and must do the same each time.** Remotion sends `resize` once in every frame, after the effects, although the size stays the same, and the picture shows what the listener did. We do that too. Then we call the listeners a second time, which must change nothing. If it does, the picture would depend on how many frames a browser tab has rendered, so it is an error (BV3008). `setWidth(window.innerWidth)` is fine, and `setCount((count) => count + 1)` is not. At the end the frame is rendered once more from the start, and must give the same picture. That finds a listener that writes to a variable at the top of a module, if the picture of this frame shows it. If only a later frame shows a value that is the same each time, such as a width, nothing is reported. In Remotion such a frame is wrong only if it is the first one of its tab. A listener that is gone after its first call, for example with `once: true`, is checked in this way too.
+  - **What it costs:** a frame with such a listener is built twice, each time from an empty tree, instead of once as a change of the last frame. If the listener sets a new value, each of the two builds also renders again. With 500 moving elements a frame took 25 ms instead of 4.3, or 33 ms if the listener set a new width, and its message had 198 KB instead of 86 (Node 26.15.1 on macOS, medians of 119 frames). Other frames cost nothing more. Use `useVideoConfig()` where you can.
+  - Ids from `useId()` may differ between the two pictures. If they differ in anything else, the frame is built twice more without calling the listener. Where the pictures differ only by the numbers in ids, such as `clip1`, `mask-12` or `url(#a_7)`, and these rise by the same step in all four and are written in the same way (`a9` and `a10`, but not `a1` and `a02`), something else counts, such as a package. That alone is a warning (BV3008). A number that can be a value does not count as an id, such as `12`, `0.8`, `0:01`, `translate(10px)` or the colour `#a10`. This is a guess from the form: a text that people can see and that looks like an id, such as `clip1`, counts too if its numbers happen to rise evenly in all four pictures. Any other difference is an error, also if it cannot be told where it comes from, for example because the element is only there after the listener was called. Then decide with `useVideoConfig()` whether the element is there.
+  - **Not found:** a listener that turns a variable of a module on and off, because each picture is made with two calls. Here the picture is the same in every order of the frames. In Remotion it depends on how many frames a tab has rendered.
+  - Listeners for `change` of a media query are only called in the second round, because it is not recorded for which queries Remotion sends it. So what they set must be there already. For `prefers-reduced-motion` it never comes.
+  - After the second call we compare the elements, the state of components, and what is in refs and memos. A change to a variable outside the components, to a field of a class instance, or to a store outside React is found only by the picture of the last rendering. A value of `motion` cannot be set in a frame at all (BV3008).
+  - More than about a million values in the state cannot be compared and are an error.
+- **`window.innerWidth` works, and there is still no `window`.** `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. The names also work after `globalThis.` and `self.`, but not alone, as in `innerWidth`, and not by a name that is worked out: `globalThis[name]` is undefined.
 - **Components of `motion` and `framer-motion`**, such as `<motion.div>`, animate by real time, and here only their first render counts. Every frame with one starts from a fresh tree, so these are right:
   - `style` with values from `useCurrentFrame()`, also the shorthands such as `x` and `rotate`
   - `animate` with such values, if the component itself has `initial={false}`
@@ -233,6 +268,47 @@ The clean-up function of an effect belongs to this too. If its component is only
 
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
+### Time that follows the video
+
+**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. No host in this repository sets it yet. With it, `n / fps` seconds have passed in frame `n`:
+
+- `performance.now()` is 0 in frame 0. `Date.now()` and `new Date()` start at 1 January 2026, 00:00 UTC, on every day and every computer.
+- `setTimeout()` and `setInterval()` run when the video gets there, each at its own time. As in the [HTML standard](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html), a timer at the end of a long chain of timers waits at least 4 ms.
+- `requestAnimationFrame()` has a fixed number of calls for each frame of the video, evenly spread, and the last is exactly at the frame: 3 at 24 fps, 2 at 25 and 30, and 1 at 50 and 60. That is 60 calls in a second at 30 and 60 fps, 72 at 24, and 50 at 25 and 50. Code that looks at the time moves at the right speed at every rate. Code that only counts its calls is faster or slower than on a screen with 60 pictures per second.
+- `Math.random()` and `crypto` give one fixed series for the whole project. Each call takes the next number, so two components get different ones. If the project changes the order of its calls, its numbers change.
+- **A component shows the time at which it was last rendered**, as in a browser. `<p>{new Date().toISOString()}</p>` alone stays at the time of frame 0. A component whose clock has to be right in every frame calls `useCurrentFrame()`, or sets its state with a timer or an animation frame.
+- **Waiting takes no time of the video.** While `delayRender()` holds a frame, the timers of the next 30 seconds run early. They, and the promises that they settle, see a clock that goes on with them, so a chain of timers or a `debounce()` comes to its end. Components still see the time of the frame. After the wait, timers that were started or repeated in it go on as if it had taken no time.
+- Timers that the project sets while it loads also belong to the video. They run early only if a `delayRender()` at the top of a module is still open, or if `registerRoot()` has not been called.
+- Warnings name the first call: BV3033 for the time, and again for the first date, and BV3034 for random numbers.
+
+The start date, the number of animation frames, the seed and the limits below are our own choices.
+
+**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. HTML text in a `<style>` is an exception: some packages for styles give each rule only once in a run, so that error (BV3012) stays for all later frames. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
+
+These are errors: more than 2000 timers and animation frames in one frame (BV3009), and a frame after the first 18,000 (BV3035).
+
+**A ref gives an element that takes writes**, and keeps them from frame to frame. Without the switch, every use of one is BV3006. A write is in the picture also if React does not render:
+
+| Supported | How |
+| --- | --- |
+| `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
+| `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for `style` and events |
+| `textContent` | The text goes in place of the children |
+| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
+| `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
+| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Also for `document` and `document.documentElement`. Not the class of one tag, such as `HTMLDivElement` |
+| Constants of `Node`, such as `Node.DOCUMENT_POSITION_FOLLOWING` | Also on the other three classes and on their `prototype`. Anything else there is BV3007, also if code only asks whether it is there |
+
+- **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
+- **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
+- **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
+- **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
+- **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.
+- Everything else of an element is BV3006 with its name, such as `innerHTML`, `classList` or `offsetWidth`.
+- **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
+
+**Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, it is made anew in each frame and right.
+
 ### Google Fonts
 
 `loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.
@@ -278,10 +354,18 @@ It may also bring `bloodVideo.loaded()`. The bundle calls it once, in the first 
 
 It may also bring `bloodVideo.onFailedLoad(explain)`. The bundle calls it before any module of the project runs. If the project then throws while it loads, the host can call `explain(error)` and gets `{ diagnostics, explained }`: everything noted so far, each once, and whether the error is one of them. If it is, it is the last one, and names the npm package or the project as the one that caused it. The text of the error stays as it was. If `explained` is `false`, the project threw something else, and the host has to report that too. No frame can come from such a bundle.
 
+<a id="input-props"></a>**`bloodVideo.inputProps` gives the props of the render before the bundle loads**, so that `getInputProps()` also works at the top of a module, as in Remotion.
+
+- It is the JSON text of an object: what the user passed to the render, without any `defaultProps`. If the user passed nothing, it is `"{}"`. Anything else is a TypeError when the bundle loads.
+- It must be there before the bundle runs. The bundle reads it once and removes it with the global.
+- It holds as long as this bundle runs, because a module may keep what it has read. Every request must bring the same props, in the same order of names. With others, `start()` throws, and `compositions()` and `evaluate()` reject. The bundle could then go on with the right props, but a host may end the context after any such error, as `pkg/js` does. For other props, run the bundle in a new context.
+- The bundle writes the text anew before it keeps or compares it. So `-0` becomes `0`, and a number that is too large for JavaScript, such as `1e999`, becomes `null`. The `props` of a frame request go to the component as they were sent.
+- Without it, everything works as before, only that `getInputProps()` at the top of a module is BV3003.
+
 **Any other host** uses the global `bloodVideo`:
 
 1. Run the bundle in a context of its own, then the engine's promise jobs. While `fireLoadTimer()` returns true, run the jobs again. Fonts that the project asked for while loading come with the first request.
-2. Call `start({ kind: "list" })` or `start({ kind: "frame", composition, props, frame })`. `props` is JSON text.
+2. Call `start({ kind: "list", props })` or `start({ kind: "frame", composition, props, frame })`. `props` is the JSON text of an object, and anything else is a TypeError. Only a list may leave it out. Every field is read once.
 3. Run the promise jobs until there are none, then call `poll()`.
 4. If its `status` is `waiting`, load each file in `fonts`, call `settleFont(id, null)` or `settleFont(id, message)`, and go back to step 3. `on` names what the frame waits for. `poll()` may be called again only after at least one of the listed fonts has an answer. One at a time is fine. Calling it on a timer while a file is still being read is a mistake: with no new answer, the request fails with BV4002. A font keeps its `id`, so a later request for it can be answered without reading the file again.
 5. Otherwise `status` is `compositions`, `frame` or `failed`, each with `diagnostics`. A frame has `bytes`, one [SceneOps](../../docs/contracts/scene-ops.md) message with the changes since the last frame that had bytes.
