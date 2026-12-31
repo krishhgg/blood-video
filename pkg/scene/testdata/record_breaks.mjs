@@ -3,7 +3,9 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_breaks.mjs > pkg/scene/testdata/breaks.tsv
 //
-// Arguments are the seed and the number of random texts. Each text is in a box without width, so that
+//   node pkg/scene/testdata/record_breaks.mjs 2 3000 emoji > pkg/scene/testdata/breaks-emoji.tsv
+//
+// Arguments are the seed and the number of random texts. With "emoji" the texts have symbols and emoji too, and only those with one are written. Each text is in a box without width, so that
 // it breaks wherever it can. A line of the file has the text, then the places where its lines start,
 // counted in characters. Every kind of character stands next to every other one, every character we
 // know stands between letters, numbers and spaces, signs stand before brackets and low quotes with a
@@ -32,11 +34,16 @@ for (let c = 0x20; c < 0x7f; c++) known.push(String.fromCharCode(c));
 for (let c = 0xa0; c < 0x180; c++) if (c !== 0xad && c !== 0xb4) known.push(String.fromCharCode(c));
 known.push(..."\u2007\u2010\u2011\u2012\u2013\u2014\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\u2020\u2021\u2022\u2024\u2025\u2026\u202f\u2030\u2032\u2033\u2039\u203a\u203c\u203d\u20ac\u20ba\u20bf\u2103\u2109\u2116\u2122\u2190\u2192\u2200\u2208\u2212\u2213\u221e\u2248\u2264\u25a0\u25cf\u03a9\u03c0\u0416\u044f");
 
+const emoji = process.argv[4] === "emoji" ? [..."👋😄🎉💸🔥☕⭐✨✅🎵☀❤✌✔⚠➡⚡"] : [];
+known.push(...emoji);
+firsts.push(...emoji.slice(0, 1), ...emoji.slice(7, 8), ...emoji.slice(10, 11), ...(emoji.length > 0 ? "€°№′+»’”“‘‹" : ""));
+
 const texts = [];
 for (const a of firsts) for (const b of firsts) texts.push(a + b);
 for (const c of known) texts.push(`a${c}a`, `0${c}0`, ` ${c} `, `a ${c}a${c} a`);
 for (const a of "$%+\\£€±#*") for (const b of "([{¡¿‚„") for (const c of ["1", ".1", ",a", "a"]) texts.push(a + b + c);
 const common = [..."aZ019 .,:;-/()\"'%$!?\u2013\u2014\u2019\u201c\u20ac\u00a3\u00e9\u00a0"];
+common.push(...emoji, ...emoji, ...(emoji.length > 0 ? "€°”’“‘»«+#" : ""));
 for (let n = Number(process.argv[3] ?? 3000); n > 0; n--) {
   let text = "";
   for (let k = 3 + Math.floor(next() * 4); k > 0; k--) text += pick(next() < 0.6 ? common : known);
@@ -48,7 +55,7 @@ for (const c of known) for (const before of ["a", "1", "a ", "(", ")", "-", "?",
 for (let n = Number(process.argv[3] ?? 3000) / 2; n > 0; n--) {
   let text = "";
   for (let k = 4 + Math.floor(next() * 6); k > 0; k--) text += pick(next() < 0.6 ? common : known);
-  fitted.push([text, 2 + Math.floor(next() * (text.length - 2))]);
+  fitted.push([text, 2 + Math.floor(next() * ([...text].length - 2))]);
 }
 
 const browser = await launch();
@@ -65,9 +72,11 @@ const record = (list) => page.evaluate((list) => {
   }));
   const range = document.createRange();
   const boxes = [...document.body.children];
+  // Counted in characters, of which some take two places in a string.
   const select = (box, from, to) => {
-    range.setStart(box.firstChild, from);
-    range.setEnd(box.firstChild, to);
+    const chars = [...box.textContent];
+    range.setStart(box.firstChild, chars.slice(0, from).join("").length);
+    range.setEnd(box.firstChild, chars.slice(0, to).join("").length);
     return range;
   };
   for (const box of boxes) box.style.whiteSpace = "nowrap";
@@ -88,7 +97,7 @@ const record = (list) => page.evaluate((list) => {
     return list[i][1] ? out.slice(0, 1) : out;
   });
 }, list);
-const all = [...texts.map((text) => [text]), ...fitted];
+const all = [...texts.map((text) => [text]), ...fitted].filter(([text]) => emoji.length === 0 || emoji.some((char) => text.includes(char)));
 for (let i = 0; i < all.length; i += 1000) {
   const part = all.slice(i, i + 1000);
   (await record(part)).forEach((list, k) => console.log([part[k][0], list.join(","), ...part[k].slice(1)].join("\t")));

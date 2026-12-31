@@ -203,6 +203,33 @@ test "a paragraph whose scripts are not known is refused" {
     }
 }
 
+/// U+2641 shares its place in the table of `find_safe` with "A". Such text does not get there as long as `font` refuses it.
+test "an emoji or a symbol in a text does not stop the program" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for text in ["Hello 👋", "A👋B", "Done ✔", "✔"] { assert reports(fonts, "", text)?.starts_with("BV4006") }
+        let text = "A\u{2641}A👋✔A"
+        let k = Look { place: 0, parent: 0, source: .None, style: Style {}, is_decorated: false, size: 100 * font.ONE }
+        let p = Paragraph { text: text.clone(), looks: [k], owners: Vec.filled(text.len(), 0), files: Vec.filled(text.len(), 0), is_joined: Vec.filled(text.len(), false) }
+        let width = width_between(fonts, p, p.looks[0], 0, 1).unwrap_or(0)
+        assert width > 0
+        // Each character takes as much room as an "A", so the others are not taken for one.
+        let ends: Vec<u64> = [0]
+        let pen = 0i64
+        let at = 0u64
+        while at < text.len() {
+            let end = char_end(text, at)
+            for _ in at..end { p.pen.push(pen) }
+            pen += width
+            at = end
+            ends.push(at)
+        }
+        p.pen.push(pen)
+        find_safe(fonts, mut p)
+        assert [p.is_safe[i] for i in ends] == [true, true, false, true, false, false, true]
+    }
+}
+
 test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
 }
@@ -566,4 +593,11 @@ test "of two files for the same font the later one wins, as in Chromium" {
             assert reports(two, "font-family: Same; $style", inner)? == report
         }
     }
+}
+
+test "tabular numbers reach the font, and are set apart from other text" {
+    // The rows "border" of `pkg/font/testdata/tabular.tsv`: "AV" is not kerned if only one of the letters has them.
+    let look: fn(bool) -> Look = { tabular_numbers => Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { tabular_numbers, ..TextStyle {} }, ..Style {} }, is_decorated: false } }
+    for (a, b) in [(false, false), (true, false), (false, true), (true, true)] { assert is_same_font(look(a), look(b)) == (a == b) }
+    assert options_of(look(true)).tabular_numbers && !options_of(look(false)).tabular_numbers
 }

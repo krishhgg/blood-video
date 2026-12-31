@@ -75,6 +75,8 @@ It follows the W3C documents [WOFF 2.0](https://www.w3.org/TR/WOFF2/) and [WOFF 
 - Family and style come from names 16 and 17 if present, else 1 and 2.
 - Text in Latin, Greek and Cyrillic, with punctuation, currency signs, arrows, mathematical operators and geometric shapes.
 - Pair kerning from GPOS (by glyph and by class, also through extension lookups), or from the kern table if GPOS does not list kerning for the script. `kerning: false` turns it off.
+- [Tabular numbers](#tabular-numbers), with `tabular_numbers: true`.
+- [The box for a missing emoji](#the-box-for-a-missing-emoji), with `boxes: true`.
 
 ## Reported as unsupported
 
@@ -83,7 +85,7 @@ In fonts: CFF outlines, variable fonts, font collections, WOFF and WOFF2 files t
 In text:
 
 - Other scripts, right-to-left text, emoji, combining marks, control characters and invisible formatting characters.
-- Characters the font lacks. A browser would try the next font.
+- Characters the font lacks. A browser would try the next font. For 1,204 emoji, `boxes: true` gives the box instead.
 - Any glyph substitution that browsers apply by default, such as fi in PT Serif. The check follows the font's own rules, so "fan" in PT Serif is fine and "fin" is reported.
 - Digits next to U+2044, if the font can set fractions.
 - Any other positioning that browsers apply by default, such as "E˞" in Gentium Plus. Only pair kerning is applied. "Hello" is fine in the same font: a rule counts only where its glyphs, and those it needs around them, are in the text.
@@ -91,6 +93,31 @@ In text:
 Both checks use one list of default features, because a font may put any feature in GSUB or in GPOS: abvm, blwm, calt, ccmp, chws, clig, curs, dist, kern, liga, locl, ltra, ltrm, mark, mkmk, rand, rclt, rlig and rvrn, and HarfBuzz's test features Harf, HARF, Buzz and BUZZ. It was measured in Chromium 161.0.8219.4 with a small font for each feature and table (`testdata/feature_fonts.py` and `testdata/capture_features.mjs` in `pkg/font`). HarfBuzz 15.0.0 has the same list without chws.
 
 Some reports are stricter than needed. Fonts with only one of the numr and dnom features are reported at fractions. So are other positioning rules that happen to move nothing, and marks in lookups that pass over bases or ligatures.
+
+### Tabular numbers
+
+`ShapeOptions.tabular_numbers` is `font-variant-numeric: tabular-nums`. [CSS Fonts 4](https://www.w3.org/TR/css-fonts-4/#font-variant-numeric-prop) says that it turns on the font's feature `tnum`, which gives digits of one width. The style that sets it is not read yet.
+
+- **A font without `tnum` keeps its digits,** also if they have different widths. Chromium changes nothing then: 72 texts in our four fonts, at 13.5, 48 and 300 px, start every character at the same place with and without it. Poppins and PT Serif have no `tnum`. The digits of PT Serif all have one width, those of Poppins do not, so numbers in Poppins move while they count.
+- **A rule that gives one glyph for one is applied.** Width and kerning are those of the new glyph.
+- **All lookups go in the order of the font's list,** as the [OpenType specification](https://learn.microsoft.com/en-us/typography/opentype/spec/gsub) says, whatever feature they belong to. So a default feature after `tnum` sees the new digits.
+- **`tnum` counts only if the rules for the script and the language list it.** Those of DFLT do not help a script with rules of its own.
+- **Reported, not drawn:** `tnum` with any other kind of rule, or with single positions in GPOS, and a new glyph that is a mark. So is a default feature that replaces one of the digits, as above.
+- **Text next to text without it is set apart,** so there is no kerning between them, even if no glyph differs.
+
+`tabular_fonts.py` makes 40 fonts for this, and `capture_tabular.mjs` records them on Linux x86-64. A Chromium on Linux arm64 gives the same file. `tabular_tests.blood` compares every place with ours: 42 of the 57 lines with these fonts are the same within 1/64 px, and 15 are refused.
+
+### The box for a missing emoji
+
+If no font has a character, a browser draws glyph 0 of the first font of the element, usually a box. `ShapeOptions.boxes` does this for emoji. The caller must know that no other font has them, those of the computer included, so without it the text fails with `MissingGlyph`. The scene does not set it yet.
+
+- **It works for the 1,204 emoji that Chromium sets apart from letters,** recorded one code point at a time in `box-kinds.tsv`. All other characters that the font lacks still fail, such as ✔, whose box takes part in the kerning of the letter before it. So do skin tones, flags, joiners and variation selectors, of which Chromium draws one picture or several boxes.
+- **No rule of the font sees an emoji together with a letter.** Emoji next to each other are set together, by the rules of the script around them. So kerning can move two boxes, also by class: glyph 0 is in no class, which makes it class 0.
+- **For the text around it an emoji is a shared character,** like a space: in "я 👋 1" the digit stays Cyrillic.
+- **The box can be empty.** Then it only takes its width.
+- **Reported, not drawn:** an emoji that the font has.
+
+`box_font.py` makes three fonts for this, and `capture_boxes.mjs` records them, Poppins and PT Serif with 272 different short texts, on a computer whose only font is Poppins. `box_tests.blood` compares every place with ours, to 1/32 px.
 
 ### Languages
 
