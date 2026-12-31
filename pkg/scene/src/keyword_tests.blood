@@ -208,7 +208,8 @@ test "every property is inherited as it was written, also from what layout makes
         let rows: Vec<(str, str, str)> = []
         for alone in [
             "font-family: Page", "font-style: italic", "list-style-type: none", "list-style-image: none", "border-top-style: solid", "border-right-width: 3px", "border-right-color: red"
-            "border-bottom-width: 3px", "border-bottom-style: solid", "border-left-style: solid", "border-left-color: red", "justify-items: center", "justify-self: center", "translate: 1px", "rotate: 2deg", "scale: 3"
+            "border-bottom-width: 3px", "border-bottom-style: solid", "border-left-style: solid", "border-left-color: red", "justify-items: center", "justify-self: center",
+            "grid-template-columns: 1fr 2fr", "grid-template-rows: 5px", "grid-auto-columns: 7px", "grid-auto-rows: 8px", "grid-row-start: 2", "grid-column-start: 3", "grid-row-end: 4", "grid-column-end: 5", "translate: 1px", "rotate: 2deg", "scale: 3"
         ] {
             let name = alone[..alone.find(":") ?? 0].clone()
             rows.push(("div", alone.clone(), "$name: inherit"))
@@ -224,8 +225,8 @@ test "every property is inherited as it was written, also from what layout makes
             rows.push((p[0].clone(), outside, own))
         }
         for (tag, outside, own) in rows {
-            // An inline block, and an inline element that holds a block.
-            for display in ["inline-block", "inline-flex", "inline"] {
+            // An inline block, boxes with items, and an inline element that holds a block.
+            for display in ["inline-block", "inline-flex", "inline-grid", "grid", "inline"] {
                 let t = Tree.new()
                 t.apply(operations("<div><span><$tag></$tag><section></section></span></div>"))?
                 t.nodes[2].style = declarations("$outside; display: $display")
@@ -235,13 +236,13 @@ test "every property is inherited as it was written, also from what layout makes
                 let block = style_of(t.nodes[1], 1, m, m.page, true, mut ignored)
                 let parent = style_of(t.nodes[2], 2, m, block, true, mut ignored)
                 let wanted = style_of(t.nodes[3], 3, m, parent, true, mut ignored)
-                if display == "inline-flex" { wanted.display = wanted.display.out_of_line() }
+                if display == "inline-flex" || display.ends_with("grid") { wanted.display = wanted.display.out_of_line() }
                 let b = build(t, [], [], true, move m, Findings { list: [] })
                 if style_at(b, 3) != .Some(wanted) { bad.push("$display $own") }
             }
         }
         assert std.text.join(bad, ", ") == ""
-        assert rows.len() == 292 && EVERY.all({ name => names.contains(name) })
+        assert rows.len() == 300 && EVERY.all({ name => names.contains(name) })
     }
 }
 

@@ -25,12 +25,12 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: Wide, weig
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 57] = [
+priv const WITHOUT_EFFECT: [(str, str); 58] = [
     ("animation", "none"), ("animation-name", "none"), ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-clip", "border-box"), ("background-origin", "padding-box"),
     ("background-repeat", "repeat"), ("background-size", "auto"), ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
     ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"), ("filter", "none"),
-    ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
+    ("float", "none"), ("grid-auto-flow", "row"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
     ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
     ("font-variant-numeric", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"),
@@ -140,17 +140,14 @@ priv fn Cascade.refuse(c: Cascade, why: Refusal, name: str, value: str, m: Match
 }
 
 /// Properties that change nothing in a video, whatever they say. They are about the mouse, the keyboard, scrolling,
-/// printing or macOS, or about lists, tables, grids, floats, animations, transitions and lines, which are reported
+/// printing or macOS, or about lists, tables, floats, animations, transitions and lines, which are reported
 /// by their `display`, `float`, `animation-name`, `transition-duration`, `outline-style` or `text-decoration-line`.
 /// `testdata/check_unseen.mjs` compares pictures.
-priv const UNSEEN: [str; 68] = [
+priv const UNSEEN: [str; 54] = [
     "-webkit-font-smoothing", "-webkit-tap-highlight-color", "-webkit-user-drag", "accent-color", "animation-composition", "animation-delay",
     "animation-direction", "animation-duration", "animation-fill-mode", "animation-iteration-count", "animation-play-state",
     "animation-timing-function", "border-collapse", "border-spacing", "break-after", "break-before", "break-inside", "caption-side", "caret-color",
-    "clear", "cursor", "empty-cells", "grid-area", "grid-auto-columns", "grid-auto-flow", "grid-auto-rows", "grid-column", "grid-column-end",
-    "grid-column-start", "grid-row", "grid-row-end", "grid-row-start", "grid-template", "grid-template-areas", "grid-template-columns",
-    "grid-template-rows", "list-style-position", "orphans", "outline-color", "outline-offset",
-    "outline-width", "overscroll-behavior", "pointer-events", "print-color-adjust", "quotes", "scroll-behavior", "scroll-margin", "scroll-padding",
+    "clear", "cursor", "empty-cells", "list-style-position", "orphans", "outline-color", "outline-offset", "outline-width", "overscroll-behavior", "pointer-events", "print-color-adjust", "quotes", "scroll-behavior", "scroll-margin", "scroll-padding",
     "scroll-snap-align", "scroll-snap-stop", "scroll-snap-type", "scrollbar-color", "scrollbar-width", "tab-size", "table-layout",
     "text-decoration-color", "text-decoration-skip-ink", "text-decoration-style", "text-decoration-thickness", "text-size-adjust",
     "text-underline-offset", "text-underline-position", "touch-action", "transition-behavior", "transition-property", "transition-timing-function",
@@ -192,7 +189,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
-            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("grid", .Grid), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex), ("inline-grid", .InlineGrid)])? }
         },
         "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
@@ -244,17 +241,34 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         },
         "row-gap" => c.style.row_gap = read_gap(mut v, em)?,
         "column-gap" => c.style.column_gap = read_gap(mut v, em)?,
-        "justify-content" => c.style.justify = read_spread(mut v, .Start)?,
-        "align-content" => c.style.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) },
-        "align-items" => c.style.align_items = read_align(mut v)?,
-        "align-self" => {
-            c.style.self_is_normal = v.take_word("normal")
-            c.style.align_self = if c.style.self_is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+        "justify-content" => read_along(mut v, mut c.style)?,
+        "align-content" => read_across(mut v, mut c.style)?,
+        "align-items" => read_align_items(mut v, mut c.style)?,
+        "align-self" => read_align_self(mut v, mut c.style)?,
+        "justify-items" => c.style.justify_items = read_justify(mut v)?,
+        "justify-self" => c.style.justify_self = read_justify_self(mut v)?,
+        "grid-template-columns" => c.style.grid.columns = read_tracks(mut v, em)?,
+        "grid-template-rows" => c.style.grid.rows = read_tracks(mut v, em)?,
+        "grid-auto-columns" => c.style.grid.more_columns = read_more_tracks(mut v, em)?,
+        "grid-auto-rows" => c.style.grid.more_rows = read_more_tracks(mut v, em)?,
+        "grid-row-start" => c.style.place.a = read_grid_line(mut v)?,
+        "grid-column-start" => c.style.place.b = read_grid_line(mut v)?,
+        "grid-row-end" => c.style.place.c = read_grid_line(mut v)?,
+        "grid-column-end" => c.style.place.d = read_grid_line(mut v)?,
+        "grid-row" => {
+            let lines = read_lines(mut v, 2)?
+            c.style.place.a = lines[0]
+            c.style.place.c = lines[1]
         },
-
-        // No layout here moves boxes this way. What would is reported, see `add` in `box.blood`.
-        "justify-items" => c.style.justifies_items = is_moving(mut v)?,
-        "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
+        "grid-column" => {
+            let lines = read_lines(mut v, 2)?
+            c.style.place.b = lines[0]
+            c.style.place.d = lines[1]
+        },
+        "grid-area" => {
+            let lines = read_lines(mut v, 4)?
+            c.style.place = Four { a: lines[0], b: lines[1], c: lines[2], d: lines[3] }
+        },
 
         "overflow" => {
             c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?
@@ -299,10 +313,6 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         },
     }
 }
-
-/// Whether `justify-items` or `justify-self` is anything but `normal` and `stretch`. These two change nothing in
-/// the layouts that we have.
-priv fn is_moving(mut v: Values) -> bool fails { BadValue } { !(v.take_word("normal") || read_align(mut v)? == .Stretch) }
 
 /// Only whether there is a marker, because none is drawn. CSS Lists 3, section 3.4: `list-style` has a position, an image
 /// and a type, each at most once and in any order. `none` stands for an image or a type that is not there. A second
@@ -711,13 +721,49 @@ priv fn read_flex(mut v: Values, em: f64, mut s: Style) -> () fails { BadValue }
 
 priv fn read_spread(mut v: Values, normal: Spread) -> Spread fails { BadValue } {
     pick(mut v, [
-        ("normal", normal), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("stretch", normal),
+        ("normal", normal), ("flex-start", .Start), ("start", .Start), ("flex-end", .End), ("end", .End), ("center", .Center), ("stretch", normal),
         ("space-between", .Between), ("space-around", .Around), ("space-evenly", .Evenly),
     ])?
 }
 
+/// `justify-content`
+priv fn read_along(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let stretches = !v.is_empty() && v.tokens[v.at] is .Word { name: "normal" | "stretch", .. }
+    let names_start = at_start(v)
+    s.justify = read_spread(mut v, .Start)?
+    s.justify_names_start = names_start
+    s.justify_stretches = stretches
+}
+
+priv fn read_across(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let names_start = at_start(v)
+    s.align_content = if v.take_word("normal") { .None } else { .Some(read_spread(mut v, .Stretch)?) }
+    s.content_names_start = names_start
+}
+
+/// Whether the next word is `start` or `end`.
+priv fn at_start(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] is .Word { name: "start" | "end", .. } }
+
+priv fn read_align_items(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let is_normal = !v.is_empty() && v.tokens[v.at] is .Word { name: "normal", .. }
+    let names_start = at_start(v)
+    s.align_items = read_align(mut v)?
+    s.items_name_start = names_start
+    s.items_are_normal = is_normal
+}
+
+priv fn read_align_self(mut v: Values, mut s: Style) -> () fails { BadValue } {
+    let names_start = at_start(v)
+    let is_normal = v.take_word("normal")
+    s.align_self = if is_normal { .Some(.Stretch) } else if v.take_word("auto") { .None } else { .Some(read_align(mut v)?) }
+    s.self_is_normal = is_normal
+    s.self_names_start = names_start
+}
+
+priv fn read_justify_self(mut v: Values) -> Justify fails { BadValue } { if v.take_word("auto") { .Auto } else { read_justify(mut v)? } }
+
 priv fn read_align(mut v: Values) -> Align fails { BadValue } {
-    pick(mut v, [("normal", Align.Stretch), ("stretch", .Stretch), ("flex-start", .Start), ("flex-end", .End), ("center", .Center), ("baseline", .Baseline)])?
+    pick(mut v, [("normal", Align.Stretch), ("stretch", .Stretch), ("flex-start", .Start), ("start", .Start), ("flex-end", .End), ("end", .End), ("center", .Center), ("baseline", .Baseline)])?
 }
 
 priv fn read_angle(mut v: Values) -> f64 fails { BadValue } {

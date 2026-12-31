@@ -1,0 +1,69 @@
+namespace bvideo.scene
+
+/// What a grid and its items have from the values that this file is about.
+priv fn grid_values(s: Style) -> str {
+    let place = s.place
+    "${s.display} ${s.grid} ${place} ${s.justify_items} ${s.justify_self} ${s.align_items} ${s.align_self} ${s.align_content} ${s.justify} ${s.justify_stretches}"
+}
+
+test "the values of a grid are read as Chromium reads them" {
+    provide { std.sys.Host } {
+        let (same, wrong, missed): (u64, Vec<str>, Vec<str>) = (0, [], [])
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/grid-css.tsv")?.lines() {
+            let p = line.split("\t")
+            let taken = refusals("${p[0]}: ${p[1]}").is_empty()
+            if taken != (p[2] == "1") {
+                // Taking what a browser ignores would change the picture without a word.
+                if taken { wrong.push(line.clone()) } else { missed.push("${p[0]}: ${p[1]}") }
+                continue
+            }
+            if !taken { continue }
+            let computed = ""
+            // Chromium 161 writes `flow-start` for a `flex-start` that it has read.
+            for i in 3..p.len() { computed.push("${p[i].replace("flow-start", "flex-start").replace("flow-end", "flex-end")};") }
+            if grid_values(styled("${p[0]}: ${p[1]}")) == grid_values(styled(computed)) { same += 1 } else { wrong.push(line.clone()) }
+        }
+        assert std.text.join(wrong, "\n") == ""
+        // Named lines, `subgrid`, `fit-content()`, `auto-fill`, columns first, `safe`, `legacy`, `left` and `right`
+        // are reported. `baseline` is read, and `box.blood` reports it in a grid.
+        assert (same, missed.len()) == (206, 94)
+    }
+}
+
+test "start and end are flex-start and flex-end, except in a reversed flex box" {
+    for (own, item, wanted) in [
+        ("justify-content: start; align-items: end; align-content: start", "align-self: start", ""),
+        ("flex-direction: row-reverse; justify-content: start", "", "BV5001"),
+        ("flex-direction: column-reverse; justify-content: end", "", "BV5001"),
+        ("flex-wrap: wrap-reverse; align-items: start", "", "BV5001"),
+        ("flex-wrap: wrap-reverse; align-content: end", "", "BV5001"),
+        ("flex-wrap: wrap-reverse", "align-self: end", "BV5001"),
+        ("flex-direction: row-reverse; justify-content: flex-start", "align-self: flex-end", ""),
+        // Only the last value counts.
+        ("flex-wrap: wrap-reverse; align-items: start; align-items: flex-start; justify-content: end; justify-content: center", "align-self: start; align-self: auto", ""),
+        // On a flex box and its items these change nothing.
+        ("justify-items: baseline", "justify-self: center", ""),
+    ] {
+        let codes = page("<div style=\"display: flex; $own\"><div style=\"$item\"></div></div>", 90, 90)?.1
+        assert "$own $item ${std.text.join(codes, " ")}" == "$own $item $wanted"
+    }
+    // Outside of a flex box and a grid nothing moves boxes this way.
+    assert page("<div style=\"justify-items: center\"><div></div></div>", 90, 90)?.1 == ["BV5001"]
+}
+
+test "each value of a grid is inherited on its own" {
+    let found = Findings { list: [] }
+    let values: Vec<(str, str)> = [
+        ("grid-template-columns", "1fr 2fr"), ("grid-template-rows", "5px"), ("grid-auto-columns", "7px"), ("grid-auto-rows", "8px"),
+        ("grid-row-start", "2"), ("grid-column-start", "3"), ("grid-row-end", "4"), ("grid-column-end", "5"),
+        ("justify-items", "center"), ("justify-self", "end"),
+    ]
+    let parent = styled(std.text.join(["${v.0}: ${v.1}" for v in values], "; "))
+    for part in [("grid-row", "2 / 4"), ("grid-column", "3 / 5"), ("grid-area", "2 / 3 / 4 / 5")] { values.push(part.clone()) }
+    for (name, value) in values {
+        let all = [grid_values(plain_style(Node { style: declarations(css), ..element("div", [], "") }, parent, false, mut found)) for css in ["$name: inherit", "$name: $value", ""]]
+        assert "$name ${all[0]}" == "$name ${all[1]}"
+        assert all[0] != all[2]
+    }
+    assert found.list == []
+}

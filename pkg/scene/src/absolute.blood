@@ -29,7 +29,7 @@ priv fn finish(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, x: i64, y: i64,
         let shift = (0i64, 0i64)
         match boxes[child].style.position {
             .Static => {},
-            .Relative => shift = shift_of(boxes[child].style, p, l.heights[at]),
+            .Relative => shift = if boxes[at].content == .Grid { shift_in(boxes[child].style, l.areas[child].0, .Some(l.areas[child].1)) } else { shift_of(boxes[child].style, p, l.heights[at]) },
             .Absolute => place_absolute(boxes, faces, at, child, x, y, inner, mut l)?,
         }
         check_reach(boxes, child, x.abs() + l.placed[child].x.abs() + shift.0.abs(), mut l)
@@ -54,8 +54,13 @@ priv fn area_in_line(boxes: Vec<LayoutBox>, at: u64, look: u64, x: i64, y: i64, 
 
 /// How far `position: relative` moves something in the box `p`, whose content has this height if it is known.
 priv fn shift_of(s: Style, p: Placed, height: Option<i64>) -> (i64, i64) {
+    shift_in(s, p.width - p.border.across() - p.padding.across(), height)
+}
+
+/// The same with the size that shares refer to. For an item of a grid that is its area, from CSS Grid Layout 2,
+/// section 6. Recorded in `testdata/grid-moved.txt`.
+priv fn shift_in(s: Style, width: i64, height: Option<i64>) -> (i64, i64) {
     let i = s.inset
-    let width = p.width - p.border.across() - p.padding.across()
     (offset(i.d, width) ?? -(offset(i.b, width) ?? 0), offset_in(i.a, height) ?? -(offset_in(i.c, height) ?? 0))
 }
 
@@ -157,6 +162,9 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     }
     let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
 
+    if boxes[parent].content == .Grid && ((left.is_none() && right.is_none()) || (top.is_none() && bottom.is_none()) || s.place != Style {}.place) {
+        l.found.error("BV5001", "an absolute box in a grid", "it is supported only with `left` or `right` and `top` or `bottom`, and without `grid-column` and `grid-row`", boxes[at].source, "Set `left` and `top`, and remove the grid lines.")
+    }
     let in_flow = if boxes[parent].content == .Flex {
         alone(boxes[parent].style, l.placed[parent], s.align_self, done, margin)
     } else {

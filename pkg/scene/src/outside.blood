@@ -78,6 +78,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         if at == 0 { m.units.rem = style.text.size }
         // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
         if style.display == .Inline && (at == 0 || style.position == .Absolute || parent.display == .Flex) { style.display = .Block }
+        if style.display == .Grid || style.display == .InlineGrid { found.error("BV5001", "display: grid", "it is not supported on the page around the video", .None, "Put it on an element of the video.") }
         if at == 1 { body = style.clone() }
         // The last four change only an image.
         let plain = Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, vertical_align: .Baseline, shows_overflow: false, fit: .Fill, fit_x: HALF, fit_y: HALF, ..style.clone() }
