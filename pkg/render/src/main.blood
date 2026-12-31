@@ -73,7 +73,7 @@ priv fn no_video(o: Options) -> Stopped {
 }
 
 /// Bundles the project if it is not a bundle, and renders it. Returns the warnings.
-priv fn render(o: Options, folder: str, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+priv fn render(o: Options, folder: str, stop: Stop) -> Vec<Found> needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     if o.kind != .Png { fail no_video(o) }
     let _ = look_at_place(o.output, o.overwrite ?? true)?
     let props = read_props(o.props)?
@@ -93,7 +93,7 @@ priv fn render(o: Options, folder: str, stop: Stop) -> Vec<Found> needs { bvideo
     }
 }
 
-priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: Stop) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop: Stop) -> Vec<Found> needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let project = open_project(folder)?
     defer Project.close(move project)
     let video = project.composition(props, o.composition)?
@@ -103,7 +103,7 @@ priv fn render_bundle(o: Options, folder: str, props: str, overwrite: bool, stop
     project.save_pngs(video, props, first, last, o.workers.threads(std.tasks.Tasks.width()), stop, o.output, overwrite)?
 }
 
-priv fn run(o: Options) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+priv fn run(o: Options) -> Vec<Found> needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Signals, std.sys.Stdio, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     // A signal ends the process if one thread does not hold it back. Threads take that over from the one that starts
     // them, so this comes before the first task. Only the thread that opened a watcher can read it, so `watch` has its own.
     let held = std.sys.Signals.open([.Int, .Term]) catch { std.sys.IoError { kind, .. } => fail stopped(problem("BV9004", "signals", "Ctrl-C cannot be watched: ${kind.message()}", .None)) }
@@ -137,7 +137,7 @@ priv fn run(o: Options) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Env, std
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine } {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.codecs.VpxRead, bvideo.js.Engine } {
         let args = std.os.args()
         if args.is_empty() { std.sys.Stdio.eprintln(USAGE); return 2 }
         if args.contains("--help") || args[0] == "help" || args[0] == "-h" {

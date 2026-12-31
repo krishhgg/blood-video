@@ -7,11 +7,16 @@ priv const SCRIPT_NAME: str = "bundle.js"
 /// What one JavaScript runtime may use. A first choice, not a measured one.
 priv const ENGINE: bvideo.js.Config = bvideo.js.Config { memory_limit_bytes: 1073741824 }
 
+/// Threads of one decoder. The pictures do not depend on it.
+priv const DECODER_THREADS: u32 = 4
+
 /// An opened bundle. End it with [[Project.close]].
 pub linear struct Project {
     /// The script, compiled by this process. It never comes from a file, because the engine trusts it.
     priv compiled: bvideo.js.Cache
     priv content: Content
+    /// The decoded pictures of its clips, for all workers of all its renders.
+    priv clips: bvideo.clip_store.Clips
 }
 
 /// What each worker has of a project. Nothing in it changes during a render.
@@ -128,11 +133,23 @@ pub fn open_project(folder: str) -> Project needs { bvideo.js.Engine, std.sys.Fs
     let (images, unreadable, not_clips) = read_facts(folder, assets)?
     let compiled = compile(script) catch { e => fail Stopped { list: [explain(e)] } }
     let content = Content { folder: folder.clone(), script: compiled.key(), assets, images, unreadable, not_clips }
-    Project { compiled, content }
+    let clips = bvideo.clip_store.Clips.new(bvideo.clip_store.Limits { threads: DECODER_THREADS })
+    content.name_clips(clips)
+    Project { compiled, content, clips }
 }
 
-pub fn Project.close(move p: Project) needs { bvideo.js.Engine } {
-    let Project { compiled, .. } = move p
+/// Tells a store which clips the project has.
+fn Content.name_clips(p: Content, clips: bvideo.clip_store.Clips) {
+    for i in p.images {
+        if i.clip is .Some(info) {
+            if p.assets.find({ a => a.url == i.url }) is .Some(a) { clips.add(std.path.join(p.folder, a.file.path), i.sha256, info) }
+        }
+    }
+}
+
+pub fn Project.close(move p: Project) needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Fs } {
+    let Project { compiled, clips, .. } = move p
+    clips.close()
     bvideo.js.Cache.close(move compiled)
 }
 
@@ -208,7 +225,8 @@ priv fn read_facts(folder: str, assets: Vec<bvideo.contract.Asset>) -> (Vec<bvid
 }
 
 priv fn read_clip(url: str, bytes: [u8]) -> bvideo.clip.Info fails { bvideo.clip.Error } {
-    // The content first: a WebM file gets the reason that fits it, and not one about its name.
+    // The first element of a WebM file is always this one.
+    if bytes.starts_with([0x1a, 0x45, 0xdf, 0xa3]) { return bvideo.clip.read_webm(bytes)? }
     let info = bvideo.clip.read_mp4(bytes)?
     bvideo.clip.check_name(url[0..url.find("?") ?? url.len()])?
     info

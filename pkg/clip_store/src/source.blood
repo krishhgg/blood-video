@@ -1,0 +1,53 @@
+/// Where the pictures of a clip come from. The store asks for the next one, and only this file knows who decodes it.
+namespace bvideo.clip_store
+
+/// Whether this version can decode the codec on this system.
+pub fn can_decode(codec: bvideo.clip.Codec) -> bool { codec == .Vp9 && std.os.target() is .Linux }
+
+/// What the first picture of a clip says about its colours. The clip was accepted with these.
+@derive(Copy, Eq)
+struct Stated { colours: Option<bvideo.vp9.Colours> }
+
+/// The coded pictures of one clip, decoded one after the other from a key picture on. `next` is the one that comes next.
+linear struct Source { file: std.os.Fd, reader: bvideo.codecs.Vp9Reader, next: u64 }
+
+/// Bytes that a source needs for the pictures inside of its decoder.
+priv fn source_memory(info: bvideo.clip.Info) -> u64 { bvideo.codecs.read_memory(info.width, info.height) }
+
+/// Begins at the key picture `key`. The file belongs to the source from here on, also if this fails.
+fn Source.open(move file: std.os.Fd, info: bvideo.clip.Info, key: u64, threads: u32) -> Source needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let reader = bvideo.codecs.Vp9Reader.open(info.width, info.height, threads) catch { e => { close_file(move file); fail Error.Picture(e) } }
+    Source { file: move file, reader: move reader, next: key }
+}
+
+fn Source.close(move s: Source) needs { bvideo.codecs.VpxRead, std.sys.Fs } {
+    let Source { file, reader, .. } = move s
+    reader.close()
+    close_file(move file)
+}
+
+/// Bytes of a decoded picture.
+fn Source.picture_size(s: Source) -> u64 { s.reader.picture_size() }
+
+/// Decodes the next picture, which the file has at `sample`. Its planes go into `out`, or nowhere if that is empty.
+///
+/// The decoder compares the colours with those of the key picture that it began with. Here they are compared with the
+/// first one of the clip, so that the answer does not depend on where a source began.
+fn Source.read(mut s: Source, sample: bvideo.clip.Sample, first: Stated, mut out: [u8]) -> () needs { bvideo.codecs.VpxRead, std.sys.Fs } fails { Error } {
+    let packet = std.bytes.Bytes.new()
+    read_exactly(s.file, sample.offset, sample.size.to_u64(), mut packet)?
+    if sample.is_key && stated(packet.view_of())? != first { fail Error.Picture(bvideo.contract.MediaError.Unsupported { why: "the colours change within the clip" }) }
+    s.reader.read(packet.view_of(), mut out) catch { e => fail Error.Picture(e) }
+    s.next += 1
+}
+
+priv fn stated(packet: [u8]) -> Stated fails { Error } {
+    let frame = bvideo.vp9.first_frame(packet) catch { e => fail Error.Picture(match e {
+        .Damaged { why } => bvideo.contract.MediaError.Invalid { why: why.clone() },
+        .Unsupported { why } => bvideo.contract.MediaError.Unsupported { why: why.clone() },
+    }) }
+    Stated { colours: frame.colours }
+}
+
+/// It was only read, so there is nothing to lose.
+priv fn close_file(move file: std.os.Fd) needs { std.sys.Fs } { std.sys.Fs.close(move file) catch { std.sys.IoError { .. } => return } }

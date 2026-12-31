@@ -30,7 +30,7 @@ priv fn write_bundle(folder: str, script: Vec<u8>, assets: Vec<(str, Vec<u8>)>, 
 priv fn project_with(compositions: str) -> str { "bloodVideo.connect({ compositions: ({ props }) => $compositions, evaluate() {}, waitingFor() { return [] } })" }
 
 /// `ok`, or code, feature and message of each report.
-priv fn opened(folder: str) -> str needs { bvideo.js.Engine, std.sys.Fs } {
+priv fn opened(folder: str) -> str needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Fs } {
     match move try open_project(folder) {
         .Ok(p) => { Project.close(move p); "ok" }
         .Err(s) => reports(s)
@@ -111,7 +111,7 @@ test "an id that is there twice is an error in any list" {
 }
 
 test "a project opens, and its script runs with the props" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.codecs.VpxRead, bvideo.js.Engine } {
         let picture = image.png_encode(image.Image { w: 3, h: 2, pixels: Vec.filled<u8>(24, 128) })?
         let opaque = image.png_encode(image.Image { w: 2, h: 5, pixels: Vec.filled<u8>(40, 255) })?
         // The kind of pixels: 6 has alpha, and 2 has none.
@@ -131,7 +131,7 @@ test "a project opens, and its script runs with the props" {
 }
 
 test "a bundle that changed is refused, with the name of the file" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.codecs.VpxRead, bvideo.js.Engine } {
         let script = std.bytes.of_str(project_with("[]"))
         let one: Vec<(str, Vec<u8>)> = [("a.png", b"a".to_vec())]
         // A blank one, because every other one is refused anyway.
@@ -154,7 +154,7 @@ test "a bundle that changed is refused, with the name of the file" {
 }
 
 test "a style sheet is refused, also if no element has a class" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.codecs.VpxRead, bvideo.js.Engine } {
         let script = std.bytes.of_str(project_with("[]"))
         let said: fn(str) -> str = { path => "BV2005 $path: style sheets are not applied yet" }
         let (empty, rule) = (b" \n\t\r\n".to_vec(), b"* { color: red }".to_vec())
@@ -173,7 +173,7 @@ test "a style sheet is refused, also if no element has a class" {
 }
 
 test "errors of the script are reports, with their stack" {
-    provide { std.sys.MemFs, bvideo.js.Engine } {
+    provide { std.sys.MemFs, bvideo.codecs.VpxRead, bvideo.js.Engine } {
         write_bundle("/b", std.bytes.of_str("let a = ;"), [])?
         assert opened("/b").starts_with("BV3030 JavaScript: SyntaxError")
         for (script, want) in [

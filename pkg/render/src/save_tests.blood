@@ -19,7 +19,7 @@ priv fn left_over(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.
 priv fn red_of(folder: str, n: u32) -> u8 needs { std.sys.Fs } fails { image.Error, std.sys.IoError } { image.decode(std.sys.Fs.read(png_name(folder, n))?, image.Caps.default())?.pixels[0] }
 
 /// Stores the frames, and nobody asks for a stop.
-priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u64, output: str) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u64, output: str) -> Vec<Found> needs { bvideo.codecs.VpxRead, bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let stop = Stop.new()
     defer stop.close()
     p.save_pngs(video, "{}", first, last, workers, stop, output, false)?
@@ -27,7 +27,7 @@ priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u
 
 test "every frame has its own pixels and its place, also if some take longer" {
     for workers in [1u64, 2, 4, 7] {
-        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
             let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)
@@ -44,7 +44,7 @@ test "every frame has its own pixels and its place, also if some take longer" {
 }
 
 test "the files of a frame that one can see through have the colours that CSS says" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let (bundle, out) = (dir.join("bundle")?, dir.join("out")?)
@@ -64,7 +64,7 @@ test "the pictures that a worker keeps change no pixel, with any number of worke
     let place: fn(u64, str) -> str = { id, side => element(id, "img", [("position", "absolute"), ("left", "${id * 8 - 8}px"), ("width", side.clone()), ("height", side.clone())], [("src", "good0.png")]) }
     let build = std.text.join([place(1, "8px"), place(2, "3px")], "")
     let body = "writer.setAttribute(1, 'src', 'good' + frame % 5 + '.png'); writer.setAttribute(2, 'src', 'good' + frame * 3 % 5 + '.png')"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let bundle = dir.join("bundle")?
@@ -77,7 +77,7 @@ test "the pictures that a worker keeps change no pixel, with any number of worke
         let wanted: Vec<Vec<u8>> = []
         for (i, limit, workers) in [(0u64, 1_000_000u64, 1u64), (1, 0, 1), (2, 0, 4), (3, 0, 8), (4, 300, 4), (5, 1_000_000, 4), (6, 1_000_000, 8)] {
             let out = dir.join("out$i")?
-            Job { project: p.content, video, props: "{}", first: 0, last: 19, workers, stop, pictures: limit }.save(out)?
+            Job { project: p.content, clips: p.clips, video, props: "{}", first: 0, last: 19, workers, stop, pictures: limit }.save(out)?
             for n in 0u32..20u32 {
                 let bytes = std.sys.Fs.read(png_name(out, n))?
                 if i == 0 { wanted.push(bytes) } else { assert bytes == wanted[n.to_u64()] }
@@ -88,7 +88,7 @@ test "the pictures that a worker keeps change no pixel, with any number of worke
 }
 
 test "a picture that is read again has to be the same file" {
-    provide { std.sys.Host, bvideo.js.Engine } {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine } {
         for is_gone in [false, true] {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
@@ -98,15 +98,15 @@ test "a picture that is read again has to be the same file" {
             let show: fn([bvideo.scene.ImageFacts]) -> bvideo.contract.DisplayList = { all => bvideo.contract.DisplayList { width: 8, height: 8, commands: [], resources: [bvideo.contract.Resource { kind: .Image, face: 0, sha256: i.sha256 } for i in all] } }
             let good = [i.clone() for i in p.content.images if i.url == "good0.png"]
             let w = new_worker(0)
-            w.load_pictures(p.content, show(good))?
+            w.load_pictures(p.content, p.clips, show(good))?
             assert w.drawer.picture_bytes() == 256
             // It is dropped with the next frame.
-            w.load_pictures(p.content, show([]))?
+            w.load_pictures(p.content, p.clips, show([]))?
             assert w.drawer.picture_bytes() == 0
             let .Some(a) = p.content.assets.find_index({ a => a.url == "good0.png" }) else { fail std.NotFound {} }
             let file = dir.join(p.content.assets[a].file.path)?
             if is_gone { std.sys.Fs.remove(file)? } else { std.sys.Fs.write(file, [1, 2, 3])? }
-            match try w.load_pictures(p.content, show(good)) { .Ok(_) => assert false, .Err(s) => {
+            match try w.load_pictures(p.content, p.clips, show(good)) { .Ok(_) => assert false, .Err(s) => {
                 assert reasons(s) == ["BV1030 -"] && s.list[0].diagnostic.feature == p.content.assets[a].file.path
             } }
         }
@@ -115,7 +115,7 @@ test "a picture that is read again has to be the same file" {
 
 test "of several errors while drawing, the one in the first frame counts" {
     for workers in [1u64, 2, 4, 7] {
-        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
             let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)
@@ -125,14 +125,14 @@ test "of several errors while drawing, the one in the first frame counts" {
             defer Project.close(move p)
             let (video, stop) = (small_film(20)?, Stop.new())
             defer stop.close()
-            let job = Job { project: p.content, video, props: "{}", first: 0, last: 19, workers, stop }
+            let job = Job { project: p.content, clips: p.clips, video, props: "{}", first: 0, last: 19, workers, stop }
             match try job.save(std.path.join(v, "some")) { .Ok(_) => assert false, .Err(s) => assert reasons(s) == ["BV3030 7"] }
         }
     }
 }
 
 test "an error or a stop leaves nothing, and nothing takes the name of something else" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)
@@ -162,7 +162,7 @@ priv fn is_third_there(folder: str) -> bool needs { std.sys.Fs } {
 
 test "a stop between the frames ends a render, and leaves nothing" {
     for workers in [1u64, 4] {
-        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        provide { std.sys.Host, bvideo.codecs.VpxRead, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
             let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)

@@ -11,7 +11,7 @@ test "a frame gets only its own fonts, and a file is read once" {
         let packed = std.sys.Fs.read("pkg/woff/testdata/cardo.woff2")?
         let plain = std.sys.Fs.read("pkg/woff/testdata/cardo.ttf")?
         let half: Vec<u8> = packed[0..packed.len() / 2].to_vec()
-        provide { std.sys.MemFs, bvideo.js.Engine } {
+        provide { std.sys.MemFs, bvideo.codecs.VpxRead, bvideo.js.Engine } {
             write_bundle("/b", std.bytes.of_str(scripted("", "")), [("bad.ttf", std.bytes.of_str("no font")), ("bold.ttf", move bold), ("cardo.ttf", move plain), ("cardo.woff2", move packed), ("half.woff2", move half), ("regular.ttf", move regular)])?
             let p = open_project("/b")?
             defer Project.close(move p)

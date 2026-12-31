@@ -28,7 +28,7 @@ The packages of the project have to be installed too, in its own folder.
 | Inline styles with the properties in [css.md](css.md) | Style sheets and classes (BV2005, BV2003), other properties and values (BV2001, BV2002) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
 | Text in a font file that the project loads | Text in a font of the computer (BV4004) |
-| Images, and films with sound as pictures without it (BV7001, a warning) | Elements such as `<video>` and `<svg>` (BV3020 for elements) |
+| Images, VP9 clips in WebM on Linux, and films with sound as pictures without it (BV7001, a warning) | Elements such as `<video>` and `<svg>` (BV3020 for elements) |
 | The writing API in [packages/api](../packages/api/README.md) | Code that needs a browser, such as `window` (BV3007) |
 
 This is not all of it. Before it writes a frame, the command checks the project and names what it does not support, with the place in the source. After 20 different errors it stops looking for more.
@@ -78,7 +78,7 @@ Each is BV6023, and none shows its value.
 
 Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture.
 
-**Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. So at most, pictures take about 1 GiB plus 256 MiB for each worker, and their smaller copies up to 256 MiB more, but only if a frame needs that much. The number of workers is not chosen by the free memory.
+**Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. So at most, pictures take about 1 GiB plus 256 MiB for each worker, and their smaller copies up to 256 MiB more, but only if a frame needs that much. The pictures of [clips](clips.md#decoded-pictures) are kept once for all workers, with 512 MiB and up to 900 MB for the decoders. A frame has its own copy of each one that it shows, which counts for its 1 GiB. The number of workers is not chosen by the free memory.
 
 ## Problems
 
