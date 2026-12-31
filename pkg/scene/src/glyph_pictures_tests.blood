@@ -95,6 +95,27 @@ test "glyphs with a picture are drawn by themselves, at the size that is not cut
     assert reports == [] && runs == [([1u32], cut), ([2, 3], whole), ([1], cut)]
 }
 
+test "bold text has the same pictures without a bold file, and letters still need one" {
+    let faces = picture_faces()?
+    let (normal, _) = painted_runs(faces, "font-size: 20.3px", "BC")?
+    for weight in [500u32, 600, 700, 900] {
+        let (bold, reports) = painted_runs(faces, "font-size: 20.3px; font-weight: $weight", "BC")?
+        assert reports == [] && bold == normal
+    }
+    // What was chosen for A in normal text is not taken for bold text, and the other way round.
+    for text in ["A", "BAC", "A<span style=\"font-weight: 700\">BA</span>", "B<span style=\"font-weight: 700\">B A</span>"] {
+        let style = if text.contains("700") { "" } else { "font-weight: 700" }
+        assert (text.clone(), painted_runs(faces, style, text)?.1.any({ r => r.starts_with("BV4006 text") })) == (text.clone(), true)
+    }
+    let (both, none) = painted_runs(faces, "", "<span style=\"font-weight: 700\">B</span>A")?
+    assert none == []
+    assert std.text.join([std.text.join(["$g" for g in glyphs], " ") for (glyphs, _) in both], ", ") == "2, 1"
+    for style in ["font-style: italic", "font-style: italic; font-weight: 700"] {
+        let reports = painted_runs(faces, style, "B")?.1
+        assert reports.len() > 0 && !reports.any({ r => r != "BV4005 font-style: italic" })
+    }
+}
+
 test "a picture of a glyph has a warning or an error under a transform where it can differ" {
     let faces = picture_faces()?
     // Turned around its middle, a box as wide as the page would have its text outside of the page.

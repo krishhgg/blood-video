@@ -48,6 +48,8 @@ priv struct Gap { feature: str, message: str, fix: str }
 /// The files of a family in the wanted style, or else the other one, and in the weight that is nearest to the
 /// wanted one, the last loaded first, as it comes before the others. Files of another style or weight are not
 /// used, not even for characters that these do not have. The second value is why they cannot be used.
+///
+/// If all of them have pictures of glyphs, a missing bold file is no reason: `file_for` looks at each character.
 priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, Option<Gap>) {
     let files: Vec<u64> = []
     // These stand for a font of the computer, even if a loaded font has such a name.
@@ -66,11 +68,15 @@ priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, 
     let face = faces[files[0]]
     let gap: Option<Gap> = if style.italic && !face.italic {
         .Some(Gap { feature: "font-style: italic", message: "is loaded without an italic file, and artificially slanted text is not supported", fix: "Load the italic file, or use `fontStyle: \"normal\"`." })
-    } else if style.weight >= 600 && face.weight < 600 {
+    } else if needs_bold(face, style) && files.any({ i => !faces[i].font.has_pictures() }) {
         .Some(Gap { feature: "font-weight: ${style.weight}", message: "is loaded only up to weight ${face.weight}, and artificial bold is not supported", fix: "Load the bold file, or use a lower weight." })
     } else { .None }
     (files, gap)
 }
+
+/// Whether a browser makes the letters of the file bold. It leaves pictures of glyphs as they are: docs/fonts.md, "Colour
+/// pictures of glyphs".
+priv fn needs_bold(face: Face, s: TextStyle) -> bool { s.weight >= 600 && face.weight < 600 }
 
 /// For reports.
 priv fn first_family(s: TextStyle) -> str { if s.families.is_empty() { "the browser's own font" } else { "\"${s.families[0]}\"" } }
@@ -106,7 +112,7 @@ priv fn add_installed(faces: Vec<Face>, nth: u64, mut look: Look) -> Option<Gap>
     for i in 0..faces.len() {
         if answers(faces[i], s) != .Some(nth) { continue }
         let f = faces[i]
-        if s.weight >= 600 && f.weight < 600 { return .Some(Gap { feature: "font-weight: ${s.weight}", message: "the computer's font \"${f.family}\" is not bold, and artificial bold is not supported", fix: "Load a bold font file, or use a lower weight." }) }
+        if needs_bold(f, s) && !f.font.has_pictures() { return .Some(Gap { feature: "font-weight: ${s.weight}", message: "the computer's font \"${f.family}\" is not bold, and artificial bold is not supported", fix: "Load a bold font file, or use a lower weight." }) }
         if s.italic && !f.italic { return .Some(Gap { feature: "font-style: italic", message: "the computer's font \"${f.family}\" is not slanted, and slanting it is not supported", fix: "Load a font file with this name." }) }
         if !look.files.contains(i) { look.files.push(i) }
     }
@@ -209,6 +215,8 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
         // It gives the line its height.
         if !k.files.is_empty() { use_file(faces, k.face, mut found) }
         let name = std.text.join(["$i" for i in k.files], ",")
+        // Then the weight and the size count too.
+        if k.files.any({ i => needs_bold(faces[i], k.style.text) }) { name.push(" bold ${k.size}") }
         let list = choices.lists.get(name) ?? choices.lists.len()
         choices.lists.insert(move name, list)
         lists.push(list)
@@ -267,7 +275,10 @@ priv struct NoFile { why: str, is_last: bool = false }
 priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Result<u64, NoFile> {
     choices.searches += 1
     for i in k.files {
-        if sets(faces[i], c) { return .Ok(i) }
+        if sets(faces[i], c) {
+            if needs_bold(faces[i], k.style.text) && !has_picture(faces[i], c, k.size) { return .Err(NoFile { why: "the file of \"${faces[i].family}\" has it as a letter that is not bold, and artificial bold is not supported" }) }
+            return .Ok(i)
+        }
         if c == 0x20 && is_for(faces[i], c) { return .Err(NoFile { why: "the file of \"${faces[i].family}\" for the space has no glyph for it" }) }
         if may_replace(faces[i], c) { return .Err(NoFile { why: "a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it" }) }
     }
@@ -278,6 +289,14 @@ priv fn has_glyph(face: Face, c: u32) -> bool {
     // A damaged file is reported when it sets the text.
     let .Ok(id) = (try face.font.glyph_id(c)) else { return true }
     id != 0
+}
+
+/// Whether the file has a picture for the character at this `font.page_size`.
+priv fn has_picture(face: Face, c: u32, size: i64) -> bool {
+    // What is damaged is reported when it sets the text.
+    let .Ok(id) = (try face.font.glyph_id(c)) else { return true }
+    let found: Option<Option<font.GlyphPicture>> = try face.font.picture(id, size)
+    match found { .Some(picture) => picture.is_some(), .None => true }
 }
 
 /// Whether a browser may set a character from other glyphs of a file that is asked before the right one. Recorded in
