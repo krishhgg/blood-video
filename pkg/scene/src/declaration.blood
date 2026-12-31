@@ -24,7 +24,7 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 52] = [
+priv const WITHOUT_EFFECT: [(str, str); 51] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
     ("color-scheme", "light"), ("color-scheme", "normal"),
@@ -33,7 +33,7 @@ priv const WITHOUT_EFFECT: [(str, str); 52] = [
     ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mask", "none"), ("mask-image", "none"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
-    ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
+    ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"),
     ("text-rendering", "auto"), ("text-rendering", "optimizelegibility"), ("text-shadow", "none"), ("text-transform", "none"), ("text-wrap", "wrap"),
     ("transform-style", "flat"), ("translate", "none"), ("vertical-align", "baseline"), ("visibility", "visible"),
     ("will-change", "auto"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"), ("zoom", "normal"),
@@ -293,6 +293,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "text-overflow" => c.style.ends_in_dots = pick(mut v, [("clip", false), ("ellipsis", true)])?,
         "clip-path" => c.style.clip = read_clip(mut v, em)?,
         "clip" => c.style.rect = read_rect(mut v, em)?,
         "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),

@@ -90,7 +90,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let returns = comes_back(style_beside(away_node, away, around[1], mut m, mut usual))
     let last = PAGE.len() - 1
     let has_container = around.any({ s => s.contained != .No }) || empty.contained != .No
-    let is_usual = !has_container && around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, motion: [], ..around[last].clone() } == page_style()
+    let is_usual = !has_container && around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, has_row_gap: false, has_column_gap: false, ends_in_dots: false, motion: [], ..around[last].clone() } == page_style()
     if is_usual {
         for d in usual.list { found.list.push(d.clone()) }
         m.page = around[last].clone()

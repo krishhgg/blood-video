@@ -1,0 +1,116 @@
+namespace bvideo.scene
+
+/// The lines of all boxes, from top to bottom: how many letters stay, and the left end of the dots or none. In layout units.
+priv fn dotted_lines(t: Tree, laid: Laid) -> Vec<(i64, u64, Option<i64>)> {
+    let out: Vec<(i64, u64, Option<i64>)> = []
+    for spots in spots_of(t, laid) {
+        for s in spots {
+            let i = 0u64
+            while i < out.len() && out[i].0 / 3200 != s.baseline / 3200 { i += 1 }
+            if i == out.len() { out.push((s.baseline, 0, .None)) }
+            if s.piece.is_dots { out[i].2 = .Some(s.x) } else { out[i].1 += s.piece.glyphs.len() }
+        }
+    }
+    out.sort_by { a, b => a.0.cmp(b.0) }
+    out
+}
+
+/// How many pages and lines there are, how many of the lines have dots, how many pages are refused, for how many lines
+/// the recording has no answer, and what is wrong.
+priv fn compare_dots(file: str) -> (str, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow, BadScene, font.Malformed, font.Unsupported } {
+    let fonts = faces()?
+    let (pages, lines, dotted, refused, unknown) = (0u64, 0u64, 0u64, 0u64, 0u64)
+    let wrong: Vec<str> = []
+    for row in std.sys.Fs.read_text(file)?.lines() {
+        let c = [cell.clone() for cell in row.split("\t")]
+        pages += 1
+        let (t, laid) = lay_out_page(fonts, c[0], 640, 200)?
+        if !laid.found.list.is_empty() {
+            refused += 1
+            wrong.push("$row: ${laid.found.list[0].feature} ${laid.found.list[0].message}")
+            continue
+        }
+        let (got, wanted) = (dotted_lines(t, laid), [w.clone() for w in c[2].split(" ")])
+        if got.len() != wanted.len() {
+            wrong.push("$row: ${got.len()} lines")
+            continue
+        }
+        for i in 0..got.len() {
+            lines += 1
+            let (_, letters, x) = got[i]
+            // No picture was the same.
+            if wanted[i] == "?" {
+                unknown += 1
+                continue
+            }
+            if wanted[i] == "-" {
+                // Behind a first letter that is as wide as the box, nobody sees them.
+                if x.is_some() && (letters > 1 || c[1] == "seen" || c[1] == "loose") { wrong.push("$row: line $i has dots after $letters") }
+                continue
+            }
+            dotted += 1
+            let p = [n.clone() for n in wanted[i].split(",")]
+            let is_same = if x is .Some(at) { letters == std.num.parse_u64(p[0])? && (at - std.num.parse_i64(p[1])?).abs() <= 2 } else { false }
+            if !is_same { wrong.push("$row: line $i has $letters letters, dots at ${x ?? -1}") }
+        }
+    }
+    ("$pages pages, $lines lines, $dotted with dots, $refused refused, $unknown unknown", wrong)
+}
+
+test "texts that are too wide end in dots as in Chromium" {
+    provide { std.sys.Host } {
+        let (counts, wrong) = compare_dots("pkg/scene/testdata/dots.txt")?
+        assert std.text.join(wrong, "\n") == ""
+        assert counts == "1000 pages, 1291 lines, 645 with dots, 0 refused, 0 unknown"
+    }
+}
+
+test "text-overflow is read, and children do not inherit it" {
+    for (own, is_read) in [("text-overflow: clip", true), ("text-overflow: ellipsis", true), ("text-overflow: ELLIPSIS", true), ("text-overflow: ellipsis clip", false), ("text-overflow: \"-\"", false), ("text-overflow: fade", false)] {
+        assert "$own ${refusals(own).is_empty()}" == "$own $is_read"
+    }
+    let found = Findings { list: [] }
+    assert styled("text-overflow: ellipsis").ends_in_dots && !styled("text-overflow: ellipsis; text-overflow: clip").ends_in_dots
+    assert !child_of("text-overflow: ellipsis", "color: red", mut found).ends_in_dots && child_of("text-overflow: ellipsis", "text-overflow: inherit", mut found).ends_in_dots
+    assert found.list.is_empty()
+}
+
+/// The dots have the colour, the font and the size of the block, and the letters of the element keep theirs.
+test "dots are drawn in the style of the block, on top of the elements behind them" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (width, wanted) in [(70u64, "20 of 17, fill, 14 of 255, 20 of 17"), (22, "20 of 17, fill, 20 of 17")] {
+            let (t, laid) = lay_out_page(fonts, "<div style=\"font: 20px Poppins; color: #112233; width: ${width}px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis\">a <span style=\"font: 14px 'PT Serif'; color: red; background: lime\">wide water</span></div>", 640, 200)?
+            assert laid.found.list.is_empty() && dotted_lines(t, laid).len() == 1
+            let drawn: Vec<str> = []
+            for c in paint(move laid, [], fonts, 640, 200).list.commands {
+                if c is .DrawGlyphs { size, color, .. } { drawn.push("${size.to_i64()} of ${(color.r * 255.0).round().to_i64()}") }
+                if c is .FillRect { .. } { drawn.push("fill") }
+            }
+            assert "$width ${std.text.join(drawn, ", ")}" == "$width $wanted"
+        }
+    }
+}
+
+/// A font without "…" matters only if there is a line that needs it.
+test "dots that no font has are reported only where they would be" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        fonts.push(Face { family: "Cuts", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/cuts_usual.ttf")?)? })
+        for (width, wanted) in [(600u64, ""), (20, "BV4006")] {
+            let (_, laid) = lay_out_page(fonts, "<div style=\"font: 20px Cuts; width: ${width}px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis\">aaaaaaaa</div>", 640, 200)?
+            assert "$width ${std.text.join(codes_of(laid), " ")}" == "$width $wanted"
+        }
+    }
+}
+
+/// In a row such text is as wide as its own box. In a column it can be wider than the flex box, and Chromium shows no dots there either.
+test "loose text in a flex box has no dots" {
+    provide { std.sys.Host } {
+        for (display, has_dots) in [("block", true), ("flex", false), ("flex; flex-direction: column", false), ("flex; flex-direction: column; align-items: flex-start", false)] {
+            let (t, laid) = lay_out_page(faces()?, "<div style=\"font: 20px Poppins; width: 60px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: $display\">Watercoloursandpaper and more</div>", 640, 200)?
+            assert laid.found.list.is_empty()
+            assert "$display ${dotted_lines(t, laid).any({ line => line.2.is_some() })}" == "$display $has_dots"
+        }
+    }
+}

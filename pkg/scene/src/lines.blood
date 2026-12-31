@@ -22,6 +22,8 @@ pub struct Piece {
     pub glyphs: Vec<font.Glyph>
     pub ascent: i64
     pub descent: i64
+    /// Whether it is the "…" at the end of a line that is too wide.
+    pub is_dots: bool = false
 }
 
 /// The part of an inline element that is on one line. `look` is its place in `Paragraph.looks`.
@@ -53,6 +55,8 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
             l.found.error("BV5001", "overflow-wrap", "a word that is too wide for its line is not broken yet", boxes[at].source, "Make the box wider or the text smaller, or put a space into the word.")
         }
         if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
+        // Here too, one unit more is no reason: `testdata/dots.txt`.
+        if write && !p.dots.is_empty() && row.width > inside.width + 1 { end_in_dots(p, faces, piece, inside.width, mut out, mut l) }
         let free = std.num.max(inside.width - row.width, 0)
         let x = inside.x + align_by(s.align, free)
         let base = inside.y + y + row.up
@@ -80,6 +84,44 @@ priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, 
         l.lines[at] = move out
     }
     Filled { height: y, baseline, is_through: p.text.is_empty() }
+}
+
+/// Takes away the letters at the end of a line that leave no room for dots, and puts the dots there. The first letter
+/// always stays: CSS Overflow 4, section 4.1. The backgrounds of elements stay as they are. `first` is the first piece
+/// of the line. Recorded in `testdata/dots.txt`.
+priv fn end_in_dots(p: Paragraph, faces: Vec<Face>, first: u64, room: i64, mut out: Lines, mut l: Layout) {
+    for d in p.dots_found { l.found.error(d.code, d.feature, d.message, d.source, d.fix) }
+    if !p.dots_found.is_empty() || first == out.pieces.len() { return }
+    let dots = p.dots[0]
+    let n = dots.text.len()
+    let shaped = shape(dots, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut l.found) ?? []
+    if shaped.is_empty() { return }
+    // They count without their letter spacing, whether it is above or below 0.
+    let most = (room - ceil(shaped[0].exact - dots.looks[0].spacing)) * UNIT
+    // The piece and the glyph that the dots stand in front of, and where that is.
+    let cut: Option<(u64, u64, i64)> = .None
+    for i in first..out.pieces.len() {
+        let pen = out.pieces[i].x * UNIT
+        for j in 0..out.pieces[i].glyphs.len() {
+            let advance = out.pieces[i].glyphs[j].advance
+            // A mark without a width of its own stays with its letter.
+            if (i > first || j > 0) && advance != 0 && (cut.is_none() || pen <= most) { cut = .Some((i, j, pen)) }
+            pen += advance
+        }
+    }
+    let .Some((i, j, pen)) = cut else { return }
+    let node = out.pieces[if j > 0 { i } else { i - 1 }].node
+    if j > 0 {
+        let end = out.pieces[i].glyphs[j].at
+        out.pieces[i].text = out.pieces[i].text[0..end].clone()
+        out.pieces[i].glyphs.truncate(j)
+        out.pieces[i].width = ceil(pen) - out.pieces[i].x
+    }
+    out.pieces.truncate(if j > 0 { i + 1 } else { i })
+    let row = Row { width: ceil(pen), up: 0, down: 0 }
+    let old = out.pieces.len()
+    write_pieces(dots, faces, shaped[0], dots.looks[0], node, mut row, mut out)
+    for k in old..out.pieces.len() { out.pieces[k].is_dots = true }
 }
 
 /// Whether some text between these two places has `overflow-wrap: break-word`.

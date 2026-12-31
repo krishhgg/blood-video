@@ -213,6 +213,8 @@ pub struct Style {
 
     /// `overflow: hidden`
     pub clips: bool = false
+    /// `text-overflow: ellipsis`. It does nothing without `clips`.
+    pub ends_in_dots: bool = false
     pub background: bvideo.contract.Color = CLEAR
     /// Whether it is `currentcolor`.
     priv background_is_current: bool = false
