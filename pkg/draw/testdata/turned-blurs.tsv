@@ -1,0 +1,144 @@
+fill, blur 0.6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 0.6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill, blur 1	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill, blur 1.7	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.7;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill, blur 2.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 2.5;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill, blur 4	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 4;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill, blur 6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 6;fill 6 6 20 30 200,40,90,0.7 0;end;end
+fill, blur 9	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 9;fill 6 6 20 30 200,40,90,0.7 0;end;end
+opaque fill, blur 0.6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 0.6;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, blur 1	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, blur 1.7	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.7;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, blur 2.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 2.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, blur 4	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 4;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, blur 6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 6;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, blur 9	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 9;fill 12 9 28 22 30,220,120,1 0;end;end
+round fill, blur 0.6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 0.6;fill 9 6 34 28 200,40,90,0.9 9;end;end
+round fill, blur 1	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1;fill 9 6 34 28 200,40,90,0.9 9;end;end
+round fill, blur 1.7	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.7;fill 9 6 34 28 200,40,90,0.9 9;end;end
+round fill, blur 2.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 2.5;fill 9 6 34 28 200,40,90,0.9 9;end;end
+round fill, blur 4	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 4;fill 9 6 34 28 200,40,90,0.9 9;end;end
+round fill, blur 6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 6;fill 9 6 34 28 200,40,90,0.9 9;end;end
+round fill, blur 9	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 9;fill 9 6 34 28 200,40,90,0.9 9;end;end
+run, blur 0.6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 0.6;run 8 6 36 30 255,128,0,1 0,128,255,0;end;end
+run, blur 1	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1;run 8 6 36 30 255,128,0,1 0,128,255,0;end;end
+run, blur 1.7	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.7;run 8 6 36 30 255,128,0,1 0,128,255,0;end;end
+run, blur 2.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 2.5;run 8 6 36 30 255,128,0,1 0,128,255,0;end;end
+run, blur 4	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 4;run 8 6 36 30 255,128,0,1 0,128,255,0;end;end
+run, blur 6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 6;run 8 6 36 30 255,128,0,1 0,128,255,0;end;end
+run, blur 9	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 9;run 8 6 36 30 255,128,0,1 0,128,255,0;end;end
+round run, blur 0.6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 0.6;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, blur 1	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, blur 1.7	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.7;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, blur 2.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 2.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, blur 4	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 4;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, blur 6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 6;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, blur 9	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 9;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, blur 0.6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 0.6;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, blur 1	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, blur 1.7	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.7;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, blur 2.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 2.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, blur 4	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 4;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, blur 6	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 6;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, blur 9	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 9;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, 5 degrees, blur 1.5	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, 5 degrees, blur 5	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, 5 degrees, blur 1.5	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, 5 degrees, blur 5	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, 5 degrees, blur 1.5	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, 5 degrees, blur 5	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, 28 degrees, blur 1.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, 28 degrees, blur 5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, 28 degrees, blur 1.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, 28 degrees, blur 5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, 28 degrees, blur 1.5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, 28 degrees, blur 5	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, -14 degrees, blur 1.5	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, -14 degrees, blur 5	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, -14 degrees, blur 1.5	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, -14 degrees, blur 5	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, -14 degrees, blur 1.5	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, -14 degrees, blur 5	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, 45 degrees, blur 1.5	move 0.707107 0.707107 -0.707107 0.707107 28 -10;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, 45 degrees, blur 5	move 0.707107 0.707107 -0.707107 0.707107 28 -10;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, 45 degrees, blur 1.5	move 0.707107 0.707107 -0.707107 0.707107 28 -10;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, 45 degrees, blur 5	move 0.707107 0.707107 -0.707107 0.707107 28 -10;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, 45 degrees, blur 1.5	move 0.707107 0.707107 -0.707107 0.707107 28 -10;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, 45 degrees, blur 5	move 0.707107 0.707107 -0.707107 0.707107 28 -10;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, a quarter, blur 1.5	move 0 1 -1 0 46 2;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, a quarter, blur 5	move 0 1 -1 0 46 2;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, a quarter, blur 1.5	move 0 1 -1 0 46 2;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, a quarter, blur 5	move 0 1 -1 0 46 2;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, a quarter, blur 1.5	move 0 1 -1 0 46 2;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, a quarter, blur 5	move 0 1 -1 0 46 2;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, half, blur 1.5	move -1 0 0 -1 53 42;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, half, blur 5	move -1 0 0 -1 53 42;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, half, blur 1.5	move -1 0 0 -1 53 42;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, half, blur 5	move -1 0 0 -1 53 42;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, half, blur 1.5	move -1 0 0 -1 53 42;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, half, blur 5	move -1 0 0 -1 53 42;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, 20 degrees, smaller, blur 1.5	move 0.751754 0.273616 -0.273616 0.751754 16 0;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, 20 degrees, smaller, blur 5	move 0.751754 0.273616 -0.273616 0.751754 16 0;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, 20 degrees, smaller, blur 1.5	move 0.751754 0.273616 -0.273616 0.751754 16 0;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, 20 degrees, smaller, blur 5	move 0.751754 0.273616 -0.273616 0.751754 16 0;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, 20 degrees, smaller, blur 1.5	move 0.751754 0.273616 -0.273616 0.751754 16 0;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, 20 degrees, smaller, blur 5	move 0.751754 0.273616 -0.273616 0.751754 16 0;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, -33 degrees, larger, blur 1.5	move 1.132205 -0.735263 0.735263 1.132205 -12 18;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, -33 degrees, larger, blur 5	move 1.132205 -0.735263 0.735263 1.132205 -12 18;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, -33 degrees, larger, blur 1.5	move 1.132205 -0.735263 0.735263 1.132205 -12 18;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, -33 degrees, larger, blur 5	move 1.132205 -0.735263 0.735263 1.132205 -12 18;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, -33 degrees, larger, blur 1.5	move 1.132205 -0.735263 0.735263 1.132205 -12 18;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, -33 degrees, larger, blur 5	move 1.132205 -0.735263 0.735263 1.132205 -12 18;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+opaque fill, 7 degrees, half as large, blur 1.5	move 0.496273 0.060935 -0.060935 0.496273 14 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end
+opaque fill, 7 degrees, half as large, blur 5	move 0.496273 0.060935 -0.060935 0.496273 14 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end
+round run, 7 degrees, half as large, blur 1.5	move 0.496273 0.060935 -0.060935 0.496273 14 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+round run, 7 degrees, half as large, blur 5	move 0.496273 0.060935 -0.060935 0.496273 14 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end
+yellow fill, 7 degrees, half as large, blur 1.5	move 0.496273 0.060935 -0.060935 0.496273 14 9;filter blur 1.5;fill 11 9 28 20 250,240,60,1 0;end;end
+yellow fill, 7 degrees, half as large, blur 5	move 0.496273 0.060935 -0.060935 0.496273 14 9;filter blur 5;fill 11 9 28 20 250,240,60,1 0;end;end
+ray, 5 degrees, blur 12	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 12;run -40 -60 160 500 160,210,255,0.14 160,210,255,0 80;end;end
+ray, 28 degrees, blur 12	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 12;run -40 -60 160 500 160,210,255,0.14 160,210,255,0 80;end;end
+ray, -14 degrees, blur 12	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 12;run -40 -60 160 500 160,210,255,0.14 160,210,255,0 80;end;end
+ray, 5 degrees, blur 36	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 36;run -40 -60 160 500 160,210,255,0.14 160,210,255,0 80;end;end
+ray, 28 degrees, blur 36	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 36;run -40 -60 160 500 160,210,255,0.14 160,210,255,0 80;end;end
+ray, -14 degrees, blur 36	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 36;run -40 -60 160 500 160,210,255,0.14 160,210,255,0 80;end;end
+strong ray, 5 degrees, blur 12	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 12;run 5 -6 180 300 255,240,90,1 40,90,255,0 90;end;end
+strong ray, 28 degrees, blur 12	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 12;run 5 -6 180 300 255,240,90,1 40,90,255,0 90;end;end
+strong ray, -14 degrees, blur 12	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 12;run 5 -6 180 300 255,240,90,1 40,90,255,0 90;end;end
+strong ray, 5 degrees, blur 36	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 36;run 5 -6 180 300 255,240,90,1 40,90,255,0 90;end;end
+strong ray, 28 degrees, blur 36	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 36;run 5 -6 180 300 255,240,90,1 40,90,255,0 90;end;end
+strong ray, -14 degrees, blur 36	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 36;run 5 -6 180 300 255,240,90,1 40,90,255,0 90;end;end
+large fill, 5 degrees, blur 12	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 12;fill 20 12 300 200 200,40,90,1 0;end;end
+large fill, 28 degrees, blur 12	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 12;fill 20 12 300 200 200,40,90,1 0;end;end
+large fill, -14 degrees, blur 12	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 12;fill 20 12 300 200 200,40,90,1 0;end;end
+large fill, 5 degrees, blur 36	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 36;fill 20 12 300 200 200,40,90,1 0;end;end
+large fill, 28 degrees, blur 36	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 36;fill 20 12 300 200 200,40,90,1 0;end;end
+large fill, -14 degrees, blur 36	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 36;fill 20 12 300 200 200,40,90,1 0;end;end
+large round fill, 5 degrees, blur 12	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 12;fill 14 8 240 160 90,240,120,1 60;end;end
+large round fill, 28 degrees, blur 12	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 12;fill 14 8 240 160 90,240,120,1 60;end;end
+large round fill, -14 degrees, blur 12	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 12;fill 14 8 240 160 90,240,120,1 60;end;end
+large round fill, 5 degrees, blur 36	move 0.996195 0.087156 -0.087156 0.996195 4 -2;filter blur 36;fill 14 8 240 160 90,240,120,1 60;end;end
+large round fill, 28 degrees, blur 36	move 0.882948 0.469472 -0.469472 0.882948 16 -6;filter blur 36;fill 14 8 240 160 90,240,120,1 60;end;end
+large round fill, -14 degrees, blur 36	move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 36;fill 14 8 240 160 90,240,120,1 60;end;end
+opaque fill, group around, blur 1.5	group 0.6;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+opaque fill, group around, blur 5	group 0.6;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+round run, group around, blur 1.5	group 0.6;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+round run, group around, blur 5	group 0.6;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+opaque fill, mode around, blur 1.5	blend screen 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+opaque fill, mode around, blur 5	blend screen 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+round run, mode around, blur 1.5	blend screen 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+round run, mode around, blur 5	blend screen 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+opaque fill, mode and opacity around, blur 1.5	blend screen 0.55;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+opaque fill, mode and opacity around, blur 5	blend screen 0.55;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+round run, mode and opacity around, blur 1.5	blend screen 0.55;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+round run, mode and opacity around, blur 5	blend screen 0.55;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+opaque fill, multiply around, blur 1.5	blend multiply 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+opaque fill, multiply around, blur 5	blend multiply 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+round run, multiply around, blur 1.5	blend multiply 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+round run, multiply around, blur 5	blend multiply 1;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+opaque fill, clip around, blur 1.5	clip 10 9 30 22 0;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+opaque fill, clip around, blur 5	clip 10 9 30 22 0;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+round run, clip around, blur 1.5	clip 10 9 30 22 0;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+round run, clip around, blur 5	clip 10 9 30 22 0;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+opaque fill, round clip around, blur 1.5	clip 10 9 30 24 9;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+opaque fill, round clip around, blur 5	clip 10 9 30 24 9;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;fill 12 9 28 22 30,220,120,1 0;end;end;end
+round run, round clip around, blur 1.5	clip 10 9 30 24 9;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 1.5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end
+round run, round clip around, blur 5	clip 10 9 30 24 9;move 0.970296 -0.241922 0.241922 0.970296 -4 9;filter blur 5;run 8 6 38 28 160,210,255,0.8 160,210,255,0 14;end;end;end

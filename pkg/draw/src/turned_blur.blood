@@ -1,0 +1,80 @@
+namespace bvideo.draw
+
+// `blur()` in an element that is turned. Its contents are drawn upright, blurred, and then turned as a finished picture.
+
+/// The box of the only thing in the filter at `at`, if it is a box with one colour or a gradient, and the filter is one blur.
+priv fn lone_blurred_box(list: bvideo.contract.DisplayList, at: u64) -> Option<bvideo.contract.Rect> {
+    if at + 2 >= list.commands.len() || !(list.commands[at + 2] is .PopFilter) { return .None }
+    if !(list.commands[at] is .PushFilter { functions } && functions.len() == 1 && functions[0] is .Blur { .. }) { return .None }
+    match list.commands[at + 1] {
+        .FillRect { rect, .. } => .Some(rect),
+        .FillRoundedRect { shape, .. } => .Some(shape.rect),
+        .FillLinearGradient { shape, .. } => .Some(shape.rect),
+        .FillPaint { shape, .. } => .Some(shape.rect),
+        _ => .None,
+    }
+}
+
+/// Whether the transform only moves and scales.
+priv fn stands_upright(m: Matrix) -> bool { m.b == 0.0 && m.c == 0.0 && m.a > 0.0 }
+
+/// How long 1 px is on the surface, for a transform without a skew. A list has 32 bits for each number of a matrix, so the seventh decimal of a turned
+/// one is not that of the element: 1.08 comes back as 1.0799999, and 25 px would have a pixel less.
+priv fn growth_of(m: Matrix) -> f64 { if m.b == 0.0 { m.a.abs() } else { ((m.a * m.a + m.b * m.b).sqrt() * 1.0e6).round() / 1.0e6 } }
+
+/// Whether `m` turns and scales the same in both directions, without a mirror.
+priv fn only_turns(m: Matrix) -> bool {
+    let k = growth_of(m)
+    // A list has 32 bits for each number.
+    !stands_upright(m) && (m.a - m.d).abs() <= k * 1.0e-6 && (m.b + m.c).abs() <= k * 1.0e-6
+}
+
+/// Prepares such a box. `outer` is where the contents begin. Returns the PopFilter, and which part it is and where it lies, unless nothing of it can be seen.
+priv fn prepare_turned_blur(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan: Plan, rect: bvideo.contract.Rect, functions: Vec<bvideo.contract.Filter>, outer: Start, room: Area) -> (u64, Option<(u64, Area)>) fails { Error } {
+    let command = outer.at - 1
+    if outer.filters > MAX_FILTERS_INSIDE { fail Error.TooManyFilters { command } }
+    let k = growth_of(outer.matrix)
+    let scale = Spot { x: k, y: k }
+    if reason_against(functions, Matrix { a: k, b: 0.0, c: 0.0, d: k, e: 0.0, f: 0.0 }) is .Some(why) { fail Error.Filter { command, why } }
+    let all = bounds_of(rect)
+    // One clear pixel more on each side, so that the edges stay soft when they are turned.
+    let more = (margin_of(functions, scale).left + 1).to_f64()
+    let from = Spot { x: (all.from.x * k).floor() - more, y: (all.from.y * k).floor() - more }
+    let (width, height) = ((all.to.x * k - from.x).ceil() + more, (all.to.y * k - from.y).ceil() + more)
+    if width > bvideo.contract.MAX_SIDE.to_f64() || height > bvideo.contract.MAX_SIDE.to_f64() { fail Error.TooManyFilters { command } }
+    let found = prepare_from(mut d, list, mut plan, Start { matrix: Matrix { a: k, b: 0.0, c: 0.0, d: k, e: -from.x, f: -from.y }, width: width.to_u32(), height: height.to_u32(), ..outer })?
+    if is_empty(found.area) { return (found.end, .None) }
+    let start = place(outer.matrix, Spot { x: from.x / k, y: from.y / k })
+    let onto = Matrix { a: outer.matrix.a / k, b: outer.matrix.b / k, c: outer.matrix.c / k, d: outer.matrix.d / k, e: start.x, f: start.y }
+    let around = moved(Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: width, y: height } }, onto)
+    let line: fn(f64, u64) -> u64 = { v, most => std.f64.min(std.f64.max(v, 0.0), most.to_f64()).to_u64() }
+    let area = common(Area { left: line(around.from.x.floor(), room.right), top: line(around.from.y.floor(), room.bottom), right: line(around.to.x.ceil(), room.right), bottom: line(around.to.y.ceil(), room.bottom) }, room)
+    if is_empty(area) { return (found.end, .None) }
+    let contents = Area { left: 0, top: 0, right: width.to_u64(), bottom: height.to_u64() }
+    plan.part_bytes += area_bytes(area)
+    // While it is made, the blur needs a second copy of the contents, and what is kept is copied once.
+    if plan.part_bytes + 2 * area_bytes(contents) + area_bytes(area) > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
+    plan.parts.push(Inner { steps: found.steps.clone(), width: width.to_u64(), contents, functions: functions.clone(), scale, working: area, kept: area, way: .Turned { map: inverse(onto) } })
+    (found.end, .Some((plan.parts.len() - 1, area)))
+}
+
+/// Reads a picture through `map` for each pixel of `area`, which is a part of the surface around it.
+priv fn turned_picture(picture: Raster, map: Matrix, area: Area) -> Vec<u8> needs { std.tasks.Tasks } {
+    let out = Vec.filled<u8>(area_bytes(area), 0)
+    let (left, top) = (area.left.to_f64(), area.top.to_f64())
+    // Counted from the corner of `area`.
+    // After a half turn the weights go down to sixteenths, as for an upright one, and what is a whole one has to stay it. All others are exact.
+    let exact = !is_upright(map)
+    let slack = if exact { 0.0f64 } else { STEP_SLACK / 16.0 }
+    let near = Matrix { e: map.e + map.a * left + map.c * top + slack, f: map.f + map.b * left + map.d * top + slack, ..map }
+    let view = View { picture: 0, copy: .None, map: near, part: all_of(picture), across: false, down: false, exact }
+    let stride = wide(area) * 4
+    std.tasks.par_for_chunks_mut(mut out, stride * BAND) { chunk, mut rows => {
+        let line = Vec.filled<u8>(stride, 0)
+        for y in 0..rows.len() / stride {
+            read_row(picture, view, chunk * BAND + y, 0, 0, stride / 4, mut line)
+            for k in 0..stride { rows[y * stride + k] = line[k] }
+        }
+    } }
+    out
+}

@@ -313,6 +313,9 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
     let m = p.map()
     if reach == 0.0 || m[0] * m[3] == m[1] * m[2] {
         p.commands.push(.PushFilter { functions: functions.clone() })
+    } else if turns_alone(m) && functions.len() == 1 && functions[0] is .Blur { .. } {
+        // What is in it decides at the end: see `look_at_turned_blur`.
+        p.commands.push(.PushFilter { functions: functions.clone() })
     } else if m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0 || m[3] < 0.0 {
         p.refuse(at, "filter", "`blur()` and `drop-shadow()` are not supported in an element that is turned, skewed or mirrored", "Put the turn on an element inside of the one with the filter.")
         p.commands.push(.PushFilter { functions: [.Blur { deviation: 0.0 }] })
@@ -322,8 +325,27 @@ fn Painter.open_filter(mut p: Painter, at: u64, functions: Vec<bvideo.contract.F
     } else { p.commands.push(.PushFilter { functions: functions.clone() }) }
     if reach == 0.0 { return }
     p.around.push((p.open.len(), p.page))
-    let (x, y) = (reach * m[0].abs() + 1.0, reach * m[3].abs() + 1.0)
+    let (x, y) = (reach * (m[0] * m[0] + m[2] * m[2]).sqrt() + 1.0, reach * (m[1] * m[1] + m[3] * m[3]).sqrt() + 1.0)
     p.page = Extent { left: p.page.left - x, top: p.page.top - y, right: p.page.right + x, bottom: p.page.bottom + y }
+}
+
+/// Whether `m` turns, also by a half turn, and otherwise only moves and scales the same in both directions, without a mirror.
+priv fn turns_alone(m: [f64; 6]) -> bool {
+    let k = (m[0] * m[0] + m[1] * m[1]).sqrt()
+    (m[1] != 0.0 || m[2] != 0.0 || m[0] < 0.0) && (m[0] - m[3]).abs() <= k * 1.0e-7 && (m[1] + m[2]).abs() <= k * 1.0e-7
+}
+
+/// A turned blur is drawn only around one box with a colour or a gradient, see docs/contracts/display-list.md. To be called when all of the
+/// element is in the list.
+fn Painter.look_at_turned_blur(mut p: Painter, at: u64) {
+    if !turns_alone(p.map()) { return }
+    let .Some(first) = begin_of_group(p.commands) else { return }
+    let .PushFilter { functions } = p.commands[first - 1] else { return }
+    if reach_of(functions) == 0.0 { return }
+    let count = p.commands.len() - first
+    if count == 1 && p.commands[first] is .FillRect { .. } | .FillRoundedRect { .. } | .FillLinearGradient { .. } | .FillPaint { .. } { return }
+    p.commands[first - 1] = .PushFilter { functions: [.Blur { deviation: 0.0 }] }
+    if count > 0 { p.refuse(at, "filter", "`blur()` in an element that is turned is only supported if the element is one box with a colour or a gradient", "Put the turn on an element inside of the one with the filter.") }
 }
 
 /// In place of the group for the opacity, which would be all that it sees.
@@ -453,6 +475,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     while p.open.len() > p.base { p.close_clip() }
     if !s.filters.is_empty() {
         p.look_at_empty_blur(at)
+        p.look_at_turned_blur(at)
         p.commands.push(.PopFilter)
         p.layers -= 1
         p.strengths.truncate(p.strengths.len() - 1)
