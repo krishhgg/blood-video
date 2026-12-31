@@ -1,0 +1,66 @@
+/// The fonts that a project loads, as layout and the drawer need them.
+namespace bvideo.render
+
+/// A font file that a worker has read. The drawer has it too.
+struct LoadedFont { url: str, sha256: [u8; 32], font: font.Font }
+
+/// One weight from 1 to 1000. Files with a range of weights are not supported.
+priv fn weight_of(text: str) -> Option<u32> {
+    let n = match text {
+        "normal" => 400,
+        "bold" => 700,
+        _ => std.num.parse_u32(text) catch { std.Malformed { .. } => return .None, std.Overflow { .. } => return .None },
+    }
+    if n >= 1 && n <= 1000 { .Some(n) } else { .None }
+}
+
+/// How layout finds a font, if it is asked for in a way that we can follow.
+priv fn check_request(f: bvideo.js.FontRequest) -> (u32, bool) fails { Stopped } {
+    let name = "font ${f.family}"
+    if f.style != "normal" && f.style != "italic" { fail stopped(problem("BV4007", name, "the style ${f.style} is not supported", .Some("Use normal or italic."))) }
+    let .Some(weight) = weight_of(f.weight) else { fail stopped(problem("BV4007", name, "the weight ${f.weight} is not supported", .Some("Use one number for each file."))) }
+    if f.stretch != "normal" { fail stopped(problem("BV4007", name, "the width ${f.stretch} is not supported", .Some("Remove `stretch`."))) }
+    if f.unicode_range != "U+0-10FFFF" && f.unicode_range != "U+0-10ffff" { fail stopped(problem("BV4007", name, "a font for a part of the characters is not supported", .Some("Remove `unicodeRange`, and use one file with all characters."))) }
+    (weight, f.style == "italic")
+}
+
+/// Reads a font file, unless this worker has it. Returns its place in `fonts`.
+fn Worker.font_at(mut w: Worker, p: Content, f: bvideo.js.FontRequest) -> u64 needs { std.sys.Fs } fails { Stopped } {
+    if w.fonts.find_index({ l => l.url == f.url }) is .Some(i) { return i }
+    let name = "font ${f.family}"
+    let .Some(a) = p.assets.find_index({ a => a.url == f.url }) else { fail stopped(problem("BV4002", name, "${f.url} is not in the bundle", .Some("Put the font file in the public folder."))) }
+    let bytes = read_listed(p.folder, p.assets[a].file)?
+    let sha256 = std.crypto.sha256(bytes)
+    let unpacked = bvideo.woff.to_sfnt(move bytes) catch {
+        bvideo.woff.Error.Unsupported { feature } => fail stopped(problem("BV4002", name, "${f.url} uses $feature, which is not supported", .Some("Use a TrueType file (.ttf) without it.")))
+        bvideo.woff.Error.Damaged { reason } => fail stopped(problem("BV4002", name, "${f.url} is damaged: $reason", .Some("Replace the file.")))
+        bvideo.woff.Error.TooLarge => fail stopped(problem("BV4002", name, "${f.url} has more than ${bvideo.woff.MAX_BYTES / 1048576} MiB when unpacked", .Some("Use a smaller font.")))
+    }
+    let parsed = font.parse(move unpacked) catch {
+        font.Unsupported { feature, .. } => fail stopped(problem("BV4002", name, "${f.url} uses $feature, which is not supported", .Some("Use a TrueType file (.ttf) without it."))),
+        _ => fail stopped(problem("BV4002", name, "${f.url} is damaged", .Some("Replace the file."))),
+    }
+    if !w.fonts.any({ l => l.sha256 == sha256 }) { w.drawer.add_font(sha256, 0, parsed.clone()) }
+    w.fonts.push(LoadedFont { url: f.url.clone(), sha256, font: move parsed })
+    w.fonts.len() - 1
+}
+
+/// Makes `faces` the fonts of this frame, in the order in which the project asked for them.
+fn Worker.load_fonts(mut w: Worker, p: Content, move wanted: Vec<bvideo.js.FontRequest>) -> () needs { std.sys.Fs } fails { Stopped } {
+    if wanted == w.asked { return }
+    // After an error, the next frame has to find it again.
+    w.asked = []
+    w.faces = []
+    let faces: Vec<bvideo.scene.Face> = []
+    let wrong: Vec<Found> = []
+    for f in wanted {
+        try {
+            let (weight, italic) = check_request(f)?
+            let at = w.font_at(p, f)?
+            faces.push(bvideo.scene.Face { family: f.family.clone(), weight, italic, sha256: w.fonts[at].sha256, font: w.fonts[at].font.clone() })
+        } catch { Stopped { list } => for one in list { wrong.push(one.clone()) } }
+    }
+    if !wrong.is_empty() { fail Stopped { list: move wrong } }
+    w.faces = move faces
+    w.asked = move wanted
+}

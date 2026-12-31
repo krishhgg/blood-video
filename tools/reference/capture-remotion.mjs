@@ -2,31 +2,31 @@
 //
 //   node tools/reference/capture-remotion.mjs [--out DIR] [--part frames|video|values]... [--concurrency N]
 //
-// Writes, for the parts asked for (default: all):
+// --out must be new or empty. Without it, the script takes a new folder in out/. Writes, for the parts asked for (default: all):
 //   frames/frame-000.png ...  the title card as lossless PNG
 //   video.mp4                 the title card with the default H.264 settings
 //   values/*.json             interpolate, spring, Easing, Sequence timing and the page's own styles
 //   environment.json          versions, browser flags and commands
 //   SHA256SUMS                a hash for every file above
-import { rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkGreyText } from "./lib/edges.mjs";
-import { hashList, listFiles, save } from "./lib/files.mjs";
-import * as lab from "./lib/remotion.mjs";
+import { outputFolder, save, saveHashList } from "./lib/files.mjs";
+import { checkSystem } from "./lib/system.mjs";
 
+checkSystem();
 const { values: args } = parseArgs({
   options: {
-    out: { type: "string", default: "out/remotion" },
+    out: { type: "string" },
     part: { type: "string", multiple: true, default: ["frames", "video", "values"] },
     concurrency: { type: "string", default: "2" },
   },
 });
-const out = resolve(args.out);
 const concurrency = Number(args.concurrency);
 if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a whole number from 1");
 for (const part of args.part) if (!["frames", "video", "values"].includes(part)) throw new Error(`Unknown part ${part}`);
-rmSync(out, { recursive: true, force: true });
+const out = outputFolder(args.out, "out/remotion");
+const lab = await import("./lib/remotion.mjs"); // Only now: it needs the installed packages.
 
 const session = await lab.openSession();
 const { shared, composition, observe } = session;
@@ -97,5 +97,5 @@ try {
 } finally {
   await session.close();
 }
-save(join(out, "SHA256SUMS"), hashList(out, listFiles(out)));
-console.log(`${listFiles(out).length - 1} files written to ${out}`);
+const count = saveHashList(out);
+console.log(`${count} files written to ${out}`);

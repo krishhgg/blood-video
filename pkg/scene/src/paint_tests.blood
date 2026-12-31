@@ -1,15 +1,16 @@
 namespace bvideo.scene
 
 /// Lays out, paints and draws a page. Returns the pixels, or the property that was reported.
-/// `warnings` is how many warnings there have to be.
-priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: u64) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
+/// `warnings` are the codes and features of the warnings that there have to be.
+priv fn draw_page(faces: Vec<Face>, images: Vec<ImageFacts>, files: Vec<(str, Vec<u8>)>, html: str, width: u32, height: u32, warnings: str) -> Result<Vec<u8>, str> needs { std.tasks.Tasks } fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html[html.find("<div id=\"root\"") ?? 0..html.find("</body>") ?? html.len()].trim()))?
     let laid = lay_out(t, images, faces, width, height)
     if !laid.found.list.is_empty() { return .Err(laid.found.list[0].feature.clone()) }
     let Painted { list, found, .. } = paint(move laid, images, faces, width, height)
     for r in found.list { if r.severity == .Error { return .Err(r.feature.clone()) } }
-    if found.list.len() != warnings { return .Err("${found.list.len()} warnings") }
+    let warned = std.text.join(["${d.code} ${d.feature}" for d in found.list], ", ")
+    if warned != warnings { return .Err("the warnings $warned") }
     let d = bvideo.draw.Drawer.new(1_000_000, 100_000_000)
     for (path, bytes) in files {
         if path.ends_with(".png") {
@@ -167,7 +168,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
         let page = std.json.decode<Reference>(std.sys.Fs.read_text("$at.json")?)?
         // The boxes in the lower half of one page are stretched by more than 4 to 1. The others have borders of one pixel
         // under `scale(0.9)` and other scales below 1. Equal warnings count once.
-        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" || name == "decorations" || name.starts_with("border-widths") { 1 } else { 0 })? {
+        match draw_page(fonts, images, files, html, page.width, page.height, if name == "stretched-shadows" { "BV5013 box-shadow" } else if name == "decorations" || name.starts_with("border-widths") { "BV5013 border" } else { "" })? {
             .Ok(pixels) => {
                 let wanted = image.decode(std.sys.Fs.read("$at.png")?, image.Caps.default())?.pixels
                 if pixels == wanted { continue }
@@ -606,26 +607,42 @@ test "a baseline is on a whole pixel before a transform" {
     }
 }
 
-test "a full list keeps its first warnings, and an error that comes again takes no place" {
+/// A list with this many different warnings, and then this many different errors.
+priv fn filled(warnings: u64, errors: u64) -> Vec<bvideo.contract.Diagnostic> {
     let found = Findings { list: [] }
-    for i in 0..MAX_FINDINGS - 1 { found.warning("BV5013", "warning $i", "m", .None, "") }
-    found.error("BV5010", "error", "m", .None, "")
-    let before = found.list.clone()
-    assert before.len() == MAX_FINDINGS
-    found.error("BV5010", "error", "m", .None, "")
-    found.warning("BV5013", "one more", "m", .None, "")
-    assert found.list == before
+    for i in 0..warnings { found.warning("BV5013", "warning $i", "m", .None, "") }
+    for i in 0..errors { found.error("BV5010", "error $i", "m", .None, "") }
+    found.list
 }
 
-test "a warning does not take the place of an error" {
-    let found = Findings { list: [] }
-    for i in 0..MAX_FINDINGS + 5 { found.warning("BV5013", "warning $i", "m", .None, "") }
-    assert found.list.len() == MAX_FINDINGS
+test "a frame with too many reports says that some are missing" {
+    // Nothing is missing yet.
+    for (warnings, errors) in [(255u64, 0u64), (0, 255), (100, 155)] {
+        let list = filled(warnings, errors)
+        assert list.len() == 255 && !list.any { d => d.code == "BV3032" }
+    }
+    for (warnings, errors, kept, wrong) in [
+        (256u64, 0u64, 255u64, false), (257, 0, 255, false), (900, 0, 255, false)
+        // An error takes the place of the first warning, and only an error that is missing makes the last one an error.
+        (255, 1, 254, false), (256, 1, 254, false), (257, 255, 0, false), (257, 256, 0, true), (0, 256, 0, true), (0, 257, 0, true)
+    ] {
+        let list = filled(warnings, errors)
+        assert list.len() == MAX_FINDINGS
+        let last = list[MAX_FINDINGS - 1].clone()
+        assert last.code == "BV3032" && last.message.contains("more than 255") && (last.severity == .Error) == wrong
+        assert [d.code.clone() for d in list if d.code == "BV3032"].len() == 1
+        assert [d.code.clone() for d in list if d.code == "BV5013"].len() == kept
+        let first_errors = ["error $i" for i in 0..std.num.min(errors, 255)]
+        assert [d.feature.clone() for d in list if d.code == "BV5010"] == first_errors
+    }
+}
+
+test "a report that comes again takes no place in a full list" {
+    let found = Findings { list: filled(254, 1) }
+    let before = found.list.clone()
     found.error("BV5010", "error 0", "m", .None, "")
-    assert found.list.len() == MAX_FINDINGS && found.list[MAX_FINDINGS - 1].feature == "error 0"
-    for i in 1..MAX_FINDINGS + 5 { found.error("BV5010", "error $i", "m", .None, "") }
-    found.warning("BV5013", "one more", "m", .None, "")
-    assert found.list.len() == MAX_FINDINGS && found.list.all { d => d.severity == .Error }
+    found.warning("BV5013", "warning 3", "m", .None, "")
+    assert found.list == before && before.len() == 255
 }
 
 /// `pure_scale` of the first transform that a page paints, as text.

@@ -169,6 +169,9 @@ priv fn add(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, parent: u64, pla
     fill(t, images, faces, at, mut b)
 }
 
+/// For an element whose file is missing. It keeps its box, and nothing is painted. The number is that of no file.
+priv const NO_IMAGE: Content = Content.Image { width: 0, height: 0, image: std.u64.MAX }
+
 priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> Content {
     for a in n.attributes {
         if a.name != "src" { continue }
@@ -177,10 +180,10 @@ priv fn image_content(n: Node, images: Vec<ImageFacts>, mut found: Findings) -> 
             if image.url == a.value { return .Image { width: limited(image.width.to_i64() * PX), height: limited(image.height.to_i64() * PX), image: place } }
         }
         found.error("BV5003", "<img src=\"${a.value}\">", "the image is not among the loaded files", n.source, "Check the path, and that the file is in the public folder.")
-        return .Image { width: 0, height: 0, image: 0 }
+        return NO_IMAGE
     }
     found.error("BV5003", "<img>", "the image has no src", n.source, "Add a src.")
-    .Image { width: 0, height: 0, image: 0 }
+    NO_IMAGE
 }
 
 /// Finds the boxes whose width Chromium knows before it looks at their contents for the first time,

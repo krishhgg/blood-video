@@ -73,13 +73,13 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1011 | Top-level `await` |
 | BV1012 | JSX runtime other than React's |
 | BV1013 | Tailwind source that is not compiled, such as `@tailwind base` or `@import "tailwindcss"` |
-| BV1014 | `url(/…)` in CSS. Only the path of a file from the project's folder works, such as `url(/src/a.png)`. It is refused too if `public/` has the same path, if the path has a `%`, or if `remotion.config.ts` sets another public folder or takes in something that is not read here, because then it is not known which file is meant. |
+| BV1014 | `url(/…)` in CSS. Only the path of a file from the project's folder works, such as `url(/src/a.png)`. It is refused too if `public/` has the same path, if the path has a `%`, or if `remotion.config.ts` sets a public folder that is not used or takes in something that is not read here, because then it is not known which file is meant. |
 | BV1015 | React major version that we do not support |
-| BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. Also `setPublicDir` with another folder than `public/`, which is not used. A warning if it cannot be told which folder it is, for example because the path is computed or `Config` is passed on. |
+| BV1016 | Bundler override in `remotion.config.ts` or a file of the project that it imports. It is not applied. A warning if the config takes in something that is not read here, and the project has settings for PostCSS. Also `setPublicDir` if its folder is not used: because the call may not run or is not the only one, or because the folder has the whole project in it. A warning if it cannot be told which folder it is, for example because the path is computed or `Config` is passed on, and if the folder does not exist. |
 | BV1017 | Code that does not parse |
 | BV1018 | Wrong bundler option |
 | BV1019 | Code that parses but is probably a mistake |
-| BV1020 | File outside the project root |
+| BV1020 | File outside the project root and the folders of `--also-read` |
 | BV1021 | `typeof window` in the project's own code. There is no window, so the code for a browser does not run. A warning, but the picture may differ. |
 | BV1022 | A `react-is` older than 19 in the bundle. It takes no element of React 19 for an element. A warning, but the picture may differ. It names the packages whose files in the bundle import it. The code that needs it may have been dropped. Not reported if only `hoist-non-react-statics` 3.3.2 imports it, in one of the 24 releases from 16.7.0 to 18.3.1: on React 19.3.1 it copied the same statics as with `react-is` 19.3.1 between all pairs of a class, a function, `memo`, `forwardRef` and `memo(forwardRef())`. |
 | BV1023 | Source text left out of the bundle's source map, because the source maps that the file carries in itself cannot be cut out. A warning, once for each file |
@@ -88,6 +88,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element, while style sheets are not applied |
 | BV2004 | Classes in a project where no style sheet has a rule, so they have no effect. A warning. |
+| BV2005 | Style sheet in a bundle, while style sheets are not applied |
 | BV3001 | A component threw an error |
 | BV3002 | The project called `cancelRender()` |
 | BV3003 | Part of an API function not supported |
@@ -107,13 +108,14 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
 | BV3030 | The code of the project failed |
-| BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. |
+| BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. One frame reports up to 255 different problems of layout and painting, and then this one. |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
 | BV4003 | Font that a component added in an earlier frame but not in this one, which could use it |
 | BV4004 | The first font named for this text is not loaded, or none is named |
 | BV4005 | Bold or italic font file missing |
 | BV4006 | Text that the font cannot set |
+| BV4007 | Setting of a font not supported, such as a range of weights or `unicodeRange` |
 | BV4009 | [Font lock file](font-lock.md) that is not valid |
 | BV4010 | Font file that the project does not have, or a file in the font lock file that is missing or has changed |
 | BV5001 | Layout of this kind not supported |
@@ -123,6 +125,8 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5011 | Frame that cannot be drawn |
 | BV5012 | Picture that cannot be read |
 | BV5013 | Drawn, but the picture may differ. A warning, and its message says what to look at. [css.md](../css.md#painting) says for each use how far it can be off |
+| BV6020 | The output cannot be written |
+| BV6021 | Stopped by the user |
 | BV6022 | The thread of a worker cannot be started |
 | BV7001 | Sound not supported |
 | BV9001 | Message larger than the contract allows |

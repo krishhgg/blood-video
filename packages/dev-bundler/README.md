@@ -18,9 +18,10 @@ node packages/dev-bundler/src/cli.ts path/to/project/src/index.ts --out path/to/
 | `bundle.js` | One script with React, react-reconciler, our writing API and the project |
 | `bundle.js.map` | Source map. Paths are relative to the project root and the sources are included, without the source maps in them. An imported `data:` URL with a source map in it ends before that map there. A source map in an input file is ignored, so positions point to the installed or generated file. |
 | `styles.css` | Every imported stylesheet, in import order. Empty if there are none. |
+| `styles.css.map` | Its source map, without the texts of the files. Paths are as in `bundle.js.map`, and source maps in the files are ignored too. |
 | `assets/` | A copy of every imported asset and every file in `public/`, named by its SHA-256. If a font from the [font lock file](../../docs/contracts/font-lock.md) is among them, so is its licence text. |
 
-The output folder must be missing, empty, or hold exactly the files that its `bundle.json` lists, without links. The bundler writes the new bundle to a temporary folder beside it and then swaps the two by renaming. If it is stopped between the two renames, the output folder is missing, and both bundles are beside it with `.old-` and `.new-` in their names.
+The output folder must be missing, empty, or hold exactly the files that its `bundle.json` lists, without links. The bundler writes the new bundle to a temporary folder beside it and then swaps the two by renaming. If it is stopped between the two renames, the output folder is missing, and both bundles are beside it with `.old-` and `.new-` in their names. A bundle made before stylesheets had source maps lists its files in another way. It is not recognised, so delete it once.
 
 The same project gives the same bytes in any folder. Files from this repository appear as `blood-video:api/…` and `blood-video:npm/…`.
 
@@ -52,6 +53,8 @@ A file that is also loaded with `import()` or `require()` runs only when it is a
 The entry file always runs, whatever `sideEffects` in the `package.json` of the project says.
 
 The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
+
+Or allow only the folder that is needed, with `--also-read <folder>`, as often as needed. The path is absolute, or relative to the project root as BV1020 names it. `--also-read /` allows every file that the process can read. Nothing else changes: `public/`, `tsconfig.json` and all other settings are still those of the project root, and the npm packages of `remotion` and `react-dom` are refused there too.
 
 ## What the writing API must provide
 
@@ -110,7 +113,7 @@ The bundler reports BV1001 to BV1023, BV4009 and BV4010 for the font lock file, 
 
 Settings files of PostCSS are not reported: Remotion's own bundler does not read them either, unless an override asks for it. The bundler also looks for the override in the files of the project that `remotion.config.ts` imports, without running them. If the config takes in a package, or something that cannot be followed, and there is such a settings file, that is a warning. Code that the config makes while it runs, such as with `eval` or from a file that it reads itself, is not seen.
 
-The public folder is always `public/`. If the config sets another one with `setPublicDir`, that is BV1016 too: Remotion's documentation does not say what a relative path there starts at. If it cannot be told which folder the config sets, because the path is computed or `Config` is passed on, that is a warning. To use the folder, make `public/` a link to it. With `--ignore-bundler-settings` the message stays as a warning. Nothing is said about a folder that is set by an installed package, by code in a text for `eval`, through `Config` from `createRequire`, on the result of another call of `Config`, or by a call that can never run. In a config that does not parse, only the word `setPublicDir` is looked for.
+The public folder is `public/`, or the one that the config sets with `setPublicDir`. Wherever this page says `public/`, it means that folder. A relative path starts at the project's folder, wherever the config file is, and an empty text means `public/`: both recorded from the output of Remotion 4.0.550. The bundler does not run the config, so it uses a folder only if there is one call, with a plain text, and nothing can skip it: not in a condition, a function or a block. Any other folder is BV1016, and with `--ignore-bundler-settings` a warning. If it cannot be told which folder the config sets, because the path is computed or `Config` is passed on, that is a warning too, and `public/` is used. Then make `public/` a link to the folder. A folder outside the project needs `--also-read`, one that does not exist is a warning, and one that has the whole project in it is an error. Nothing is said about a folder that is set by an installed package, by code in a text for `eval`, through `Config` from `createRequire`, on the result of another call of `Config`, or by a call that can never run. In a config that does not parse, only the word `setPublicDir` is looked for.
 
 ## Limits
 
@@ -118,7 +121,7 @@ The public folder is always `public/`. If the config sets another one with `setP
 - `import * as` differs from Node in two ways, as in every bundle that esbuild 0.28.2 makes. The object has what every object inherits, so `"toString" in all` is true. And two files that import the same CommonJS file this way mostly get two objects with the same values, so they are not `===`.
 - A file of the npm package is recognised by its folder, its manifests and links. A dependency that has copied the code into its own files, with neither, is not recognised.
 - The npm package `react-dom` is recognised by the name in its `package.json`. A copy of its code without that file is not recognised.
-- If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own. What the map names is not in `bundle.js.map` unless it is a file of the bundle with its real text: such a source is `null`, and errors in its code have no place.
+- If a package is turned off for browsers by one importer and used by another, a source map in it is still followed. Its lines then can have the name of another package, or count as the project's own. What the map names is not in `bundle.js.map` unless it is a file of the bundle with its real text: such a source is `null`, and errors in its code have no place. That is about scripts. A source map in a stylesheet is never followed.
 - `typeof window` and `typeof globalThis.window` in the project's own files give a warning, because the code behind them is left out in silence. Other ways to ask, such as `"window" in globalThis` or `globalThis.window?.innerWidth`, are not detected, and dependencies are not checked. Any other use of `document` or `window` fails when the code runs.
 - An import for its effect alone, such as `import "./setup"`, follows `sideEffects` in the `package.json` that the file belongs to, as in other bundlers. esbuild can drop it.
 - Every `@import` of a path in `tailwindcss` except `preflight` counts as Tailwind source, also one of a stylesheet that is already compiled.

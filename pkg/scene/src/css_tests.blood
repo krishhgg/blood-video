@@ -183,6 +183,26 @@ test "shadows, transforms and origins" {
     assert origin("3px") == (.Px(3.0), HALF)
 }
 
+test "an origin can have a depth of 0" {
+    provide { std.sys.Host } {
+        let (taken, depths) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/origins.tsv")?.lines() {
+            let p = line.split("\t")
+            let codes = refusals("transform-origin: ${p[0]}")
+            let has_depth = p[2].split(" ").len() == 3
+            // What a browser does not take, and what has a depth.
+            if p[1] == "0" || has_depth { assert "${p[0]} $codes" == "${p[0]} [BV2002]" }
+            if has_depth { depths += 1 }
+            if codes.is_empty() {
+                let words = p[0].split(" ")
+                assert "${p[0]} ${origin(p[0])}" == "${p[0]} ${origin("${words[0]} ${words[1]}")}"
+                taken += 1
+            } else if p[1] == "1" { assert "${p[0]} ${has_depth || p[0].contains("calc(")}" == "${p[0]} true" }
+        }
+        assert taken >= 11 && depths == 3
+    }
+}
+
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
