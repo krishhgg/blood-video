@@ -326,7 +326,9 @@ test "new colours are taken wherever a colour is" {
     let red = "oklch(from red l c h)"
     let s = styled("color: $red; background: $red; border: 1px solid $red; box-shadow: 1px 1px $red, 1px 1px")
     for c in [s.text.color, s.background, s.border.a.color, s.shadows[0].color, s.shadows[1].color] { assert (c.r - 1.0).abs() < 0.0001 && c.g < 0.0001 && c.b < 0.0001 && c.a == 1.0 }
-    assert refusals("background-color: color-mix(in oklab, oklch(60.6% 0.25 292.717) 95%, transparent)") == ["BV2002"]
+    // Blue is more than sRGB can show. It stays above its alpha, and is cut where it is drawn.
+    let bright = styled("background-color: color-mix(in oklab, oklch(60.6% 0.25 292.717) 95%, transparent)").background
+    assert refusals("background-color: color-mix(in oklab, oklch(60.6% 0.25 292.717) 95%, transparent)") == [] && (bright.a - 0.95).abs() < 0.0001 && bright.b > bright.a && bright.r < bright.a
     assert refusals("color: color-mix(in oklab, currentcolor 50%, transparent)") == []
 }
 
