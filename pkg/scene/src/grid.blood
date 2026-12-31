@@ -442,6 +442,9 @@ priv fn open_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: b
             if !(t.least is .Set(_) && (t.most is .Set(_) || (knows_width && t.most is .Share(_)))) { asks = true }
         }
         let s = boxes[item.at].style
+        // The least size of a share is not that of the contents here, see `least_size`. `with_px` asks about the heights, and there it counts.
+        let is_free = s.clips || s.min_width is .Set(_) || item.columns > 1
+        if !with_px && knows_width && is_free && cells.columns[item.column..item.column + item.columns].all({ t => t.most is .Share(_) && (t.least == .Auto || t.least is .Set(_)) }) { asks = false }
         let is_stretched = is_image_stretched(s, boxes[at])
         // An item that is as wide as its contents asks for them too.
         let how = justify_of(s, boxes[at].style)
@@ -580,7 +583,7 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     let tops = track_starts(rows, down, row_gap, s.align_content ?? .Stretch)
     // Recorded with `record_grid.mjs images`: the same for an image that a flex box or a grid in this one stretches, if its rows are not as
     // high as the contents of the item.
-    for (n, image) in open_images(boxes, at, cells, true, true, false, mut l)? {
+    for (n, image) in open_images(boxes, at, cells, !l.follows_contents[at], true, false, mut l)? {
         if refused.contains(image) { continue }
         let item = cells.items[n]
         if area_of(rows, tops, item.row, item.rows) != needs[n].wide {
@@ -644,6 +647,7 @@ priv fn grid_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Lay
     // A contained grid counts as one without items, which has only its named columns: CSS Containment 2, section 3.1.
     let cells = if is_empty { Cells { items: [], columns: s.grid.columns, rows: [] } } else { place_items(boxes, at, mut l)? }
     if !is_empty { let _ = refuse_images(boxes, at, cells, false, mut l)? }
+    l.follows_contents[at] = true
     let needs = column_needs(boxes, faces, at, cells, mut l)?
     let gap = resolve(s.column_gap, 0)
     let gaps = gap * std.num.max(cells.columns.len().to_i64() - 1, 0)
