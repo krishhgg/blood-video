@@ -79,7 +79,7 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
         // The root is always a block, and so is what is absolute or in a flex box. Children can take that over.
         if style.display == .Inline && (at == 0 || style.position == .Absolute || parent.display == .Flex) { style.display = .Block }
         if at == 1 { body = style.clone() }
-        let is_changed = if at == last { Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, ..style.clone() } != page_style() } else { is_seen(style) }
+        let is_changed = if at == last { Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, vertical_align: .Baseline, ..style.clone() } != page_style() } else { is_seen(style) }
         if is_changed { report_page(w, m, at == last, "this rule changes the page around the video, and that is not supported", mut found) }
         parent = move style
     }

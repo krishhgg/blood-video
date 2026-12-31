@@ -4,7 +4,7 @@ namespace bvideo.scene
 /// Diagnostics of one frame, each of them once.
 pub struct Findings { pub list: Vec<bvideo.contract.Diagnostic> }
 
-/// Most diagnostics that one frame reports. The first ones are enough to know that it cannot be drawn.
+/// Most diagnostics that one frame reports. If there are more, the last one says so.
 pub const MAX_FINDINGS: u64 = 256
 /// Longest text of the project in a diagnostic, in bytes.
 priv const MAX_QUOTE: u64 = 200
@@ -22,15 +22,26 @@ priv fn Findings.add(mut f: Findings, severity: bvideo.contract.Severity, code: 
         code: code.clone(), severity, feature: quoted, message: message.clone(), source: source.clone(), fix: fix.clone()
     }
     if f.list.contains(new) { return }
-    if f.list.len() == MAX_FINDINGS {
-        // An error stops the rendering, so it takes the place of a warning.
-        let .Some(at) = f.list.find_index { d => d.severity == .Warning } else { return }
-        if severity == .Warning { return }
-        let last = f.list.len() - 1
-        for i in at..last { f.list[i] = f.list[i + 1].clone() }
-        f.list.truncate(last)
+    let last = MAX_FINDINGS - 1
+    if f.list.len() < last {
+        f.list.push(move new)
+        return
     }
-    f.list.push(move new)
+    if f.list.len() == last { f.list.push(incomplete(.Warning)) }
+    if severity == .Warning { return }
+    // An error stops the rendering, so it takes the place of a warning.
+    let at = f.list.find_index({ d => d.severity == .Warning }) ?? last
+    if at == last {
+        f.list[last] = incomplete(.Error)
+        return
+    }
+    for i in at..last - 1 { f.list[i] = f.list[i + 1].clone() }
+    f.list[last - 1] = move new
+}
+
+/// Says that a report is missing. An error if one of the missing ones is an error.
+priv fn incomplete(severity: bvideo.contract.Severity) -> bvideo.contract.Diagnostic {
+    bvideo.contract.Diagnostic { code: "BV3032", severity, feature: "frame", message: "one frame has more than ${MAX_FINDINGS - 1} different problems, and the others are not in this list", source: .None, fix: "Correct some of them, and start again." }
 }
 
 /// Whether an address is empty for a browser. The URL standard, section 4.4, drops control characters and spaces at both
@@ -88,14 +99,14 @@ priv fn style_of(n: Node, place: u64, m: Matches, parent: Style, allows_classes:
     }
     report_doubts(m.elements[place], m, n.source, mut found)
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
-    if is_plain_mono(s.text) && !is_plain_mono(parent.text) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
+    if is_plain_mono(s.text) && !is_plain_mono(parent.text) { report_kind("font-family: monospace", "monospace", "Put a loaded font first.", n.source, mut found) }
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.
     if n.text == "br" {
         s.position = .Static
         if s.display != .None { s.display = .Inline }
     }
     // Reset sheets make every picture a block, and then its place in a line does nothing.
-    let is_in_line = s.display == .Inline && s.position != .Absolute && (parent.display != .Flex || n.text == "br")
+    let is_in_line = s.display.is_in_line() && s.position != .Absolute && (parent.display != .Flex || n.text == "br")
     if is_in_line { for one in lines.list { found.list.push(one.clone()) } }
     s
 }

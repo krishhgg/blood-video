@@ -61,7 +61,7 @@ priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs 
             let up = one.nodes[i].parent
             let style = style_of(t.nodes[i + 1], i + 1, m, (if up is .Some(p) { got[p] } else { m.page }), true, mut found)
             let list = declarations(one.values[i])
-            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex" } } }
+            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" } } }
             unknown[i] = !found.list.is_empty() || (up is .Some(p) && unknown[p])
             if unknown[i] {
                 let code = if found.list.is_empty() { "below" } else { found.list[0].code }
@@ -96,7 +96,7 @@ test "whole pages with custom properties have the computed styles of Chromium" {
     provide { std.sys.Host } {
         let (bad, refused) = compare_cascade("pkg/scene/testdata/variables.jsonl")?
         assert bad == ""
-        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 14, below 7, page 3, elements 409"
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 11, below 6, page 3, elements 409"
     }
 }
 
@@ -173,16 +173,20 @@ test "vertical-align is reported only in a line of text" {
         "p { display: none; vertical-align: top }", ".a { vertical-align: top } p { vertical-align: inherit }", "p { display: inline; vertical-align: inherit }", "p { display: inline; vertical-align: baseline }"
         "p { display: inline; all: inherit }",
     ] { assert sheet_reports(css)? == "" }
-    let rule = "p { vertical-align: middle } (1.css:1)"
-    assert sheet_reports("p { vertical-align: middle; display: inline }")? == "BV2001 $rule"
-    assert sheet_reports(".a { vertical-align: middle } p { display: inline; vertical-align: inherit }")? == "BV2001 p { vertical-align: inherit } (1.css:1)"
-    assert sheet_reports(".a { vertical-align: middle } p { all: inherit; display: inline }")? == "BV2002 p { all: inherit } (1.css:1)"
+    // The layout reports `middle` where it is on a text. An image and an inline block have it.
+    assert sheet_reports("p { vertical-align: middle; display: inline }")? == ""
+    // A value that is not read is reported for these too.
+    for display in ["inline", "inline-block"] {
+        assert sheet_reports("p { vertical-align: calc(1px * infinity); display: $display }")? == "BV2002 p { vertical-align: calc(1px * infinity) } (1.css:1)"
+        assert sheet_reports(".a { vertical-align: calc(1px * infinity) } p { display: $display; vertical-align: inherit }")? == "BV2001 p { vertical-align: inherit } (1.css:1)"
+        assert sheet_reports(".a { vertical-align: calc(1px * infinity) } p { all: inherit; display: $display }")? == "BV2002 p { all: inherit } (1.css:1)"
+    }
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }, PageNode { parent: .Some(0), tag: "br", class: .None, id: .None, style: .Some("display: block; vertical-align: top") }])?
-    // A `<br>` breaks the line whatever else it has, and in a flex box it is text.
+    // On a `<br>` it changes nothing, as recorded in `testdata/inline.txt`. In a flex box it is text, and Chromium does the same there.
     for display in [Display.Block, .Flex] {
         let found = Findings { list: [] }
         let _ = plain_style(t.nodes[2], Style { display }, true, mut found)
-        assert found.list.len() == 1
+        assert found.list.is_empty()
     }
 }
 
@@ -223,7 +227,8 @@ test "every rule that could change something is reported" {
     // The page has a `div` with `position: fixed` and `top: -999999px`.
     assert sheet_reports("div:empty { background: red; padding: 1px; margin: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { margin: 0 } (1.css:1)"
     assert sheet_reports("div:empty { background: red; padding: 1px; bottom: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { bottom: 0 } (1.css:1)"
-    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == "BV2002 #remotion-canvas > div { width: fit-content } (1.css:1); BV2013 #remotion-canvas > div { width: fit-content } (1.css:1)"
+    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == "BV2013 #remotion-canvas > div { width: fit-content } (1.css:1)"
+    assert sheet_reports("#remotion-canvas > div { width: 1zed !important }")? == "BV2002 #remotion-canvas > div { width: 1zed } (1.css:1); BV2013 #remotion-canvas > div { width: 1zed } (1.css:1)"
     assert sheet_reports("body > div + div { color: red }")? == "BV2011 body > div + div { color: red } (1.css:1)"
     assert sheet_reports("body > :first-child { height: 0 }")? == ""
     // What the outer elements would take over from one with an unknown value.

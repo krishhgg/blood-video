@@ -16,7 +16,7 @@ priv fn are_near(a: str, b: str) -> bool {
 /// `getComputedStyle` gives `auto` as 0 where it makes no difference.
 priv fn least(size: Size) -> Size { if size == .Auto { ZERO_SIZE } else { size } }
 
-/// Everything about a style but the way in which it was written.
+/// Everything about a style but the way in which it was written. `shows_overflow` counts only for images, see the test below.
 priv fn seen(s: Style) -> str {
     let line_height = match s.text.line_height {
         .Normal => "normal",
@@ -24,7 +24,7 @@ priv fn seen(s: Style) -> str {
         .Px(n) => "$n",
     }
     let text = TextStyle { has_size: false, size: s.text.letter_size(), families: [], line_height: .Normal, ..s.text.clone() }
-    "$line_height ${Style { text, sides: NO_SIDES, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
+    "$line_height ${Style { text, sides: NO_SIDES, shows_overflow: false, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
 }
 
 /// Compares recorded declarations, and returns those that are refused though the browser takes them.
@@ -93,6 +93,15 @@ test "what is inherited keeps its meaning" {
         let _ = child_of("color: red; background-color: red; box-shadow: 1px 1px red; background-image: linear-gradient(red, blue); border: 1px solid red", "$name: inherit", mut found)
         assert found.list.len() == 1
     }
+}
+
+test "an image is cut off without overflow and with revert, but not with the value of the standard" {
+    let found = Findings { list: [] }
+    for (value, shows) in [("inherit", true), ("initial", true), ("unset", true), ("visible", true), ("hidden", false), ("revert", false)] {
+        assert "$value ${child_of("", "overflow: hidden; overflow: $value", mut found).shows_overflow}" == "$value $shows"
+    }
+    assert !child_of("overflow: hidden", "overflow: inherit", mut found).shows_overflow
+    assert found.list == []
 }
 
 test "another direction is refused" {

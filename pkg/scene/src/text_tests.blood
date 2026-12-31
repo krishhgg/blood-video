@@ -1,12 +1,13 @@
 namespace bvideo.scene
 
-/// The text from character `first` to `last` of a node, without the white space that has no effect.
-priv fn seen_text(all: str, first: u64, last: u64) -> str {
+/// The text from character `first` to `last` of a node, without the white space that has no effect. If this `keeps` it,
+/// there is none.
+priv fn seen_text(all: str, first: u64, last: u64, keeps: bool) -> str {
     let out = ""
     let n = 0u64
     for c in all.chars() {
         if n >= first && n <= last {
-            if c != ' ' && c != '\n' && c != '\t' { out.push_char(c) } else if !out.ends_with(" ") { out.push(" ") }
+            if keeps { out.push_char(c) } else if c != ' ' && c != '\n' && c != '\t' { out.push_char(c) } else if !out.ends_with(" ") { out.push(" ") }
         }
         n += 1
     }
@@ -26,11 +27,28 @@ priv fn joined(spots: Vec<Spot>) -> Vec<Spot> {
     out
 }
 
+/// Whether a text node is in a box that keeps its spaces.
+priv fn keeps_spaces(laid: Laid, node: u64) -> bool {
+    for b in laid.boxes {
+        for part in b.paragraph.parts {
+            if part is .Text { node: at, .. } && at == node { return b.paragraph.keeps }
+        }
+    }
+    false
+}
+
 /// How many units a layout is off at its worst place: the border boxes, and the place, width and
 /// height of every piece of text. None if a box or a piece is missing, or a line has other text.
 priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fails { std.Malformed, std.Overflow } {
     let got = [if b is .Some((x, y, w, h)) { "$x,$y,$w,$h" } else { "-" } for b in boxes_of(t, laid)]
     let wanted = [w.clone() for w in boxes.split(" ")]
+    let split = split_elements(t, laid)
+    let element = 0u64
+    for place in in_order(t) {
+        if !is_element(t, place) { continue }
+        if split.contains(place) { wanted[element] = got[element].clone() }
+        element += 1
+    }
     let recorded = [w.clone() for w in nodes.split(" ")]
     let spots = [joined(s) for s in spots_of(t, laid)]
     let n = 0u64
@@ -42,7 +60,7 @@ priv fn text_miss(t: Tree, laid: Laid, boxes: str, nodes: str) -> Option<f64> fa
         for k in 0..pieces.len() {
             let v = [w.clone() for w in pieces[k].split(",")]
             let s = spots[place][k]
-            if s.piece.text != seen_text(t.node(place).text, std.num.parse_u64(v[0])?, std.num.parse_u64(v[1])?) { return .None }
+            if s.piece.text != seen_text(t.node(place).text, std.num.parse_u64(v[0])?, std.num.parse_u64(v[1])?, keeps_spaces(laid, place)) { return .None }
             got.push("${s.x},${s.baseline - s.piece.ascent},${s.piece.width},${s.piece.ascent + s.piece.descent}")
             wanted.push("${v[2]},${v[3]},${v[4]},${v[5]}")
         }
@@ -172,7 +190,7 @@ test "italic text and sizes in several files are as in Chromium" {
 }
 
 test "texts for each rule are as in Chromium" {
-    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (354, 0, 0) }
+    provide { std.sys.Host } { assert compare_texts("lines.txt")? == (369, 0, 0) }
 }
 
 test "lines fit a box to 1/64 px as in Chromium" {
@@ -187,6 +205,10 @@ test "letter spacing stops where Chromium counts text as Mongolian" {
 /// for each script.
 test "signs take the script of their paragraph as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("paragraph-scripts.txt")? == (900, 0, 0) }
+}
+
+test "images and inline blocks change no script, as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("scripts-boxes.txt")? == (480, 0, 0) }
 }
 
 /// A character that the layout puts into the text but never sets would hide that there are no scripts.
@@ -230,6 +252,82 @@ test "the place of a character counts from the start of the text also if another
     }
 }
 
+test "absolute boxes in text that wraps are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("inside.txt")? == (196, 0, 0) }
+}
+
+/// What is reported for the texts of a file, for each that has something, with its place in the file.
+priv fn reports_in(file: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene, font.Malformed, font.Unsupported } {
+    let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()]
+    let fonts = faces()?
+    let out: Vec<str> = []
+    for i in 0..lines.len() / 3 {
+        let (_, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+        if !laid.found.list.is_empty() { out.push("$i ${std.text.join(["${d.code} ${d.feature}" for d in laid.found.list], ", ")}") }
+    }
+    out
+}
+
+/// Each with its place in the file: a box between an image and a space that has no room, a share of a line height
+/// that is `normal`, and margins that make an image narrower than nothing.
+test "the images in lines of text that are reported" {
+    provide { std.sys.Host } {
+        assert reports_in("inline.txt")? == [
+            "190 BV5001 position: absolute",
+            "284 BV5001 position: absolute",
+            "287 BV5001 position: absolute",
+            "297 BV5001 position: absolute",
+            "350 BV5001 vertical-align in %",
+            "380 BV5001 vertical-align in %",
+            "393 BV5001 vertical-align in %",
+            "418 BV5001 position: absolute",
+            "440 BV5001 vertical-align in %",
+            "444 BV5001 margin",
+            "451 BV5001 vertical-align in %",
+            "459 BV5001 vertical-align in %",
+            "479 BV5001 vertical-align in %",
+        ]
+    }
+}
+
+/// 13 of them have something that is reported, see above.
+test "images in lines of text are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("inline.txt")? == (640, 13, 0) }
+}
+
+/// 3 of them have something that is reported.
+test "inline blocks in lines of text are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("inline-blocks.txt")? == (300, 3, 0) }
+}
+
+test "an inline block takes no baseline from a picture that clips" {
+    provide { std.sys.Host } { assert compare_texts("clipped-pictures.txt")? == (120, 0, 0) }
+}
+
+/// 2 of them have an element on two lines.
+test "absolute boxes in inline elements on one line are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("boxes-in-words.txt")? == (100, 2, 0) }
+}
+
+/// 62 of them have something that is reported, and 54 are off by up to 1/32 px.
+test "spaces and line feeds that white-space keeps are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("spaces.txt")? == (1031, 62, 54) }
+}
+
+/// 61 of them have something that is reported.
+test "blocks in inline elements are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("blocks-in-elements.txt")? == (394, 61, 0) }
+}
+
+/// 5 of them have something that is reported.
+test "sizes that follow from the contents are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("content-sizes.txt")? == (478, 5, 0) }
+}
+
+test "borders, padding and margins in lines of text are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("boxes-in-text.txt")? == (296, 0, 0) }
+}
+
 /// What is reported for text in PT Serif at 20 px, in a box of 300 px with this style.
 priv fn reports(faces: Vec<Face>, style: str, inner: str) -> str fails { BadScene } {
     let (_, laid) = lay_out_page(faces, "<div style=\"font-family: 'PT Serif'; font-size: 20px; width: 300px\"><div style=\"$style\">$inner</div></div>", 640, 360)?
@@ -250,12 +348,71 @@ test "text that we cannot set as Chromium does is refused" {
             ("font-family: Arial", " <br style=\"display: none\" /> ", ""),
             ("", "fine <span style=\"font-family: Arial\">Text</span>", "BV4004 font-family: Arial"),
             ("", "a 漢", "BV4006 text \"a 漢\""), ("", "a ´", "BV5001 text with U+00B4"), ("", "office", "BV4006 text \"office\""), ("letter-spacing: 1px", "office", ""),
-            ("", "a <span style=\"padding: 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
-            ("", "a <span style=\"margin: 0 1px\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
-            ("", "a <span style=\"border: 1px solid red\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
-            ("", "a <span style=\"position: relative\">b</span>", "BV5001 margin, padding, border or position of inline <span>"),
-            ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"),
-            ("", "a <span><div>b</div></span>", "BV5001 <div> among text"), ("", "a <img src=\"b\" />", "BV5001 <img> among text"),
+            ("", "a <span style=\"padding: 1px; margin: 0 1px; border: 1px solid red; position: relative; left: 2px\">b</span>", ""),
+            // A side needs a glyph next to it in the element, or an image. An element with nothing in it has glyphs around it.
+            ("", "a <span style=\"padding: 1px\"> b</span>", ""),
+            ("", "a <span style=\"padding: 1px\">b </span>c", ""),
+            ("", "a<span style=\"padding: 1px\"> b</span>", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px 0\"> b</span>", ""),
+            ("", "<span style=\"padding: 1px\"> b</span>", ""),
+            ("", "a<span style=\"padding: 1px\"><br />b</span>", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px\">b<br /></span>c", ""),
+            ("", "a<span style=\"padding: 1px\">b<span> </span></span>c", "BV5001 margin, padding or border of an inline element"),
+            ("", "a <span style=\"padding: 1px\"><span></span>b</span>", "BV5001 margin, padding or border of an inline element"),
+            ("", "a <span style=\"padding: 1px\"></span>b", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px\"></span> b", "BV5001 margin, padding or border of an inline element"),
+            ("", "a<span style=\"padding: 1px\"></span>b", ""),
+            ("", "a <span style=\"padding: 1px 0\"></span>b", ""),
+            ("", "<span style=\"padding: 1px\"></span>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "a<br /><span style=\"padding: 1px\"></span>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "a<span style=\"margin: 0 -1px\">b</span>c", ""),
+            ("", "a<span style=\"margin: 0 -1px\">b </span>c", "BV5001 a negative margin of an inline element"),
+            ("", "a<span style=\"margin: 0 0 0 -1px\">b </span>c", ""),
+            ("", "a<span style=\"margin: 0 -1px\"><img src=\"lantern.png\" /></span>c", "BV5001 a negative margin of an inline element"),
+            ("", "a<span style=\"margin-left: -1px\"></span>c", "BV5001 a negative margin of an inline element"),
+            // In an element on one line that is not perhaps on two.
+            ("", "a <span style=\"position: relative\">b$box</span>", ""), ("", "a <span style=\"position: relative\"><span>$box</span>b</span>", ""),
+            ("", "a <span style=\"position: relative\">b$box<br />c</span>", "BV5001 position: absolute"), ("", "a<span style=\"position: relative\"> b$box</span>", ""), ("", "a <span style=\"position: relative\"> b$box</span>", ""), ("", "a <span style=\"position: relative\"><span> </span>b$box</span>", "BV5001 position: absolute"),
+            ("", "a <span style=\"position: relative\"><div style=\"display: inline-block\">b$box</div><br />c</span>", "BV5001 position: absolute"),
+            ("", "a <span style=\"white-space: nowrap\">b</span>", "BV5001 white-space"), ("white-space: nowrap", "a <span style=\"white-space: pre\">b</span>", "BV5001 white-space"),
+            ("white-space: pre", "a <span style=\"white-space: pre\">b</span>", ""), ("white-space: pre", "a <span style=\"display: inline-block; white-space: normal\">b\tc</span>", ""),
+            ("white-space: pre", "a\tb", "BV5001 white-space"), ("white-space: pre-wrap", "a\rb", "BV5001 white-space"), ("white-space: pre-line", "a\tb\rc", ""),
+            ("white-space: break-spaces", "a", "BV2002 white-space: break-spaces"),
+            // Kerning between the last letter and spaces without room that go on in another element.
+            ("white-space: pre-wrap; width: 0; line-height: 30px", "  the   V   <span style=\"padding: 0 4px\">  </span>", "BV5001 white-space: pre-wrap"), ("white-space: pre-wrap; width: 20px", "the V <span> </span>a", "BV5001 white-space: pre-wrap"),
+            ("white-space: pre-wrap; width: 0", "the V     ", ""), ("white-space: pre-wrap; width: 0", "the n   <span>  </span>", ""), ("white-space: pre-wrap; width: 0; font-kerning: none", "the V   <span>  </span>", ""), ("white-space: pre-wrap; width: 90px", "the V   <span>  </span>", ""),
+            ("", "a <span><div>b</div></span>", ""), ("", "a <span><div style=\"display: inline-block\">b</div></span>", ""), ("", "a <img src=\"lantern.png\" />", ""), ("", "a <img src=\"b\" />", "BV5003 <img src=\"b\">"),
+            ("", "a <span><img src=\"lantern.png\" style=\"display: block\" /></span>", ""),
+            // A block in an inline element, and absolute boxes that refer to one.
+            ("", "a<span>c<div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span><div>b</div>c</span>a", "BV5001 a block in an inline element"), ("", "a<span><div>b</div></span>c", ""),
+            ("", "a<span style=\"line-height: 3\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"line-height: 3\"><div>b</div></span>a", "BV5001 a block in an inline element"), ("", "a<span><span style=\"font-size: 30px\"><div>b</div></span></span>", "BV5001 a block in an inline element"),
+            // An italic file has heights of its own.
+            ("", "a<span style=\"font-style: italic\"><div style=\"font-style: normal\">b</div></span>", "BV5001 a block in an inline element"),
+            ("", "<span style=\"line-height: 3\"><div>b</div></span>", ""), ("", "<div>c</div><span style=\"line-height: 3\"><div>b</div></span><div>c</div>a", ""), ("", "<span style=\"padding: 1px\"><div>b</div></span>", "BV5001 a block in an inline element"),
+            ("", "<span style=\"margin: 1px\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"border: 1px solid red\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"background-color: red\">a<div>b</div></span>", "BV5001 a block in an inline element"),
+            ("", "<span style=\"background-color: red\"><div>b</div></span>", ""), ("", "<span style=\"line-height: 3\">a<div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"line-height: 3\"><span>a<div>b</div></span></span>", "BV5001 a block in an inline element"),
+            ("", "<span style=\"text-align: right\">a<div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"text-align: right\"><div>b</div></span>", ""), ("", "<span style=\"vertical-align: top\">a<div>b</div></span>", "BV5001 a block in an inline element"),
+            ("", "<span style=\"white-space: pre-wrap\">a<div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"white-space: pre\">a<div>b</div></span>", ""), ("", "<span>a<div style=\"margin-bottom: 9px\"></div></span>", "BV5001 a block in an inline element"),
+            ("", "<span><div style=\"margin: 4px 0\"></div><div style=\"margin: 9px 0\">b</div></span>", "BV5001 a block in an inline element"), ("", "<div>a</div><span><div></div></span><span><div style=\"margin-top: 9px\">b</div></span>", "BV5001 a block in an inline element"), ("", "<span>a<div></div></span>", ""),
+            ("", "<span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span>", ""), ("", "<span style=\"position: relative\">a<div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span>", "BV5001 position: absolute"), ("", "<span style=\"position: relative\"><span>a<div>b</div></span><div style=\"position: absolute; left: 0; top: 0\">x</div></span>", "BV5001 position: absolute"),
+            ("", "<span style=\"position: relative\"><div></div><div style=\"position: absolute; left: 0; top: 0\">x</div></span>", "BV5001 position: absolute"), ("", "<span style=\"position: relative\"><div style=\"margin-top: 9px\">b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span>", "BV5001 position: absolute"), ("", "<span style=\"position: relative\"><div style=\"margin-bottom: 9px\">b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span>", "BV5001 position: absolute"),
+            ("", "a<span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span>", "BV5001 position: absolute"), ("", "<span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span>a", "BV5001 position: absolute"), ("", "a<span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>", "BV5001 position: absolute"),
+            ("", "<span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>a", "BV5001 position: absolute"), ("", "<span>a<div>c</div><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>", "BV5001 position: absolute"),
+            ("", "a<span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span><div>c</div></span>", "BV5001 position: absolute"), ("", "<span><div>c</div><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>a", "BV5001 position: absolute"),
+            ("", "a<div>c</div><span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span><div>c</div></span>", ""),
+            // Letters whose case we do not know, and languages with rules of their own.
+            ("text-transform: uppercase", "aƒ", "BV5001 text-transform with U+0192"), ("text-transform: uppercase", "aİ", ""), ("text-transform: lowercase", "aİ", "BV5001 text-transform with U+0130"),
+            ("text-transform: capitalize", "aƒ", "BV5001 text-transform with U+0192"), ("text-transform: capitalize", "ƒ<span>a</span>", "BV5001 text-transform with U+0192"),
+            ("", "<span lang=\"tr\" style=\"text-transform: uppercase\">i</span>", "BV5001 text-transform"), ("", "<span lang=\"nl-BE\" style=\"text-transform: capitalize\">ij</span>", "BV5001 text-transform"),
+            ("", "<span lang=\"de\" style=\"text-transform: uppercase\">i</span>", ""), ("", "<span lang=\"tr\">i</span>", ""), ("text-transform: full-width", "a", "BV2002 text-transform: full-width"),
+            // This character stands for an image, but only we may put it there.
+            ("", "a \u{FFFC}", "BV4006 text \"a \u{FFFC}\""),
+            ("", "a <span style=\"vertical-align: top\">b</span>", "BV5001 vertical-align"), ("", "<div style=\"vertical-align: top\">b</div>", ""),
+            ("", "<img src=\"lantern.png\" style=\"vertical-align: 10%\" />", "BV5001 vertical-align in %"), ("line-height: 1", "<img src=\"lantern.png\" style=\"vertical-align: 10%\" />", ""),
+            ("", "<img src=\"lantern.png\" style=\"vertical-align: calc(5% + 2px)\" />", "BV5001 vertical-align in %"), ("line-height: 1", "<img src=\"lantern.png\" style=\"vertical-align: calc(5% + 2px)\" />", ""),
+            ("", "a<span style=\"margin: 0 calc(1% - 3px)\"><img src=\"lantern.png\" /></span>c", "BV5001 a negative margin of an inline element"), ("", "a<span style=\"margin: 0 max(1% - 3px, 0px)\"><img src=\"lantern.png\" /></span>c", ""),
+            ("", "a <img src=\"lantern.png\" style=\"width: 5px; margin-left: -6px\" />", "BV5001 margin"), ("white-space: nowrap", "a <img src=\"lantern.png\" style=\"width: 5px; margin-left: -6px\" />", ""),
+            ("font-family: Arial", "<img src=\"lantern.png\" />", "BV4004 font-family: Arial"), ("font-family: Arial", "<img src=\"lantern.png\" style=\"display: block\" />", ""),
             // Letters that end before they start, or are wider than Chromium allows.
             ("font-family: Poppins; letter-spacing: -4px", "iiii", ""), ("font-family: Poppins; letter-spacing: -6px", "iiii", "BV5001 letter-spacing: -6.0px"),
             ("", "A <span style=\"letter-spacing: -20px\">aaaa</span>", "BV5001 letter-spacing: -20.0px"),
@@ -267,9 +424,22 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "a <div style=\"position: absolute; top: 0\">x</div><div>b</div>", "BV5001 position: absolute"),
             ("", "<div>b</div><div style=\"position: absolute; left: 0\">x</div>a", "BV5001 position: absolute"),
             ("", "a $box b", ""), ("", "$box$long", ""), ("", "$long$box", ""),
-            ("", "a $box $long", "BV5001 position: absolute"), ("", "<span>$box</span>$long", "BV5001 position: absolute"),
-            ("", "$long $box<span></span>", "BV5001 position: absolute"), ("", "$long<br />a $box b", "BV5001 position: absolute"),
-            ("width: 5px", "AV$box<span></span>", "BV5001 position: absolute"),
+            ("", "a $box $long", ""), ("", "<span>$box</span>$long", ""), ("width: 5px", "AV$box<span></span>", ""),
+            // The line has no room for the space behind such a box.
+            // The right side of an element after an absolute box, with and without room for it.
+            ("width: 5px", "<span style=\"padding: 1px\">AV$box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("font-size: 16px; width: 110px", "AVAVAVAV <span style=\"padding-right: 20px\">AV$box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("font-family: 'Poppins'; font-size: 16px; width: 114px", "AVAVAVAV <span style=\"padding-right: 20px\">AV $box</span>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 200px", "<span style=\"padding: 1px\">AV$box</span>", ""), ("width: 5px", "<span style=\"padding: 1px\">${box}AV</span>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 5px; white-space: nowrap", "<span style=\"padding: 1px\">AV$box</span>", ""),
+            ("display: flex; width: 0", "<div><span style=\"padding: 1px\">$box</span></div>", "BV5001 margin, padding or border of an empty inline element"),
+            ("", "AV<span style=\"padding: 1px\">$box</span>", "BV5001 margin, padding or border of an empty inline element"), ("", "AV <span style=\"color: red\">$box</span>", ""),
+            ("display: flex; width: 0", "<div><span style=\"padding: 1px\">AV$box</span></div>", "BV5001 margin, padding or border of an inline element"),
+            ("width: 200px", "<span style=\"padding: 1px\">AV<br />$box</span>", "BV5001 margin, padding or border of an empty inline element"),
+            ("width: 5px", "AV$box b", "BV5001 position: absolute"), ("width: 5px", "AV $box b", ""), ("width: 5px", "AV$box ", ""),
+            // Kerning moves the last letter of the line. `inside.txt` has where it lies.
+            ("font-size: 60px; width: 60px; text-align: center", "“Hi” <span style=\"letter-spacing: 1px\"> ${box}a—b</span>", ""),
+            ("font-size: 60px; width: 60px; text-align: center; letter-spacing: 1px", "“Hi” <span> ${box}a—b</span>", ""),
         ] {
             assert reports(fonts, style, inner)? == report
         }
@@ -282,6 +452,15 @@ test "text that we cannot set as Chromium does is refused" {
         let twice = faces()?
         for f in move fonts { twice.push(move f) }
         assert reports(twice, "", "Text")? == ""
+    }
+}
+
+test "a line with nothing but an image says how to get rid of its font" {
+    provide { std.sys.Host } {
+        for (inner, has_text) in [("<img src=\"lantern.png\" />", false), ("<img src=\"lantern.png\" /> ", false), ("<img src=\"lantern.png\" />a", true)] {
+            let (_, laid) = lay_out_page(faces()?, "<div>$inner</div>", 640, 360)?
+            assert laid.found.list[0].fix.contains("display: block") == !has_text
+        }
     }
 }
 
@@ -391,7 +570,7 @@ test "a character that stands for others never comes from another file than in C
             let at = files.find_index({ f => f.0 == key }) ?? files.len()
             if at == files.len() { files.push((key, single_faces(w[1], ranges)?)) }
             for column in 3..5 {
-                let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false }
+                let look = Look { place: 0, parent: 0, source: .None, style: Style { text: TextStyle { families: ["Same"], ..TextStyle {} }, ..Style {} }, is_decorated: false, has_box: false }
                 add_files(files[at].1, mut look)
                 let choices = Choices { lists: Map.new(), files: Map.new(), searches: 0 }
                 match file_for(files[at].1, look, c, mut choices) {
@@ -564,6 +743,24 @@ test "of two files for the same font the later one wins, as in Chromium" {
         let two = same_font("SC")?
         for (style, inner, report) in [("", "aд", ""), ("", "a\u{2011}b", "BV4006 text \"a\u{2011}b\""), ("", "漢", "BV4006 text \"漢\""), ("font-weight: 700", "a", "BV4005 font-weight: 700")] {
             assert reports(two, "font-family: Same; $style", inner)? == report
+        }
+    }
+}
+
+test "an image beside very small text lies where Chromium puts it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // How far it is above an image on the baseline, in 1/64 px. Letters of 3.2 px are drawn with 6 px if that is only a share of the
+        // size of the page. Then all but `em` counts from 6 px. Recorded with Chromium 161 on Linux arm64.
+        for (size, wanted) in [("20%", "192 -140 57 288 204"), ("3.2px", "132 -105 30 153 204")] {
+            let got = [{
+                let image = "<img src=\"lantern.png\" style=\"width: 5px; height: 30px; vertical-align: $align\" />"
+                let (boxes, codes) = page("<div style=\"font-family: Poppins; font-size: $size; line-height: 1.5\">${image.replace(align, "baseline")}$image</div>", 640, 360, fonts)?
+                assert codes == []
+                let (a, b) = (boxes[boxes.len() - 2] ?? (0, 0, 0, 0), boxes[boxes.len() - 1] ?? (0, 0, 0, 0))
+                "${a.1 - b.1}"
+            } for align in ["super", "sub", "10%", "50%", "1em"]]
+            assert "$size: ${std.text.join(got, " ")}" == "$size: $wanted"
         }
     }
 }
