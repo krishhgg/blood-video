@@ -284,7 +284,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),
         "background-color" => {
             c.style.background_is_current = v.take_word("currentcolor")
-            c.style.background = if c.style.background_is_current { current.painted()? } else { read_color(mut v, current)? }
+            c.style.background_wide = .None
+            c.style.background = if c.style.background_is_current { current.painted()? } else { read_kept_color(mut v, current, mut c.style.background_wide)? }
         },
         // CSS Backgrounds 4, section 2.4. The other boxes change where the picture ends.
         "background-clip" => {

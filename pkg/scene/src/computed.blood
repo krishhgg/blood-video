@@ -1,0 +1,152 @@
+/// The computed values that a script gets from `getComputedStyle`: CSSOM, https://www.w3.org/TR/cssom-1/#resolved-values.
+/// Only `background-color`, `display` and `animation-name` so far. The texts are those of `testdata/color-texts.tsv`,
+/// `testdata/computed-names.tsv` and `testdata/animation-names.tsv`, recorded in Chromium.
+namespace bvideo.scene
+
+/// We cannot tell the value. The reason is a sentence for the user.
+pub struct NoValue { pub reason: str }
+
+/// The computed value of a property of the element with this id, as a browser writes it.
+///
+/// `running animations` is no property but a question of our own: the names of the animations that the element or anything in it
+/// has, or `none`. A browser sends events for these, and they bubble: CSS Animations Level 1, section 5. Those that are over count too, as
+/// long as the element names them. One of them can have started and ended between two frames, and its events must not be missed.
+///
+/// `t` is the tree and `found` the findings that belong to these styles, see [[styles_now]]. `before` are the styles of the last moment at which
+/// a browser would have looked at them: the last question, or the end of the last frame. None if there was none. A transition can start
+/// between the two, and the value is then on its way. Who asks also has to report [[Styled.transitions_from]], because the next question
+/// no longer sees that change.
+pub fn Styled.computed(s: Styled, t: Tree, found: Findings, before: Option<Styled>, id: u32, name: str) -> str fails { NoValue } {
+    if !(name is "background-color" | "display" | "animation-name" | "running animations") { fail NoValue { reason: "we have no computed value for `${shortened(name)}`, only for `background-color`, `display` and `animation-name`" } }
+    // What a rule or a declaration with an error would have changed is not known.
+    for d in found.list { if d.severity == .Error { fail NoValue { reason: "the page has an error, so its styles could be wrong: ${d.message}" } } }
+    let place = try { place_of(t, id)? } catch { _ => fail NoValue { reason: "the element is not in the page" } }
+    if name == "running animations" { return s.animations_in(t, place)? }
+    let .Some(kept) = s.elements.lookup(place) else { fail NoValue { reason: "the element has no box, for example because of `display: none`" } }
+    if kept.style.lost_values { fail NoValue { reason: "it is an inline element with a block in it, and we do not keep its own values" } }
+    if name == "display" { return display_text(kept.style, t.node(place).text)? }
+    if name == "animation-name" { return animation_text(kept.style)? }
+    if before is .Some(old) && s.starts_background(t, old, place) { fail NoValue { reason: "a transition starts here, and a browser goes to the new colour by its own clock and not by the frame" } }
+    let .Some(color) = kept.style.background_wide else { fail NoValue { reason: "we do not know how a browser writes this colour: only names, `#`, `rgb()`, `hsl()`, `hwb()` and `oklch()` with plain numbers are known" } }
+    color.text() ?? fail NoValue { reason: "we do not know how a browser writes this colour: a number in it is too small" }
+}
+
+/// Whether a transition of the background colour starts at this element or at one around it, whose colour it could `inherit`.
+priv fn Styled.starts_background(s: Styled, t: Tree, before: Styled, place: u64) -> bool {
+    let at = place
+    while at != ROOT && at != NONE {
+        if before.elements.lookup(at) is .Some(old) { if s.elements.lookup(at) is .Some(new) {
+            // One that was put in another place starts none: recorded, see [[Styled.transitions_from]].
+            if old.since == new.since { if started(old.style, new.style).contains("background-color") { return true } }
+        } }
+        at = t.nodes[at].parent
+    }
+    false
+}
+
+/// Also those of a `::before` and `::after`, which stand after all places of the tree. What has no box has no animation.
+priv fn Styled.animations_in(s: Styled, t: Tree, top: u64) -> str fails { NoValue } {
+    let names: Vec<str> = []
+    for key in s.order {
+        let place = if key >= PARTS { (key - PARTS) / 2 } else { key }
+        while place != top && place != ROOT && place != NONE { place = t.nodes[place].parent }
+        if place != top { continue }
+        let .Some(kept) = s.elements.lookup(key) else { continue }
+        if kept.style.lost_values { fail NoValue { reason: "an inline element in it has a block in it, and we do not keep whether it has an animation" } }
+        for motion in kept.style.motion { for one in motion.running { if !names.contains(one.name) { names.push(one.name.clone()) } } }
+    }
+    if names.is_empty() { "none" } else { std.text.join(names, ", ") }
+}
+
+/// By CSS Display Module Level 3, section 2.7, what is absolute or in a flex box is a block. The box has that already.
+priv fn display_text(s: Style, tag: str) -> str fails { NoValue } {
+    if tag == "button" && (s.is_list_item || (s.told_display ?? s.display) == .Inline) { fail NoValue { reason: "a browser has rules of its own for `display` on a <$tag>" } }
+    if s.is_list_item { return "list-item" }
+    match s.told_display ?? s.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" }
+}
+
+/// CSS Animations Level 1, section 3.1, https://www.w3.org/TR/css-animations-1/#animation-name. Also of one that has ended, or that has
+/// no `@keyframes`. A name that needs an escape or quotes has no recorded rule.
+priv fn animation_text(s: Style) -> str fails { NoValue } {
+    let names = motion_of(s).animations.clone()
+    for name in mut names {
+        if name.is_empty() { name = "none" } else if !is_plain_name(name) { fail NoValue { reason: "we do not know how a browser writes the name `${shortened(name)}`" } }
+    }
+    std.text.join(names, ", ")
+}
+
+/// Whether a browser writes the name as it is, without quotes and without a backslash.
+priv fn is_plain_name(name: str) -> bool {
+    let b = std.bytes.of_str(name)
+    let first = if b[0] == '-' && b.len() > 1 { b[1] } else { b[0] }
+    if !(is_name_start(first) || (first == '-' && b.len() > 1)) { return false }
+    for c in b { if !is_name(c) { return false } }
+    !(name.lower() is "inherit" | "initial" | "unset" | "revert" | "revert-layer" | "revert-rule" | "default" | "none")
+}
+
+/// Whether a colour is next that is a name, `#` or one of these functions with nothing but numbers in it.
+fn Values.is_plain_color(v: Values) -> bool {
+    for i in v.at..v.tokens.len() {
+        match v.tokens[i] {
+            .Open(name) => if i > v.at || !(name == "rgb" || name == "rgba" || name == "hsl" || name == "hsla" || name == "hwb" || name == "oklch") { return false },
+            .Word { name, .. } => if i > v.at && name != "none" { return false },
+            _ => {},
+        }
+    }
+    true
+}
+
+/// Whether the form of the colour is a recorded one.
+fn Wide.has_text(w: Wide) -> bool { (w.is_old && !w.has_unsure_alpha) || w.space is .Oklch }
+
+/// None if a number in it has no recorded form.
+fn Wide.text(w: Wide) -> Option<str> {
+    if !w.is_old {
+        let parts: Vec<str> = []
+        for part in w.x { parts.push(channel_text(part)?) }
+        let alpha = channel_text(w.alpha)?
+        return .Some("oklch(${std.text.join(parts, " ")}${if alpha == "1" { "" } else { " / $alpha" }})")
+    }
+    let c = converted(w.space, .Srgb, w.numbers())
+    let bytes = "${channel(c[0] * 255.0)}, ${channel(c[1] * 255.0)}, ${channel(c[2] * 255.0)}"
+    let alpha = channel((w.alpha ?? 0.0) * 255.0)
+    .Some(if alpha == 255 { "rgb($bytes)" } else { "rgba($bytes, ${byte_share(alpha)})" })
+}
+
+/// CSSOM, https://www.w3.org/TR/cssom-1/#serialize-an-alphavalue: two decimals if they lead back to the same byte, else three.
+priv fn byte_share(alpha: u8) -> str {
+    let share = alpha.to_f64() / 255.0
+    let two = (share * 100.0 + 0.5).floor()
+    if channel(two / 100.0 * 255.0) == alpha { decimal(two.to_i64(), 2) } else { decimal((share * 1000.0 + 0.5).floor().to_i64(), 3) }
+}
+
+/// Recorded: a number of 32 bits, with the six digits that count.
+priv fn channel_text(part: Option<f64>) -> Option<str> {
+    let .Some(n) = part else { return .Some("none") }
+    let x = n.to_f32().to_f64()
+    if x == 0.0 { return .Some("0") }
+    // A smaller one is written with an exponent.
+    if !(x >= 0.000001 && x < 1000.0) { return .None }
+    let (places, scaled) = (3u64, x * 1000.0)
+    while scaled < 99999.5 {
+        places += 1
+        scaled = x * power_of_ten(places)
+    }
+    .Some(decimal((scaled + 0.5).floor().to_i64(), places))
+}
+
+priv fn power_of_ten(n: u64) -> f64 {
+    let out = 1.0
+    for _ in 0..n { out *= 10.0 }
+    out
+}
+
+/// `n` with so many of its digits after the point, without the zeros at the end.
+priv fn decimal(n: i64, places: u64) -> str {
+    let digits = "$n"
+    while digits.len() <= places { digits = "0$digits" }
+    let point = digits.len() - places
+    let end = digits.len()
+    while end > point && digits.byte(end - 1) == '0' { end -= 1 }
+    if end == point { digits[..point].clone() } else { "${digits[..point]}.${digits[point..end]}" }
+}

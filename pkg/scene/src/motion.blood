@@ -340,7 +340,7 @@ priv fn shadows_differ(a: Vec<Shadow>, b: Vec<Shadow>) -> bool {
 }
 
 /// The properties of an element for which a browser starts a transition, if its style was `before`.
-priv fn started(before: Style, after: Style) -> Vec<str> {
+fn started(before: Style, after: Style) -> Vec<str> {
     if !can_move(after) { return [] }
     // Section 3: what an animation moves is no change.
     let is_moved: fn(Style, str) -> bool = { s, name => !s.motion.is_empty() && s.motion[0].moved.any({ one => bvideo.css.is_shared(one, name) }) }

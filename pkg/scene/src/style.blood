@@ -240,6 +240,8 @@ pub struct Style {
     pub background: bvideo.contract.Color = CLEAR
     /// Whether it is `currentcolor`.
     priv background_is_current: bool = false
+    /// The background colour as it was written, for [[Styled.computed]]. None if we have no recorded text for its form.
+    priv background_wide: Option<Wide> = .Some(CLEAR_TEXT)
     /// `background-clip: text`: the background is seen only where the letters are.
     pub clips_to_text: bool = false
     /// The gradients and pictures behind the box.
@@ -248,6 +250,10 @@ pub struct Style {
     /// A `<button>` is as wide as its contents in a block, and centres them vertically. Everything else about it is in
     /// `own_styles`.
     is_button: bool = false
+    /// Whether this is what is left of an inline element with a block in it. See `as_block`.
+    lost_values: bool = false
+    /// What `display` was before the box became a block, if a browser still tells that. Scripts ask for it, and children can inherit it.
+    told_display: Option<Display> = .None
     /// What `border` is made from. Children can inherit it.
     priv sides: Four<Side> = NO_SIDES
     /// Whether one of the colours was made from `currentcolor`, as in `color-mix()`.

@@ -124,6 +124,9 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             to.background_is_current = a.background_is_current && b.background_is_current
             if colors_move && a.background_is_current != b.background_is_current { fail BadValue {} }
             to.background = mix_color(a.background, b.background, p)
+            // How a browser writes a colour between two others is not recorded. If both are the same, only an old form keeps its
+            // text: `oklch()` becomes `oklab()`, also at both ends, because CSS Color 4 mixes it there.
+            to.background_wide = if a.background_wide is .Some(w) && w.is_old && a.background_wide == b.background_wide { .Some(w.clone()) } else { .None }
         },
         "border-top-left-radius" => to.corners.a = mix_corner(a.corners.a, b.corners.a, p)?,
         "border-top-right-radius" => to.corners.b = mix_corner(a.corners.b, b.corners.b, p)?,

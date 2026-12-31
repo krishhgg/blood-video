@@ -194,6 +194,22 @@ priv fn amount_product(mut v: Values, origin: Option<Origin>, depth: u64) -> Amo
     out
 }
 
+/// Chromium multiplies some alphas by 255 with 32 bits. This is the same number, or if that leads to another step of 255, one on the
+/// right side of the border between the two. The second value says whether `getComputedStyle` can name another step than the
+/// one that is painted. In the recording that was seen up to 0.00003 below a border. Where it ends is not known, so everything up to
+/// 0.0001 below a border counts as unsure.
+priv fn alpha_in_32_bits(share: f64) -> (f64, bool) {
+    let product = (share.to_f32() * 255.0f32).to_f64()
+    let exact = share.to_f32().to_f64() * 255.0
+    let border = exact.floor() + 0.5
+    let step = channel(product)
+    let near = if channel(share * 255.0) == step { share } else { beside_border(step, channel(share * 255.0) < step) }
+    (near, exact < border && border - exact < 0.0001)
+}
+
+/// An alpha that is rounded to `step`, very close to the one below it, or above it.
+priv fn beside_border(step: u8, is_low_end: bool) -> f64 { if is_low_end { (step.to_f64() - 0.5) / 255.0 + 0.0000001 } else { (step.to_f64() + 0.5) / 255.0 - 0.0000001 } }
+
 /// Any colour function but `color-mix()`. `from` makes it a relative colour.
 priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wide fails { BadValue } {
     let (space, letters, whole): (ColorSpace, str, [f64; 3]) = match name {
@@ -231,12 +247,23 @@ priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wi
         if (p.unit == .Angle && hue != .Some(i)) || (p.unit == .Percent && hue == .Some(i)) { fail BadValue {} }
         x[i] = .Some(if p.unit == .Percent { p.n * whole[i] / 100.0 } else { p.n })
     }
+    let is_unsure = false
     let alpha: Option<f64> = if origin is .Some(o) { o.alpha } else { .Some(1.0) }
     if !v.take(.Close) {
         v.expect(if commas { .Comma } else { .Slash })?
+        let cut = v.cut_number()
         alpha = if read_component(mut v, origin)? is .Some(p) {
             if p.unit == .Angle { fail BadValue {} }
-            .Some(std.f64.clamp(if p.unit == .Percent { p.n / 100.0 } else { p.n }, 0.0, 1.0))
+            let share = std.f64.clamp(if p.unit == .Percent { p.n / 100.0 } else { p.n }, 0.0, 1.0)
+            // Recorded, see `testdata/alpha-texts.tsv`.
+            // A `calc()` is no single number, so nothing of it is cut.
+            if start.is_some() || name == "color" || !is_srgb(space) { .Some(share) } else if letters != "hwb" && p.unit != .Percent && cut is .Some(c) {
+                .Some(std.f64.clamp(c, 0.0, 1.0))
+            } else if letters == "rgb" && commas { .Some(share) } else {
+                let (near, unsure) = alpha_in_32_bits(share)
+                is_unsure = unsure
+                .Some(near)
+            }
         } else {
             .None
         }
@@ -247,7 +274,7 @@ priv fn read_function(mut v: Values, name: str, current: Wide, depth: u64) -> Wi
     if commas && (is_missing || (letters == "rgb" && percents % 3 != 0) || (letters == "hsl" && percents != 2)) { fail BadValue {} }
     if hue is .Some(i) && x[i] is .Some(n) { x[i] = .Some(n.rem_euclid(360.0)) }
     if space is .Lch | .Oklch && x[1] is .Some(n) { x[1] = .Some(std.f64.max(n, 0.0)) }
-    let out = Wide { space, x, alpha, is_old: false }
+    let out = Wide { space, x, alpha, is_old: false, has_unsure_alpha: is_unsure }
     if name == "color" { return out }
     if !is_srgb(space) { return out.with_limited_light() }
     if start.is_some() {

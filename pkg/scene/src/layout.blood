@@ -410,11 +410,20 @@ pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, h
 
 /// What [[Laid.styled]] gives, for a frame that is not drawn. It places nothing, and reports nothing.
 pub fn style_only(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, time: f64, before: Option<Styled> = .None) -> Styled {
+    let (now, _) = styles_now(t, images, faces, width, height, sheets, time, before)
+    now
+}
+
+/// The same with all that was reported on the way. With an error in it a style can be wrong.
+pub fn styles_now(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets, time: f64, before: Option<Styled> = .None) -> (Styled, Findings) {
     let (built, outside) = build_in(t, images, faces, width, height, sheets, false, .Some(time), before, [])
     if built.found.asks_container && built.boxes.any({ b => b.style.contained != .No }) {
-        return lay_out_in(t, images, faces, width, height, sheets, false, .Some(time), before).styled(t)
+        let laid = lay_out_in(t, images, faces, width, height, sheets, false, .Some(time), before)
+        let now = laid.styled(t)
+        return (now, laid.found)
     }
-    styled_of(built.boxes, outside, built.matches.part_owners, t)
+    let now = styled_of(built.boxes, outside, built.matches.part_owners, t)
+    (now, built.found)
 }
 
 priv fn match_with(t: Tree, styles: bvideo.css.Styles, width: u32, height: u32, mut found: Findings) -> Matches {

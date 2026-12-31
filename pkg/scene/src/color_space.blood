@@ -17,6 +17,8 @@ pub struct Wide {
     /// Whether it has one of the forms from before the wide spaces: a name, `#`, `rgb()`, `hsl()` or `hwb()`
     /// without `none`. #interpolation-space: only between these a gradient without a named space is in sRGB.
     pub is_old: bool
+    /// Whether a browser can write another alpha than the one it paints. See `alpha_in_32_bits`.
+    pub has_unsure_alpha: bool = false
     /// `x` once more for each case of [[Bend]], if the errors of the numbers of Chromium matter for it.
     priv others: Vec<Numbers> = []
 }
@@ -25,6 +27,9 @@ pub struct Wide {
 priv struct Numbers { x: [Option<f64>; 3] }
 
 priv const BLACK_TEXT: Wide = Wide { space: .Srgb, x: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: .Some(1.0), is_old: true }
+
+/// `transparent`
+priv const CLEAR_TEXT: Wide = Wide { space: .Srgb, x: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: .Some(0.0), is_old: true }
 
 /// Largest number in a colour, so that nothing here gets infinite.
 priv const MAX_CHANNEL: f64 = 100_000_000.0
@@ -499,12 +504,18 @@ fn Wide.pixels(w: Wide) -> [f64; 3] fails { BadValue } {
     c
 }
 
+/// With 32 bits, and still rounded to the same step of 255.
+priv fn painted_alpha(alpha: f64) -> f32 {
+    let (step, short) = (channel(alpha * 255.0), channel(alpha.to_f32().to_f64() * 255.0))
+    if short == step { alpha.to_f32() } else { beside_border(step, short < step).to_f32() }
+}
+
 /// The colour that is painted. The old forms have 8 bits. The others are not rounded, and each channel is cut to
 /// what sRGB has.
 fn Wide.painted(w: Wide) -> bvideo.contract.Color fails { BadValue } {
     let alpha = w.alpha ?? 0.0
     let c = converted(w.space, .Srgb, w.numbers())
-    if w.is_old { return bvideo.contract.Color.from_srgb8(channel(c[0] * 255.0), channel(c[1] * 255.0), channel(c[2] * 255.0), alpha.to_f32()) }
+    if w.is_old { return bvideo.contract.Color.from_srgb8(channel(c[0] * 255.0), channel(c[1] * 255.0), channel(c[2] * 255.0), painted_alpha(alpha)) }
     let out: [f64; 3] = [0.0, 0.0, 0.0]
     for i in 0..3 {
         if !(c[i].abs() <= MAX_CHANNEL) { fail BadValue {} }
