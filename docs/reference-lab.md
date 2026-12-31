@@ -79,7 +79,7 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 
 `boxes-in-text.html` has 30 cells with captions and marked words: padding, borders, round corners, gradients and shadows on inline elements over one to four lines, margins, `position: relative` with and without a `z-index`, and text whose baseline depends on the box around it. The same 64 of 255 hold.
 
-`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. A border whose edge is counted once too often or too seldom makes far more.
+`boxes-in-moved-text.html` has six such elements without visible text, each moved by five different parts of a pixel, and six with a shadow on one line. Round corners may be 72 of 255 off, and at most 200 bytes more than 16. One pixel may be 76 off, the one at 112,97: a round corner that is cut at the clip, see "Round corners cut by a clip" in [drawing.md](drawing.md#known-differences). A border whose edge is counted once too often or too seldom makes far more.
 
 ### Thin boxes and their shadows
 

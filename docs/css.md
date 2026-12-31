@@ -174,7 +174,8 @@ Clips, corners and scales still differ from Chromium in single pixels at edges. 
 | A round corner that `overflow: hidden` cuts through. A box that is 3 off without the cut was 32 off with it. | 38 |
 | Round borders of 1 px, see "Rounded borders" in [drawing.md](drawing.md) | 100 |
 | Round boxes with a colour under a translucent border or a gradient, at 14 px and a radius of 4 px | 47 |
-| Round corners of an inline element over several lines with a gradient and a border | 109 |
+| Round corners of an inline element over several lines with a gradient and a border. In 173 new elements on whole pixels it was up to 101. The largest difference of each was 55 in the middle, and more than 72 in 20. With square corners it was at most 1 in 180. | 109 |
+| Round corners of an inline element on one line with a gradient and a border. In 240 elements the largest difference of each was 55 in the middle, and more than 72 in 41. | 116 |
 | Round corners of images and of boxes with `overflow: hidden`, and all round corners under a scale. Where a border of the browser's own tiles goes through the corner it was 84. With the box moved by 30 px, off that border, the browser's pixel changed by 84 and was 1 off from ours. | 45 |
 | A blurred shadow that is scaled, if one of its edges lies exactly between two pixels. The last digit then decides where Chromium ends it, so the same box can have another shadow at another place of the page, and its other edges can change too. **There is no warning for this.** We saw it in 1 of 71 shadows with a stretch of up to 4 to 1, in 42 pixels. | 153 |
 
