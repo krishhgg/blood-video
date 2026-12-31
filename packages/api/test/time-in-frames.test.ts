@@ -674,3 +674,32 @@ test("a listener for resize gives the same numbers or the same error for frames 
     for (const frame of [1, 3]) assert.deepEqual(await second(scene, frame), inOrder[frame], `${scene}, frame ${frame} of the second of two workers`);
   }
 });
+
+test("a known limit: wrong numbers without a message, see README.md", async () => {
+  const script = await scriptOf(`
+    let c = 0, d = 0, e = 0, k = 0;
+    const Effects = memo(() => h("i", null, e)), Calls = memo(() => h("i", null, k));
+    const listens = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+    const scenes = {
+      EverySecond: () => { const frame = useCurrentFrame(); const [n, set] = useState(0); listens(() => { c++; set(Math.floor(c / 2)); }); return h("p", null, frame + " " + n); },
+      EveryThird: () => { const frame = useCurrentFrame(); const [n, set] = useState(0); listens(() => { if (++d % 3 === 0) set((n) => n + 1); }); return h("p", null, frame + " " + n); },
+      Moves: () => { const frame = useCurrentFrame(); const now = useRef(0); now.current = frame; const [n, set] = useState(0); listens(() => { k++; set(now.current * window.innerWidth); }); return h("p", null, frame + " " + n + " ", frame < 3 ? "-" : h(Calls)); },
+      EffectCounts: () => { const frame = useCurrentFrame(); listens(() => {}); useEffect(() => { e++; }); return h("p", null, frame + " ", frame < 3 ? "-" : h(Effects)); },
+    };`);
+  // All of these are wrong. With a repair, the first list has to become the second one, or an error.
+  const ours: Record<string, string[]> = {
+    EverySecond: ["0 0", "1 1", "2 2", "3 3", "4 4", "5 5", "6 6"],
+    EveryThird: ["0 0", "1 0", "2 1", "3 1", "4 2", "5 2", "6 3"],
+    Moves: ["0 0 -", "1 6 -", "2 12 -", "3 18 5", "4 24 5", "5 30 5", "6 36 5"],
+    EffectCounts: ["0 -", "1 -", "2 -", "3 5", "4 5", "5 5", "6 5"],
+  };
+  const observed = JSON.parse(readFileSync(join(import.meta.dirname, "observed-memo.json"), "utf8")) as Record<string, string[]>;
+  for (const [scene, texts] of Object.entries(ours)) {
+    const show = viewer(await open(script));
+    for (const [frame, wanted] of texts.entries()) {
+      const { text, diagnostics } = await show(scene, frame);
+      assert.deepEqual([text, errors(diagnostics)], [wanted, []], `${scene}, frame ${frame}`);
+    }
+    assert.notDeepEqual(texts, observed[scene], scene);
+  }
+});
