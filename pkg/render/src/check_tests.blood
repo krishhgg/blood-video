@@ -358,6 +358,17 @@ test "a bundle that does not say whether it made a frame is from another version
     }
 }
 
+test "a shape that is too large is said without its command" {
+    let said: fn(bvideo.draw.Error) -> str = { e =>
+        let d = cannot_draw(e)
+        "${d.code} ${d.feature}: ${d.message}. ${d.fix}"
+    }
+    assert said(.TooFar { command: 3 }) == "BV5011 path: a shape has a point too far outside of the video. Use smaller scales, or points that are closer to the video."
+    assert said(.TooManyEdges { command: 3 }) == "BV5011 path: one frame has too many curves and lines in its shapes. Draw fewer or simpler shapes."
+    assert said(.TooManyRows { command: 3 }) == "BV5011 path: the outlines of the shapes in one frame are too long together. Draw fewer, smaller or simpler shapes."
+    assert said(.TooManyCopies { command: 3 }) == "BV5011 <img> or background-image: one frame shows too many large pictures at a smaller size, or repeats gradients in too large tiles. Use picture files with fewer pixels or smaller tiles, or show fewer at once."
+}
+
 test "what the painter does not support is passed on in its own words" {
     let said = [cannot_draw(bvideo.draw.Error.Unsupported { command, why: "paths are not drawn yet" }) for command in [1u64, 7]]
     assert said[0].code == "BV5011" && said[0].message.contains("paths are not drawn yet") && !said[0].fix.is_empty()

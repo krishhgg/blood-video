@@ -94,7 +94,7 @@ test "what is wrong with a whole project keeps its code, source, fix and stack" 
     let said = [(name.clone(), std.text.join(["${f.diagnostic.code} ${f.diagnostic.feature}: ${f.diagnostic.message} | ${f.diagnostic.fix} | ${if f.diagnostic.source is .Some(p) { "${p.file}:${p.line}:${p.column}" } else { f.stack.clone() }}" for f in list], "\n")) for (name, list) in told]
     assert said == [
         ("twice", "BV3010 composition \"A\": more than one composition has this id | Give each one its own id. | ")
-        ("throws", "BV3001 component: it threw an error: Error: no |  | Error: no")
+        ("throws", "BV3001 component: it threw an error: Error: no | It happened in a component named Throws. | Error: no")
         ("waits", "BV3009 data: the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers | Call continueRender() with the handle, also after an error. | ")
         ("wrong", "BV3010 <Composition id=\"A\">: width must be a whole number above 0, but is 0 | Correct width. | src/Root.tsx:7:3")
     ]
