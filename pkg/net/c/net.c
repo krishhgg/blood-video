@@ -535,8 +535,9 @@ static int32_t problem_of(const Request *r) {
     case CURLE_OPERATION_TIMEDOUT:
         return BVNET_TIMEOUT;
     case CURLE_PEER_FAILED_VERIFICATION:
-    case CURLE_SSL_CACERT_BADFILE:
         return BVNET_CERTIFICATE;
+    case CURLE_SSL_CACERT_BADFILE:
+        return BVNET_NO_TRUST;
     default:
         return BVNET_BROKEN;
     }

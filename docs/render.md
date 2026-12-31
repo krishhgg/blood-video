@@ -37,7 +37,7 @@ This is not all of it. Before it writes a frame, the command checks the project 
 
 The arguments are those of [Remotion's `render`](https://www.remotion.dev/docs/cli/render). Each one that this command does not follow is named.
 
-`<entry>` is the entry file of a project, or a folder with a `bundle.json`. A first argument without a dot or a slash is the composition, unless it is such a folder. Then the bundler looks for the entry file of the project in the current folder: the one that `setEntryPoint` names, or a usual one such as `src/index.ts`. For an entry file the command starts `node packages/dev-bundler/src/cli.ts`, so it has to run in this repository, and needs Node. For a bundle it needs neither.
+`<entry>` is the entry file of a project, or a folder with a `bundle.json`. A first argument without a dot or a slash is the composition, unless it is such a folder: an [id](https://www.remotion.dev/docs/composition#id) has only letters, digits and `-`. The entry has to be given: this version does not look for the entry file, and stops with BV6023. For an entry file the command starts `node packages/dev-bundler/src/cli.ts`, so it has to run in this repository, and needs Node. For a bundle it needs neither.
 
 `<composition>` can be left out if the project has only one. If it has more, the error lists their ids.
 
@@ -49,7 +49,7 @@ A name that ends with `.webm` gives a video, only on Linux: VP9 in BT.709 with t
 - **It is not transparent.** Behind a frame that one can see through it is black, as in Remotion's video without transparency. PNG files keep the transparency.
 - The encoder takes only even sizes. Another size is an error before any frame is made (BV6024).
 
-**This version writes no `.mp4`.** For such a name, or without a name, it stops before any work with BV6005, and shows the command that works here. Any other name is an error.
+**This version writes no `.mp4`.** For such a name, or without a name, which stands for [`out/<composition>.mp4`](https://www.remotion.dev/docs/config#setoutputlocation), it stops before any work with BV6005, and shows the command that works here. Any other name is an error.
 
 An option is written as `--name value` or `--name=value`.
 
@@ -58,7 +58,8 @@ An option is written as `--name value` or `--name=value`.
 | `--props <JSON or file.json>` | Props over the composition's `defaultProps`. Anything but a JSON object is refused before the project is bundled (BV3031). |
 | `--frames <first>-<last>` | Only these frames, both included. `100-` goes on to the end, and `5` is one frame. |
 | `--output <output>` | The same as `<output>` |
-| `--overwrite=false` | Stops if the output exists. `setOverwriteOutput(false)` in `remotion.config.ts` does the same, unless `--overwrite` is given. |
+| `--overwrite=false` | Stops if the output exists. |
+| `--overwrite` | Replaces an older folder of frames, or an older video. That is also what happens without this option, except in a project with a `remotion.config.ts` (or `.js`). [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) could be set there, and this version does not read it. So the command stops with BV6020 if the output exists, and asks for `--overwrite`. |
 | `--codec <h264 or vp9>` | Only says again what the output's name says: `.mp4` or `.webm`. Anything else is an error. |
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
 | `--no-network` | Loads nothing from the web. This version never does, with or without this option. |
@@ -71,9 +72,9 @@ An option is written as `--name value` or `--name=value`.
 
 Each is BV6023, and none shows its value.
 
-- **An error**, with exit code 2 and before any work, if another film would come out or other files would be read: `--scale`, `--every-nth-frame`, `--width`, `--height`, `--fps`, `--duration`, `--public-dir`, `--env-file`, `--config`, `--sequence`, `--image-format=none` and a `--pixel-format` with transparency. Also any option that is not known, a list for `--frames`, and an argument too many. All of them are named at once.
+- **An error**, with exit code 2 and before any work, if another film would come out or other files would be read: `--scale`, `--every-nth-frame`, `--width`, `--height`, `--fps`, `--duration`, `--public-dir`, `--env-file`, `--config`, `--sequence`, an `--image-format` other than `png` and `jpeg`, and a `--pixel-format` with transparency. Also any option that is not known, a list for `--frames`, and an argument too many. All of them are named at once.
 - **A warning** if it is the same film: `--crf`, `--x264-preset`, `--video-bitrate` and the other options for the quality, the sound, metadata, dark mode, flags of Chrome, and `--timeout`.
-- **Nothing** for what only says how the video is made, such as `--gl`, `--log`, `--hardware-acceleration` and `--browser-executable`, and for a value that changes nothing, such as `--scale=1`.
+- **Nothing** for what only says how the video is made, such as `--gl`, `--log`, `--hardware-acceleration` and `--browser-executable`, and for a value that changes nothing, such as `--scale=1`. `--color-space=default` is a warning, because in version 4 of Remotion it is BT.601.
 
 ## What it does
 
@@ -87,6 +88,18 @@ Each is BV6023, and none shows its value.
 Worker `k` of `n` makes the frames `k`, `k + n`, `k + 2n` and so on, in both 4 and 5. Each has its own JavaScript runtime, tree, drawer and caches. A frame of a correct project depends only on its number, so `n` changes nothing in the picture.
 
 **Memory for pictures.** The picture files of one frame may take 1 GiB when they are decoded, else the check stops with BV5011. Between frames a worker keeps up to 256 MiB of pictures and smaller copies, and reads the others again when they are needed. All of this is for each worker: at most 1.5 GiB, which are 1 GiB for the pictures of its frame, 256 MiB kept from earlier frames and 256 MiB for new smaller copies. It is that much only if a frame needs it. The number of workers is not chosen by the free memory.
+
+### See-through places in a video
+
+A video in `yuv420p` has no transparency, so what one can see through lies on black. Nothing writes a video yet, but the frames for one are prepared like this. A folder of PNG files keeps the transparency.
+
+Remotion's page about [shared-memory capture](https://www.remotion.dev/docs/shared-memory-capture) says it under "Image format and quality": "Other pixel formats composite transparent areas against black." We also recorded it, with Remotion 4.0.550 on Linux x86-64 on 30 December 2026. A film of our own, 320 by 240 and 6 frames long, has opaque boxes, boxes with an alpha of 0.1 to 0.9, a box in a group with an opacity of 0.5, and two shadows. It was rendered with `renderMedia()`, without a background and on black, and the planes of frame 3 of the two videos were compared.
+
+| Options of `renderMedia()` | Largest difference to the film on black |
+|---|---|
+| H.264 and VP9 with no other options and with `imageFormat: "png"`, H.264 also with `"jpeg"` | 0 |
+| H.264 and VP9 with `disableSharedMemoryCapture: true` | 0 |
+| Both with that and `imageFormat: "png"` | 197 of 255: half-transparent places have their full colour there. We do not follow this. |
 
 ## Problems
 
@@ -113,6 +126,12 @@ The check ends early after 20 different errors in one worker, after a frame that
 With `--overwrite=false` the command looks at the name of a video before the work. A file that gets this name during the work also stays, and the render ends with an error. Only a disk that cannot give a file two names, such as one with FAT, is different: there a file that another program makes in the last moment, between a look and the rename, is still replaced.
 
 **Ctrl-C** sets a flag that the workers read between frames. Then the temporary files are deleted. A worker inside JavaScript ends at the latest after the runtime's limit of 60 seconds, except in one long built-in call, which can run past it. If the process is killed, temporary files can stay, but never the final name. Their names are the output's name with `.part` or `.bundle` at the end.
+
+**While it works**, a terminal shows one line that is written over: `checking frame 120 of 900`, and then `frame 120 of 900`. Every frame is checked before the first one is drawn. The line is on standard error and changes at most ten times a second. The workers only count, and never wait for the terminal. It is cleared before anything else is printed, also after Ctrl-C. There is no such line with `--json`, if standard error is not a terminal, if `CI` is set, or with `TERM=dumb`.
+
+A render that worked ends with a line on standard output, except with `--json`: `Wrote out/film.webm: 900 frames, 30 s`.
+
+A program that starts this command can set `BLOOD_VIDEO_COMMAND` to what its user typed before `render`, such as `npx film`. The help and the advice in messages then name that. Without it they say `blood-video`.
 
 ## Only for projects that you trust
 

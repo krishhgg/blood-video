@@ -1,0 +1,39 @@
+namespace bvideo.contract
+
+/// The first step from Oklab to light: `p`, `q` and `r` in docs/contracts/display-list.md.
+@inline
+priv fn oklab_cones(l: f64, a: f64, b: f64) -> [f64; 3] {
+    [
+        l + 0.3963377773761749 * a + 0.2158037573099136 * b
+        l - 0.1055613458156586 * a - 0.0638541728258133 * b
+        l - 0.0894841775298119 * a - 1.2914855480194092 * b
+    ]
+}
+
+/// The linear light of red, green and blue for a colour in Oklab. The numbers are those of CSS Color 4, section 18, with
+/// the two matrices after the third powers multiplied together exactly, and then rounded to `f64`.
+@inline
+pub fn oklab_light(l: f64, a: f64, b: f64) -> [f64; 3] {
+    let v = oklab_cones(l, a, b)
+    let (p, q, r) = (v[0] * v[0] * v[0], v[1] * v[1] * v[1], v[2] * v[2] * v[2])
+    [
+        4.076741636075958 * p - 3.307711539258062 * q + 0.2309699031821045 * r
+        -1.268437973285032 * p + 2.6097573492876887 * q - 0.34131937600265727 * r
+        -0.004196076138675557 * p - 0.7034186179359363 * q + 1.7076146940746117 * r
+    ]
+}
+
+/// Whether a gradient in Oklab with this stop is refused: the colour lies outside of sRGB, and one of the three numbers of
+/// `oklab_cones` is closer to 0 than 0.1. Chromium mixes from another colour then, by a rule that we do not know. The
+/// limit is our own choice, with room. All colours of sRGB can be used.
+pub fn is_unsure_stop(l: f64, a: f64, b: f64) -> bool {
+    let near = false
+    for v in oklab_cones(l, a, b) { if !(v.abs() >= 0.1) { near = true } }
+    if !near { return false }
+    for v in oklab_light(l, a, b) {
+        let channel = srgb_encoded(v)
+        // A colour of sRGB can come out a last digit beside it.
+        if !(channel >= -0.001 && channel <= 1.001) { return true }
+    }
+    false
+}

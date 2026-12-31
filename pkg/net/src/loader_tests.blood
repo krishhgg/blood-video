@@ -185,6 +185,28 @@ test "the own computer and http:// need the user's word" {
     }
 }
 
+test "an address is loaded once, however it is written" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config {}, { mut loader, port =>
+            let all: Vec<Request> = [Request { url: url.clone() } for url in ["http://localhost:$port/a?b", "http://localhost:$port/a?b#one", "HTTP://LocalHost:$port/x/../a?b#two", "http://localhost:$port/A?b", "http://localhost:$port/a?B", "http://localhost:$port/a"]]
+            assert loader.load(all, go_on) == [0, 0, 0, 1, 2, 3]
+        })?
+        assert heads.len() == 4
+    }
+}
+
+test "a computer without trusted certificates is told so" {
+    provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
+        let heads = with_server(Config { ca_file: "/nowhere/certificates" }, { mut loader, port =>
+            let place = loader.load([Request { url: "https://127.0.0.1:$port/ok" }], go_on)[0]
+            assert brief(loader, place) == "Certificate 1"
+            assert message(loader, place).contains("ca-certificates")
+        })?
+        // libcurl 8.5.0 greets the server before it looks for the certificates, but no request follows.
+        assert !heads.any({ h => h.contains("GET") })
+    }
+}
+
 test "limits hold for one file and for all of them" {
     provide { Curl, std.sys.Net.Live, std.tasks.PoolTasks } {
         let _ = with_server(Config { most_bytes: 420, most_addresses: 5 }, { mut loader, port =>
@@ -286,4 +308,5 @@ test "no message has what follows a question mark or a header" {
 test "a host that can be allowed has no scheme and no path" {
     for text in ["localhost:3000", "LOCALHOST", "192.168.0.7:80", "[::1]:3000", "[::1]", "files.example.com:"] { assert allow_host_problem(text).is_none() }
     for text in ["", ":80", "http://localhost:3000", "localhost:3000/a", "localhost:0", "localhost:65536", "localhost:x", "::1", "a b", "*"] { assert allow_host_problem(text).is_some() }
+    assert !(allow_host_problem("http://me:SECRET@localhost:3000") ?? "SECRET").contains("SECRET")
 }

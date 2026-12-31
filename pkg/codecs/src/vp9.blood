@@ -41,9 +41,12 @@ pub extern service Vpx {
 }
 
 /// Profile 0, 8 bits, chroma between two rows. The level depends on the size of every packet, so it
-/// is not known when the track is made.
+/// is not known when the track is made. The form is the "VP9 Codec Feature Metadata" of the WebM
+/// container guidelines, https://www.webmproject.org/docs/container/.
 priv const FEATURES: [u8; 9] = [1, 1, 0, 3, 1, 8, 4, 1, 0]
-/// The rate that libvpx can take.
+/// The largest numerator and the largest denominator of a rate that libvpx takes. No document of
+/// libvpx names it for a rate. We measured it: libvpx 1.17.0 encodes with 1000000000/1 and
+/// 1/1000000000, and refuses to open with 1000000001/1 and 1/1000000001.
 priv const MAX_RATE: u64 = 1000000000
 
 @derive(Copy)
@@ -81,7 +84,7 @@ pub fn Vp9Encoder.open(config: Vp9Config) -> Vp9Encoder needs { Vpx } fails { bv
     let Vp9Config { width, height, rate, quality, speed, key_interval, threads } = config
     bvideo.contract.Picture { format: .I420, color: .Bt709Limited, alpha: .Opaque, width, height }.check()?
     if quality > 63 || speed > 5 || key_interval == 0 || threads < 2 || threads > 64 { fail invalid("the VP9 settings are out of range") }
-    if rate.num() > MAX_RATE || rate.den() > rate.num() { fail unsupported("libvpx takes from 1 to $MAX_RATE pictures in a second") }
+    if rate.num() > MAX_RATE || rate.den() > MAX_RATE { fail unsupported("libvpx takes no rate with a number above $MAX_RATE") }
     let status = 0i32
     let settings = Settings { width, height, rate_num: rate.num().to_u32(), rate_den: rate.den().to_u32(), quality, speed, key_interval, threads }
     let .Some(handle) = Vpx.open(settings, mut status) else { fail failed(status) }

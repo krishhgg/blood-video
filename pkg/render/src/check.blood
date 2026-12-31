@@ -98,9 +98,12 @@ fn cannot_draw(e: bvideo.draw.Error) -> bvideo.contract.Diagnostic {
         .Glyph { why, .. } => ("text", "a letter cannot be drawn: $why", "Use another font or a smaller size.")
         .TooMuchText { .. } => ("text", "one frame has too much large text", "Show less of it at once.")
         .OutsidePicture { .. } => ("display list", "it shows a part that lies outside of a picture", "")
-        .TooManyCopies { .. } => ("<img>", "one frame shows too many large pictures at a smaller size", "Use picture files with fewer pixels, or show fewer at once.")
-        .TooManyPictures { bytes } => ("<img>", "the pictures of one frame need ${bytes / 1048576 + 1} MiB of memory, and at most 1024 are possible", "Use picture files with fewer pixels, or show fewer at once.")
+        .TooManyCopies { .. } => ("<img> or background-image", "one frame shows too many large pictures at a smaller size, or repeats gradients in too large tiles", "Use picture files with fewer pixels or smaller tiles, or show fewer at once.")
+        .TooManyPictures { bytes } => ("<img>", "the pictures of one frame need ${(bytes - 1) / 1048576 + 1} MiB of memory, and at most 1024 are possible", "Use picture files with fewer pixels, or show fewer at once.")
         .TooManyLayers { .. } => ("opacity", "too many elements inside each other have an opacity or a scale, for a video of this width", "Use fewer of them inside each other, or a smaller width.")
+        .TooFar { .. } => ("path", "a shape has a point too far outside of the video", "Use smaller scales, or points that are closer to the video.")
+        .TooManyEdges { .. } => ("path", "one frame has too many curves and lines in its shapes", "Draw fewer or simpler shapes.")
+        .TooManyRows { .. } => ("path", "the outlines of the shapes in one frame are too long together", "Draw fewer, smaller or simpler shapes.")
         .TooManyShadows { .. } => ("box-shadow", "one frame has too many large blurred shadows", "Use fewer or smaller ones.")
     }
     problem("BV5011", feature, why, .Some(fix))
@@ -143,6 +146,7 @@ fn Worker.check(mut w: Worker, mut rt: bvideo.js.Runtime, job: Job, from: u32, m
             .None
         } catch { e => .Some(e) }
         at = next_of(job, n)
+        job.stop.count_frame()
         if failure is .Some(e) { new.push(Found { frame: .Some(n), frames: 1, ..explain(e) }) }
         collect_frame(mut found, move new)
         if errors_in(found) >= MOST_CHECKED {
@@ -250,6 +254,7 @@ pub fn Project.check(p: Project, video: Composition, props: str, first: u32, las
 priv fn useful(workers: u64, first: u32, last: u32) -> u64 { std.num.clamp(workers, 1, std.num.max(last, first).to_u64() - first.to_u64() + 1) }
 
 fn Job.check(job: Job) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads } fails { Stopped } {
+    job.stop.start_round(true, job.last.to_u64() - job.first.to_u64() + 1)
     let parts = job.on_threads("", { move seat, options => std.sys.Thread.spawn(move seat, options, { move s => {
         let found = check_part(s.job(), s.k)
         Seat.close(move s)

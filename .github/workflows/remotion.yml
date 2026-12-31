@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.23.5" # As in environment.json of the references. test/system.test.mjs compares them.
       - run: npm --prefix fixtures ci
       - run: npm --prefix tools/reference ci
       - run: npx playwright install-deps chromium
@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.23.5" # As in environment.json of the references. test/system.test.mjs compares them.
       - run: npm --prefix fixtures ci
       - run: npm --prefix tools/reference ci
       - run: npx playwright install-deps chromium
@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.23.5" # As in environment.json of the references. test/system.test.mjs compares them.
       - run: npm --prefix fixtures ci
       - run: npm --prefix tools/reference ci
       - run: npx playwright install-deps chromium

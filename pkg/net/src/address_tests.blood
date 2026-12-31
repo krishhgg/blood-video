@@ -67,6 +67,28 @@ test "a redirect leads where RFC 3986 says" {
     assert follow(base, "file:///etc/passwd").is_err()
 }
 
+/// The bytes C3 A9 are "é", and Latin-1 makes two letters of them.
+test "a redirect with bytes that are not ASCII keeps these bytes" {
+    let base = match parse_address("https://a.example/b/c") { .Ok(a) => a, .Err(_) => { assert false; return } }
+    for (location, expected) in [
+        ("/\u{c3}\u{a9}", "https://a.example/%C3%A9"), ("\u{e9}?\u{c3}\u{a9}", "https://a.example/b/%E9?%C3%A9"),
+        ("https://b.example/\u{c3}\u{a9}/%C3%A9", "https://b.example/%C3%A9/%C3%A9"), ("/\u{85}\u{a0}", "https://a.example/%85%A0"),
+    ] {
+        let got = match follow(base, location) { .Ok(a) => address_text(a), .Err(why) => why }
+        assert got == expected
+    }
+    assert follow(base, "https://\u{c3}\u{a9}.example/").is_err()
+    // "à" ends with the byte A0, which is a space in Latin-1.
+    let headers = parse_headers(["HTTP/1.1 302 Found", "Location: /\u{c3}\u{a0}\r"])
+    match follow(base, headers[0].value) { .Ok(a) => assert address_text(a) == "https://a.example/%C3%A0", .Err(_) => assert false }
+}
+
+test "a very long path with dots takes time by its length" {
+    let n = 60000u64
+    let base = match parse_address("https://a.example/") { .Ok(a) => a, .Err(_) => { assert false; return } }
+    match follow(base, "/${"a/".repeat(n)}${"../".repeat(n)}b") { .Ok(a) => assert a.path == "/b", .Err(_) => assert false }
+}
+
 priv fn v4(text: str) -> bool needs { Curl } fails { std.Malformed } { Curl.is_public(std.sys.Ipv4Addr.parse(text)?.octets()) == 1 }
 priv fn v6(text: str) -> bool needs { Curl } fails { std.Malformed } { Curl.is_public(std.sys.Ipv6Addr.parse(text)?.octets()) == 1 }
 
