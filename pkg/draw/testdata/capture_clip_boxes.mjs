@@ -34,7 +34,13 @@ const inside = ([x0, y0, x1, y1], [a, b, c, d, e, f]) => {
   const det = a * d - b * c, all = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [(d * (x - e) - c * (y - f)) / det, (a * (y - f) - b * (x - e)) / det]);
   return [0, 1].map((k) => Math.min(...all.map((p) => p[k]))).concat([0, 1].map((k) => Math.max(...all.map((p) => p[k]))));
 };
-const outwards = (box) => box.map((v, i) => (i < 2 ? Math.floor(v + 1e-4) : Math.ceil(v - 1e-4)));
+// How far the sides of a box seen from inside can be off, as `doubt_inside` in layer.blood has it: 2^-24 of each number, taken back through the transform.
+const doubt = (outer, [a, b, c, d, e, f], box) => {
+  const size = (l, k) => Math.max(Math.abs(l[k]), Math.abs(l[k + 2])), det = Math.abs(a * d - b * c), [A, B, C, D] = [a, b, c, d].map(Math.abs);
+  const across = A * size(box, 0) + C * size(box, 1) + Math.abs(e) + size(outer, 0), down = B * size(box, 0) + D * size(box, 1) + Math.abs(f) + size(outer, 1);
+  return [(D * across + C * down) / det, (B * across + A * down) / det].map((v) => v / 2 ** 24);
+};
+const wholeInside = (outer, m) => { const box = inside(outer, m), near = doubt(outer, m, box); return box.map((v, i) => (i < 2 ? Math.floor(v + near[i]) : Math.ceil(v - near[i - 2]))); };
 const beside = (box, [x, y, w, h]) => Math.max(box[0] - (x + w), x - box[2], box[1] - (y + h), y - box[3]);
 
 const cases = [], frames = [], near = [], within = [];
@@ -47,7 +53,7 @@ for (let n = 0; n < 1600; n++) {
     const u = (1 - i / count) ** 3, t = angle * u, q = [[1, 0, 0, 1], [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t)], [1 - 0.3 * u, 0, 0, 1 - 0.3 * u], [1, 0, Math.tan(t), 1]][kind];
     // Around the middle of the card.
     const m = times(times([1, 0, 0, 1, w / 2 + dx * u * far, h / 2 + dy * u * far], [...q, 0, 0]), [1, 0, 0, 1, -w / 2, -h / 2]).map((v) => +v.toFixed(5));
-    const box = inside([0, 0, w, h], m), [exact, whole] = [beside(box, layer), beside(outwards(box), layer)];
+    const box = inside([0, 0, w, h], m), [exact, whole] = [beside(box, layer), beside(wholeInside([0, 0, w, h], m), layer)];
     const one = ["", stage, w, h, layer, [m]];
     if (exact >= 0 !== whole >= 0) frames.push(one);
     else if (whole >= 0) near.push([whole, one]);
@@ -65,7 +71,7 @@ const SINGLE = [[1, 0, 0, 1], [1.1, 0, 0, 1.1], [1.1, 0, 0, 1.3], [3, 0, 0, 3], 
 const NESTED = [[[1, 0.4], [1, 0.7]], [[1, 0.7], [1, 0.4]], [[1, 0.4], [1, 0.4], [1, 0.4]], [[1.1, 0.4], [1, 0.7]], [[1, 0.4], [1.3, 0.9]], [[1, 5.5], [1, 0.2]], [[1, -0.4], [1, -0.4]], [[0.8, 0.3], [1.2, 0.6]]];
 const lists = [...SINGLE.map((m) => ["single", [[...m, 0.4, 0.3]]]), ...NESTED.map((l) => ["nested", l.map(([s, e]) => [s, 0, 0, s, e, 0.3])])];
 for (const [name, list] of lists) {
-  const box = list.map((m) => m.map((v) => +v.toFixed(5))).reduce((b, m) => outwards(inside(b, m)), [0, 0, 60, 60]), middle = (box[1] + box[3]) / 2;
+  const box = list.map((m) => m.map((v) => +v.toFixed(5))).reduce((b, m) => wholeInside(b, m), [0, 0, 60, 60]), middle = (box[1] + box[3]) / 2;
   for (const by of [-0.125, 0.125]) {
     // A layer of 1 by 1 px that begins at the right end, and one that ends at the left end.
     cases.push([name, 1.05, 60, 60, [box[2] + by, Math.round(middle * 64) / 64, 1, 1], list.map((m) => m.map((v) => +v.toFixed(5)))]);
