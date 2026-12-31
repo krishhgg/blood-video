@@ -160,8 +160,8 @@ These are reported:
 | `background-size` | a list of `cover`, `contain`, or one or two of length, `%` and `auto` |
 | `background-position`, `-x`, `-y` | a list of one or two values. Chromium also takes three or four, such as `right 10px bottom 20px`. |
 | `background-repeat` | a list of all words. For what is drawn, see [Painting](#painting) |
-| `background-clip`, `-webkit-background-clip` | `border-box`, `text`, and `padding-box, border-box` for a border made of two backgrounds, see [Painting](#painting) |
-| `background-origin` | `padding-box`, and `padding-box, border-box` for the same |
+| `background-clip`, `-webkit-background-clip` | `text`, and a list of `border-box` and `padding-box`. Of the lists only those for a border made of backgrounds are drawn, see [Painting](#painting) |
+| `background-origin` | a list of `padding-box` and `border-box`, for the same |
 | `-webkit-text-fill-color` | one colour. The letters have it instead of `color`, and `currentcolor` still means `color`. |
 | `box-shadow` | any number of outer shadows |
 | `opacity` | number, `%` |
@@ -306,6 +306,23 @@ A gradient with a `background-size`, `-position` or `-repeat` of its own is draw
 
 The other 51 between two pixels are refused, as they have round corners and a border of 1 px. The lowest SSIM is 0.997, and no area has 3 by 3 pixels. The single pixels lie at round corners, where other round boxes of ours differ too.
 
+**Three backgrounds** make a border whose colours fade, as buttons with a rainbow have it: `background-clip: padding-box, border-box, border-box` with `background-origin: border-box`. The uppermost one has one opaque colour and ends at the clear border, the second one fades, and the lowest one has the colours. The lower two can have a `background-size` of `100%` or more and any `background-position`, so an animation can move them. All three have to be linear, and the element has to start and end on whole pixels. We draw them
+
+- without round corners
+- with round corners and a border of 1 px, with the warning BV5013
+- with round corners and a border of 2 px, if the second one goes from the top to the bottom, the lowest one is opaque and goes from the left to the right, and `background-size` is `200%`.
+
+`capture_button_borders.mjs` records them, with the limits in its first lines. They were written down before the set of 400 was recorded (`SEED=8301`, Linux x86-64), and it was compared once. A corner is the square of its radius and one pixel more:
+
+| Kind, 100 boxes each | Limits | Most steps outside of the corners | Pixels at corners from 4 steps on | Most steps there | Lowest SSIM |
+|---|---|---|---|---|---|
+| no round corners | met | 4, in one pixel | | | 0.998 |
+| round, 1 px, all with the warning | met | 3 | 1,744, in 9 boxes with an area | 49 | 0.998 |
+| round, 2 px, the form of such a button | met | 3 | 1,323 | 55 | 0.999 |
+| round, 2 to 4 px, other directions, sizes and translucent colours | **missed** | 4, in one pixel of 2 boxes, and 1 was allowed | 1,385 | 52 | 0.999 |
+
+So the last kind is refused.
+
 Several gradients on one element are drawn one after the other, the last one first, over the colour. Chromium's gradients have a pattern of 8 by 8 pixels, up to 2 steps of 255, and where translucent ones lie over each other the differences add up. So three or more layers with a translucent one among them get a warning. `capture_gradient_layers.mjs` records random square boxes with two to four gradients, with the limits that were set before: without the warning at most 1 of 100 boxes above 3 steps and none above 4, with it at most 1 of 100 above 5 and none above 6, and an SSIM of at least 0.985. **The set of 700 boxes missed them** (`SEED=7401`, Linux x86-64). 9 are refused, and one of the 691 others is up to 10 steps off, with 32 pixels from 4 steps on. It is one of the kind `short`, and has the warning. The reason is not that there are several layers: one of them reaches 0.28 px into the box, and we leave it out, as the table of what is drawn with a warning says. All others keep to the limits. Without the warning one box of the kind `moved` has a single pixel of 4 steps. The lowest SSIM is 0.990. 140 of the boxes are in the tests.
 
 An element with a transform has coordinates of its own, from the whole pixel on which it starts. If the transform only moves it, the fraction of a pixel counts too. If it scales in one direction, the fraction counts in the other one, but after a turn or a skew in none. A baseline moves to a whole pixel there, before the transform. After a scale or a move it is rounded again, in the drawing. Near half a pixel the 32-bit steps of Chromium decide to which side, and `Painter.matrix` repeats them.
@@ -340,7 +357,7 @@ What is laid out but cannot be painted exactly is refused with BV5010:
 | A gradient that repeats over a `background-color`, in a box with round corners and a border | Remove the colour or the border, or put the gradient on an element inside. |
 | A picture as a background, `url(…)`, without `background-size: cover`, with `space` or `round`, with a `background-position` that leaves a part of the element free, such as `3px 0`, under a translucent border, in a turned, skewed or mirrored element, or in one whose width or height inside of the border is not a whole number of pixels. Chromium shows a line of the opposite edge of the picture there. | Use `cover` and a whole size, or an `<img>` with `object-fit`. |
 | A picture as a background in an element with round corners, or in one that cuts it off with round corners or a `clip-path`. See [pictures.md](pictures.md#a-picture-as-a-background). | Remove the round corners, or give them to the picture itself, as a PNG that is transparent there. |
-| `padding-box` and `border-box` for a background, except for the border above. That one too in an element with a transform, unless it moves by whole pixels, and with 1 px and round corners between two pixels | Use `background: linear-gradient(#fff, #fff) padding-box, linear-gradient(…) border-box` with `border: 1px solid transparent`, or put one element inside of another. |
+| `padding-box` and `border-box` for a background, except for the borders above. That one too in an element with a transform, unless it moves by whole pixels, and with 1 px and round corners between two pixels | Use `background: linear-gradient(#fff, #fff) padding-box, linear-gradient(…) border-box` with `border: 1px solid transparent`, or put one element inside of another. |
 | A background with `background-clip: text` | Remove it, and give the text a `color`. |
 | Several gradients on an element with round corners, and a picture together with another image in one background | Put one of them on an element inside. |
 | A gradient under a translucent border | Make the border opaque, or put the gradient on an element inside. |

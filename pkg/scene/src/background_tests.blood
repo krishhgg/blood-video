@@ -89,6 +89,7 @@ test "two backgrounds that make a border are drawn, and other boxes for backgrou
         let white = "linear-gradient(#fff, #fff)"
         let lower = "linear-gradient(45deg, red, blue)"
         let three = "background-image: $white, linear-gradient(#fff 50%, #fff0), $lower; background-clip: padding-box, border-box, border-box; background-origin: border-box"
+        let button = "background-image: $white, linear-gradient(#fff 50%, #fff9 80%, #fff0), linear-gradient(90deg, red, lime, blue); background-clip: padding-box, border-box, border-box; background-origin: border-box"
         for (style, wanted) in [
             // Both ways to write a gradient of one colour, and the longhands.
             ("$border; background: $white padding-box, $lower border-box", ""), ("$border; background: linear-gradient(#fff 0 0) padding-box, $lower border-box", "")
@@ -109,8 +110,14 @@ test "two backgrounds that make a border are drawn, and other boxes for backgrou
             ("$border; background: $white 0 0 / 5px 5px padding-box, $lower border-box", "BV5010 background-clip"), ("$border; background: $white padding-box, $lower border-box red", "BV5010 background-clip")
             ("$border; background: $white padding-box, $lower border-box; background-image: $white", "BV5010 background-clip")
             // Three, as buttons with a rainbow have them, with a size, a place and one box for all as the origin.
-            ("$border; $three; background-size: 200%; background-position: 37.5%", ""), ("$border; border-radius: 6px; $three; background-size: 200%; background-position: 137.5%", ""), ("$border; $three", "")
+            ("$border; $three; background-size: 200%; background-position: 37.5%", ""), ("$border; border-radius: 6px; $button; background-size: 200%; background-position: 137.5%", ""), ("$border; border-radius: 6px; $button; background-size: 200% auto", ""), ("$border; $three", "")
             ("border: 1px solid transparent; border-radius: 6px; $three; background-size: 200%", "BV5013 background-clip")
+            // With round corners only the form of such a button: these were compared, and others missed the limits.
+            ("$border; border-radius: 6px; $three; background-size: 200%", "BV5010 background-clip"), ("$border; border-radius: 6px; $button; background-size: 150%", "BV5010 background-clip"), ("border: 3px solid transparent; border-radius: 6px; $button; background-size: 200%", "BV5010 background-clip")
+            ("$border; border-radius: 6px; $button; background-size: 200%; background-image: $white, linear-gradient(#fff 50%, #fff0), linear-gradient(90deg, red, #00f8)", "BV5010 background-clip")
+            // Only linear ones, and two without a size.
+            ("$border; $three; background-image: $white, radial-gradient(red, #fff0), $lower", "BV5010 background-clip"), ("$border; $three; background-image: $white, repeating-linear-gradient(red, #fff0 9px), $lower", "BV5010 background-clip")
+            ("$border; $three; background-image: $white, $lower; background-size: 200%", "BV5010 background-clip")
             ("$border; left: 0.5px; $three", "BV5010 background-clip"), ("$border; $three; background-origin: padding-box", "BV5010 background-clip"), ("$border; $three; background-clip: padding-box", "BV5010 background-clip")
             ("$border; $three; background-clip: padding-box, border-box", "BV5010 background-clip"), ("$border; $three; background-clip: border-box, padding-box, border-box", "BV5010 background-clip"), ("$border; $three; background-repeat: no-repeat", "BV5010 background-clip")
             ("$border; $three; background-size: 50%", "BV5010 background-clip"), ("$border; $three; background-image: $white, $lower, $lower, $lower", "BV5010 background-clip")
@@ -609,6 +616,15 @@ priv fn judged_rings(path: str) -> (Vec<str>, Vec<str>) needs { std.sys.Fs, std.
         if ssim(ours, theirs, 160, (0, 0, 160, 120)) < 0.985 { missed.push("$cell ssim") }
     }
     (["${names[k]} ${refused[k]} ${off[k]} ${most[k]}" for k in 0..names.len()], missed)
+}
+
+/// The first 10 of each kind. `free` missed its limits, and is refused.
+test "a border made of three backgrounds looks as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (kinds, missed) = judged_rings("pkg/scene/testdata/button_borders")?
+        assert std.text.join(missed, ", ") == ""
+        assert std.text.join(kinds, ", ") == "button 0 172 45, square 0 0 3, free 10 0 0, thin 0 204 27"
+    }
 }
 
 test "a border made of two backgrounds looks as in Chromium" {

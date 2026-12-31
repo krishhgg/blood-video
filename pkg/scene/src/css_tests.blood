@@ -76,7 +76,7 @@ test "values are read as Chromium reads them" {
             assert "$line ${kinds.any({ k => k })}" == "$line true"
             for i in 0..kinds.len() { if kinds[i] { gaps[i] += 1 } }
         }
-        assert std.text.join(["$n" for n in gaps], " ") == "41 4 1 3 2 32 3 8 4 19 11"
+        assert std.text.join(["$n" for n in gaps], " ") == "41 4 1 3 2 32 3 6 4 19 11"
     }
 }
 

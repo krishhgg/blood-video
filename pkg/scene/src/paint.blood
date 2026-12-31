@@ -570,8 +570,8 @@ fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
 
 /// A gradient that is seen in a clear border, because the uppermost background ends inside of it and the others outside: `background:
 /// linear-gradient(#fff, #fff) padding-box, linear-gradient(…) border-box`. CSS Backgrounds 3, sections 3.7 and 3.8. The uppermost
-/// one has to have one opaque colour. There may be two others, and these can have a size and a place that count from the border
-/// box. Everything else with these boxes is reported.
+/// one has to have one opaque colour. There may be two others, for the forms that were recorded: docs/css.md, "Painting". Those
+/// have a size and a place that count from the border box. Everything else with these boxes is reported.
 fn Painter.ring(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
     let s = p.boxes[at].style
     let b = s.border
@@ -589,7 +589,12 @@ fn Painter.ring(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
     }
     let inside = p.inside(at)
     let is_round = shape.radii != SQUARE_RADII
-    let is_thin_and_round = b.a.width == 1 && inside.radii != SQUARE_RADII
+    let is_thin_and_round = b.a.width == 1 && (if count == 3 { is_round } else { inside.radii != SQUARE_RADII })
+    let is_recorded = if count == 2 { layers.all({ l => l.lie.is_whole_box(false) }) } else { layers.all({ l => l.lie.is_as_large() && is_plain_line(l) }) && (!is_round || b.a.width == 1 || (b.a.width == 2 && is_button(layers))) }
+    if !is_recorded {
+        if p.is_box_on_page(at) { p.refuse(at, "background-clip", "these backgrounds are not supported for a border. Two gradients cannot have a size or a place of their own. Three have to be linear and at least as large as the element. With round corners and a border of more than 1 px they also have to be those of a button with a rainbow: 2 px, `background-size: 200%`, one gradient downwards over an opaque one to the right", "Use one of these forms, or put one element inside of another.") }
+        return
+    }
     // Recorded for docs/css.md, "Painting": with these the thin line has other colours along a side or a corner.
     let m = p.map()
     if (m[0], m[1], m[2], m[3]) != (1.0, 0.0, 0.0, 1.0) || m[4] != m[4].round() || m[5] != m[5].round() {
@@ -606,7 +611,6 @@ fn Painter.ring(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
     let all = (p.sites[at].x, p.sites[at].y, p.placed[at].width, p.placed[at].height)
     let copies: Vec<Copies> = []
     for i in 0..count - 1 { copies.push(p.copies(at, layers[i].lie, all)) }
-    // VARIANTS
     let is_alone = count == 2 && copies[0] == .Whole
     let drawn: Vec<bvideo.contract.Command> = []
     for i in 0..count - 1 { if layers[i].image is .Gradient(g) { if p.gradient(at, if is_alone { shape } else { square(shape) }, NO_BORDERS, g, copies[i]) is .Some(c) { drawn.push(c) } } }
@@ -621,6 +625,17 @@ fn Painter.ring(mut p: Painter, at: u64, shape: bvideo.contract.RoundedRect) {
     let (_, _, w, h) = p.edges(at)
     let sides = b.a.width.to_f64() * 2.0
     if color is .Some(color) && w > sides && h > sides && !p.has_no_room(at) { p.commands.push(if inside.radii != SQUARE_RADII { .FillRoundedRect { shape: inside, color } } else { .FillRect { rect: inside.rect, color } }) }
+}
+
+/// Whether an image is a `linear-gradient()`, and not a repeating one.
+priv fn is_plain_line(l: BackLayer) -> bool { if l.image is .Gradient(g) { g.kind is .Linear(_) && !g.repeats } else { false } }
+
+/// Whether the lower two of three images are those of a button with a rainbow: a fade downwards over opaque colours from the left
+/// to the right, both twice as wide as the element. With round corners and other forms too many pixels were more than 3 steps off.
+priv fn is_button(layers: Vec<BackLayer>) -> bool {
+    let turned: fn(BackLayer, f64) -> bool = { l, angle => if l.image is .Gradient(g) { g.kind is .Linear(.Angle(own)) && own == angle } else { false } }
+    let is_wide: fn(BackLayer) -> bool = { l => l.lie.size == .Set { width: .Set(.Percent(200.0)), height: .Auto } }
+    turned(layers[0], 90.0) && turned(layers[1], 180.0) && is_wide(layers[0]) && is_wide(layers[1]) && (if layers[0].image is .Gradient(g) { is_opaque_gradient(g) } else { false })
 }
 
 /// Whether the border box starts and ends on whole pixels before anything is rounded.
@@ -671,13 +686,13 @@ fn Painter.copies(mut p: Painter, at: u64, lie: Lie, raw: (i64, i64, i64, i64)) 
 /// Whether a transform only moves and scales, and mirrors nothing.
 priv fn stays_upright(m: [f64; 6]) -> bool { m[1] == 0.0 && m[2] == 0.0 && m[0] >= 0.0 && m[3] >= 0.0 }
 
-/// The gradient of a box as one command. `b` is the border that it starts in, or `NO_BORDERS` if it counts from the border box.
-fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect, b: Four<Border>, g: Gradient, copies: Copies) -> Option<bvideo.contract.Command> {
-    let has_border = b != NO_BORDERS
+/// The gradient of a box as one command. `starts_in` is the border that it starts in, or `NO_BORDERS` if it counts from the border box.
+fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect, starts_in: Four<Border>, g: Gradient, copies: Copies) -> Option<bvideo.contract.Command> {
+    let has_border = starts_in != NO_BORDERS
     let (x, y, w, h) = p.edges(at)
-    let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
+    let (across, down) = (w - (starts_in.b.width + starts_in.d.width).to_f64(), h - (starts_in.a.width + starts_in.c.width).to_f64())
     if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return .None }
-    let (left, top) = (x + b.d.width.to_f64(), y + b.a.width.to_f64())
+    let (left, top) = (x + starts_in.d.width.to_f64(), y + starts_in.a.width.to_f64())
     let made: Option<bvideo.contract.Command> = match copies {
         .Nowhere => return .None,
         .Whole => gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, left, top, across, down),
