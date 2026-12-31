@@ -29,7 +29,7 @@ pub fn Outline.reach(o: Outline, low: f64, high: f64) -> Option<(f64, f64)> {
 
 /// A point in font units.
 @derive(Copy)
-priv struct Place { x: f64, y: f64 }
+priv struct UnitPoint { x: f64, y: f64 }
 
 @derive(Copy)
 priv struct Band { low: f64, high: f64, left: f64, right: f64, is_met: bool }
@@ -42,20 +42,20 @@ priv fn Band.add(mut b: Band, x: f64) {
     b.is_met = true
 }
 
-priv fn halfway(a: Place, b: Place) -> Place { Place { x: (a.x + b.x) / 2.0, y: (a.y + b.y) / 2.0 } }
+priv fn halfway(a: UnitPoint, b: UnitPoint) -> UnitPoint { UnitPoint { x: (a.x + b.x) / 2.0, y: (a.y + b.y) / 2.0 } }
 
 /// One closed contour, from point to point as in `flatten`.
 priv fn Band.add_contour(mut b: Band, points: [Point]) {
     let n = points.len()
     if n < 2 { return }
-    let places = [Place { x: p.x.to_f64() / UNIT.to_f64(), y: p.y.to_f64() / UNIT.to_f64() } for p in points]
+    let places = [UnitPoint { x: p.x.to_f64() / UNIT.to_f64(), y: p.y.to_f64() / UNIT.to_f64() } for p in points]
     let start = 0u64
     while start < n && !points[start].on_curve { start += 1 }
     let pen = if start < n { places[start] } else { halfway(places[n - 1], places[0]) }
     let from = if start < n { start + 1 } else { 0 }
     let count = if start < n { n - 1 } else { n }
     let home = pen
-    let control: Option<Place> = .None
+    let control: Option<UnitPoint> = .None
     for k in 0..count {
         let i = (from + k) % n
         let p = places[i]
@@ -76,7 +76,7 @@ priv fn Band.add_contour(mut b: Band, points: [Point]) {
 }
 
 /// A line, or a quadratic curve if there is a control point.
-priv fn Band.add_piece(mut b: Band, from: Place, control: Option<Place>, to: Place) {
+priv fn Band.add_piece(mut b: Band, from: UnitPoint, control: Option<UnitPoint>, to: UnitPoint) {
     let is_near = false
     for p in [from, to] {
         if b.holds(p.y) {
