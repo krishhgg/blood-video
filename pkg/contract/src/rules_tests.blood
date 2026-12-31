@@ -110,17 +110,28 @@ test "a source position is complete and relative" {
 }
 
 priv fn clip() -> AudioClip {
-    AudioClip { clip: "a", asset: "a", local_frame: 0, volume: 0.0, playback_rate: 0.001, muted: false, looped: false, trim_start: 5, trim_end: .Some(6) }
+    AudioClip { source: .None, asset: "a", local_frame: 0, volume: 0.0, mono_volume: 0.0, playback_rate: 0.001, looped: false, trim_start: 5.5, trim_end: .Some(5.6) }
 }
 
 test "audio records are in range" {
-    assert clip_verdict(clip())? == "ok"
+    let good: Vec<AudioClip> = [
+        clip(),
+        AudioClip { local_frame: std.u32.MAX, ..clip() },
+        AudioClip { trim_start: 0.0, trim_end: .None, ..clip() },
+        AudioClip { trim_start: MAX_TRIM, trim_end: .None, ..clip() },
+        AudioClip { trim_end: .Some(MAX_TRIM), ..clip() },
+    ]
+    for c in good { assert clip_verdict(c)? == "ok" }
     let bad: Vec<AudioClip> = [
-        AudioClip { clip: "", ..clip() },
+        AudioClip { source: .Some(SourcePos { file: "a", line: 0, column: 1 }), ..clip() },
         AudioClip { asset: "", ..clip() },
         AudioClip { volume: -0.001, ..clip() },
+        AudioClip { mono_volume: -0.001, ..clip() },
         AudioClip { playback_rate: 0.0, ..clip() },
-        AudioClip { trim_end: .Some(5), ..clip() },
+        AudioClip { trim_start: -0.001, ..clip() },
+        AudioClip { trim_start: MAX_TRIM + 1.0, trim_end: .None, ..clip() },
+        AudioClip { trim_end: .Some(5.5), ..clip() },
+        AudioClip { trim_end: .Some(MAX_TRIM + 1.0), ..clip() },
     ]
     for c in bad { assert clip_verdict(c)? == "audio record breaks a rule" }
 }
@@ -699,7 +710,7 @@ test "unknown numbers, flags and text are refused" {
 }
 
 test "floats are finite and never negative zero" {
-    // The first f32 of a transform is at 34. The volume's f64 is at 38.
+    // The first f32 of a transform is at 34. The volume's f64 is there too.
     let f32s = finish_message(raw_display([], [.PushTransform { matrix: Transform { a: 0.0, b: 0.0, c: 0.0, d: 0.0, e: 0.0, f: 0.0 }, pure_scale: false }, .PopTransform])?)?
     let f64s = raw_scene([], [clip()])?
     assert display_error(f32s) == .None && scene_error(f64s) == .None
@@ -709,7 +720,7 @@ test "floats are finite and never negative zero" {
         assert reason(display_error(f32s)) == why
     }
     for bits in [0x8000_0000_0000_0000u64, 0x7ff0_0000_0000_0000, 0xfff0_0000_0000_0000, 0x7ff8_0000_0000_0000] {
-        f64s.put_u64_le(38, bits)
+        f64s.put_u64_le(34, bits)
         assert reason(scene_error(f64s)) == why
     }
 }
@@ -733,13 +744,16 @@ test "the writer refuses non-finite numbers and writes negative zero as zero" {
     scene.audio = [AudioClip { volume: std.f64.INFINITY, ..clip() }]
     let loud = try scene.encode()
     assert reason((move loud).err()) == "number is not finite"
+    scene.audio = [AudioClip { trim_start: std.f64.NAN, trim_end: .None, ..clip() }]
+    let nowhere = try scene.encode()
+    assert (move nowhere).err().is_some()
 }
 
 test "a false count or string length is refused before anything is reserved" {
     let count = raw_scene([], [])?
     count.put_u32_le(16, 1000000)
     assert scene_error(count) == .Some(.Truncated { at: 16 })
-    // 4 operations need 24 bytes and 10 are left. 2 audio records need 70.
+    // 4 operations need 24 bytes and 10 are left. 2 audio records need 86.
     let few = raw_scene([.Remove { id: 1 }], [])?
     few.put_u32_le(16, 4)
     assert scene_error(few) == .Some(.Truncated { at: 16 })

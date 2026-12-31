@@ -32,6 +32,9 @@ export const CODES = {
   neverSettles: "BV3013",
   timerLeft: "BV3014",
   motionComponent: "BV3016",
+  ownRandom: "BV3017",
+  caughtBrowserGlobal: "BV3018",
+  listIncomplete: "BV3032",
   fontSource: "BV4001",
   fontFailed: "BV4002",
   fontForgotten: "BV4003",
@@ -78,6 +81,16 @@ export function takeNoted(): Diagnostic[] {
 
 export const errorText = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error));
 
+/** null also if whoever made the error has put something there that is no text, or that throws when it is read. */
+export function stackOf(error: Error): string | null {
+  try {
+    const { stack } = error;
+    return typeof stack === "string" ? stack : null;
+  } catch {
+    return null;
+  }
+}
+
 // Which problem an error of ours stands for. A project gets hold of the error and of everything that can be reached from it, so
 // nothing there says it. Only refusal() writes here, and the map has its own get and set, which a project cannot reach either.
 const refusals = new WeakMap<object, Diagnostic>();
@@ -87,7 +100,7 @@ const PlainError = Error;
 
 /** The error to throw for a problem that has been noted or kept. */
 export function refusal(found: Diagnostic): Error {
-  const error = new PlainError(`${found.feature}: ${found.message}${found.fix === "" ? "" : ` ${found.fix}`}`);
+  const error = new PlainError(`${found.feature}: ${found.message}${found.fix === "" ? "" : `. ${found.fix}`}`);
   defineProperty(error, "name", { __proto__: null, value: "Refusal", writable: true, enumerable: true, configurable: true } as PropertyDescriptor);
   refusals.set(error, found);
   return error;

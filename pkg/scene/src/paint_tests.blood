@@ -529,6 +529,20 @@ test "the opacity of an inline element around an absolute box is reported" {
             let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 8, height: 8 }]
             let painted = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
             assert ["${d.code} ${d.feature}" for d in painted.found.list] == ["BV5010 opacity"]
+            // In text that wraps, the element can be in one line, go over two, or be where the line breaks.
+            for (html, is_seen) in [
+                ("hello <span style=\"$faded\">$red</span> wrapping words", true), ("hello wrap<span style=\"$faded\">$red</span>ping words", true)
+                ("hello <span style=\"$faded\">wrapping $red words</span>", true), ("hello<span style=\"$faded\"> $red</span>wrapping", true)
+                ("hello<span style=\"$faded\">$red</span><br />wrapping", true), ("hello <span style=\"$faded\"><span>$red</span></span> wrapping $red", true)
+                ("<span style=\"$faded; color: transparent\">hello wrapping$red</span>", true)
+                ("hello <span style=\"$faded\"><div style=\"$place\"></div></span> wrapping words", false), ("hello <span style=\"$faded\"></span>$red wrapping words", false)
+            ] {
+                let found = in_a_box(fonts, "<div style=\"width: 60px\">$html</div>")?
+                assert "$html: $found" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
+                // The box is not cut off with the text.
+                let cut = in_a_box(fonts, "<div style=\"width: 0px; height: 0px; overflow: hidden\">$html</div>")?
+                assert "$html: $cut" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
+            }
             // A box beside the element, or in a flex item, is not lost.
             assert in_a_box(fonts, "a<span style=\"$faded\"></span>$red")? == ""
             assert in_a_box(fonts, "<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>")? == ""

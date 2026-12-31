@@ -57,7 +57,7 @@ All capture and verify scripts put their files into a new folder in `out/`, and 
 
 The tests in `capture-layout.test.mjs`, `fonts.test.mjs`, `settle.test.mjs` and `text-pages.test.mjs` start Chrome, and each says so in its first line.
 
-To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
+To replace the references after you change a page, take the `layout-linux-x64` artifact from the Reference workflow. The capture scripts stop on Linux x64 if it is not the Ubuntu and the Node version of the stored references. `ubuntu-latest` on GitHub changes without a word, so use `ubuntu-24.04` there. For a script in `pkg/*/testdata`, run `node tools/reference/check-system.mjs` before it. Do not commit a macOS capture. The browser draws text differently there, and some glyph positions differ by 1/64 px.
 
 ### Painting order
 
