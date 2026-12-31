@@ -142,15 +142,21 @@ priv fn typed(syntax: str, value: str) -> Value {
     let .Ok(Tokens { text, list }) = try tokens_of(value) else { return .Unsupported }
     if list.is_empty() { return .Unsupported }
     let b = std.bytes.of_str(text)
-    let fits = [part.trim() for part in syntax.split("|")].any({ part => match part {
-        "<number>" => list.len() == 1 && list[0].kind == .Number && is_plain_number(b),
-        "<length>" => list.len() == 1 && list[0].kind == .Number && is_length(b),
-        "<percentage>" => list.len() == 1 && list[0].kind == .Number && text.ends_with("%"),
-        "<length-percentage>" => list.len() == 1 && list[0].kind == .Number && (is_length(b) || text.ends_with("%")),
-        "<color>" => (list.len() == 1 && list[0].kind is .Hash | .Word) || (list[0].kind == .Function && list[0].pair == list.len() - 1 && !text.contains("em")),
-        _ => false,
-    } })
-    if fits { .Known(value.clone()) } else { .Unsupported }
+    // The first type that fits decides what the value is.
+    for part in syntax.split("|") {
+        let fits = match part.trim() {
+            "<number>" => list.len() == 1 && list[0].kind == .Number && is_plain_number(b),
+            "<length>" => list.len() == 1 && list[0].kind == .Number && is_length(b),
+            "<percentage>" => list.len() == 1 && list[0].kind == .Number && text.ends_with("%"),
+            "<length-percentage>" => list.len() == 1 && list[0].kind == .Number && (is_length(b) || text.ends_with("%")),
+            "<color>" => (list.len() == 1 && list[0].kind is .Hash | .Word) || (list[0].kind == .Function && list[0].pair == list.len() - 1 && !text.contains("em")),
+            _ => false,
+        }
+        if !fits { continue }
+        // A length of 0 has a unit once it is computed, and `flex: 0px` is not `flex: 0`.
+        return .Known(if part.contains("<length") && is_plain_number(b) { "0px" } else { value.clone() })
+    }
+    .Unsupported
 }
 
 priv fn is_plain_number(b: [u8]) -> bool { is_digit(b[b.len() - 1]) && !b.any({ c => c == 'e' || c == 'E' }) }

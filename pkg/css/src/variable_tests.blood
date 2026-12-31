@@ -110,5 +110,11 @@ test "properties with an @property" {
     }
     assert typed("<color>", "#fff") == .Known("#fff") && typed("<color>", "rgb(1 2 3)") == .Known("rgb(1 2 3)")
     assert typed("<number>", "1.5") == .Known("1.5") && typed("<number>", "1px") == .Unsupported
-    assert typed("<length>", "0") == .Known("0") && typed("<length>", "10") == .Unsupported
+    // Recorded with Chromium 161 on Linux arm64: a length of 0 gets its unit, and in a list the first type that fits decides.
+    for (syntax, value, wanted) in [
+        ("<length>", "0", "0px"), ("<length>", "-0", "0px"), ("<length>", "+0.0", "0px"), ("<length>", "0px", "0px"), ("<length-percentage>", "0", "0px"), ("<length-percentage>", "0%", "0%"), ("<length-percentage>", "3px", "3px")
+        ("<number>", "0", "0"), ("*", "0", "0"), ("<length> | <percentage>", "0", "0px"), ("<number> | <length>", "0", "0"), ("<length> | <number>", "0", "0px"), ("<length> | <number>", "2", "2")
+    ] { assert typed(syntax, value) == .Known(wanted.clone()) }
+    assert typed("<length>", "10") == .Unsupported
+    assert tops("${rule("<length>", "inherits: true; initial-value: 0")} .a { top: var(--x) } .b { --x: 0; top: var(--x) }", [])? == "0px | 0px"
 }

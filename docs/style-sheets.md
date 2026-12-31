@@ -104,7 +104,7 @@ Chromium takes two sizes for the same if they differ by 0.015 px, and not if the
 
 - **Variables that use each other** have no value. A fallback that is not needed does not count for that, and neither does the one of a variable in such a circle, as recorded.
 - **A value that does not fit in the end** is reported with BV2002 and the text with all `var()` replaced. In a browser the property would be `unset`, but we cannot tell a wrong value from one that is only not supported here. A value that ends up empty is `unset`.
-- **`@property`** counts with `inherits` and `initial-value`. With a `syntax` other than `*`, only values that mean the same everywhere are known: a plain number, `px` or `%`, and colours. Others, such as `1em` or `calc()`, are reported if a `var()` uses them.
+- **`@property`** counts with `inherits` and `initial-value`. With a `syntax` other than `*`, only values that mean the same everywhere are known: a plain number, `px` or `%`, and colours. A length of `0` is `0px` once it is computed, so `flex: var(--l)` is `flex: 0px`. Others, such as `1em` or `calc()`, are reported if a `var()` uses them.
 - **A rule that is *not known* to apply** makes its variables *not known* too. It is reported if a winner uses them.
 - **Limits:** a value can grow to 65,536 bytes, and 128 variables can use each other in a row. Beyond that the declaration is reported.
 
