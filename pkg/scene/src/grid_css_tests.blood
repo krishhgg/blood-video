@@ -26,8 +26,7 @@ test "the values of a grid are read as Chromium reads them" {
         assert std.text.join(wrong, "\n") == ""
         // Named lines, `subgrid`, `fit-content()`, `auto-fill`, columns first, `safe`, `legacy`, `left` and `right`
         // are reported. `baseline` is read, and `box.blood` reports it in a grid.
-        // The words `grid` and `inline-grid` of `display` are reported too, as long as there is no layout for them.
-        assert (same, missed.len()) == (203, 97)
+        assert (same, missed.len()) == (206, 94)
     }
 }
 
@@ -48,7 +47,7 @@ test "start and end are flex-start and flex-end, except in a reversed flex box" 
         let codes = page("<div style=\"display: flex; $own\"><div style=\"$item\"></div></div>", 90, 90)?.1
         assert "$own $item ${std.text.join(codes, " ")}" == "$own $item $wanted"
     }
-    // Outside of a flex box nothing moves boxes this way yet.
+    // Outside of a flex box and a grid nothing moves boxes this way.
     assert page("<div style=\"justify-items: center\"><div></div></div>", 90, 90)?.1 == ["BV5001"]
 }
 

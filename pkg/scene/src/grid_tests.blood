@@ -1,0 +1,141 @@
+namespace bvideo.scene
+
+/// Lays out each recorded grid of a file: how many boxes are exact, how many are off by up to `near` units, and the
+/// grids that are further off, and those that are refused.
+priv fn compare_grids(file: str, near: f64, faces: Vec<Face> = []) -> (u64, u64, Vec<str>, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, BadScene } {
+    let lines = std.sys.Fs.read_text("pkg/scene/testdata/$file")?.lines()
+    let (exact, close, wrong, refused): (u64, u64, Vec<str>, Vec<str>) = (0, 0, [], [])
+    for i in 0..lines.len() / 2 {
+        let html = lines[2 * i]
+        let (got, codes) = page(html, 640, 360, faces)?
+        if !codes.is_empty() {
+            refused.push("$codes $html")
+            continue
+        }
+        let wanted = lines[2 * i + 1].split(" ")
+        let worst = if got.len() == wanted.len() { 0.0f64 } else { 9999.0 }
+        for k in 0..std.num.min(got.len(), wanted.len()) {
+            let n = [std.num.parse_f64(v)? for v in wanted[k].split(",")]
+            worst = std.f64.max(worst, miss(got[k], .Some((n[0], n[1], n[2], n[3]))) ?? 9999.0)
+        }
+        if worst == 0.0 { exact += 1 } else if worst <= near { close += 1 } else { wrong.push("$worst $html GOT $got WANTED ${lines[2 * i + 1]}") }
+    }
+    (exact, close, wrong, refused)
+}
+
+test "grids are laid out as Chromium lays them out" {
+    provide { std.sys.Host } {
+        // The last unit is not always known. Of 26,000 grids 241 were 1/64 px off, and 11 up to 5/64 px.
+        let (exact, close, wrong, refused) = compare_grids("grid.txt", 5.0, faces()?)?
+        for r in refused { assert r.starts_with("[BV5001") && r.contains("<img") }
+        assert std.text.join(wrong, "\n") == ""
+        assert (exact, close, refused.len()) == (585, 3, 35)
+    }
+}
+
+test "shares in left and top of an item of a grid are those of its area" {
+    provide { std.sys.Host } {
+        let (exact, close, wrong, refused) = compare_grids("grid-moved.txt", 5.0, faces()?)?
+        assert std.text.join(wrong, "\n") == ""
+        assert (exact, close, refused.len()) == (60, 0, 0)
+    }
+}
+
+test "rows of a grid with a gap in % or a max-height are as in Chromium" {
+    provide { std.sys.Host } {
+        // Nine of the refused ones differ in Chromium.
+        let (exact, close, wrong, refused) = compare_grids("grid-pressed.txt", 0.0, faces()?)?
+        assert std.text.join(wrong, "\n") == ""
+        assert (exact, close, refused.len()) == (75, 0, 10)
+    }
+}
+
+test "tracks of a grid that it does not name share its space as in Chromium" {
+    provide { std.sys.Host } {
+        // In the first 12, Chromium shares it in a way that we do not know, and all of those are refused.
+        let (exact, close, wrong, refused) = compare_grids("grid-shared.txt", 5.0)?
+        assert std.text.join(wrong, "\n") == ""
+        assert (exact, close, refused.len()) == (56, 0, 12)
+    }
+}
+
+test "lines before the first one, grids without a named track, and least sizes are as in Chromium" {
+    provide { std.sys.Host } {
+        // In 6 of the refused ones, Chromium shares the space or puts an item in a way that we do not know. All others went wrong without one of our rules.
+        let (exact, close, wrong, refused) = compare_grids("grid-odd.txt", 0.0, faces()?)?
+        for r in refused { assert r.starts_with("[BV5001") }
+        assert std.text.join(wrong, "\n") == ""
+        assert (exact, close, refused.len()) == (91, 0, 10)
+    }
+}
+
+test "what a grid cannot lay out right is reported" {
+    let image = "<img src=\"river.png\" style=\"display: block; height: 100%\"/>"
+    for (html, wanted) in [
+        ("<div style=\"display: grid; place-items: baseline center\"><div></div></div>", "BV5001"),
+        ("<div style=\"display: grid; position: relative\"><div style=\"position: absolute; left: 0\"></div></div>", "BV5001"),
+        ("<div style=\"display: grid; position: relative\"><div style=\"position: absolute; left: 0; top: 0; grid-column: 1 / 3\"></div></div>", "BV5001"),
+        ("<div style=\"display: grid; position: relative\"><div style=\"position: absolute; left: 0; top: 0\"></div></div>", ""),
+        ("<div style=\"display: grid; justify-items: baseline\"><div></div></div>", "BV5001"),
+        ("<div style=\"display: grid\"><div style=\"justify-self: baseline\"></div></div>", "BV5001"),
+        // An image whose width follows from the height of its row, and columns that ask for it or do not.
+        ("<div style=\"display: grid; height: 50px\">$image</div>", "BV5001"),
+        ("<div style=\"display: grid; height: 50px; grid-template-columns: minmax(0, 1fr)\">$image</div>", ""),
+        ("<div style=\"display: grid; height: 50px; grid-template-columns: minmax(0, 1fr)\"><div style=\"justify-self: start\">$image</div></div>", "BV5001"),
+        ("<div style=\"display: flex\"><div style=\"display: grid; height: 50px; grid-template-columns: minmax(0, 1fr)\">$image</div></div>", "BV5001"),
+        ("<div style=\"display: grid; height: 50px\"><div style=\"width: 40px\">$image</div></div>", ""),
+        ("<div style=\"display: grid; height: 50px\"><div style=\"height: 40px\">$image</div></div>", ""),
+        // An image with a width, in rows that are higher than the `max-height` of the grid.
+        ("<div style=\"display: grid; place-items: stretch; grid-template-columns: 1fr; max-height: 40px\"><div style=\"height: 30px\"></div><img src=\"lantern.png\" style=\"width: 60px; overflow: hidden\"/></div>", "BV5001"),
+        ("<div style=\"display: grid; place-items: stretch; grid-template-columns: 1fr; max-height: 400px\"><div style=\"height: 30px\"></div><img src=\"lantern.png\" style=\"width: 60px; overflow: hidden\"/></div>", ""),
+        ("<div style=\"display: grid; place-items: stretch; grid-template-columns: 1fr; max-height: 40px\"><div style=\"height: 30px\"></div><img src=\"lantern.png\" style=\"width: 60px; \"/></div>", ""),
+        ("<div style=\"display: grid; place-items: stretch; grid-template-columns: minmax(0, 1fr); max-height: 40px\"><div style=\"height: 30px\"></div><img src=\"lantern.png\" style=\"width: 60px; overflow: hidden\"/></div>", ""),
+        // An image without one that a flex box in the grid stretches, in a grid with a height and without.
+        ("<div style=\"display: grid; grid-template-columns: auto; height: 80px\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div>", "BV5001"),
+        ("<div style=\"display: grid; grid-template-columns: auto\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div>", ""),
+        // The row is as high as the image, and the one beside it makes it higher.
+        ("<div style=\"display: grid; grid-template-columns: auto 1fr; height: 400px; align-content: start\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div></div>", "BV5013"),
+        ("<div style=\"display: grid; grid-template-columns: auto auto\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div></div>", ""),
+        ("<div style=\"display: grid; grid-template-columns: 1fr 1fr\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div></div>", ""),
+        ("<div style=\"display: grid; grid-template-columns: auto 1fr\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%; align-self: start\"/></div></div>", ""),
+        ("<div style=\"display: grid; grid-template-columns: auto 1fr\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 50%\"/></div><div style=\"height: 300px\"></div></div>", "BV5001"),
+        // Three rows of one size without a name, two of them, three of two sizes, and three in enough space.
+        ("<div style=\"display: grid; height: 60px; grid-template-rows: minmax(0, 10px); grid-auto-rows: minmax(0, 40px)\"><div style=\"grid-row: 4\"></div></div>", "BV5001"),
+        ("<div style=\"display: grid; height: 60px; grid-template-rows: minmax(0, 10px); grid-auto-rows: minmax(0, 40px)\"><div style=\"grid-row: -5\"></div></div>", "BV5001"),
+        ("<div style=\"display: grid; height: 60px; grid-template-rows: minmax(0, 10px); grid-auto-rows: minmax(0, 40px)\"><div style=\"grid-row: 3\"></div></div>", ""),
+        ("<div style=\"display: grid; height: 60px; grid-template-rows: minmax(0, 10px); grid-auto-rows: minmax(0, 40px) minmax(0, 30px)\"><div style=\"grid-row: 4\"></div></div>", ""),
+        ("<div style=\"display: grid; height: 60px; grid-template-rows: minmax(0, 10px); grid-auto-rows: minmax(0, 14px)\"><div style=\"grid-row: 4\"></div></div>", ""),
+        // Without a named row, and with an item that starts in one of the empty ones.
+        ("<div style=\"display: grid; height: 60px; grid-auto-rows: minmax(9px, 40px)\"><div style=\"grid-row: 1 / 4; height: 50px\"></div></div>", ""),
+        ("<div style=\"display: grid; height: 60px; grid-template-rows: minmax(0, 10px); grid-auto-rows: minmax(0, 40px)\"><div style=\"grid-row: 2\"></div><div style=\"grid-row: 3\"></div><div style=\"grid-row: 4\"></div></div>", ""),
+        // A grid without a track, whose space would go around the tracks.
+        ("<div style=\"display: grid; height: 60px; align-content: space-around; justify-content: space-between\"></div>", ""),
+    ] {
+        let codes = page(html, 90, 90)?.1
+        assert "$html ${std.text.join([c.clone() for c in codes if c != "BV5003"], " ")}" == "$html $wanted"
+    }
+    for css in ["grid-template-columns: [a] 1fr", "grid-template-columns: subgrid", "grid-template-rows: masonry", "grid-template-columns: repeat(auto-fit, 20px)", "grid-template-columns: fit-content(20px)", "grid-column: a", "place-items: safe center", "grid-auto-flow: row dense"] {
+        assert "$css ${std.text.join(refusals(css), " ")}" == "$css BV2002"
+    }
+    for css in ["grid-auto-flow: column", "grid: none", "grid-template: none", "grid-template-areas: 'a b'"] { assert "$css ${std.text.join(refusals(css), " ")}" == "$css BV2001" }
+}
+
+test "very large grids end, and are laid out or reported" {
+    provide { std.sys.Host } {
+        let many = ""
+        for i in 0..1500u64 { many.push("<div style=\"grid-column: span ${i % 7 + 1}\"></div>") }
+        let deep = "a"
+        for _ in 0..60 { deep = "<div style=\"display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr\">$deep</div>" }
+        for html in [
+            "<div style=\"display: grid; grid-template-columns: repeat(1000, 1fr)\">$many</div>",
+            "<div style=\"display: grid; grid-template-columns: repeat(7, minmax(auto, 1fr))\">$many</div>",
+            "<div style=\"display: grid; grid-template-columns: 9999999fr 0.001fr 0fr; gap: 9000000px\"><div style=\"width: 9000000px\"></div><div></div></div>",
+            "<div style=\"display: grid\"><div style=\"grid-area: -1000 / -1000 / 1000 / 1000\"></div><div style=\"grid-row: 1000; grid-column: span 1000\"></div></div>",
+            deep,
+        ] {
+            let (boxes, codes) = page("<div style=\"font-family: 'PT Serif'\">$html</div>", 90, 90, faces()?)?
+            assert boxes.len() > 1
+            for code in codes { assert code is "BV5001" | "BV5002" }
+        }
+    }
+}

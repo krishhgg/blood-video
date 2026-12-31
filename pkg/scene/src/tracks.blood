@@ -16,8 +16,8 @@ pub enum Breadth {
     Share(f64),
 }
 
-/// A column or a row, from `minmax(least, most)`. `repeats` if the grid has other tracks with a
-/// name, does not name this one, and has at least two more such tracks on one side than sizes in `grid-auto-rows` or `grid-auto-columns`.
+/// A column or a row, from `minmax(least, most)`. `repeats` if the grid does not name this one, has at
+/// least two more such tracks on one side than sizes in `grid-auto-rows` or `grid-auto-columns`, and some in which no item starts: see `with_more`.
 @derive(Eq, Show)
 pub struct Track { pub least: Breadth = .Auto, pub most: Breadth = .Auto, pub repeats: bool = false }
 
@@ -123,6 +123,26 @@ priv fn read_grid_line(mut v: Values) -> GridLine fails { BadValue } {
     let limit = MOST_TRACKS.to_f64()
     if n == 0.0 || n > limit || n < -limit || (spans && n < 0.0) { fail BadValue {} }
     if spans { .Span(n.to_u64()) } else { .At(n.to_i64()) }
+}
+
+priv fn line_at(line: i64, count: u64) -> i64 { if line > 0 { line - 1 } else { count.to_i64() + 1 + line } }
+
+/// Where an item starts and over how many tracks it goes, from section 8.3. Tracks count from 0, and those before the
+/// first one that has a name are negative. Without a start, there are `count` named tracks.
+priv fn span_of(start: GridLine, end: GridLine, count: u64) -> (Option<i64>, u64) {
+    match (start, end) {
+        (.At(a), .At(b)) => {
+            let (from, to) = (line_at(a, count), line_at(b, count))
+            if from == to { (.Some(from), 1) } else { (.Some(std.num.min(from, to)), (from - to).abs().to_u64()) }
+        },
+        (.At(a), .Span(n)) => (.Some(line_at(a, count)), n),
+        (.At(a), .Auto) => (.Some(line_at(a, count)), 1),
+        (.Span(n), .At(b)) => (.Some(line_at(b, count) - n.to_i64()), n),
+        (.Auto, .At(b)) => (.Some(line_at(b, count) - 1), 1),
+        // Of two spans the second one does not count.
+        (.Span(n), _) | (.Auto, .Span(n)) => (.None, n),
+        (.Auto, .Auto) => (.None, 1),
+    }
 }
 
 /// `justify-items` and `justify-self`. The words `left` and `right` are not read, and a grid refuses baselines.

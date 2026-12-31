@@ -20,6 +20,7 @@ priv fn widths_of(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Opti
             (least, most)
         },
         .Flex => flex_widths(boxes, faces, at, height, mut l)?,
+        .Grid => grid_widths(boxes, faces, at, mut l)?,
     }
     let result = (limited(std.num.max(least, 0)), limited(std.num.max(std.num.max(most, least), 0)))
     l.widths[at] = .Some((height, result))

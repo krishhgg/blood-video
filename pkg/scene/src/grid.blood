@@ -1,0 +1,663 @@
+/// Grid containers, from CSS Grid Layout 2, sections 8.5, 11 and 12. Columns come first, and then the rows, with the
+/// heights that the items have in those columns.
+namespace bvideo.scene
+
+/// An item and the tracks that it goes over, counted from 0.
+@derive(Copy)
+priv struct GridItem { at: u64, column: u64, columns: u64, row: u64, rows: u64 }
+
+/// Where all items are. `before_columns` and `before_rows` tracks come before the first one that has a name.
+priv struct Cells { items: Vec<GridItem>, columns: Vec<Track>, rows: Vec<Track> }
+
+/// What an item asks of its tracks, with its margins: the least size, and those of `min-content` and `max-content`. If the least one follows
+/// from the contents, `frame` is what it cannot go below, see `held`.
+@derive(Copy)
+priv struct Need { from: u64, count: u64, least: i64, frame: Option<i64>, narrow: i64, wide: i64 }
+
+/// How much space the tracks have. Without a known size they are as narrow or as wide as their contents.
+@derive(Copy, Eq)
+priv enum GridRoom { Known(i64), Narrowest, Widest }
+
+/// A track without a limit.
+priv const NO_LIMIT: i64 = 1_000_000_000_000
+
+/// The columns that are taken in each row, as a first and a last one that is free again.
+priv struct Taken { rows: Vec<Vec<(i64, i64)>>, first: i64 }
+
+fn Taken.is_free(t: Taken, from: i64, count: u64, row: i64, rows: u64, mut l: Layout) -> bool fails { TooComplex } {
+    for r in row..row + rows.to_i64() {
+        let i = (r - t.first).to_u64()
+        spend(mut l, 1)?
+        if i >= t.rows.len() { return true }
+        spend(mut l, t.rows[i].len() / 8)?
+        for (a, b) in t.rows[i] { if from < b && a < from + count.to_i64() { return false } }
+    }
+    true
+}
+
+fn Taken.take(mut t: Taken, from: i64, count: u64, row: i64, rows: u64) {
+    let end = (row - t.first).to_u64() + rows
+    for _ in t.rows.len()..std.num.max(end, t.rows.len()) { t.rows.push([]) }
+    for i in end - rows..end { t.rows[i].push((from, from + count.to_i64())) }
+}
+
+/// Section 8.5, by rows and without filling gaps: items with a place, then those with a row, then all others.
+priv fn place_items(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> Cells fails { TooComplex } {
+    let g = boxes[at].style.grid
+    let asked: Vec<(u64, Option<i64>, u64, Option<i64>, u64)> = []
+    // The first and the last line of the grid.
+    let (left, right) = (0i64, g.columns.len().to_i64())
+    let top = 0i64
+    let widest = 0i64
+    for child in boxes[at].children {
+        let s = boxes[child].style
+        if s.position == .Absolute { continue }
+        let (column, columns) = span_of(s.place.b, s.place.d, g.columns.len())
+        let (row, rows) = span_of(s.place.a, s.place.c, g.rows.len())
+        if column is .Some(c) {
+            left = std.num.min(left, c)
+            right = std.num.max(right, c + columns.to_i64())
+        } else { widest = std.num.max(widest, columns.to_i64()) }
+        if row is .Some(r) { top = std.num.min(top, r) }
+        asked.push((child, column, columns, row, rows))
+    }
+    right = std.num.max(right, left + widest)
+    let taken = Taken { rows: [], first: top }
+    let places: Vec<(i64, i64)> = Vec.filled(asked.len(), (0, 0))
+    for i in 0..asked.len() {
+        let (_, column, columns, row, rows) = asked[i]
+        let (.Some(c), .Some(r)) = (column, row) else { continue }
+        places[i] = (c, r)
+        taken.take(c, columns, r, rows)
+        spend(mut l, rows)?
+    }
+    for i in 0..asked.len() {
+        let (_, column, columns, row, rows) = asked[i]
+        let (.None, .Some(r)) = (column, row) else { continue }
+        let c = left
+        // Behind the last one that this rule put into the same row.
+        for k in 0..i { if asked[k].1.is_none() && asked[k].3 == .Some(r) { c = std.num.max(c, places[k].0) } }
+        spend(mut l, i / 8)?
+        while !taken.is_free(c, columns, r, rows, mut l)? { c += 1 }
+        places[i] = (c, r)
+        taken.take(c, columns, r, rows)
+        right = std.num.max(right, c + columns.to_i64())
+        spend(mut l, rows)?
+    }
+    // Recorded in `testdata/grid-odd.txt`: beside an item that starts before the first line and goes on below the first row, Chromium puts
+    // an item that is higher than the rows before that line further down than section 8.5 says, if there are at least two of them.
+    let reaches = asked.any({ a => if a.3 is .Some(r) { r < 0 && r + a.4.to_i64() > 1 } else { false } })
+    if top < -1 && reaches && right - left > 1 && asked.any({ a => a.1.is_none() && a.3.is_none() && a.4.to_i64() > -top }) {
+        l.found.error("BV5001", "an item without a row beside one before the first line", "this grid has an item that starts two or more rows before its first line and goes on below its first row, and a higher one without a row. Where a browser puts that one is not supported", boxes[at].source, "Give the items a `grid-row` from 1 on.")
+    }
+    let (x, y) = (left, top)
+    for i in 0..asked.len() {
+        let (_, column, columns, row, rows) = asked[i]
+        if row.is_some() { continue }
+        if column is .Some(c) {
+            if c < x { y += 1 }
+            x = c
+            while !taken.is_free(x, columns, y, rows, mut l)? { y += 1 }
+        } else {
+            while x + columns.to_i64() > right || !taken.is_free(x, columns, y, rows, mut l)? {
+                x += 1
+                if x + columns.to_i64() > right {
+                    x = left
+                    y += 1
+                }
+            }
+        }
+        places[i] = (x, y)
+        taken.take(x, columns, y, rows)
+        spend(mut l, rows)?
+    }
+    let items = [GridItem { at: asked[i].0, column: (places[i].0 - left).to_u64(), columns: asked[i].2, row: (places[i].1 - top).to_u64(), rows: asked[i].4 } for i in 0..asked.len()]
+    let (last, bottom) = (0u64, 0u64)
+    for item in items {
+        last = std.num.max(last, item.column + item.columns)
+        bottom = std.num.max(bottom, item.row + item.rows)
+    }
+    // Without named tracks the grid ends behind the last item, also before its first line. Recorded in `testdata/grid-odd.txt`.
+    let across = if g.columns.is_empty() { last } else { (right - left).to_u64() }
+    if !g.rows.is_empty() { bottom = std.num.max(bottom, (-top).to_u64() + g.rows.len()) }
+    let (columns, rows) = (with_more(g.columns, g.more_columns, (-left).to_u64(), across, has_bare([i.column for i in items], across, (-left).to_u64(), g.columns.len())), with_more(g.rows, g.more_rows, (-top).to_u64(), bottom, has_bare([i.row for i in items], bottom, (-top).to_u64(), g.rows.len())))
+    Cells { items, columns, rows }
+}
+
+/// Whether no item starts in some tracks that a grid does not name: in one of the `before` in front of the first line, in one behind
+/// the `named` ones, or in two next to each other. Recorded in `testdata/grid-odd.txt` and `testdata/grid-pressed.txt`.
+priv fn has_bare(starts: Vec<u64>, count: u64, before: u64, named: u64) -> bool {
+    let has = Vec.filled(count, false)
+    for from in starts { has[from] = true }
+    [i for i in 0..count if !has[i] && (i < before || named > 0 && i >= before + named || i > 0 && !has[i - 1])].len() > 0
+}
+
+/// The named tracks with `before` others in front, and as many behind as it takes to have `count`. The first one behind
+/// is the first of `more`, and the last one in front is the last of it.
+priv fn with_more(named: Vec<Track>, more: Vec<Track>, before: u64, count: u64, has_bare: bool) -> Vec<Track> {
+    let out: Vec<Track> = []
+    let n = more.len()
+    // Without named tracks those before the first line and behind it are next to each other.
+    let side = if named.is_empty() { count } else { std.num.max(before, count - before - named.len()) }
+    let repeats = has_bare && side >= std.num.max(n, 1) + 2
+    for i in 0..count {
+        out.push(if i >= before && i - before < named.len() {
+            named[i - before].clone()
+        } else if n == 0 {
+            Track { repeats }
+        } else {
+            Track { repeats, ..more[if i < before { n - 1 - (before - 1 - i) % n } else { (i - before - named.len()) % n }].clone() }
+        })
+    }
+    out
+}
+
+/// Which size of an item a side of a track asks for: 1 the least one, 2 `min-content`, 3 `max-content`, and 0 none.
+priv fn asks_least(b: Breadth) -> u64 { match b { .Auto => 1, .Least => 2, .Most => 3, _ => 0 } }
+priv fn asks_most(b: Breadth) -> u64 { match b { .Least => 2, .Auto | .Most => 3, _ => 0 } }
+fn Need.size(n: Need, kind: u64) -> i64 { match kind { 1 => n.least, 2 => n.narrow, _ => n.wide } }
+
+/// Shares `room` equally among some tracks, up to their limits, and what is left among those that may go `beyond`.
+/// Whole units: the track with the least room comes first, and the last one takes the rest. Recorded in
+/// `testdata/grid.txt`.
+priv fn share_equally(room: i64, tracks: Vec<u64>, sizes: Vec<i64>, limits: Vec<i64>, beyond: Vec<u64>, mut out: Vec<i64>) {
+    let open: Vec<u64> = [i for i in tracks if limits[i] > sizes[i]]
+    open.sort_by { a, b => (limits[a] - sizes[a]).cmp(limits[b] - sizes[b]).then(a.cmp(b)) }
+    let left = room
+    for k in 0..open.len() {
+        let i = open[k]
+        let part = std.num.min(left / (open.len() - k).to_i64(), limits[i] - sizes[i])
+        out[i] += part
+        left -= part
+    }
+    if left <= 0 { return }
+    for k in 0..beyond.len() {
+        let part = left / (beyond.len() - k).to_i64()
+        out[beyond[k]] += part
+        left -= part
+    }
+}
+
+/// The sizes of the tracks in one direction, from section 12.3 on. `stretches` if `auto` tracks fill what is left.
+priv fn size_tracks(tracks: Vec<Track>, asked: Vec<Need>, room: GridRoom, gap: i64, stretches: bool, source: Option<bvideo.contract.SourcePos>, mut l: Layout) -> Vec<i64> fails { TooComplex } {
+    let n = tracks.len()
+    spend(mut l, 1 + n * (1 + asked.len()) / 16)?
+    let space: Option<i64> = if room is .Known(size) { .Some(size) } else { .None }
+    // A share of a size that is not known counts as `auto`.
+    let known = [Track { least: known_breadth(t.least, space), most: known_breadth(t.most, space), ..t } for t in tracks]
+    let needs = [Need { least: held(need, known, space, gap), ..need } for need in asked]
+    let sizes = [fixed_breadth(t.least, space) ?? 0 for t in known]
+    let limits = [std.num.max(fixed_breadth(known[i].most, space) ?? NO_LIMIT, sizes[i]) for i in 0..n]
+    let is_share = [t.most is .Share(_) for t in known]
+    let crosses = [crosses_share(is_share, need) for need in needs]
+
+    // Items in one track, and then those over 2 tracks, 3 and so on, as long as none of them is an `fr` track.
+    let spans: Vec<u64> = []
+    for i in 0..needs.len() { if !crosses[i] && !spans.contains(needs[i].count) { spans.push(needs[i].count) } }
+    spans.sort_by { a, b => a.cmp(b) }
+    for span in spans {
+        let group: Vec<Need> = [needs[i] for i in 0..needs.len() if !crosses[i] && needs[i].count == span]
+        spend(mut l, group.len())?
+        for kind in 1..4u64 { grow_sizes(known, group, kind, gap, mut sizes, mut limits, mut l)? }
+        // Tracks that got their first limit in the step for `min-content` can still grow in that for `max-content`.
+        let fresh = Vec.filled(n, false)
+        for kind in 2..4u64 { grow_limits(known, group, kind, gap, sizes, mut limits, mut fresh, mut l)? }
+    }
+    // Those over an `fr` track, all at once. Only the `fr` tracks grow for them.
+    let group: Vec<Need> = [needs[i] for i in 0..needs.len() if crosses[i]]
+    for kind in 1..4u64 {
+        let more = Vec.filled(n, 0i64)
+        for need in group {
+            spend(mut l, 1 + need.count / 4)?
+            let some: Vec<u64> = [i for i in need.from..need.from + need.count if is_share[i] && asks_least(known[i].least) >= kind]
+            let missing = need.size(kind) - length_over(sizes, need, gap)
+            if some.is_empty() || missing <= 0 { continue }
+            let parts = by_factors(missing, [factor_of(known[i]) for i in some])
+            for k in 0..some.len() { more[some[k]] = std.num.max(more[some[k]], parts[k]) }
+        }
+        for i in 0..n { sizes[i] = limited(sizes[i] + more[i]) }
+    }
+    for i in 0..n { limits[i] = if limits[i] == NO_LIMIT && !is_share[i] { sizes[i] } else { std.num.max(limits[i], sizes[i]) } }
+
+    // What is left goes to tracks below their limit.
+    let gaps = gap * std.num.max(n.to_i64() - 1, 0)
+    match room {
+        .Known(size) => {
+            let free = size - gaps - sum_of(sizes)
+            let open: Vec<u64> = [i for i in 0..n if !is_share[i]]
+            if free > 0 {
+                let now = sizes.clone()
+                // Recorded with `record_grid.mjs shared`: Chromium then does not always give what one track leaves to the next ones, and we
+                // know no rule for it. It cannot matter if all reach their limit, or none does.
+                let wants = [limits[i] - sizes[i] for i in open if limits[i] > sizes[i]]
+                let part = free / std.num.max(wants.len().to_i64(), 1)
+                if known.any({ t => t.repeats }) && wants.any({ w => w > part }) && wants.any({ w => w < part }) {
+                    l.found.error("BV5001", "tracks without a name in a grid", "this grid has several more rows or columns than it names, and its space is enough for some of them only. How a browser then shares it is not supported", source, "Name all of them in `grid-template-rows` and `grid-template-columns`, or give the grid more space.")
+                }
+                share_equally(free, open, now, limits, [], mut sizes)
+            }
+        },
+        .Widest => for i in 0..n { if !is_share[i] { sizes[i] = limits[i] } },
+        .Narrowest => {},
+    }
+
+    if is_share.contains(true) && room != .Narrowest {
+        let all = [i for i in 0..n]
+        let found: (f64, Vec<bool>) = if room is .Known(size) { one_share(known, sizes, all, size - gaps, mut l)? } else { widest_share(known, sizes, is_share, needs, crosses, gap, mut l)? }
+        let (unit, takes) = found
+        // Each share goes down to whole units, and what is cut off goes to the next one. All of it in 32 bits:
+        // that gives 17,761 of 18,000 recorded grids to the last unit, and 64 bits far fewer. `testdata/grid.txt` has some of them.
+        let rest = 0.0f64
+        for i in 0..n {
+            if !takes[i] { continue }
+            let exact = single(single(unit * factor_of(known[i])) + rest)
+            let whole = exact.floor()
+            rest = single(exact - whole)
+            sizes[i] = std.num.max(sizes[i], limit(whole))
+        }
+    }
+    if stretches && room is .Known(size) {
+        fill_auto(known, size - gaps - sum_of(sizes), mut sizes)
+    }
+    sizes
+}
+
+/// Section 12.8: `auto` tracks share what is left.
+priv fn fill_auto(tracks: Vec<Track>, free: i64, mut sizes: Vec<i64>) {
+    if free > 0 { share_equally(free, [], [], [], [i for i in 0..tracks.len() if tracks[i].most == .Auto], mut sizes) }
+}
+
+priv fn is_part_of_space(b: Breadth) -> bool { if b is .Set(l) { l.is_share() } else { false } }
+
+priv fn known_breadth(b: Breadth, space: Option<i64>) -> Breadth { if is_part_of_space(b) && space.is_none() { .Auto } else { b } }
+priv fn fixed_breadth(b: Breadth, space: Option<i64>) -> Option<i64> { match b { .Set(length) => resolve_in(length, space), _ => .None } }
+/// The number of an `fr` track. It has 32 bits, like the factors of a flex box.
+priv fn factor_of(t: Track) -> f64 { match t.most { .Share(f) => single(std.f64.min(f, LARGEST_FACTOR)), _ => 0.0 } }
+priv fn crosses_share(is_share: Vec<bool>, need: Need) -> bool {
+    for i in need.from..need.from + need.count { if is_share[i] { return true } }
+    false
+}
+priv fn sum_of(sizes: Vec<i64>) -> i64 {
+    let sum = 0i64
+    for size in sizes { sum += size }
+    sum
+}
+/// All tracks of an item and the gaps between them.
+priv fn length_over(sizes: Vec<i64>, need: Need, gap: i64) -> i64 {
+    let sum = gap * (need.count.to_i64() - 1)
+    for i in need.from..need.from + need.count { sum += sizes[i] }
+    sum
+}
+
+/// Section 12.5, steps 3.1 to 3.4: the least sizes, for items that go over the same number of tracks.
+priv fn grow_sizes(tracks: Vec<Track>, group: Vec<Need>, kind: u64, gap: i64, mut sizes: Vec<i64>, mut limits: Vec<i64>, mut l: Layout) -> () fails { TooComplex } {
+    let n = tracks.len()
+    let more = Vec.filled(n, 0i64)
+    for need in group {
+        spend(mut l, 1 + need.count / 4)?
+        // An `auto` track takes the least size of the item, the others take more.
+        let some: Vec<u64> = [i for i in need.from..need.from + need.count if asks_least(tracks[i].least) >= kind]
+        let missing = need.size(kind) - length_over(sizes, need, gap)
+        if some.is_empty() || missing <= 0 { continue }
+        let beyond: Vec<u64> = [i for i in some if if kind == 3 { asks_most(tracks[i].most) == 3 } else { asks_most(tracks[i].most) > 0 }]
+        let parts = Vec.filled(n, 0i64)
+        share_equally(missing, some, sizes, limits, if beyond.is_empty() { some } else { beyond }, mut parts)
+        for i in some { more[i] = std.num.max(more[i], parts[i]) }
+    }
+    for i in 0..n {
+        sizes[i] = limited(sizes[i] + more[i])
+        limits[i] = std.num.max(limits[i], sizes[i])
+    }
+}
+
+/// Steps 3.5 and 3.6: the limits.
+priv fn grow_limits(tracks: Vec<Track>, group: Vec<Need>, kind: u64, gap: i64, sizes: Vec<i64>, mut limits: Vec<i64>, mut fresh: Vec<bool>, mut l: Layout) -> () fails { TooComplex } {
+    let n = tracks.len()
+    let more = Vec.filled(n, 0i64)
+    let is_asked = Vec.filled(n, false)
+    let now = [if limits[i] == NO_LIMIT { sizes[i] } else { limits[i] } for i in 0..n]
+    let open = [if limits[i] == NO_LIMIT || fresh[i] { NO_LIMIT } else { limits[i] } for i in 0..n]
+    for need in group {
+        spend(mut l, 1 + need.count / 4)?
+        let some: Vec<u64> = [i for i in need.from..need.from + need.count if asks_most(tracks[i].most) >= kind]
+        for i in some { is_asked[i] = true }
+        let missing = need.size(kind) - length_over(now, need, gap)
+        if some.is_empty() || missing <= 0 { continue }
+        let parts = Vec.filled(n, 0i64)
+        share_equally(missing, some, now, open, some, mut parts)
+        for i in some { more[i] = std.num.max(more[i], parts[i]) }
+    }
+    for i in 0..n {
+        fresh[i] = is_asked[i] && limits[i] == NO_LIMIT
+        if is_asked[i] { limits[i] = limited(now[i] + more[i]) }
+    }
+}
+
+/// Shares by the factors of the tracks, in whole units. The last one takes the rest.
+priv fn by_factors(room: i64, factors: Vec<f64>) -> Vec<i64> {
+    let sum = 0.0f64
+    for f in factors { sum += f }
+    let left = room
+    let out: Vec<i64> = []
+    for k in 0..factors.len() {
+        let is_last = k + 1 == factors.len()
+        // If all are 0, they get equal shares.
+        let part = if is_last { left } else if sum > 0.0 { limit(single(left.to_f64() * factors[k] / sum).floor()) } else { left / (factors.len() - k).to_i64() }
+        part = std.num.min(part, left)
+        out.push(part)
+        left -= part
+        sum = std.f64.max(sum - factors[k], 0.0)
+    }
+    out
+}
+
+/// Section 12.7.1: the size of `1fr` with this much space for some tracks, and which of them take it. A track that has
+/// more already keeps it.
+priv fn one_share(tracks: Vec<Track>, sizes: Vec<i64>, some: Vec<u64>, room: i64, mut l: Layout) -> (f64, Vec<bool>) fails { TooComplex } {
+    let takes = Vec.filled(tracks.len(), false)
+    for i in some { takes[i] = tracks[i].most is .Share(_) }
+    while true {
+        spend(mut l, 1 + some.len() / 4)?
+        let (left, sum, any) = (room, 0.0f64, false)
+        for i in some {
+            if takes[i] {
+                sum = single(sum + factor_of(tracks[i]))
+                any = true
+            } else { left -= sizes[i] }
+        }
+        if !any { return (0.0, takes) }
+        let unit = single(std.num.max(left, 0).to_f64() / std.f64.max(sum, 1.0))
+        let is_done = true
+        for i in some {
+            if takes[i] && single(unit * factor_of(tracks[i])) < sizes[i].to_f64() {
+                takes[i] = false
+                is_done = false
+            }
+        }
+        if is_done { return (unit, takes) }
+    }
+    (0.0, takes)
+}
+
+/// The same without a known size: the largest that a track or an item needs.
+priv fn widest_share(tracks: Vec<Track>, sizes: Vec<i64>, is_share: Vec<bool>, needs: Vec<Need>, crosses: Vec<bool>, gap: i64, mut l: Layout) -> (f64, Vec<bool>) fails { TooComplex } {
+    let unit = 0.0f64
+    for i in 0..tracks.len() { if is_share[i] { unit = std.f64.max(unit, single(sizes[i].to_f64() / std.f64.max(factor_of(tracks[i]), 1.0))) } }
+    for i in 0..needs.len() {
+        if !crosses[i] { continue }
+        let need = needs[i]
+        let (one, _) = one_share(tracks, sizes, [k for k in need.from..need.from + need.count], need.wide - gap * (need.count.to_i64() - 1), mut l)?
+        unit = std.f64.max(unit, one)
+    }
+    (unit, is_share.clone())
+}
+
+/// Where each track starts, with the space that `justify-content` or `align-content` puts around them.
+priv fn track_starts(sizes: Vec<i64>, room: i64, gap: i64, how: Spread) -> Vec<i64> {
+    // A grid without items may have none.
+    if sizes.is_empty() { return [] }
+    let n = sizes.len().to_i64()
+    let free = room - sum_of(sizes) - gap * std.num.max(n - 1, 0)
+    // Each space between goes down to whole units, unlike in a flex box.
+    let (start, between): (i64, i64) = match how {
+        .Start | .Stretch => (0i64, 0i64),
+        .End => (free, 0),
+        .Center => (free / 2, 0),
+        _ if free <= 0 => (0, 0),
+        .Between => (0, if n > 1 { free / (n - 1) } else { 0 }),
+        .Around => (free / (2 * n), free / n),
+        .Evenly => (free / (n + 1), free / (n + 1)),
+    }
+    let out: Vec<i64> = []
+    let at = start
+    for size in sizes {
+        out.push(at)
+        at += size + gap + between
+    }
+    out
+}
+
+/// What the items ask of the columns.
+priv fn column_needs(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, cells: Cells, mut l: Layout) -> Vec<Need> fails { TooComplex } {
+    let out: Vec<Need> = []
+    for item in cells.items {
+        let s = boxes[item.at].style
+        let (narrow, wide) = outer_widths(boxes, faces, at, item.at, .None, mut l)?
+        let frame = borders(s).across() + paddings(s, 0).across()
+        let (least, inner) = least_size(s.width, s.min_width, s, cells.columns, item.column, item.columns, narrow, frame, margins(s, 0).across())
+        out.push(Need { from: item.column, count: item.columns, least, frame: inner, narrow, wide })
+    }
+    out
+}
+
+/// Refuses images whose width follows from a height that they only get from the grid, where a column is as wide as its
+/// contents. Chromium then computes the columns once more, and we do not know the rule: 47 of 2,000 recorded grids differed.
+/// If the width of the grid is not known, columns in `fr` follow from their contents too. Gives the images.
+priv fn refuse_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: bool, mut l: Layout) -> Vec<u64> fails { TooComplex } {
+    let images = [image for (_, image) in open_images(boxes, at, cells, knows_width, false, false, mut l)?]
+    for image in images { refuse_image(boxes[image], mut l) }
+    images
+}
+
+priv fn refuse_image(b: LayoutBox, mut l: Layout) {
+    l.found.error("BV5001", "an image in a grid", "its width follows from a height that it gets from the grid, and the column is as wide as its contents. That is not supported", b.source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does in a grid with a width.")
+}
+
+/// The images whose height is one that they only get from the grid, in columns that are as wide as their contents: the first of each item, with the place of the item.
+/// Those with a width in px only `with_px`, and those that a flex box or a grid in this one stretches only if it `nests`.
+priv fn open_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: bool, nests: bool, with_px: bool, mut l: Layout) -> Vec<(u64, u64)> fails { TooComplex } {
+    let out: Vec<(u64, u64)> = []
+    for n in 0..cells.items.len() {
+        let item = cells.items[n]
+        let asks = false
+        for i in item.column..item.column + item.columns {
+            let t = cells.columns[i]
+            if !(t.least is .Set(_) && (t.most is .Set(_) || (knows_width && t.most is .Share(_)))) { asks = true }
+        }
+        let s = boxes[item.at].style
+        let is_stretched = is_image_stretched(s, boxes[at])
+        // An item that is as wide as its contents asks for them too.
+        let how = justify_of(s, boxes[at].style)
+        if s.width is .Content(_) || (s.width == .Auto && (s.margin.b == .Auto || s.margin.d == .Auto || (how != .Stretch && how != .Normal))) { asks = true }
+        if !asks { continue }
+        if (find_open_image(boxes, item.at, is_stretched, nests, with_px, mut l)?) is .Some(image) { out.push((n, image)) }
+    }
+    out
+}
+
+/// Whether an image gets its height from the flex box or the grid that it is an item of. `normal` stretches it only in a flex box, from
+/// CSS Box Alignment 3, section 6.2.
+priv fn is_image_stretched(s: Style, parent: LayoutBox) -> bool {
+    let is_normal = if s.align_self.is_some() { s.self_is_normal } else { parent.style.items_are_normal }
+    let how = s.align_self ?? parent.style.align_items
+    s.height == .Auto && how == .Stretch && match parent.content { .Grid => !is_normal, .Flex => !parent.style.direction.column, _ => false }
+}
+
+/// An image in this box, or itself, whose height is a share of that of the box, and whose width follows from it, or is in px `with_px`.
+priv fn find_open_image(boxes: Vec<LayoutBox>, at: u64, is_stretched: bool, nests: bool, with_px: bool, mut l: Layout) -> Option<u64> fails { TooComplex } {
+    spend(mut l, 1)?
+    let s = boxes[at].style
+    if !with_px && s.width is .Set(.Px(_)) { return .None }
+    if boxes[at].content is .Image { .. } {
+        if is_stretched || s.height.is_share() || s.min_height.is_share() || s.max_height.is_share() { return .Some(at) }
+        return .None
+    }
+    if s.height is .Set(.Px(_)) { return .None }
+    for child in boxes[at].children {
+        if boxes[child].style.position == .Absolute { continue }
+        // Recorded: an item in this box that is stretched gets its height from the grid too.
+        let is_item = nests && is_image_stretched(boxes[child].style, boxes[at])
+        if (find_open_image(boxes, child, is_item, nests, with_px, mut l)?) is .Some(image) { return .Some(image) }
+    }
+    .None
+}
+
+/// The least size of an item in one direction, from section 6.6: its own size, or its own limit, or else that of its
+/// contents, `size`. All with its margins. An item that clips its contents has no least size from them, and neither has
+/// one over several tracks if one of them is an `fr` track.
+priv fn least_size(own: Size, limit: Size, s: Style, tracks: Vec<Track>, from: u64, count: u64, size: i64, frame: i64, margin: i64) -> (i64, Option<i64>) {
+    // `min-content` and `max-content` are sizes of its own, and `fit-content` is not: recorded in `testdata/grid-odd.txt`.
+    if own is .Content(.Least) || own is .Content(.Most) || outer(own, .None, s.border_box, frame).is_some() { return (size, .None) }
+    if limit is .Set(_) { return (std.num.max(outer(limit, .None, s.border_box, frame) ?? 0, frame) + margin, .None) }
+    let crosses_share = false
+    for i in from..from + count { if tracks[i].most is .Share(_) { crosses_share = true } }
+    if s.clips || (count > 1 && crosses_share) { return (frame + margin, .None) }
+    (size, .Some(frame + margin))
+}
+
+/// A least size that follows from the contents only counts if one of the tracks has `auto` as its least size, and is no
+/// larger than the tracks if all of them have a fixed limit. The gaps between them count too: section 6.6.
+priv fn held(need: Need, tracks: Vec<Track>, space: Option<i64>, gap: i64) -> i64 {
+    let .Some(frame) = need.frame else { return need.least }
+    if [i for i in need.from..need.from + need.count if tracks[i].least == .Auto].is_empty() { return frame }
+    let sum = gap * (need.count.to_i64() - 1)
+    for i in need.from..need.from + need.count {
+        let .Some(size) = fixed_breadth(tracks[i].most, space) else { return need.least }
+        sum += size
+    }
+    std.num.max(std.num.min(need.least, sum), frame)
+}
+
+/// What the items ask of the rows, in columns of a known size.
+priv fn row_needs(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, cells: Cells, widths: Vec<i64>, mut l: Layout) -> Vec<Need> fails { TooComplex } {
+    let out: Vec<Need> = []
+    for i in 0..cells.items.len() {
+        let item = cells.items[i]
+        let s = boxes[item.at].style
+        let width = item_width(boxes, faces, at, item.at, widths[i], .None, mut l)?
+        let done = flow(boxes, faces, item.at, Space { width, base: widths[i], base_height: .None }, false, mut l)?
+        let margin = margins(s, widths[i]).down()
+        let frame = borders(s).down() + paddings(s, widths[i]).down()
+        let size = done.height + margin
+        let (least, inner) = least_size(s.height, s.min_height, s, cells.rows, item.row, item.rows, size, frame, margin)
+        out.push(Need { from: item.row, count: item.rows, least, frame: inner, narrow: size, wide: size })
+    }
+    out
+}
+
+priv fn justify_of(s: Style, grid: Style) -> Justify { if s.justify_self == .Auto { grid.justify_items } else { s.justify_self } }
+
+/// The width of an item in an area of this width, or none for an image that decides it itself.
+priv fn item_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, grid: u64, at: u64, area: i64, area_height: Option<i64>, mut l: Layout) -> Option<i64> fails { TooComplex } {
+    let s = boxes[at].style
+    let frame = borders(s).across() + paddings(s, area).across()
+    if outer(s.width, .Some(area), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(area), frame)) }
+    let is_image = boxes[at].content is .Image { .. }
+    let how = justify_of(s, boxes[grid].style)
+    let free = area - margins(s, area).across()
+    let has_auto = s.margin.b == .Auto || s.margin.d == .Auto
+    // `normal` is `start` for an image, from section 6.2.
+    if s.width == .Auto && !has_auto && (how == .Stretch || (how == .Normal && !is_image)) { return .Some(fit_width(s, free, .Some(area), frame)) }
+    if is_image { return .None }
+    let widths = child_widths(boxes, faces, at, height_for(boxes, grid, at, area_height, area), area_height, .Some(area), mut l)?
+    .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(area), frame))
+}
+
+/// Where a box of this size starts in its area, with its margins.
+priv fn align_in(area: i64, size: i64, before: Size, after: Size, margin: (i64, i64), how: Justify) -> i64 {
+    let free = area - size - margin.0 - margin.1
+    if before == .Auto || after == .Auto {
+        return margin.0 + if free <= 0 || before != .Auto { 0 } else if after == .Auto { free / 2 } else { free }
+    }
+    margin.0 + match how { .End => free, .Center => free / 2, _ => 0 }
+}
+
+priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+    let s = boxes[at].style
+    let cells = place_items(boxes, at, mut l)?
+    let column_gap = resolve(s.column_gap, inside.width)
+    let refused = refuse_images(boxes, at, cells, true, mut l)?
+    let columns = size_tracks(cells.columns, column_needs(boxes, faces, at, cells, mut l)?, .Known(inside.width), column_gap, s.justify_stretches, boxes[at].source, mut l)?
+    let lefts = track_starts(columns, inside.width, column_gap, s.justify)
+    let widths = [area_of(columns, lefts, item.column, item.columns) for item in cells.items]
+
+    let needs = row_needs(boxes, faces, at, cells, widths, mut l)?
+    let stretches = (s.align_content ?? .Stretch) == .Stretch
+    let down = inside.height ?? 0
+    let row_gap = resolve_in(s.row_gap, inside.height) ?? 0
+    let rows = size_tracks(cells.rows, needs, if inside.height is .Some(h) { .Known(h) } else { .Widest }, row_gap, stretches, boxes[at].source, mut l)?
+    if inside.height.is_none() {
+        // Without a height the rows give the grid one. Those in `fr` and %, and all with a gap in %, also a single row, are then computed
+        // again with it. `auto` rows fill what `min-height` adds.
+        down = between(sum_of(rows) + row_gap * std.num.max(rows.len().to_i64() - 1, 0), .Some(inside.least), inside.most)
+        row_gap = resolve(s.row_gap, down)
+        if s.row_gap.is_share() || cells.rows.any({ t => t.most is .Share(_) || is_part_of_space(t.most) || is_part_of_space(t.least) }) {
+            rows = size_tracks(cells.rows, needs, .Known(down), row_gap, stretches, boxes[at].source, mut l)?
+        } else {
+            if stretches { fill_auto(cells.rows, down - sum_of(rows) - row_gap * std.num.max(rows.len().to_i64() - 1, 0), mut rows) }
+            // Recorded: with such an image Chromium computes the rows again with the height of the grid, and without one it does not.
+            let images: Vec<(u64, u64)> = if sum_of(rows) + row_gap * std.num.max(rows.len().to_i64() - 1, 0) > down { open_images(boxes, at, cells, true, true, true, mut l)? } else { [] }
+            if !images.is_empty() && rows != size_tracks(cells.rows, needs, .Known(down), row_gap, stretches, boxes[at].source, mut l)? {
+                l.found.error("BV5001", "an image in a grid", "its height follows from that of the grid, which has a `max-height` that is too small for its rows. How a browser then sizes the rows is not supported", boxes[images[0].1].source, "Give the grid a `height` in place of `max-height`, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
+            }
+        }
+    }
+    let tops = track_starts(rows, down, row_gap, s.align_content ?? .Stretch)
+    // Recorded with `record_grid.mjs images`: the same for an image that a flex box or a grid in this one stretches, if its rows are not as
+    // high as the contents of the item.
+    for (n, image) in open_images(boxes, at, cells, true, true, false, mut l)? {
+        if refused.contains(image) { continue }
+        let item = cells.items[n]
+        if area_of(rows, tops, item.row, item.rows) != needs[n].wide {
+            refuse_image(boxes[image], mut l)
+        } else if boxes[image].style.width.is_share() && cells.columns.any({ t => t.most is .Share(_) }) && cells.columns[item.column..item.column + item.columns].any({ t => t.most == .Auto }) {
+            // Here the height of the row does not tell the wrong ones from the right ones. All wrong ones that we recorded had such columns.
+            l.found.warning("BV5013", "an image in a grid", "it has a width in %, a flex box or a grid stretches it, and its column is `auto` beside one in `fr`, so the picture may differ. Look at the widths of the columns: a browser can make this one narrower", boxes[image].source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
+        }
+    }
+
+    let baseline: Option<i64> = .None
+    let first: Option<(u64, u64)> = .None
+    for i in 0..cells.items.len() {
+        let item = cells.items[i]
+        let c = boxes[item.at].style
+        let tall = area_of(rows, tops, item.row, item.rows)
+        let margin = margins(c, widths[i])
+        let frame = borders(c).down() + paddings(c, widths[i]).down()
+        let align = c.align_self ?? s.align_items
+        let is_normal = if c.align_self.is_some() { c.self_is_normal } else { s.items_are_normal }
+        let is_image = boxes[item.at].content is .Image { .. }
+        let has_auto = c.margin.a == .Auto || c.margin.c == .Auto
+        let is_stretched = c.height == .Auto && !has_auto && align == .Stretch && !(is_image && is_normal)
+        let set: Option<i64> = if is_stretched { .Some(fit_height(c, tall - margin.top - margin.bottom, .Some(tall), frame)) } else { .None }
+        let width = item_width(boxes, faces, at, item.at, widths[i], .Some(tall), mut l)?
+        let done = flow(boxes, faces, item.at, Space { width, height: set, base: widths[i], base_height: .Some(tall) }, write, mut l)?
+        let x = lefts[item.column] + align_in(widths[i], done.width, c.margin.d, c.margin.b, (margin.left, margin.right), justify_of(c, s))
+        let y = tops[item.row] + align_in(tall, done.height, c.margin.a, c.margin.c, (margin.top, margin.bottom), match align { .End => .End, .Center => .Center, _ => .Start })
+        if first.is_none() || (item.row, item.column) < (first ?? (0, 0)) {
+            first = .Some((item.row, item.column))
+            baseline = .Some(inside.y + y + (done.baseline ?? done.height))
+        }
+        if !write { continue }
+        if align == .Baseline {
+            l.found.error("BV5001", "baseline in a grid", "items of a grid cannot stand on a common baseline yet", boxes[item.at].source, "Use `start`, `center` or `end`.")
+        }
+        l.areas[item.at] = (widths[i], tall)
+        l.placed[item.at].x = inside.x + x
+        l.placed[item.at].y = inside.y + y
+        check_reach(boxes, item.at, x.abs() + done.width + margin.left.abs() + margin.right.abs(), mut l)
+        check_reach(boxes, item.at, y.abs() + done.height + margin.top.abs() + margin.bottom.abs(), mut l)
+    }
+    if write {
+        for child in boxes[at].children {
+            if boxes[child].style.position != .Absolute { continue }
+            l.placed[child].x = inside.x
+            l.placed[child].y = inside.y
+        }
+        check_reach(boxes, at, sum_of(columns) + column_gap * columns.len().to_i64(), mut l)
+        check_reach(boxes, at, sum_of(rows) + row_gap * rows.len().to_i64(), mut l)
+    }
+    Filled { height: down, across: inside.width, baseline }
+}
+
+priv fn area_of(sizes: Vec<i64>, starts: Vec<i64>, from: u64, count: u64) -> i64 { starts[from + count - 1] + sizes[from + count - 1] - starts[from] }
+
+/// Widths of the contents of a grid: those of its columns, when each is as narrow or as wide as its contents.
+priv fn grid_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let cells = place_items(boxes, at, mut l)?
+    let _ = refuse_images(boxes, at, cells, false, mut l)?
+    let needs = column_needs(boxes, faces, at, cells, mut l)?
+    let gap = resolve(boxes[at].style.column_gap, 0)
+    let gaps = gap * std.num.max(cells.columns.len().to_i64() - 1, 0)
+    (sum_of(size_tracks(cells.columns, needs, .Narrowest, gap, false, boxes[at].source, mut l)?) + gaps, sum_of(size_tracks(cells.columns, needs, .Widest, gap, false, boxes[at].source, mut l)?) + gaps)
+}
