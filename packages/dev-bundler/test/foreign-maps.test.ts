@@ -1,7 +1,7 @@
 // A source map inside a package can name any path and hold any text. None of it may get into the bundle folder.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import type { SourceMapPayload } from "node:module";
+import { SourceMap, type SourceMapPayload } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bundle } from "../src/bundle.ts";
@@ -44,7 +44,7 @@ const STRICT = '"use strict";\nexports.a = 1;\nexports.b = 2;';
 const MODULE = "export const a = 1;\nexport const b = 2;";
 const dep = (code: string): Files => ({ "node_modules/dep/package.json": '{ "name": "dep", "main": "index.js" }', "node_modules/dep/index.js": code });
 const USE = 'import { a, b } from "dep";\nout.push(a, b);\n';
-/** One package turns dep off for browsers, and the project uses it. Then its text cannot be replaced, and esbuild follows its map. */
+/** One package turns dep off for browsers, and the project uses it. esbuild asks for its text only once, for both. */
 const TURNED_OFF = {
   "node_modules/off/package.json": '{ "name": "off", "main": "index.js", "browser": { "dep": false } }',
   "node_modules/off/index.js": '"use strict";\nexports.dep = require("dep");\n',
@@ -69,7 +69,7 @@ test("the source map of a package brings no path, text or name into the bundle",
     for (const [way, start] of Object.entries({ used: { "src/index.js": USE }, "used and turned off": TURNED_OFF })) {
       const { everything, script, map } = await build(t, { ...files, ...start });
       assert.doesNotMatch(everything, SECRETS, `${name}, ${way}`);
-      assert.equal(map.sources.includes("node_modules/dep/index.js"), way === "used", `${name}, ${way}`);
+      assert.ok(map.sources.includes("node_modules/dep/index.js"), `${name}, ${way}`);
       assert.equal(await engines.V8("globalThis.out = [];", script, "JSON.stringify(out)"), "[1,2]", `${name}, ${way}`);
     }
   }
@@ -237,5 +237,36 @@ test("invalid code in a file with a foreign map is reported without the foreign 
   const root = project(t, { "package.json": "{}", ...TURNED_OFF, ...dep(`exports.a = 1; exports.b = /(?<x>a)(?<x>b)/;${inline(ABSOLUTE)}`) });
   const result = await bundle({ entry: join(root, "src/index.js"), root, apiPackage });
   assert.equal(result.ok, false);
-  assert.deepEqual(result.diagnostics.map(({ code, source }) => [code, source]), [["BV1017", null]]);
+  assert.deepEqual(result.diagnostics.map(({ code, source }) => [code, source]), [["BV1017", { file: "node_modules/dep/index.js", line: 1, column: 28 }]]);
+});
+
+test("a foreign map that names a file of the bundle with its real text is not believed", async (t) => {
+  const own = "globalThis.own = 1;\n";
+  const foreign = (source: string) => inline(mapOf([source], { sourcesContent: [own], mappings: "AAAAA" }));
+  // As in Node, "type": "module" makes the default import the whole of module.exports. That must not get lost.
+  const files = {
+    "own.js": own,
+    "node_modules/dep/package.json": '{ "name": "dep", "main": "index.js", "type": "module" }',
+    "node_modules/dep/index.js": `import whole from "babel";\nout.push(typeof whole.default);\nexport const dep = 2;${foreign("../../own.js")}`,
+    "node_modules/babel/package.json": '{ "name": "babel", "main": "index.js" }',
+    "node_modules/babel/index.js": '"use strict";\nexports.__esModule = true;\nexports.default = 1;\n',
+  };
+  const off = (code: string) => ({ "node_modules/off/package.json": TURNED_OFF["node_modules/off/package.json"], "node_modules/off/index.js": code });
+  const start = 'import off from "off";\nimport "../own.js";\nimport { dep } from "dep";\nout.push(Object.keys(off.dep).length, dep);\n';
+  const url = (code: string) => ({ "src/index.js": `import "../own.js";\nimport { dep } from "data:text/javascript${code}";\nout.push("number", 0, dep);\n` });
+  const inUrl = `export const dep = 2;${foreign("own.js")}`;
+  for (const [name, wanted, more] of [
+    ["turned off by another package", "node_modules/dep/index.js", { ...off('"use strict";\nexports.dep = require("dep");\n'), "src/index.js": start }],
+    ["the same in loose mode", "node_modules/dep/index.js", { ...off('exports.dep = require("dep");\n'), "src/index.js": start }],
+    ["data: URL", null, url(`,${encodeURIComponent(inUrl)}`)],
+    ["data: URL in base64", null, url(`;base64,${Buffer.from(inUrl).toString("base64")}`)],
+  ] as const) {
+    const { everything, script, map } = await build(t, { ...files, ...more });
+    assert.equal(await engines.V8("globalThis.out = [];", script, "out.join()"), "number,0,2", name);
+    assert.doesNotMatch(everything, SECRETS, name);
+    const lines = script.split("\n");
+    const line = lines.findIndex((one) => / dep = 2;/.test(one));
+    const entry = new SourceMap(map).findEntry(line, lines[line]?.search(/dep = 2/) ?? 0);
+    assert.equal(("originalSource" in entry && entry.originalSource) || null, wanted, name);
+  }
 });

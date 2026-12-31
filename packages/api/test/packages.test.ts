@@ -13,7 +13,7 @@ const MOVES = "If the package animates by itself, this picture is wrong";
 interface Seen {
   /** The text of the only element, or null if there is no picture. */
   text: string | null;
-  /** What is reported about the frame, without what only happened while loading. */
+  /** What is reported about the frame, without what only happened while loading, and without the timer of our own animation library. */
   said: string[];
   tree: unknown;
   ops: string[];
@@ -25,7 +25,7 @@ async function viewer(code = script, realm = bareRealm()): Promise<(composition:
   const replayer = new Replayer();
   return async (composition, at) => {
     const result = await ask(host, { kind: "frame", composition, props: "{}", frame: at });
-    const found = result.diagnostics.filter(({ code, message }) => code !== "BV3014" && !message.startsWith("while the project loads"));
+    const found = result.diagnostics.filter(({ feature, message }) => feature !== "setTimeout() in test-tween" && !message.startsWith("while the project loads"));
     const tree = result.status === "frame" ? replayer.apply(result.bytes).tree() : null;
     return { text: tree?.[0]?.children?.[0]?.text ?? null, said: found.map(({ severity, code, feature }) => `${severity} ${code} ${feature}`), tree, ops: tree ? replayer.ops : [], messages: found.map(({ message, fix }) => `${message}. ${fix}`) };
   };
@@ -104,6 +104,24 @@ test("a function that React calls for the project is a call of the project", () 
   inBoth(async (show) => {
     const calls = { OwnState: "Math.random()", OwnMemo: "Date.now()", OwnReducer: "Math.random()", OwnReducerTime: "Date.now()", OwnEffect: "Math.random()" };
     for (const [scene, feature] of Object.entries(calls)) for (const at of [0, 4]) assert.deepEqual((await show(scene, at)).said, [`error BV3008 ${feature}`], scene);
+  }));
+
+test("random() with a seed gives one warning, with the first call", () =>
+  inBoth(async (show) => {
+    assert.deepEqual((await show("Now", 0)).said, [TIME("lodash")], "nothing before the first call");
+    const [first, again] = [await show("Seeded", 3), await show("Seeded", 40)];
+    assert.equal(first.text!.replace(/3$/, ""), again.text!.replace(/40$/, ""));
+    for (const { said, messages } of [first, again, await show("SeededInLodash", 0)]) {
+      assert.deepEqual(said, [TIME("lodash"), "warning BV3017 random()"]);
+      assert.match(messages[1]!, /not the ones that Remotion gives, so the picture may differ\. Look at .* The first call was with the seed "a"\./);
+    }
+  }));
+test("random() called by a package names it, and random(null) is like Math.random()", () =>
+  inBoth(async (show) => {
+    assert.match((await show("SeededInLodash", 0)).messages[0]!, /The first call was in the package lodash, with the seed 0\./);
+    assert.deepEqual((await show("OwnNoSeed", 0)).said.at(-1), "error BV3008 random(null)");
+    const { text, said } = await show("NoSeedHanded", 0);
+    assert.ok(said.includes(RANDOM("lodash")) && new Set(text!.split(",")).size === 2, said.join());
   }));
 
 test("Math.random itself, handed to a package, is a call of the package", () =>
@@ -192,7 +210,7 @@ test("a frame that begins before any promise job has run also knows the packages
 });
 
 test("1, 4 and 8 workers give the same frames in any order, and together the same report", async () => {
-  const scenes = ["TweenSeek", "Dayjs", "Rough", "Random", "Now", "Kept", "Debounce", "Sometimes", "Handed", "Silent"];
+  const scenes = ["TweenSeek", "Dayjs", "Rough", "Random", "Now", "Kept", "Debounce", "Sometimes", "Handed", "Silent", "Short", "ShortInFew", "Chain5", "TwoChains", "ShortThenWaits"];
   const jobs = scenes.flatMap((scene) => Array.from({ length: 10 }, (_, at) => [scene, at] as const));
   const alone = new Map<string, string>();
   for (const [scene, at] of jobs) alone.set(`${scene} ${at}`, JSON.stringify((await (await viewer())(scene, at)).tree));
@@ -208,6 +226,46 @@ test("1, 4 and 8 workers give the same frames in any order, and together the sam
     reports.push([...said].sort().join());
   }
   assert.deepEqual(new Set(reports), new Set([[TIME("dayjs"), TIME("test-tween"), TIME("lodash"), RANDOM("lodash"), RANDOM("roughjs")].sort().join()]));
+});
+
+const LEFT = (name: string, severity = "error") => `${severity} BV3014 ${name}`;
+test("a timer of 0 ms fires before the frame is complete, and any other that is left is stopped", () =>
+  inBoth(async (show) => {
+    const cases: Record<string, [text: string | null, said: string[]]> = {
+      Short: ["3", []],
+      ShortStops: ["1", []],
+      Chain5: ["5", []],
+      Chain6: ["5", [LEFT("setTimeout()")]],
+      TwoChains: ["7", []],
+      Short2000: [null, ["error BV3009 the last"]],
+      Short2001: ["shown", [LEFT("setTimeout()")]],
+      ShortByEffect: ["5", [LEFT("setTimeout()")]],
+      ShortAndLong: ["1", [LEFT("setTimeout()")]],
+      ShortThenWaits: ["third", []],
+      ShortThrows: [null, ["error BV3001 component"]],
+      Every: ["0", [LEFT("setInterval()")]],
+      Limit: ["0", []],
+      LeftByLodash: ["0", [LEFT("setTimeout() in lodash", "warning")]],
+    };
+    for (const [scene, [text, said]] of Object.entries(cases)) {
+      for (const at of [4, 0]) {
+        const seen = await show(scene, at);
+        assert.deepEqual([seen.text?.split(",")[0] ?? null, seen.said.filter((one) => !one.startsWith("warning BV3008"))], [text, said], `${scene} ${at}`);
+      }
+    }
+  }));
+
+test("the messages show what to write instead", async () => {
+  const show = await viewer();
+  const cases: Record<string, RegExp> = {
+    Own: /random\("a name"\) from remotion/,
+    OwnNoSeed: /Give it a seed, such as random\("a name"\)/,
+    OwnTime: /frame \/ fps is the time in seconds/,
+    OwnInTimer: /frame \/ fps is the time in seconds/,
+    Every: /frame >= 30 is true from second 1 on at 30 fps/,
+    LeftByLodash: /Compare the picture\. .* option of the package/,
+  };
+  for (const [scene, message] of Object.entries(cases)) assert.match((await show(scene, 0)).messages.at(-1)!, message, scene);
 });
 
 test("a project that never asks keeps its tree", () =>
