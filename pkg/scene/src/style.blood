@@ -164,6 +164,10 @@ pub struct Style {
     pub filters: Vec<bvideo.contract.Filter> = []
     /// Those of `backdrop-filter`.
     pub backdrop: Vec<bvideo.contract.Filter> = []
+    /// `mix-blend-mode`. None for `normal`.
+    pub blend: Option<bvideo.contract.BlendMode> = .None
+    /// `isolation: isolate`, which makes a stacking context and nothing else.
+    pub isolates: bool = false
     /// The picture that an element is masked with.
     pub mask: Option<Gradient> = .None
     /// Empty for `none`.

@@ -20,9 +20,9 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 22] = [
+priv const WITHOUT_EFFECT: [(str, str); 20] = [
     ("animation", "none"), ("clip-path", "none"), ("direction", "ltr"), ("float", "none"),
-    ("hyphens", "manual"), ("isolation", "auto"), ("mix-blend-mode", "normal"),
+    ("hyphens", "manual"),
     ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
     ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
@@ -156,11 +156,12 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.fit_x = x
             c.style.fit_y = y
         },
+        // With 32 bits, as in Chromium and in the display list. So 0.99999999, as at the end of a spring, is 1 and makes no group.
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
             .Number { value: n, .. } => n,
             .Percent(p) => p / 100.0,
             _ => fail BadValue {},
-        }, 0.0, 1.0),
+        }, 0.0, 1.0).to_f32().to_f64(),
         "background-color" => c.style.background = read_color(mut v, current)?,
         "background-image" => c.style.gradient = if v.take_word("none") { .None } else { .Some(read_gradient(mut v, em, current)?) },
         "background" => {
@@ -169,6 +170,12 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.background = if picture || v.take_word("none") { CLEAR } else { read_color(mut v, current)? }
         },
         "box-shadow" => c.style.shadows = read_shadows(mut v, em, current)?,
+        // The others are read by a browser, but `pkg/draw` does not draw them.
+        "mix-blend-mode" => c.style.blend = pick(mut v, [
+            ("normal", .None), ("screen", .Some(bvideo.contract.BlendMode.Screen)), ("multiply", .Some(.Multiply)), ("luminosity", .Some(.Luminosity)), ("overlay", .Some(.Overlay)), ("difference", .Some(.Difference))
+            ("darken", .Some(.Darken)), ("lighten", .Some(.Lighten))
+        ])?,
+        "isolation" => c.style.isolates = pick(mut v, [("auto", false), ("isolate", true)])?,
         "filter" => c.style.filters = read_filters(mut v, em, current)?,
         "backdrop-filter" => {
             let functions = read_filters(mut v, em, current)?

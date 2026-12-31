@@ -1,0 +1,45 @@
+/// `mix-blend-mode`: Compositing and Blending Level 1. An element with a mode mixes with what its stacking context has painted
+/// before it, and nothing further out. docs/contracts/display-list.md, "Blend modes", says what ends such a context in Chromium.
+namespace bvideo.scene
+
+/// Whether an element in the stacking context of this box has a mode, and belongs to no context further in.
+fn Painter.mixes_with(p: Painter, at: u64) -> bool {
+    let open = p.boxes[at].children.clone()
+    while (try open.pop()).ok() is .Some(child) {
+        let b = p.boxes[child]
+        if b.style.blend.is_some() && b.style.opacity > 0.0 { return true }
+        if p.is_context(child) { continue }
+        for inner in b.children { open.push(inner) }
+    }
+    false
+}
+
+/// Gives the contents of a stacking context a surface of their own, unless they have one. Returns what `base` was.
+fn Painter.open_group(mut p: Painter, at: u64) -> Option<u64> {
+    let s = p.boxes[at].style
+    // The page is the surface of the outermost one.
+    if at == 0 { return .None }
+    if s.blend.is_some() || !s.filters.is_empty() || s.mask.is_some() || (s.opacity < 1.0 && s.backdrop.is_empty()) || (!s.transform.is_empty() && p.is_pure_scale(at)) { return .None }
+    let before = p.base
+    p.clip_to(p.sites[at].clips.clone(), at)
+    p.base = p.open.len()
+    p.commands.push(.PushGroup)
+    p.layers += 1
+    p.mode_groups += 1
+    p.check_depth(at, "mix-blend-mode")
+    .Some(before)
+}
+
+fn Painter.close_group(mut p: Painter, before: u64) {
+    while p.open.len() > p.base { p.close_clip() }
+    p.commands.push(.PopLayer)
+    p.layers -= 1
+    p.mode_groups -= 1
+    p.base = before
+}
+
+/// What `pkg/draw` does not draw around a mode.
+fn Painter.check_mode(mut p: Painter, source: Option<bvideo.contract.SourcePos>) {
+    let around = if !p.glasses.is_empty() { "`backdrop-filter`" } else if !p.around.is_empty() { "`blur()` or `drop-shadow()`" } else { return }
+    p.found.error("BV5010", "mix-blend-mode", "it is not supported inside of an element with $around", source, "Put the element beside that one.")
+}
