@@ -44,6 +44,23 @@ test "colour functions are within 2 steps of Chromium" {
     }
 }
 
+test "contrast, invert, sepia and hue-rotate are within 2 steps of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, wrong) = (0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "more-filters", mut all)? {
+            cases += 1
+            // Two steps, as many times as the functions make a difference stronger: 4, and 1.2 * 2.86 * 2.1 * 1.21.
+            let limit = if name.ends_with(" contrast 4") { 8 } else if name.contains("saturate 2") { 17 } else { 2 }
+            if d.largest > limit { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert cases == 63
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "31b97e9bd67e1a6ff06fa4816fe15cfda5a0b6f198a767d69757d212b3957784"
+    }
+}
+
 test "blurs and shadows of a group are within 2 steps of Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let all: Vec<u8> = []

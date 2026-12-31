@@ -37,6 +37,10 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
                         .DropShadow { offset: bvideo.contract.Point { x: n[0].to_f32(), y: n[1].to_f32() }, deviation: n[2].to_f32(), color: bvideo.contract.Color.from_srgb8(n[3].to_u8(), n[4].to_u8(), n[5].to_u8(), n[6].to_f32()) }
                     },
                     "grayscale" => .Grayscale { amount: v[i * 2 + 1] },
+                    "contrast" => .Contrast { amount: v[i * 2 + 1] },
+                    "invert" => .Invert { amount: v[i * 2 + 1] },
+                    "hue-rotate" => .HueRotate { degrees: v[i * 2 + 1] },
+                    "sepia" => .Sepia { amount: v[i * 2 + 1] },
                     _ => .Saturate { amount: v[i * 2 + 1] },
                 })
             }

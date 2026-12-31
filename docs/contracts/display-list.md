@@ -94,8 +94,12 @@ A `Filter` is a `u8` kind, then its fields:
 | 3 | Saturate | `amount: f32`, at least 0 | the matrix of `saturate()`. 0 is grey, 1 changes nothing |
 | 4 | Blur | `deviation: f32`, at least 0 | a blur of all four channels |
 | 5 | DropShadow | `offset: Point`, `deviation: f32`, at least 0, `color: Color` | a shadow of the alpha of the surface, under it |
+| 6 | Contrast | `amount: f32`, at least 0 | red, green and blue times `amount`, plus `0.5 - 0.5 * amount` |
+| 7 | Invert | `amount: f32`, from 0 to 1 | red, green and blue times `1 - 2 * amount`, plus `amount` |
+| 8 | HueRotate | `degrees: f32` | the matrix of `hue-rotate()`, which is that of `hueRotate` in [feColorMatrix](https://www.w3.org/TR/filter-effects-1/#feColorMatrixElement) |
+| 9 | Sepia | `amount: f32`, from 0 to 1 | the matrix of `sepia()` |
 
-They are functions of the CSS property `filter`, in the order of the page. The formulas are those of [Filter Effects 1, "Filter primitive representation"](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents), on sRGB-encoded values. The writer limits an amount of `grayscale()` above 1 to 1, as CSS says. It reports every other function.
+They are functions of the CSS property `filter`, in the order of the page. The formulas are those of [Filter Effects 1, "Filter primitive representation"](https://www.w3.org/TR/filter-effects-1/#ShorthandEquivalents), on sRGB-encoded values. The writer limits an amount of `grayscale()`, `invert()` or `sepia()` above 1 to 1, as CSS says. It reports every other function.
 
 - **The steps.** The colours of the surface have 8 bits and are multiplied by alpha. Red, green and blue are divided by alpha. Then each function in turn gives new values, which are limited to 0 to 1 and not rounded. At the end they are multiplied by alpha again and rounded once, to the nearest of 255. Alpha stays as it is.
 - **Putting it down.** The opacities that belong to the group come first. Then a group whose functions only change colours is blended to the nearest step, `color + round(there * (255 - alpha) / 255)`, like an image that is not upright. One with a blur or a drop shadow rounds like a group without a filter.

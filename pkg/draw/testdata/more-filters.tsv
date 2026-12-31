@@ -1,0 +1,63 @@
+opaque image, contrast 0	filter contrast 0;image 4 4 48 36 even;end
+image, contrast 0	filter contrast 0;image 8 8 37 24 alpha;end
+two fills, contrast 0	filter contrast 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, contrast 0.7	filter contrast 0.7;image 4 4 48 36 even;end
+image, contrast 0.7	filter contrast 0.7;image 8 8 37 24 alpha;end
+two fills, contrast 0.7	filter contrast 0.7;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, contrast 1	filter contrast 1;image 4 4 48 36 even;end
+image, contrast 1	filter contrast 1;image 8 8 37 24 alpha;end
+two fills, contrast 1	filter contrast 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, contrast 1.25	filter contrast 1.25;image 4 4 48 36 even;end
+image, contrast 1.25	filter contrast 1.25;image 8 8 37 24 alpha;end
+two fills, contrast 1.25	filter contrast 1.25;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, contrast 4	filter contrast 4;image 4 4 48 36 even;end
+image, contrast 4	filter contrast 4;image 8 8 37 24 alpha;end
+two fills, contrast 4	filter contrast 4;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, invert 0	filter invert 0;image 4 4 48 36 even;end
+image, invert 0	filter invert 0;image 8 8 37 24 alpha;end
+two fills, invert 0	filter invert 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, invert 0.3	filter invert 0.3;image 4 4 48 36 even;end
+image, invert 0.3	filter invert 0.3;image 8 8 37 24 alpha;end
+two fills, invert 0.3	filter invert 0.3;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, invert 0.5	filter invert 0.5;image 4 4 48 36 even;end
+image, invert 0.5	filter invert 0.5;image 8 8 37 24 alpha;end
+two fills, invert 0.5	filter invert 0.5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, invert 1	filter invert 1;image 4 4 48 36 even;end
+image, invert 1	filter invert 1;image 8 8 37 24 alpha;end
+two fills, invert 1	filter invert 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, sepia 0	filter sepia 0;image 4 4 48 36 even;end
+image, sepia 0	filter sepia 0;image 8 8 37 24 alpha;end
+two fills, sepia 0	filter sepia 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, sepia 0.35	filter sepia 0.35;image 4 4 48 36 even;end
+image, sepia 0.35	filter sepia 0.35;image 8 8 37 24 alpha;end
+two fills, sepia 0.35	filter sepia 0.35;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, sepia 1	filter sepia 1;image 4 4 48 36 even;end
+image, sepia 1	filter sepia 1;image 8 8 37 24 alpha;end
+two fills, sepia 1	filter sepia 1;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, hue-rotate 0	filter hue-rotate 0;image 4 4 48 36 even;end
+image, hue-rotate 0	filter hue-rotate 0;image 8 8 37 24 alpha;end
+two fills, hue-rotate 0	filter hue-rotate 0;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, hue-rotate 15	filter hue-rotate 15;image 4 4 48 36 even;end
+image, hue-rotate 15	filter hue-rotate 15;image 8 8 37 24 alpha;end
+two fills, hue-rotate 15	filter hue-rotate 15;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, hue-rotate 90	filter hue-rotate 90;image 4 4 48 36 even;end
+image, hue-rotate 90	filter hue-rotate 90;image 8 8 37 24 alpha;end
+two fills, hue-rotate 90	filter hue-rotate 90;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, hue-rotate -120.5	filter hue-rotate -120.5;image 4 4 48 36 even;end
+image, hue-rotate -120.5	filter hue-rotate -120.5;image 8 8 37 24 alpha;end
+two fills, hue-rotate -120.5	filter hue-rotate -120.5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, hue-rotate 180	filter hue-rotate 180;image 4 4 48 36 even;end
+image, hue-rotate 180	filter hue-rotate 180;image 8 8 37 24 alpha;end
+two fills, hue-rotate 180	filter hue-rotate 180;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, hue-rotate 540	filter hue-rotate 540;image 4 4 48 36 even;end
+image, hue-rotate 540	filter hue-rotate 540;image 8 8 37 24 alpha;end
+two fills, hue-rotate 540	filter hue-rotate 540;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, contrast 2 contrast 0.5	filter contrast 2 contrast 0.5;image 4 4 48 36 even;end
+image, contrast 2 contrast 0.5	filter contrast 2 contrast 0.5;image 8 8 37 24 alpha;end
+two fills, contrast 2 contrast 0.5	filter contrast 2 contrast 0.5;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, invert 1 hue-rotate 180	filter invert 1 hue-rotate 180;image 4 4 48 36 even;end
+image, invert 1 hue-rotate 180	filter invert 1 hue-rotate 180;image 8 8 37 24 alpha;end
+two fills, invert 1 hue-rotate 180	filter invert 1 hue-rotate 180;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
+opaque image, sepia 0.6 saturate 2 hue-rotate -40 contrast 1.2	filter sepia 0.6 saturate 2 hue-rotate -40 contrast 1.2;image 4 4 48 36 even;end
+image, sepia 0.6 saturate 2 hue-rotate -40 contrast 1.2	filter sepia 0.6 saturate 2 hue-rotate -40 contrast 1.2;image 8 8 37 24 alpha;end
+two fills, sepia 0.6 saturate 2 hue-rotate -40 contrast 1.2	filter sepia 0.6 saturate 2 hue-rotate -40 contrast 1.2;fill 6 6 20 30 200,40,90,0.7 0;fill 14 10 26 20 250,240,60,0.45 0;end
