@@ -1,6 +1,6 @@
 // A project that throws while its bundle loads. The host here is a stand-in written from "After an error" in pkg/js/README.md.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -16,8 +16,9 @@ const ASK = `{
       const { diagnostics, explained } = __explain(error);
       const { ran } = globalThis;
       let all = "";
+      const last = diagnostics.length === 0 ? undefined : diagnostics[diagnostics.length - 1].message;
       for (let i = 0; i < diagnostics.length; i++) { const { code, severity, feature } = diagnostics[i]; all += stringify({ __proto__: null, code, severity, feature }) + "\\n"; }
-      return stringify({ __proto__: null, all, explained, ran, error: String(error) });
+      return stringify({ __proto__: null, all, explained, ran, last, error: String(error) });
     }
   };
 }`;
@@ -27,22 +28,27 @@ interface Said {
   error: string;
   /** How often functions of the project ran, if it counts them, until the answer was there. */
   ran: number | undefined;
+  /** The message of the last diagnostic. */
+  last: string | undefined;
   found: Pick<Diagnostic, "code" | "severity" | "feature">[];
 }
 
-/** `early` is a module that the project imports before "remotion". */
-async function failing(early: string): Promise<Said[]> {
+/** `early` is a module that the project imports before "remotion". `installed` is the code of the npm package "kit". */
+async function failing(early: string, installed = ""): Promise<Said[]> {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   const quickjs = await quickJsRealm();
   try {
     writeFileSync(join(folder, "package.json"), "{}");
+    mkdirSync(join(folder, "node_modules/kit"), { recursive: true });
+    writeFileSync(join(folder, "node_modules/kit/package.json"), '{ "name": "kit", "version": "1.0.0" }');
+    writeFileSync(join(folder, "node_modules/kit/index.js"), installed);
     writeFileSync(join(folder, "early.ts"), `// @ts-nocheck\nexport {};\n${early}`);
     writeFileSync(join(folder, "index.ts"), `import "./early";\nimport { registerRoot } from "remotion";\nregisterRoot(() => null);`);
     const script = await bundled(join(folder, "index.ts"));
     return [bareRealm(), quickjs].map((realm) => {
       realm.run(`${HOST}${ASK}""`);
-      const { all, explained, error, ran } = JSON.parse(realm.run(`__ask(${JSON.stringify(script)})`)) as { all: string; explained: boolean; error: string; ran?: number };
-      return { explained, error, ran, found: all.split("\n").filter(Boolean).map((line) => JSON.parse(line) as Diagnostic) };
+      const { all, explained, error, ran, last } = JSON.parse(realm.run(`__ask(${JSON.stringify(script)})`)) as { all: string; explained: boolean; error: string; ran?: number; last?: string };
+      return { explained, error, ran, last, found: all.split("\n").filter(Boolean).map((line) => JSON.parse(line) as Diagnostic) };
     });
   } finally {
     quickjs.dispose();
@@ -131,5 +137,37 @@ test("a loadFont() that is refused at the top of a module is explained too", asy
     assert.equal(said.explained, true);
     assert.equal(features(said).at(-1), "loadFont() of @remotion/google-fonts/TitanOne");
     assert.match(said.error, /^Refusal: loadFont\(\)/);
+  }
+});
+
+const HERE = "this part of the browser does not exist here";
+test("a missing part of the browser at the top of a module is explained, with who uses it, and the error keeps its text", async () => {
+  for (const [early, installed, who] of [["navigator.userAgent;", "", "the project's own code"], ['import "kit";', "navigator.userAgent;", 'the npm package "kit"']] as const) {
+    for (const said of await failing(early, installed)) {
+      assert.equal(said.explained, true);
+      assert.deepEqual(said.found, [{ code: "BV3007", severity: "error", feature: "navigator" }]);
+      assert.equal(said.last, `${HERE}, and ${who} uses it`);
+      assert.match(said.error, /^ReferenceError: '?navigator'? is not defined$/);
+    }
+  }
+  for (const said of await failing("navigatr.userAgent;")) assert.deepEqual([said.explained, said.found], [false, []]);
+});
+
+test("a refusal names the package that caused it, once", async () => {
+  for (const said of await failing('import "kit";', `try { ${COMPARE} } catch {} ${COLLATOR}`)) {
+    assert.equal(said.explained, true);
+    assert.deepEqual(features(said), ["String.localeCompare()", "Intl.Collator"]);
+    assert.match(said.last!, /, and the npm package "kit" uses it$/);
+  }
+});
+
+test("functions that the project has replaced are not used to find a missing part and its package", async () => {
+  const replace = `globalThis.ran = 0;
+    const instead = () => { ran++; return null };
+    for (const kind of [Array, String, RegExp, Map]) for (const name of Object.getOwnPropertyNames(kind.prototype)) if (name !== "constructor" && typeof Object.getOwnPropertyDescriptor(kind.prototype, name).value === "function") kind.prototype[name] = instead;
+    Array.prototype[Symbol.iterator] = instead;
+    globalThis.String = globalThis.Number = Object.hasOwn = Object.defineProperty = Reflect.apply = Reflect.set = instead;`;
+  for (const said of await failing('import "kit";', `${replace}\nnavigator.userAgent;`)) {
+    assert.deepEqual([said.explained, features(said), said.last, said.ran], [true, ["navigator"], `${HERE}, and the npm package "kit" uses it`, 0]);
   }
 });

@@ -42,6 +42,7 @@ priv fn area_of(s: Shape, width: u32) -> Area {
 priv fn area_of_text(t: Text) -> Area {
     let all = NO_AREA
     for s in t.stamps { all = both(all, Area { left: s.left, top: s.top, right: s.left + s.width, bottom: s.top + s.height }) }
+    for b in t.badges { all = both(all, b.area) }
     all
 }
 
@@ -52,7 +53,7 @@ priv struct Group {
     filters: Vec<bvideo.contract.Filter>
     /// Whether it is the content of a mask.
     masked: bool
-    /// Its `PushLayer`, `PushFilter`, `PushMask` or `UseMask` in the list.
+    /// Its push in the list.
     command: u64
     /// Where its steps begin.
     step: u64
@@ -207,6 +208,37 @@ priv fn moved(b: Bounds, m: Matrix) -> Bounds {
     Bounds { from, to }
 }
 
+/// A box in the space around a transform `m`, seen from inside of it, with its sides moved outwards to whole numbers. One that is on
+/// a whole number stays there, as far as the `f32` of a list can say so. **So this box can lie inside of the clip that the list has, by up to the
+/// doubt.** A drawing that shares only that much with the clip does not use it. Chromium does the same in 57 of 62 recorded cases, and only 5
+/// are as without the doubt: "digits" in `testdata/clip-boxes.tsv`. A box without an area stays empty, and one with an area never becomes empty.
+priv fn whole_inside(outer: Bounds, m: Matrix) -> Bounds {
+    let back = inverse(m)
+    let b = moved(outer, back)
+    if !has_area(b) { return EMPTY }
+    let near = doubt_inside(outer, m, back, b)
+    let ((left, right), (top, bottom)) = (whole_side(b.from.x, b.to.x, near.x), whole_side(b.from.y, b.to.y, near.y))
+    Bounds { from: Spot { x: left, y: top }, to: Spot { x: right, y: bottom } }
+}
+
+/// How far the sides of the box `b` can be off, because each number of a list is only the nearest `f32`: by up to 2^-24 of itself. A side is
+/// `m^-1 (outer - move)`. So the doubt is 2^-24 of the size of the outer side, of the move and of each product `m * b`, taken back through `m^-1`.
+priv fn doubt_inside(outer: Bounds, m: Matrix, back: Matrix, b: Bounds) -> Spot {
+    let size: fn(f64, f64) -> f64 = { p, q => std.f64.max(p.abs(), q.abs()) }
+    let (x, y) = (size(b.from.x, b.to.x), size(b.from.y, b.to.y))
+    let across = m.a.abs() * x + m.c.abs() * y + m.e.abs() + size(outer.from.x, outer.to.x)
+    let down = m.b.abs() * x + m.d.abs() * y + m.f.abs() + size(outer.from.y, outer.to.y)
+    let step = 1.0 / 16777216.0
+    Spot { x: step * (back.a.abs() * across + back.c.abs() * down), y: step * (back.b.abs() * across + back.d.abs() * down) }
+}
+
+/// `from` is below `to`. A side that is at most `near` beyond a whole number goes back to it, unless nothing would be left between the two.
+priv fn whole_side(from: f64, to: f64, near: f64) -> (f64, f64) {
+    let (low, high) = ((from + near).floor(), (to - near).ceil())
+    // With half a unit or more, no whole number is nearer than another.
+    if near < 0.5 && low < high { (low, high) } else { (from.floor(), to.ceil()) }
+}
+
 priv fn bounds_of_area(a: Area) -> Bounds { Bounds { from: Spot { x: a.left.to_f64(), y: a.top.to_f64() }, to: Spot { x: a.right.to_f64(), y: a.bottom.to_f64() } } }
 
 /// The sides of a layer often lie exactly between two pixels, but the numbers of a list are only `f32`. A side
@@ -239,7 +271,7 @@ priv fn has_area(b: Bounds) -> bool { b.from.x < b.to.x && b.from.y < b.to.y }
 /// Whether a command draws a box or a ring that nobody can see.
 priv fn is_clear(command: bvideo.contract.Command) -> bool {
     match command {
-        .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } => rgba(color, 1.0).a == 0,
+        .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } | .FillPaint { paint: .Solid { color }, .. } => rgba(color, 1.0).a == 0,
         _ => false,
     }
 }
@@ -248,10 +280,12 @@ priv fn is_clear(command: bvideo.contract.Command) -> bool {
 priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matrix) -> Option<Bounds> {
     if flattens(m) { return .None }
     let bounds = match command {
-        .FillRect { rect, .. } => bounds_of(rect),
+        .FillRect { rect, .. } | .FillTiles { rect, .. } => bounds_of(rect),
         .DrawImage { to, .. } | .TileImage { to, .. } => bounds_of(to),
-        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } => bounds_of(shape.rect),
+        .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } | .FillPaint { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),
+        .FillPath { path, .. } => bounds_of_path(path, IDENTITY),
+        .StrokePath { path, width, cap, join, miter_limit, .. } => bounds_of_stroke(path, Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }),
         .BoxShadow { shape, offset, blur, spread, .. } => {
             // Three deviations of the blur more on each side.
             let (b, more) = (bounds_of(shape.rect), spread.to_f64() + blur.to_f64() * 1.5)
