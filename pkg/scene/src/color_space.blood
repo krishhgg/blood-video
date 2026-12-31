@@ -345,7 +345,7 @@ fn Bend.sign(mut b: Bend) -> f64 {
     if (case >> at) & 1 == 0 { 1.0 } else { -1.0 }
 }
 
-// How far the numbers of Chromium 161 are from the exact ones: `testdata/hues.tsv` has what it finds for 3,275 colours in
+// How far the numbers of Chromium 161 are from the exact ones: `testdata/hues.tsv` has what it finds for 1,226 colours in
 // `oklch`, `lch`, `srgb` and `a98-rgb`. That fits if each of X, Y and Z is off by up to this share of the largest
 // one. These are the largest errors that were seen, rounded up. Nothing proves that there are no larger ones.
 priv const XYZ_OFF: f64 = 0.0001

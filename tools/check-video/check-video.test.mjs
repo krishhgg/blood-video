@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { closeness, detailGaps, detailSsim, flatError, flatPixels, lowestSsim, resultProblems, streamProblems, toRgb } from "./lib.mjs";
+import { closeness, detailGaps, detailSsim, flatError, flatPixels, isWebm, lowestSsim, resultProblems, streamProblems, toRgb } from "./lib.mjs";
 
 const paint = (width, height, colour) => {
   const data = new Uint8Array(width * height * 4);
@@ -86,6 +86,41 @@ test("a picture with a wrong time or without one is found", () => {
   for (const pts of [511, undefined, "N/A"]) assert.deepEqual(streamProblems(STREAM, [{ pts: 0 }, { pts }, { pts: 1024 }], WANTED), ["picture 1 has the wrong time"]);
 });
 
+const WEBM = { ...STREAM, codec_name: "vp9", time_base: "1/1000" };
+const webmProblems = (times, rate = "30/1") =>
+  streamProblems({ ...WEBM, r_frame_rate: rate, avg_frame_rate: rate, nb_read_frames: String(times.length) }, times.map((pts) => ({ pts })), { ...WANTED, frames: times.length, rate, format: "webm" });
+
+test("in WebM each picture is within 1 ms of its time", () => {
+  for (const rate of ["30/1", "30000/1001", "24000/1001", "60/1"]) {
+    const [a, b] = rate.split("/").map(Number);
+    const exact = Array.from({ length: 3000 }, (_, i) => (i * 1000 * b) / a);
+    for (const whole of [Math.round, Math.floor, Math.ceil]) assert.deepEqual(webmProblems(exact.map(whole), rate), [], rate);
+    for (const at of [0, 7, 2999]) for (const off of [2, -2]) {
+      assert.deepEqual(webmProblems(exact.map((ms, i) => Math.round(ms) + (i === at ? off : 0)), rate), [`picture ${at} has the wrong time`]);
+    }
+  }
+  assert.deepEqual(webmProblems([0, undefined, 67]), ["picture 1 has the wrong time"]);
+  // A clock that is 0.01% slow. It is 1 ms late after 10 seconds.
+  const slow = Array.from({ length: 600 }, (_, i) => (i * 1000 * 1.0001) / 30);
+  assert.match(webmProblems(slow).join(), /^picture 30\d has the wrong time$/);
+  // 33 ms for each picture, as if the rest did not matter.
+  assert.deepEqual(webmProblems(Array.from({ length: 60 }, (_, i) => i * 33)), ["picture 4 has the wrong time"]);
+});
+
+test("the 1 ms is only for WebM, and each format has its codec", () => {
+  assert.deepEqual(streamProblems({ ...WEBM, codec_name: "h264" }, [{ pts: 0 }, { pts: 33 }, { pts: 67 }], WANTED), ["picture 1 has the wrong time"]);
+  assert.deepEqual(streamProblems(WEBM, [{ pts: 0 }, { pts: 33 }, { pts: 67 }], { ...WANTED, format: "webm" }), []);
+  assert.deepEqual(streamProblems({ ...WEBM, codec_name: "h264" }, [{ pts: 0 }, { pts: 33 }, { pts: 67 }], { ...WANTED, format: "webm" }), ["codec_name is h264, not vp9"]);
+});
+
+test("a file is WebM only if its header says so", () => {
+  const head = (type) => Buffer.concat([Buffer.from("1a45dfa39f4286810142f7810142f2810442f381084282", "hex"), Buffer.from([0x80 + type.length]), Buffer.from(type), Buffer.alloc(30)]);
+  assert.equal(isWebm(head("webm")), true);
+  assert.equal(isWebm(head("matroska")), false);
+  assert.equal(isWebm(Buffer.concat([Buffer.from("0000"), head("webm")])), false);
+  assert.equal(isWebm(Buffer.alloc(0)), false);
+});
+
 test("the SSIM of ffmpeg can be negative", () => {
   assert.deepEqual(lowestSsim("n:1 Y:-0.411594 U:1.000000 V:1.000000 All:0.1 (1.0)\nn:2 Y:0.99 U:0.98 V:1.000000 All:0.9 (1.0)\n"), [-0.411594, 0.98]);
   assert.throws(() => lowestSsim("n:1 Y:nan U:1 V:1"), /no SSIM for Y/);
@@ -154,10 +189,10 @@ function ffmpeg(...args) {
 
 // Set on the pictures, because newer versions of ffmpeg let that win over the options of the output.
 const TAGS = "setparams=range=tv:colorspace=bt709:color_trc=bt709:color_primaries=bt709";
-function encode(name, { change = "null", tags = TAGS, frames = "frames", rate = "30", crf = "8" } = {}) {
+function encode(name, { change = "null", tags = TAGS, frames = "frames", rate = "30", crf = "8", codec = ["-c:v", "libx264", "-crf", crf, "-bf", "0"] } = {}) {
   const video = join(folder, name);
   const convert = `${change},scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,${tags}`;
-  ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, "-c:v", "libx264", "-crf", crf, "-bf", "0", video);
+  ffmpeg("-framerate", rate, "-i", join(folder, frames, "%06d.png"), "-vf", convert, ...codec, video);
   return video;
 }
 function check(video, { frames = "frames" } = {}, ...more) {
@@ -193,6 +228,38 @@ test("each wrong video fails for its own reason", { skip }, () => {
     assert.match(text, reason, name);
     if (name === "colour") assert.equal(text.match(/FAIL/g).length, 1, text);
   }
+});
+
+const VP9 = ["-c:v", "libvpx-vp9", "-crf", "8", "-b:v", "0", "-cpu-used", "4"];
+const skipVp9 = skip || (encoders.stdout.includes("libvpx-vp9 ") ? false : "ffmpeg with libvpx-vp9 is not installed");
+
+test("a WebM file of the frames passes only as WebM, and wrong ones fail", { skip: skipVp9 }, () => {
+  const good = encode("good.webm", { codec: VP9 });
+  const right = check(good, {}, "--format", "webm");
+  assert.equal(right.status, 0, right.text);
+  const old = check(good);
+  assert.equal(old.status, 1, old.text);
+  assert.match(old.text, /codec_name is vp9, not h264/);
+  // The times in the finished file count milliseconds.
+  const moved = (name, times) => {
+    ffmpeg("-i", good, "-c", "copy", "-bsf:v", `setts=ts='${times}'`, join(folder, name));
+    return check(join(folder, name), {}, "--format", "webm");
+  };
+  assert.equal(moved("1 ms.webm", "if(eq(N,6),TS+1,TS)").status, 0);
+  assert.match(moved("2 ms.webm", "if(eq(N,6),TS+2,TS)").text, /^FAIL: picture 6 has the wrong time$/m);
+  assert.match(moved("last.webm", "if(eq(N,11),TS-2,TS)").text, /^FAIL: picture 11 has the wrong time$/m);
+  assert.match(moved("drift.webm", "TS*1.006").text, /^FAIL: picture [5-9] has the wrong time$/m);
+  const wrong = {
+    "black.webm": [{ codec: VP9, change: "geq=r=0:g=0:b=0" }, /SSIM is below 0\.97 in 12 pictures/],
+    "other.mkv": [{ codec: VP9 }, /^FAIL: the file is not WebM$/m],
+    "h264.mp4": [{}, /codec_name is h264, not vp9/],
+  };
+  for (const [name, [options, reason]] of Object.entries(wrong)) {
+    const { status, text } = check(encode(name, options), {}, "--format", "webm");
+    assert.equal(status, 1, `${name}: ${text}`);
+    assert.match(text, reason, name);
+  }
+  assert.match(check(good, {}, "--format", "avi").text, /^--format is mp4 or webm$/m);
 });
 
 test("in a flat scene, small shifts and frames in the wrong order are found although the whole SSIM is good", { skip }, () => {

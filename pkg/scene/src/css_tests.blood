@@ -41,16 +41,18 @@ test "values are read as Chromium reads them" {
         }
         assert wrong == []
         // The only gaps, and each of them is reported.
-        let gaps = [0u64, 0, 0, 0]
+        let gaps = [0u64, 0, 0, 0, 0]
         for line in missed {
             if line.contains("hsl") { gaps[0] += 1 }
             if line.starts_with("letter-spacing\t") && line.contains("%") { gaps[1] += 1 }
             if line.starts_with("font-weight\t1.25\t") { gaps[2] += 1 }
             // `revert-layer` and `revert-rule`, in small and in capital letters.
             if line.starts_with("font-family\t") { gaps[3] += 1 }
+            // Two sides, each with a distance.
+            if line.starts_with("object-position\t") && line.split(" ").len() == 4 { gaps[4] += 1 }
         }
-        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] == missed.len()
-        assert gaps == [0, 4, 1, 4]
+        assert gaps[0] + gaps[1] + gaps[2] + gaps[3] + gaps[4] == missed.len()
+        assert gaps == [0, 4, 1, 4, 2]
     }
 }
 
@@ -334,6 +336,26 @@ test "a radius can be infinite, and nothing else" {
     }
 }
 
+test "an origin can have a depth of 0" {
+    provide { std.sys.Host } {
+        let (taken, depths) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/origins.tsv")?.lines() {
+            let p = line.split("\t")
+            let codes = refusals("transform-origin: ${p[0]}")
+            let has_depth = p[2].split(" ").len() == 3
+            // What a browser does not take, and what has a depth.
+            if p[1] == "0" || has_depth { assert "${p[0]} $codes" == "${p[0]} [BV2002]" }
+            if has_depth { depths += 1 }
+            if codes.is_empty() {
+                let words = p[0].split(" ")
+                assert "${p[0]} ${origin(p[0])}" == "${p[0]} ${origin("${words[0]} ${words[1]}")}"
+                taken += 1
+            } else if p[1] == "1" { assert "${p[0]} ${has_depth || p[0].contains("calc(")}" == "${p[0]} true" }
+        }
+        assert taken >= 11 && depths == 3
+    }
+}
+
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
@@ -368,9 +390,9 @@ priv fn element(tag: str, attributes: Vec<Named>, class: str) -> Node {
     Node { attributes: attributes.clone(), class: class.clone(), ..new_node(1, .Element, tag, .Some(source)) }
 }
 
-priv fn element_refusals(n: Node) -> Vec<str> {
+priv fn element_refusals(n: Node, allows_classes: bool = false) -> Vec<str> {
     let found = Findings { list: [] }
-    let _ = style_of(n, Style {}, true, mut found)
+    let _ = style_of(n, Style {}, true, allows_classes, mut found)
     [d.to_text().clone() for d in found.list]
 }
 
@@ -380,15 +402,32 @@ test "elements, attributes and classes" {
     for tag in ["div", "span", "img", "br"] { assert element_refusals(element(tag, [], " ")) == [] }
     assert element_refusals(element("video", [], ""))[0].starts_with("a.tsx:4:5: error[BV3020]: <video>: ")
     assert element_refusals(element("div", [], "title big"))[0].starts_with("a.tsx:4:5: error[BV2003]: className=\"title big\": style sheets are not applied, so the class of this <div> has no effect")
+    assert element_refusals(element("div", [], "title big"), true) == []
     let fine: Vec<Named> = [named("id", "a"), named("data-x", "1"), named("aria-label", "b"), named("src", "a.png"), named("dir", "ltr"), named("lang", "ro")]
     assert element_refusals(element("img", fine, "")) == []
     for bad in [named("src", "a"), named("dir", "rtl"), named("hidden", ""), named("width", "3")] {
         assert element_refusals(element("div", [bad.clone()], ""))[0].starts_with("a.tsx:4:5: error[BV3021]: ${bad.name}=")
     }
     let found = Findings { list: [] }
-    assert style_of(element("div", [], ""), Style {}, true, mut found).display == .Block
-    let s = style_of(element("span", [named("lang", "ro")], ""), Style { text: TextStyle { size: 5.0 } }, true, mut found)
+    assert style_of(element("div", [], ""), Style {}, true, false, mut found).display == .Block
+    let s = style_of(element("span", [named("lang", "ro")], ""), Style { text: TextStyle { size: 5.0 } }, true, false, mut found)
     assert s.display == .Inline && s.text.size == 5.0 && s.text.language == .Some("ro")
+}
+
+test "how a picture lies in its box" {
+    let s = styled("")
+    assert s.fit == .Fill && s.fit_x == HALF && s.fit_y == HALF && !s.shows_overflow
+    for (text, fit) in [("fill", Fit.Fill), ("contain", .Contain), ("cover", .Cover), ("none", .None), ("SCALE-DOWN", .ScaleDown)] { assert styled("object-fit: $text").fit == fit }
+    for (text, x, y) in [
+        ("center", HALF, HALF), ("top", HALF, Length.Percent(0.0)), ("right", .Percent(100.0), HALF), ("bottom left", .Percent(0.0), .Percent(100.0))
+        ("3px", .Px(3.0), HALF), ("-10% 1.5em", .Percent(-10.0), .Px(24.0)), ("left 7px", .Percent(0.0), .Px(7.0))
+    ] {
+        let s = styled("object-position: $text")
+        assert s.fit_x == x && s.fit_y == y
+    }
+    assert refusals("object-position: right 10px bottom 20px") == ["BV2002"] && refusals("object-fit: contain cover") == ["BV2002"]
+    // The two differ for an image.
+    assert styled("overflow: visible").shows_overflow && !styled("overflow: visible; overflow: hidden").shows_overflow
 }
 
 test "diagnostics of a frame are limited" {
@@ -407,7 +446,7 @@ test "any text is read or refused" (seed: u64) {
         "0", "1", "33.3", " ", "\t", "'", "\"", "\\", "é", "日", "--", "-", "red", "auto", "to", "left", "solid", "none", "!", "/*", "e5", "\u{0}",
     ]
     let names = [
-        "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "flex", "margin",
+        "color", "background", "background-image", "border", "border-width", "border-radius", "box-shadow", "transform", "transform-origin", "object-position", "flex", "margin",
         "font-family", "font-size", "line-height", "z-index", "opacity", "gap", "filter", "--x", "nonsense",
     ]
     let read = 0u64
