@@ -131,6 +131,19 @@ test "groups say how long a picture lasts and whether it needs another one" {
     assert [p.start for p in read_webm(made([], [], [two(), later.clone()]))?.pictures] == [0, 40, 105]
 }
 
+test "the length of a tick counts for the length of a picture, wherever it stands" {
+    // Ticks of 100 microseconds, and pictures of 40 milliseconds: DefaultDuration, in nanoseconds.
+    let info = put([0x15, 0x49, 0xa9, 0x66], put([0x2a, 0xd7, 0xb1], [1, 0x86, 0xa0]))
+    let video = put([0xe0], join([put([0xb0], [64]), put([0xba], [36])]))
+    let tracks = put([0x16, 0x54, 0xae, 0x6b], put([0xae], join([put([0xd7], [1]), put([0x83], [1]), put([0x23, 0xe3, 0x83], [2, 0x62, 0x5a, 0]), put([0x86], b"V_VP9".to_vec()), video])))
+    let pictures = put([0x1f, 0x43, 0xb6, 0x75], join([put([0xe7], [0]), put([0xa3], block(0, 128, KEY))]))
+    for (name, parts) in [("Info first", [info.clone(), tracks.clone(), pictures.clone()]), ("Tracks first", [tracks.clone(), info.clone(), pictures.clone()])] {
+        let whole = join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], join(parts.to_vec()))])
+        let length = read_webm(whole)?.length
+        assert "$name: ${length.ticks}/${length.timescale}" == "$name: 400/10000"
+    }
+}
+
 test "a WebM file that contradicts itself, or says what we cannot show, is refused" {
     assert with([]) == "shown"
     assert with(put([0x9a], [1])) == "an interlaced picture"

@@ -31,7 +31,7 @@ priv const MAX_TICKS: u64 = 1_000_000_000_000_000
 priv struct WebmElement { id: u32, from: u64, to: Option<u64> }
 
 @derive(Copy)
-priv struct VideoTrack { number: u64, width: u32, height: u32, pixel: (u32, u32), step: Option<u64>, colours: Colours }
+priv struct VideoTrack { number: u64, width: u32, height: u32, pixel: (u32, u32), step: u64, colours: Colours }
 
 /// A block that is still open, because the elements after it in its group can say more.
 @derive(Copy)
@@ -181,8 +181,10 @@ pub fn WebmReader.finish(move r: WebmReader) -> Info fails { Error } {
     // The scale divides a second, so a tick is a whole part of it.
     let timescale = (1_000_000_000 / scale).to_u32()
     let start = pictures[count - 1].start
+    // To the nearest tick. Only now the scale is certain: `Info` may stand after `Tracks`.
+    let step = (track.step + scale / 2) / scale
     // Without any word about it, the last picture lasts as long as the one before.
-    let lasts = last ?? track.step ?? if count > 1 { (start - pictures[count - 2].start).to_u64() } else { 0 }
+    let lasts = last ?? if step > 0 { step } else if count > 1 { (start - pictures[count - 2].start).to_u64() } else { 0 }
     if lasts == 0 { fail other("a WebM file that does not say how long its last picture lasts") }
     let sound: Option<Length> = if sounds.is_empty() { .None } else {
         // The file has one length for everything that is in it.
@@ -313,7 +315,7 @@ priv fn WebmReader.read_tracks(mut r: WebmReader, b: [u8]) -> () fails { Error }
         if kind != 1 { continue }
         videos += 1
         if videos > 1 { fail other("a file with several picture tracks") }
-        r.video = .Some(read_track(entry, parts, track, r.scale)?)
+        r.video = .Some(read_track(entry, parts, track)?)
     }
     if videos == 0 { fail other("a file without a picture track") }
 }
@@ -329,15 +331,13 @@ priv fn inner(parts: Vec<(u32, Part)>, id: u32) -> Option<Part> {
     .None
 }
 
-priv fn read_track(b: [u8], parts: Vec<(u32, Part)>, track: u64, scale: u64) -> VideoTrack fails { Error } {
+priv fn read_track(b: [u8], parts: Vec<(u32, Part)>, track: u64) -> VideoTrack fails { Error } {
     let .Some(c) = inner(parts, 0x86) else { fail damaged("the codec of the picture track") }
     if b[c.from..c.to] != b"V_VP9" { fail other(webm_codec(b[c.from..c.to])) }
     if inner(parts, 0x6d80) is .Some(_) { fail other("a picture track that is packed or encrypted") }
     if inner(parts, 0x23_314f) is .Some(p) && float(b[p.from..p.to])? != 1.0 { fail other("a picture track with another speed") }
-    // In nanoseconds, to the nearest tick.
     let step = value(b, parts, 0x23_e383, 0)?
     if step > 1_000_000_000_000_000 { fail damaged("the length of a picture") }
-    let ticks = (step + scale / 2) / scale
     let .Some(v) = inner(parts, 0xe0) else { fail damaged("the size of the pictures") }
     let video = b[v.from..v.to]
     let says = elements_in(video)?
@@ -359,7 +359,7 @@ priv fn read_track(b: [u8], parts: Vec<(u32, Part)>, track: u64, scale: u64) -> 
         ((across / same).to_u32(), (down / same).to_u32())
     }
     let colours = if inner(says, 0x55b0) is .Some(p) { read_colours(video[p.from..p.to])? } else { Colours { primaries: .None, transfer: .None, matrix: .None, full_range: .None } }
-    VideoTrack { number: track, width: width.to_u32(), height: height.to_u32(), pixel, step: if ticks == 0 { .None } else { .Some(ticks) }, colours }
+    VideoTrack { number: track, width: width.to_u32(), height: height.to_u32(), pixel, step, colours }
 }
 
 priv fn common(a: u64, b: u64) -> u64 {
