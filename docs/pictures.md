@@ -145,7 +145,26 @@ In 95 of the 1,420 boxes every row or every column lies on such a border, becaus
 
 A cell that counts as right may still differ by 1 or 2 steps. In the 1,282 right cells of that set, 1,212 are the same as Chromium's in every pixel. In the other 70, 5,379 of 14 million pixels are off by 1 step and 2 pixels by 2 steps.
 
-`pkg/scene/testdata/record_backgrounds.mjs` records the boxes, and `background_tests.blood` compares some of them, with the four that missed.
+**A second set** of 1,680 boxes was recorded on Linux x86-64 with a new seed, after round boxes were refused, and judged once. The line was the same and was committed before. In this set half of the boxes with a colour behind the picture have a clear or a partly transparent one. It holds:
+
+| Kind | Right in the second set |
+| --- | --- |
+| Square corners, opaque picture, together | 658 of 710, 92.7% |
+| nothing else | 108 of 113 |
+| `padding` | 98 of 108 |
+| `border` | 110 of 116 |
+| `background-position` | 105 of 113 |
+| `no-repeat` | 115 of 120 |
+| between two pixels | 101 of 117, 86%, the lowest |
+| a colour behind it | 21 of 23 |
+| a clear or partly transparent colour behind it, not counted in the first row | 24 of 26 |
+| Translucent picture in one of these | 190 of 244 |
+| Under a scale | 129 of 140 |
+| Refused: all with round corners | 560 of 560 |
+
+Again no wrong pixel lies outside of the rows and columns where the last digit decides.
+
+`pkg/scene/testdata/record_backgrounds.mjs` records the boxes, and `background_tests.blood` compares some of both sets, with the four that missed.
 
 ## Opaque pictures and the background behind them
 

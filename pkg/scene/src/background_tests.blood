@@ -282,6 +282,7 @@ priv fn is_round(kind: str) -> bool { kind == "round" || kind == "roundborder" |
 /// The line for a second set, from before its recording (SEED 10151, 420 pages with `tints`, Linux x86-64): the same two halves, the share
 /// of each kind for those with at least 50 cells, and every round box refused. Four open sets on arm64 had 496 of 547 cells of the first
 /// half right, 170 of 206 translucent ones and 99 of 110 scaled ones, and none that breaks the second half.
+/// It held: 658 of 710, at least 86 of 100 of each kind, and 560 of 560 round ones refused.
 ///
 /// `groups` has how many cells are right and how many there are, by kind, with translucent pictures in a group of their own. `failed`
 /// names each cell that breaks the second half of the line, or that is round and not refused.
@@ -411,8 +412,9 @@ test "a picture that is moved, or has a wrong row, is not taken for one where th
     assert "$count $on_border $out" == "16 2 []"
 } }
 
-/// `testdata/backgrounds` are the first pages of the set on x86-64, and the four that missed the line.
+/// `testdata/backgrounds` are the first pages of the set on x86-64, and the four that missed the line. Those from 1000 on are from the
+/// second set: the first five with a clear or a partly transparent colour behind a picture.
 test "a picture as a background is drawn as Chromium draws it, or refused" { provide { std.sys.Host, std.tasks.PoolTasks } {
     let report = compare_backgrounds("pkg/scene/testdata/backgrounds")?.report()
-    assert report == "square 7 of 7\npadding 7 of 8\nborder 4 of 4\ntranslucent 4 of 7\nplace 4 of 4\nnorepeat 4 of 4\nbetween 4 of 4\nscaled 2 of 4\ncolour 2 of 2\nnear 4 of 4\npast 4 of 4\none 4 of 4\nrefused 20\n"
+    assert report == "square 7 of 7\npadding 7 of 8\nborder 4 of 4\ntranslucent 7 of 10\nplace 8 of 8\nnorepeat 4 of 4\nbetween 4 of 4\nscaled 2 of 4\ncolour 2 of 2\nnear 4 of 4\npast 4 of 4\none 4 of 4\ncolourtint 3 of 3\nrefused 30\n"
 } }
