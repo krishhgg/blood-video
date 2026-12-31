@@ -615,6 +615,18 @@ export const Title = ({ text }: { text: string }) => (
   assert.equal(script.match(/\(0, \w+\.createElement\)\("u"/g)?.length, 3);
 });
 
+test("the project's tsconfig does not change our own files", async (t) => {
+  const scripts: string[] = [];
+  for (const compilerOptions of [{}, { target: "es2017" }, { useDefineForClassFields: false }]) {
+    const root = installSample(tempFolder(t), { "tsconfig.json": JSON.stringify({ compilerOptions }), "src/index.ts": 'import { registerRoot } from "remotion";\nregisterRoot(() => window.add());\n' });
+    const { files } = succeeded(await run(root));
+    scripts.push(text(files["bundle.js"]));
+    assert.ok((JSON.parse(text(files["bundle.js.map"])) as SourceMapPayload).sources.includes("blood-video:api/src/window.ts"));
+  }
+  assert.match(scripts[0]!, /Size = class \{\n\s*value = 0;/);
+  assert.deepEqual(scripts.map((script) => script === scripts[0]), [true, true, true]);
+});
+
 test("names that only look like the npm package are fine", async (t) => {
   const temp = tempFolder(t);
   // The project and the repository around it may be called remotion, and tsconfig paths do not beat the redirect.
