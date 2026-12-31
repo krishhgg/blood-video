@@ -86,6 +86,12 @@ const script = await (async () => {
       if (early === "object") w.removeEventListener("load", gone);
       const scenes = { ${Object.entries({ ...ASKS, ...REFUSED }).map((one) => answer(one as [string, [string, unknown]])).join(",\n")},
         loaded: () => { w.addEventListener("load", () => heard.push("later")); return h("p", null, JSON.stringify(heard)); },
+        /** What a package asks before it draws in a worker. */
+        worker: () => h("p", null, JSON.stringify([!!(window.Worker && window.OffscreenCanvas), "OffscreenCanvas" in window, typeof OffscreenCanvas])),
+        absentBare: () => h("p", null, typeof OffscreenCanvas),
+        absentDescribed: () => h("p", null, String(Object.getOwnPropertyDescriptor(window, "OffscreenCanvas"))),
+        itsOwn: () => { window.OffscreenCanvas = class { size = 5; }; return h("p", null, JSON.stringify(["OffscreenCanvas" in window, new OffscreenCanvas().size, new window.OffscreenCanvas().size])); },
+        newOne: () => { const made = new window.OffscreenCanvas(1, 1); return h("p", null, String(made)); },
         inPackage: () => h("p", null, JSON.stringify([early, loaded, same(window)])),
         /** What a frame writes is there in every later one. */
         counts: () => { const frame = useCurrentFrame(); window.count = (window.count ?? 0) + frame; return h("p", null, window.count); },
@@ -134,6 +140,16 @@ test("window answers as a browser does", async () => {
 });
 test("what a browser has and we do not is an error with its name, also if it is caught", async () => {
   for (const [scene, [, feature]] of Object.entries(REFUSED)) await inBoth(async (show) => assert.deepEqual((await show(scene)).said, [`BV3007 ${feature}`], scene));
+});
+test("an OffscreenCanvas is not there, and a warning says that the code asked", async () => {
+  await inBoth(async (show) => assert.deepEqual(await show("worker"), { text: '[false,false,"undefined"]', said: [] }));
+  const found = async (composition: string) => (await ask(await load(bareRealm(), FOLLOWS + script), { kind: "frame", composition, props: "{}", frame: 0 })).diagnostics.map(({ code, feature, severity }) => `${code} ${severity} ${feature}`);
+  for (const scene of ["worker", "absentBare", "absentDescribed"]) assert.deepEqual(await found(scene), ["BV3018 warning window.OffscreenCanvas"], scene);
+  await inBoth(async (show) => assert.deepEqual(await show("absentDescribed"), { text: "undefined", said: [] }));
+  await inBoth(async (show) => assert.deepEqual(await show("itsOwn"), { text: "[true,5,5]", said: [] }));
+  assert.deepEqual(await found("itsOwn"), []);
+  // Whoever makes one all the same gets an error, and the warning has the name.
+  assert.deepEqual((await found("newOne")).map((one) => one.replace(/ component.*/, " component")), ["BV3018 warning window.OffscreenCanvas", "BV3001 error component"]);
 });
 test("a package has the same window, also while it loads", () => inBoth(async (show) => assert.deepEqual(await show("inPackage"), { text: '["object","object",6]', said: [] })));
 test("listeners from the top of a module hear once that the page has loaded, before the first component", () =>

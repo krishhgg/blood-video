@@ -474,6 +474,9 @@ export function reportCaughtNames(found: readonly Diagnostic[]): void {
     keep([problem("caughtBrowserGlobal", name, message, "Compare the picture. If it is wrong, remove the code that asks, or pass the value in as a prop. If an npm package asks, look for an option that works without a browser.", null, "warning")]);
   }
 }
+/** For a part of the browser that is said to be absent instead of being an error. */
+export const tellAbsent = (name: string): undefined =>
+  void keep([problem("caughtBrowserGlobal", name, "the code asked for this part of the browser, and was told that it is not there. So it may take another path than in Remotion, and the picture may differ", "Compare the picture. If it is wrong, look for an option of the package that works without this part.", null, "warning")]);
 /** What a tree that is gone asked for while it was cleaned up. It is not in the next picture, so it does not count either if that was too much. */
 export const forgetCaughtNames = (): void => void takeUndefinedNames?.();
 
