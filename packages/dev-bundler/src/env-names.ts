@@ -25,7 +25,8 @@ function givenNames(root: string, path: string | undefined): Map<string, string>
     } catch {
       continue;
     }
-    for (const name of Object.keys(parseEnv(text))) add(name, path === undefined ? file : "the file of setDotEnvLocation");
+    // Recorded with 4.0.550: a byte order mark, as some editors on Windows write it, is no part of the first name.
+    for (const name of Object.keys(parseEnv(text.replace(/^\uFEFF/, "")))) add(name, path === undefined ? file : "the file of setDotEnvLocation");
     break;
   }
   for (const name of Object.keys(process.env)) if (name.startsWith("REMOTION_")) add(name, "the shell");

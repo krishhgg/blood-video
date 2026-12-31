@@ -467,12 +467,12 @@ async function silentProblems(root: string, inputs: esbuild.Metafile["inputs"]):
 /** A dependency is made for pages without a window too, and mostly does the right thing there. */
 const inDependency = (input: string) => /(^|\/)node_modules\/|^blood-video:/.test(input);
 
-/** The project's own files that are in the output and look for a `window`. */
 async function variableProblems(root: string, inputs: readonly string[], { sizes }: Output, location: SetValue<string> | null): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !isOwn(input) && /\.[cm]?[jt]sx?$/.test(input));
   return envProblems(root, files.map((file) => ({ file, isOwn: !inDependency(file) })), location);
 }
 
+/** The project's own files that are in the output and look for a `window`. */
 async function windowProblems(root: string, inputs: readonly string[], { sizes }: Output): Promise<Diagnostic[]> {
   const files = inputs.filter((input) => (sizes.get(input) ?? 0) > 0 && isOnDisk(input) && !inDependency(input) && /\.[cm]?[jt]sx?$/.test(input));
   const checks = await Promise.all(files.map((input) => windowChecks(input, readable(readFileSync(resolve(root, input), "utf8")))));

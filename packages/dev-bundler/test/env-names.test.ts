@@ -30,6 +30,8 @@ test("a variable of .env that the film reads is named, without its value", async
   // Remotion does not have these either, and NODE_ENV has its own value.
   assert.deepEqual(await found(t, { ".env": ENV, ...line("console.log(process.env.MISSING, process.env.NODE_ENV);") }), []);
   assert.deepEqual(await found(t, line("console.log(process.env.API_KEY);")), []);
+  // Recorded: with a byte order mark the first name still counts.
+  assert.deepEqual(await found(t, { ".env": `\uFEFF${ENV}`, ...line("console.log(process.env.API_KEY);") }), ["warning BV1024 process.env.API_KEY src/index.ts:1:13"]);
 });
 
 test("only the first of the files counts", async (t) => {
