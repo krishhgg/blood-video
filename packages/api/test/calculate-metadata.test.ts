@@ -66,7 +66,7 @@ test("what it returns wins, and what it leaves out stays", async () => {
     quickjs.dispose();
     other.dispose();
   }
-  for (const [id, changed] of [["Some", { durationInFrames: 7 }], ["Nothing", {}], ["Waits", { durationInFrames: 9 }], ["Continues", { durationInFrames: 4 }], ["Holds", { durationInFrames: 5 }], ["Null", {}], ["Undefined", {}], ["NullProps", { width: 70 }], ["Bare", { width: 65 }]] as const) {
+  for (const [id, changed] of [["Some", { durationInFrames: 7 }], ["Nothing", {}], ["Waits", { durationInFrames: 9 }], ["Continues", { durationInFrames: 4 }], ["Holds", { durationInFrames: 5 }], ["NoClass", { durationInFrames: 5 }], ["Null", {}], ["Undefined", {}], ["NullProps", { width: 70 }], ["Bare", { width: 65 }]] as const) {
     const { id: _, defaultProps: __, diagnostics, metadata, ...numbers } = await resolved(id);
     assert.deepEqual([numbers, diagnostics, typeof metadata], [{ ...size, ...changed }, [], "string"], id);
     const { config, props } = await (await worker(id))(3);
@@ -129,6 +129,9 @@ test("whatever goes wrong in it is an error with its name", async () => {
     Rejects: "it threw an error: Error: not found",
     Never: "the frame waits for this, and nothing is left that could finish it within 30 seconds or 2000 timers",
     List: "it must return an object, but returned a list",
+    Getters: "it must return a plain object, but returned one with a class or prototype of its own (Meta)",
+    Bases: "it must return a plain object, but returned one with a class or prototype of its own (Object)",
+    Boxes: "these values cannot be passed to a render: props.number (Number), props.text (String), props.list[0] (Boolean), props.big (BigInt)",
     Zero: "durationInFrames must be a whole number above 0, but is 0",
     Half: "width must be a whole number above 0, but is 10.5",
     Text: "height must be a whole number above 0, but is a text",

@@ -26,11 +26,15 @@ const { entries, fromEntries, getPrototypeOf, hasOwn, prototype: objects } = Obj
 const { parse } = JSON;
 const { isArray } = Array;
 
-/** A value of the project in a form for JSON. Every array begins with a word, so that a list and a date stay apart. */
+/** Without a class. All its fields are its own. */
+const isPlain = (value: object): boolean => [objects, null].includes(getPrototypeOf(value) as object | null);
+const BOXES = [Number, String, Boolean, BigInt];
+
 /** What a message says about a value that is wrong: a number as it is, and only the kind of anything else. A text can be a secret from `.env`. */
 export const shown = (value: unknown): string => (typeof value === "number" || value == null ? String(value) : typeof value === "string" ? "a text" : isArray(value) ? "a list" : `a value of the type ${typeof value}`);
 /** How to put it right. Everything from `.env` is a text. */
 export const correct = (name: string, value: unknown): string => (typeof value === "string" ? `Pass a number for ${name}, for example with Number().` : `Correct ${name}.`);
+/** A value of the project in a form for JSON. Every array begins with a word, so that a list and a date stay apart. */
 type Packed = null | string | number | boolean | Packed[] | { [name: string]: Packed };
 interface Notes {
   /** Values that arrive as something else in Remotion, and so here. */
@@ -58,9 +62,10 @@ function pack(value: unknown, path: string, notes: Notes, above: readonly object
     if (!Number.isNaN(value.getTime())) return ["date", value.getTime()];
     return void notes.refused.push(`${path} (a date that is not valid)`);
   }
-  const kind = getPrototypeOf(value) as unknown;
-  if (kind !== objects && kind !== null) {
-    const isKnown = typeof (value as Data)["toJSON"] !== "function";
+  if (!isPlain(value)) {
+    // Not recorded: an object with its own toJSON(), and `new Number(5)` and the like, of which JSON takes the value out:
+    // https://tc39.es/ecma262/#sec-serializejsonproperty, step 4.
+    const isKnown = typeof (value as Data)["toJSON"] !== "function" && !BOXES.some((box) => value instanceof box);
     (isKnown ? notes.changed : notes.refused).push(`${path} (${value.constructor?.name ?? "object"})`);
     if (!isKnown) return undefined;
   }
@@ -149,6 +154,11 @@ export function finishMetadata({ name, value, props: got, asked }: Calculating):
   const result = value ?? {};
   if (typeof result !== "object" || isArray(result)) {
     bad(`it must return an object, but returned ${isArray(result) ? "a list" : typeof result}`, "Return {} if nothing is to change.");
+    return { numbers, text: null, diagnostics };
+  }
+  // Its fields may come from the class, as a getter does, and entries() does not see those. Nobody has recorded what Remotion takes of them.
+  if (!isPlain(result)) {
+    bad(`it must return a plain object, but returned one with a class or prototype of its own (${result.constructor?.name ?? "object"})`, "Return an object literal with the fields.");
     return { numbers, text: null, diagnostics };
   }
   for (const [field, given] of entries(result)) {
