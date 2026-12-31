@@ -54,10 +54,28 @@ priv fn read_mix_space(mut v: Values) -> Option<bool> fails { BadValue } {
     fail BadValue {}
 }
 
+/// An angle times a number in either order, as `calc(30deg * -1)`, which Tailwind writes for `-bg-linear-30`. No other sum of angles is read:
+/// `testdata/gradient-angles.tsv` has what a browser finds in them.
+priv fn read_multiple(mut v: Values) -> f64 fails { BadValue } {
+    let .Open("calc") = v.next()? else { fail BadValue {} }
+    let first = v.next()?
+    v.expect(.Star)?
+    let angle = match (first, v.next()?) {
+        (.Dimension { number, unit }, .Number { value, .. }) => degrees(number, unit)? * value,
+        (.Number { value, .. }, .Dimension { number, unit }) => degrees(number, unit)? * value,
+        _ => fail BadValue {},
+    }
+    v.expect(.Close)?
+    // The limit of a plain number.
+    if angle.abs() > MAX_NUMBER { fail BadValue {} }
+    angle
+}
+
 /// The direction of a linear gradient.
 priv fn read_way(mut v: Values) -> Option<Towards> fails { BadValue } {
     if v.is_empty() { return .None }
-    if v.is_at_sum() || v.tokens[v.at] is .Dimension { .. } | .Number { .. } { return .Some(.Angle(read_angle(mut v)?)) }
+    if v.is_at_sum() { return .Some(.Angle(read_multiple(mut v)?)) }
+    if v.tokens[v.at] is .Dimension { .. } | .Number { .. } { return .Some(.Angle(read_angle(mut v)?)) }
     if !v.take_word("to") { return .None }
     let x: Option<bool> = .None
     let y: Option<bool> = .None

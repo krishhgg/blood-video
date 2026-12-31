@@ -101,7 +101,7 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 
 **The space of the mix.** Without a named space, one colour in a new form is enough for the whole gradient to be mixed in Oklab, also one that `currentcolor` stands for. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours.
 
-**What a browser takes.** `gradient-words.tsv` has 335 random gradients, with directions, sizes, places and spaces that are right and wrong, and whether Chromium 161 takes them. We take the same ones, except six with a sum of angles, which are reported. One of its answers is not in the text of the standard: a size of a radial gradient cannot be a sum of a length and a `%`, as in `calc(10px + 5%) 20px`. A place can.
+**What a browser takes.** `gradient-words.tsv` has 335 random gradients, with directions, sizes, places and spaces that are right and wrong, and whether Chromium 161 takes them. We take the same ones, except two with a sum of angles, which are reported. One of its answers is not in the text of the standard: a size of a radial gradient cannot be a sum of a length and a `%`, as in `calc(10px + 5%) 20px`. A place can.
 
 These are reported:
 
@@ -110,7 +110,7 @@ These are reported:
 | `conic-gradient()` and `repeating-conic-gradient()` | Not built. |
 | Another space, such as `in oklch` or `in srgb-linear`, and the words for a hue, such as `longer hue` | Not built. |
 | A place alone between two colours, as in `red, 25%, blue` | Chromium's colours there are not those of the formula in the standard. |
-| `calc()` for the angle, as in `linear-gradient(calc(1turn - 90deg), red, blue)` | We do not read sums of angles. |
+| `calc()` for the angle, as in `linear-gradient(calc(1turn - 90deg), red, blue)`, except for one angle times one number, as in `calc(30deg * -1)`, which Tailwind writes for `-bg-linear-30` | We do not read other sums of angles. An infinite one is reported too. `gradient-angles.tsv` has what Chromium does with 44 of them. |
 | More than 1,024 colours, a repeating circle or ellipse without a size, a way between the first and the last colour that is next to nothing beside its place, and a colour in Oklab that a screen cannot show and from which Chromium mixes in another way ("Refused stops" in [the display list](contracts/display-list.md#gradients)) | The display list cannot say them. |
 
 **How exact.** `make_gradient_pages.mjs` makes pages with 60 random gradients each, in boxes that lie between pixels. Three of its pages with seed 81 are in `fixtures/layout`, from Linux x86-64. A test allows no channel of a pixel to be more than 2 steps of 255 off there, and none is more than 1. The fourth, `gradient-repeats-81`, is not in the repository: two of its repeating gradients have a hard change of colour on the centres of pixels, where the last digit decides, see [Painting](#painting).

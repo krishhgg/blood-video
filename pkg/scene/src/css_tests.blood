@@ -348,19 +348,39 @@ test "gradients are taken and refused as in Chromium" {
         for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-words.tsv")?.lines() {
             let p = line.split("\t")
             let is_taken = refusals("background-image: ${p[0]}").is_empty()
-            // A sum of angles is reported, whatever stands beside it.
-            let has_sum = p[0].contains("calc(45deg * 2)") || p[0].contains("calc(1turn - 90deg)")
+            // A sum of angles is reported, whatever stands beside it, but an angle times a number is not.
+            let has_sum = p[0].contains("calc(1turn - 90deg)")
             if is_taken != (p[1] == "1" && !has_sum) { wrong.push(line.clone()) }
             if has_sum { sums += 1 }
             seen += 1
         }
-        assert std.text.join(wrong, "\n") == "" && seen == 335 && sums == 11
+        assert std.text.join(wrong, "\n") == "" && seen == 335 && sums == 5
+    }
+}
+
+test "an angle times a number is a direction, and no other sum of angles is" {
+    provide { std.sys.Host } {
+        let (taken, refused) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-angles.tsv")?.lines() {
+            let p = line.split("\t")
+            let codes = refusals("background-image: linear-gradient(${p[0]}, red, blue)")
+            if !codes.is_empty() {
+                assert "${p[0]} $codes" == "${p[0]} [BV2002]"
+                if p[1] != "-" { refused += 1 }
+                continue
+            }
+            let .Linear(.Angle(angle)) = gradient("${p[0]}, red, blue").kind else { return assert "${p[0]} has another direction" == "" }
+            // A browser gives six digits.
+            assert "${p[0]} ${p[1] != "-" && (angle - std.num.parse_f64(p[1].replace("deg", ""))?).abs() < 0.001}" == "${p[0]} true"
+            taken += 1
+        }
+        // The other ones that a browser takes: more than one step, and what is infinite, not a number or above our limit.
+        assert (taken, refused) == (15, 16)
     }
 }
 
 test "sums in a gradient" {
-    // CSS Values 4, section 10: a sum is allowed wherever an angle or a length is. We do not read one of angles.
-    assert refusals("background-image: linear-gradient(calc(45deg * 2), red, blue)") == ["BV2002"]
+    // CSS Values 4, section 10: a sum is allowed wherever a length is.
     assert gradient("red calc(10px + 5px), blue").stops[0].at == .Some(.Px(15.0))
     let sized = styled("background-image: radial-gradient(circle calc(10px * 2) at calc(50% - 5px) 0, red, blue)").gradient ?? gradient("red")
     let .Radial { reach, is_circle, x, y } = sized.kind else { return assert sized.kind == .Linear(.Angle(0.0)) }

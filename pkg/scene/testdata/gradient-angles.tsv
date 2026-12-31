@@ -1,0 +1,44 @@
+calc(30deg * -1)	-30deg
+calc(-1 * 30deg)	-30deg
+calc(45deg*-1)	-45deg
+CALC(30DEG * -1)	-30deg
+calc(0.25turn * 3)	270deg
+calc(3 * 0.25turn)	270deg
+calc(100grad * 0.5)	45deg
+calc(1rad * 2)	114.592deg
+calc(12.5deg * -1)	-12.5deg
+calc(30deg * 0)	0deg
+calc(0deg * -1)	0deg
+calc(-400deg * 2.5)	-1000deg
+calc(30deg * +2)	60deg
+calc(30deg * 1e1)	300deg
+calc(90deg * 2)	180deg
+calc(30deg)	30deg
+calc(30deg / 2)	15deg
+calc(30deg * 2 * 3)	180deg
+calc((30deg) * 2)	60deg
+calc(30deg * (2))	60deg
+calc(30deg + 5deg)	35deg
+calc(1turn - 90deg)	270deg
+calc(30deg * pi)	94.2478deg
+min(30deg, 2deg)	2deg
+max(30deg, 2deg)	30deg
+clamp(1deg, 2deg, 3deg)	2deg
+calc(30deg * infinity)	2.86708e+15deg
+calc(-infinity * 30deg)	-2.86708e+15deg
+calc(30deg * NaN)	0deg
+calc(30deg * 1e30)	2.86708e+15deg
+calc(9000000000deg * 9000000000)	2.86708e+15deg
+calc(30deg * 30deg)	-
+calc(2 * 3)	-
+calc(0 * 1)	-
+calc(30deg * 5%)	-
+calc(30deg * 5px)	-
+calc(30px * 2)	-
+calc(30deg * )	-
+calc(* 30deg)	-
+calc(30deg -1)	-
+calc()	-
+-calc(30deg * 1)	-
+calc(30deg * 2) 3	-
+calc(30s * 2)	-
