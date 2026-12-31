@@ -1,10 +1,11 @@
 namespace bvideo.scene
 
 /// The last paint of a page of 160 by 100 px, the transform of its shape, and what was reported.
-priv fn last_paint(html: str) -> (Option<bvideo.contract.Paint>, [f64; 6], Vec<str>) fails { BadScene } {
+priv fn last_paint(html: str, sheet: str = "") -> (Option<bvideo.contract.Paint>, [f64; 6], Vec<str>) fails { BadScene } {
     let t = Tree.new()
     t.apply(operations(html))?
-    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    let laid = if sheet.is_empty() { lay_out(t, [], [], 640, 360) } else { lay_out(t, [], [], 640, 360, Sheets.read([("a.css", sheet.clone())], false, 640, 360)) }
+    let painted = paint(move laid, [], [], 640, 360)
     let found: (Option<bvideo.contract.Paint>, [f64; 6]) = (.None, SAME_PLACE)
     let maps: Vec<[f64; 6]> = [SAME_PLACE]
     for command in painted.list.commands {
@@ -105,4 +106,50 @@ test "a line with a gradient around a rectangle is reported between two pixels" 
         let reports = last_paint(html)?.2
         assert reports.len() == count && reports.all({ r => r == "BV5013 stroke of a <rect>" })
     }
+}
+
+/// Splits a page of `testdata/gradient-styles.txt` into its style sheet and its `<svg>`. `operations` leaves out classes.
+priv fn sheet_and_svg(page: str) -> (str, str) {
+    let parts = page.split("</style>")
+    if parts.len() == 1 { ("", page.clone()) } else { (parts[0].replace("<style>", "").replace(".t{", "#g{"), parts[1].clone()) }
+}
+
+test "a transform of a style that moves nothing replaces gradientTransform as in Chromium" {
+    provide { std.sys.Host } {
+        let (same, moved) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/gradient-styles.txt")?.lines() {
+            let row = line.split("\t")
+            // Equal to the gradient without both, and not to the one with `gradientTransform` alone.
+            assert row[1] == "0" && row[2] != "0"
+            let (sheet, svg) = sheet_and_svg(row[3])
+            let attribute = if svg.split("gradientTransform=\"").len() == 2 { "gradientTransform=\"${svg.split("gradientTransform=\"")[1].split("\"")[0]}\"" } else { "" }
+            let bare = svg.clone()
+            for style in ["translateZ(0)", "translateZ(0px)", "translate3d(0,0,0)", "translate(0px, 0px)", "translateX(0) translateY(0px)", "none"] { bare = bare.replace("style=\"transform:$style\"", "") }
+            if !attribute.is_empty() {
+                let (with_it, _, _) = last_paint(bare)?
+                bare = bare.replace(attribute, "")
+                // The attribute does something in this page.
+                assert with_it != last_paint(bare)?.0
+                moved += 1
+            }
+            let (paint, m, reports) = last_paint(svg, sheet)?
+            assert "${row[0]}: ${std.text.join(reports, "; ")}" == "${row[0]}: "
+            let (wanted, at, _) = last_paint(bare)?
+            assert paint.is_some() && paint == wanted && m == at
+            same += 1
+        }
+        assert (same, moved) == (108, 54)
+    }
+}
+
+test "a transform of a style that moves a gradient is reported" {
+    let gradient: fn(str) -> str = { attributes => square_with("<linearGradient id=\"g\" $attributes>$TWO_STOPS</linearGradient>") }
+    for value in ["translateX(1px)", "translateZ(1px)", "translate(0, 0, 0)", "translate3d(0, 0)", "translate(0%)", "scale(1)", "rotate(0deg)", "translateZ(0) scale(2)", "none none", "inherit", "matrix(1, 0, 0, 1, 0, 0)"] {
+        assert last_paint(gradient("style=\"transform: $value\""))?.2 == ["BV2001 transform: $value"]
+        assert last_paint(gradient(""), "#g { transform: $value }")?.2.any({ r => r.starts_with("BV2001 #g { transform: ") })
+    }
+    for css in ["transform-origin: 0 0", "translate: 0", "rotate: 0deg"] { assert last_paint(gradient("style=\"$css\""))?.2 == ["BV2001 $css"] }
+    // Only on a gradient.
+    let pattern = "<svg width=\"40\" height=\"40\"><pattern id=\"g\" patternUnits=\"userSpaceOnUse\" width=\"2\" height=\"2\" style=\"transform: translateZ(0)\"><rect width=\"1\" height=\"1\"></rect></pattern><rect width=\"8\" height=\"4\" fill=\"url(#g)\"></rect></svg>"
+    assert last_paint(pattern)?.2 == ["BV2001 transform: translateZ(0)"]
 }

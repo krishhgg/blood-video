@@ -284,6 +284,7 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
     let takes_moves = takes_effects && holds(MOVED, n.text)
     for s in n.style {
         if takes_moves && (is_move(s.name) || is_usual_box(s.name, s.value)) { continue }
+        if is_still(n, s.name, s.value) { continue }
         // `note_transition` and `refuse_transition` look at it.
         if takes_effects && is_transition(s.name) { continue }
         if !counts_on_shape(n.text, s.name) && !is_silent(s.name) && !(takes_effects && is_taken(n.text, s.name)) {
@@ -296,6 +297,7 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
         let .Some(text) = m.texts.lookup(i) else { continue }
         let (name, value) = (bvideo.css.modern_name(text.name), text.value.lower())
         if takes_moves && is_move(name) { continue }
+        if is_still(n, name, win.value ?? value) { continue }
         // `none` takes away what an attribute of that name says. Chromium draws a shape in another way with some values of `will-change`.
         if (holds(MOVES_SHAPES, name) && (value != "none" || n.attributes.any({ a => a.name == name }))) || (name == "will-change" && value != "auto") || (holds(GEOMETRY, name) && keyword_of(value).is_some()) {
             found.error("BV2001", rule_text(text), "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
@@ -303,7 +305,7 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
     }
     winners.wins.retain({ win => match win.from {
         .Inline(i) => counts_on_shape(n.text, n.style[i].name) || (takes_moves && is_move(n.style[i].name)) || (takes_effects && is_transition(n.style[i].name)),
-        .Sheet(i) => !(takes_moves && m.texts.lookup(i) is .Some(text) && is_usual_box(text.name, win.value ?? text.value)),
+        .Sheet(i) => !(m.texts.lookup(i) is .Some(text) && ((takes_moves && is_usual_box(text.name, win.value ?? text.value)) || is_still(n, text.name, win.value ?? text.value))),
         .Browser(_) => true,
     } })
     // What places an element in its line does nothing here.
