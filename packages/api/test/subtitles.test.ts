@@ -68,6 +68,17 @@ test("says where a file is wrong", () => {
   assert.deepEqual(takeNoted(), []);
 });
 
+test("the time to read a cue grows with its length, not with the square of it", () => {
+  const cue = "WEBVTT\n\n00:01.000 --> 00:02.000\n";
+  const read = (text: string) => parseVtt({ input: cue + text }).captions[0]!.text;
+  for (const [text, wanted] of [["a<b>c<d<e>f<g", "acf<g"], ["<".repeat(9) + ">a>", "a>"], ["a>b<c", "a>b<c"], [" \n\t\na\n \nb\n\t", "a\n \nb"], [" \n\t", "\t"]] as const) assert.equal(read(text), wanted);
+  // With the square of the length each of these takes many seconds.
+  const start = performance.now();
+  assert.equal(read("<".repeat(200_000)), "<".repeat(200_000));
+  assert.equal(read(" \n".repeat(200_000) + "a" + "\n ".repeat(200_000)), "a");
+  assert.ok(performance.now() - start < 2000);
+});
+
 test("a written file is read back with the same text and times", () => {
   const lines = [[{ text: "a < b &amp; <i>", startMs: 1, endMs: 20, timestampMs: 10.5, confidence: 1 }], [{ text: " two\n\nlines ", startMs: 360_000_000, endMs: 360_000_001, timestampMs: 360_000_000.5, confidence: 1 }]];
   assert.deepEqual(parseVtt({ input: serializeVtt({ lines }) }).captions, lines.flat());

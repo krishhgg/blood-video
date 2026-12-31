@@ -104,6 +104,12 @@ const decoded = (text: string): string =>
     return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? all : String.fromCodePoint(code);
   });
 
+/** Every `<` before the last `>` is a part of a tag, and none after it. So no search goes on to the end of the text in vain. */
+function withoutTags(text: string): string {
+  const end = text.lastIndexOf(">") + 1;
+  return text.slice(0, end).replace(/<[^>]*>/g, "") + text.slice(end);
+}
+
 export interface ParseVttInput {
   input: string;
 }
@@ -129,11 +135,11 @@ export function parseVtt({ input }: ParseVttInput): ParseVttOutput {
     // Docs: "A cue ends at the first empty line". Recorded: one with only spaces is not empty.
     while (index < lines.length && lines[index] !== "") index++;
     const text = lines.slice(line, index);
-    // Docs: "Padding lines containing only spaces or tabs around a multiline cue" are ignored. Recorded: one line always stays.
-    while (text.length > 1 && /^[ \t]*$/.test(text[0]!)) text.shift();
-    while (text.length > 1 && /^[ \t]*$/.test(text.at(-1)!)) text.pop();
+    // Docs: "Padding lines containing only spaces or tabs around a multiline cue" are ignored. Recorded: one line always stays, the last one.
+    const first = text.findIndex((one) => !/^[ \t]*$/.test(one));
+    while (first >= 0 && /^[ \t]*$/.test(text.at(-1)!)) text.pop();
     // Docs: references "are decoded after tags are removed".
-    captions.push(captionOf(decoded(text.join("\n").replace(/<[^>]*>/g, "")), vttTime(start.trim(), line), vttTime(end.trim().split(/\s/)[0]!, line)));
+    captions.push(captionOf(decoded(withoutTags(text.slice(first).join("\n"))), vttTime(start.trim(), line), vttTime(end.trim().split(/\s/)[0]!, line)));
   }
   return { captions };
 }
