@@ -35,7 +35,60 @@ pub enum Op {
     RemoveAttribute { id: u32, name: str },
     /// Replaces the source position, when another JSX element now renders this node.
     SetSource { id: u32, source: Option<SourcePos> },
+    /// The element shows a picture of the video in its `src`, until it is removed.
+    SetVideo { id: u32, video: VideoTime },
 }
+
+/// Which picture of a video an element shows. `docs/contracts/video.md` says how it is chosen.
+@derive(Copy, Eq, Show)
+pub struct VideoTime {
+    /// Seconds in the file.
+    pub time: f64
+    pub rule: VideoRule
+    pub looped: VideoLoop
+    /// Where a round begins, in seconds of the file. 0 without a loop.
+    pub round_from: f64
+    /// Seconds of a round of whole frames, otherwise 0.
+    pub round_length: f64
+    pub fit: VideoFit
+    /// Frames per second of the film, as the project wrote them. Only for `Html5`, otherwise 0.
+    pub fps: f64
+}
+
+/// The component that the project wrote. Each chooses its pictures in its own way.
+@derive(Copy, Eq, Show)
+pub enum VideoRule {
+    /// `Video` of `@remotion/media`, a `canvas`
+    Media
+    /// `OffthreadVideo`, an `img`
+    Offthread
+    /// `Html5Video`, a `video`
+    Html5
+}
+
+@derive(Copy, Eq, Show)
+pub enum VideoLoop {
+    None
+    /// Rounds of `round_length`. `time` is already inside its round.
+    Frames
+    /// Rounds up to the end of the file. `time` is the time without the loop.
+    File
+}
+
+/// How the picture fits into its box.
+@derive(Copy, Eq, Show)
+pub enum VideoFit {
+    /// The CSS property `object-fit` decides.
+    Style
+    Contain
+    Cover
+    Fill
+    None
+    ScaleDown
+}
+
+/// The largest time in a video, in seconds.
+pub const MAX_VIDEO_TIME: f64 = 500000.0
 
 /// One sound heard during this frame. `docs/contracts/audio-timeline.md` says how it is mixed.
 @derive(Eq, Show)
@@ -71,7 +124,7 @@ pub fn SceneOps.encode(scene: SceneOps) -> Vec<u8> fails { Error } {
     for op in scene.ops {
         let at = out.len()
         if !op_is_valid(op) { fail invalid(at, "operation breaks a rule") }
-        put_op(mut out, op)
+        put_op(mut out, op)?
     }
     put_count(mut out, scene.audio.len())?
     for clip in scene.audio {
@@ -112,7 +165,24 @@ priv fn op_is_valid(op: Op) -> bool {
         .CreateText { id, .. } | .Remove { id } | .SetText { id, .. } | .SetClass { id, .. } => id != 0,
         .SetStyle { id, name, .. } | .RemoveStyle { id, name } => id != 0 && !name.is_empty(),
         .SetAttribute { id, name, .. } | .RemoveAttribute { id, name } => id != 0 && !name.is_empty(),
+        .SetVideo { id, video } => id != 0 && video_is_valid(video),
     }
+}
+
+/// A number that is not finite breaks one of these rules too, apart from an endless `round_length` or `fps`.
+/// `put_f64` refuses those.
+priv fn video_is_valid(v: VideoTime) -> bool {
+    let round_fits = match v.looped {
+        .None => v.round_from == 0.0 && v.round_length == 0.0,
+        .Frames => v.round_length > 0.0 && v.time < v.round_from + v.round_length,
+        .File => v.round_length == 0.0,
+    }
+    let rule_fits = match v.rule {
+        .Media => v.fit != .Style && v.fps == 0.0,
+        .Offthread => v.fit == .Style && v.fps == 0.0 && v.looped == .None,
+        .Html5 => v.fit == .Style && v.fps > 0.0,
+    }
+    v.round_from >= 0.0 && v.round_from <= v.time && v.time <= MAX_VIDEO_TIME && round_fits && rule_fits
 }
 
 priv fn source_is_valid(source: Option<SourcePos>) -> bool { if source is .Some(p) { p.is_valid() } else { true } }
@@ -122,7 +192,7 @@ priv fn clip_is_valid(c: AudioClip) -> bool {
     source_is_valid(c.source) && !c.asset.is_empty() && c.volume >= 0.0 && c.mono_volume >= 0.0 && c.playback_rate > 0.0 && c.trim_start >= 0.0 && c.trim_start <= MAX_TRIM && ends_later
 }
 
-priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
+priv fn put_op(mut out: std.bytes.Bytes, op: Op) -> () fails { Error } {
     match op {
         .Create { id, tag, source } => {
             put_code(mut out, 1, id)
@@ -169,6 +239,64 @@ priv fn put_op(mut out: std.bytes.Bytes, op: Op) {
             put_code(mut out, 38, id)
             put_source(mut out, source)
         },
+        .SetVideo { id, video } => {
+            put_code(mut out, 64, id)
+            put_video(mut out, video)?
+        },
+    }
+}
+
+priv fn put_video(mut out: std.bytes.Bytes, v: VideoTime) -> () fails { Error } {
+    put_f64(mut out, v.time)?
+    out.push_byte(match v.rule { .Media => 1, .Offthread => 2, .Html5 => 3 })
+    out.push_byte(match v.looped { .None => 0, .Frames => 1, .File => 2 })
+    put_f64(mut out, v.round_from)?
+    put_f64(mut out, v.round_length)?
+    out.push_byte(match v.fit { .Style => 0, .Contain => 1, .Cover => 2, .Fill => 3, .None => 4, .ScaleDown => 5 })
+    put_f64(mut out, v.fps)?
+}
+
+priv fn get_video(mut r: std.bytes.Reader) -> VideoTime fails { Error } {
+    let time = get_f64(mut r)?
+    let rule = get_video_rule(mut r)?
+    let looped = get_video_loop(mut r)?
+    let round_from = get_f64(mut r)?
+    let round_length = get_f64(mut r)?
+    let fit = get_video_fit(mut r)?
+    let fps = get_f64(mut r)?
+    VideoTime { time, rule, looped, round_from, round_length, fit, fps }
+}
+
+priv fn get_video_rule(mut r: std.bytes.Reader) -> VideoRule fails { Error } {
+    let at = r.pos()
+    match get_u8(mut r)? {
+        1 => VideoRule.Media,
+        2 => VideoRule.Offthread,
+        3 => VideoRule.Html5,
+        _ => fail invalid(at, "unknown video rule"),
+    }
+}
+
+priv fn get_video_loop(mut r: std.bytes.Reader) -> VideoLoop fails { Error } {
+    let at = r.pos()
+    match get_u8(mut r)? {
+        0 => VideoLoop.None,
+        1 => VideoLoop.Frames,
+        2 => VideoLoop.File,
+        _ => fail invalid(at, "unknown video loop"),
+    }
+}
+
+priv fn get_video_fit(mut r: std.bytes.Reader) -> VideoFit fails { Error } {
+    let at = r.pos()
+    match get_u8(mut r)? {
+        0 => VideoFit.Style,
+        1 => VideoFit.Contain,
+        2 => VideoFit.Cover,
+        3 => VideoFit.Fill,
+        4 => VideoFit.None,
+        5 => VideoFit.ScaleDown,
+        _ => fail invalid(at, "unknown video fit"),
     }
 }
 
@@ -226,6 +354,7 @@ priv fn get_op(mut r: std.bytes.Reader) -> Op fails { Error } {
         },
         37 => Op.RemoveAttribute { id, name: get_str(mut r)? },
         38 => Op.SetSource { id, source: get_source(mut r)? },
+        64 => Op.SetVideo { id, video: get_video(mut r)? },
         _ => fail invalid(at, "unknown operation number"),
     }
 }

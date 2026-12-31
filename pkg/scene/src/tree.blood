@@ -29,6 +29,8 @@ pub struct Node {
     pub style: Vec<Named>
     pub attributes: Vec<Named>
     pub source: Option<bvideo.contract.SourcePos>
+    /// Which picture of the video in `src` it shows. None for any other element.
+    pub video: Option<bvideo.contract.VideoTime>
     priv parent: u64
     priv first: u64
     priv last: u64
@@ -105,7 +107,7 @@ pub fn Tree.new() -> Tree {
 
 priv fn new_node(id: u32, kind: Kind, text: str, source: Option<bvideo.contract.SourcePos>) -> Node {
     Node {
-        id, kind, text: text.clone(), class: "", style: [], attributes: [], source: source.clone()
+        id, kind, text: text.clone(), class: "", style: [], attributes: [], source: source.clone(), video: .None
         parent: NONE, first: NONE, last: NONE, before: NONE, after: NONE
     }
 }
@@ -218,6 +220,12 @@ priv fn apply_op(mut t: Tree, op: bvideo.contract.Op) -> () fails { Problem } {
         .SetSource { id, source } => {
             let at = place_of_kind(t, id, .Element)?
             t.nodes[at].source = source.clone()
+        },
+        .SetVideo { id, video } => {
+            let at = place_of_kind(t, id, .Element)?
+            let tag = match video.rule { .Media => "canvas", .Offthread => "img", .Html5 => "video" }
+            if t.nodes[at].text != tag { fail Problem.WrongKind }
+            t.nodes[at].video = .Some(video)
         },
         .SetStyle { id, name, value } => {
             let at = place_of_kind(t, id, .Element)?

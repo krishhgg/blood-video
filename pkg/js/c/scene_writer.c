@@ -1,19 +1,23 @@
 /* bloodVideo.SceneWriter: writes SceneOps, version 0, as docs/contracts/scene-ops.md defines it.
- * It has no field for a float, so no NaN can reach the bytes. */
+ * Only setVideo writes floats. It refuses NaN and what is not finite, and writes negative zero as zero. */
 #include "bv_limits.h"
 #include "scene_writer.h"
 
+#include <float.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
 #define MAX_BYTES ((size_t)64 << 20)
 #define MAX_OPS 1048576u
+#define MAX_VIDEO_TIME 500000.0
+#define VIDEO_BYTES 35 /* four f64 and three u8 */
 #define HEADER 20 /* magic, version, reserved, length, frame, operation count */
 #define AUDIO_LIST 4 /* the length of the list at the end, always 0 */
 
 enum { CREATE = 1, CREATE_TEXT = 2, INSERT = 3, REMOVE = 4, SET_TEXT = 32, SET_CLASS = 33, SET_STYLE = 34,
-       REMOVE_STYLE = 35, SET_ATTRIBUTE = 36, REMOVE_ATTRIBUTE = 37, SET_SOURCE = 38 };
+       REMOVE_STYLE = 35, SET_ATTRIBUTE = 36, REMOVE_ATTRIBUTE = 37, SET_SOURCE = 38,
+       SET_VIDEO = 64 };
 
 typedef struct Writer {
     uint8_t *bytes;
@@ -44,6 +48,21 @@ static int to_u32(JSContext *ctx, JSValueConst value, double low, const char *wh
         return -1;
     }
     *out = (uint32_t)number;
+    return 0;
+}
+
+/* Finite, from 0 to `high`. */
+static int to_f64(JSContext *ctx, JSValueConst value, double high, const char *what, double *out) {
+    double number = -1;
+    if (JS_IsNumber(value)) {
+        JS_ToFloat64(ctx, &number, value);
+    }
+    /* False for NaN too. */
+    if (!(number >= 0 && number <= high)) {
+        JS_ThrowTypeError(ctx, "SceneWriter: %s must be a number from 0 to %g", what, high);
+        return -1;
+    }
+    *out = number == 0 ? 0 : number; /* without a sign */
     return 0;
 }
 
@@ -128,6 +147,13 @@ static void add_u32(Writer *w, uint32_t value) {
     w->len += 4;
 }
 
+static void put_f64(uint8_t *at, double value) {
+    uint64_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    put_u32(at, (uint32_t)bits);
+    put_u32(at + 4, (uint32_t)(bits >> 32));
+}
+
 static void add_text(Writer *w, const char *text, size_t len) {
     add_u32(w, (uint32_t)len);
     uint8_t *at = w->bytes + w->len;
@@ -152,15 +178,15 @@ static Writer *writer_of(JSContext *ctx, JSValueConst value) {
     return w;
 }
 
-/* One operation: its number, a node, then up to two texts, or whatever `source` and `ids` add.
+/* One operation: its number, a node, then up to two texts, or whatever `source`, `ids` and `video` add.
  * Everything that can fail or run JavaScript comes before the first byte. */
 static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_t id, const uint32_t ids[2],
-                        const char *const texts[2], const size_t lens[2], const Source *source) {
+                        const char *const texts[2], const size_t lens[2], const Source *source, const uint8_t *video) {
     Writer *w = writer_of(ctx, this_val);
     if (!w) {
         return JS_EXCEPTION;
     }
-    size_t need = 6 + (ids ? 8 : 0) + (source ? 1 + (source->file ? 12 + source->file_len : 0) : 0);
+    size_t need = 6 + (ids ? 8 : 0) + (video ? VIDEO_BYTES : 0) + (source ? 1 + (source->file ? 12 + source->file_len : 0) : 0);
     for (int i = 0; i < 2; i++) {
         need += texts[i] ? 4 + lens[i] : 0;
     }
@@ -180,6 +206,10 @@ static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_
     if (ids) {
         add_u32(w, ids[0]);
         add_u32(w, ids[1]);
+    }
+    if (video) {
+        memcpy(w->bytes + w->len, video, VIDEO_BYTES);
+        w->len += VIDEO_BYTES;
     }
     for (int i = 0; i < 2; i++) {
         if (texts[i]) {
@@ -213,7 +243,7 @@ static JSValue js_insert(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     if (id == ids[0] || id == ids[1] || (ids[0] == ids[1] && ids[0] != 0)) {
         return JS_ThrowTypeError(ctx, "SceneWriter: id, parent and before must be different nodes");
     }
-    return write_op(ctx, this_val, INSERT, id, ids, NO_TEXT, NO_LEN, NULL);
+    return write_op(ctx, this_val, INSERT, id, ids, NO_TEXT, NO_LEN, NULL, NULL);
 }
 
 static JSValue js_remove(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
@@ -222,7 +252,7 @@ static JSValue js_remove(JSContext *ctx, JSValueConst this_val, int argc, JSValu
     if (to_u32(ctx, argv[0], 1, "id", &id) < 0) {
         return JS_EXCEPTION;
     }
-    return write_op(ctx, this_val, REMOVE, id, NULL, NO_TEXT, NO_LEN, NULL);
+    return write_op(ctx, this_val, REMOVE, id, NULL, NO_TEXT, NO_LEN, NULL, NULL);
 }
 
 /* id and one text, which only names must fill. */
@@ -238,7 +268,7 @@ static JSValue js_one_text(JSContext *ctx, JSValueConst this_val, int argc, JSVa
     if (!texts[0]) {
         return JS_EXCEPTION;
     }
-    JSValue result = write_op(ctx, this_val, code, id, NULL, texts, lens, NULL);
+    JSValue result = write_op(ctx, this_val, code, id, NULL, texts, lens, NULL, NULL);
     JS_FreeCString(ctx, texts[0]);
     return result;
 }
@@ -256,7 +286,7 @@ static JSValue js_two_texts(JSContext *ctx, JSValueConst this_val, int argc, JSV
     if (texts[0]) {
         texts[1] = to_text(ctx, argv[2], true, "value", &lens[1]);
         if (texts[1]) {
-            result = write_op(ctx, this_val, code, id, NULL, texts, lens, NULL);
+            result = write_op(ctx, this_val, code, id, NULL, texts, lens, NULL, NULL);
             JS_FreeCString(ctx, texts[1]);
         }
         JS_FreeCString(ctx, texts[0]);
@@ -286,7 +316,7 @@ static JSValue js_with_source(JSContext *ctx, JSValueConst this_val, int argc, J
     }
     Source source;
     if (read_source(ctx, argv[code == CREATE ? 2 : 1], &source) == 0) {
-        result = write_op(ctx, this_val, code, id, NULL, texts, lens, &source);
+        result = write_op(ctx, this_val, code, id, NULL, texts, lens, &source, NULL);
     }
     if (source.file) {
         JS_FreeCString(ctx, source.file);
@@ -295,6 +325,39 @@ static JSValue js_with_source(JSContext *ctx, JSValueConst this_val, int argc, J
         JS_FreeCString(ctx, texts[0]);
     }
     return result;
+}
+
+/* setVideo(id, time, rule, loop, roundFrom, roundLength, fit, fps). The rules are those of video_is_valid in
+ * pkg/contract/src/scene.blood. */
+static JSValue js_set_video(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)argc;
+    uint32_t id, rule, loop, fit;
+    double time, from, length, fps;
+    if (to_u32(ctx, argv[0], 1, "id", &id) < 0 || to_f64(ctx, argv[1], MAX_VIDEO_TIME, "time", &time) < 0 ||
+        to_u32(ctx, argv[2], 1, "rule", &rule) < 0 || to_u32(ctx, argv[3], 0, "loop", &loop) < 0 ||
+        to_f64(ctx, argv[4], MAX_VIDEO_TIME, "roundFrom", &from) < 0 ||
+        to_f64(ctx, argv[5], DBL_MAX, "roundLength", &length) < 0 || to_u32(ctx, argv[6], 0, "fit", &fit) < 0 ||
+        to_f64(ctx, argv[7], DBL_MAX, "fps", &fps) < 0) {
+        return JS_EXCEPTION;
+    }
+    bool round_fits = loop == 0   ? from == 0 && length == 0
+                      : loop == 1 ? length > 0 && from <= time && time < from + length
+                                  : loop == 2 && length == 0 && from <= time;
+    bool rule_fits = rule == 1   ? fit >= 1 && fit <= 5 && fps == 0
+                     : rule == 2 ? fit == 0 && fps == 0 && loop == 0
+                                 : rule == 3 && fit == 0 && fps > 0;
+    if (!round_fits || !rule_fits) {
+        return JS_ThrowTypeError(ctx, "SceneWriter: the values of a video do not fit together");
+    }
+    uint8_t video[VIDEO_BYTES];
+    put_f64(video, time);
+    video[8] = (uint8_t)rule;
+    video[9] = (uint8_t)loop;
+    put_f64(video + 10, from);
+    put_f64(video + 18, length);
+    video[26] = (uint8_t)fit;
+    put_f64(video + 27, fps);
+    return write_op(ctx, this_val, SET_VIDEO, id, NULL, NO_TEXT, NO_LEN, NULL, video);
 }
 
 static void *resize_bytes(JSRuntime *rt, void *opaque, void *bytes, size_t size) {
@@ -403,6 +466,7 @@ int bv_add_scene_writer(JSContext *ctx, JSValueConst api, JSClassID *class_id) {
         JS_CFUNC_MAGIC_DEF("setAttribute", 3, js_two_texts, SET_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("removeAttribute", 2, js_one_text, REMOVE_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("setSource", 2, js_with_source, SET_SOURCE),
+        JS_CFUNC_DEF("setVideo", 8, js_set_video),
         JS_CFUNC_DEF("finish", 0, js_finish),
     };
     JSRuntime *rt = JS_GetRuntime(ctx);
