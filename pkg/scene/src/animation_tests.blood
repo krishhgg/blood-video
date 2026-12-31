@@ -32,6 +32,11 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
         }
         return i == 6
     }
+    if property == "aspect-ratio" {
+        let .Some((w, h)) = got.ratio else { return value == "auto" }
+        let theirs = value.split(" / ")
+        return theirs.len() == 2 && near(w / h, std.num.parse_f64(theirs[0])? / std.num.parse_f64(theirs[1])?)
+    }
     if property == "font-weight" {
         let (own, theirs) = (got.text.weight.to_f64(), std.num.parse_f64(value)?)
         let hundreds: fn(f64) -> (f64, bool) = { x => ((x / 100.0).floor(), x % 100.0 == 0.0) }
@@ -50,6 +55,7 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
     let same = got.clone()
     same.text.color = c.style.text.color
     same.text.text_fill = c.style.text.text_fill
+    same.text.stroke = c.style.text.stroke
     same.background = c.style.background
     same.border = c.style.border
     for i in 0..same.shadows.len() { same.shadows[i].color = c.style.shadows[i].color }
@@ -59,7 +65,7 @@ priv fn has_computed(got: Style, property: str, value: str, off: f64) -> bool fa
 }
 
 priv fn shown_colors(s: Style) -> Vec<bvideo.contract.Color> {
-    let out = [s.text.color, s.text.text_fill ?? s.text.color, s.background, s.border.a.color].to_vec()
+    let out = [s.text.color, s.text.text_fill ?? s.text.color, s.text.stroke ?? s.text.color, s.background, s.border.a.color].to_vec()
     for one in s.shadows { out.push(one.color) }
     out
 }
@@ -96,7 +102,7 @@ test "animations are where they are in Chromium" {
         if bad.len() > 12 { bad.truncate(12) }
         assert std.text.join(bad, "\n") == ""
         // Transforms that do not fit together, and pictures that turn into others.
-        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1163 right with 11549 values, refused: background-image 4, transform 130"
+        assert "$right right with $times values, refused: ${std.text.join(list, ", ")}" == "1246 right with 12130 values, refused: background-image 4, transform 130"
     }
 }
 
@@ -145,6 +151,15 @@ test "an animation goes on, stops and starts again as in Chromium" {
     assert opacities("$one .a { animation-play-state: paused }", 10, [(3, [set(1, "animation-play-state", "running")])])? == "0 0 0 0 167 333 500 667 833 1000"
     let late = ".a { width: 77px !important; opacity: 0.5; animation: op 200ms linear 100ms }"
     assert opacities(late, 13, [(2, [set(1, "animation-play-state", "paused")]), (5, [set(1, "animation-play-state", "running")])])? == "500 500 500 500 500 500 0 167 333 500 667 833 500"
+}
+
+test "an animation can have the name of a word of another property" {
+    for style in ["animation: round 1s linear", "animation: 1s linear round", "animation-name: round; animation-duration: 1s; animation-timing-function: linear"] {
+        let found = Findings { list: [] }
+        let styles = styles_at("@keyframes round { from { opacity: 0 } to { opacity: 1 } }", style, [500.0], mut found)?
+        assert found.list == []
+        assert [s.opacity for s in styles] == [0.5]
+    }
 }
 
 test "what an animation cannot do is reported" {

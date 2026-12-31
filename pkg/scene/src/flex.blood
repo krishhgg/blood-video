@@ -22,6 +22,8 @@ priv struct Item {
     cross_at: i64
     align: Align
     is_stretched: bool
+    /// It is stretched, but only to the height that it had anyway.
+    is_kept: bool = false
     /// In a column, the width that its contents were measured with.
     first: Option<i64> = .None
     /// The basis is a length, and then percentages can refer to the size.
@@ -61,6 +63,17 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
 
     for item in mut items { measure_cross(boxes, faces, at, inside, column, mut item, mut l)? }
 
+    // How high the items need the box to be, if it has a height already: one that is stretched only to its limits.
+    let needs = Line { from: 0, to: items.len() }
+    if boxes[at].style.ratio.is_some() && !column && inside.height is .Some(h) {
+        let asked = items.clone()
+        for item in mut asked {
+            let c = boxes[item.at].style
+            if item.align != .Stretch || item.cross_auto != (false, false) || c.height != .Auto { continue }
+            item.cross = fit_height(c, h - item.cross_margin.0 - item.cross_margin.1, base_height(inside), borders(c).down() + paddings(c, inside.width).down())
+        }
+        measure_line(asked, s, mut needs)
+    }
     // The size of each line, and of all of them.
     for line in mut rows { measure_line(items, s, mut line) }
     let known: Option<i64> = if column { .Some(inside.width) } else { inside.height }
@@ -108,10 +121,19 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
 
     let baseline: Option<i64> = .None
     if !rows.is_empty() { baseline = .Some(first_baseline(boxes, faces, at, items, rows[if s.wrap == .Reverse { rows.len() - 1 } else { 0 }], inside, main, cross, mut l)?) }
-    Filled { height: if column { main } else { cross }, across: used, lines: rows, baseline }
+    Filled { height: if column { main } else { cross }, extent: if column { longest } else if s.wrap == .NoWrap { needs.cross } else { used }, across: used, lines: rows, baseline }
 }
 
 priv fn swapped<T: Copy>(pair: (T, T), swaps: bool) -> (T, T) { if swaps { (pair.1, pair.0) } else { pair } }
+
+/// An item in a column that is itself a column with several lines, and whose height comes from elsewhere than from its
+/// contents. How its lines break while its height is not decided yet is not known. The recordings had other boxes here.
+priv fn refuse_known_height(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) {
+    let s = boxes[at].style
+    if boxes[at].content != .Flex || !s.direction.column || s.wrap == .NoWrap || !(s.ratio.is_some() || s.contained == .Size) { return }
+    if l.found.list.any({ d => d.feature == "flex-wrap" && d.source == boxes[at].source }) { return }
+    l.found.error("BV5001", "flex-wrap", "it is not supported on a column with an `aspect-ratio` or with `container-type: size` that is itself in a column", boxes[at].source, "Remove `flex-wrap`, or put an element around it that is no flex box.")
+}
 
 priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> Item fails { TooComplex } {
     let column = boxes[parent].style.direction.column
@@ -146,6 +168,7 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
         baseline: .None
     }
 
+    if column { refuse_known_height(boxes, at, mut l) }
     let limit_size = if column { s.min_height } else { s.min_width }
     let is_loose = limit_size == .Auto && !s.clips
     let narrow = 0i64
@@ -157,10 +180,21 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
         item.first = width
         narrow = flow(boxes, faces, at, Space { width, is_natural: true, base: inside.width, base_height: base_height(inside) }, false, mut l)?.height
         wide = narrow
+        if s.ratio is .Some((w, h)) && width is .Some(own) && !(boxes[at].content is .Image { .. }) {
+            wide = by_ratio(own, w, h, s.border_box, border.across() + padding.across(), frame)
+            if narrow > wide { refuse_growth(boxes, at, mut l) }
+            narrow = suggested(s, std.num.max(narrow, wide), inside.width, frame, border.across() + padding.across())
+        }
     } else if !column {
-        let (a, b) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
+        let height = height_for(boxes, parent, at, base_height(inside), inside.width)
+        let (a, b) = child_widths(boxes, faces, at, height, base_height(inside), .Some(inside.width), mut l)?
         narrow = a
         wide = b
+        if s.ratio is .Some((w, h)) && height is .Some(own) && !(boxes[at].content is .Image { .. }) {
+            // The size to start from is that of the ratio alone. The contents only count as the least one.
+            let down = border.down() + padding.down()
+            wide = by_ratio(own + down, h, w, s.border_box, down, frame)
+        }
     }
     item.base = std.num.max(from_basis ?? wide, frame)
     if is_loose {
@@ -180,9 +214,16 @@ priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item:
     let frame = borders(s).across() + paddings(s, inside.width).across()
     let free = room - item.cross_margin.0 - item.cross_margin.1
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
-    if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
+    if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_free_width(s, free, .Some(inside.width), base_height(inside), frame, borders(s).down() + paddings(s, inside.width).down())) }
     if boxes[item.at].content is .Image { .. } { return .None }
-    .Some(fit_width(s, shrink_to_fit(child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), frame))
+    let down = borders(s).down() + paddings(s, inside.width).down()
+    let is_unset = outer(s.height, base_height(inside), s.border_box, down).is_none()
+    let widths = if s.ratio.is_some() && height is .Some(h) && is_unset {
+        // Recorded: the contents only know the height if `height` sets it, not if it comes from `flex-basis`.
+        let width = width_by_ratio(boxes, faces, item.at, h + down, .None, .Some(inside.width), base_height(inside), mut l)?
+        (width, width)
+    } else { child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)? }
+    .Some(fit_free_width(s, shrink_to_fit(widths, free), .Some(inside.width), base_height(inside), frame, down))
 }
 
 priv fn split(items: Vec<Item>, room: Option<i64>, gap: i64) -> Vec<Line> {
@@ -277,7 +318,8 @@ priv fn measure_cross(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, insi
     if column {
         // The contents can refer to the final height, and that can change the width.
         let is_definite = base_height(inside).is_some() || item.is_set
-        let height: Option<i64> = if is_definite { .Some(item.main - item.frame) } else { .None }
+        // With a ratio the width follows from the height that the item has got.
+        let height: Option<i64> = if is_definite || boxes[item.at].style.ratio.is_some() { .Some(item.main - item.frame) } else { .None }
         let width = column_width(boxes, faces, parent, item, inside, inside.width, height, mut l)?
         let space = Space { width, height: .Some(item.main), is_definite, base: inside.width, base_height: base_height(inside) }
         item.cross = width ?? flow(boxes, faces, item.at, space, false, mut l)?.width
@@ -373,11 +415,14 @@ priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u6
     if item.align == .Stretch && !is_auto && (if column { s.width } else { s.height }) == .Auto {
         item.is_stretched = true
         let size = line.cross - item.cross_margin.0 - item.cross_margin.1
+        let own = item.cross
         item.cross = if column {
             fit_width(s, size, .Some(inside.width), border.across() + padding.across())
         } else {
             fit_height(s, size, base_height(inside), border.down() + padding.down())
         }
+        // Recorded: only in a row without `flex-wrap` that has a height, the item knows its own height from the start.
+        item.is_kept = !column && item.cross == own && (parent.wrap != .NoWrap || base_height(inside).is_none())
     }
     if column && line.cross > inside.width && !item.is_stretched {
         // In a line that is wider than the container, the item has more space than it was given.
@@ -398,15 +443,16 @@ priv fn place_across(boxes: Vec<LayoutBox>, faces: Vec<Face>, line: Line, at: u6
     item.cross_at = line.at + item.cross_margin.0 + shift
 }
 
-/// The space of an item when all sizes are final.
-priv fn item_space(item: Item, s: Style, inside: Inside) -> Space {
+/// The space of an item when all sizes are final. Recorded: with a ratio, shares in a column's item count from its height,
+/// and an item of a row that keeps its height is not laid out again. Then its contents count from the height by the ratio.
+priv fn item_space(item: Item, s: Style, inside: Inside, has_ratio: bool) -> Space {
     let base_height = base_height(inside)
     if s.direction.column {
-        let is_definite = base_height.is_some() || item.is_set
+        let is_definite = base_height.is_some() || item.is_set || has_ratio
         let is_same = !is_definite && item.first == .Some(item.cross) && item.main == item.base
         return Space { width: .Some(item.cross), height: .Some(item.main), is_definite, is_same, base: inside.width, base_height }
     }
-    Space { width: .Some(item.main), height: if item.is_stretched { .Some(item.cross) } else { .None }, base: inside.width, base_height }
+    Space { width: .Some(item.main), height: if item.is_stretched && !(item.is_kept && has_ratio) { .Some(item.cross) } else { .None }, base: inside.width, base_height }
 }
 
 /// Whether there is an image anywhere in a box whose height, or a limit for it, is in %.
@@ -479,7 +525,7 @@ priv fn write_items(boxes: Vec<LayoutBox>, faces: Vec<Face>, items: Vec<Item>, i
             // The width of the box was not known at first, and the margin follows it.
             l.found.error("BV5001", "margin in %", "a margin or an image's padding in % above or below something in this box changes a size, and the width that it is a share of is not certain", boxes[item.at].source, "Give the margin or padding in px, or give the box a `width` in px, without `min-width`, `max-width` or side padding in %.")
         }
-        let _ = flow(boxes, faces, item.at, item_space(item, s, inside), true, mut l)?
+        let _ = flow(boxes, faces, item.at, item_space(item, s, inside, boxes[item.at].style.ratio.is_some()), true, mut l)?
         let along = if s.direction.reverse { main - item.main_at - item.main } else { item.main_at }
         let across = if s.wrap == .Reverse { cross - item.cross_at - item.cross } else { item.cross_at }
         l.placed[item.at].x = inside.x + if column { across } else { along }
@@ -493,13 +539,13 @@ priv fn first_baseline(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, items: 
     if s.direction.column {
         // The one at the top.
         let item = items[if s.direction.reverse { line.to - 1 } else { line.from }]
-        let done = flow(boxes, faces, item.at, item_space(item, s, inside), false, mut l)?
+        let done = flow(boxes, faces, item.at, item_space(item, s, inside, boxes[item.at].style.ratio.is_some()), false, mut l)?
         let top = if s.direction.reverse { main - item.main_at - item.main } else { item.main_at }
         return inside.y + top + (done.baseline ?? item.main)
     }
     // The first one at the left, as it ends up.
     let item = items[if s.direction.reverse { line.to - 1 } else { line.from }]
-    let done = flow(boxes, faces, item.at, item_space(item, s, inside), false, mut l)?
+    let done = flow(boxes, faces, item.at, item_space(item, s, inside, boxes[item.at].style.ratio.is_some()), false, mut l)?
     let baseline = done.baseline ?? item.cross
     let along = item.cross_at + if s.wrap == .Reverse { item.cross - baseline } else { baseline }
     for i in line.from..line.to {

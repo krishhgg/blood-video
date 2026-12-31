@@ -3,8 +3,9 @@
 //   npm --prefix tools/reference ci
 //   node pkg/scene/testdata/record_keywords.mjs > pkg/scene/testdata/keywords.tsv
 //   node pkg/scene/testdata/record_keywords.mjs shorthands > pkg/scene/testdata/shorthands.tsv
+//   node pkg/scene/testdata/record_keywords.mjs digits > pkg/scene/testdata/digits.tsv
 //
-// The second one is for properties such as `margin-inline` and `flex-flow`, with values and with these words.
+// The last one is for digits of one width. The second one is for properties such as `margin-inline` and `flex-flow`, with values and with these words.
 //
 // Each line has a tag, the style of its parent, its own style, and the computed values of the element that the
 // last declaration of its own style changed, or `-` if the browser does not take that one. The page has `box-sizing: border-box` for everything, as the page
@@ -73,6 +74,17 @@ if (process.argv[2] === "shorthands") {
   }
 }
 
+if (process.argv[2] === "digits") {
+  cases.length = 0;
+  const wide = "font-variant-numeric: tabular-nums";
+  const words = ["normal", "tabular-nums", "TABULAR-NUMS", "Normal", "tabular-nums tabular-nums", "normal tabular-nums", "tabular-nums normal", "tabular-nums, normal", "none", "auto", "tnum", "0", "ordinal", "slashed-zero", "lining-nums", "oldstyle-nums", "proportional-nums", "diagonal-fractions", "stacked-fractions", "ordinal tabular-nums", "tabular-nums slashed-zero", "proportional-nums tabular-nums", "lining-nums tabular-nums ordinal", "small-caps", "small-caps tabular-nums", "common-ligatures tabular-nums", "inherit", "initial", "unset", "revert", "inherit normal"];
+  const fonts = ["20px Poppins", "bold 20px/2 Poppins", "tabular-nums 20px Poppins", "20px tabular-nums Poppins", "inherit", "initial", "unset"];
+  for (const parent of ["", wide, "font-variant: tabular-nums"]) for (const own of ["", wide, "font-variant-numeric: normal", "font-variant: tabular-nums", "font: 9px Poppins"]) {
+    for (const name of ["font-variant-numeric", "font-variant"]) for (const word of words) cases.push(["div", parent, own, `${name}: ${word}`]);
+    for (const font of fonts) cases.push(["div", parent, own, `font: ${font}`]);
+  }
+}
+
 const browser = await launch();
 const page = await browser.newPage();
 await page.setContent('<!doctype html><html lang="en"><style>* { box-sizing: border-box }</style><body><div style="display: none"><div id="parent"></div></div></body></html>');
@@ -80,7 +92,7 @@ const lines = await page.evaluate((cases) => {
   const parent = document.getElementById("parent");
   const sides = ["top", "right", "bottom", "left"];
   const all = [
-    "color", "font-size", "font-weight", "font-kerning", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height",
+    "color", "font-size", "font-weight", "font-kerning", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "white-space", "display", "position", "z-index", "box-sizing", "width", "height",
     "min-width", "min-height", "max-width", "max-height", ...sides.flatMap((s) => [s, `margin-${s}`, `padding-${s}`, `border-${s}-width`, `border-${s}-style`, `border-${s}-color`]),
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "flex-grow", "flex-shrink", "flex-basis", "flex-direction", "flex-wrap",
     "row-gap", "column-gap", "justify-content", "align-content", "align-items", "align-self", "justify-items", "justify-self", "overflow", "opacity", "background-color", "background-image", "box-shadow", "transform", "transform-origin",

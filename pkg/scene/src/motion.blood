@@ -280,6 +280,7 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     let out: Vec<str> = []
     if a.text.color != b.text.color { out.push("color") }
     if a.text.text_fill != b.text.text_fill { out.push("-webkit-text-fill-color") }
+    if a.text.stroke != b.text.stroke { out.push("-webkit-text-stroke-color") }
     if a.text.size != b.text.size { out.push("font-size") }
     if a.text.weight != b.text.weight { out.push("font-weight") }
     if a.text.letter_spacing != b.text.letter_spacing { out.push("letter-spacing") }
@@ -300,10 +301,13 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
         if x.color != y.color { out.push("$name-color") }
     }
     for (name, x, y) in [("top-left", a.corners.a, b.corners.a), ("top-right", a.corners.b, b.corners.b), ("bottom-right", a.corners.c, b.corners.c), ("bottom-left", a.corners.d, b.corners.d)] { if x != y { out.push("border-$name-radius") } }
+    if a.ratio is .Some((aw, ah)) && b.ratio is .Some((bw, bh)) && (aw, ah) != (bw, bh) { out.push("aspect-ratio") }
     if a.grow != b.grow { out.push("flex-grow") }
     if a.shrink != b.shrink { out.push("flex-shrink") }
     if a.has_row_gap && b.has_row_gap && a.row_gap != b.row_gap { out.push("row-gap") }
     if a.has_column_gap && b.has_column_gap && a.column_gap != b.column_gap { out.push("column-gap") }
+    if a.clip != b.clip && can_mix_clips(a.clip, b.clip) { out.push("clip-path") }
+    if a.rect != b.rect && can_mix_rects(a.rect, b.rect) { out.push("clip") }
     if a.opacity != b.opacity { out.push("opacity") }
     // Chromium keeps the word, also where both are the same colour.
     if a.background_is_current != b.background_is_current || (!a.background_is_current && a.background != b.background) { out.push("background-color") }

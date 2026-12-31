@@ -18,10 +18,10 @@ priv fn style_in(style: Vec<Named>, mut found: Findings) -> Style {
 }
 
 /// The style of an element without any style sheet.
-priv fn plain_style(n: Node, parent: Style, allows_classes: bool, mut found: Findings, view: Units = Units {}, in_list: bool = false) -> Style {
+priv fn plain_style(n: Node, parent: Style, allows_classes: bool, mut found: Findings, view: Units = Units {}, in_list: bool = false, zeros: Vec<Zero> = []) -> Style {
     let page = bvideo.css.Page.new()
     let at = page.add(.None, n.text, true, [])
-    let m = Matches { elements: [no_winners()], inner_lists: if in_list { [0] } else { [] }, texts: Map.new(), page: page_style(), units: view }
+    let m = Matches { elements: [no_winners()], inner_lists: if in_list { [0] } else { [] }, texts: Map.new(), page: page_style(), units: view, zeros: zeros.clone() }
     let styles = bvideo.css.Styles.new(640, 360)
     let c = bvideo.css.Cascader.new()
     let winners = c.look(styles, page, at, owns(own_styles(n, in_list) ?? []), [bvideo.css.Own.of(d.name, d.value) for d in n.style], variables_of(n), n.text == "img") catch { bvideo.css.TooMuchWork { .. } => no_winners() }
@@ -55,17 +55,23 @@ test "values are read as Chromium reads them" {
         }
         assert wrong == []
         // The only gaps, and each of them is reported. The last one is for what is in none of the others.
-        let gaps = [0u64, 0, 0, 0, 0, 0, 0, 0, 0]
+        let gaps = [0u64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         for line in missed {
             let is_place = line.starts_with("background-position\t") && line.split(" ").len() == 3
             let has_other_box = line.starts_with("background\t") && (line.contains("fixed") || line.contains("content-box") || (line.contains("border-box") && !line.contains("padding-box border-box")))
             let kinds = [
-                line.contains("hsl"), line.starts_with("letter-spacing\t") && line.contains("%"), line.starts_with("font-weight\t1.25\t"), line.starts_with("font-family\t") && line.lower().contains("monospace")
+                line.contains("hsl"), line.starts_with("font-weight\t1.25\t"), line.starts_with("font-family\t") && line.lower().contains("monospace")
                 // A place that counts from an edge, another box or `fixed`, and lists.
                 is_place, has_other_box, line.starts_with("background-size\t") && line.contains(",")
-                // A sum that divides a share by a share, or that divides by 0.
-                line.contains(" / -5%)") || line.contains(" / 0.0)")
+                // A sum that divides a share or a length by its like, or that divides by 0.
+                line.contains(" / -5%)") || line.contains("(10px / 2px)") || line.contains(" / 0.0)")
                 line.starts_with("background-clip\t")
+                // `auto` beside a ratio.
+                line.starts_with("aspect-ratio\t") && line.contains("auto")
+                // Containers for questions about scrolling, and a name with `\\`.
+                line.contains("scroll-state") || (line.starts_with("container") && line.contains("\\"))
+                // Other shapes, boxes, a middle that counts from an edge, and no end.
+                line.starts_with("clip-path\t") && (line.contains("-box") || line.contains("at left 5px top") || line.contains("circle(5px\t") || ["path(", "url(", "rect(", "xywh("].any({ k => line.contains(k) }))
             ]
             assert "$line ${kinds.any({ k => k })}" == "$line true"
             for i in 0..kinds.len() { if kinds[i] { gaps[i] += 1 } }
@@ -83,14 +89,14 @@ priv fn push_size(mut out: Vec<f64>, s: Size) {
 
 /// Every length of a style.
 priv fn numbers(s: Style) -> Vec<f64> {
-    let out = [s.text.letter_size(), s.text.letter_spacing, s.grow, s.shrink]
+    let out = [s.text.letter_size(), s.text.stroke_width, s.grow, s.shrink]
     out.push(match s.text.line_height {
         .Normal => -1.0,
         .Times(n) => n * s.text.letter_size(),
         .Px(n) => n,
     })
     for size in [s.width, s.height, s.min_width, s.min_height, s.max_width, s.max_height, s.basis, s.margin.a, s.margin.b, s.margin.c, s.margin.d, s.inset.a, s.inset.b, s.inset.c, s.inset.d] { push_size(mut out, size) }
-    for l in [s.padding.a, s.padding.b, s.padding.c, s.padding.d, s.row_gap, s.column_gap, s.origin_x, s.origin_y] { push_length(mut out, l) }
+    for l in [s.padding.a, s.padding.b, s.padding.c, s.padding.d, s.row_gap, s.column_gap, s.origin_x, s.origin_y, s.text.letter_spacing] { push_length(mut out, l) }
     for c in [s.corners.a, s.corners.b, s.corners.c, s.corners.d] {
         push_length(mut out, c.x)
         push_length(mut out, c.y)
@@ -128,9 +134,7 @@ test "sums have the values that Chromium computes" {
         // Each of them is reported: more than numbers, lengths and `%`, one share more, or no end.
         let gaps: Vec<str> = []
         for line in missed { gaps.push(line.split("\t")[1].clone()) }
-        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "-webkit-calc(5px + 1px)",
-            // `letter-spacing` can have a `%` in a browser.
-            "max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "clamp(0%, 12px, 0%)", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)"]
+        assert gaps == ["1 calc(.1)", "calc(5px", "calc((5px", "calc(min(50%, 100px) + 10%)", "calc(min(50%, 100px) * 0)", "calc(1px / 0)", "calc(1px / 0.0)", "calc(1px * infinity)", "calc(1px * pi)", "calc(1px * NaN)", "clamp(none, 5px, 9px)", "abs(-5px)", "round(5.5px, 1px)", "-webkit-calc(5px + 1px)"]
     }
 }
 
@@ -171,10 +175,10 @@ test "font and the units of the view have the values that Chromium computes" {
     provide { std.sys.Host } {
         let (wrong, missed) = compare_views("pkg/scene/testdata/views.tsv")?
         assert std.text.join(wrong, "\n") == ""
-        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "cqw", "calc(300)", "650.5"]
+        let known = ["small-caps", "condensed", "smaller", "medium", "caption", "menu", "status-bar", "calc(300)", "650.5"]
         let others = [text.clone() for text in missed if !known.any({ word => text.contains(word) })]
         // Each of them is reported.
-        assert std.text.join(others, "\n") == "" && missed.len() == 27
+        assert std.text.join(others, "\n") == "" && missed.len() == 22
     }
 }
 
@@ -209,7 +213,7 @@ test "em and currentcolor use the font size and colour of the element" {
     let s = styled("padding-left: 2em; box-shadow: 1em 0; letter-spacing: 0.5em; font-size: 150%; color: red")
     assert s.text.size == 24.0
     assert s.padding.d == .Px(48.0)
-    assert s.text.letter_spacing == 12.0
+    assert s.text.letter_spacing == .Px(12.0)
     assert s.shadows[0].x == 24.0 && s.shadows[0].color == color(255, 0, 0)
     assert styled("font-size: 2em; width: 1rem").width == px(16.0)
     assert styled("font-size: 2em").text.size == 32.0
@@ -345,6 +349,8 @@ test "filters are read in their order" {
 test "families, weights and opacity" {
     assert styled("font-family: 'PT Serif', Some Name , sans-serif").text.families == ["PT Serif", "Some Name", "sans-serif"]
     assert styled("font-family: 'inherit', Foo serif").text.families == ["inherit", "Foo serif"]
+    // A word that ends the sides of `inset()`, but nothing here.
+    assert styled("font-family: Foo round, round").text.families == ["Foo round", "round"]
     assert styled("font-weight: bold").text.weight == 700 && styled("font-weight: 350").text.weight == 350
     assert styled("opacity: 50%").opacity == 0.5 && styled("opacity: 7").opacity == 1.0 && styled("opacity: -1").opacity == 0.0
     assert styled("z-index: 99999999999").layer.is_none() && styled("z-index: 9999999999").layer == .Some(2147483647)
@@ -357,15 +363,15 @@ test "elements start as in the page of a Remotion project" {
 
 test "what is not supported is reported" {
     assert refusals("mix-blend-mode: multiply; colr: red; filter: invert(1)") == ["BV2001", "BV2002", "BV2010"]
-    assert refusals("display: grid; width: calc(1px + 2); height: 3ch; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
+    assert refusals("display: grid; width: calc(1px + 2); height: 3ic; color: light-dark(red, red); top: 20000000px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     assert refusals("box-shadow: inset 0 0 red; background: url(a); overflow: scroll; padding: -1px; width: 1px 2px") == ["BV2002", "BV2002", "BV2002", "BV2002", "BV2002"]
     // These are what every element has anyway. Custom properties do nothing without `var()`.
     assert refusals("mix-blend-mode: normal; filter: none; visibility: visible; --a: { anything } !") == []
-    assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ch); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]
+    assert styled("--a: 3px; width: var(--a)").width == .Set(.Px(3.0)) && refusals("width: var(--c); height: var(--b, 3ic); --b: x y; color: var(--b)") == ["BV2002", "BV2002"]
     let found = Findings { list: [] }
-    let _ = style_in(declarations("width: 3ch; width: 3ch"), mut found)
+    let _ = style_in(declarations("width: 3ic; width: 3ic"), mut found)
     assert found.list.len() == 1
-    assert found.list[0].feature == "width: 3ch"
+    assert found.list[0].feature == "width: 3ic"
     assert found.list[0].is_valid()
     let _ = style_in(declarations("filter: invert(1)"), mut found)
     assert found.list[1].feature == "filter: invert(1)"
@@ -460,11 +466,10 @@ test "deep sums are read or refused" {
 
 test "a sum with a % is wrong where none is allowed, also if its value has none" {
     for sum in ["max(0%, 12px)", "calc(0% + 12px)", "calc(12px + 0% * 2)", "min(12px, max(0%, 20px))", "calc(max(0%, 6px) * 2)", "calc(max(0%, 6px) + 6px)", "calc(6px - max(0%, 6px) / 2)", "clamp(0%, 12px, 0%)", "max(max(0%, 1px), 12px)"] {
-        // A browser takes a `%` for `letter-spacing`. We do not, and report it.
-        for bad in ["border: $sum solid red", "border-left-width: $sum", "border-width: 1px $sum", "box-shadow: $sum 4px red", "box-shadow: 1px 4px $sum red", "box-shadow: 1px 4px 0 $sum red", "letter-spacing: $sum"] {
+        for bad in ["border: $sum solid red", "border-left-width: $sum", "border-width: 1px $sum", "box-shadow: $sum 4px red", "box-shadow: 1px 4px $sum red", "box-shadow: 1px 4px 0 $sum red", "-webkit-text-stroke-width: $sum"] {
             assert "$bad: ${refusals(bad)}" == "$bad: [BV2002]"
         }
-        for good in ["width", "padding", "margin", "top", "gap", "border-radius", "font-size", "line-height", "flex-basis", "transform-origin"] {
+        for good in ["width", "padding", "margin", "top", "gap", "border-radius", "font-size", "line-height", "flex-basis", "transform-origin", "letter-spacing"] {
             assert "$good: $sum: ${refusals("$good: $sum")}" == "$good: $sum: []"
         }
     }

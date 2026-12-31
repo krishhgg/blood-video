@@ -1,0 +1,106 @@
+/// Lines around letters: what is sent for them, and in which order. The pages `text-strokes`, `text-strokes-thin` and
+/// `text-stroke-order` of fixtures/layout compare the pictures with those of Chromium.
+namespace bvideo.scene
+
+priv fn hex_of(c: bvideo.contract.Color) -> str {
+    std.text.join(["${(v.to_f64() * 255.0 + 0.5).floor().to_i64()}" for v in [c.r, c.g, c.b, c.a]], ",")
+}
+
+/// The letters and lines that are painted, in their order: `letters` or the width of the line, the font, how many, the colour.
+priv fn drawn(faces: Vec<Face>, html: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(html))?
+    let laid = lay_out(t, [], faces, 640, 360)
+    let out = ["${d.code} ${d.feature}" for d in laid.found.list]
+    let painted = paint(move laid, [], faces, 640, 360)
+    for d in painted.found.list { out.push("${d.code} ${d.feature}") }
+    for command in painted.list.commands {
+        match command {
+            .DrawGlyphs { font, color, glyphs, .. } => out.push("letters $font ${glyphs.len()} ${hex_of(color)}"),
+            .StrokeGlyphs { font, width, color, glyphs, .. } => out.push("$width $font ${glyphs.len()} ${hex_of(color)}"),
+            _ => {},
+        }
+    }
+    out
+}
+
+test "the line around letters comes after their fill, or before it with paint-order" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // Two files are the same one for the painter if they have one hash.
+        for i in 0..fonts.len() { fonts[i].sha256 = std.crypto.sha256(std.bytes.of_str("$i")) }
+        let style = "font: 40px 'Poppins', 'PT Serif'; color: #f00; -webkit-text-stroke: 2px #00f"
+        let (fill, line) = ("letters 0 2 255,0,0,255", "2.0 0 2 0,0,255,255")
+        for (own, wanted) in [
+            ("", [fill.clone(), line.clone()]), ("paint-order: fill", [fill.clone(), line.clone()]), ("paint-order: stroke", [line.clone(), fill.clone()]), ("paint-order: markers stroke", [line.clone(), fill.clone()]), ("paint-order: markers", [fill.clone(), line.clone()])
+        ] {
+            assert "$own: ${std.text.join(drawn(fonts, "<div style=\"$style; $own\">ab</div>")?, "; ")}" == "$own: ${std.text.join(wanted.to_vec(), "; ")}"
+        }
+        // A clear fill and a line are both sent. A clear line is not.
+        assert std.text.join(drawn(fonts, "<div style=\"$style; color: transparent\">ab</div>")?, "; ") == "letters 0 2 0,0,0,0; 2.0 0 2 0,0,255,255"
+        assert std.text.join(drawn(fonts, "<div style=\"$style; -webkit-text-stroke-color: transparent\">ab</div>")?, "; ") == "letters 0 2 255,0,0,255"
+        // Without a colour of its own the line has `color`, not that of the fill.
+        assert std.text.join(drawn(fonts, "<div style=\"$style; -webkit-text-stroke: 1px; -webkit-text-fill-color: #0f0\">ab</div>")?, "; ") == "letters 0 2 0,255,0,255; 1.0 0 2 255,0,0,255"
+        // Two files in one text: all fills, then all lines.
+        assert std.text.join(drawn(fonts, "<div style=\"$style\">abЖ</div>")?, "; ") == "letters 0 2 255,0,0,255; letters 1 1 255,0,0,255; 2.0 0 2 0,0,255,255; 2.0 1 1 0,0,255,255"
+        assert std.text.join(drawn(fonts, "<div style=\"$style; paint-order: stroke\">abЖ</div>")?, "; ") == "2.0 0 2 0,0,255,255; 2.0 1 1 0,0,255,255; letters 0 2 255,0,0,255; letters 1 1 255,0,0,255"
+        // An element inside is drawn whole after the text before it, and the lines of a text one after the other.
+        assert std.text.join(drawn(fonts, "<div style=\"$style\">ab<b style=\"font-weight: 400; color: #0f0; paint-order: stroke\">c</b>d</div>")?, "; ") == "letters 0 2 255,0,0,255; 2.0 0 2 0,0,255,255; 2.0 0 1 0,0,255,255; letters 0 1 0,255,0,255; letters 0 1 255,0,0,255; 2.0 0 1 0,0,255,255"
+        assert std.text.join(drawn(fonts, "<div style=\"$style; width: 30px\">ab c</div>")?, "; ") == "letters 0 2 255,0,0,255; 2.0 0 2 0,0,255,255; letters 0 1 255,0,0,255; 2.0 0 1 0,0,255,255"
+    }
+}
+
+test "an em in the shorthand for the line is the font size of the element" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for own in ["-webkit-text-stroke: 0.15em #00f", "-webkit-text-stroke-width: 0.15em; -webkit-text-stroke-color: #00f"] {
+            assert std.text.join(drawn(fonts, "<div style=\"font: 16px Poppins\"><div style=\"font-size: 40px; $own\">a</div></div>")?, "; ") == "letters 0 1 0,0,0,255; 6.0 0 1 0,0,255,255"
+        }
+    }
+}
+
+test "a line that cannot be drawn is reported" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let refused = "BV5010 -webkit-text-stroke"
+        for (style, wanted) in [("font-size: 200px; transform: scale(1.28)", ""), ("font-size: 257px", refused.clone()), ("font-size: 100px; transform: scale(2.5)", ""), ("font-size: 100px; transform: scale(2.6)", refused.clone()), ("font-size: 100px; transform: scale(1, 2.6)", refused.clone()), ("font-size: 200px; transform: scale(1.29)", refused.clone())] {
+            assert "$style: ${std.text.join(painted_reports(fonts, "<div style=\"font-family: Poppins; -webkit-text-stroke: 1px red; $style\">a</div>")?, ", ")}" == "$style: $wanted"
+        }
+        // Outside of what is recorded there is a warning, if the line can be drawn.
+        let unsure = "BV5013 -webkit-text-stroke"
+        for (style, wanted) in [
+            ("font-size: 16px; -webkit-text-stroke-width: 0.25px", ""), ("font-size: 200px", ""), ("font-size: 15px", unsure.clone()), ("font-size: 201px", unsure.clone()), ("-webkit-text-stroke-width: 0.24px", unsure.clone()), ("-webkit-text-stroke-width: 0.16em", ""), ("-webkit-text-stroke-width: 0.17em", unsure.clone())
+            ("transform: scale(0.16)", ""), ("transform: scale(0.15)", unsure.clone()), ("font-size: 100px; transform: scale(0.15)", ""), ("font-size: 100px; transform: scale(0.14)", unsure.clone()), ("-webkit-text-stroke-width: 0.5px; transform: scale(0.29)", unsure.clone()), ("transform: scale(0)", ""), ("transform: scale(3)", ""), ("transform: scale(3.1)", unsure.clone()), ("transform: scale(1, 0.14)", unsure.clone()), ("transform: rotate(60deg)", ""), ("-webkit-text-stroke-width: 0.17em; -webkit-text-stroke-color: transparent", "")
+        ] {
+            assert "$style: ${std.text.join(painted_reports(fonts, "<div style=\"font: 40px Poppins; -webkit-text-stroke: 1px red; $style\">a</div>")?, ", ")}" == "$style: $wanted"
+        }
+        // A line can be seen where the letters are clear, so an opacity on an inline element counts.
+        let clear = "font-family: Poppins; color: transparent"
+        assert painted_reports(fonts, "<div style=\"$clear; -webkit-text-stroke: 1px red\">a<span style=\"opacity: 0.5\">b</span></div>")? == ["BV5010 opacity"]
+        assert painted_reports(fonts, "<div style=\"$clear\">a<span style=\"opacity: 0.5\">b</span></div>")? == []
+    }
+}
+
+test "paint-order takes the values that Chromium takes" {
+    provide { std.sys.Host } {
+        let (count, taken) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/paint-order.tsv")?.lines() {
+            let c = [cell.clone() for cell in line.split("\t")]
+            if c.len() != 3 { continue }
+            count += 1
+            let found = Findings { list: [] }
+            let own = child_of("", "paint-order: ${c[0]}", mut found)
+            let child = child_of("paint-order: ${c[0]}", "", mut found)
+            // The browser leaves out what follows in the usual order anyway.
+            let is_first = c[1].starts_with("stroke") || c[1].starts_with("markers stroke")
+            assert "${c[0]}: ${own.text.stroke_first}" == "${c[0]}: $is_first" && child.text.stroke_first == is_first && c[1] == c[2]
+            assert "${c[0]}: ${found.list.is_empty()}" == "${c[0]}: ${c[1] != ""}"
+            if c[1] != "" { taken += 1 }
+        }
+        assert (count, taken) == (93, 17)
+        let found = Findings { list: [] }
+        for (word, is_first) in [("inherit", true), ("unset", true), ("initial", false)] {
+            assert "$word: ${child_of("paint-order: stroke", "paint-order: $word", mut found).text.stroke_first}" == "$word: $is_first"
+        }
+    }
+}

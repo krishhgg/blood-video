@@ -1,8 +1,9 @@
 namespace font
 
-// Browsers replace some glyphs by default. This file does not replace anything. It only finds out
-// whether the font would, so that such text is reported and never drawn with the wrong glyphs.
-// Since any replacement stops the run, every rule can be tested against the original glyphs.
+// Browsers replace some glyphs by default. This file only finds out whether the font would, so that
+// such text is reported and never drawn with the wrong glyphs. Since any such replacement stops the run,
+// a rule can be tested against the glyphs that are there before its lookup. The one feature that is applied is
+// tnum, for `tabular-nums`, where it gives one glyph for one.
 
 /// Place in the text of the first glyph a rule changes, and the rule's feature.
 @derive(Copy)
@@ -58,6 +59,59 @@ priv fn replaced(d: [u8], t: Table, l: Lookup, line: Runs, starters: Starters, m
     .None
 }
 
+/// A new glyph for a place in the text.
+@derive(Copy)
+priv struct Swap { place: u64, glyph: u64 }
+
+/// What a lookup of tnum replaces, or the first place where it does more than give one glyph for one.
+priv fn find_swaps(f: Font, t: Table, r: Rule, line: Runs, mut starters: Starters, mut work: u64) -> Result<Vec<Swap>, Hit> fails { Malformed } {
+    let d = f.data.view_of()
+    let swaps: Vec<Swap> = []
+    let l = read_lookup(d, t, r.lookup, mut work)?
+    find_starters(mut starters, d, t, l, 7, 5, mut work)?
+    if starters.list.is_empty() { return .Ok(swaps) }
+    // The line as the lookup sees it. Without its own flags that is all of it.
+    let seen = seen_by(d, t, f.gdef, l.flags & 6, line, mut work)?
+    for (start, end) in seen.spans {
+        let ids = seen.ids.view_of()[start..end]
+        spend(mut work, 1 + ids.len(), t, l.at)?
+        for i in 0..ids.len() {
+            let place = seen.places[start + i]
+            let next = starters.heads[seen.slots[start + i]]
+            while next != NONE {
+                let starter = starters.list[next.to_u64()]
+                next = starter.next
+                let sub = read_subtable(d, t, l, starter.subtable.to_u64(), 7)?
+                spend(mut work, 4, t, sub.at)?
+                match try_rule(d, t, sub, ids, i, mut work)? {
+                    .Differs => continue,
+                    .Keeps => break,
+                    .Replaces => {},
+                }
+                let hit = Hit { glyph: place, feature: r.feature }
+                if sub.kind != 1 { return .Err(hit) }
+                let glyph = single(d, t, sub, ids[i], mut work)?
+                // A mark would have no width, and would stand on the letter before it.
+                if glyph == 0 || glyph >= f.glyphs || glyph_kind(d, f.gdef, glyph, mut work)? == 3 { return .Err(hit) }
+                swaps.push(Swap { place, glyph })
+                break
+            }
+        }
+    }
+    .Ok(swaps)
+}
+
+/// The glyph that a table of kind 1 gives for one that it covers.
+priv fn single(d: [u8], t: Table, sub: Subtable, id: u64, mut work: u64) -> u64 fails { Malformed } {
+    let at = sub.at
+    let format = u16_at(d, t, at)?
+    if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
+    let index = coverage(d, t, follow(d, t, at, at + 2)?, id, mut work)? ?? 0
+    if format == 1 { return (id + u16_at(d, t, at + 4)?) & 0xFFFF }
+    if index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
+    u16_at(d, t, at + 6 + index * 2)?
+}
+
 priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work: u64) -> Outcome fails { Malformed } {
     let at = sub.at
     let format = u16_at(d, t, at)?
@@ -66,11 +120,8 @@ priv fn try_rule(d: [u8], t: Table, sub: Subtable, ids: [u64], i: u64, mut work:
     let .Some(index) = covered else { return .Differs }
     match sub.kind {
         1 => {
-            if format != 1 && format != 2 { fail malformed(t, at, .BadValue) }
-            if format == 2 && index >= u16_at(d, t, at + 4)? { fail malformed(t, at + 4, .BadValue) }
             // A font may list a glyph and replace it with itself.
-            let new = if format == 1 { (ids[i] + u16_at(d, t, at + 4)?) & 0xFFFF } else { u16_at(d, t, at + 6 + index * 2)? }
-            if new != ids[i] { .Replaces } else { .Keeps }
+            if single(d, t, sub, ids[i], mut work)? != ids[i] { .Replaces } else { .Keeps }
         }
         4 => {
             if format != 1 { fail malformed(t, at, .BadValue) }

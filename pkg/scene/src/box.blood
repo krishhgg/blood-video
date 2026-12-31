@@ -198,11 +198,13 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.is_list_item && (style.text.has_marker || style.text.has_marker_image) {
         b.found.error("BV5001", "${shown_name(n)} with a list marker", "bullets and numbers of lists are not supported", n.source, "Give the list `list-style: none`, and write the bullet or the number as text.")
     }
-    let content = if n.text == "img" { image_content(n, images, mut b.found) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
+    let content = if n.text == "img" { with_ratio(image_content(n, images, mut b.found), style.ratio) } else if style.display == .Flex { Content.Flex } else { Content.Blocks }
     if style.align_content.is_some() && content == .Blocks {
         b.found.error("BV5001", "align-content", "it is supported only in a flex box", n.source, "Add `display: flex`, or remove it.")
     }
     let is_in_flex = b.boxes[parent].content == .Flex
+    if style.ratio.is_some() { refuse_ratio(style, content, n, mut b.found) }
+    if style.contained != .No { refuse_container(style, content, n, mut b.found) }
     if style.justifies_items && content == .Blocks {
         b.found.error("BV5001", "justify-items", "it is supported only on a flex box, where it does nothing", n.source, "Add `display: flex` and use `justify-content`, or remove it. `place-items` sets it too.")
     }
@@ -211,7 +213,7 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.justifies_self && moves {
         b.found.error("BV5001", "justify-self", "it is supported only where it does nothing, as on a flex item", n.source, "Use margins or `justify-content` to move the box, or remove it. `place-self` sets it too.")
     }
-    let isolated = style.clips || style.is_button || style.position == .Absolute || is_in_flex
+    let isolated = style.clips || style.contained != .No || style.is_button || style.position == .Absolute || is_in_flex
     let at = b.boxes.len()
     b.boxes[parent].children.push(at)
     b.boxes.push(LayoutBox { place, is_anonymous: false, owner: at, was_inline, is_flex_item: is_in_flex && style.position != .Absolute, is_decorated: is_decorated(style), faded_by: b.boxes[parent].faded_by.clone(), source: n.source.clone(), style, content, isolated, children: [], inline: [], paragraph: Paragraph {} })

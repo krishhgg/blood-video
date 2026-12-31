@@ -24,14 +24,13 @@ priv struct Cascade { style: Style, size: f64, has_size: bool, color: bvideo.con
 priv const IN_LINES: [str; 1] = ["vertical-align"]
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 54] = [
+priv const WITHOUT_EFFECT: [(str, str); 50] = [
     ("backdrop-filter", "none"), ("backface-visibility", "visible"),
     ("background-attachment", "scroll"), ("background-blend-mode", "normal"), ("background-origin", "padding-box"),
-    ("clip-path", "none"), ("color-scheme", "light"), ("color-scheme", "normal"),
-    ("columns", "auto"), ("contain", "none"), ("container-type", "normal"), ("content", "normal"), ("direction", "ltr"),
+    ("color-scheme", "light"), ("color-scheme", "normal"),
+    ("columns", "auto"), ("contain", "none"), ("content", "normal"), ("direction", "ltr"),
     ("float", "none"), ("font-feature-settings", "normal"), ("font-optical-sizing", "auto"), ("font-size-adjust", "none"), ("font-stretch", "normal"),
-    ("font-variant", "normal"), ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"),
-    ("font-variant-numeric", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
+    ("font-variant-caps", "normal"), ("font-variant-ligatures", "normal"), ("font-variation-settings", "normal"), ("hyphens", "manual"), ("image-rendering", "auto"),
     ("isolation", "auto"), ("line-break", "auto"), ("mix-blend-mode", "normal"), ("object-fit", "fill"),
     ("outline", "none"), ("outline-style", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("resize", "none"), ("rotate", "none"), ("scale", "none"),
     ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-emphasis", "none"), ("text-overflow", "clip"),
@@ -48,20 +47,18 @@ priv fn cascade_from(move start: Style, units: Units) -> Cascade {
 /// The style of an element from the declarations that win. `start` is what it has without any, and `own` are
 /// those that the browser has for its tag. Reports each declaration that a browser might apply and this package
 /// does not, those of `IN_LINES` in `lines`. `parent` is what `inherit` takes values from.
-priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, move start: Style, parent: Style, mut found: Findings, mut lines: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
-    let c = cascade_from(move start, m.units)
+priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, units: Units, move start: Style, parent: Style, mut found: Findings, mut lines: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
+    let c = cascade_from(move start, units)
     // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
+    // In `font-size` the unit `ch` counts from the font of the parent.
+    if !m.zeros.is_empty() { c.units.zero = zero_width(m.zeros, parent.text) ?? -1.0 }
+    let asks_zero = false
     for first in [true, false] {
         if !first && m.is_root { c.units.rem = c.style.text.size }
+        if !first && asks_zero { c.units.zero = zero_width(m.zeros, font_of(own, inline, w, m, c, parent)) ?? -1.0 }
         for win in w.wins {
-            let (name, value, sheet): (str, str, Option<u64>) = match win.from {
-                .Browser(i) => (own[i].0.clone(), own[i].1.clone(), .None),
-                .Inline(i) => (inline[i].name.clone(), (win.value ?? inline[i].value).clone(), .None),
-                .Sheet(i) => {
-                    let .Some(text) = m.texts.lookup(i) else { continue }
-                    (text.name.clone(), (win.value ?? text.value).clone(), .Some(i))
-                },
-            }
+            let .Some((name, value, sheet)) = written_in(win, own, inline, m) else { continue }
+            if first && may_ask_zero(value) { asks_zero = true }
             if win.from is .Browser(_) && value == "outset" {
                 // Nobody wrote it, so the report says where it comes from.
                 found.error("BV2002", "border-style: outset", "the border that a browser gives a <button> is not supported", source, "Give it a `border`, for example `border: none`. Without one, a browser draws a look of its own.")
@@ -80,6 +77,34 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
     let sides = style.sides
     style.border = Four { a: border_of(sides.a, color), b: border_of(sides.b, color), c: border_of(sides.c, color), d: border_of(sides.d, color) }
     style
+}
+
+/// The property, the value and the sheet of a declaration that wins.
+priv fn written_in(win: bvideo.css.Win, own: Vec<(str, str)>, inline: Vec<Named>, m: Matches) -> Option<(str, str, Option<u64>)> {
+    .Some(match win.from {
+        .Browser(i) => (own[i].0.clone(), own[i].1.clone(), .None),
+        .Inline(i) => (inline[i].name.clone(), (win.value ?? inline[i].value).clone(), .None),
+        .Sheet(i) => {
+            let .Some(text) = m.texts.lookup(i) else { return .None }
+            (text.name.clone(), (win.value ?? text.value).clone(), .Some(i))
+        },
+    })
+}
+
+/// The font of an element, before the rest of its style is read. `c` has the size already.
+priv fn font_of(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, c: Cascade, parent: Style) -> TextStyle {
+    let probe = cascade_from(c.style.clone(), c.units)
+    probe.size = c.size
+    probe.has_size = c.has_size
+    probe.color = c.color
+    probe.weight = c.weight
+    // What is wrong is reported when the values are read.
+    let unused = Findings { list: [] }
+    for win in w.wins {
+        let .Some((name, value, sheet)) = written_in(win, own, inline, m) else { continue }
+        if name.starts_with("font") || name == "all" { apply_declaration(mut probe, name, value, m, sheet, win.kept, false, parent, mut unused, .None) }
+    }
+    probe.style.text.clone()
 }
 
 priv fn is_first(name: str) -> bool { name == "font-size" || name == "color" }
@@ -105,6 +130,7 @@ fn apply_declaration(mut c: Cascade, written: str, value: str, m: Matches, sheet
             } else {
                 let v = Values.read(value)?
                 v.units = c.units
+                if v.asks_container() { found.asks_container = true }
                 if name == "font" { read_font(mut c, mut v, first)? } else { declare(mut c, name, mut v)? }
                 v.finish()?
             }
@@ -169,9 +195,14 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "font-family" => c.style.text.families = read_families(mut v)?,
         "font-weight" => c.style.text.weight = read_any_weight(mut v, c.weight)?,
         "font-style" => c.style.text.italic = pick(mut v, [("normal", false), ("italic", true)])?,
+        // Of the parts of `font-variant` we have only this one.
+        "font-variant-numeric" | "font-variant" => c.style.text.tabular_numbers = pick(mut v, [("normal", false), ("tabular-nums", true)])?,
         "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", Option.None), ("normal", Option.Some(true)), ("none", Option.Some(false))])?,
         "line-height" => c.style.text.line_height = read_line_height(mut v, em, c.style.text.letter_size())?,
-        "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
+        "-webkit-text-stroke-color" => c.style.text.stroke = read_own_color(mut v, current)?,
+        "-webkit-text-stroke-width" => c.style.text.stroke_width = read_stroke_width(mut v, em)?,
+        "paint-order" => c.style.text.stroke_first = read_paint_order(mut v)?,
+        "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { ZERO } else { read_length(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
         "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
@@ -190,6 +221,10 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "width" => c.style.width = read_size(mut v, em, "auto")?,
         "height" => c.style.height = read_size(mut v, em, "auto")?,
         "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
+        "aspect-ratio" => c.style.ratio = read_aspect(mut v)?,
+        "container-type" => c.style.contained = pick(mut v, CONTAINERS)?,
+        "container-name" => read_container_names(mut v)?,
+        "container" => c.style.contained = read_container(mut v)?,
         "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
         "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
         "max-height" => c.style.max_height = read_size(mut v, em, "none")?,
@@ -257,6 +292,8 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "justify-self" => c.style.justifies_self = !v.take_word("auto") && is_moving(mut v)?,
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "clip-path" => c.style.clip = read_clip(mut v, em)?,
+        "clip" => c.style.rect = read_rect(mut v, em)?,
         "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),
         "background-color" => {
             c.style.background_is_current = v.take_word("currentcolor")
@@ -345,6 +382,21 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
 }
 
 /// The value that belongs to the next word.
+/// SVG 2, section 13.8: `normal`, or some of the three words. Those that are left out follow in the order fill, stroke, markers.
+/// Letters have no markers. True if the stroke comes before the fill.
+priv fn read_paint_order(mut v: Values) -> bool fails { BadValue } {
+    if v.take_word("normal") { return false }
+    let (fill, stroke, markers): (Option<u64>, Option<u64>, Option<u64>) = (.None, .None, .None)
+    let place = 0u64
+    while !v.is_empty() {
+        if fill.is_none() && v.take_word("fill") { fill = .Some(place) } else if stroke.is_none() && v.take_word("stroke") { stroke = .Some(place) } else if markers.is_none() && v.take_word("markers") { markers = .Some(place) } else { fail BadValue {} }
+        place += 1
+    }
+    if place == 0 { fail BadValue {} }
+    let .Some(at) = stroke else { return false }
+    at < (fill ?? place)
+}
+
 priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadValue } {
     for (word, value) in choices {
         if v.take_word(word) { return value }
@@ -423,13 +475,22 @@ priv fn read_offset(mut v: Values, em: f64) -> Size fails { BadValue } {
 /// One to four values, for top, right, bottom and left.
 priv fn read_sides<T: std.Copy>(mut v: Values, read: (mut Values) -> T fails E) -> Four<T> fails E {
     let a = read(mut v)?
-    let b = if at_value(v) { read(mut v)? } else { a }
-    let c = if at_value(v) { read(mut v)? } else { a }
-    let d = if at_value(v) { read(mut v)? } else { b }
+    let b = if at_side(v) { read(mut v)? } else { a }
+    let c = if at_side(v) { read(mut v)? } else { a }
+    let d = if at_side(v) { read(mut v)? } else { b }
     Four { a, b, c, d }
 }
 
-priv fn at_value(v: Values) -> bool { !v.is_empty() && v.tokens[v.at] != .Slash && v.tokens[v.at] != .Comma }
+priv fn at_value(v: Values) -> bool {
+    if v.is_empty() { return false }
+    match v.tokens[v.at] {
+        .Slash | .Comma | .Close => false,
+        _ => true,
+    }
+}
+
+/// In `inset()` the word `round` ends the sides.
+priv fn at_side(v: Values) -> bool { at_value(v) && !(v.tokens[v.at] is .Word { name: "round", .. }) }
 
 priv fn read_corners(mut v: Values, em: f64) -> Four<Corner> fails { BadValue } {
     let x = read_sides(mut v, { mut v => read_extent(mut v, em)? })?

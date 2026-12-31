@@ -1,0 +1,93 @@
+namespace bvideo.draw
+
+/// What the cells of a recording of `capture_text_lines.mjs` gave: a line for each, and all our bytes.
+priv struct TextLines { cells: Vec<(str, Difference)>, bytes: Vec<u8> }
+
+priv fn compare_text_lines(name: str) -> TextLines needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed, image.Error, font.Malformed, font.Unsupported, font.OutOfRange, Error } {
+    let want = image.decode(std.sys.Fs.read("$name.png")?, image.Caps.default())?
+    let out = TextLines { cells: [], bytes: [] }
+    let n = 0u64
+    for line in std.sys.Fs.read_text("$name.tsv")?.lines() {
+        let q = line.split("\t")
+        let number: fn(str) -> f64 = { s => std.num.parse_f64(s) ?? 0.0 }
+        let color: fn(str, f32) -> bvideo.contract.Color = { s, alpha => hex((std.num.parse_u64_radix(s, 16) ?? 0).to_u32(), alpha) }
+        let k = [number(v).to_f32() for v in q[6].split(",")]
+        let face: Face = match q[0] { "Poppins" => .Poppins, "PoppinsBold" => .PoppinsBold, "Serif" => .Serif, _ => .SerifBold }
+        let s = sheet()
+        s.list = small(320, 160, [fill(box(0.0, 0.0, 320.0, 160.0), 0xffffff)])
+        add(mut s, .PushTransform { matrix: bvideo.contract.Transform { a: k[0], b: k[1], c: k[2], d: k[3], e: k[4], f: k[5] }, pure_scale: false })
+        let (font, glyphs) = shape_line(mut s, face, number(q[1]), number(q[7]), 110.0, q[8], font.ShapeOptions { kerning: false, ligatures: false })?
+        let size = number(q[1]).to_f32()
+        if q[5] != "-" { add(mut s, .DrawGlyphs { font, size, color: color(q[5], 1.0), glyphs: glyphs.clone() }) }
+        add(mut s, .StrokeGlyphs { font, size, width: number(q[2]).to_f32(), color: color(q[3], number(q[4]).to_f32()), glyphs })
+        add(mut s, .PopTransform)
+        let frame = s.drawer.draw(s.list, [])?
+        out.cells.push((line.clone(), compare(frame.bytes, crop(want.pixels, want.w.to_u64(), [n % 6 * 320, n / 6 * 160, 320, 160]), 320, 160)))
+        out.bytes.push_bytes(frame.bytes)
+        n += 1
+    }
+    out
+}
+
+test "lines around letters differ from Chromium as far as the docs say" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let r = compare_text_lines("pkg/draw/testdata/text_lines")?
+        let (pixels, largest) = (0u64, 0u32)
+        for (_, d) in r.cells {
+            assert d.ssim >= 0.9995 && d.flat == 0
+            pixels += d.pixels
+            largest = std.num.max(largest, d.largest)
+        }
+        assert r.cells.len() == 42 && pixels == 68128 && largest == 196
+        // The same on all machines, with any number of threads.
+        assert std.enc.hex_str(std.crypto.sha256(r.bytes)) == "7e29ff7e35c5bbefd762d564523ce6d4256a78ea793f76119da43a5b40155308"
+    }
+}
+
+/// A list of 200 by 60 px with a line around the same letter at three places. The last command is the line.
+priv fn three_letters(size: f32, width: f32) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    s.list = small(200, 60, [])
+    let (number, glyphs) = shape_line(mut s, .PoppinsBold, 40.0, 0.0, 0.0, "R", font.ShapeOptions {})?
+    let places = [bvideo.contract.Glyph { id: glyphs[0].id, x, y: 45.0 } for x in [10.25f32, 70.25, 131.0]]
+    add(mut s, .StrokeGlyphs { font: number, size, width, color: hex(0x14305a, 1.0), glyphs: places })
+    s
+}
+
+test "a letter that comes again has the same line, also where the picture cuts it" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let s = three_letters(40.0, 3.0)?
+        let whole = s.drawer.draw(s.list, [])?.bytes.clone()
+        let part: fn(u64, Vec<u8>) -> Vec<u8> = { x, bytes => crop(bytes, 200, [x, 0, 50, 60]) }
+        assert part(5, whole) == part(65, whole)
+        assert part(5, whole) != part(126, whole)
+        // The second letter begins at 70.25 and is cut at 85, and the third one is outside.
+        s.list.width = 85
+        assert s.drawer.draw(s.list, [])?.bytes == crop(whole, 200, [0, 0, 85, 60])
+    }
+}
+
+test "lines around large letters are refused" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let large = "a line around letters of more than 256 px is not drawn yet"
+        let s = three_letters(256.0, 3.0)?
+        assert trouble(mut s) == .None
+        s = three_letters(256.5, 3.0)?
+        assert trouble(mut s) == .Some(Error.Unsupported { command: 0, why: large.clone() })
+        // The size on the surface counts.
+        s = three_letters(129.0, 3.0)?
+        s.list.commands.insert(0, turn(2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0))?
+        s.list.commands.push(.PopTransform)
+        assert trouble(mut s) == .Some(Error.Unsupported { command: 1, why: large.clone() })
+        s = three_letters(40.0, 3.0)?
+        s.list.resources[0].sha256[0] ^= 1
+        assert trouble(mut s) == .Some(Error.Missing { resource: 0 })
+        // A line so wide that one letter needs more than 128 MiB.
+        s = three_letters(40.0, 20000.0)?
+        assert trouble(mut s) == .Some(Error.TooMuchText { command: 0 })
+        // Letters without a size have no line, and a transform that flattens leaves nothing.
+        s = three_letters(0.0, 3.0)?
+        let empty = Vec.filled<u8>(200 * 60 * 4, 0)
+        assert s.drawer.draw(s.list, [])?.bytes == empty
+    }
+}

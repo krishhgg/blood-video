@@ -1,0 +1,258 @@
+namespace bvideo.scene
+
+priv fn clip_of(shape: str) -> Vec<ClipShape> { styled("clip-path: $shape").clip }
+
+priv fn rect_of(value: str) -> Vec<Four<Option<f64>>> { styled("clip: $value").rect }
+
+priv fn rounded_of(shape: ClipShape, x: f64, y: f64, w: f64, h: f64) -> bvideo.contract.RoundedRect fails { BadValue } {
+    if shape.outline(x, y, w, h) is .Rounded(s) { s } else { fail BadValue {} }
+}
+
+priv fn lines_of(shape: ClipShape, x: f64, y: f64, w: f64, h: f64) -> (Vec<bvideo.contract.Point>, bool) fails { BadValue } {
+    if shape.outline(x, y, w, h) is .Lines { points, is_even_odd } { (points, is_even_odd) } else { fail BadValue {} }
+}
+
+/// How far a point is inside of a polygon, in px, or outside if it is negative.
+priv fn depth_in_lines(points: Vec<bvideo.contract.Point>, is_even_odd: bool, x: f64, y: f64) -> f64 {
+    let (turns, near) = (0i64, 1000.0f64)
+    for i in 0..points.len() {
+        let (a, b) = (points[i], points[(i + 1) % points.len()])
+        let (ax, ay, bx, by) = (a.x.to_f64() - x, a.y.to_f64() - y, b.x.to_f64() - x, b.y.to_f64() - y)
+        let (dx, dy) = (bx - ax, by - ay)
+        let whole = dx * dx + dy * dy
+        let t = if whole == 0.0 { 0.0 } else { std.f64.clamp(-(ax * dx + ay * dy) / whole, 0.0, 1.0) }
+        let (cx, cy) = (ax + t * dx, ay + t * dy)
+        near = std.f64.min(near, (cx * cx + cy * cy).sqrt())
+        // Where the line crosses the row of the point, to the right of it.
+        if (ay <= 0.0) != (by <= 0.0) && ax - ay * dx / dy > 0.0 { turns += if by > ay { 1 } else { -1 } }
+    }
+    let is_in = if is_even_odd { turns % 2 != 0 } else { turns != 0 }
+    if is_in { near } else { -near }
+}
+
+test "a polygon is read, cuts and moves as in Chromium" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let (inside, outside, close, moved, still) = (0u64, 0u64, 0u64, 0u64, 0u64)
+        let refused: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/polygons.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] == "read" {
+                let codes = refusals("font-size: 20px; clip-path: ${p[1]}")
+                if codes != [] { if p[2] != "" { refused.push(p[1].clone()) } } else if p[2] == "" || styled("font-size: 20px; clip-path: ${p[1]}").clip != clip_of(p[2]) { wrong.push(line.clone()) }
+            } else if p[0] == "cut" {
+                let (points, is_even_odd) = lines_of(clip_of(p[3])[0], 30.0, 30.0, std.num.parse_f64(p[1])?, std.num.parse_f64(p[2])?)?
+                let y = 30.5f64
+                for row in p[4].split(" ") {
+                    let x = 30.5f64
+                    for c in row.chars() {
+                        let depth = depth_in_lines(points, is_even_odd, x, y)
+                        if depth.abs() < 0.8 { close += 1 } else {
+                            if (depth > 0.0) != (c == '1') { wrong.push("${p[3]} at $x $y: $depth") }
+                            if c == '1' { inside += 1 } else { outside += 1 }
+                        }
+                        x += 3.0
+                    }
+                    y += 3.0
+                }
+            } else {
+                let (a, b) = (clip_of(p[1]), clip_of(p[2]))
+                if can_mix_clips(a, b) { moved += 1 } else { still += 1 }
+                let (got, wanted) = (mix_clips(a, b, std.num.parse_f64(p[3])?)?, clip_of(p[4]))
+                if wanted[0] is .Polygon { .. } {
+                    for (w, h) in [(60.0f64, 36.0f64), (100.0, 300.0), (0.0, 7.0)] {
+                        let ((s, r), (t, q)) = (lines_of(got[0], 0.0, 0.0, w, h)?, lines_of(wanted[0], 0.0, 0.0, w, h)?)
+                        // The browser writes six digits.
+                        let is_same = s.len() == t.len() && r == q
+                        if is_same { for i in 0..s.len() { if (s[i].x - t[i].x).abs() > 0.002 || (s[i].y - t[i].y).abs() > 0.002 { is_same = false } } }
+                        if !is_same { wrong.push("$line: $w x $h: $s") }
+                    }
+                } else if got != wanted { wrong.push(line.clone()) }
+            }
+        }
+        wrong.truncate(20)
+        assert std.text.join(wrong, "\n") == ""
+        // Round corners, boxes, and no end.
+        assert refused == ["polygon(round 5px, 0 0, 1px 0, 1px 1px)", "polygon(evenodd round 5px, 0 0, 1px 0, 1px 1px)", "polygon(0 0, 1px 0, 1px 1px) border-box", "border-box polygon(0 0, 1px 0, 1px 1px)", "polygon(0 0, 1px 0, 1px 1px) content-box", "polygon(0 0, 1px 0, 1px 1px"]
+        assert "$inside $outside $close $moved $still" == "7894 59729 5497 193 107"
+    }
+}
+
+/// How far a point is inside of the outline, in px, or outside if it is negative. Near a round corner only the sign and
+/// what lies close to 0 count.
+priv fn depth_in(s: bvideo.contract.RoundedRect, x: f64, y: f64) -> f64 {
+    let (left, top, w, h) = (s.rect.x.to_f64(), s.rect.y.to_f64(), s.rect.width.to_f64(), s.rect.height.to_f64())
+    if w <= 0.0 || h <= 0.0 { return -1000.0 }
+    let depth = std.f64.min(std.f64.min(x - left, left + w - x), std.f64.min(y - top, top + h - y))
+    if depth < 0.0 { return depth }
+    for (r, from_x, from_y) in [(s.radii.top_left, x - left, y - top), (s.radii.top_right, left + w - x, y - top), (s.radii.bottom_right, left + w - x, top + h - y), (s.radii.bottom_left, x - left, top + h - y)] {
+        let (rx, ry) = (r.x.to_f64(), r.y.to_f64())
+        if rx > 0.0 && ry > 0.0 && from_x < rx && from_y < ry {
+            let (across, down) = ((rx - from_x) / rx, (ry - from_y) / ry)
+            depth = std.f64.min(depth, (1.0 - (across * across + down * down).sqrt()) * std.f64.min(rx, ry))
+        }
+    }
+    depth
+}
+
+test "a shape leaves what Chromium leaves" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let (inside, outside, close) = (0u64, 0u64, 0u64)
+        let square = bvideo.contract.Point { x: 0.0, y: 0.0 }
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/clips.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "cut" && p[0] != "rect" { continue }
+            let (w, h) = (std.num.parse_f64(p[1])?, std.num.parse_f64(p[2])?)
+            let shape = if p[0] == "cut" { rounded_of(clip_of(p[3])[0], 30.0, 30.0, w, h)? } else { bvideo.contract.RoundedRect { rect: left_by_rect(rect_of(p[3])[0], 30.0, 30.0, w, h), radii: bvideo.contract.Radii { top_left: square, top_right: square, bottom_right: square, bottom_left: square } } }
+            let y = 30.5f64
+            for row in p[4].split(" ") {
+                let x = 30.5f64
+                for c in row.chars() {
+                    let depth = depth_in(shape, x, y)
+                    // A click counts for a whole pixel, so what is this close to the edge says nothing.
+                    if depth.abs() < 0.8 { close += 1 } else {
+                        if (depth > 0.0) != (c == '1') { wrong.push("${p[3]} $w x $h at $x $y: $depth") }
+                        if c == '1' { inside += 1 } else { outside += 1 }
+                    }
+                    x += 3.0
+                }
+                y += 3.0
+            }
+        }
+        wrong.truncate(20)
+        assert std.text.join(wrong, "\n") == ""
+        // Enough of both, and few that say nothing.
+        assert inside > 15000 && outside > 15000 && close * 8 < inside + outside
+    }
+}
+
+priv fn edges_of(s: bvideo.contract.RoundedRect) -> Vec<f64> {
+    [n.to_f64() for n in [s.rect.x, s.rect.y, s.rect.width, s.rect.height, s.radii.top_left.x, s.radii.top_left.y, s.radii.top_right.x, s.radii.top_right.y, s.radii.bottom_right.x, s.radii.bottom_right.y, s.radii.bottom_left.x, s.radii.bottom_left.y]]
+}
+
+test "the shapes between two keyframes are those of Chromium" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/clips.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "mix" { continue }
+            count += 1
+            let got = mix_clips(clip_of(p[1]), clip_of(p[2]), std.num.parse_f64(p[3])?)?
+            let wanted = clip_of(p[4])
+            for (w, h) in [(60.0f64, 36.0f64), (100.0, 300.0), (0.0, 7.0)] {
+                let (a, b) = (edges_of(rounded_of(got[0], 0.0, 0.0, w, h)?), edges_of(rounded_of(wanted[0], 0.0, 0.0, w, h)?))
+                // The browser writes six digits.
+                for i in 0..a.len() { if (a[i] - b[i]).abs() > 0.002 { wrong.push("$line: $w x $h: ${a[i]} and ${b[i]}") } }
+            }
+        }
+        wrong.truncate(20)
+        assert std.text.join(wrong, "\n") == "" && count == 400
+    }
+}
+
+test "clip-path" {
+    assert clip_of("none") == [] && styled("clip-path: circle(); clip-path: initial").clip == []
+    assert clip_of("circle(5px)") == clip_of("CIRCLE(5PX at center)")
+    for wrong in ["polygon(round 5px, 0 0, 5px 5px, 0 5px)", "polygon(0 0, 5px 5px, 0 5px) content-box", "path(\"M0 0\")", "url(#a)", "content-box", "inset(0) border-box", "rect(0 5px 5px 0)"] { assert "$wrong ${std.text.join(refusals("clip-path: $wrong"), " ")}" == "$wrong BV2002" }
+    // It is not inherited, and has no shape between two kinds.
+    assert !can_mix_clips(clip_of("circle(5px)"), clip_of("ellipse(5px 5px)")) && !can_mix_clips([], clip_of("inset(0)"))
+}
+
+test "an element that is cut away is not painted, and other shapes are reported" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let box = "position: absolute; width: 90px; height: 60px; background-color: #000"
+        // `sr-only` of Tailwind.
+        let hidden = "position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border-width: 0; font-family: 'Poppins'"
+        let shown = "<div style=\"$box\"></div>"
+        assert painted_words(fonts, "$shown<span style=\"$hidden\">Close</span>")? == painted_words(fonts, shown)?
+        for shape in ["inset(50%)", "inset(0 60%)", "inset(70px 0 0)", "circle(0)", "ellipse(0 5px)", "circle(at left)", "polygon(0px 0px, 0px 0px, 0px 0px)", "polygon(0 0, 100% 0)", "polygon(0 60px, 9px 100%, 50% 100%)"] {
+            assert "$shape ${painted_words(fonts, "<div style=\"$box; clip-path: $shape\">$shown</div>")?}" == "$shape "
+            assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == []
+        }
+        for shape in ["inset(0)", "inset(49%)", "circle(5px)", "ellipse()", "polygon(0 0, 100% 0, 0 100%)"] { assert painted_reports(fonts, "<div style=\"$box; clip-path: $shape\"></div>")? == ["BV5010 clip-path"] }
+    }
+    assert first_box("<div>x<span style=\"clip-path: inset(50%)\"></span></div>")?.contains("BV5001")
+    assert first_box("<div style=\"display: flex\"><span style=\"clip-path: inset(50%)\"></span></div>")? == "0,0,640,0"
+}
+
+test "clip-path in keyframes, transitions and around the video" {
+    assert codes_with("@keyframes a { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } }")? == ""
+    assert codes_with("@keyframes a { from { clip-path: none } to { clip-path: inset(0) } }")? == "BV2006"
+    // The page around the video is painted then, and that reports it.
+    let t = Tree.new()
+    t.apply(div(0, 1, "width: 9px; height: 9px; background-color: red"))?
+    let laid = lay_out(t, [], [], 640, 360, Sheets.read([("1.css", "body { clip-path: inset(-9px) }")], false, 640, 360))
+    assert laid.found.list == []
+    assert std.text.join([d.code.clone() for d in paint(move laid, [], [], 640, 360).found.list], " ") == "BV5010"
+    let changes: fn(str, str) -> str = { a, b => std.text.join(changes_between(styled("clip-path: $a"), styled("clip-path: $b")), " ") }
+    assert changes("inset(0)", "inset(5px)") == "clip-path" && changes("inset(0)", "inset(0px)") == ""
+    assert changes("none", "inset(5px)") == "" && changes("circle()", "circle(5px)") == ""
+}
+
+test "the rectangles between two keyframes are those of Chromium" {
+    provide { std.sys.Host } {
+        let wrong: Vec<str> = []
+        let (count, moving) = (0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/clips.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] != "between" { continue }
+            count += 1
+            let (a, b) = (rect_of(p[1]), rect_of(p[2]))
+            if can_mix_rects(a, b) && a != b { moving += 1 }
+            let (got, wanted) = (mix_rects(a, b, std.num.parse_f64(p[3])?), rect_of(p[4]))
+            let is_same = got.len() == wanted.len() && (got.is_empty() || (is_edge(got[0].a, wanted[0].a) && is_edge(got[0].b, wanted[0].b) && is_edge(got[0].c, wanted[0].c) && is_edge(got[0].d, wanted[0].d)))
+            if !is_same { wrong.push(line.clone()) }
+        }
+        wrong.truncate(20)
+        assert std.text.join(wrong, "\n") == "" && count == 120 && moving > 30
+    }
+}
+
+/// The browser writes six digits.
+priv fn is_edge(a: Option<f64>, b: Option<f64>) -> bool { if a is .Some(x) && b is .Some(y) { (x - y).abs() < 0.001 } else { a.is_none() && b.is_none() } }
+
+test "clip cuts an absolute box with all that is in it" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let box = "width: 90px; height: 60px; background-color: #000"
+        let shown = "<div style=\"position: absolute; $box\"></div>"
+        // `sr-only` of Tailwind 3.
+        let hidden = "position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0; font-family: 'Poppins'"
+        assert painted_words(fonts, "$shown<span style=\"$hidden\">Close</span>")? == painted_words(fonts, shown)?
+        for rect in ["rect(1px, 1px, 1px, 1px)", "rect(auto, 0, auto, auto)", "rect(20px, 5px, 10px, 30px)", "rect(60px, auto, auto, auto)"] {
+            // Also a box with a z-index in it, which is painted with those around the outer one.
+            for more in ["", "; z-index: 1", "; opacity: 0.5"] {
+                assert "$rect$more ${painted_words(fonts, "<div style=\"position: absolute; $box; clip: $rect$more\">$shown<div style=\"position: absolute; z-index: 3; $box\"></div></div>")?}" == "$rect$more "
+            }
+        }
+        for rect in ["rect(0, 5px, 5px, 0)", "rect(auto, auto, auto, auto)"] { assert painted_reports(fonts, "<div style=\"position: absolute; $box; clip: $rect\"></div>")? == ["BV5010 clip"] }
+        // It does nothing in the flow.
+        for place in ["static", "relative"] { assert painted_words(fonts, "<div style=\"position: $place; $box; clip: rect(0, 0, 0, 0)\"></div>")? == painted_words(fonts, "<div style=\"position: $place; $box\"></div>")? }
+    }
+}
+
+test "what is cut away in every size" {
+    for shape in ["inset(50%)", "inset(0 60%)", "inset(100% 0 0)", "inset(0 0 0 100%)", "inset(50% 5px 50% 0)", "circle(0)", "circle(0%)", "ellipse(0 5px)", "ellipse(5px 0)"] { assert "$shape ${is_cut_away(styled("clip-path: $shape"))}" == "$shape true" }
+    for shape in ["none", "inset(0)", "inset(49%)", "inset(500px)", "inset(calc(60% - 9px))", "inset(-1px 0 100% 0)", "circle()", "circle(1px)", "ellipse()"] { assert "$shape ${is_cut_away(styled("clip-path: $shape"))}" == "$shape false" }
+    for rect in ["rect(0, 0, 0, 0)", "rect(1px, 1px, 1px, 1px)", "rect(auto, 0, auto, auto)", "rect(5px, 9px, 2px, 1px)"] {
+        assert "$rect ${is_cut_away(styled("position: absolute; clip: $rect"))}" == "$rect true"
+        assert "$rect ${is_cut_away(styled("clip: $rect"))}" == "$rect false"
+    }
+    for rect in ["auto", "rect(auto, auto, auto, auto)", "rect(500px, auto, auto, 500px)", "rect(0, 1px, 1px, 0)"] { assert "$rect ${is_cut_away(styled("position: absolute; clip: $rect"))}" == "$rect false" }
+}
+
+test "in an animation the shape of the frame counts" {
+    let sheet = "@keyframes open { from { clip-path: inset(50%) } to { clip-path: inset(0%) } } @keyframes old { from { clip: rect(0, 0, 0, 0) } to { clip: rect(0, 9px, 9px, 0) } }"
+    let found = Findings { list: [] }
+    for name in ["open", "old"] {
+        let frames = styles_at(sheet, "position: absolute; animation: $name 1s linear", [0.0, 500.0, 1500.0], mut found)?
+        // After the animation nothing is cut.
+        assert "$name ${std.text.join(["${is_cut_away(s)}" for s in frames], " ")}" == "$name true false false"
+    }
+    assert found.list.is_empty()
+    let changes: fn(str, str) -> str = { a, b => std.text.join(changes_between(styled("clip: $a"), styled("clip: $b")), " ") }
+    assert changes("rect(0, 0, 0, 0)", "rect(0, 9px, 9px, 0)") == "clip" && changes("auto", "rect(0, 0, 0, 0)") == "" && changes("rect(auto, 0, 0, 0)", "rect(0, 0, 0, 0)") == ""
+}

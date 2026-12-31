@@ -39,6 +39,7 @@ priv fn pair_of(name: str) -> Option<(str, str)> {
         "padding-inline" => ("padding-left", "padding-right"),
         "background-position" => ("background-position-x", "background-position-y"),
         "flex-flow" => ("flex-direction", "flex-wrap"),
+        "-webkit-text-stroke" => ("-webkit-text-stroke-width", "-webkit-text-stroke-color"),
         "place-content" => ("align-content", "justify-content"),
         "place-items" => ("align-items", "justify-items"),
         "place-self" => ("align-self", "justify-self"),
@@ -51,6 +52,7 @@ fn declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue, Unk
     let .Some((first, second)) = pair_of(name) else { return declare_one(mut c, physical(name), mut v)? }
     if name == "background-position" { return declare_one(mut c, name, mut v)? }
     if name == "flex-flow" { return read_flow(mut v, mut c.style)? }
+    if name == "-webkit-text-stroke" { return read_stroke(mut v, mut c)? }
     let start = v.at
     declare_one(mut c, first, mut v)?
     // One value stands for both.
@@ -76,8 +78,33 @@ priv fn read_flow(mut v: Values, mut s: Style) -> () fails { BadValue } {
     s.wrap = wrap ?? .NoWrap
 }
 
+/// A width and a colour in any order, or only one of them. Compatibility standard, section 4.6.
+priv fn read_stroke(mut v: Values, mut c: Cascade) -> () fails { BadValue } {
+    let (width, color): (Option<f64>, Option<Option<bvideo.contract.Color>>) = (.None, .None)
+    if v.is_empty() { fail BadValue {} }
+    while !v.is_empty() {
+        if width.is_none() && at_stroke_width(v) { width = .Some(read_stroke_width(mut v, c.style.text.size)?) } else if color.is_none() { color = .Some(read_own_color(mut v, c.style.text.color)?) } else { fail BadValue {} }
+    }
+    c.style.text.stroke_width = width ?? 0.0
+    c.style.text.stroke = color ?? .None
+}
+
+priv fn at_stroke_width(v: Values) -> bool {
+    v.is_at_sum() || match v.tokens[v.at] {
+        .Number { .. } | .Dimension { .. } => true,
+        .Word { name, .. } => name is "thin" | "medium" | "thick",
+        _ => false,
+    }
+}
+
+/// Recorded in `testdata/letters.tsv`: the words are 1, 3 and 5 of 48 parts of the font size, not 1, 3 and 5 px as for a border.
+priv fn read_stroke_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
+    for (word, parts) in [("thin", 1.0f64), ("medium", 3.0), ("thick", 5.0)] { if v.take_word(word) { return em * parts / 48.0 } }
+    read_width(mut v, em)?
+}
+
 /// The parts of `font` that we have. The others, such as `font-stretch`, can only have their initial value.
-priv const FONT: [str; 6] = ["font-size", "font-family", "font-weight", "font-style", "font-kerning", "line-height"]
+priv const FONT: [str; 7] = ["font-size", "font-family", "font-weight", "font-style", "font-kerning", "font-variant-numeric", "line-height"]
 
 /// CSS Fonts 4, section 2.7. It is read twice. The size counts only with `first`, and the others the second time, when
 /// the size that wins is known, because `em` in the line height means that one. Not read: `oblique`, `small-caps`, `condensed` and the like, sizes as
@@ -116,4 +143,5 @@ fn read_font(mut c: Cascade, mut v: Values, first: bool) -> () fails { BadValue 
     c.style.text.line_height = line
     c.style.text.families = move families
     c.style.text.kerning = .None
+    c.style.text.tabular_numbers = false
 }

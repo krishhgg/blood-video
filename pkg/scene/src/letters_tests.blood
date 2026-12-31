@@ -1,0 +1,108 @@
+namespace bvideo.scene
+
+/// The width and the colour of the line around letters, as a browser writes them.
+priv fn shown_stroke(s: Style) -> (f64, str) {
+    let c = s.text.stroke ?? s.text.color
+    let of: fn(f32) -> i64 = { x => (x.to_f64() * 255.0 + 0.5).to_i64() }
+    let rgb = "${of(c.r)}, ${of(c.g)}, ${of(c.b)}"
+    let a = (c.a.to_f64() * 100.0 + 0.5).to_i64()
+    (s.text.stroke_width, if a == 100 { "rgb($rgb)" } else if a == 0 { "rgba($rgb, 0)" } else { "rgba($rgb, ${a.to_f64() / 100.0})" })
+}
+
+test "letter-spacing in % and lines around letters are read as in Chromium" {
+    provide { std.sys.Host } {
+        let bad: Vec<str> = []
+        let (spacings, strokes, words, pictures) = (0u64, 0u64, 0u64, 0u64)
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/letters.tsv")?.lines() {
+            let c = [cell.clone() for cell in line.split("\t")]
+            let found = Findings { list: [] }
+            if c[0] == "spacing" {
+                spacings += 1
+                let outer = plain_style(Node { style: declarations(c[1]), ..new_node(1, .Element, "div", .None) }, Style {}, false, mut found, Units {}, false, [])
+                let own = plain_style(Node { style: declarations(c[2]), ..new_node(2, .Element, "div", .None) }, outer, false, mut found, Units {}, false, [])
+                if (own.text.spacing() - std.num.parse_f64(c[4])?).abs() > 0.02 || !found.list.is_empty() { bad.push("$line: ${own.text.spacing()} ${found.list.len()}") }
+            }
+            if c[0] == "value" {
+                strokes += 1
+                let outer = plain_style(Node { style: declarations("font: ${c[1]} Poppins"), ..new_node(1, .Element, "div", .None) }, Style {}, false, mut found, Units { width: 640.0, height: 240.0 }, false, [])
+                let own = plain_style(Node { style: declarations("color: rgb(4, 5, 6); ${c[2]}: ${c[3]}"), ..new_node(2, .Element, "div", .None) }, outer, false, mut found, Units { width: 640.0, height: 240.0 }, false, [])
+                let child = plain_style(Node { style: declarations("color: rgb(7, 8, 9)"), ..new_node(3, .Element, "span", .None) }, own, false, mut found, Units { width: 640.0, height: 240.0 }, false, [])
+                let is_refused = c[4] == ""
+                if is_refused != !found.list.is_empty() { bad.push("$line: ${found.list.len()}") }
+                if is_refused { continue }
+                for (style, cell) in [(own, c[4].clone()), (child, c[5].clone())] {
+                    let (width, color) = shown_stroke(style)
+                    let at = cell.find("px ") ?? 0
+                    if (width - std.num.parse_f64(cell[0..at])?).abs() > 0.00001 || color != cell[at + 3..cell.len()] { bad.push("$line: $width $color") }
+                }
+            }
+            if c[0] == "word" {
+                words += 1
+                let outer = plain_style(Node { style: declarations(c[1]), ..new_node(1, .Element, "div", .None) }, Style {}, false, mut found, Units {}, false, [])
+                let own = plain_style(Node { style: declarations(c[2]), ..new_node(2, .Element, "div", .None) }, outer, false, mut found, Units {}, false, [])
+                let wanted = plain_style(Node { style: declarations("letter-spacing: ${c[4]}"), ..new_node(2, .Element, "div", .None) }, Style {}, false, mut found, Units {}, false, [])
+                let (width, color) = shown_stroke(own)
+                if "${width.to_i64()}px $color" != c[3] || own.text.letter_spacing != wanted.text.letter_spacing || !found.list.is_empty() { bad.push("$line: $width $color") }
+            }
+            if c[0] == "picture" {
+                pictures += 1
+                let s = plain_style(Node { style: declarations(c[1]), ..new_node(1, .Element, "div", .None) }, Style {}, false, mut found, Units {}, false, [])
+                if (s.text.stroke_look() == .Seen) != (c[2] != "0") { bad.push(line.clone()) }
+            }
+        }
+        assert std.text.join(bad, "\n") == ""
+        assert "$spacings $strokes $words $pictures" == "57 80 48 9"
+    }
+}
+
+/// What is reported for a line of text, or how many glyphs it has.
+priv fn glyphs_of(faces: Vec<Face>, style: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"$style\">office fi ffl</div>"))?
+    let laid = lay_out(t, [], faces, 640, 360)
+    if !laid.found.list.is_empty() { return std.text.join(["${d.code} ${d.feature} ${d.message}" for d in laid.found.list], "; ") }
+    let n = 0u64
+    for b in laid.boxes { for l in [laid.lines[b.place].clone()] { for p in l.pieces { n += p.glyphs.len() } } }
+    "$n glyphs"
+}
+
+test "a letter-spacing that comes to 0 keeps the ligatures" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        let (plain, apart) = (glyphs_of(fonts, "font: 60px 'PT Serif'")?, glyphs_of(fonts, "font: 60px 'PT Serif'; font-kerning: none; letter-spacing: 1px")?)
+        // Ligatures are reported as long as they are not supported.
+        assert apart == "13 glyphs" && plain != apart
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/letters.tsv")?.lines() {
+            let c = [cell.clone() for cell in line.split("\t")]
+            if c[0] != "ligatures" || c[1] == "Poppins" { continue }
+            count += 1
+            assert "$line ${glyphs_of(fonts, "font: 60px 'PT Serif'; letter-spacing: ${c[2]}")?}" == "$line ${if c[3] == "0" { plain } else { apart }}"
+        }
+        assert count == 8
+    }
+}
+
+test "a line around letters is reported where a background shows in them" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        // What is drawn for the others is in stroke_tests.blood.
+        let (seen, cut) = ("BV5010 -webkit-text-stroke", "BV5010 background-clip")
+        for (style, wanted) in [
+            ("-webkit-text-stroke: 1px red", ""), ("-webkit-text-stroke: 0.01px red", "BV5013 -webkit-text-stroke"), ("-webkit-text-stroke: 1px", ""), ("-webkit-text-stroke: 1px rgb(255 0 0 / 0.003)", "")
+            ("-webkit-text-stroke: 0 red", ""), ("-webkit-text-stroke: 1px transparent", ""), ("-webkit-text-stroke: 1px rgb(255 0 0 / 0.001)", ""), ("-webkit-text-stroke: 1px; color: transparent", "")
+            ("-webkit-text-stroke: 1px red; -webkit-text-fill-color: transparent", ""), ("-webkit-text-stroke: 1px red; color: transparent", "")
+            // Letters can reach out of their box, so its place does not count.
+            ("-webkit-text-stroke: 1px red; margin-left: -300px", "")
+            // The background shows under a clear line too.
+            ("-webkit-text-stroke: 1px transparent; background: red; background-clip: text", seen.clone()), ("-webkit-text-stroke: 0 red; background: red; background-clip: text", ""), ("-webkit-text-stroke: 1px transparent; background: red", "")
+        ] {
+            for html in ["<div style=\"width: 200px; font-family: Poppins; $style\">a</div>", "<div style=\"width: 200px; font-family: Poppins; $style\"><span>a</span></div>", "<div style=\"width: 200px; font-family: Poppins; $style\"><div>a</div></div>"] {
+                assert "$style: ${std.text.join(painted_reports(fonts, html)?, ", ")}" == "$style: $wanted"
+            }
+        }
+        for (style, wanted) in [("-webkit-text-stroke: 1px transparent", "$seen, $cut"), ("", cut)] {
+            assert "$style: ${std.text.join(painted_reports(fonts, "<div style=\"font-family: Poppins\">a <span style=\"background: red; background-clip: text\">b <span style=\"$style\">c</span></span></div>")?, ", ")}" == "$style: $wanted"
+        }
+    }
+}

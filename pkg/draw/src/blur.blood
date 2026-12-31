@@ -31,7 +31,7 @@ priv struct Inner {
 priv struct Made { area: Area, bytes: Vec<u8> }
 
 priv fn wide(a: Area) -> u64 { a.right - a.left }
-priv fn size_of(a: Area) -> u64 { (a.right - a.left) * (a.bottom - a.top) * 4 }
+priv fn area_bytes(a: Area) -> u64 { (a.right - a.left) * (a.bottom - a.top) * 4 }
 
 /// Whether a filter needs a picture. One that only changes colours is a layer.
 priv fn reaches_out(functions: Vec<bvideo.contract.Filter>) -> bool {
@@ -130,10 +130,10 @@ priv fn make_parts(plan: Plan, album: Album, shadows: Vec<Shadow>) -> Vec<Made> 
         let top = p.contents.top
         let drawn = Vec.filled<u8>(stride * (p.contents.bottom - top), 0)
         std.tasks.par_for_chunks_mut(mut drawn, stride * BAND) { band, mut rows => draw_band(plan, p.steps, album, shadows, made, p.width, top + band * BAND, mut rows) }
-        let pixels = Vec.filled<u8>(size_of(p.working), 0)
+        let pixels = Vec.filled<u8>(area_bytes(p.working), 0)
         copy_area(drawn, Area { left: 0, right: p.width, ..p.contents }, mut pixels, p.working, p.contents)
         change(mut pixels, wide(p.working), p.functions, p.scale)
-        let kept = Vec.filled<u8>(size_of(p.kept), 0)
+        let kept = Vec.filled<u8>(area_bytes(p.kept), 0)
         copy_area(pixels, p.working, mut kept, p.kept, common(p.working, p.kept))
         made.push(Made { area: p.kept, bytes: move kept })
     }

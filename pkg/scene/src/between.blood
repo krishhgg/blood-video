@@ -28,8 +28,13 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
             if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
             to.text.text_fill = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
         },
+        "-webkit-text-stroke-color" => {
+            let (x, y) = (a.text.stroke, b.text.stroke)
+            if colors_move && x != y && (x.is_none() || y.is_none()) { fail BadValue {} }
+            to.text.stroke = if x == y { x } else { .Some(mix_color(x ?? a.text.color, y ?? a.text.color, p)) }
+        },
         "font-weight" => to.text.weight = whole_weight(mix(a.text.weight.to_f64(), b.text.weight.to_f64(), p)),
-        "letter-spacing" => to.text.letter_spacing = mix(a.text.letter_spacing, b.text.letter_spacing, p),
+        "letter-spacing" => to.text.letter_spacing = mix_length(a.text.letter_spacing, b.text.letter_spacing, p, false)?,
         "line-height" => to.text.line_height = match (a.text.line_height, b.text.line_height) {
             (.Times(x), .Times(y)) => .Times(std.f64.max(mix(x, y, p), 0.0)),
             (.Px(x), .Px(y)) => .Px(std.f64.max(mix(x, y, p), 0.0)),
@@ -43,6 +48,14 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         "height" => to.height = mix_size(a.height, b.height, p, true)?,
         "min-width" => to.min_width = mix_size(a.min_width, b.min_width, p, true)?,
         "min-height" => to.min_height = mix_size(a.min_height, b.min_height, p, true)?,
+        // They cannot be animated, so a keyframe may only say what is there anyway.
+        "container-type" => if a.contained != to.contained || b.contained != to.contained { fail BadValue {} },
+        "container-name" => fail BadValue {},
+        "aspect-ratio" => to.ratio = match (a.ratio, b.ratio) {
+            // CSS Box Sizing 4, section 5.1: by the logarithm, so that 1/2 and 2 meet at 1.
+            (.Some((aw, ah)), .Some((bw, bh))) => .Some((aw / ah * std.f64.pow(bw / bh / (aw / ah), p), 1.0)),
+            (x, y) => if p < 0.5 { x } else { y },
+        },
         "max-width" => to.max_width = mix_size(a.max_width, b.max_width, p, true)?,
         "max-height" => to.max_height = mix_size(a.max_height, b.max_height, p, true)?,
         "flex-basis" => to.basis = mix_size(a.basis, b.basis, p, true)?,
@@ -68,6 +81,8 @@ priv fn mix_property(name: str, a: Style, b: Style, p: f64, colors_move: bool, m
         } else { copy_value(name, (if p < 0.5 { a } else { b }), mut to)? },
         "flex-grow" => to.grow = std.f64.max(mix(a.grow, b.grow, p), 0.0),
         "flex-shrink" => to.shrink = std.f64.max(mix(a.shrink, b.shrink, p), 0.0),
+        "clip-path" => to.clip = mix_clips(a.clip, b.clip, p)?,
+        "clip" => to.rect = mix_rects(a.rect, b.rect, p),
         "opacity" => to.opacity = std.f64.clamp(mix(a.opacity, b.opacity, p), 0.0, 1.0),
         "background-color" => {
             to.background_is_current = a.background_is_current && b.background_is_current

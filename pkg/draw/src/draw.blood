@@ -31,6 +31,12 @@ pub enum Error {
     TooManyFilters { command: u64 },
     /// This filter cannot be drawn like Chromium.
     Filter { command: u64, why: str },
+    /// A point of a path is more than `MAX_REACH` pixels away.
+    TooFar { command: u64 },
+    /// The paths up to here have more than `MAX_PIECES` straight pieces.
+    TooManyEdges { command: u64 },
+    /// The edges of the paths up to here cross so many rows and columns that they are more than `MAX_WORK`.
+    TooManyRows { command: u64 },
     /// The list is valid, but this cannot be drawn yet.
     Unsupported { command: u64, why: str },
 }
@@ -81,6 +87,7 @@ pub const BAND: u64 = 32
 
 priv enum Step {
     Fill { shape: Shape, paint: Paint },
+    Path { path: Filled, color: Rgba },
     Glyphs { text: Text },
     Ring { outer: Shape, inner: Shape, color: Rgba },
     /// `weight` is 256, or less in a group that shows only this picture. Then `plain` is as for a layer. Before,
@@ -101,7 +108,7 @@ priv enum Step {
 }
 
 /// A list that is ready to be drawn. Everything that can fail happens before it is there.
-priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, shadow_bytes: u64, parts: Vec<Inner>, part_bytes: u64 }
+priv struct Plan { steps: Vec<Step>, ink: Ink, shadows: Vec<Sketch>, shadow_bytes: u64, parts: Vec<Inner>, part_bytes: u64, edges: Edges }
 
 /// Draws `list`, which has to be valid as `DisplayList.decode` returns it. `into` gives its memory to
 /// the result, so one buffer can serve every frame.
@@ -141,7 +148,7 @@ priv fn is_opaque(bytes: [u8]) -> bool {
 priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64) -> Plan fails { Error } {
     let (w, h) = (list.width, list.height)
     if w == 0 || h == 0 || w > bvideo.contract.MAX_SIDE || h > bvideo.contract.MAX_SIDE { fail Error.Size { width: w, height: h } }
-    let plan = Plan { steps: [], ink: Ink { bytes: [], places: Map.new(), limit: ink_limit }, shadows: [], shadow_bytes: 0, parts: [], part_bytes: 0 }
+    let plan = Plan { steps: [], ink: Ink { bytes: [], places: Map.new(), limit: ink_limit }, shadows: [], shadow_bytes: 0, parts: [], part_bytes: 0, edges: Edges { list: [], pieces: 0, work: 0 } }
     plan.steps = prepare_from(mut d, list, mut plan, Start { at: 0, matrix: IDENTITY, turns: 0, width: w, height: h, filters: 0, faint: false })?.steps
     plan
 }
@@ -186,7 +193,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 matrix = next
                 culls.push(cull)
                 let own = matrix_of(inner)
-                cull = if flattens(matrix) { EMPTY } else { moved(cull, inverse(own)) }
+                cull = if flattens(matrix) { EMPTY } else { outwards(moved(cull, inverse(own))) }
             },
             .PopTransform => {
                 let (around, whole) = outer.pop() ?? (IDENTITY, false)
@@ -206,7 +213,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     outside = fences[outside - 1].outside
                 }
                 if !is_in_reach(frame, matrix, begin.turns + outer.len() > 1) { fail Error.TooLarge { command: i } }
-                let shape = outline_of_clip(frame, matrix, begin.turns + outer.len() > 1, w, h)
+                let shape = outline_of_clip(frame, matrix, begin.turns + outer.len() > 1, w, h, .Some(room_of(fences, outside, w, h)))
                 let sides = within(sides_around(fences, outside, groups), sides_of(shape))
                 fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })
@@ -217,16 +224,16 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 steps.push(Step.PopClip)
             },
             .FillRect { rect, color } => {
-                let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h)
+                let shape = outline(bvideo.contract.RoundedRect { rect, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 steps.push(Step.Fill { shape, paint: Paint.Solid { color: rgba(color, 1.0) } })
             },
-            .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: Paint.Solid { color: rgba(color, 1.0) } }),
+            .FillRoundedRect { shape, color } => steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: Paint.Solid { color: rgba(color, 1.0) } }),
             .FillRing { outer: around, inner, color } => {
-                let (outside, hole) = outlines_of_ring(around, inner, matrix, w, h)
+                let (outside, hole) = outlines_of_ring(around, inner, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 steps.push(Step.Ring { outer: outside, inner: hole, color: rgba(color, 1.0) })
             },
             .FillLinearGradient { shape, start, end, stops } => {
-                steps.push(Step.Fill { shape: outline(shape, matrix, w, h), paint: linear_paint(start, end, stops, matrix, 1.0) })
+                steps.push(Step.Fill { shape: outline(shape, matrix, w, h, .Some(room_of(fences, fences.len(), w, h))), paint: linear_paint(start, end, stops, matrix, 1.0) })
             },
             .PushLayer { opacity } => {
                 counted.push(opacity < 1.0)
@@ -299,11 +306,26 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     steps[step] = Step.PushLayer { area, weight: 256, plain: true, filters: [], masked: false, end }
                 }
             },
-            .FillPath { .. } | .StrokePath { .. } => fail Error.Unsupported { command: i, why: "paths are not drawn yet" },
+            .FillPath { path, rule, smooth, paint } => {
+                if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
+                let filled = trace_path(path, rule, matrix, w, h, room_of(fences, fences.len(), w, h), mut plan.edges, i)?
+                steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+            },
+            .StrokePath { path, width, cap, join, miter_limit, dashes, smooth, paint, .. } => {
+                if !smooth { fail Error.Unsupported { command: i, why: "paths with hard edges are not drawn yet" } }
+                if !dashes.is_empty() { fail Error.Unsupported { command: i, why: "dashes are not drawn yet" } }
+                // Under a transform that flattens nothing is drawn.
+                let is_flat = flattens(matrix)
+                if !is_flat && is_thin(width, matrix) { fail Error.Unsupported { command: i, why: "strokes of at most 1 px are not drawn yet" } }
+                let stroke = Stroke { width: width.to_f64(), cap, join, miter_limit: miter_limit.to_f64() }
+                let line = if is_flat { [] } else { outline_of_stroke(path, stroke, matrix, plan.edges.pieces, i)? }
+                let filled = trace_path(line, .NonZero, matrix, w, h, room_of(fences, fences.len(), w, h), mut plan.edges, i)?
+                steps.push(Step.Path { path: filled, color: match paint { .Solid { color } => rgba(color, 1.0) } })
+            },
             .DrawImage { image, from, to } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
                 if !holds(d.album, number, from) { fail Error.OutsidePicture { command: i } }
-                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
+                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 // A picture that cannot be seen needs no copy.
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of(mut d.album, number, from, to, matrix)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
@@ -311,7 +333,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
             },
             .TileImage { image, tile, to, repeat_x, repeat_y } => {
                 let .Some(number) = find_picture(d.album, list.resources[image.to_u64()].sha256) else { fail Error.Missing { resource: image.to_u64() } }
-                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h)
+                let shape = outline(bvideo.contract.RoundedRect { rect: to, radii: SQUARE }, matrix, w, h, .Some(room_of(fences, fences.len(), w, h)))
                 if shape.top >= shape.bottom { continue }
                 let view = try { view_of_tiles(mut d.album, number, tile, to, repeat_x, repeat_y, matrix, w, h)? } catch { AlbumFull { .. } => fail Error.TooManyCopies { command: i } }
                 if view is .Some(view) { steps.push(Step.Image { shape, plain: false, view, weight: 256 }) }
@@ -324,6 +346,10 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     _ => fail Error.Glyph { command: i, why: "the text is too large" },
                 }
                 steps.push(Step.Glyphs { text })
+            },
+            .StrokeGlyphs { font: resource, size, width, color, glyphs } => {
+                let number = d.find_font(list.resources, resource.to_u64())?
+                steps.push(Step.Glyphs { text: stamp_lines(d.fonts[number].font, mut plan.ink, mut plan.edges, size, width, color, glyphs, matrix, w, h, i)? })
             },
         }
         let bounds: Option<Bounds> = if fences.len() + groups.len() > 0 && steps.len() > before { bounds_of_drawing(list.commands[i], steps[steps.len() - 1], matrix) } else { .None }
@@ -361,8 +387,8 @@ priv fn prepare_part(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
     let kept = common(working, seen)
     if is_empty(kept) { return (found.end, .None) }
     // While it is made: the rows of the contents, and three copies of the part that changes.
-    let passing = width.to_u64() * 4 * (found.area.bottom - found.area.top) + 3 * size_of(working)
-    plan.part_bytes += size_of(kept)
+    let passing = width.to_u64() * 4 * (found.area.bottom - found.area.top) + 3 * area_bytes(working)
+    plan.part_bytes += area_bytes(kept)
     if plan.part_bytes + passing > MAX_FILTER_BYTES { fail Error.TooManyFilters { command } }
     let place: fn(u64, i64) -> u64 = { v, by => (v.to_i64() + by).to_u64() }
     let area = Area { left: place(kept.left, left), top: place(kept.top, top), right: place(kept.right, left), bottom: place(kept.bottom, top) }
@@ -413,6 +439,7 @@ priv fn note(mut g: Group, steps: Vec<Step>, command: u64, bounds: Option<Bounds
     let (area, alone) = match steps[at] {
         .Fill { shape, paint } => (if paint is .Solid { color } && color.a == 0 { NO_AREA } else { area_of(shape, width) }, true),
         .Ring { outer, color, .. } => (if color.a == 0 { NO_AREA } else { area_of(outer, width) }, true),
+        .Path { path, .. } => (path.area, true),
         .Image { shape, .. } => (area_of(shape, width), true),
         // Clear shadows and letters count, unlike everything else that is clear.
         // Chromium makes the layer only as large as the blur would be without the transform. If that stretches, the
@@ -452,6 +479,7 @@ priv fn close(mut steps: Vec<Step>, g: Group, list: bvideo.contract.DisplayList,
             _ => paint.clone(),
         } },
         .Ring { outer, inner, color } => Step.Ring { outer: outer.clone(), inner: inner.clone(), color: if list.commands[command] is .FillRing { color, .. } { rgba(color, g.opacity) } else { color } },
+        .Path { path, color } => Step.Path { path: path.clone(), color: if list.commands[command] is .FillPath { paint, .. } | .StrokePath { paint, .. } { match paint { .Solid { color } => rgba(color, g.opacity) } } else { color } },
         .Image { shape, view, plain, .. } => Step.Image { shape: shape.clone(), view: view.clone(), weight, plain: plain && is_plain(around, g.area, height, true) },
         _ => return 0
     }
@@ -478,13 +506,13 @@ priv struct Mask {
 }
 
 /// Rows that one worker needs again and again.
-priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8> }
+priv struct Scratch { cells: Vec<i64>, coverage: Vec<u8>, hole: Vec<u8>, colors: Vec<u8>, walk: Walk }
 
 /// Draws `steps` on the rows that start at `top`. `rows` are the bytes of the band, and `made` the pictures for filters.
 priv fn draw_band(plan: Plan, steps: Vec<Step>, album: Album, shadows: Vec<Shadow>, made: Vec<Made>, width: u64, top: u64, mut rows: [u8]) {
     for b in mut rows { b = 0 }
     let count = rows.len() / (width * 4)
-    let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0) }
+    let scratch = Scratch { cells: Vec.filled(width + 2, 0i64), coverage: Vec.filled<u8>(width, 0), hole: Vec.filled<u8>(width, 0), colors: Vec.filled<u8>(width * 4, 0), walk: new_walk() }
     let clips: Vec<Mask> = []
     let layers: Vec<Open> = []
     let masks: Vec<Open> = []
@@ -587,6 +615,15 @@ priv fn draw_step(plan: Plan, step: Step, album: Album, shadows: Vec<Shadow>, ma
                         blend_row(mut rows, start, s.colors, s.coverage, span)
                     },
                 }
+            }
+        },
+        .Path { path, color } => {
+            let area = path.area
+            if area.bottom <= top || area.top >= top + count { return }
+            start_walk(mut s.walk, path)
+            for y in std.num.max(area.top, top)..std.num.min(area.bottom, top + count) {
+                let span = clipped(cover_path(path, plan.edges.list, y, mut s.walk, mut s.cells, mut s.coverage), clips, base, y - top, width, mut s.coverage)
+                blend_solid(mut rows, (y - top) * width * 4, color, s.coverage, span)
             }
         },
         .Image { shape, view, weight, plain } => {
