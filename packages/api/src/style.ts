@@ -183,6 +183,8 @@ const SWITCH_OR_TEXT = words("capture download");
 const SPELLED_OUT = words("contentEditable spellCheck draggable value autoReverse externalResourcesRequired focusable preserveAlpha");
 const FROM_ONE = words("cols rows size span");
 const COUNTS = words("rowSpan start");
+/** On these React calls focus(). On every other element the prop does nothing, as recorded. */
+const FOCUSED = words("button input select textarea");
 const NOT_ATTRIBUTES = words("children className class style suppressContentEditableWarning suppressHydrationWarning innerText textContent autoFocus dangerouslySetInnerHTML innerHTML ref key");
 
 // These need a person or a broken file, so they never run in a render that succeeds.
@@ -243,6 +245,9 @@ export function contentOf(tag: string, props: Record<string, unknown>, source: S
     if (hasId(text)) content.mayHaveId = true;
   }
   if (attributes !== null) content.attributes = attributes;
+  if (props["autoFocus"] && FOCUSED.has(tag)) {
+    addProblem(content, problem("elementAccess", `<${tag} autoFocus>`, "the element would get the focus, and the ring and the cursor that a browser draws then are not supported", "Remove it, and draw what shows the focus with a style.", source));
+  }
   if (props["dangerouslySetInnerHTML"] != null) {
     addProblem(content, problem("rawHtml", "dangerouslySetInnerHTML", "HTML text is not supported", "Write the elements as JSX.", source));
   }
