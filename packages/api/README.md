@@ -155,16 +155,16 @@ Anything else in this table's right column is reported when it is used. Other na
 - **`useId()`** gives React's ids while a component runs. In messages they are numbered from the top of the tree, because React's numbers depend on which frames came before.
 - **Refs** have no DOM element. Reading anything from one is an error, except `addEventListener` and `removeEventListener`.
 - **Events** such as `onLoad` never happen, so a function for one is an error. Events that need a person, such as `onClick`, are ignored.
-- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS:
+- **`addEventListener()` works for events that never come while a video is made**, on `window`, `document`, `document.documentElement` and refs. The function is never called, except for `resize`. Any other event is an error (BV3007, on a ref BV3006). Recorded in Remotion 4.0.550 on Linux x64 and macOS, with the counts in [`observed-listeners.json`](test/observed-listeners.json):
 
   | In Remotion | Events | Here |
   | --- | --- | --- |
-  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that. | Never |
-  | Once for each browser tab, before the first effect | `load`, `pageshow`, `DOMContentLoaded`, `readystatechange` on `window` and `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
+  | Never | Keys, `pointermove`, `mousemove`, `scroll`, `focus`, `blur`, `visibilitychange`, `online`, `offline`, `storage`, `popstate`, `hashchange`, `message`, `pagehide`, `fullscreenchange`, `selectionchange`. The other events that need a person, such as `click`, follow from that, and so does `scrollend`, because nothing scrolls. | Never |
+  | For each browser tab, before the first effect | `load` and `pageshow` on `window`, `DOMContentLoaded` on both, `readystatechange` on `document` | Never in a component, but `load` on `document` with `capture` is an error, because it also hears images. All are an error at the top of a module |
   | In every frame | `resize` on `window` | In every frame, [see below](#resize) |
   | By real time | `transitionend`, `animationend` and the like | An error |
 
-  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. An element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
+  **One known difference:** on Linux, Remotion's browser has a mouse at the corner 0,0. `window` and `document` get `mouseover`, and an element that covers the corner gets `mouseenter`, `pointerenter` and `mouseover` once for each tab, and is drawn with `:hover`. On macOS it does not. Here these events never come on any system.
 - **`MutationObserver`** works for the attributes of `document.documentElement`, which never change. Any other use is an error.
 - **Parts of the page answer as recorded in Remotion 4.0.550** on Linux x64 and macOS:
 
@@ -183,7 +183,7 @@ Anything else in this table's right column is reported when it is used. Other na
   - Listeners for `change` of a media query are only called in the second round, because it is not recorded for which queries Remotion sends it. So what they set must be there already. For `prefers-reduced-motion` it never comes.
   - After the second call we compare the elements, the state of components, and what is in refs and memos. A change to a variable outside the components, to a field of a class instance, or to a store outside React is found only by the picture of the last rendering. A value of `motion` cannot be set in a frame at all (BV3008).
   - More than about a million values in the state cannot be compared and are an error.
-- **`window.innerWidth` works, and there is still no `window`.** `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. The names also work after `globalThis.` and `self.`, but not alone, as in `innerWidth`, and not by a name that is worked out: `globalThis[name]` is undefined.
+- **`window.innerWidth` works, and there is still no `window`**, unless [the time follows the video](#time-that-follows-the-video). `typeof window` is `"undefined"`, so code that checks it first takes another path than in a browser, and the bundler warns about that. The names also work after `globalThis.` and `self.`, but not alone, as in `innerWidth`, and not by a name that is worked out: `globalThis[name]` is undefined.
 - **Components of `motion` and `framer-motion`**, such as `<motion.div>`, animate by real time, and here only their first render counts. Every frame with one starts from a fresh tree, so these are right:
   - `style` with values from `useCurrentFrame()`, also the shorthands such as `x` and `rotate`
   - `animate` with such values, if the component itself has `initial={false}`
@@ -281,16 +281,53 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 - **Animation frames come in a wait too,** 60 in a second of the clock that goes on in it. The first is the one that belongs to the frame. So code that waits for four animation frames before `continueRender()` comes to its end. A loop that never stops goes on in the wait as well, and its extra calls count, as recorded in Remotion 4.0.550: 12 calls in a wait of 200 ms (13 in frame 0 there). After the wait it sees the time of the video again, so the time goes back once.
 - **The picture is taken at the moment of `continueRender()`** and the promise jobs after it. In Remotion the page runs on for 50 to 65 ms before the picture, so a loop has 3 or 4 more calls there, and not always the same number.
 - Timers that the project sets while it loads also belong to the video. They run early only if a `delayRender()` at the top of a module is still open, or if `registerRoot()` has not been called.
-- [Listeners for `resize`](#resize) are called in every frame, also in those that nobody asked for, and before its last timers run. The second call must change nothing here too, but the frame is not rendered once more. So a listener that writes to a variable at the top of a module is not reported. It does the same in every render, but in Remotion the picture can differ.
 - Warnings name the first call: BV3033 for the time, and again for the first date, and BV3034 for random numbers.
 
 The start date, the number of animation frames, the seed and the limits below are our own choices.
 
-**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
+**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. HTML text in a `<style>` is an exception: some packages for styles give each rule only once in a run, so that error (BV3012) stays for all later frames. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
 
 These are errors: more than 2000 timers and animation frames in one frame (BV3009), and a frame after the first 18,000 (BV3035).
 
-**Components of `motion` and `framer-motion` can do less here than above.** An element does not take yet what these packages write into it. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, it is made anew in each frame and right.
+**A ref gives an element that takes writes**, and keeps them from frame to frame. Without the switch, every use of one is BV3006. A write is in the picture also if React does not render:
+
+| Supported | How |
+| --- | --- |
+| `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
+| `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for `style` and events |
+| `textContent` | The text goes in place of the children |
+| Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
+| `tagName`, `ownerSVGElement`, `compareDocumentPosition()` | The last one only with an element that is in the same element of the project |
+| `x instanceof Node`, `Element`, `HTMLElement`, `SVGElement` | Also for `document` and `document.documentElement`. Not the class of one tag, such as `HTMLDivElement` |
+| Constants of `Node`, such as `Node.DOCUMENT_POSITION_FOLLOWING` | Also on the other three classes and on their `prototype`. Anything else there is BV3007, also if code only asks whether it is there |
+
+- **React and the project take turns.** React writes only what changed between two of its own renders. So a write stays until the project writes the same name again, or until React gets another value for it. Recorded with react-dom 19.3.1 in Chrome on Linux arm64, without comparing pixels: 53 cases with 186 steps, in `test/observed-refs.json`.
+- **Numbers come back as Chrome writes them:** with six digits that count, so `translateX(33.33333333px)` is read as `translateX(33.3333px)`. Of small values, Chrome drops what is after the seventh decimal in some properties and transforms. That was recorded for transforms. For other lengths it is an error where it makes a difference, and so is a number exactly between two.
+- **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
+- **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
+- **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.
+- Everything else of an element is BV3006 with its name, such as `innerHTML`, `classList` or `offsetWidth`.
+- **[A listener for `resize`](#resize) is called twice for each frame**, also in those that nobody asked for and before the last timers of the frame, to find one that does something else each time. After each call, all components that read the frame or the size of the video are rendered once more. If the second picture differs, for example because the listener counts in a variable of a module, that is BV3008. Not found: a component in `memo()` that reads such a variable, but neither the frame nor the size.
+
+**There is a `window`, for the project and for packages**, because a browser has one for both. So code that asks `typeof window` takes the way that it takes in a browser. It is also there as `self`, and at the top of a module.
+
+| Code | Answer |
+| --- | --- |
+| `innerWidth`, `innerHeight`, `devicePixelRatio`, `matchMedia()`, `addEventListener()`, `removeEventListener()` | As in the table above, with or without `window.`. An error at the top of a module stays one |
+| A name that a browser does not have, such as `window.global` | `undefined` |
+| A function or class that a browser has and we do not, such as `fetch` or `document.createElement` | `typeof` says `"function"`. Every use is BV3007 with its name: a call, `new`, or reading a part of it. Many packages only look, to find out where they are |
+| `x instanceof` such a class | The window is a `Window` and an `EventTarget`. Otherwise `false` if we did not make `x`, and BV3007 if we did. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
+| `new Path2D()` | An object with `addPath()`. Nothing can draw it, because there is no canvas |
+| Anything else that a browser has and we do not, such as `window.localStorage` | `"localStorage" in window` is `true`, and reading it is BV3007. Without `window.` it is still missing: `typeof localStorage` is `"undefined"` |
+| `window.x = 1` | Kept for all later frames, also as `x`. An error for names where a browser would do something, such as `window.onresize` and `window.location` |
+| `Object.keys(window)` and the like | BV3007 |
+| `reportError()` | An error of the frame (BV3001) with its text |
+
+- The names were recorded in Chrome for Testing 161.0.8219.4 on Linux arm64, and are in `src/window-names.ts`. `test/fixtures/window/` has the recording and what we expected before it.
+- **`DOMContentLoaded`, `load` and `pageshow` come once**, before the first component, for listeners from the top of a module: `DOMContentLoaded` on `window` and `document`, the others on `window`.
+- `globalThis === window` is `false` here, and an element with an id is no variable of the page. In a browser both differ.
+
+**Components of `motion` and `framer-motion` can do less here than above.** An element takes what a project writes into it, but it is not proved yet for these packages. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. Because there is a `window`, `motion` also starts its clock for components that stand still. So nearly all of them are errors for now.
 
 Most projects never ask for the time, and their frames can be made in any order. So a host can first use `time: "asks"`. As long as the project does not ask, every frame is as without it. The API calls `bloodVideo.usesTime()` once the project asks for the time, a timer or a random number, also inside `try`. The call also comes if the project only looks whether `requestAnimationFrame` exists. It is `undefined` then, so an error about it does not name the missing part (BV3007). **The answer holds only for the frames that were made.** If frame 40 starts a timer, somebody who wants frame 90 has to ask frames 0 to 90. If any of them asks, start again from frame 0 with `time: "video"`, because a project can also keep state that has nothing to do with the time.
 

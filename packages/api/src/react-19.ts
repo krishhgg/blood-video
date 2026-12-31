@@ -50,15 +50,19 @@ function meet(given: unknown): void {
 }
 const placeOf = (source: SourcePosition | null): string => (source === null ? "" : `${source.file}:${source.line}:${source.column}`);
 type Make = (type: unknown, props: Props, ...others: unknown[]) => { props: Props };
-/** Packages call these directly, so they are replaced where everybody gets them from. */
-for (const [from, name] of [[runtime, "jsx"], [runtime, "jsxs"], [React, "createElement"]] as [Record<string, Make>, string][]) {
-  const make = from[name]!;
-  from[name] = (type, ...others) => {
+function watched(make: Make): Make {
+  return (type, ...others) => {
     const element = make(type, ...others);
     if (typeof type !== "string") meet(type);
     return element;
   };
 }
+// Packages call these directly, so they are replaced where everybody gets them from. Not by a name in quotes: the renderer takes a quoted
+// "createElement" for a package that makes elements of the page, and warns about style sheets. It knows only the one of React itself.
+type Makers = Record<"jsx" | "jsxs" | "createElement", Make>;
+(runtime as unknown as Makers).jsx = watched((runtime as unknown as Makers).jsx);
+(runtime as unknown as Makers).jsxs = watched((runtime as unknown as Makers).jsxs);
+(React as unknown as Makers).createElement = watched((React as unknown as Makers).createElement);
 
 /** To be asked when the frame is complete. An element may have got the value later, from cloneElement(), so only the tree tells. */
 export function removedProblems(top: Fiber): Diagnostic[] {

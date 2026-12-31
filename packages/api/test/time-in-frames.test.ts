@@ -57,7 +57,7 @@ const SCENES = await scriptOf(`
     Module: () => h("p", null, useCurrentFrame() + " " + ticks),
     Roots: () => h("p", null, useCurrentFrame() + " " + roots),
     /** Two problems on the way. The project catches both. */
-    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString(); if (frame === 5) "a".localeCompare("b"); } catch {} return h("p", null, frame); },
+    Caught: () => { const frame = useCurrentFrame(); try { if (frame === 2) (1).toLocaleString("de"); if (frame === 5) "a".localeCompare("b", "de"); } catch {} return h("p", null, frame); },
     /** A wait takes no time of the video. */
     Holds: () => {
       const [text, setText] = useState("waiting");
@@ -122,7 +122,7 @@ test("a frame is the same, whichever frames were asked for before it", async (t)
   }
   // What was caught in a frame that nobody asked for.
   const { diagnostics } = await viewer(await open())("Caught", 9);
-  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature), ["Number.toLocaleString()", "String.localeCompare()"]);
+  assert.deepEqual(diagnostics.filter(({ code }) => code === "BV3007").map(({ feature }) => feature.replace(' for "de"', "")), ["Number.toLocaleString()", "String.localeCompare()"]);
 });
 
 /** `Four` holds each frame until the fourth animation frame. In `Loop` another one never stops. */
@@ -330,6 +330,23 @@ test("a composition without a frame rate, or with a very low one, does not run f
   assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
 });
 
+test("a package that gives each style rule only once in a run leaves its error in all later frames", async () => {
+  const script = await scriptOf(`
+    const given = new Set();
+    const styled = (rule) => () => { const isNew = !given.has(rule); given.add(rule); const frame = useCurrentFrame(); return h("div", null, isNew && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame)); };
+    const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
+  `);
+  const show = await viewer(await open(script));
+  // Either the text of a <style> is an error, or the renderer gets it. In both cases the later frames say what the first one said.
+  const given = await show("Once", 0);
+  const said = errors(given.diagnostics);
+  assert.deepEqual([said, given.text], given.text!.includes("color") ? [[], ".a { color: red }0"] : [["BV3012"], "0"]);
+  for (const frame of [1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), said, `frame ${frame}`);
+  // Also if nobody has asked for the frame that had the rule.
+  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), said);
+  assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
+});
+
 test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
   const script = await scriptOf(`const Now = () => h("i", null, new Date().toISOString().slice(17, 19)); const scenes = { Alone: () => h(Now), Asks: () => { useCurrentFrame(); return h(Now); } };`);
   const alone = await viewer(await open(script))("Alone", 60);
@@ -349,6 +366,12 @@ test("motion draws nothing wrong without an error", async () => {
   const listed = await ask(await load(bareRealm(), motion), { kind: "list" });
   assert.equal(listed.status, "compositions");
   const right: string[] = [];
+  // These stand still and would be right. With a window, motion starts its clock for them too, and reading the time in motion is an error.
+  const STANDING = [
+    "late opacity", "late, but shown only then", "late, with equal values", "late, and read anew", "late, and read anew in svg",
+    "late, and read anew in path", "late handlers", "rendered again without a wait", "late, without a prototype", "layoutId",
+  ];
+  const stopped: string[] = [];
   const fast = await load(bareRealm(), motion); // Its frames do not depend on each other.
   const before: string[] = [];
   const replayer = new Replayer();
@@ -361,18 +384,18 @@ test("motion draws nothing wrong without an error", async () => {
     const props = JSON.stringify({ name });
     const [without, withIt] = [await one(name), await viewer(await open(motion), props)(id, 20)];
     if (errors(without.diagnostics).length === 0) before.push(name);
+    if (STANDING.includes(name) && errors(withIt.diagnostics).join() === "BV3008") stopped.push(name);
     if (errors(withIt.diagnostics).length > 0) continue;
     right.push(name);
     assert.deepEqual([withIt.tree, errors(without.diagnostics)], [without.tree, []], name);
   }
   // The other 24 change with the frame. A component that stays may miss that, so they are errors.
-  assert.deepEqual([before.length, right.length], [36, 12]);
+  assert.deepEqual([before.length, stopped, right], [36, STANDING, ["late in isStatic", "animate in isStatic"]]);
 
   const keyed = await viewer(await open(packages))("MotionKeyed", 20);
-  assert.deepEqual([JSON.stringify(keyed.tree).includes("translateX(20px)"), errors(keyed.diagnostics)], [true, []]);
+  assert.deepEqual(errors(keyed.diagnostics), ["BV3008"]); // For the same reason as STANDING. It would be right too.
   const plain = await viewer(await open(packages))("MotionStyle", 20);
-  assert.deepEqual(errors(plain.diagnostics), ["BV3016"]);
-  assert.match(plain.diagnostics.at(-1)!.fix, /key=\{frame\}/);
+  assert.deepEqual(errors(plain.diagnostics), ["BV3008"]); // This one would be wrong without an error.
 });
 
 test("without the host's word, a timer that throws in a waiting frame ends it before any promise job runs", async () => {
@@ -401,12 +424,14 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     const useResize = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
     const useTicks = () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 10); return () => clearInterval(id); }, []); return n; };
     const scenes = {
-      Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ") + (useCurrentFrame() === 6 ? " heard " + heard : "")); },
+      Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ")); },
+      /** Twice for each frame. That it is in the picture is an error. */
+      Heard: () => { useResize(() => heard++); return h("p", null, useCurrentFrame() === 6 ? "heard " + heard : ""); },
       Counts: () => { const [n, set] = useState(0); useResize(() => set((n) => n + 1)); return h("p", null, useCurrentFrame() + " " + n); },
     };`);
   for (const [engine, realm] of await engines(t)) {
     const alone = await viewer(await load(realm, FOLLOWS + script))("Same", 6);
-    assert.deepEqual([alone.text, errors(alone.diagnostics)], ["6 6 20 heard 14", []], engine);
+    assert.deepEqual([alone.text, errors(alone.diagnostics)], ["6 6 20", []], engine);
   }
   for (const scene of ["Same", "Counts"]) {
     const each = viewer(await open(script));
@@ -415,4 +440,6 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     assert.deepEqual(last, await viewer(await open(script))(scene, 6), scene);
     assert.deepEqual(errors(last!.diagnostics), scene === "Same" ? [] : ["BV3008"]);
   }
+  const heard = await viewer(await open(script))("Heard", 6);
+  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
 });
