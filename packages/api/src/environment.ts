@@ -274,7 +274,15 @@ function warnWhileLoading(feature: string, message: string, fix: string) {
   keep([problem("notRepeatable", feature, message, fix, null, "warning")]);
 }
 
+/** A warning that is true for the whole film, so it comes once while the project loads, or with every frame after the first that has it. */
+export function warnOnce(feature: string, build: (packageName: string | null) => Diagnostic): void {
+  if (asked.has(feature)) return;
+  asked.add(feature);
+  keep([build(callingPackage())]);
+}
+
 let randomState = 1;
+export { random as randomNow };
 function random(feature: string): number {
   if (evaluating) {
     const name = callingPackage();

@@ -104,6 +104,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3014 | Timer still running when the frame was complete |
 | BV3015 | Built-in object of JavaScript, such as `Array.prototype`, that changed after the project was loaded |
 | BV3016 | Component of `motion` or `framer-motion` that moves by real time |
+| BV3017 | `random()` with a seed. The numbers are always the same, but they are not those of Remotion. A warning: the picture may differ. The message says what to look at. |
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
 | BV3030 | The code of the project failed |

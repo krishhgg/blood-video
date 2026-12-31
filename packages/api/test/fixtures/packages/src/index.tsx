@@ -5,7 +5,7 @@ import dayjs from "dayjs";
 import _ from "lodash";
 import { animate, motion, useMotionValue, useSpring, useTime } from "motion/react";
 import { type ComponentType, useEffect, useMemo, useReducer, useState } from "react";
-import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame, useVideoConfig } from "remotion";
+import { Composition, continueRender, delayRender, random, registerRoot, useCurrentFrame, useVideoConfig } from "remotion";
 import rough from "roughjs";
 import { clocks, tween } from "test-tween";
 
@@ -57,7 +57,11 @@ const cases: Record<string, ComponentType> = {
   Sometimes: gives((frame) => (frame % 3 === 0 ? _.random(0, 1, true) : "nothing")),
   // Lodash calls the function itself, and the stack shows nothing else.
   Handed: gives(() => _.times(3, Math.random)),
+  Seeded: gives((frame) => [random("a"), random(1), random("1"), frame]),
+  SeededInLodash: gives(() => _.times(2, random)),
+  NoSeedHanded: gives(() => _.map([null, null], random)),
   // Of the project, also inside a package.
+  OwnNoSeed: gives(() => random(null)),
   Own: gives(() => Math.random()),
   OwnTime: gives(() => Date.now()),
   OwnInLodash: gives(() => _.times(3, () => Math.random())),
