@@ -152,3 +152,41 @@ export const NAVIGATOR: [code: string, answer: unknown][] = [
   ["(() => { try { navigator = 1; } catch (error) { return error.name; } })()", "TypeError"],
   ["(navigator.madeUp = 1, [navigator.madeUp, delete navigator.madeUp, navigator.madeUp === undefined])", [1, true, true]],
 ];
+
+/**
+ * Messages between the two ports of a MessageChannel, and in which order they come with promise jobs, timers and animation frames.
+ * The code runs in an animation frame, with `a` and `b` for the ports. What it gives to log() by the end of the next 60 ms is the answer.
+ * https://html.spec.whatwg.org/multipage/web-messaging.html#message-ports. It leaves open which of two kinds of tasks comes first. Where
+ * that matters, the answer is what we expect of Chrome: the order in which they were asked for.
+ */
+export const MESSAGES: [code: string, answer: unknown[]][] = [
+  // As the scheduler of React does it: each message sends the next one.
+  ["a.onmessage = ({ data }) => { log(`m${data}`); Promise.resolve().then(() => log(`p${data}`)); if (data < 3) b.postMessage(data + 1); }; b.postMessage(1); log('end')", ["end", "m1", "p1", "m2", "p2", "m3", "p3"]],
+  ["a.onmessage = ({ data }) => log(data); b.postMessage(1); b.postMessage(2); Promise.resolve().then(() => log('p')); queueMicrotask(() => log('q'))", ["p", "q", 1, 2]],
+  ["a.onmessage = ({ data }) => log(data); setTimeout(() => log('t'), 0); b.postMessage(1)", ["t", 1]],
+  ["a.onmessage = ({ data }) => log(data); b.postMessage(1); setTimeout(() => log('t'), 0)", [1, "t"]],
+  ["a.onmessage = ({ data }) => { log(data); if (data < 4) b.postMessage(data + 1); }; b.postMessage(1); setTimeout(() => log('t'), 0)", [1, "t", 2, 3, 4]],
+  ["a.onmessage = ({ data }) => { log(data); if (data === 1) { setTimeout(() => log('t'), 0); b.postMessage(2); b.postMessage(3); } }; b.postMessage(1)", [1, "t", 2, 3]],
+  // The next animation frame is about 16 ms away.
+  ["a.onmessage = ({ data }) => { log(data); if (data < 5) b.postMessage(data + 1); }; requestAnimationFrame(() => log('f')); b.postMessage(1)", [1, 2, 3, 4, 5, "f"]],
+  ["a.onmessage = ({ data }) => { log(data); requestAnimationFrame(() => { log('f'); if (data < 3) b.postMessage(data + 1); }); }; b.postMessage(1)", [1, "f", 2, "f", 3, "f"]],
+  ["a.onmessage = ({ data }) => log(`a${data}`); b.onmessage = ({ data }) => { log(`b${data}`); b.postMessage(2); }; a.postMessage(1); b.postMessage(1)", ["b1", "a1", "a2"]],
+  // Setting onmessage starts the port, and addEventListener() does not.
+  ["b.postMessage(1); a.addEventListener('message', ({ data }) => log(data)); setTimeout(() => { log('t'); a.start(); }, 20)", ["t", 1]],
+  ["b.postMessage(1); b.postMessage(2); setTimeout(() => { log('t'); a.onmessage = ({ data }) => log(data); }, 20)", ["t", 1, 2]],
+  ["a.onmessage = ({ data }) => log(data); b.postMessage(1); a.close()", []],
+  ["a.onmessage = ({ data }) => log(data); b.postMessage(1); b.close()", [1]],
+  ["a.onmessage = ({ data }) => log(data); a.close(); b.postMessage(1); a.postMessage(1); log('no error')", ["no error"]],
+  ["a.onmessage = ({ data }) => { log(data); a.onmessage = null; }; b.postMessage(1); b.postMessage(2)", [1]],
+  ["a.onmessage = ({ data }) => { log(data); a.close(); }; b.postMessage(1); b.postMessage(2)", [1]],
+  // The value is copied when it is sent.
+  ["const sent = { x: [1] }; a.onmessage = ({ data }) => log(data, data === sent); b.postMessage(sent); sent.x.push(2)", [{ x: [1] }, false]],
+  ["try { b.postMessage(); } catch (error) { log(error.name); }", ["TypeError"]],
+  ["a.onmessage = function (event) { log(this === a, event.type, event.data === undefined, event.target === a, event.currentTarget === a, event.origin, event.lastEventId, event.source, event.ports.length, event.isTrusted, Object.prototype.toString.call(event)); }; b.postMessage(undefined)", [true, "message", true, true, true, "", "", null, 0, true, "[object MessageEvent]"]],
+  // Promise jobs run after each listener.
+  ["for (const n of [1, 2]) a.addEventListener('message', ({ data }) => { log(`${data}${n}`); Promise.resolve().then(() => log('p')); }); a.start(); b.postMessage('x'); b.postMessage('y')", ["x1", "p", "x2", "p", "y1", "p", "y2", "p"]],
+  ["const twice = ({ data }) => log(data); a.addEventListener('message', twice); a.addEventListener('message', twice); a.addEventListener('message', twice, { once: true, capture: true }); a.start(); b.postMessage(1); b.postMessage(2)", [1, 1, 2]],
+  ["const gone = () => log('gone'); a.addEventListener('message', gone); a.removeEventListener('message', gone); a.addEventListener('message', { handleEvent: ({ data }) => log(data) }); a.start(); b.postMessage(1)", [1]],
+  ["log(a.onmessage, typeof a.start, typeof a.close, a === channel.port1, Object.prototype.toString.call(a), Object.prototype.toString.call(channel), a instanceof MessagePort, a instanceof EventTarget, channel instanceof MessageChannel); a.onmessage = 5; log(a.onmessage)", [null, "function", "function", true, "[object MessagePort]", "[object MessageChannel]", true, true, true, null]],
+  ["for (const make of [() => new MessagePort(), () => MessageChannel()]) { try { make(); } catch (error) { log(error.name); } }", ["TypeError", "TypeError"]],
+];

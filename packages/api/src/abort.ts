@@ -2,15 +2,9 @@
 // They need no page. AbortSignal.timeout() and AbortSignal.any() are errors.
 import { only } from "./environment.ts";
 import { timeFollowsVideo } from "./host.ts";
+import { Listeners } from "./object-listeners.ts";
 import { refuse } from "./problem.ts";
 
-interface Listener {
-  type: string;
-  run: unknown;
-  capture: boolean;
-  once: boolean;
-  removed: boolean;
-}
 let mayMake = false;
 /** What has to happen when a signal aborts, before anybody hears of it. */
 let onAbort: (signal: object, run: () => void) => void;
@@ -20,17 +14,12 @@ const OwnException = (globalThis as { DOMException?: new (message: string, name:
 /** https://webidl.spec.whatwg.org/#idl-DOMException */
 export const exception = (text: string, name: string, code: number): Error => (OwnException !== undefined ? new OwnException(text, name) : Object.assign(new Error(text), { name, code }));
 const defaultReason = (): unknown => exception("signal is aborted without reason", "AbortError", 20);
-const setOf = (options: unknown): Record<string, unknown> => (Object(options) === options ? (options as Record<string, unknown>) : { capture: options });
-
-/** Reports an error of a listener, and goes on. https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke */
-const report = (error: unknown): void => (globalThis as unknown as { reportError: (error: unknown) => void }).reportError(error);
 
 export class AbortSignal {
   #aborted = false;
   #reason: unknown = undefined;
   #algorithms: (() => void)[] = [];
-  #listeners: Listener[] = [];
-  #handler: { run: unknown; listener: Listener } | null = null;
+  readonly #listeners = new Listeners(this, "abort");
   constructor() {
     if (!mayMake) throw new TypeError("Illegal constructor");
   }
@@ -62,43 +51,19 @@ export class AbortSignal {
     if (this.#aborted) throw this.#reason;
   }
   get onabort(): unknown {
-    return this.#handler?.run ?? null;
+    return this.#listeners.handler;
   }
-  /** It keeps the place where it was set first: https://html.spec.whatwg.org/multipage/webappapis.html#event-handler-attributes */
   set onabort(run: unknown) {
-    if (Object(run) !== run) {
-      if (this.#handler !== null) this.#remove(this.#handler.listener);
-      this.#handler = null;
-    } else if (this.#handler !== null) this.#handler.run = run;
-    else {
-      const listener: Listener = { type: "abort", run: (event: object) => (typeof this.#handler?.run === "function" ? Reflect.apply(this.#handler.run, this, [event]) : undefined), capture: false, once: false, removed: false };
-      this.#handler = { run, listener };
-      this.#listeners.push(listener);
-    }
+    this.#listeners.handler = run;
   }
   addEventListener(type: unknown, run: unknown, options?: unknown): void {
-    const { capture, once, signal } = setOf(options);
-    const given = signalOf(signal);
-    if (given?.aborted || run === null || run === undefined) return;
-    if (Object(run) !== run) throw new TypeError("addEventListener() needs a function or an object");
-    if (this.#find(type, run, capture) !== undefined) return;
-    const added: Listener = { type: String(type), run, capture: Boolean(capture), once: Boolean(once), removed: false };
-    this.#listeners.push(added);
-    if (given !== null) onAbort(given, () => this.#remove(added));
+    addWithSignal(this.#listeners, type, run, options);
   }
   removeEventListener(type: unknown, run: unknown, options?: unknown): void {
-    const found = this.#find(type, run, setOf(options)["capture"]);
-    if (found !== undefined) this.#remove(found);
+    this.#listeners.remove(type, run, options);
   }
   dispatchEvent(): never {
     return refuse("browserGlobal", "AbortSignal.dispatchEvent()", "it is not supported", "Call abort() of the AbortController.");
-  }
-  #find(type: unknown, run: unknown, capture: unknown): Listener | undefined {
-    return this.#listeners.find((one) => one.type === String(type) && one.run === run && one.capture === Boolean(capture));
-  }
-  #remove(listener: Listener): void {
-    listener.removed = true;
-    this.#listeners = this.#listeners.filter((one) => one !== listener);
   }
   #abort(reason: unknown): void {
     if (this.#aborted) return;
@@ -107,19 +72,8 @@ export class AbortSignal {
     const algorithms = this.#algorithms;
     this.#algorithms = [];
     for (const run of algorithms) run();
-    const heard = this.#listeners.filter(({ type }) => type === "abort");
     const event = only('the "abort" event', { type: "abort", target: this, currentTarget: this, isTrusted: true }, "this part of the event is not supported", "Use the signal itself.");
-    // At the target, those with capture come first: https://dom.spec.whatwg.org/#concept-event-dispatch
-    for (const listener of [...heard.filter(({ capture }) => capture), ...heard.filter(({ capture }) => !capture)]) {
-      if (listener.removed) continue;
-      if (listener.once) this.#remove(listener);
-      try {
-        if (typeof listener.run === "function") Reflect.apply(listener.run, this, [event]);
-        else (listener.run as { handleEvent?: (event: object) => void }).handleEvent?.(event);
-      } catch (error) {
-        report(error);
-      }
-    }
+    for (const call of this.#listeners.calls(event)) call();
   }
   get [Symbol.toStringTag](): string {
     return "AbortSignal";
@@ -138,6 +92,13 @@ export function signalOf(given: unknown): AbortSignal | null {
   if (given === undefined) return null;
   if (!AbortSignal.isSignal(given)) throw new TypeError("The option signal has to be an AbortSignal");
   return given;
+}
+/** addEventListener() of an object that is no element. */
+export function addWithSignal(listeners: Listeners, type: unknown, run: unknown, options: unknown): void {
+  const signal = signalOf(Object(options) === options ? (options as { signal?: unknown }).signal : undefined);
+  if (signal?.aborted) return;
+  const remove = listeners.add(type, run, options);
+  if (signal !== null && remove !== null) onAbort(signal, remove);
 }
 /** For a listener that is taken away with a signal: calls `add` unless the signal has aborted, and `remove` when it does. */
 export function whileNotAborted(options: unknown, add: () => void, remove: () => void): void {
