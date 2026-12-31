@@ -43,13 +43,13 @@ function manifestName(folder: string): string {
 }
 
 export class Origins {
-  readonly #root: string;
+  readonly #readable: readonly string[];
   readonly #entry: string;
   /** Packages that code in this bundle can import by name: the real folder, and the paths that lead there. */
   readonly #installed = new Map<string, string[]>();
 
-  constructor(root: string, entry: string, imports: readonly Import[]) {
-    this.#root = root;
+  constructor(root: string, readable: readonly string[], entry: string, imports: readonly Import[]) {
+    this.#readable = readable;
     this.#entry = entry;
     for (const folder of new Set([root, ...imports.map(({ importer }) => dirname(importer))].flatMap(above))) {
       const modules = join(folder, "node_modules");
@@ -94,14 +94,14 @@ export class Origins {
     return false;
   }
 
-  /** The project root is the limit, except for installed packages that are not reached by a file path. */
+  /** The readable folders are the limit, except for installed packages that are not reached by a file path. */
   isOutside(file: string, written: string | null, importer: string | null): boolean {
-    if (isInside(this.#root, file)) return false;
+    if (this.#readable.some((folder) => isInside(folder, file))) return false;
     if (this.#package(file) === undefined) return true;
     if (written === null || importer === null) return false;
     // The "browser" field of a package can put another package in place of one of its own files.
     const target = realLocation(written);
-    return ![this.#root, this.#package(importer)].some((folder) => folder !== undefined && isInside(folder, target));
+    return ![...this.#readable, this.#package(importer)].some((folder) => folder !== undefined && isInside(folder, target));
   }
 
   #package(file: string): string | undefined {

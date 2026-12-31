@@ -1,0 +1,125 @@
+/// Opus from samples, with libopus. `docs/opus.md` describes the sound. Linux only.
+namespace bvideo.codecs
+
+/// An encoder in the library's memory.
+@derive(Copy)
+@repr(transparent)
+priv struct OpusHandle { priv raw: u64 }
+
+/// The functions of `c/opus.c`.
+pub extern service OpusLib {
+    priv fn version() -> std.ffi.CStr = "bvopus_version"
+    priv fn reason(status: i32) -> std.ffi.CStr = "bvopus_reason"
+    priv fn open(channels: i32, bitrate: i32, mut skip: i32, mut status: i32) -> Option<OpusHandle> = "bvopus_open"
+    priv fn close(e: OpusHandle) = "bvopus_close"
+    priv fn encode(e: OpusHandle, @ptr samples: [f32], mut out: [u8]) -> i32 = "bvopus_encode"
+}
+
+/// Samples of each channel in a packet: 20 ms.
+priv const PACKET: u64 = 960
+/// The size that opus.h recommends. No packet of 20 ms can be larger than 1275 bytes for each frame,
+/// so none is cut.
+priv const PACKET_ROOM: u64 = 4000
+
+@derive(Copy)
+pub struct OpusConfig {
+    /// 1 or 2.
+    pub channels: u16
+    /// Bits in a second, on average. RFC 6716, section 2.1.1, names 64 to 128 kbit/s for stereo music
+    /// and 48 to 64 for mono, so this is the upper end.
+    pub bitrate: u32
+}
+
+pub fn OpusConfig.of(channels: u16) -> OpusConfig { OpusConfig { channels, bitrate: if channels == 1 { 64000 } else { 128000 } } }
+
+/// Needs `defer e.close()` right after `open`.
+pub linear struct OpusEncoder {
+    priv config: OpusConfig
+    priv handle: OpusHandle
+    /// The decoder drops this many samples at the start.
+    priv skip: u64
+    /// Samples that do not fill a packet yet, one of each channel in turn.
+    priv held: Vec<f32>
+    /// Samples of each channel so far.
+    priv samples: u64
+    priv packets: u64
+    /// After the end, or after an error.
+    priv stopped: bool
+}
+
+pub fn OpusEncoder.open(config: OpusConfig) -> OpusEncoder needs { OpusLib } fails { bvideo.contract.MediaError } {
+    let OpusConfig { channels, bitrate } = config
+    if channels != 1 && channels != 2 { fail unsupported("the Opus encoder takes one or two channels") }
+    if bitrate < 6000 || bitrate > 510000 { fail invalid("the Opus bit rate is not from 6000 to 510000") }
+    let status = 0i32
+    let skip = 0i32
+    let .Some(handle) = OpusLib.open(channels.to_i32(), bitrate.to_i32(), mut skip, mut status) else { fail opus_failed(status) }
+    OpusEncoder { config, handle, skip: skip.to_u64(), held: [], samples: 0, packets: 0, stopped: false }
+}
+
+pub fn OpusEncoder.close(move e: OpusEncoder) needs { OpusLib } {
+    let OpusEncoder { handle, .. } = move e
+    OpusLib.close(handle)
+}
+
+/// The track is known at once, because its header depends only on the settings.
+pub fn OpusEncoder.track(e: OpusEncoder) -> bvideo.contract.Track {
+    // The identification header of RFC 7845, section 5.1. The rate is the one that comes in here.
+    let c: Vec<u8> = []
+    c.push_str("OpusHead")
+    c.push(1)
+    c.push(e.config.channels.to_u8())
+    c.push_u16_le(e.skip.to_u16())
+    c.push_u32_le(48000)
+    // No change of volume, and the usual order of one or two channels.
+    c.push_bytes([0u8, 0, 0])
+    bvideo.contract.Track { timescale: 48000, format: .Opus { channels: e.config.channels, config: c } }
+}
+
+/// Takes any number of samples at 48000 a second, one of each channel in turn. 1 is full volume.
+/// The first one is heard at time zero. Louder ones are allowed, and a player may cut them off.
+pub fn OpusEncoder.write(mut e: OpusEncoder, samples: [f32], mut out: Vec<bvideo.contract.Packet>) -> () needs { OpusLib } fails { bvideo.contract.MediaError } {
+    if e.stopped { fail invalid("the sound encoder has failed or finished") }
+    errdefer { e.stopped = true }
+    let channels = e.config.channels.to_u64()
+    if samples.len() % channels != 0 { fail invalid("the sound ends between two channels") }
+    if !samples.all({ s => s.is_finite() }) { fail invalid("a sound sample is not a number") }
+    e.samples += samples.len() / channels
+    for s in samples {
+        e.held.push(s)
+        if e.held.len() == PACKET * channels { e.send(PACKET, mut out)? }
+    }
+}
+
+/// Makes the last packets. What they hold after the last sample is marked as not to be played.
+pub fn OpusEncoder.finish(mut e: OpusEncoder, mut out: Vec<bvideo.contract.Packet>) -> () needs { OpusLib } fails { bvideo.contract.MediaError } {
+    if e.stopped { fail invalid("the sound encoder has failed or finished") }
+    e.stopped = true
+    if e.samples == 0 { fail invalid("the sound has no samples") }
+    // The decoder is late by `skip`, so that many more have to go in before the last sample comes out.
+    let total = e.samples + e.skip
+    while e.packets * PACKET < total {
+        while e.held.len() < PACKET * e.config.channels.to_u64() { e.held.push(0.0) }
+        e.send(std.num.min(PACKET, total - e.packets * PACKET), mut out)?
+    }
+}
+
+/// The name and version of the library.
+pub fn OpusEncoder.name(_e: OpusEncoder) -> str needs { OpusLib } { OpusLib.version().to_str() ?? "libopus" }
+
+/// Encodes the held samples, which fill a packet. `duration` of them are to be played.
+priv fn OpusEncoder.send(mut e: OpusEncoder, duration: u64, mut out: Vec<bvideo.contract.Packet>) -> () needs { OpusLib } fails { bvideo.contract.MediaError } {
+    let data = Vec.filled<u8>(PACKET_ROOM, 0)
+    let size = OpusLib.encode(e.handle, e.held, mut data)
+    if size <= 0 { fail opus_failed(size) }
+    data.truncate(size.to_u64())
+    let pts = (e.packets * PACKET).to_i64() - e.skip.to_i64()
+    out.push(bvideo.contract.Packet { pts, dts: pts, duration, key: true, data })
+    e.held.clear()
+    e.packets += 1
+}
+
+priv fn opus_failed(status: i32) -> bvideo.contract.MediaError needs { OpusLib } {
+    let reason = OpusLib.reason(status).to_str() ?? "no readable reason"
+    bvideo.contract.MediaError.Failed { why: "libopus failed: $reason" }
+}
