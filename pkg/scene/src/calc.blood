@@ -17,7 +17,7 @@ priv fn no_most() -> f64 { std.f64.INFINITY }
 /// Whether one of these functions is next.
 fn Values.is_at_sum(v: Values) -> bool {
     if v.is_empty() { return false }
-    v.tokens[v.at] is .Open("calc" | "min" | "max" | "clamp")
+    v.tokens[v.at] is .Open("calc" | "min" | "max" | "clamp" | "tan")
 }
 
 priv fn read_sum(mut v: Values, em: f64) -> Sum fails { BadValue } { sum_value(mut v, em, 0)? }
@@ -78,6 +78,7 @@ priv fn sum_value(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } 
                     v.expect(.Comma)?
                     limit_by(limit_by(wanted, sum(mut v, em, depth + 1)?, false)?, least, true)?
                 },
+                "tan" => length_ratio(mut v, em, depth + 1)?,
                 _ => fail BadValue {},
             }
             v.expect(.Close)?
@@ -85,6 +86,20 @@ priv fn sum_value(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } 
         },
         _ => fail BadValue {},
     }
+}
+
+/// `tan(atan2(a, b))`, which is `a / b`: section 10.4. Projects divide two lengths with it. The one is the tangent of the angle that the
+/// other gives, and it is the same for the opposite angle, so the signs come out right too. For a `b` of 0 the tangent is infinite.
+priv fn length_ratio(mut v: Values, em: f64, depth: u64) -> Sum fails { BadValue } {
+    v.expect(.Open("atan2"))?
+    let a = sum(mut v, em, depth + 1)?
+    v.expect(.Comma)?
+    let b = sum(mut v, em, depth + 1)?
+    v.expect(.Close)?
+    if a.is_number != b.is_number || a.is_mixed || b.is_mixed { fail BadValue {} }
+    if a.amount == 0.0 { return Sum { is_number: true } }
+    if b.amount == 0.0 { fail BadValue {} }
+    in_range(Sum { is_number: true, amount: a.amount / b.amount }, false)?
 }
 
 priv fn has_limit(a: Sum) -> bool { a.low.is_finite() || a.high.is_finite() }
@@ -144,15 +159,17 @@ priv fn read_number(mut v: Values) -> f64 fails { BadValue } {
         let .Number { value, .. } = v.next()? else { fail BadValue {} }
         return value
     }
+    // Lengths can only be in here to be divided by each other, and nobody told us what an `em` is.
+    if v.tokens.any({ t => t is .Open("tan") }) { fail BadValue {} }
     let sum = read_sum(mut v, 0.0)?
     if !sum.is_number || sum.amount.abs() > MAX_NUMBER { fail BadValue {} }
     sum.amount
 }
 
 /// A number, or a percentage as one: 50% is 0.5. Sums have to be all of one or all of the other.
-priv fn read_ratio(mut v: Values) -> f64 fails { BadValue } {
+priv fn read_ratio(mut v: Values, em: f64) -> f64 fails { BadValue } {
     if !v.is_at_sum() { return match v.next()? { .Number { value, .. } => value, .Percent(p) => p / 100.0, _ => fail BadValue {} } }
-    let sum = read_sum(mut v, 0.0)?
+    let sum = read_sum(mut v, em)?
     if sum.has_px || (!sum.is_number && !sum.has_share) || sum.amount.abs() > MAX_NUMBER || sum.share.abs() > MAX_NUMBER { fail BadValue {} }
     if sum.is_number { sum.amount } else { sum.share / 100.0 }
 }

@@ -265,7 +265,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
         "clip-path" => c.style.clip = read_clip(mut v, em)?,
         "clip" => c.style.rect = read_rect(mut v, em)?,
-        "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v)?, 0.0, 1.0),
+        "opacity" => c.style.opacity = std.f64.clamp(read_ratio(mut v, em)?, 0.0, 1.0),
         "background-color" => {
             c.style.background_is_current = v.take_word("currentcolor")
             c.style.background = if c.style.background_is_current { current } else { read_color(mut v, current)? }
@@ -782,11 +782,11 @@ priv fn read_transforms(mut v: Values, em: f64) -> Vec<Transform> fails { BadVal
             "translatex" => .Translate { x: read_length(mut v, em)?, y: ZERO },
             "translatey" => .Translate { x: ZERO, y: read_length(mut v, em)? },
             "scale" => {
-                let x = read_ratio(mut v)?
-                Transform.Scale { x, y: if v.take(.Comma) { read_ratio(mut v)? } else { x } }
+                let x = read_ratio(mut v, em)?
+                Transform.Scale { x, y: if v.take(.Comma) { read_ratio(mut v, em)? } else { x } }
             },
-            "scalex" => .Scale { x: read_ratio(mut v)?, y: 1.0 },
-            "scaley" => .Scale { x: 1.0, y: read_ratio(mut v)? },
+            "scalex" => .Scale { x: read_ratio(mut v, em)?, y: 1.0 },
+            "scaley" => .Scale { x: 1.0, y: read_ratio(mut v, em)? },
             "rotate" | "rotatez" => .Rotate(read_angle(mut v)?),
             "skew" => {
                 let x = read_angle(mut v)?
