@@ -293,6 +293,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | Supported | How |
 | --- | --- |
 | `style.x = v`, `Object.assign(style, …)`, `style.setProperty()`, `style.removeProperty()` | A number without a unit is ignored where CSS needs one, as in a browser: write `` `${x}px` `` |
+| `classList` | As in a browser, also for writing. `supports()` is an error |
 | `setAttribute()`, `removeAttribute()`, `getAttribute()`, `hasAttribute()` | Not for events. Of `style`, only `setAttribute()`, which replaces all of it |
 | `textContent` | The text goes in place of the children |
 | Reading `style.x` and `style.getPropertyValue()` | Only if it is certain which text a browser gives. It writes `#fff` as `rgb(255, 255, 255)`, so that is an error here |
@@ -306,7 +307,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 - **Of a short form and one of its parts, such as `margin` and `margin-top`, the later write counts.** To take away one part of a short form that is set is an error, because what is left has no text here.
 - **It is an error if React adds, moves or takes away children of an element whose `textContent` the project has set.** A browser shows a mix or throws.
 - **`""` and `null` clear a style**, as in a browser. `undefined` does not: a browser ignores it, and so do we where it is certain, such as for `opacity`, `transform` and `width`. Elsewhere it is an error, and so are `NaN` and `!important`. Any other value that CSS does not know goes to the renderer, which reports it. A browser would ignore it.
-- Everything else of an element is BV3006 with its name, such as `innerHTML` or `classList`.
+- Everything else of an element is BV3006 with its name, such as `innerHTML`.
 - **Sizes are there only if the host has a layout at hand**, in `bloodVideo.sizes`. No host in this repository has one yet, and then they are BV3006 too. With it, these work: `getBoundingClientRect()`, `offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`, `clientLeft`, `clientTop`, `clientWidth` and `clientHeight`. On an element of SVG only the first does.
   - The layout sees everything that React and the project have changed up to the question. An element that is not in the page gives 0, as in a browser.
   - **A size that the layout is not certain of is an error (BV3036), and never a guess.** The frame fails also if the project catches the error.
@@ -324,6 +325,7 @@ These are errors: more than 2000 timers and animation frames in one frame (BV300
 | `x instanceof` such a class | `false` if we did not make `x`, otherwise BV3007. For the element of a ref, only the classes of elements are an error, such as `HTMLDivElement` |
 | `scrollX`, `scrollY`, `pageXOffset`, `pageYOffset`, and `scrollTop` and `scrollLeft` of `document.scrollingElement` | 0, because nobody scrolls the page. How far it could be scrolled depends on the layout, so `scrollHeight` is an error, and so is scrolling |
 | `AbortController`, `AbortSignal` | As in a browser, also as the option `signal` of `addEventListener()`. `AbortSignal.timeout()` and `AbortSignal.any()` are errors |
+| `NodeList`, `DOMTokenList`, and `.prototype` of other lists such as `CSSRuleList` | What packages look at while they load: the iterator and the name. Anything else in there is BV3007. `document.all` gives `undefined`. In a browser it is an object that says that it is `undefined`, which no script can copy |
 | `MessageChannel`, `MessagePort` | As in a browser. A message takes no time of the video. It comes after the promise jobs, in its order among the timers that are due, and before the next animation frame. What can be sent is what `structuredClone()` copies. The event `close` and a list of what to transfer are errors, and so are more than 2,000 messages, timers and animation frames together in one frame |
 | `ResizeObserver`, `IntersectionObserver` | See below. Only if the host has a layout at hand, otherwise BV3036 when something is watched |
 | `document.createElement()`, `createElementNS()` | An element that is not in the page, with the same parts as that of a ref. Packages look at the `style` of one while they load. Whatever would show it is an error, such as its `appendChild()` |

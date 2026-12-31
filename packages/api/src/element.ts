@@ -3,6 +3,7 @@
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { kindOf } from "./element-kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
+import { classListOf } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
 import { refuse } from "./problem.ts";
 import { boxesInBody, takeFromBody } from "./body.ts";
@@ -308,9 +309,12 @@ function build(node: HostElement): object {
       return position ?? report("compareDocumentPosition()", "the two are not inside one element of the project, so their order is not known here");
     },
   };
+  const writeClass = (text: string) => methods.setAttribute("class", text);
+  const classList = classListOf(() => node.writable.className, writeClass);
   const parts: Record<string, () => unknown> = {
     ...Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, () => method])),
     style: () => style,
+    classList: () => classList,
     // https://dom.spec.whatwg.org/#element-html-uppercased-qualified-name
     tagName: () => (node.isSvg ? node.tag : node.tag.toUpperCase()),
     textContent: () => textOf(node.shownChildren),
@@ -329,6 +333,8 @@ function build(node: HostElement): object {
   };
   const write = (part: string, value: unknown) => {
     if (isCanvas(node) && isSide(part)) return methods.setAttribute(part, sizeText(part, value));
+    // https://dom.spec.whatwg.org/#dom-element-classlist: what is written goes to its value.
+    if (part === "classList") return writeClass(String(value));
     if (part !== "textContent") report(part);
     node.writeText(value === null || value === undefined ? "" : String(value));
   };

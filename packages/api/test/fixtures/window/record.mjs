@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import * as asked from "./questions.ts";
 
 const { HEARD, LOADING } = asked;
-const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING, ...asked.DETACHED, ...asked.IN_BODY, ...asked.CODING];
+const QUESTIONS = [...asked.QUESTIONS, ...asked.ABORTING, ...asked.DETACHED, ...asked.IN_BODY, ...asked.CODING, ...asked.LISTS];
 
 const [chrome, check] = process.argv.slice(2);
 if (chrome === undefined) throw new Error("Give the path of Chrome");
@@ -18,6 +18,8 @@ const target = join(import.meta.dirname, "../../../src/window-names.ts");
 const navigatorTarget = join(import.meta.dirname, "../../../src/navigator-parts.ts");
 
 function inPage(questions, loading) {
+  /** https://webidl.spec.whatwg.org/#js-iterator: the classes that go through their numbers like an array. */
+  const kindsOfLists = () => Object.getOwnPropertyNames(window).filter((name) => /^[A-Z]/.test(name) && !(name in Object.prototype) && typeof window[name] === "function" && !["Array"].includes(name) && window[name].prototype?.[Symbol.iterator] === Array.prototype.values).sort();
   const heard = [];
   const nameOf = (target) => (target === window ? "window" : target === document ? "document" : "other");
   for (const type of loading) for (const target of [window, document]) target.addEventListener(type, (event) => heard.push(`${event.type} ${nameOf(event.target)} ${nameOf(event.currentTarget)}`));
@@ -31,6 +33,7 @@ function inPage(questions, loading) {
     const value = navigator[name];
     inNavigator[name] = typeof value === "object" && value !== null ? Object.getOwnPropertyNames(Object.getPrototypeOf(value)).filter((part) => part !== "constructor").sort() : null;
   }
+  const lists = kindsOfLists();
   // Before the questions, because they change something. Without the names that every object has.
   const kinds = { functions: [], values: [], attributes: [], readOnly: [] };
   for (let from = window; from !== Object.prototype; from = Object.getPrototypeOf(from)) {
@@ -41,7 +44,7 @@ function inPage(questions, loading) {
   }
   const answers = questions.map(([code]) => (0, eval)(`"use strict"; ${code}`));
   for (const list of [...Object.values(kinds), documentMethods]) list.sort();
-  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, ...kinds };
+  const facts = { isSecure: isSecureContext, answers, documentMethods, inNavigator, lists, ...kinds };
   window.addEventListener("pageshow", () => void (document.body.textContent = btoa(JSON.stringify({ ...facts, heard }).replace(/[^\0-\x7f]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`))));
 }
 /** In a second page, which is no secure context. */
@@ -134,12 +137,16 @@ ${lines(facts.attributes)}\`;
 /** Writing to these is an error in strict code, and does nothing in other code. */
 export const WINDOW_READ_ONLY = \`
 ${lines(facts.readOnly)}\`;
+/** Classes whose prototype has the iterator of an array. */
+export const WINDOW_LISTS = \`
+${lines(facts.lists)}\`;
 /** The functions of \`document\`. The renderer takes some of these names for code that makes style sheets, so they have a dot in them here. */
 export const DOCUMENT_METHODS = \`
 ${lines(facts.documentMethods).replace(/create(?=Element)|getElements(?=ByTagName)|query(?=Selector)/g, "$&.")}\`;
 `;
   const of = (is) => Object.keys(open.parts).filter((name) => open.parts[name].is === is).sort();
-  const valued = Object.keys(open.parts).filter((name) => "value" in open.parts[name]).sort();
+  // Not the number of cores, because navigator.ts has one of our own.
+  const valued = Object.keys(open.parts).filter((name) => "value" in open.parts[name] && name !== "hardwareConcurrency").sort();
   const parts = `// Written by test/fixtures/window/record.mjs, from ${version} on ${process.platform} ${process.arch}. Do not change it by hand.
 // What \`navigator\` has in a page that is no secure context. navigator.ts has the values that come from the computer.
 export const NAVIGATOR_VALUES: Readonly<Record<string, unknown>> = {
@@ -159,7 +166,7 @@ ${Object.keys(facts.inNavigator).filter((name) => !(name in open.parts)).sort().
     const [ours, theirs] = [names(readFileSync(target, "utf8")), names(text)];
     console.log(version, process.platform, process.arch, "only in the file:", [...ours].filter((name) => !theirs.has(name)), "only here:", [...theirs].filter((name) => !ours.has(name)));
     // The numbers that come from the computer differ between two of them.
-    const own = /^ {2}(hardwareConcurrency|deviceMemory|cpuPerformance): .*$|^\/\/ Written.*$/gm;
+    const own = /^ {2}(deviceMemory|cpuPerformance): .*$|^\/\/ Written.*$/gm;
     console.log("navigator:", readFileSync(navigatorTarget, "utf8").replace(own, "") === parts.replace(own, "") ? "the same" : "not the same");
   } else {
     writeFileSync(target, text);

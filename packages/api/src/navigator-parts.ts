@@ -7,7 +7,6 @@ export const NAVIGATOR_VALUES: Readonly<Record<string, unknown>> = {
   cookieEnabled: true,
   doNotTrack: null,
   globalPrivacyControl: false,
-  hardwareConcurrency: 16,
   language: "en-US",
   languages: ["en-US"],
   maxTouchPoints: 0,

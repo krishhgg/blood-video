@@ -190,3 +190,31 @@ export const MESSAGES: [code: string, answer: unknown[]][] = [
   ["log(a.onmessage, typeof a.start, typeof a.close, a === channel.port1, Object.prototype.toString.call(a), Object.prototype.toString.call(channel), a instanceof MessagePort, a instanceof EventTarget, channel instanceof MessageChannel); a.onmessage = 5; log(a.onmessage)", [null, "function", "function", true, "[object MessagePort]", "[object MessageChannel]", true, true, true, null]],
   ["for (const make of [() => new MessagePort(), () => MessageChannel()]) { try { make(); } catch (error) { log(error.name); } }", ["TypeError", "TypeError"]],
 ];
+
+/**
+ * The lists of a browser: classList, and what core-js looks at while it loads.
+ * https://dom.spec.whatwg.org/#interface-domtokenlist, https://webidl.spec.whatwg.org/#js-iterator and #js-iterable
+ */
+const LISTS_OF_LISTS = "CSSRuleList CSSStyleDeclaration CSSValueList ClientRectList DOMRectList DOMStringList DOMTokenList DataTransferItemList FileList HTMLAllCollection HTMLCollection HTMLFormElement HTMLSelectElement MediaList MimeTypeArray NamedNodeMap NodeList PaintRequestList Plugin PluginArray SVGLengthList SVGNumberList SVGPathSegList SVGPointList SVGStringList SVGTransformList SourceBufferList StyleSheetList TextTrackCueList TextTrackList TouchList";
+const onSpan = (code: string) => `(() => { const e = document.createElement('span'), list = e.classList; ${code} })()`;
+export const LISTS: [code: string, answer: unknown][] = [
+  [onSpan("list.add('a', 'b', 'a'); return [e.getAttribute('class'), list.length, list[0], list[2] === undefined, list.item(1), list.item(2), list.contains('b'), list.contains('B'), String(list), list.value]"), ["a b", 2, "a", true, "b", null, true, false, "a b", "a b"]],
+  [onSpan("list.add('a'); const said = [list.toggle('a'), list.toggle('a'), list.toggle('x', false), list.toggle('x', true), list.toggle('x', true), list.replace('x', 'y'), list.replace('q', 'z')]; return [...said, list.value]"), [false, true, false, true, true, true, false, "a y"]],
+  [onSpan("e.setAttribute('class', '  a \\n b a '); const before = [list.length, list.value]; list.add('b'); return [...before, list.value]"), [2, "  a \n b a ", "a b"]],
+  [onSpan("list.remove('a'); const before = e.hasAttribute('class'); list.add('a', 'b'); list.remove('b', 'a', 'c'); return [before, list.length, list.value]"), [false, 0, ""]],
+  [onSpan("list.add('a', 'b', 'c'); list.replace('a', 'c'); return list.value"), "c b"],
+  [onSpan("return [() => list.add(''), () => list.add('a', 'b c'), () => list.remove('\\t'), () => list.toggle('')].map((run) => { try { run(); } catch (error) { return error.name; } })"), ["SyntaxError", "InvalidCharacterError", "InvalidCharacterError", "SyntaxError"]],
+  [onSpan("return [list.contains(''), list.contains('a b')]"), [false, false]],
+  [onSpan("list.add('a', 'b'); const said = []; list.forEach((one, at, all) => said.push(one, at, all === list)); return [...said, [...list], [...list.keys()], [...list.values()], [...list.entries()], Array.from(list), 0 in list, 2 in list]"), ["a", 0, true, "b", 1, true, ["a", "b"], [0, 1], ["a", "b"], [[0, "a"], [1, "b"]], ["a", "b"], true, false]],
+  // A list that changes while it is walked through.
+  [onSpan("list.add('a', 'b', 'c'); const said = []; for (const one of list) { said.push(one); list.remove(one); } return [said, list.value]"), [["a", "c"], "b"]],
+  [onSpan("e.classList = 'x  y'; return [list === e.classList, list.length, e.getAttribute('class'), Object.prototype.toString.call(list), list instanceof DOMTokenList, list.constructor === DOMTokenList]"), [true, 2, "x  y", "[object DOMTokenList]", true, true]],
+  [onSpan("list.value = 'u v'; return [e.getAttribute('class'), list.length]"), ["u v", 2]],
+  // What core-js asks.
+  ["[typeof document.all, !document.all, 'all' in document]", ["undefined", true, true]],
+  [`'${LISTS_OF_LISTS}'.split(' ').filter((name) => window[name] === undefined)`, ["CSSValueList", "ClientRectList", "PaintRequestList", "SVGPathSegList"]],
+  [`'${LISTS_OF_LISTS}'.split(' ').filter((name) => window[name] !== undefined && window[name].prototype[Symbol.iterator] !== Array.prototype.values)`, []],
+  [`'${LISTS_OF_LISTS}'.split(' ').filter((name) => window[name] !== undefined && !(Object.hasOwn(window[name].prototype, Symbol.toStringTag) && window[name].prototype[Symbol.toStringTag] === name))`, []],
+  ["['NodeList', 'DOMTokenList'].map((name) => ['keys', 'values', 'entries', 'forEach'].every((method) => window[name].prototype[method] === Array.prototype[method]))", [true, true]],
+  ["[() => new NodeList(), () => new DOMTokenList()].map((make) => { try { make(); } catch (error) { return error.name; } })", ["TypeError", "TypeError"]],
+];
