@@ -260,6 +260,15 @@ test "what cannot be painted is reported" {
             for overflow in ["auto", "scroll", "hidden auto"] {
                 let html = "<div style=\"position: relative; $style\"><div style=\"overflow: $overflow; $box\"><div style=\"background-color: #000; $box\"></div></div></div>"
                 assert "$style $overflow ${std.text.join(painted_reports(fonts, html)?, "; ")}" == "$style $overflow $wanted"
+                // The browser draws the box's own background, border and shadow in that way too, whatever is in it.
+                for own in ["background-color: #27a", "border: 2px solid #27a", "box-shadow: 0 2px 4px #000", "background-image: linear-gradient(#000, #fff)"] {
+                    for inside in ["<div style=\"width: 300px; height: 400px\"></div>", "<div style=\"width: 300px; height: 400px; background-color: #000; opacity: 0\"></div>", "<div style=\"font-family: 'Poppins'; color: transparent\">Words of many letters</div>"] {
+                        let html = "<div style=\"position: relative; $style\"><div style=\"overflow: $overflow; $box; $own\">$inside</div></div>"
+                        assert "$own $inside $style $overflow ${std.text.join(painted_reports(fonts, html)?, "; ")}" == "$own $inside $style $overflow $wanted"
+                    }
+                    // An empty box cannot scroll.
+                    assert painted_reports(fonts, "<div style=\"position: relative; $style\"><div style=\"overflow: $overflow; $box; $own\"></div></div>")? == []
+                }
             }
         }
         // Nothing of it can be seen, and nothing is reported.
