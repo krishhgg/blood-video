@@ -218,6 +218,8 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })
             },
+            // It only marks the clips, below.
+            .UseClips => {},
             .PopClip => {
                 fences.truncate(fences.len() - 1)
                 cull = culls.pop() ?? cull
@@ -347,7 +349,8 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
         let bounds: Option<Bounds> = if fences.len() + groups.len() > 0 && steps.len() > before { bounds_of_drawing(list.commands[i], steps[steps.len() - 1], matrix) } else { .None }
         if fences.len() > 0 && !(groups.len() > 0 && groups[groups.len() - 1].faint) {
             let around = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
-            if list.commands[i] is .PushClip { .. } {
+            // Whoever wrote the list knows the boxes better than `cull`, which may even be empty here.
+            if list.commands[i] is .UseClips { use_clips(mut fences, fences.len(), around) } else if list.commands[i] is .PushClip { .. } {
                 if groups.len() > 0 && has_area(cull) { use_clips(mut fences, std.num.min(fences[fences.len() - 1].outside, around), around) }
             } else if bounds is .Some(b) && has_area(shared(cull, b)) {
                 use_clips(mut fences, if is_clear(list.commands[i]) { around } else { fences.len() }, around)

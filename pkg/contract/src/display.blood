@@ -75,6 +75,8 @@ pub enum Command {
     PushLayer { opacity: f32 },
     /// Ends a `PushLayer` or a `PushGroup`.
     PopLayer,
+    /// Draws nothing. The clips that are open count as used, as by a drawing that reaches into all of them.
+    UseClips,
     /// Draws the contents to a clear surface, then composites it once. The clips around it cover the result once.
     PushGroup,
     FillRect { rect: Rect, color: Color },
@@ -206,6 +208,7 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         .PopTransform => s.pop(.Transform, at)?,
         .PopClip => s.pop(.Clip, at)?,
         .PopLayer => s.pop(.Layer, at)?,
+        .UseClips => {},
         .FillRect { rect, color } => {
             if !rect_is_valid(rect) { fail invalid(at, "size is negative, or radii are negative or overlap") }
             check_color(color, at)?
@@ -519,6 +522,7 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             put_f32(mut out, opacity)?
         },
         .PopLayer => out.push_u16_le(6),
+        .UseClips => out.push_u16_le(7),
         .PushGroup => out.push_u16_le(8),
         .FillRect { rect, color } => {
             out.push_u16_le(32)
@@ -637,6 +641,7 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
         4 => Command.PopClip,
         5 => Command.PushLayer { opacity: get_f32(mut r)? },
         6 => Command.PopLayer,
+        7 => Command.UseClips,
         8 => Command.PushGroup,
         32 => {
             let rect = get_rect(mut r)?

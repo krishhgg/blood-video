@@ -63,6 +63,7 @@ A command is a `u16` number, then its fields. Later commands draw over earlier o
 | 4 | PopClip | |
 | 5 | PushLayer | `opacity: f32` |
 | 6 | PopLayer | |
+| 7 | UseClips | |
 | 8 | PushGroup | |
 | 32 | FillRect | `rect: Rect`, `color: Color` |
 | 33 | FillRoundedRect | `shape: RoundedRect`, `color: Color` |
@@ -84,6 +85,7 @@ Reserved numbers: 1–31 stacks, 32–63 shapes, 64–95 images and video, 96–
 - **PushClip** intersects with the clips already open. Its edges are anti-aliased. [drawing.md](../drawing.md#drawing-like-chromium) says how the edges of a clip that is a box are rounded. That depends on whether more than one PushTransform is open, and not on what their product looks like. Chromium loses digits after each transform, and a backend that multiplies them exactly does not. So a side near the middle of two quarters can go the other way, also after moves that cancel each other out. `unsure_clip_steps` says so for any number of open transforms. Two clips that cover a pixel partly either become one clip first, or their coverage is multiplied. [Clips inside each other](#clips-inside-each-other) says which.
 - **PushLayer** draws its contents to a clear surface, then composites that once with `opacity`, from 0 to 1. The transforms and clips that are open around it hold as for any other command. With an opacity of 1 it changes nothing, not even the rounding. If a layer holds only one FillRect, FillRoundedRect, FillLinearGradient, FillPaint, FillRing, FillPath, StrokePath, FillTiles, DrawImage or TileImage, a backend may give the opacity directly to it. Each of them colours a pixel at most once, so this can only round to another step of 255. DrawGlyphs always needs the layer, because letters can overlap. [drawing.md](../drawing.md#opacity) has the rules of Chromium, which `pkg/draw` follows.
 - **PushGroup** draws its contents to a clear surface too, and composites that once, always and without an opacity. PopLayer ends it. The clips that are open around it cover the result once, instead of each drawing in it. If only one drawing can be seen in it, it needs no surface, as with a [pure scale](#pure-scales). A writer sends it for [layers in a round box](#layers-with-repeated-gradients).
+- **UseClips** draws nothing. It marks the clips that are open around it as used, like a drawing that reaches into all of them. [Clips inside each other](#clips-inside-each-other) says what that means and when a writer sends it.
 - **FillLinearGradient.** A `Stop` is `offset: f32` and `color: Color`. `start` has offset 0 and `end` has offset 1. There are at least two stops, and offsets never decrease. They may be outside 0 to 1. Colours are interpolated premultiplied, and the first and last colours continue outside the stops. If `start` equals `end`, the last colour fills the shape. Else it is the short form of a FillPaint with a Linear paint, `spread` pad and `mix` 2, and has the same bytes.
 - **FillPaint** colours the box `shape` with a `Paint`, and with the same edges as a FillRoundedRect. The points and circles of the paint do not depend on `shape`, because CSS counts them from another box than the one it paints if there is a border. [Gradients](#gradients) has the rules.
 - **FillTiles** fills the box `rect` with copies of `tile`, each painted with `paint`. `paint` is meant for the copy at `tile`, in the same space. [Repeated gradients](#repeated-gradients) has the rules.
@@ -276,6 +278,14 @@ The two shapes are intersected in their own space, before any transform and any 
 - If clips became one, a drawing inside the inner one uses only that one clip and those around it, and not the outer one by itself. So the outer one can still become one with a later clip. But if a group is open between a clip and the drawing, all clips around that group are used.
 
 A clip stays used until it is popped.
+
+**UseClips.** A backend compares boxes that the writer has moved to whole pixels. Chromium compares the boxes from before that, so sometimes it uses a clip that no drawing in the list reaches. Then the writer sends UseClips. Three sentences say what it does:
+
+1. It marks the open clips as used by the same rules as any drawing, also in groups and where clips became one, but without comparing any box. It draws nothing, and does not count for the size of a group or for whether the group needs a surface. In a layer with an opacity below 0.0004 it does nothing.
+2. A GPU backend needs no shader for it. It has to follow the same rule for which clips become one, before it draws anything.
+3. A mark lives as long as its clip is open, and nothing is kept for the next frame. So a wrong or missing UseClips can only change the pixels at the edges of clips in its own frame.
+
+UseClips may stand outside of all clips, where it does nothing.
 
 ## Scaling images
 

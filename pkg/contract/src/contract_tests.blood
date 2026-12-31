@@ -73,6 +73,7 @@ priv fn golden_display() -> DisplayList {
                 stops: [Stop { offset: 0.0, color: Color.from_srgb8(30, 41, 59, 1.0) }, Stop { offset: 1.0, color: navy }]
             },
             .PushClip { shape: card },
+            .UseClips,
             .DrawImage { image: 0, from: Rect { x: 0.0, y: 0.0, width: 256.0, height: 256.0 }, to: Rect { x: 352.0, y: 212.0, width: 64.0, height: 64.0 } },
             .TileImage { image: 0, tile: Rect { x: 340.0, y: 460.0, width: 24.0, height: 24.0 }, to: Rect { x: 352.0, y: 460.0, width: 576.0, height: 24.0 }, repeat_x: true, repeat_y: false },
             .PopClip,
@@ -181,7 +182,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "e1a64b4f29000db3d08ee39c78a5f5526115c6b8187fdd82f984c4b5f42622c2"
+        assert std.enc.hex_str(display_hash(want)) == "ee34ab9b09b1a83a7ba69b140fc7cf4092e2e142308b24707aad72289912ed9c"
     }
 }
 
@@ -382,6 +383,7 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {
         let scope = t.pick(5)
+        if scope == 4 { list.commands.push(.UseClips) }
         if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }

@@ -432,6 +432,96 @@ test "a clip without an area is not joined with a round one" {
     assert merged(none, tiny) is .None && merged(tiny, none) is .None
 }
 
+test "UseClips counts like a drawing that reaches into all open clips" {
+    provide { std.tasks.PoolTasks } {
+        let s = sheet()
+        let use: bvideo.contract.Command = .UseClips
+        // Frame after frame with the same drawer: a mark does not stay for the next one.
+        for want in [128u8, 64, 128, 64] { assert half_twice(mut s, if want == 64 { [use.clone()] } else { [] })? == want }
+        // In a group it uses the clips around that, and in one that nobody can see it does nothing.
+        for (opacity, want) in [(1.0f32, 64u8), (0.5, 64), (0.0005, 64), (0.0, 128)] {
+            assert half_twice(mut s, [.PushLayer { opacity }, use.clone(), .PopLayer])? == want
+        }
+        for m in [scale_by(1.0), bvideo.contract.Command.PushTransform { matrix: bvideo.contract.Transform { a: 1.5, b: 0.0, c: 0.0, d: 1.5, e: 0.0, f: 0.0 }, pure_scale: true }] {
+            assert half_twice(mut s, [m.clone(), use.clone(), .PopTransform])? == 64
+        }
+        // It may also stand where no clip is open.
+        assert draw_once(small(4, 4, [use.clone(), fill(box(0.0, 0.0, 4.0, 4.0), WHITE)]), [])?.bytes == draw_once(small(4, 4, [fill(box(0.0, 0.0, 4.0, 4.0), WHITE)]), [])?.bytes
+    }
+}
+
+test "UseClips in clips that became one uses only that one, but from a group all of them" {
+    provide { std.tasks.PoolTasks } {
+        let cut: bvideo.contract.Command = .PushClip { shape: rounded(box(10.5, 0.0, 20.0, 40.0), 0.0, 0.0, 0.0, 0.0) }
+        let s = sheet()
+        assert half_twice(mut s, [cut.clone(), .UseClips, .PopClip])? == 128
+        assert half_twice(mut s, [cut, .PushLayer { opacity: 0.5 }, .UseClips, .PopLayer, .PopClip])? == 64
+    }
+}
+
+test "UseClips counts too where the clips of the list have no common area" {
+    provide { std.tasks.PoolTasks } {
+        let cut: bvideo.contract.Command = .PushClip { shape: rounded(box(50.0, 0.0, 10.0, 40.0), 0.0, 0.0, 0.0, 0.0) }
+        let s = sheet()
+        for (inside, want) in [(fill(box(-90.0, -90.0, 200.0, 200.0), 0x0b1f24), 128u8), (bvideo.contract.Command.UseClips, 64)] {
+            assert half_twice(mut s, [cut.clone(), scale_by(1.0), .PushLayer { opacity: 0.5 }, inside.clone(), .PopLayer, .PopTransform, .PopClip])? == want
+        }
+    }
+}
+
+/// How many steps a layer with these drawings has, and the area of its surface if it needs one.
+priv fn layer_with(inside: Vec<bvideo.contract.Command>) -> (u64, Option<Area>) fails { Error } {
+    let commands: Vec<bvideo.contract.Command> = [.PushClip { shape: rounded(box(5.0, 5.0, 40.0, 30.0), 0.0, 0.0, 0.0, 0.0) }, .PushLayer { opacity: 0.5 }]
+    for c in inside { commands.push(c.clone()) }
+    commands.push(.PopLayer)
+    commands.push(.PopClip)
+    let drawer = Drawer.new(0, 0)
+    let plan = prepare(mut drawer, small(60, 40, commands), 0)?
+    let ends = plan.steps.any({ s => s is .PopLayer })
+    (plan.steps.len(), if ends && plan.steps[1] is .PushLayer { area, .. } { .Some(area) } else { .None })
+}
+
+test "UseClips gives a group no surface and no size" {
+    provide { std.tasks.PoolTasks } {
+        let (one, two, use): (bvideo.contract.Command, bvideo.contract.Command, bvideo.contract.Command) = (fill(box(15.0, 10.0, 2.0, 2.0), WHITE), fill(box(18.0, 10.0, 2.0, 2.0), WHITE), .UseClips)
+        // One box needs no surface, and two need one that is just as large as they are.
+        let (alone, both) = (layer_with([one.clone()])?, layer_with([one.clone(), two.clone()])?)
+        assert alone.1 is .None && both.1 == .Some(Area { left: 15, top: 10, right: 20, bottom: 12 })
+        assert layer_with([use.clone(), one.clone()])? == alone && layer_with([one.clone(), use.clone()])? == alone
+        assert layer_with([one, use.clone(), two])? == both
+        assert layer_with([use])? == layer_with([])?
+    }
+}
+
+test "a list with UseClips has the same bytes on all machines, in any order of frames" {
+    provide { std.tasks.PoolTasks } {
+        // Clips between pixels inside each other, in a group and under a scale, with and without the mark.
+        let page: fn(bool) -> bvideo.contract.DisplayList = { marked =>
+            let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 200.0, 300.0), 0xf6f1e7)]
+            for i in 0..12u64 {
+                let (x, y) = (i.to_f32() * 16.0 + 0.3, i.to_f32() * 24.0 + 0.6)
+                let cut: bvideo.contract.Command = .PushClip { shape: rounded(box(x, y, 60.5, 30.25), 0.0, 0.0, 0.0, 0.0) }
+                commands.push(cut.clone())
+                if i % 2 == 0 { commands.push(.PushLayer { opacity: 0.7 }) }
+                if marked { commands.push(.UseClips) }
+                commands.push(cut)
+                commands.push(fill(box(x - 9.0, y - 9.0, 90.0, 60.0), 0x0b1f24 + (i * 0x101010).to_u32()))
+                commands.push(.PopClip)
+                if i % 2 == 0 { commands.push(.PopLayer) }
+                commands.push(.PopClip)
+            }
+            small(200, 300, move commands)
+        }
+        let (plain, marked) = (draw_once(page(false), [])?.bytes, draw_once(page(true), [])?.bytes)
+        assert plain != marked
+        for order in [[false, true, false], [true, false, true]] {
+            let drawer = Drawer.new(0, 0)
+            for with in order { assert drawer.draw(page(with), [])?.bytes.eq(if with { marked } else { plain }) }
+        }
+        assert std.enc.hex_str(std.crypto.sha256(marked)) == "66c410c0c8aea694165417b007a7bfbc3f6c15b10f7b60962a4b14ea21c1c85e"
+    }
+}
+
 /// One line of clip-ties.tsv, drawn. For each of the two sides: the most that a pixel at it differs from Chromium, and what
 /// we say about these pixels.
 priv fn tie_case(line: str) -> [(u32, u32); 2] needs { std.tasks.Tasks } fails { Error } {
