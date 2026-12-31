@@ -126,7 +126,7 @@ test "takes the rules that insertRule() takes" { provide { std.sys.Host } {
 
 /// Names that we do not know, and rules that depend on others. None of the 67 rules is here that packages of our test
 /// projects were seen to insert.
-priv const NOT_KNOWN: [str; 27] = [
+priv const NOT_KNOWN: [str; 39] = [
     ".a, .b:foo { color: red }",
     ".a:foo { color: red }",
     ".a::foo { color: red }",
@@ -154,4 +154,16 @@ priv const NOT_KNOWN: [str; 27] = [
     "@property --x { syntax: '*' }",
     "@property --x { syntax: 'foo'; inherits: false; initial-value: 0px }",
     "@starting-style a {}",
+    "@property --x{syntax:'*';inherits:false;initial-value:var(--y)}",
+    "@property --x{syntax:'*';inherits:false;initial-value:a [ VAR( --y, 1px) ]}",
+    "@property --x{syntax:'*';inherits:false;initial-value:env(a)}",
+    "@property --x{syntax:'*';inherits:false;initial-value:attr(a)}",
+    "@property --x{syntax:'<number>';inherits:false;initial-value:1!important}",
+    "@property --x{syntax:'*'!important;inherits:false}",
+    "@property --x{syntax:'*';inherits:false!important}",
+    "@container a, b (width>1px){}",
+    "@container a, b{}",
+    "@container (width>1px), (foo: bar){}",
+    "@container a, {}",
+    "@container , a{}",
 ]

@@ -123,7 +123,7 @@ pub fn takes_rule(css: str) -> Answer {
         },
         .Unread { name, text } => match name {
             "container" => if text.ends_with(";") || !text.contains("{") { .No } else { is_condition(rule.prelude, true) },
-            "starting-style" => if rule.prelude.is_empty() { .Yes } else { .NotKnown },
+            "starting-style" => if !text.contains("{") { .No } else if rule.prelude.is_empty() { .Yes } else { .NotKnown },
             _ => .NotKnown,
         },
         .Import | .Unknown { .. } => .NotKnown,
