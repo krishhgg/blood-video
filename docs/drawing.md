@@ -393,7 +393,7 @@ The rule was made from the 598 boxes of `SEED=77 COUNT=800`. The limits were set
 
 All 7 start at the first pixel after the painted box, and the raw box ends in that pixel. Chromium paints one row or column of pixels there, outside of the painted box. Such a gradient is an error now, so 1,153 of the boxes are drawn and 43 refused. That was decided with these same cells, and no others were recorded after it.
 
-Also refused by name, because we know no rule or have not recorded it: a copy that starts before the box and whose end is on another pixel if its place counts from the painted box, a gradient that repeats in one direction only, a copy that is up to half a pixel larger or smaller than its box, and any such gradient under a transform that does more than move it by whole pixels. One form is drawn there and has been recorded apart: the strip of light in [css.md](css.md#painting).
+Also refused by name, because we know no rule or have not recorded it: a copy that starts before the box and whose end is on another pixel if its place counts from the painted box (unless it ends a pixel or more before that box both ways, as nothing of it is seen then: three such boxes in `gradient-places.tsv` and one in `gradient-cells.tsv`, which end 18 px or more before it, show nothing. The counts above are from before this exception), a gradient that repeats in one direction only, a copy that is up to half a pixel larger or smaller than its box, and any such gradient under a transform that does more than move it by whole pixels. One form is drawn there and has been recorded apart: the strip of light in [css.md](css.md#painting).
 
 Read from recordings: all of this. Nothing was recalled.
 

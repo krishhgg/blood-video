@@ -56,7 +56,8 @@ priv fn copy_at(size: Size, place: Length, repeat: Repeat, side: BoxSide) -> Opt
             // It starts with the box or before it.
             if start > 0 { start = 0 }
             let (end, other) = (snap(start + own), snap(resolve(place, side.size - own) + own))
-            if start < 0 && end != other && std.num.min(end, other) * PX < side.size {
+            // If it ends a pixel or more before the painted box in both ways of counting, nothing of it can be seen.
+            if start < 0 && end != other && std.num.min(end, other) * PX < side.size && std.num.max(end, other) >= 0 {
                 fail NoTiles { feature: "background-position", why: "where this gradient ends in an element that starts or ends between two pixels is not known", fix: "Give the element a place and a size in whole pixels." }
             }
             if start + own <= 0 && side.after + start + own <= 0 { .None } else { .Some(CopyAt { start, size: own, repeats: false }) }
