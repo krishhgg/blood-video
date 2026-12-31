@@ -135,7 +135,19 @@ export const READS = [
   ["transform", "scale(2, 2)", "scale(2, 2)"],
   ["transform", "translate(5px, 0px)", "translate(5px, 0px)"],
   ["transform", "none", "none"],
+  ["transform-origin", "50% 50%", "50% 50%"],
+  ["transform-origin", "0 0", "0px 0px"],
+  ["transform-origin", "10px 25.5%", "10px 25.5%"],
+  ["transform-origin", "12.3456789px 7px", "12.3457px 7px"],
+  ["transform-origin", "-5px 1em", "-5px 1em"],
+  ["transform-box", "fill-box", "fill-box"],
+  ["transform-box", "view-box", "view-box"],
 ];
+
+/** Of every element that SVG 2 and the module for filters have: which of its attributes can be asked for with `in`. https://svgwg.org/svg2-draft/eltindex.html, https://drafts.fxtf.org/filter-effects-1/ */
+export const SVG_TAGS = words("a animate animateMotion animateTransform circle clipPath defs desc ellipse feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence filter foreignObject g image line linearGradient marker mask metadata mpath path pattern polygon polyline radialGradient rect script set stop style svg switch symbol text textPath title tspan use view");
+/** Attributes that have another name as a part of the element, or none. */
+export const SVG_ATTRIBUTES_ONLY = words("baseFrequency d kernelUnitLength order orient radius stdDeviation");
 
 /** Names that are asked for with `in`, to see which ways of writing a browser knows. */
 export const SPELLED = words("transform backgroundColor background-color BackgroundColor background-Color cx d r cssFloat float floot WebkitTransform webkitTransform -webkit-transform webkit-transform Webkit-transform MozTransform msTransform Transform nope --a cssText length setProperty toString constructor webkit Webkit");

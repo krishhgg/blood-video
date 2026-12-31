@@ -10,7 +10,7 @@ import { elementOfNode } from "../src/element.ts";
 import { HostElement } from "../src/tree.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 // @ts-expect-error A plain script, because record.mjs gives it to Chrome too.
-import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED } from "./fixtures/refs/cases.mjs";
+import { CASES, ONE_OF_TWO, READS, REFUSED, SPELLED, SVG_TAGS } from "./fixtures/refs/cases.mjs";
 
 type Shown = { style?: string; attributes?: Record<string, string>; text?: string };
 type Case = { name: string; tag?: string; steps: [unknown[], Shown | typeof REFUSED][] };
@@ -170,6 +170,19 @@ test("reading a style back gives what Chrome gives, or an error if that is not c
   // Only a length whose decimals may be lost, and a number exactly between two.
   assert.deepEqual([...refused].filter((read) => !/0\.0\d{7}|0\.0{4}|0\.00\d+|1\.0000050000001|0\.1234565|100000\.5/.test(read) || (read.startsWith("transform") && !/1\.0000050000001|0\.1234565/.test(read))), []);
   for (const [name, written] of ONE_OF_TWO as [string, string][]) assert.ok(refused.has(`${name}: ${written}`), written);
+});
+
+test("an SVG element has the attributes as parts that it has in Chrome", () => {
+  const { svgNames } = JSON.parse(readFileSync(new URL("observed-refs.json", import.meta.url), "utf8")) as { svgNames: Record<string, string> };
+  assert.ok(Object.keys(svgNames).length > 100);
+  for (const tag of SVG_TAGS) {
+    const element = elementOfNode(new HostElement(tag, {}, true));
+    assert.deepEqual(Object.keys(svgNames).filter((name) => name in element), Object.entries(svgNames).filter(([, tags]) => tags.split(" ").includes(tag)).map(([name]) => name), tag);
+  }
+  // Any other name, and any name of an HTML element, is not known here.
+  for (const [tag, isSvg, name] of [["circle", true, "getBBox"], ["circle", true, "nope"], ["div", false, "x1"]] as const) {
+    assert.throws(() => name in elementOfNode(new HostElement(tag, {}, isSvg)), new RegExp(`"${name}" in`), `${name} in ${tag}`);
+  }
 });
 
 test("a style has the names that it has in Chrome, however they are written", () => {
