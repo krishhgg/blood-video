@@ -1,0 +1,128 @@
+namespace bvideo.draw
+
+test "blend modes look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "blends", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // docs/drawing.md has the kinds that are further off.
+            let limit = if name.starts_with("text") { 48 } else if name.contains("round") { 26 } else if name.contains("turned") || name.starts_with("ring") { 4 } else { 3 }
+            if d.largest > limit || d.ssim < 0.999 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "206 161 16035 9e2d8213aa9ae4330405259d69a451b157793d64fc71c89d0c26da5844376ab5"
+    }
+}
+
+priv fn mode_of(name: str) -> bvideo.contract.BlendMode {
+    match name { "screen" => .Screen, "multiply" => .Multiply, "luminosity" => .Luminosity, "overlay" => .Overlay, "darken" => .Darken, "lighten" => .Lighten, _ => .Difference }
+}
+
+priv fn color_of(field: str) -> bvideo.contract.Color {
+    let v = numbers(field)
+    bvideo.contract.Color.from_srgb8(v[0].to_u8(), v[1].to_u8(), v[2].to_u8(), v[3].to_f32())
+}
+
+test "flat colours are mixed with the bytes of Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // One pixel for each pair, in rows of 50.
+        let commands: Vec<bvideo.contract.Command> = []
+        let want: Vec<(str, str)> = []
+        for line in std.sys.Fs.read_text("pkg/draw/testdata/blend_colors.tsv")?.lines() {
+            let field = line.split("\t")
+            let i = want.len()
+            let rect = box((i % 50).to_f32(), (i / 50).to_f32(), 1.0, 1.0)
+            commands.push(.FillRect { rect, color: color_of(field[2]) })
+            commands.push(.PushBlend { mode: mode_of(field[0]), opacity: (std.num.parse_f64(field[4]) ?? 0.0).to_f32() })
+            commands.push(.FillRect { rect, color: color_of(field[3]) })
+            commands.push(.PopBlend)
+            want.push((field[0].clone(), field[5].clone()))
+        }
+        assert want.len() == 2800
+        let bytes = draw_once(small(50, 56, commands), [])?.bytes
+        let (off, light) = (0u64, 0u64)
+        for i in 0..want.len() {
+            let color = numbers(want[i].1)
+            for c in 0..3u64 {
+                let far = (bytes[i * 4 + c].to_i64() - color[c].to_i64()).abs()
+                if far == 0 { continue }
+                // Only the floating point of this mode is not known to the last digit.
+                if want[i].0 == "luminosity" && far == 1 { light += 1 } else { off += 1 }
+            }
+        }
+        // 2 of its 1,200 values.
+        assert (off, light) == (0u64, 2u64)
+    }
+}
+
+/// The red of one pixel after these commands. A mode turns it round where there is something below.
+priv fn red_after(move commands: Vec<bvideo.contract.Command>) -> u8 needs { std.tasks.Tasks } fails { Error } { draw_once(small(1, 1, commands), [])?.bytes[0] }
+
+priv fn turned_round(opacity: f32) -> Vec<bvideo.contract.Command> { [.PushBlend { mode: .Difference, opacity }, fill(box(0.0, 0.0, 1.0, 1.0), WHITE), .PopBlend] }
+
+/// Something red in the pixel, and then the mode inside of `around`.
+priv fn red_in(around: Vec<bvideo.contract.Command>, move last: bvideo.contract.Command) -> u8 needs { std.tasks.Tasks } fails { Error } {
+    let commands: Vec<bvideo.contract.Command> = [fill(box(0.0, 0.0, 1.0, 1.0), 0xff0000)]
+    for c in around { commands.push(c.clone()) }
+    for c in turned_round(1.0) { commands.push(c.clone()) }
+    commands.push(move last)
+    red_after(commands)?
+}
+
+test "an element is mixed with its group and with nothing further out" {
+    provide { std.tasks.PoolTasks } {
+        let shape = rounded(box(0.0, 0.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0)
+        // White over red leaves no red, and white alone all of it.
+        assert red_in([.PushClip { shape }], .PopClip)? == 0
+        assert red_in([.PushLayer { opacity: 1.0 }], .PopLayer)? == 0
+        assert red_in([.PushTransform { matrix: IDENTITY_MOVE, pure_scale: false }], .PopTransform)? == 0
+        assert red_in([.PushGroup], .PopLayer)? == 255
+        assert red_in([.PushFilter { functions: [.Brightness { amount: 1.0 }] }], .PopFilter)? == 255
+        assert red_in([.PushBlend { mode: .Multiply, opacity: 1.0 }], .PopBlend)? == 255
+        // What the group has itself counts.
+        assert red_in([.PushGroup, fill(box(0.0, 0.0, 1.0, 1.0), 0x400000)], .PopLayer)? == 191
+        assert red_after(turned_round(1.0))? == 255
+    }
+}
+
+priv const IDENTITY_MOVE: bvideo.contract.Transform = bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 }
+
+test "a transform around a mode gives the same bytes as one in it" {
+    provide { std.tasks.PoolTasks } {
+        // As in an SVG, where a transform makes no group.
+        let turn = transform(bvideo.contract.Transform { a: 1.2, b: 0.3, c: -0.3, d: 1.2, e: 6.0, f: -1.0 })
+        let blend = bvideo.contract.Command.PushBlend { mode: .Luminosity, opacity: 0.7 }
+        let ground = fill(box(0.0, 0.0, 20.0, 30.0), 0x3a9c62)
+        let shape = fill(box(5.0, 4.0, 18.0, 13.0), 0xc84a20)
+        let around = draw_once(small(30, 30, [ground.clone(), turn.clone(), blend.clone(), shape.clone(), .PopBlend, .PopTransform]), [])?.bytes
+        assert around == draw_once(small(30, 30, [ground.clone(), blend, turn, shape, .PopTransform, .PopBlend]), [])?.bytes
+        assert around != draw_once(small(30, 30, [ground]), [])?.bytes
+    }
+}
+
+test "an opacity of an element with a mode counts once, and 0 hides it" {
+    provide { std.tasks.PoolTasks } {
+        let over: fn(f32) -> Vec<bvideo.contract.Command> = { opacity => [fill(box(0.0, 0.0, 1.0, 1.0), 0xff0000), .PushBlend { mode: .Difference, opacity }, fill(box(0.0, 0.0, 1.0, 1.0), WHITE), .PopBlend] }
+        assert [red_after(over(1.0))?, red_after(over(0.0))?] == [0u8, 255]
+        // 0.4 is 102 of 255, and that much is taken away.
+        assert red_after(over(0.4))? == 153
+    }
+}
+
+test "a blend mode is refused where Chromium was not recorded" {
+    provide { std.tasks.PoolTasks } {
+        let shape = rounded(box(0.0, 0.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0)
+        let glass = bvideo.contract.Command.PushBackdrop { shape, box: shape.rect, functions: [.Grayscale { amount: 1.0 }], opacity: 1.0 }
+        let blend = bvideo.contract.Command.PushBlend { mode: .Screen, opacity: 1.0 }
+        let inside = "a blend mode in a blur, a drop shadow or a backdrop is not drawn"
+        let thing = fill(box(0.0, 0.0, 1.0, 1.0), WHITE)
+        for (push, pop) in [
+            (glass.clone(), bvideo.contract.Command.PopBackdrop), (.PushFilter { functions: [.Blur { deviation: 2.0 }] }, .PopFilter)
+        ] { assert problem(small(4, 4, [push.clone(), blend.clone(), thing.clone(), .PopBlend, pop.clone()])) == .Some(Error.Unsupported { command: 1, why: inside.clone() }) }
+        assert problem(small(4, 4, [blend.clone(), glass.clone(), thing.clone(), .PopBackdrop, .PopBlend])) == .Some(Error.Unsupported { command: 0, why: "a backdrop in an element with a blend mode is not drawn" })
+        assert problem(small(4, 4, [blend, thing, .PopBlend])) == .None
+    }
+}

@@ -343,6 +343,8 @@ priv fn painted_words(faces: Vec<Face>, html: str) -> str fails { BadScene } {
             .PushLayer { .. } => "layer",
             .PushGroup => "group",
             .PopLayer | .PopFilter | .PopMask | .PopBackdrop => "end",
+            .PushBlend { .. } => "mix",
+            .PopBlend => "unmix",
             .PushMask => "mask",
             .PushBackdrop { .. } => "behind",
             .UseMask => "on",

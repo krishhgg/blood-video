@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 74 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 75 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -84,6 +84,10 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Edges between a box and its shadow
 
 `shadow-edges.html` has 50 boxes with a shadow, half of them with a blur: at whole pixels, moved by parts of a pixel, scaled and turned. Their backgrounds are opaque, translucent, almost opaque (an alpha of 0.998), clear and a gradient. Under an opaque colour the browser lets the shadow go on for 1 px. Without that, pixels at the edge are up to 147 of 255 off, but a comparison of whole pages does not notice. So a pixel may be 2 of 255 off, and 10 in the row of turned boxes.
+
+### Blend modes
+
+`blend-modes.html` has 16 elements with a `mix-blend-mode`: the five modes over a picture and boxes, with an opacity, scaled, turned, with a filter and with a mask. Others stand in an element that ends what they mix with, such as one with a `z-index`, a transform or an opacity, and in one with `overflow: hidden`, which does not.
 
 ### Shadows that are stretched
 

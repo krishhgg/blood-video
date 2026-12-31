@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>blend-modes</title>
+    <link rel="stylesheet" href="fonts.css" />
+  </head>
+  <body>
+    <div id="root" style="position: relative; width: 640px; height: 360px; background-color: #f6f1e7; overflow: hidden">
+      <img src="../title-card/public/river.png" style="position: absolute; left: 0; top: 0; width: 640px; height: 110px" />
+      <div style="position: absolute; left: 0; top: 110px; width: 640px; height: 40px; background-color: #2f6f7a"></div>
+      <div style="position: absolute; left: 20px; top: 60px; width: 90px; height: 70px; background-color: #e3b04b; mix-blend-mode: multiply"></div>
+      <div style="position: absolute; left: 142px; top: 60px; width: 90px; height: 70px; background-color: #e3b04b; mix-blend-mode: screen"></div>
+      <div style="position: absolute; left: 264px; top: 60px; width: 90px; height: 70px; background-color: #e3b04b; mix-blend-mode: overlay"></div>
+      <div style="position: absolute; left: 386px; top: 60px; width: 90px; height: 70px; background-color: #e3b04b; mix-blend-mode: difference"></div>
+      <div style="position: absolute; left: 508px; top: 60px; width: 90px; height: 70px; background-color: #e3b04b; mix-blend-mode: luminosity"></div>
+      <!-- With an opacity, a scale, a turn, a filter and a mask, and with a text. -->
+      <div style="position: absolute; left: 0; top: 170px; width: 640px; height: 45px; background-image: linear-gradient(90deg, #c0566a, #7c9a5e)"></div>
+      <div style="position: absolute; left: 20px; top: 185px; width: 90px; height: 70px; background-color: #2f7f6d; mix-blend-mode: multiply; opacity: 0.6"></div>
+      <div style="position: absolute; left: 130px; top: 185px; width: 90px; height: 70px; background-color: #c0566a; mix-blend-mode: screen; transform: scale(0.8)"><div style="width: 50px; height: 80px; background-color: #18282e"></div></div>
+      <div style="position: absolute; left: 235px; top: 185px; width: 90px; height: 70px; background-color: #e3b04b; mix-blend-mode: difference; transform: rotate(12deg)"></div>
+      <div style="position: absolute; left: 345px; top: 185px; width: 90px; height: 70px; background-color: #e3b04b; mix-blend-mode: overlay; filter: grayscale(1)"></div>
+      <div style="position: absolute; left: 450px; top: 185px; width: 90px; height: 70px; background-color: #18282e; mix-blend-mode: multiply; mask-image: linear-gradient(#000, transparent)"></div>
+      <div style="position: absolute; left: 545px; top: 180px; width: 90px; height: 70px; color: #f6f1e7; mix-blend-mode: difference; font-family: 'Poppins'; font-size: 40px; line-height: 70px">Mix</div>
+      <!-- What it mixes with ends at a z-index, a transform and an opacity, and not at a clip. -->
+      <div style="position: absolute; left: 0; top: 300px; width: 640px; height: 40px; background-color: #7c9a5e"></div>
+      <div style="position: absolute; left: 20px; top: 275px; width: 90px; height: 70px; z-index: 0"><div style="position: absolute; left: 30px; top: 25px; width: 60px; height: 45px; background-color: #f59e0b; mix-blend-mode: multiply"></div></div>
+      <div style="position: absolute; left: 130px; top: 275px; width: 90px; height: 70px; transform: translate(0, 0)"><div style="position: absolute; left: 30px; top: 25px; width: 60px; height: 45px; background-color: #f59e0b; mix-blend-mode: multiply"></div></div>
+      <div style="position: absolute; left: 240px; top: 275px; width: 90px; height: 70px; opacity: 0.8"><div style="position: absolute; left: 30px; top: 25px; width: 60px; height: 45px; background-color: #f59e0b; mix-blend-mode: multiply"></div></div>
+      <div style="position: absolute; left: 350px; top: 275px; width: 90px; height: 70px; overflow: hidden; border-radius: 12px"><div style="position: absolute; left: 30px; top: 25px; width: 60px; height: 45px; background-color: #f59e0b; mix-blend-mode: multiply"></div></div>
+      <div style="position: absolute; left: 460px; top: 275px; width: 90px; height: 70px; z-index: 1; background-color: #c0566a"><div style="position: absolute; left: 30px; top: 25px; width: 60px; height: 45px; background-color: #f59e0b; mix-blend-mode: multiply"></div></div>
+    </div>
+  </body>
+</html>

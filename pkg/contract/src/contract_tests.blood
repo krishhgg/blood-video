@@ -86,6 +86,11 @@ priv fn golden_display() -> DisplayList {
             .PushBackdrop { shape: shape(700.0, 420.0, 200.0, 80.0, 12.0), box: Rect { x: 700.0, y: 420.0, width: 199.0, height: 81.0 }, functions: [.Blur { deviation: 8.0 }, .Saturate { amount: 1.5 }], opacity: 0.75 },
             .FillRoundedRect { shape: shape(700.0, 420.0, 200.0, 80.0, 12.0), color: Color.from_srgb8(255, 255, 255, 0.25) },
             .PopBackdrop,
+            .PushBlend { mode: .Screen, opacity: 0.75 },
+            .PushBlend { mode: .Multiply, opacity: 1.0 },
+            .FillRect { rect: Rect { x: 960.0, y: 520.0, width: 120.0, height: 40.0 }, color: Color.from_srgb8(255, 255, 255, 0.25) },
+            .PopBlend,
+            .PopBlend,
             .FillRing { outer: card, inner: shape(322.0, 182.0, 636.0, 356.0, 22.0), color: Color.from_srgb8(56, 189, 248, 0.5) },
             .FillPath { path: golden_badge(), rule: .EvenOdd, smooth: true, paint: .Linear {
                 start: Point { x: 864.0, y: 212.0 }
@@ -190,7 +195,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "283ca22c6c51c298aa05a8ff1e0349210d1d0c7b4ff90702a137a2cfbb97e9d6"
+        assert std.enc.hex_str(display_hash(want)) == "51ce9e046b3d2612eff1b73a27f1ec23820caade3574fca3bb42e4f6e1bf135c"
     }
 }
 
@@ -390,7 +395,7 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
     ]
     list.width = draw_id(mut t)
     for _ in 0..t.pick(5) {
-        let scope = t.pick(7)
+        let scope = t.pick(8)
         if scope == 0 { list.commands.push(.PushTransform { matrix: Transform { a: draw_number(mut t), b: draw_number(mut t), c: draw_number(mut t), d: draw_number(mut t), e: draw_number(mut t), f: draw_number(mut t) }, pure_scale: false }) }
         if scope == 1 { list.commands.push(.PushClip { shape: draw_shape(mut t) }) }
         if scope == 2 { list.commands.push(.PushLayer { opacity: draw_unit(mut t) }) }
@@ -402,7 +407,9 @@ priv fn draw_display(mut t: std.Tape) -> DisplayList {
             list.commands.push(.UseMask)
         }
         if scope == 6 { list.commands.push(.PushBackdrop { shape: draw_shape(mut t), box: draw_rect(mut t), functions: [Filter.Grayscale { amount: draw_unit(mut t) }, .Blur { deviation: draw_size(mut t) }][t.pick(2)..].to_vec(), opacity: draw_unit(mut t) }) }
+        if scope == 7 { list.commands.push(.PushBlend { mode: [BlendMode.Screen, .Multiply, .Luminosity, .Overlay, .Difference, .Darken, .Lighten][t.pick(7)], opacity: draw_unit(mut t) }) }
         list.commands.push(draw_paint(mut t))
+        if scope == 7 { list.commands.push(.PopBlend) }
         if scope == 0 { list.commands.push(.PopTransform) }
         if scope == 1 { list.commands.push(.PopClip) }
         if scope == 2 || scope == 3 { list.commands.push(.PopLayer) }

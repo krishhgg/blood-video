@@ -36,6 +36,13 @@
 //   framed 6.25 6 40.5 30 0 border grayscale 1    end     as before, without an opacity
 //
 // `BACKDROPS=1 node capture_filters.mjs SEED` records 400 random ones. With CONTROL=1 there is no `backdrop-filter`.
+//
+// `node capture_filters.mjs blends` records blends.png and blends.tsv, elements with `mix-blend-mode`, with the mode and the opacity:
+//
+//   blend screen 0.6    end
+//   whole    end                       an element with `isolation: isolate`, which such an element cannot look out of
+//
+// `BLENDS=1 node capture_filters.mjs SEED` records 400 random ones.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -174,6 +181,20 @@ const framed = () => PARTS.flatMap((_, i) => PARTS.flatMap((_, j) => [0, 1].map(
   return [`${move ? "moved" : "still"}, ${look}, ${PARTS[i]} ${PARTS[j]}`, `${move}framed ${place} ${look === "round" ? 7 : 0} ${look === "round" ? "border" : look} ${(i + k) % 2 ? "blur 3" : "grayscale 1"};end${move && ";end"}`];
 })));
 
+const MODES = ["screen", "multiply", "luminosity", "overlay", "difference", "darken", "lighten"];
+const TEXT = "text 6 28 20 200,40,90,1 Hago";
+const blends = () => [
+  ...Object.entries({ "fill": A, "opaque fill": B, "round fill": "fill 6 6 40 30 200,40,90,0.7 9", "ring": "ring 6 6 40 30 200,40,90,0.7 9 5", "run": "run 6 6 40 30 255,128,0,0.3 0,128,255,0.9", "image": NOISE, "stretched image": "image 5 5 42 31 even", "text": TEXT, "two fills": `${A};${OVER}` })
+    .flatMap(([name, d]) => MODES.flatMap((m) => [[`${name}, ${m}`, `blend ${m} 1;${d};end`], [`${name}, ${m}, opacity`, `blend ${m} 0.6;${d};end`]])),
+  ...Object.entries({
+    "in an opacity": (m) => `group 0.6;${B};${m};${A};end;end`, "in a group": (m) => `whole;${B};${m};${A};end;end`, "alone in a group": (m) => `whole;${m};${A};end;end`, "in a filter": (m) => `filter saturate 0.4;${NOISE};${m};${OVER};end;end`, "in a mask": (m) => `mask 6 6 40 30 90 ${FADE};${NOISE};${m};${OVER};end;end`,
+    "in an element with a mode": (m) => `${m};${NOISE};${m};${OVER};end;end`, "one after another": (m) => `${m};${A};end;${m};${OVER};end`, "under a fill": (m) => `${m};${A};end;${OVER}`,
+    "clip around": (m) => `clip 10 9 30 22 0;${m};${A};${OVER};end;end`, "round clip around": (m) => `clip 10 9 30 24 9;${m};${NOISE};end;end`, "clip between px around": (m) => `move 1 0 0 1 0.3 0.4;whole;${NOISE};clip 10 9 30 22 0;${m};${B};end;end;end;end`, "round clip inside": (m) => `${m};clip 10 9 30 24 9;${NOISE};end;end`,
+    "filter inside": (m) => `${m};filter grayscale 1;${NOISE};end;end`, "blur inside": (m) => `${m};filter blur 2.4;${SMALL};end;end`, "blur inside, opacity": (m) => `${m.slice(0, -1)}0.6;filter blur 2.4;${SMALL};end;end`, "mask inside": (m) => `${m};mask 6 6 40 30 90 ${FADE};${NOISE};end;end`,
+    "moved": (m) => `${m};move 1 0 0 1 0.3 0.4;${NOISE};end;end`, "scaled": (m) => `${m};move 1.3 0 0 1.3 -4 -3;${A};${OVER};end;end`, "turned": (m) => `${m};move ${TURNED};${A};${OVER};end;end`, "in a turned group": (m) => `move ${TURNED};whole;${NOISE};${m};${OVER};end;end;end`,
+  }).flatMap(([name, make]) => [...MODES.slice(0, 3), "darken"].map((m) => [`${name}, ${m}`, make(`blend ${m} 1`)])),
+];
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -203,6 +224,14 @@ const random = (seed) => {
     return [`move ${scale} 0 0 ${scale} ${part(-4, 4)} ${part(-3, 3)}`, pick([null, null, `group 0.${1 + below(9)}`]), `clip ${2 + below(12)} ${2 + below(9)} ${24 + below(20)} ${20 + below(14)} ${pick([0, 0, 0, 7])}`, pick([null, null, `group 0.${1 + below(9)}`])].filter(Boolean);
   };
   return Array.from({ length: 400 }, (_, i) => {
+    if (process.env.BLENDS) {
+      // A transform ends what an element mixes with. The list has a group for that, and CSS needs none.
+      const scale = `0.${80 + below(20)}`, outer = pick([null, null, [`group 0.${1 + below(9)}`], ["whole"], [`move 1 0 0 1 ${part(-3, 3)} ${part(-3, 3)}`, "whole"], [`move ${scale} 0 0 ${scale} 3 2`, "whole"], [`move ${TURNED}`, "whole"], [`clip ${below(12)} ${below(9)} ${30 + below(20)} ${24 + below(16)} ${pick([0, 0, 7])}`]]) ?? [];
+      const inner = pick([null, null, null, `filter ${pick(["grayscale", "saturate"])} ${pick([0.2, 0.7])}`, `filter blur ${part(1, 5)}`, mask()[0], `group 0.${1 + below(9)}`]);
+      const inside = [`blend ${pick(MODES)} ${pick([1, 1, part(0.1, 1)])}`, inner].filter(Boolean), before = outer.length && below(3) ? [thing()] : [];
+      const all = [...outer, ...before, ...inside, ...Array.from({ length: 1 + below(3) }, thing), ...inside.map(() => "end"), ...(below(4) ? [] : [thing()]), ...outer.map(() => "end")];
+      return [`random ${seed} ${i}`, all.join(";")];
+    }
     if (process.env.CARDS === "inside") {
       // Nothing reaches out of a card: the backdrop fills it or lies in it, and all else lies in one of the two.
       const scale = pick([1, 1, 1, 0.9, 1.05, 1.13]), whole = [4 + below(6), 3 + below(5), 30 + below(14), 24 + below(8)], within = ([x, y, w, h], least) => { const [a, b] = [least + below(w - least + 1), least + below(h - least + 1)]; return [x + below(w - a + 1), y + below(h - b + 1), a, b]; };
@@ -225,9 +254,9 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "rounds" ? rounds() : wanted === "panes" ? panes() : wanted === "framed" ? framed() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "rounds" ? rounds() : wanted === "panes" ? panes() : wanted === "framed" ? framed() : wanted === "blends" ? blends() : random(Number(wanted));
 
-const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "rounds" || wanted === "panes" || wanted === "framed" || process.env.BACKDROPS;
+const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "rounds" || wanted === "panes" || wanted === "framed" || wanted === "blends" || process.env.BLENDS || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
@@ -247,6 +276,8 @@ const html = (drawing) => drawing.split(";").map((part) => {
     case "image": return `<img src="${picture(v[4])}" style="left:${v[0]}px;top:${v[1]}px;width:${v[2]}px;height:${v[3]}px">`;
     // The line is as high as Poppins needs, so that the baseline is where the file says.
     case "text": return box(v[0], v[1] - v[2] * 1.05, 0, 0, `font:${v[2]}px/1.4 Poppins;color:rgba(${v[3]})`, `${v[4]}</div>`);
+    case "blend": return box(0, 0, 0, 0, `mix-blend-mode:${v[0]};opacity:${v[1]}`);
+    case "whole": return box(0, 0, 0, 0, "isolation:isolate");
     case "group": return box(0, 0, 0, 0, `opacity:${v[0]}`);
     case "filter": return box(0, 0, 0, 0, `filter:${functions(v)}`);
     // Chromium loses digits in `matrix(0.9, ...)` that it keeps in `scale(0.9)`, and a backdrop can then be one pixel off.
@@ -264,7 +295,7 @@ const close = (drawing) => {
   const open = [];
   return drawing.split(";").flatMap((part) => {
     const kind = part.split(" ")[0];
-    if (["group", "filter", "move", "clip", "mask", "backdrop", "pane", "framed"].includes(kind)) open.push(kind);
+    if (["group", "filter", "move", "clip", "mask", "backdrop", "pane", "framed", "blend", "whole"].includes(kind)) open.push(kind);
     return kind === "end" && ["clip", "mask", "backdrop", "pane", "framed"].includes(open.pop()) ? ["end", "end"] : [part];
   }).join(";");
 };
@@ -280,7 +311,7 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "rounds", "panes", "framed"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "rounds", "panes", "framed", "blends"].includes(wanted) ? wanted : `${process.env.BLENDS ? "blends" : process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 // A text of 16 px gets its baseline at 26 on these pages, and not at 27: seen in the recording, whose picture was not changed.
 if (name === "rounds") for (const c of cases) c[1] = c[1].replace("text 10 27 16", "text 10 26 16");
