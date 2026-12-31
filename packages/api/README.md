@@ -268,6 +268,28 @@ The clean-up function of an effect belongs to this too. If its component is only
 
 Calculate what you show from `useCurrentFrame()` instead. Work that takes time belongs at the top of a module. In a component, keep the frame waiting with `delayRender()`, put the result into `useState`, and then call `continueRender()`.
 
+### Time that follows the video
+
+**A host can let the time follow the video.** It sets `globalThis.bloodVideo = { time: "video" }` before it runs the bundle. Without that, everything above holds. No host in this repository sets it yet. With it, `n / fps` seconds have passed in frame `n`:
+
+- `performance.now()` is 0 in frame 0. `Date.now()` and `new Date()` start at 1 January 2026, 00:00 UTC, on every day and every computer.
+- `setTimeout()` and `setInterval()` run when the video gets there, each at its own time. As in the [HTML standard](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html), a timer at the end of a long chain of timers waits at least 4 ms.
+- `requestAnimationFrame()` has a fixed number of calls for each frame of the video, evenly spread, and the last is exactly at the frame: 3 at 24 fps, 2 at 25 and 30, and 1 at 50 and 60. That is 60 calls in a second at 30 and 60 fps, 72 at 24, and 50 at 25 and 50. Code that looks at the time moves at the right speed at every rate. Code that only counts its calls is faster or slower than on a screen with 60 pictures per second.
+- `Math.random()` and `crypto` give one fixed series for the whole project. Each call takes the next number, so two components get different ones. If the project changes the order of its calls, its numbers change.
+- **A component shows the time at which it was last rendered**, as in a browser. `<p>{new Date().toISOString()}</p>` alone stays at the time of frame 0. A component whose clock has to be right in every frame calls `useCurrentFrame()`, or sets its state with a timer or an animation frame.
+- **Waiting takes no time of the video.** While `delayRender()` holds a frame, the timers of the next 30 seconds run early. They, and the promises that they settle, see a clock that goes on with them, so a chain of timers or a `debounce()` comes to its end. Components still see the time of the frame. After the wait, timers that were started or repeated in it go on as if it had taken no time.
+- Timers that the project sets while it loads also belong to the video. They run early only if a `delayRender()` at the top of a module is still open, or if `registerRoot()` has not been called.
+- [Listeners for `resize`](#resize) are called in every frame, also in those that nobody asked for, and before its last timers run. The second call must change nothing here too, but the frame is not rendered once more. So a listener that writes to a variable at the top of a module is not reported. It does the same in every render, but in Remotion the picture can differ.
+- Warnings name the first call: BV3033 for the time, and again for the first date, and BV3034 for random numbers.
+
+The start date, the number of animation frames, the seed and the limits below are our own choices.
+
+**State then grows from frame to frame, so frame `n` is always made from frames 0 to `n`.** If the host asks for a later frame, the ones in between are rendered too, but no message is sent for them. **The answer does not have every problem of the frames in between.** It has what their code asked for and did not get, such as a missing part of the browser. A style that is not valid or an element that is not supported is only told for the frame that was asked for, so a host that wants all problems asks for every frame. A frame is therefore the same, whichever frames were asked for before it. To go back, or on after an error, the host has to load the bundle again.
+
+These are errors: more than 2000 timers and animation frames in one frame (BV3009), and a frame after the first 18,000 (BV3035).
+
+**Components of `motion` and `framer-motion` can do less here than above.** An element does not take yet what these packages write into it. So their hooks and `animate()` stay errors (BV3008), and so do `animate`, `whileInView` and `exit` (BV3016). A component also stays from frame to frame, so a `style` with values from `useCurrentFrame()` is a change, and an error too. With the frame as its key, as in `<motion.div key={frame} style={{ x: frame }} />`, it is made anew in each frame and right.
+
 ### Google Fonts
 
 `loadFont()` from `@remotion/google-fonts/Inter` and the other families takes font files that are in the project. **A render never loads them from the network.** The [font lock file](../../docs/contracts/font-lock.md) lists them with their SHA-256. For now you write it by hand.
