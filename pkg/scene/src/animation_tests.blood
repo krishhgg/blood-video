@@ -513,13 +513,27 @@ test "a warning says where a turning element can have other edges in Chromium" {
         }
         // Text in a tilted element, with and without a transform of its own.
         let words = "font-family: Poppins; background: none"
-        for (inner, shows) in [("River", true), ("<div style=\"transform: translateY(-50%)\">River</div>", true), ("<div><span>a</span></div>", true), ("<div></div>", false), ("<div style=\"color: transparent\">River</div>", false)] {
+        for (inner, shows) in [("River", true), ("<div style=\"line-height: 20px; transform: translateY(-50%)\">River</div>", true), ("<div><span>a</span></div>", true), ("<div></div>", false), ("<div style=\"color: transparent\">River</div>", false)] {
             for (move_, is_tilted) in [("rotate(3deg)", true), ("rotate(30deg) translateX(5px)", true), ("rotate(180deg)", false), ("translate(0.5px, 0.25px)", false), ("translateX(3px)", false)] {
                 let css = "@keyframes a { from, to { transform: $move_ } }"
                 assert "$move_ $inner: ${look(css, "margin: 40px; $words; animation: a 1s infinite", inner, fonts)}" == "$move_ $inner: ${if shows && is_tilted { "BV5013 transform" } else { "" }}"
                 assert look("", "margin: 40px; $words; transform: $move_", inner, fonts) == ""
                 let faded = look("@keyframes a { from { opacity: 0.2 } to { opacity: 0.8 } }", "margin: 40px; $words; transform: $move_; animation: a 1s infinite", inner, fonts)
                 assert "faded $move_ $inner: $faded" == "faded $move_ $inner: ${if shows && is_tilted { "BV5013 transform" } else { "" }}"
+            }
+        }
+        // Text after a turn by 90, 180 or 270 degrees, if the box or a transform of the text puts it between two pixels.
+        for (own, is_moved) in [("line-height: 20px", false), ("position: relative; top: 12.5px", false), ("transform: translateY(3px)", false), ("transform: translateY(0.5px)", true), ("position: absolute; top: 50%; line-height: 19px; transform: translateY(-50%)", true)] {
+            for (place, is_off) in [("", false), ("translate(3px, 2px)", false), ("translate(0.5px, 0.5px)", true), ("translate(3.3px, 2.6px)", true)] {
+                for (turn, is_turned) in [("rotate(90deg)", true), ("rotate(180deg)", true), ("rotate(270deg)", true), ("rotate(0deg)", false)] {
+                    let all = "position: absolute; left: 40px; top: 40px; width: 90px; height: 50px; $words"
+                    let inner = "<div style=\"$own\">River</div>"
+                    let report = if is_turned && (is_moved || is_off) { "BV5013 transform" } else { "" }
+                    for moves in ["from, to { transform: $place $turn }", "from { opacity: 0.2 } to { opacity: 0.8 }"] {
+                        assert "$moves $place $turn $own: ${look("@keyframes a { $moves }", "$all; transform: $place $turn; animation: a 1s infinite", inner, fonts)}" == "$moves $place $turn $own: $report"
+                    }
+                    assert look("", "$all; transform: $place $turn", inner, fonts) == ""
+                }
             }
         }
         // A gradient with a hard edge differs under a scale and between two pixels too, and a soft one does not. An image is the

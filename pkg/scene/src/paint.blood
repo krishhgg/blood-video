@@ -1328,6 +1328,8 @@ priv struct HeldIn {
     has_cut: bool = false
     /// Whether it has text that shows something.
     has_text: bool = false
+    /// Whether text in it has a transform of its own that is more than a move by whole pixels.
+    has_moved_text: bool = false
     /// Whether it has an image.
     has_image: bool = false
     /// Whether it has a gradient in which a colour changes at once.
@@ -1460,7 +1462,10 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
                 area = mapped(m, area)
                 // One without a size shows nothing.
                 let is_more = (m[0] - 1.0).abs() > 0.000001 || m[1].abs() > 0.000001 || m[2].abs() > 0.000001 || (m[3] - 1.0).abs() > 0.000001 || is_part(m[4]) || is_part(m[5])
-                if is_more && out[child].painted > 0 && m[0] * m[3] != m[1] * m[2] { out[at].has_shift = true }
+                if is_more && m[0] * m[3] != m[1] * m[2] {
+                    out[at].has_shift = out[at].has_shift || out[child].painted > 0
+                    out[at].has_moved_text = out[at].has_moved_text || out[child].has_text
+                }
                 // A turned one can have its edges in both directions.
                 if m[1] != 0.0 || m[2] != 0.0 {
                     is_x = is_x || is_y
@@ -1474,6 +1479,7 @@ priv fn look_inside(p: Painter, moved: Vec<bool>) -> Vec<HeldIn> {
             out[at].has_shadow = out[at].has_shadow || out[child].has_shadow
             out[at].has_cut = out[at].has_cut || out[child].has_cut
             out[at].has_text = out[at].has_text || out[child].has_text
+            out[at].has_moved_text = out[at].has_moved_text || out[child].has_moved_text
             out[at].has_image = out[at].has_image || out[child].has_image
             out[at].has_hard = out[at].has_hard || out[child].has_hard
             out[at].has_shift = out[at].has_shift || out[child].has_shift
@@ -1509,21 +1515,24 @@ priv fn note_part_of_a_pixel(mut p: Painter, at: u64) {
     let is_cut = is_tilted && inside.has_cut
     let is_off = is_off_x || is_off_y
     let has_shift = inside.has_shift && is_off
-    let has_text = is_tilted && inside.has_text
+    // Chromium draws upright text on whole pixels, and turned text where it stands.
+    let is_turned = is_quarter || m[0] < 0.0 || m[3] < 0.0
+    let has_turned_text = is_turned && !is_tilted && (inside.has_moved_text || (is_off && inside.has_text))
+    let has_text = has_turned_text || (is_tilted && inside.has_text)
     let has_inner = is_tilted && (inside.has_image || inside.painted > 1)
     // Measured for the scale of the element itself, not for one around it. What is flat shows nothing.
     let own = numbers_of(p.matrix(at))
     let is_grown = (own[0] * own[0] + own[1] * own[1] - 1.0).abs() > 0.000001 || (own[2] * own[2] + own[3] * own[3] - 1.0).abs() > 0.000001
     let has_grown = inside.is_moved && is_grown && own[0] * own[3] != own[1] * own[2] && (inside.has_paint || inside.painted > 1 || inside.has_hard)
     let has_hard = inside.has_hard && (is_off || has_grown)
-    if !is_off && !is_round && !has_grown { return }
+    if !is_off && !is_round && !has_grown && !has_turned_text { return }
     let area = mapped(m, inside.reach)
     let reaches_out = !p.boxes[at].style.clips && inside.reach.left <= inside.reach.right && (area.left < p.page.left || area.right > p.page.right) && is_off
     // With only the opacity animated, a border around a background stayed above the line.
     let shares = inside.is_moved && ((is_off_x && inside.shares_x) || (is_off_y && inside.shares_y))
     if !reaches_out && !shares && !is_round && !inside.has_shadow && !is_cut && !has_shift && !has_hard && !has_text && !has_inner && !has_grown { return }
-    let how = if !inside.is_moved { "changes the opacity of this element, which is turned or stands between two pixels" } else if is_tilted { "turns this element" } else if is_round && !reaches_out && !shares && !is_off { "turns and scales this element" } else if has_grown && (!is_off || (!reaches_out && !shares && !inside.has_shadow && !has_shift)) { "scales this element" } else { "moves this element by a part of a pixel" }
-    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else if inside.has_shadow { "there is a shadow in it" } else if is_round { "there is a circle or a round border in it" } else if is_cut { "a box in it cuts off something" } else if has_shift { "something painted in it has a transform of its own that is not a move by whole pixels" } else if has_hard { "there is a gradient with a hard edge in it" } else if has_text { "there is text in it" } else if !has_inner { "something is painted in it, such as a border or a box" } else { "something is painted in it that has edges inside, such as an image or a box on a box" }
-    let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else if is_tilted || is_round || has_grown { "Compare this frame with a browser." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
+    let how = if !inside.is_moved { "changes the opacity of this element, which is turned or stands between two pixels" } else if is_tilted || (has_turned_text && !is_off && !is_round && !has_grown) { "turns this element" } else if is_round && !reaches_out && !shares && !is_off { "turns and scales this element" } else if has_grown && (!is_off || (!reaches_out && !shares && !inside.has_shadow && !has_shift)) { "scales this element" } else { "moves this element by a part of a pixel" }
+    let why = if reaches_out { "something in it reaches out of the picture on the left or right" } else if shares { "two painted edges in it lie on the same line, such as a border around a background" } else if inside.has_shadow { "there is a shadow in it" } else if is_round { "there is a circle or a round border in it" } else if is_cut { "a box in it cuts off something" } else if has_shift { "something painted in it has a transform of its own that is not a move by whole pixels" } else if has_hard { "there is a gradient with a hard edge in it" } else if has_turned_text { "text in it stands between two pixels after a turn by 90, 180 or 270 degrees" } else if has_text { "there is text in it" } else if !has_inner { "something is painted in it, such as a border or a box" } else { "something is painted in it that has edges inside, such as an image or a box on a box" }
+    let fix = if reaches_out { "Give the element `overflow: hidden`, or keep what is in it inside of the picture." } else if is_tilted || is_round || has_grown || !is_off { "Compare this frame with a browser." } else { "Compare this frame with a browser. If you see a difference, move the element by whole pixels." }
     p.found.warning("BV5013", "transform", "an animation $how, and $why, so the picture may differ. Look at the edges in it: they can be sharper or have another colour in Chromium", p.boxes[at].source.clone(), fix)
 }
