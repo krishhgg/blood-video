@@ -18,9 +18,9 @@ priv const SCALES_MISSED: [(str, u64, u32); 18] = [
     ("not pure, a ring on a box", 29, 1)
     ("pure, a shadow and its box", 2, 1)
     ("not pure, a shadow and its box", 5, 1)
-    ("other, a turn", 17, 3)
-    ("other, a skew", 24, 5)
-    ("place, a turn around", 97, 7)
+    ("other, a turn", 11, 3)
+    ("other, a skew", 20, 4)
+    ("place, a turn around", 90, 6)
     ("by chance 42", 1, 4)
     ("by chance 78", 20, 5)
     ("by chance 85", 43, 11)
@@ -70,9 +70,9 @@ test "clips inside each other have the bytes of Chromium" {
         }
         assert cases == 485 && equal == 369 && missed == CLIPS_MISSED.len()
         assert turned == [5, 458, 7]
-        assert round == [117, 2928, 57]
+        assert round == [117, 2926, 57]
         // The same on all machines, with any number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "982069866160c9d01d503a8f687bee2bd2c4a66862c56e05b58387bb61913d1c"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "aa581eaf4b44241f9a85398cd35f20b84c8193a46d8f5f958c26304ad5b887cd"
     }
 }
 
@@ -106,7 +106,7 @@ test "elements that are only scaled have the bytes of Chromium" {
         // 38 of the 54 differ. Two pixels of them by 2 steps, all others by 1.
         assert stretched == [54, 989, 2]
         assert turned == [9, 573, 50]
-        assert std.enc.hex_str(std.crypto.sha256(all)) == "4786f4e2a3da51c4724f1f09f0f9e4ae15f49964d25dde92f2b941aeecf5e5e1"
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "a0d2a3793c850f8d52998c16b8fd3384a6533641ae13a0c1dfc6199272e6a627"
     }
 }
 
@@ -121,7 +121,7 @@ priv const PAGES: [(str, u64, u32); 29] = [
     ("cell 4:13,30", 14, 2)
     ("cell 2:14,21", 2, 4)
     ("cell 3:4,24", 14, 2)
-    ("cell 3:1,25", 4, 5)
+    ("cell 3:1,25", 3, 2)
     ("cell 4:7,3", 0, 0)
     ("cell 3:17,19", 0, 0)
     ("cell 4:13,16", 2, 1)
@@ -132,7 +132,7 @@ priv const PAGES: [(str, u64, u32); 29] = [
     ("cell 2:1,5", 0, 0)
     ("cell 3:4,6", 2, 3)
     ("cell 4:17,11", 14, 1)
-    ("cell 1:15,29", 6, 11)
+    ("cell 1:15,29", 5, 11)
     ("cell 4:9,26", 12, 14)
     ("cell 1:0,15", 0, 0)
     ("cell 4:6,24", 0, 0)

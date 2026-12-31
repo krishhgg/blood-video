@@ -1,7 +1,8 @@
 import { createContext, type ReactNode } from "react";
 import createReconciler from "react-reconciler";
 import { DefaultEventPriority } from "react-reconciler/constants.js";
-import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh } from "./environment.ts";
+import { elementOfNode } from "./element.ts";
+import { cancelReactWork, doReactWork, handOverToProject, planReactWork, startNextFrameFresh, videoTime } from "./environment.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { type Fiber, meetMotion, motionProblems } from "./motion.ts";
 import { type Diagnostic, refuse, type SourcePosition } from "./problem.ts";
@@ -37,7 +38,7 @@ function hasFallback(fiber: Fiber): boolean {
 const nothing = () => {};
 let priority = 0;
 
-/** What a ref gets. There is no DOM element, so using it is reported instead of giving undefined. */
+/** What a ref gets if the time does not follow the video. There is no DOM element, so using it is reported instead of giving undefined. */
 function publicInstance(node: HostNode): object {
   const tag = node instanceof HostElement ? node.tag : "text";
   const source = node instanceof HostElement ? node.source : null; // Not in the report: one that held the node was freed late in a WebAssembly build of QuickJS.
@@ -72,17 +73,17 @@ const reconciler = createReconciler({
   supportsPersistence: false,
   supportsHydration: false,
   isPrimaryRenderer: true,
-  createInstance(type: string, props: Props, _root: unknown, _context: unknown, fiber: Fiber) {
+  createInstance(type: string, props: Props, _root: unknown, isInSvg: boolean, fiber: Fiber) {
     if (type === PORTAL) refusePortal(props, fiber);
     if (type === "") refuse("componentProp", "an element without a name", "a tag cannot be empty", "Check the value that is used as the tag.", sourceOf(props));
-    return new HostElement(type, props);
+    return new HostElement(type, props, isInSvg || type === "svg");
   },
   createTextInstance: (text: string) => new HostText(text),
   appendInitialChild: (parent: Container, child: HostNode) => append(parent, child),
   finalizeInitialChildren: () => false,
   // Text that is an only child belongs to its element, which saves React a whole component for it.
   shouldSetTextContent: (_type: string, props: Props) => onlyText(props) !== null,
-  resetTextContent: (node: HostElement) => void (node.children = NO_NODES),
+  resetTextContent: (node: HostElement) => node.clear(),
   appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
   appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),
   insertBefore: place,
@@ -96,9 +97,11 @@ const reconciler = createReconciler({
   unhideInstance: (node: HostElement) => node.setHidden(false),
   hideTextInstance: (node: HostText) => void (node.hidden = true),
   unhideTextInstance: (node: HostText) => void (node.hidden = false),
-  getRootHostContext: () => null,
-  getChildHostContext: (context: null) => context,
+  // Whether the children are in SVG. https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point
+  getRootHostContext: () => false,
+  getChildHostContext: (isInSvg: boolean, type: string) => (type === "svg" ? true : type === "foreignObject" ? false : isInSvg),
   getPublicInstance: (node: HostNode) => {
+    if (videoTime !== null && node instanceof HostElement) return elementOfNode(node);
     const known = instances.get(node) ?? publicInstance(node);
     instances.set(node, known);
     return known;

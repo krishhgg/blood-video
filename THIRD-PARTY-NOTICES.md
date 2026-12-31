@@ -4,7 +4,7 @@ Each part of the repository keeps its notices in a file next to the code. A file
 
 - [benchmarks/js/THIRD-PARTY-NOTICES.md](benchmarks/js/THIRD-PARTY-NOTICES.md): React inside the built benchmark scripts
 - [fixtures/THIRD-PARTY-NOTICES.md](fixtures/THIRD-PARTY-NOTICES.md): fonts, and what the test projects install
-- [packages/THIRD-PARTY-NOTICES.md](packages/THIRD-PARTY-NOTICES.md): React, which goes into every bundled project, and the npm packages for development
+- [packages/THIRD-PARTY-NOTICES.md](packages/THIRD-PARTY-NOTICES.md): React, which goes into every bundled project, Tailwind CSS, and the npm packages for development
 - [pkg/THIRD-PARTY-NOTICES.md](pkg/THIRD-PARTY-NOTICES.md): the Blood standard packages
 - [pkg/codecs/THIRD-PARTY-NOTICES.md](pkg/codecs/THIRD-PARTY-NOTICES.md): libvpx and libopus, which a script builds from source
 - [pkg/draw/THIRD-PARTY-NOTICES.md](pkg/draw/THIRD-PARTY-NOTICES.md): where its reference data comes from
