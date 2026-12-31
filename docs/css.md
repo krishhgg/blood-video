@@ -83,6 +83,7 @@ One use of `inherit` is reported. A background, shadow or border that has the pa
 | `overflow` | `visible`, `hidden` |
 | `clip-path` | `none`, `inset()` also with `round`, `circle()`, `ellipse()`. See [Cutting with a shape](#cutting-with-a-shape). |
 | `clip` | `auto`, `rect()` |
+| `visibility` | `visible`, `hidden`. See [Hidden elements](#hidden-elements). |
 | `z-index` | `auto`, integer |
 | `flex-direction`, `flex-wrap`, `flex-grow`, `flex-shrink`, `flex-basis`, `flex`, `flex-flow` | all but content sizes such as `max-content` |
 | `gap`, `row-gap`, `column-gap` | length, `%`, `normal` |
@@ -187,6 +188,17 @@ An element with a shape cannot have a `backdrop-filter` of its own (BV5010). An 
 `polygon()` with `round`, `path()`, `url()`, `rect()`, `xywh()`, a box such as `content-box`, and a middle that counts from an edge, as in `at right 5px top 0`, are BV2002. On an element in a line of text it is BV5001. Keyframes can go from one shape to another of the same kind. Two polygons need the same number of points and the same rule, `nonzero` or `evenodd`; otherwise the shape changes in the middle, as in a browser. Between `none` and a shape they are BV2006.
 
 `clip`, the older property that `sr-only` of Tailwind 3 uses, works in the same way: a rectangle that leaves nothing hides the box, every other one is BV5010. As in a browser, it does nothing on an element that is not absolute.
+
+### Hidden elements
+
+An element with `visibility: hidden` keeps its place and its size, in lines of text and in flex boxes too, and paints nothing of its own. Children inherit it, and one with `visible` can be seen again. That is [CSS Display 4, section 6](https://www.w3.org/TR/css-display-4/#visibility). What we recorded in Chromium:
+
+- `opacity`, `filter`, `clip-path`, `overflow` and `transform` of a hidden element still act on what can be seen in it.
+- Its `backdrop-filter` and its mask do not act as usual. So they are BV5010, if something in the element can be seen.
+- It does not cover the background under it.
+- In keyframes, an element can be seen all the way between `hidden` and `visible`, in both directions.
+
+Nothing is reported about how a hidden element would be painted. What is about its size still is, such as an image that is missing (BV5003). `collapse` and `force-hidden` are BV2002.
 
 ### What one may not expect
 
@@ -364,10 +376,12 @@ In a browser they run by a clock. An animation takes the time of the video inste
 `lay_out(…, time, before)` takes the time of the frame in ms, `n * 1000 / fps`, and what `Laid.styled` gave for the frame before. Only frame 0 has none, and then nothing is left of another video. Frames that are not drawn still count: `style_only` finds their styles and nothing else. `Laid.uses_time()` says whether a frame needs any of this. Without a time, an animation is BV2006 if its `@keyframes` exist, and it has a duration or a fill mode.
 
 - **An animation starts** in the first frame that has its element, or its name in `animation-name`. It keeps its start as long as both stay, also if the list or the duration changes. It starts anew after `display: none`, on the element or around it, and after the element was put in another place.
-- **The rules** are those of [CSS Animations Level 1](https://www.w3.org/TR/css-animations-1/) and [Web Animations](https://www.w3.org/TR/web-animations-1/): the delay, also a negative one, the count, the direction, the fill mode, `paused`, and easing functions, also in a keyframe. Exactly at its end an animation is over.
+- **The rules** are those of [CSS Animations Level 1](https://www.w3.org/TR/css-animations-1/) and [Web Animations](https://www.w3.org/TR/web-animations-1/): the delay, also a negative one, the count, the direction, the fill mode, `paused`, and easing functions, also in a keyframe. Exactly at its end an animation is over. Before the start and after the end `steps()` has not made the step that is exactly there ([CSS Easing 1](https://www.w3.org/TR/css-easing-1/#step-easing-algo), the "before flag"). In Chromium that is still so exactly at the start, if there is a delay and a `backwards` fill, and we do the same.
 - **Values between two keyframes:** numbers, lengths and shares, colours in sRGB, shadows, and transforms whose functions are of the same kind one by one. Words change in the middle. A colour from `hsl()` is rounded before it is mixed, so a channel can be 1 of 255 off.
 - **BV2006 names what is left out:** `font-size`, `display`, custom properties and `all` in a keyframe, different values of `background-image`, transforms that do not fit together, `animation-composition` other than `replace`, animations of the page around the video, and `@keyframes` of which one with the same name is in a condition that is not known. A property or a value that is not supported elsewhere is not in a keyframe either.
 - An element whose `opacity` or `transform` is animated is painted as one group from its start to its end, also where the value does nothing.
+
+`steps.jsonl` has 672 animations with `steps()`, each right before, at and after its start, and after its end. All 3,360 values match.
 
 `moves.jsonl` has 1,380 animations and styles with what Chromium computes at 1 to 16 times each: timing, easing, keyframes and pairs of values for 35 properties, sums, and unset variables. 1,246 of them give the same 12,130 values, and 134 are reported, because their transforms do not fit together or their pictures change. Both files with keyframes are from Chromium on arm64, and the same scripts gave the same files on x86-64.
 
@@ -385,7 +399,9 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `pkg/scene/testdata/record_css.mjs` puts values together from pieces, with a fixed seed, and records what Chrome Headless Shell 161.0.8219.4 does with them: whether it takes the value, and the computed colour. The tests compare all of them. Whatever we read, Chromium must take, and each value that Chromium takes and we refuse belongs to a gap named on this page.
 
-`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 71 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+`record_boxes.mjs` makes random trees of boxes with random styles and records where the same browser puts each border box. The tests allow a difference of 1/32 px in a few of them, because Chromium rounds some shares the other way. All 84 pages in `fixtures/layout` must match exactly, with every line of text, and every glyph within 1/32 px.
+
+`record_visibility.mjs` records what is hidden in 400 random cases of an element and its child, with style sheets, `inherit` and the like, and animations, at 15 times each. Of the 6,000 values 5,175 match, and 825 are reported, because a keyframe has `revert`. It also records which changes start a transition.
 
 `record_breaks.mjs` records where the browser breaks lines in 9,732 short texts: every kind of character next to every other one, every character we know between letters, numbers and spaces, signs before brackets and low quotes, and random ones. In 4,436 of them the first characters fit on the line, because a hyphen at the start of a line keeps what follows it. `record_text.mjs` makes random texts in random boxes, and records the boxes and the characters, place and width of every line. `text.txt` has 400 of them. `edges.txt` has 150 with elements that start and end with spaces, in boxes that are as wide as a part of their text or a few 1/64 px more or less. `spacing.txt` has 296 with letter spacing on texts such as "1 000" with a narrow space, over line breaks and elements. `fits.txt` has layouts where 1/64 px decides whether a line fits. `lines.txt` has the shortest layouts we found that go wrong without one of our rules.
 

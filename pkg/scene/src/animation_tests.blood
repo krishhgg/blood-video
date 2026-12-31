@@ -106,6 +106,27 @@ test "animations are where they are in Chromium" {
     }
 }
 
+@derive(std.Json)
+priv struct StepCase { keyframes: str, animation: str, values: Vec<f64> }
+
+test "steps before the start and after the end are as in Chromium" {
+    provide { std.sys.Host } {
+        let bad: Vec<str> = []
+        let count = 0u64
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/steps.jsonl")?.lines() {
+            let one: StepCase = std.json.decode(line)?
+            let found = Findings { list: [] }
+            let styles = styles_at("@keyframes a { ${one.keyframes} }", "animation: ${one.animation}", [0.0, 999.0, 1000.0, 1001.0, 9000.0], mut found)?
+            let near = [(styles[i].opacity - one.values[i]).abs() < 0.0001 for i in 0..styles.len()]
+            if near != [true, true, true, true, true] || !found.list.is_empty() { bad.push(line.clone()) }
+            count += 1
+        }
+        if bad.len() > 12 { bad.truncate(12) }
+        assert std.text.join(bad, "\n") == ""
+        assert count == 672
+    }
+}
+
 /// The opacity of element 1 in each frame at 30 fps, in thousandths, and `-` where it is not displayed. `changes` are the
 /// frames and what a message for them does. Element 2 is around it.
 priv fn opacities(css: str, frames: u64, changes: Vec<(u64, Vec<bvideo.contract.Op>)>) -> str fails { BadScene } {

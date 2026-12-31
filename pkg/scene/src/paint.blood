@@ -27,7 +27,7 @@ priv struct Site {
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found, .. } = move laid
     follow_tracks(mut boxes, placed, mut found)
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), blank: blanks_of(boxes), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, .. } = move p
@@ -53,6 +53,8 @@ priv struct Painter {
     placed: Vec<Placed>
     lines: Vec<Lines>
     sites: Vec<Site>
+    /// Whether `visibility` hides a box and all that is in it.
+    blank: Vec<bool>
     page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
@@ -166,6 +168,17 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     out
 }
 
+/// Children come after their parents.
+priv fn blanks_of(boxes: Vec<LayoutBox>) -> Vec<bool> {
+    let out = Vec.filled(boxes.len(), false)
+    for i in 0..boxes.len() {
+        let at = boxes.len() - 1 - i
+        let b = boxes[at]
+        out[at] = b.style.text.is_hidden && b.children.all({ child => out[child] }) && b.paragraph.looks.all({ k => k.style.text.is_hidden })
+    }
+    out
+}
+
 /// CSS 2.2, appendix E.
 fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || p.boxes[at].is_root || is_group(p.boxes[at].style) || p.layer(at).is_some() }
 
@@ -182,6 +195,7 @@ fn Painter.is_raised(p: Painter, at: u64) -> bool { p.boxes[at].style.position !
 /// The raised boxes in a box that belong to its context, with their z-index, in document order.
 fn Painter.raised(p: Painter, at: u64, mut out: Vec<(i64, u64)>) {
     for child in p.boxes[at].children {
+        if p.blank[child] { continue }
         // Boxes in it that belong to this context are cut away too.
         if p.rect_leaves(child) is .Some(false) { continue }
         if p.is_raised(child) { out.push((p.layer(child) ?? 0, child)) }
@@ -205,7 +219,7 @@ fn Painter.check_rect(mut p: Painter, at: u64) {
 /// A stacking context.
 fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     // Nothing of it can be seen.
-    if p.boxes[at].style.opacity == 0.0 { return }
+    if p.boxes[at].style.opacity == 0.0 || p.blank[at] { return }
     if !p.boxes[at].style.clip.is_empty() {
         let (x, y, w, h) = p.edges(at)
         let outline = p.boxes[at].style.clip[0].outline(x, y, w, h)
@@ -215,6 +229,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     }
     if p.rect_leaves(at) is .Some(false) { return }
     p.check_rect(at)
+    let before = p.seen
     let outer = p.enter(at)
     p.decorate(images, at)
     let raised: Vec<(i64, u64)> = []
@@ -225,6 +240,11 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     p.contents(images, faces, at)
     for (z, child) in raised { if z >= 0 { p.raise(images, faces, child) } }
     p.leave(at, outer)
+    // Recorded: a hidden element does not change its backdrop, and its mask only cuts, but not in every case.
+    let s = p.boxes[at].style
+    if s.text.is_hidden && p.seen > before && (s.mask.is_some() || !s.backdrop.is_empty()) {
+        p.refuse(at, "visibility", "a hidden element with a mask or a `backdrop-filter` is not supported if something in it can be seen", "Put the mask or the `backdrop-filter` on an element that is not hidden.")
+    }
 }
 
 fn Painter.raise(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
@@ -249,7 +269,7 @@ fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
 fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if p.boxes[at].content == .Flex { return }
     for child in p.boxes[at].children.clone() {
-        if p.is_raised(child) { continue }
+        if p.is_raised(child) || p.blank[child] { continue }
         p.decorate(images, child)
         p.blocks(images, child)
     }
@@ -264,7 +284,7 @@ fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, a
     }
     let is_flex = p.boxes[at].content == .Flex
     for child in p.boxes[at].children.clone() {
-        if p.is_raised(child) { continue }
+        if p.is_raised(child) || p.blank[child] { continue }
         if is_flex { p.atom(images, faces, child) } else { p.contents(images, faces, child) }
     }
 }
@@ -625,7 +645,7 @@ priv fn times(m: [f64; 6], n: [f64; 6]) -> [f64; 6] {
 
 /// Shadow, background and border of a box.
 fn Painter.decorate(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
-    if p.boxes[at].is_anonymous || at == 0 { return }
+    if p.boxes[at].is_anonymous || at == 0 || p.boxes[at].style.text.is_hidden { return }
     let s = p.boxes[at].style
     let (_, _, w, h) = p.edges(at)
     let has_border = s.border != NO_BORDERS
@@ -836,7 +856,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
     for child in p.boxes[at].children {
         let s = p.boxes[child].style
         if p.is_raised(child) || s.clips { continue }
-        if s.corners == SQUARE {
+        if s.corners == SQUARE && !s.text.is_hidden {
             let is_filled = !s.clips_to_text && (is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false }))
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
             if p.boxes[child].content is .Image { image, .. } { if images[image].opaque && encloses(p.raw(child, p.placed[child].border, p.placed[child].padding), area) { return true } }
@@ -968,7 +988,7 @@ fn Painter.is_decoration_seen(mut p: Painter, at: u64, has_background: bool) -> 
 fn Painter.image(mut p: Painter, images: Vec<ImageFacts>, at: u64, image: u64) {
     let (x, y, w, h) = p.content_box(at)
     let (width, height) = (images[image].width, images[image].height)
-    if w == 0 || h == 0 || width == 0 || height == 0 { return }
+    if w == 0 || h == 0 || width == 0 || height == 0 || p.boxes[at].style.text.is_hidden { return }
     p.clip_to(p.sites[at].clips.clone(), at)
     let shape = p.shape(at)
     let is_round = shape.radii != SQUARE_RADII
@@ -1043,7 +1063,7 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
 fn Painter.has_stroke(p: Painter, at: u64) -> bool {
     let open = [at].to_vec()
     while open.try_pop() is .Some(place) {
-        if p.lines[place].pieces.any({ piece => piece.stroke != .None }) { return true }
+        if p.lines[place].pieces.any({ piece => piece.stroke != .None && !piece.is_hidden }) { return true }
         open.append_cloned(p.boxes[place].children)
     }
     false
@@ -1077,6 +1097,7 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
         }
         if s.opacity < 1.0 && is_there { p.refuse_inline_opacity(source) }
         if s.layer.is_some() && is_there { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
+        if s.text.is_hidden { continue }
         for i in 0..p.lines[at].fragments.len() {
             let fragment = p.lines[at].fragments[i]
             if fragment.look != look { continue }
@@ -1105,13 +1126,13 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
             .Text { node, .. } => {
                 for i in 0..p.lines[at].pieces.len() {
                     let piece = p.lines[at].pieces[i]
-                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
+                    if piece.node == node && !piece.glyphs.is_empty() && !piece.is_hidden { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
                 }
             },
             .Open { look, .. } => {
                 let k = p.boxes[at].paragraph.looks[look]
                 let s = k.style
-                if s.background.a == 0.0 { continue }
+                if s.background.a == 0.0 || s.text.is_hidden { continue }
                 for i in 0..p.lines[at].fragments.len() {
                     let fragment = p.lines[at].fragments[i]
                     if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, is_text: false, i, color: s.background }) }

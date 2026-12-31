@@ -310,6 +310,7 @@ priv fn changes_between(a: Style, b: Style) -> Vec<str> {
     if a.backdrop != b.backdrop { out.push("backdrop-filter") }
     if a.clip != b.clip && can_mix_clips(a.clip, b.clip) { out.push("clip-path") }
     if a.rect != b.rect && can_mix_rects(a.rect, b.rect) { out.push("clip") }
+    if a.text.is_hidden != b.text.is_hidden { out.push("visibility") }
     if a.opacity != b.opacity { out.push("opacity") }
     // Chromium keeps the word, also where both are the same colour.
     if a.background_is_current != b.background_is_current || (!a.background_is_current && a.background != b.background) { out.push("background-color") }
