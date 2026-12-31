@@ -185,6 +185,8 @@ priv struct Fence {
     outside: u64
     /// Where it lies on the surface, if it is a box there.
     exact: Option<Bounds>
+    /// The box around it on the surface, if it has round corners and is upright.
+    around: Option<Bounds> = .None
     /// The transforms and the groups that were open.
     space: (u64, u64)
     /// Whether something was drawn that needed this clip. Then clips inside it no longer become one with it.

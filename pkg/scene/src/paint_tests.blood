@@ -337,6 +337,25 @@ test "a backdrop that a clip between two pixels cuts off gets a warning" {
     }
 }
 
+priv fn cutting(style: str, inside: str) -> str { "<div style=\"position: relative; width: 80px; height: 50px; overflow: hidden; $style\">$inside</div>" }
+
+priv fn moved_by(by: str, inside: str) -> str { "<div style=\"transform: translate($by, 0); width: 80px\">$inside</div>" }
+
+test "a backdrop in several boxes that cut parts of pixels gets a warning" {
+    let (nine, three) = ("border-radius: 9px", "border-radius: 3px")
+    let inner = glass("left: 10px", "")
+    for (html, wanted) in [
+        (moved_by("0.3px", cutting(nine, cutting(three, inner))), true), (moved_by("0.3px", cutting(nine, cutting("", inner))), true), (moved_by("0.3px", cutting("", cutting(nine, inner))), true), (cutting(nine, moved_by("0.3px", cutting("", inner))), true)
+        // On whole pixels, with one box, or with a square one on whole pixels around it.
+        (moved_by("1px", cutting(nine, cutting(three, inner))), false), (cutting(nine, cutting(three, inner)), false), (moved_by("0.3px", cutting(nine, inner)), false), (cutting("", moved_by("0.3px", cutting(nine, inner))), false)
+        // Without a round corner, and if nothing of it can be seen.
+        (moved_by("0.3px", cutting("", cutting("", inner))), false), (moved_by("0.3px", cutting(nine, cutting(three, glass("left: 10px; opacity: 0", "")))), false)
+    ] {
+        let found = painted_reports([], html)?
+        assert "$html: ${std.text.join(found, ", ")}" == "$html: ${if wanted { "BV5013 backdrop-filter" } else { "" }}"
+    }
+}
+
 test "a scaled backdrop with an edge between two pixels gets a warning" {
     let box = "left: 0; width: 40px; height: 30px; background-color:"
     for (around, style, wanted) in [

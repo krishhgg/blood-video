@@ -220,7 +220,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     shape = shape_of_box(to, w, h)
                 }
                 let sides = within(sides_around(fences, outside, groups), sides_of(shape))
-                fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, exact, outside, space, used: .No })
+                fences.push(Fence { area: common(room_of(fences, outside, w, h), area_of(shape, w)), sides, frame, exact, around: if is_axial(matrix) && exact is .None { .Some(moved(Bounds { from: frame.from, to: frame.to }, matrix)) } else { .None }, outside, space, used: .No })
                 steps.push(Step.PushClip { shape, outside })
             },
             .PopClip => {
@@ -285,6 +285,10 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
             },
             .PushBackdrop { shape, functions, opacity } => {
                 let edges = edges_of_clips(fences, groups, w, h)
+                let clips = clips_of_group(fences, steps, groups, w, h)
+                let rounds = clips.filter({ c => c.1 }).len()
+                // One round clip cuts the contents twice, if its corners are parts of circles.
+                let twice: Vec<Shape> = if rounds == 1 && has_circles(fences, groups) { [c.0.clone() for c in clips if c.1] } else { [] }
                 if edges is .Some(b) { push_box(mut fences, mut steps, b, .Whole, groups, i, w, h)? }
                 before = steps.len()
                 let boxes = if edges is .Some(_) { 1u64 } else { 0 }
@@ -297,7 +301,18 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     if pane_of(bounds_of(shape.rect), matrix) is .Some(pane) {
                         let rest = pane.rest
                         between = pane_of(all, matrix)
-                        if prepare_behind(mut plan, steps, groups, fences.len(), functions, pane, Spot { x: matrix.a, y: matrix.d }, room, i, w, h)? is .Some((number, area)) {
+                        // Of several round clips only the outermost one cuts the result. The others cut it like their boxes.
+                        let kept: Vec<Shape> = []
+                        let has_round = false
+                        if rounds > 1 { for (one, is_round, box) in clips {
+                            kept.push(if is_round && has_round { box.clone() } else { one.clone() })
+                            if is_round { has_round = true }
+                        } }
+                        let clips_before = fences.len()
+                        push_shapes(mut fences, mut steps, kept, if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }, groups, i, w, h)?
+                        let sight = room_of(fences, fences.len(), w, h)
+                        before = steps.len()
+                        if prepare_behind(mut plan, steps, groups, fences.len(), functions, pane, Spot { x: matrix.a, y: matrix.d }, sight, i, w, h)? is .Some((number, area)) {
                             // Like a clip with this box, moved back to where the picture begins.
                             let around = Matrix { e: matrix.e - rest.x, f: matrix.f - rest.y, ..matrix }
                             let cut = outline_of_clip(frame_of(shape), around, begin.turns + outer.len() > 1, w, h)
@@ -309,6 +324,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                             count_step(list.commands[i], i, steps, mut groups, mut fences, cull, matrix, w, h)
                             before = steps.len()
                         }
+                        while fences.len() > clips_before { pop_box(mut fences, mut steps, groups) }
+                        before = steps.len()
                     }
                 }
                 if between is .Some(pane) && (pane.rest.x > 0.0 || pane.rest.y > 0.0) && !is_one_box(list, i, shape.rect) && !has_text(list, i, matrix, w, h) {
@@ -319,7 +336,14 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                     if hard && edges is .Some(b) { push_box(mut fences, mut steps, b, .Middle, groups, i, w, h)? }
                     let (end, part) = prepare_part(mut d, list, mut plan, [], .Moved { pane, cut }, Start { at: i + 1, matrix: around, turns: begin.turns + outer.len(), width: w, height: h, filters: begin.filters + 1, faint }, room)?
                     next = end + 1
-                    if part is .Some((number, area)) { steps.push(Step.Part { part: number, area, weight, plain: false, shape: .None }) }
+                    if part is .Some((number, area)) {
+                        push_shapes(mut fences, mut steps, twice, fences.len(), groups, i, w, h)?
+                        before = steps.len()
+                        steps.push(Step.Part { part: number, area, weight, plain: false, shape: .None })
+                        count_step(list.commands[i], i, steps, mut groups, mut fences, cull, matrix, w, h)
+                        for _ in twice { pop_box(mut fences, mut steps, groups) }
+                        before = steps.len()
+                    }
                     if boxes > 0 {
                         if steps.len() > before { count_step(list.commands[i], i, steps, mut groups, mut fences, cull, matrix, w, h) }
                         if hard { pop_box(mut fences, mut steps, groups) }
@@ -336,6 +360,8 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                         }
                     }
                     inside += 1
+                    push_shapes(mut fences, mut steps, twice, fences.len(), groups, i, w, h)?
+                    boxes += twice.len()
                     extra.push(boxes)
                     begin_group(mut groups, mut steps, opacity, [], i, fences, w, h)
                     groups[groups.len() - 1].split = false

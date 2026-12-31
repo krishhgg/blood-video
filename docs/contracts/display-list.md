@@ -138,6 +138,9 @@ They are elements with the CSS property `backdrop-filter`. What lies behind such
   - The last column and row are left out if `shape` itself does not reach them.
   - Everything is drawn where it is, as in any other group, if a DrawGlyphs in the contents can be seen, or if they are only one square box in one colour that covers `shape`. A DrawGlyphs in a PushBackdrop inside does not count.
   - With such a DrawGlyphs, and without a scale or a round clip, the contents are cut once more at the exact edges of the box and of all that sticks out of it. An edge there counts twice. If a whole column or row is cut off, the middle of the pixel decides here too.
+- **Clips with round corners** in the same group as the PushBackdrop:
+  - One, with corners that are parts of circles: it cuts the contents twice, and the result once. With elliptical corners it cuts both once.
+  - Several: each cuts the contents once. Only the outermost round one cuts the result with its corners. Of the others the result keeps all pixels that their boxes touch.
 - **Clips whose sides lie between two pixels,** if all of them in the same group are square and upright:
   - They leave all pixels whole that they touch, for the result and for the contents. If they cut off a whole column or row of the contents, and nothing is scaled, the middle of the pixel decides for the contents.
   - In a PushLayer with an opacity below 1 and a PushBackdrop in it, all else is cut too: clips around it and in it leave the share of a pixel that lies inside of them, and not quarters. On a side where what is in the clip ends inside of it or at it, the clip does not cut at all, so an edge that both have counts once.

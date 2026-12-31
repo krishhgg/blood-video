@@ -91,9 +91,10 @@ priv const MOST_OPEN_IN_A_BOX: u64 = 3
 @derive(Copy, Eq)
 priv struct Extent { left: f64, top: f64, right: f64, bottom: f64 }
 
-/// `is_thin` if a clip in it is thinner than half a pixel, but shows a whole one.
+/// `is_thin` if a clip in it is thinner than half a pixel, but shows a whole one. `soft` counts the clips that can cut a part of a
+/// pixel: `is_round` if one has round corners, and `is_between` if one ends between two pixels.
 @derive(Copy)
-priv struct Cut { area: Extent, is_thin: bool }
+priv struct Cut { area: Extent, is_thin: bool, soft: u64 = 0, is_round: bool = false, is_between: bool = false }
 
 priv const EVERYWHERE: Extent = Extent { left: -1e12, top: -1e12, right: 1e12, bottom: 1e12 }
 
@@ -315,8 +316,9 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
     }
     if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "before it in the same group") }
     p.commands.push(.PushBackdrop { shape: p.shape(at), functions: s.backdrop.clone(), opacity: f(s.opacity) })
-    let c = p.cut().area
-    p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c) { .Some(c) } else { .None }, false))
+    let c = p.cut()
+    if s.opacity > 0.0 && c.soft > 1 && c.is_round && c.is_between { p.warn_of_round_clips(at) }
+    p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c.area) { .Some(c.area) } else { .None }, false))
     p.note_cut(at, p.raw(at, Edges {}, Edges {}))
 }
 
@@ -340,6 +342,10 @@ fn Painter.warn_of_cut_backdrop(mut p: Painter, at: u64) {
 
 fn Painter.warn_of_scaled_backdrop(mut p: Painter, at: u64) {
     p.found.warning("BV5013", "backdrop-filter", "this element is scaled, and one of its edges lies between two pixels here, so the picture may differ. Look at its edges and at what is in it", p.boxes[at].source.clone(), "Put the scale on an element inside of the one with `backdrop-filter`, or give it its final size without a scale.")
+}
+
+fn Painter.warn_of_round_clips(mut p: Painter, at: u64) {
+    p.found.warning("BV5013", "backdrop-filter", "several boxes with `overflow: hidden` are around this element, with round corners, and one of them lies between two pixels here, so the picture may differ. Look at the corners and edges of those boxes", p.boxes[at].source.clone(), "Use one box with `overflow: hidden`, or move the boxes to whole pixels.")
 }
 
 /// Whether a side is not on a whole pixel.
@@ -436,7 +442,11 @@ fn Painter.clip_to(mut p: Painter, wanted: Vec<u64>, at: u64) {
         let shape = p.cut_shape(clip)
         p.push_clip(clip, "overflow", shape)
         let area = mapped(p.map(), p.raw(clip, p.placed[clip].border, Edges {}))
-        p.cuts.push(Cut { area: both(p.cut().area, area), is_thin: p.cut().is_thin || p.is_cut_thin(clip) })
+        let (around, is_round, is_between) = (p.cut(), shape.radii != SQUARE_RADII, ends_between_pixels(area))
+        p.cuts.push(Cut {
+            area: both(around.area, area), is_thin: around.is_thin || p.is_cut_thin(clip)
+            soft: around.soft + (if is_round || is_between { 1 } else { 0 }), is_round: around.is_round || is_round, is_between: around.is_between || is_between
+        })
         p.open.push(clip)
         p.check_reach(clip, area)
         p.check_depth(clip, "overflow")

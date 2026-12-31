@@ -139,7 +139,7 @@ priv fn push_box(mut fences: Vec<Fence>, mut steps: Vec<Step>, b: Bounds, how: S
     let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
     let middle: fn(f64) -> f64 = { v => (v + 0.5).floor() }
     let to = match how {
-        .Whole => Bounds { from: Spot { x: (b.from.x + NEAR).floor(), y: (b.from.y + NEAR).floor() }, to: Spot { x: (b.to.x - NEAR).ceil(), y: (b.to.y - NEAR).ceil() } },
+        .Whole => whole_pixels(b),
         .Exact => b,
         .Middle => Bounds { from: Spot { x: middle(b.from.x), y: middle(b.from.y) }, to: Spot { x: middle(b.to.x), y: middle(b.to.y) } },
     }
@@ -148,6 +148,46 @@ priv fn push_box(mut fences: Vec<Fence>, mut steps: Vec<Step>, b: Bounds, how: S
     // No other clip becomes one with it.
     fences.push(Fence { area, sides: sides_of(shape), frame: Frame { from: to.from, to: to.to, radii: SQUARE }, outside: base, exact: .Some(to), space: (0xffff_ffff, 0), used: .WithAll })
     steps.push(Step.PushClip { shape, outside: base })
+}
+
+/// The clips in the innermost open group, the outer ones first, whether each has round corners, and all pixels that its box touches.
+priv fn clips_of_group(fences: Vec<Fence>, steps: Vec<Step>, groups: Vec<Group>, w: u32, h: u32) -> Vec<(Shape, bool, Shape)> {
+    let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+    if fences.len() == base || !fences[base..].any({ f => f.frame.radii != SQUARE }) { return [] }
+    let open: Vec<u64> = []
+    for i in 0..steps.len() { if steps[i] is .PushClip { .. } { open.push(i) } else if steps[i] is .PopClip { open.truncate(open.len() - 1) } }
+    let out: Vec<(Shape, bool, Shape)> = []
+    let at = fences.len()
+    while at > base {
+        if steps[open[at - 1]] is .PushClip { shape, .. } {
+            let box = if fences[at - 1].around is .Some(b) { shape_of_box(whole_pixels(b), w, h) } else { shape.clone() }
+            out.push((shape.clone(), fences[at - 1].frame.radii != SQUARE, box))
+        }
+        at = fences[at - 1].outside
+    }
+    out.reverse()
+    out
+}
+
+/// All pixels that a box touches.
+priv fn whole_pixels(b: Bounds) -> Bounds { Bounds { from: Spot { x: (b.from.x + NEAR).floor(), y: (b.from.y + NEAR).floor() }, to: Spot { x: (b.to.x - NEAR).ceil(), y: (b.to.y - NEAR).ceil() } } }
+
+/// Whether the round corners of the clips in the innermost open group are parts of circles.
+priv fn has_circles(fences: Vec<Fence>, groups: Vec<Group>) -> bool {
+    let base = if groups.is_empty() { 0 } else { groups[groups.len() - 1].fences }
+    fences[base..].all({ f => [f.frame.radii.top_left, f.frame.radii.top_right, f.frame.radii.bottom_right, f.frame.radii.bottom_left].all({ r => (r.x - r.y).abs().to_f64() < NEAR }) })
+}
+
+/// Opens clips with these shapes inside each other, the first one in the first `outside` open ones.
+priv fn push_shapes(mut fences: Vec<Fence>, mut steps: Vec<Step>, shapes: Vec<Shape>, outside: u64, groups: Vec<Group>, command: u64, w: u32, h: u32) -> () fails { Error } {
+    let inside = outside
+    for shape in shapes {
+        if (fences.len() + 1) * w.to_u64() * BAND > MAX_CLIP_BYTES { fail Error.TooManyClips { command } }
+        let none = Spot { x: 0.0, y: 0.0 }
+        fences.push(Fence { area: common(room_of(fences, inside, w, h), area_of(shape, w)), sides: within(sides_around(fences, inside, groups), sides_of(shape)), frame: Frame { from: none, to: none, radii: SQUARE }, outside: inside, exact: .None, space: (0xffff_ffff, 0), used: .WithAll })
+        steps.push(Step.PushClip { shape: shape.clone(), outside: inside })
+        inside = fences.len()
+    }
 }
 
 /// Closes such a clip. Those that it stood for count as used.
