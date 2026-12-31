@@ -56,6 +56,23 @@ priv fn mux(move tracks: Vec<bvideo.contract.Track>, packets: Vec<(u32, bvideo.c
     join(media, pieces)
 }
 
+/// Like `mux`, but adds each track only when its first packet comes.
+priv fn mux_late(move tracks: Vec<bvideo.contract.Track>, packets: Vec<(u32, bvideo.contract.Packet)>) -> Vec<u8> fails { bvideo.contract.MediaError } {
+    let m = Muxer.new()
+    let media = std.bytes.Bytes.new()
+    let added = 0u32
+    for (track, p) in packets {
+        if track == added {
+            let _ = m.add_track(tracks[track.to_u64()].clone())?
+            added += 1
+        }
+        m.write(track, p, mut media)?
+    }
+    let pieces: Vec<bvideo.contract.Piece> = []
+    m.finish(mut media, mut pieces)?
+    join(media, pieces)
+}
+
 priv fn why(text: str) -> Option<bvideo.contract.MediaError> { .Some(bvideo.contract.MediaError.Invalid { why: text.clone() }) }
 
 priv fn limit(text: str) -> Option<bvideo.contract.MediaError> { .Some(bvideo.contract.MediaError.Unsupported { why: text.clone() }) }
@@ -403,6 +420,8 @@ test "random packets come back with their times, keys and bytes" {
         for p in sounds { plain.push((1, p.clone())) }
         let other = try mux([video(scale), sound()], plain)
         if (move other).ok() != .Some(file.clone()) { return false }
+        let late = try mux_late([video(scale), sound()], plain)
+        if (move late).ok() != .Some(file.clone()) { return false }
 
         let got: Vec<Vec<Block>> = [[], []]
         let clusters = read_clusters(file)
@@ -434,4 +453,30 @@ test "random packets come back with their times, keys and bytes" {
         }
         same
     }
+}
+
+priv fn film() -> Vec<(u32, bvideo.contract.Packet)> { [(0, picture(i * 1001, 1001, i % 12 == 0, 40 + i.to_u64() * 7, i.to_u8())) for i in 0i64..20i64] }
+
+test "a film without sound gives the same bytes as before tracks could come late" {
+    let file = mux([video(30000)], film())?
+    assert std.enc.hex_str(std.crypto.sha256(file)) == "445aa073669df7a77389e9185fb6eed9ad90d8307b94638b94a1beae7471bad5"
+}
+
+test "a track can be added until the file is finished" {
+    let packets = film()
+    for i in 0i64..34i64 { packets.push((1, tone(i * 960 - 312, 960, i.to_u8()))) }
+    let file = mux([video(30000), sound()], packets)?
+    assert mux_late([video(30000), sound()], packets)? == file
+
+    // It still needs a packet, and the end is the end.
+    let m = Muxer.new()
+    let media = std.bytes.Bytes.new()
+    let pieces: Vec<bvideo.contract.Piece> = []
+    let _ = m.add_track(video(30))?
+    m.write(0, picture(0, 1, true, 4, 7), mut media)?
+    assert m.add_track(sound())? == 1
+    let empty = try m.finish(mut media, mut pieces)
+    assert (move empty).err() == why("track has no packets") && pieces.is_empty()
+    let after = try m.add_track(sound())
+    assert (move after).err() == why("the muxer has failed or finished")
 }
