@@ -27,7 +27,9 @@ pub struct Decoded {
 /// As in `c/mp3.c`.
 priv const STATE_WORDS: u64 = 1024
 priv const FRAME_ROOM: u64 = 2304
-/// A decoder's output comes this much later than the input of the encoder, beside the delay of the encoder itself.
+/// A decoder's output comes this much later than the input of the encoder, beside the delay of the encoder itself, which the file may name.
+/// LAME's technical FAQ (<https://lame.sourceforge.io/tech-FAQ.txt>) says 528 for decoders, and that it sees one sample more
+/// than the sum of both delays. Our own recording gives 529 as a whole: `testdata/README.md`, the files `place-*`.
 priv const DECODER_DELAY: u64 = 529
 
 /// What the four bytes at the start of a frame say.

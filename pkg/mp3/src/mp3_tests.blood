@@ -48,6 +48,29 @@ test "every sample rate gives the sound that went in, from its first to its last
     }
 }
 
+/// The loudest sample.
+priv fn peak(samples: [f32]) -> u64 {
+    let best: u64 = 0
+    for i in 0..samples.len() { if samples[i] > samples[best] { best = i } }
+    best
+}
+
+test "the decoder is 529 samples late, beside the delay of the encoder" {
+    provide { std.sys.Host, Decoder } {
+        // The pulse went into the encoder at sample 4000. LAME names its own delay in the file, 576.
+        for (name, at) in [("place-lame-44100", 141u64), ("place-lame-24000", 133)] {
+            let file = read(name)?
+            assert peak(read_mp3(file, MOST)?.samples) == 4000 && read_mp3(file, MOST)?.samples.len() == 8820
+            // The same file, if nobody can read the note: nothing is taken away.
+            assert file[at..at + 4] == b"Lavc"
+            put(mut file, at, "Othr")
+            assert peak(read_mp3(file, MOST)?.samples) == 4000 + 576 + 529
+        }
+        // Without any note, from the same encoder, and from one whose own delay should be 528, as in the example of the ISO.
+        for (name, own) in [("place-lame-plain", 576u64), ("place-shine-plain", 528)] { assert peak(read_mp3(read(name)?, MOST)?.samples) == 4000 + own + 529 }
+    }
+}
+
 test "what goes past full level is cut" {
     provide { std.sys.Host, Decoder } {
         for name in ["loud-44100", "loud-48000"] {
