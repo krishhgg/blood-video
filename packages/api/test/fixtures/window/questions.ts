@@ -235,3 +235,18 @@ export const NAMES: [code: string, answer: unknown][] = [
   ["(() => { const all = Object.getOwnPropertyNames(window); return [all.includes('Array'), all.includes('fetch'), all.includes('localStorage'), all.includes('innerWidth'), all.includes('document'), all.includes('NaN'), all.includes('addEventListener'), all.includes('toString'), all.includes('madeUp'), new Set(all).size === all.length]; })()", [true, true, true, true, true, true, false, false, false, true]],
   ["(window.madeUp = 1, globalThis.madeUpToo = 1, [Object.getOwnPropertyNames(window).filter((name) => name.startsWith('madeUp')).sort(), delete window.madeUp, delete window.madeUpToo, Object.getOwnPropertyNames(window).some((name) => name.startsWith('madeUp'))])", [["madeUp", "madeUpToo"], true, true, false]],
 ];
+/**
+ * What packages ask while they load, and a browser does not have, or answers without a page: core-js, paper and "@react-three/fiber".
+ * https://wicg.github.io/is-input-pending/#dom-scheduling-isinputpending: nobody touches the page.
+ */
+export const NOT_THERE: [code: string, answer: unknown][] = [
+  ["[typeof navigator.scheduling.isInputPending, navigator.scheduling.isInputPending(), navigator.scheduling.isInputPending({ includeContinuous: true }), navigator.scheduling.isInputPending.length]", ["function", false, false, 0]],
+  // https://webidl.spec.whatwg.org/#js-iterable: only a class that is declared as iterable has the four.
+  ["['CSSRuleList', 'HTMLCollection', 'NamedNodeMap', 'StyleSheetList', 'NodeList', 'DOMTokenList'].map((name) => typeof window[name].prototype.values)", ["undefined", "undefined", "undefined", "undefined", "function", "function"]],
+  [`'${LISTS_OF_LISTS}'.split(' ').filter((name) => window[name] !== undefined && new Set(['keys', 'values', 'entries', 'forEach'].map((part) => window[name].prototype[part] === Array.prototype[part] || (window[name].prototype[part] === undefined ? 'none' : 'other'))).size !== 1)`, []],
+  ["[document.get, document.documentMode, 'get' in document, 'cookie' in document, 'styleSheets' in document, 'ontouchstart' in document, 'toString' in document]", [null, null, false, true, true, false, true]],
+  // https://html.spec.whatwg.org/multipage/dom.html#dom-document-readystate, while the script runs. Remotion 4.0.550 gives the same there.
+  ["(() => { const at = document.readyState; return at === 'loading' || at === 'complete'; })()", true],
+  // core-js marks its own classes like this, and looks for the mark.
+  ["[Observable.sham, fetch.sham, document.createTextNode.sham, 'sham' in Observable, Object.getOwnPropertyDescriptor(Observable, 'sham'), Object.hasOwn(fetch, 'sham')]", [null, null, null, false, null, false]],
+];

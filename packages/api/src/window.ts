@@ -12,6 +12,7 @@ import { getComputedStyle } from "./computed-style.ts";
 import { elementById, elementOf, MAKE, makeElement, makeElementNS, searchesOf } from "./element.ts";
 import { IntersectionObserver } from "./intersection-observer.ts";
 import { DOMTokenList, NodeList, prototypeOfList } from "./lists.ts";
+import { readyState } from "./load-events.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { readQuery } from "./media.ts";
 import { isStandIn, knowKinds, missingFunction } from "./missing-function.ts";
@@ -80,6 +81,11 @@ const PASS_IN = "Pass the value in as a prop, or look for an option of the packa
 const FIRST_NAME = "Object";
 function openWindow(): object {
   addToDocument({ getElementById: elementById, [MAKE]: makeElement, [`${MAKE}NS`]: makeElementNS, all: undefined, ...searchesOf(null, (part, why, fix) => refuse("browserGlobal", `document.${part}`, why, fix)) });
+  addToDocument({
+    get readyState() {
+      return readyState();
+    },
+  });
   openBody();
   // https://dom.spec.whatwg.org/#interface-node, https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-window-object
   const isElement = (value: unknown) => elementOf(value) !== null;
@@ -99,7 +105,10 @@ function openWindow(): object {
 
   // As in a browser, the parts are also there without `window.`, and writing puts an ordinary property in their place:
   // https://webidl.spec.whatwg.org/#Replaceable for the sizes, and the methods are writable.
-  const ours = new Map([...Object.entries(PARTS), ["getComputedStyle", () => getComputedStyle], ["AbortController", () => AbortController], ["AbortSignal", () => AbortSignal], ["OffscreenCanvas", () => OffscreenCanvas], ["TextTrackCue", () => TextTrackCue], ["VTTCue", () => VTTCue], ["NodeList", () => NodeList], ["DOMTokenList", () => DOMTokenList], ["MessageChannel", () => MessageChannel], ["MessagePort", () => MessagePort], ["ResizeObserver", () => ResizeObserver], ["IntersectionObserver", () => IntersectionObserver]] as [string, () => unknown][]);
+  const made: Record<string, object> = { getComputedStyle, AbortController, AbortSignal, OffscreenCanvas, TextTrackCue, VTTCue, NodeList, DOMTokenList, MessageChannel, MessagePort, ResizeObserver, IntersectionObserver };
+  // The bundler gives some of them another name in the script, and a project can read the name.
+  for (const [name, one] of Object.entries(made)) Object.defineProperty(one, "name", { value: name, configurable: true });
+  const ours = new Map([...Object.entries(PARTS), ...Object.entries(made).map(([name, one]) => [name, () => one] as [string, () => unknown])]);
   // Nobody scrolls the page.
   for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset"]) ours.set(name, () => 0);
   for (const name of names(WINDOW_FUNCTIONS)) if (!ours.has(name) && !Reflect.has(globalThis, name)) ours.set(name, () => missingFunction(name, NOT_HERE, PASS_IN));
