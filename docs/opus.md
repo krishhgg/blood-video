@@ -31,6 +31,14 @@ A sample that is not a finite number, sound that ends between two channels, and 
 
 [RFC 6716](https://www.rfc-editor.org/rfc/rfc6716#section-2.1.1), section 2.1.1, names 64 to 128 kbit/s for stereo music and 48 to 64 for mono. We use the upper end. We have not done a listening test.
 
+## How the library is built
+
+`build.sh` turns off the code that libopus has for single kinds of processors, and tells the compiler not to join a multiplication with an addition: `--disable-asm --disable-rtcd --disable-intrinsics` and `-ffp-contract=off`. With its usual settings, the library decodes the same packet to slightly different samples on x86-64 and arm64. Now they are the same, bit by bit, and so are the packets that it encodes from the same samples.
+
+`check.sh` tests both with 13 short sounds, against one list of SHA-256 in the repository. CI does that on both kinds of machine. The packets use all three ways of Opus to code a sound, and frames of 2.5 to 60 ms. That is a sample and no proof: another compiler or another sound could still differ.
+
+Encoding takes 0.39 instead of 0.35 seconds of processor time for a minute of stereo sound, measured on Linux arm64.
+
 ## The start and the end
 
 The decoder drops the first 312 samples. So the first packet starts 312 samples before time zero, and the track says so. At the end, the encoder adds silence until the last sample has come out, and shortens the duration of the last packet. A player that follows the file plays exactly as many samples as went in.

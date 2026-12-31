@@ -126,7 +126,10 @@ step "Collecting libvpx" make install DESTDIR="$work/out"
 # Without debug information, which would hold the path of the temporary folder.
 mkdir "$work/opus-build"
 cd "$work/opus-build"
-step "Configuring libopus $OPUS_VERSION" ../opus/configure --disable-shared --with-pic --disable-doc --disable-extra-programs CFLAGS=-O2
+# Plain C, and no multiplication joined with an addition: so sound is decoded and encoded to the same bits
+# on both kinds of machine. check.sh tests that.
+step "Configuring libopus $OPUS_VERSION" ../opus/configure --disable-shared --with-pic --disable-doc --disable-extra-programs \
+  --disable-asm --disable-rtcd --disable-intrinsics CFLAGS="-O2 -ffp-contract=off"
 step "Building libopus" make -j"$jobs"
 step "Collecting libopus" make install DESTDIR="$work/out"
 
