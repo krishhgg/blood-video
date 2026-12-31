@@ -57,7 +57,7 @@ priv fn is_known(tag: str, a: Named) -> bool {
     if tag == "style" { return true }
     match a.name {
         "lang" | "id" | "title" | "alt" | "role" | "tabindex" | "draggable" | "loading" | "decoding" | "fetchpriority" | "crossorigin" | "spellcheck" => true,
-        "src" => tag == "img",
+        "src" | "width" | "height" => tag == "img",
         "type" => tag == "button",
         // An empty one leads to the page itself. That one counts as visited, and has another colour (`testdata/links.tsv`).
         "href" => tag == "a" && !is_empty_address(a.value),

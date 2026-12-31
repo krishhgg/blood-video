@@ -51,9 +51,10 @@ Chromium differs from the standard here, and we follow it: `[a=b s]` drops the r
 `Styles` holds all style sheets of a project, and `Cascader.look` finds the winners for an element, by [CSS Cascading and Inheritance Level 5](https://www.w3.org/TR/css-cascade-5/). From weak to strong:
 
 1. What the browser has for the tag, see [Tags](css.md#tags).
-2. The style sheets: each `@layer`, then the rules without one. In each of these the higher specificity wins, then the later rule.
-3. The `style` attribute.
-4. Declarations with `!important` in a style sheet: first those without a layer, then the layers the other way round.
+2. The attributes `width` and `height` of an `<img>`, see the same place. `revert` goes back behind them, `revert-layer` and `revert-rule` only to them, as recorded.
+3. The style sheets: each `@layer`, then the rules without one. In each of these the higher specificity wins, then the later rule.
+4. The `style` attribute.
+5. Declarations with `!important` in a style sheet: first those without a layer, then the layers the other way round.
 
 - **Shorthands** such as `margin` stand for their parts, and logical names for the side that they mean, so each part has its own winner. `all` stands for everything but `direction`, `unicode-bidi` and custom properties.
 - **Only winners are reported.** A property or value that is not supported is fine where another rule wins.

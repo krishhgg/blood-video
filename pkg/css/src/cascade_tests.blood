@@ -164,6 +164,24 @@ test "a pseudo-element counts only with a content" {
     assert winners([".a::marker { color: one } .a::selection { color: one }"], [])? == "color: browser"
 }
 
+test "a hint of an attribute is weaker than every rule" {
+    // What `width` is for an image with that attribute, or none if nobody says it.
+    for (css, inline, wanted) in [
+        ("", "", "hint"), ("* { width: 1px }", "", "1px"), (":where(*) { width: 1px }", "", "1px"), ("@layer a { * { width: 1px } }", "", "1px"), ("* { height: 1px }", "", "hint")
+        ("* { width: revert }", "", ""), ("* { all: revert }", "", ""), ("", "revert", ""), ("* { width: revert-layer }", "", "hint"), ("@layer a { * { width: revert-layer } }", "", "hint")
+        ("@layer a { * { width: 1px } } * { width: revert-layer }", "", "1px"), ("* { width: revert-layer !important }", "", "hint"), ("* { width: revert-rule }", "", "hint"), ("", "revert-layer", "hint"), ("", "revert-rule", "hint"),
+    ] {
+        let s = Styles.new(640, 360)
+        s.add("a.css", css)
+        let c = Cascader.new()
+        let style: Vec<(str, str)> = if inline.is_empty() { [] } else { [("width", inline.clone())] }
+        let won = c.look(s, page_of("a", "x"), 0, [Own.of("width", "hint")], [Own.of(n, v) for (n, v) in style], style, true)?
+        let got = ""
+        for win in won.wins { match win.from { .Browser(_) => got = "hint", .Sheet(i) => if s.text(i).name == "width" { got = s.text(i).value }, .Inline(_) => got = "inline" } }
+        assert "$css $inline: $got" == "$css $inline: $wanted"
+    }
+}
+
 test "comments beside white space are left out" {
     assert without_comments_in("a /* b */ c") == "a  c"
     assert without_comments_in("/* a */b/* c */") == "b"

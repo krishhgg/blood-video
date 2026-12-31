@@ -9,8 +9,9 @@ namespace bvideo.scene
 /// be seen in such text. `testdata/tags.tsv` has the recorded values, and `testdata/tags.txt` layouts with them.
 priv fn own_styles(n: Node, in_list: bool) -> Option<Vec<(str, str)>> {
     .Some(match n.text {
-        // `img` and `br` have rules of their own elsewhere.
-        "span" | "img" | "br" | "data" | "time" | "label" => [],
+        "img" => size_hints(n),
+        // `br` has rules of its own elsewhere.
+        "span" | "br" | "data" | "time" | "label" => [],
         // 15.3.1 Hidden elements
         "style" => [("display", "none")],
         // 15.3.3 Flow content, 15.3.6 Sections and headings
@@ -64,6 +65,31 @@ priv fn is_block_tag(n: Node) -> bool {
 }
 
 priv fn has_attribute(n: Node, name: str) -> bool { n.attributes.any({ a => a.name == name }) }
+
+/// What `width` and `height` of an image say. All of it is weaker than any rule of the project, see `look_at`. The two
+/// also give a ratio, but only until the image is loaded.
+///
+/// From the HTML standard, sections 15.4.3 "Attributes for embedded content and images" and 2.3.4.4 "Percentages and
+/// lengths". What is not a number there does nothing.
+priv fn size_hints(n: Node) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for a in n.attributes { if a.name == "width" || a.name == "height" { if dimension(a.value) is .Some(size) { out.push((a.name.clone(), size)) } } }
+    out
+}
+
+priv fn dimension(value: str) -> Option<str> {
+    let b = std.bytes.of_str(value)
+    let start = 0u64
+    while is_space(peek_byte(b, start)) { start += 1 }
+    let end = start
+    while is_digit(peek_byte(b, end)) { end += 1 }
+    if end == start { return .None }
+    if peek_byte(b, end) == '.' && is_digit(peek_byte(b, end + 1)) {
+        end += 1
+        while is_digit(peek_byte(b, end)) { end += 1 }
+    }
+    .Some("${value[start..end]}${if peek_byte(b, end) == '%' { "%" } else { "px" }}")
+}
 
 /// Lists have no margins inside of these.
 priv const LISTS: [str; 5] = ["ul", "ol", "menu", "dir", "dl"]

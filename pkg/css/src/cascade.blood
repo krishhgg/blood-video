@@ -472,16 +472,18 @@ pub fn Cascader.new() -> Cascader {
     Cascader { matcher: Matcher.new(), winners: Vec.filled(PROPERTIES.len(), 0), turns: Vec.filled(PROPERTIES.len(), 0), turn: 0, skips: [], variables: no_variables(), candidates: [], open: [] }
 }
 
-/// `browser` and `inline` are the declarations of the browser for this tag and those of the `style` attribute.
+/// `browser` and `inline` are the declarations of the browser for this tag and those of the `style` attribute. With
+/// `are_hints` the first ones are not of the browser, but what attributes such as `width` say.
 /// None stands for one that has no property. `texts` are the names and values of `inline`. They can be empty if
 /// [[has_variables]] is false for all. Elements have to come after their parents, because of what these pass on.
-pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [Option<Own>], inline: [Option<Own>], texts: [(str, str)]) -> Winners fails { TooMuchWork } {
+pub fn Cascader.look(mut c: Cascader, s: Styles, page: Page, at: u64, browser: [Option<Own>], inline: [Option<Own>], texts: [(str, str)], are_hints: bool = false) -> Winners fails { TooMuchWork } {
     let all = std.mem.take(mut c.candidates)
     all.clear()
     let doubts: Vec<Doubt> = []
     let inline_level = s.layers.inline()
+    let first_level = if are_hints { HINTS } else { BROWSER }
     for i in 0..browser.len() {
-        if browser[i] is .Some(own) { all.push(Candidate { key: key_of(BROWSER, NO_WEIGHT, i), from: .Browser(i), own, layer: BROWSER, is_sure: true }) }
+        if browser[i] is .Some(own) { all.push(Candidate { key: key_of(first_level, NO_WEIGHT, i), from: .Browser(i), own, layer: first_level, is_sure: true }) }
     }
     c.matched(s, page, at, mut all, mut doubts)?
     for i in 0..inline.len() {
@@ -601,7 +603,7 @@ priv fn is_skipped(skips: Vec<(u32, Skip)>, s: Styles, property: u32, one: Candi
         .Project => true,
         // Also those between, if it is `!important`: the `style` attribute and all stronger layers count no more.
         .Layer(layer) => one.layer >= layer,
-        .Rule(rule) => rule_of(s, one.from) == rule,
+        .Rule(rule) => one.layer != HINTS && rule_of(s, one.from) == rule,
     } })
 }
 
