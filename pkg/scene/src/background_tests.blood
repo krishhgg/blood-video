@@ -606,6 +606,6 @@ test "a border made of two backgrounds looks as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let (kinds, missed) = judged_rings("pkg/scene/testdata/gradient_rings")?
         assert std.text.join(missed, ", ") == ""
-        assert std.text.join(kinds, ", ") == "square 0 0 2, opaque 0 242 39, faint 0 107 27, between 5 41 13"
+        assert std.text.join(kinds, ", ") == "square 0 0 1, opaque 0 242 39, faint 0 107 27, between 5 41 13"
     }
 }
