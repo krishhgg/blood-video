@@ -1,6 +1,6 @@
 // A project whose host lets the time follow the video. The clock alone is in video-time.test.ts.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -13,7 +13,7 @@ const scriptOf = async (body: string): Promise<string> => {
   try {
     writeFileSync(join(folder, "package.json"), "{}");
     writeFileSync(join(folder, "index.ts"), `// @ts-nocheck
-      import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from "react";
+      import { createElement as h, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
       import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
       let Around = ({ children }) => children;
       ${body}
@@ -545,6 +545,47 @@ test("a component that shows something else when it is rendered again is an erro
         assert.deepEqual(errors(diagnostics), first !== null && frame >= first ? ["BV3008"] : [], `${scene}, frame ${frame}, ${engine}`);
       }
       if (scene === "Last") assert.deepEqual(texts, ["null", "0", "1", "2", "3"], engine);
+    }
+  }
+});
+
+test("a component in memo() keeps what it read from a variable of a module, as in a browser, whichever frames were asked for", async (t) => {
+  const script = await scriptOf(`
+    let width = 0, now = 0, size = { width: 0 }, count = 0, last = 0, seen = 0;
+    const listens = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+    const later = (work) => { let id; return () => { clearTimeout(id); id = setTimeout(work, 10); }; };
+    const Width = memo(() => h("i", null, width)), Now = memo(() => h("i", null, now)), Size = memo(() => h("i", null, size.width));
+    const Count = memo(() => h("i", null, count)), Last = memo(() => h("i", null, last));
+    const write = later(() => { width = window.innerWidth; });
+    const from = (first, Child, run) => () => { listens(run); const frame = useCurrentFrame(); return h("p", null, frame, frame < first ? "-" : h(Child)); };
+    const scenes = {
+      Alone: () => { listens(write); return h(Width); },
+      InParent: from(0, Width, write),
+      FromLater: from(3, Width, write),
+      AtOnce: from(0, Now, () => { now = window.innerWidth; }),
+      AtOnceFromLater: from(3, Now, () => { now = window.innerWidth; }),
+      SizeFromOne: from(1, Size, () => { size = { width: window.innerWidth }; }),
+      CountFromLater: from(3, Count, later(() => { count++; })),
+      LastFromOne: from(1, Last, () => { last = seen; seen = window.innerWidth; }),
+    };`);
+  // React does not render such a component again, because nothing that it knows of has changed. One that is new reads the variable.
+  const observed = JSON.parse(readFileSync(join(import.meta.dirname, "observed-memo.json"), "utf8")) as Record<string, string[]>;
+  const [start, late] = [observed["InParent from 0"]!, observed["FromLater from 0"]!];
+  const wanted: Record<string, string[]> = { Alone: observed["Alone from 0"]!, InParent: start, FromLater: late, AtOnce: start, AtOnceFromLater: late, SizeFromOne: observed["SizeFromOne from 0"]! };
+  // A known limit, see README.md: we call the listener twice for each frame, and here only a component in memo() shows that. Both are wrong.
+  wanted["CountFromLater"] = ["0-", "1-", "2-", "36", "46", "56", "66"];
+  wanted["LastFromOne"] = ["0-", "16", "26", "36", "46", "56", "66"];
+  assert.deepEqual([observed["CountFromLater from 0"]![3], observed["LastFromOne from 0"]![1]], ["33", "10"]);
+  for (const [scene, texts] of Object.entries(wanted)) {
+    // As one worker, as four and as eight, and frame 6 alone.
+    for (const [first, step] of [[0, 1], [0, 4], [1, 4], [2, 4], [3, 4], [3, 8], [6, 1]] as const) {
+      for (const [engine, realm] of await engines(t)) {
+        const show = viewer(await load(realm, FOLLOWS + script));
+        for (let frame = first; frame <= 6; frame += step) {
+          const { text, diagnostics } = await show(scene, frame);
+          assert.deepEqual([text, errors(diagnostics)], [texts[frame], []], `${scene}, frame ${frame} from ${first} in steps of ${step}, ${engine}`);
+        }
+      }
     }
   }
 });
