@@ -493,6 +493,15 @@ test "a warning says where a turning element can have other edges in Chromium" {
                 }
             }
         }
+        // Text in a tilted element, with and without a transform of its own.
+        let words = "font-family: Poppins; background: none"
+        for (inner, shows) in [("River", true), ("<div style=\"transform: translateY(-50%)\">River</div>", true), ("<div><span>a</span></div>", true), ("<div></div>", false), ("<div style=\"color: transparent\">River</div>", false)] {
+            for (move_, is_tilted) in [("rotate(3deg)", true), ("rotate(30deg) translateX(5px)", true), ("rotate(180deg)", false), ("translate(0.5px, 0.25px)", false), ("translateX(3px)", false)] {
+                let css = "@keyframes a { from, to { transform: $move_ } }"
+                assert "$move_ $inner: ${look(css, "margin: 40px; $words; animation: a 1s infinite", inner, fonts)}" == "$move_ $inner: ${if shows && is_tilted { "BV5013 transform" } else { "" }}"
+                assert look("", "margin: 40px; $words; transform: $move_", inner, fonts) == ""
+            }
+        }
         // A gradient with a hard edge differs under a scale and between two pixels too, and a soft one does not. An image is the
         // same under a scale of its own. Measured in Chromium.
         let image = "<img src=\"lantern.png\" style=\"display: block; width: 60px; height: 40px; animation: a 1s infinite\" />"
