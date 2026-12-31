@@ -35,7 +35,7 @@ priv fn holds_block(mut h: Holders, t: Tree, place: u64) -> bool {
         let child = open[last].1.pop() ?? break
         let n = t.node(child)
         if n.kind == .Text { continue }
-        let s = style_of(n, TextStyle {}, mut ignored)
+        let s = style_of(n, TextStyle {}, true, mut ignored)
         ignored.list.clear()
         if is_no_flow(s) { continue }
         if is_inline_element(n, s) {
@@ -87,7 +87,7 @@ priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: TextStyle, around: Tex
                 end = .Line
                 break
             }
-            let s = style_of(n, text, mut ignored)
+            let s = style_of(n, text, true, mut ignored)
             ignored.list.clear()
             if is_no_flow(s) { continue }
             if is_inline_element(n, s) && holds_block(mut h, t, child) {
@@ -132,7 +132,7 @@ priv fn holds_line(mut h: Holders, t: Tree, place: u64, own: TextStyle) -> bool 
         h.steps += 1
         let n = t.node(child)
         let is_line = if n.kind == .Text { has_effect(n.text, open[last].2.spaces, false) } else {
-            let s = style_of(n, open[last].2, mut ignored)
+            let s = style_of(n, open[last].2, true, mut ignored)
             ignored.list.clear()
             if is_no_flow(s) || !s.display.is_in_line() { continue }
             if is_inline_element(n, s) && holds_block(mut h, t, child) {

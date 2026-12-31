@@ -259,6 +259,8 @@ priv struct Inside {
     /// The height followed from the contents at first.
     is_late: bool = false
     /// What heights in % refer to instead, in a box that passes them on.
+    /// Lines beside a block have a box around them that no element has. Shares of a height refer to the box around that one,
+    /// from CSS 2.2, section 9.2.1.1: this is its height, if it is known.
     outer: Option<Option<i64>> = .None
 }
 
@@ -313,8 +315,8 @@ priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_heigh
     let by_width = if is_narrower && is_lower { from_w <= fit_h } else if is_wider && is_higher { from_w >= fit_h } else { fit_w != width }
     if by_width {
         let limited_h = if space.is_natural { from_w } else { fit_height(s, from_w, space.base_height, down) }
-        // Rounding the height changes the width again, by less than one unit.
-        return (if is_narrower && limited_h == from_w { scaled(from_w - down, natural_height, natural_width) + across } else { fit_w }, limited_h)
+        // Rounding the height changes the width again, but not to less than the `min-width`.
+        return (if is_narrower && limited_h == from_w { fit_image(s, is_limited, scaled(from_w - down, natural_height, natural_width) + across, base, across) } else { fit_w }, limited_h)
     }
     (fit_image(s, is_limited, from_h, base, across), fit_h)
 }
@@ -394,11 +396,14 @@ pub struct Laid {
 }
 
 /// Lays out a tree in a frame of this size, in pixels.
-pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Laid { lay_out_in(t, images, faces, width, height, page_style()) }
+///
+/// A class is an error, because style sheets are not applied. With `WithoutRules` it has no effect
+/// and is none, unless the tree has a style sheet of its own.
+pub fn lay_out(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, sheets: Sheets = .MayHaveRules) -> Laid { lay_out_in(t, images, faces, width, height, page_style(), sheets) }
 
 /// The same with another element around the tree, for recorded pages.
-priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style) -> Laid {
-    let Builder { boxes, found } = build(t, images, faces, host, Findings { list: [] })
+priv fn lay_out_in(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32, move host: Style, sheets: Sheets = .MayHaveRules) -> Laid {
+    let Builder { boxes, found, .. } = build(t, images, faces, sheets == .WithoutRules && !t.has_sheet(), host, Findings { list: [] })
     let n = boxes.len()
     let (letters, looks) = (0u64, 0u64)
     for b in boxes {
