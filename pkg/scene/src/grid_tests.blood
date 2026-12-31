@@ -29,7 +29,7 @@ test "grids are laid out as Chromium lays them out" {
         let (exact, close, wrong, refused) = compare_grids("grid.txt", 5.0, faces()?)?
         for r in refused { assert r.starts_with("[BV5001") && r.contains("<img") }
         assert std.text.join(wrong, "\n") == ""
-        assert (exact, close, refused.len()) == (585, 3, 35)
+        assert "$exact $close ${refused.len()}" == "596 3 24"
     }
 }
 
@@ -50,6 +50,16 @@ test "rows of a grid with a gap in % or a max-height are as in Chromium" {
     }
 }
 
+test "an <svg> in a grid is as in Chromium" {
+    provide { std.sys.Host } {
+        // 300 grids as projects write them, and 300 random ones, both on Linux x86-64.
+        let (exact, close, wrong, refused) = compare_grids("svg-grids.txt", 1.0, faces()?)?
+        for r in refused { assert r.starts_with("[BV5001") }
+        assert std.text.join(wrong, "\n") == ""
+        assert "$exact $close ${refused.len()}" == "574 0 26"
+    }
+}
+
 test "tracks of a grid that it does not name share its space as in Chromium" {
     provide { std.sys.Host } {
         // In the first 12, Chromium shares it in a way that we do not know, and all of those are refused.
@@ -60,7 +70,7 @@ test "tracks of a grid that it does not name share its space as in Chromium" {
 }
 
 test "what a grid cannot lay out right is reported" {
-    let image = "<img src=\"river.png\" style=\"display: block; height: 100%\"/>"
+    let image = "<img src=\"lantern.png\" style=\"display: block; height: 100%\"/>"
     for (html, wanted) in [
         ("<div style=\"display: grid; place-items: baseline center\"><div></div></div>", "BV5001"),
         ("<div style=\"display: grid; position: relative\"><div style=\"position: absolute; left: 0\"></div></div>", "BV5001"),
@@ -69,11 +79,19 @@ test "what a grid cannot lay out right is reported" {
         ("<div style=\"justify-items: center\"><div></div></div>", "BV5001"),
         ("<div style=\"display: flex\"><div style=\"justify-self: center\"></div></div>", ""),
         ("<div style=\"display: flex; flex-direction: row-reverse; justify-content: start\"><div></div></div>", "BV5001"),
-        // An image whose width follows from the height of its row, and columns that ask for it or do not.
-        ("<div style=\"display: grid; height: 50px\">$image</div>", "BV5001"),
+        // An image whose width follows from the height of its row, as an item and further in, and columns that ask for it or do not.
+        ("<div style=\"display: grid; height: 50px\">$image</div>", ""),
         ("<div style=\"display: grid; height: 50px; grid-template-columns: minmax(0, 1fr)\">$image</div>", ""),
+        // Forms of which a browser lays out a few in another way: a limit for the height and one for the width in %, a row with a limit, and a text that wraps again.
+        ("<div style=\"display: grid; min-height: 50px\"><img src=\"lantern.png\" style=\"display: block; height: 100%; max-width: 100%\"/></div>", "BV5001"),
+        ("<div style=\"display: grid; min-height: 50px\">$image</div>", ""),
+        ("<div style=\"display: grid; height: 50px\"><img src=\"lantern.png\" style=\"display: block; height: 100%; max-width: 100%\"/></div>", ""),
+        ("<div style=\"display: flex; height: 80px\"><div style=\"display: grid; width: 80px; grid-auto-rows: minmax(auto, 30px)\">$image</div></div>", "BV5001"),
+        ("<div style=\"display: flex; height: 80px\"><div style=\"display: grid; width: 80px\">$image</div></div>", ""),
         ("<div style=\"display: grid; height: 50px; grid-template-columns: minmax(0, 1fr)\"><div style=\"justify-self: start\">$image</div></div>", "BV5001"),
-        ("<div style=\"display: flex\"><div style=\"display: grid; height: 50px; grid-template-columns: minmax(0, 1fr)\">$image</div></div>", "BV5001"),
+        // The grid is as wide as its contents. The row is as high as the image in the first one, and higher in the second.
+        ("<div style=\"display: flex\"><div style=\"display: grid; height: 50px; grid-template-columns: minmax(0, 1fr)\">$image</div></div>", ""),
+        ("<div style=\"display: flex; width: 90px\"><div style=\"display: grid; height: 200px; grid-template-columns: minmax(0, 1fr)\">$image</div></div>", "BV5001"),
         ("<div style=\"display: grid; height: 50px\"><div style=\"width: 40px\">$image</div></div>", ""),
         ("<div style=\"display: grid; height: 50px\"><div style=\"height: 40px\">$image</div></div>", ""),
         // An image with a width, in rows that are higher than the `max-height` of the grid.

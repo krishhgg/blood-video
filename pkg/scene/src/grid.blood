@@ -404,12 +404,13 @@ priv fn track_starts(sizes: Vec<i64>, room: i64, gap: i64, how: Spread) -> Vec<i
     out
 }
 
-/// What the items ask of the columns.
-priv fn column_needs(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, cells: Cells, mut l: Layout) -> Vec<Need> fails { TooComplex } {
+/// What the items ask of the columns. `heights` are those of their areas, once they are known. Only images and drawings use them.
+priv fn column_needs(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, cells: Cells, heights: Option<Vec<i64>>, mut l: Layout) -> Vec<Need> fails { TooComplex } {
     let out: Vec<Need> = []
-    for item in cells.items {
+    for i in 0..cells.items.len() {
+        let item = cells.items[i]
         let s = boxes[item.at].style
-        let (narrow, wide) = outer_widths(boxes, faces, at, item.at, .None, mut l)?
+        let (narrow, wide) = outer_widths(boxes, faces, at, item.at, if heights is .Some(all) && natural_size(boxes[item.at].content).is_some() { Option.Some(all[i]) } else { .None }, mut l)?
         let frame = borders(s).across() + paddings(s, 0).across()
         let (least, inner) = least_size(s.width, s.min_width, s, cells.columns, item.column, item.columns, narrow, frame, margins(s, 0).across())
         out.push(Need { from: item.column, count: item.columns, least, frame: inner, narrow, wide })
@@ -427,8 +428,24 @@ priv fn refuse_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width:
 }
 
 priv fn refuse_image(b: LayoutBox, mut l: Layout) {
-    l.found.error("BV5001", "an image in a grid", "its width follows from a height that it gets from the grid, and the column is as wide as its contents. That is not supported", b.source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does in a grid with a width.")
+    l.found.error("BV5001", grid_image(b), "its width follows from a height that it gets from the grid, and the column is as wide as its contents. That is not supported", b.source, "Give it a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does in a grid with a width.")
 }
+
+/// Refuses the first image that is itself an item, and best one that has its height from the grid.
+priv fn refuse_first(boxes: Vec<LayoutBox>, at: u64, cells: Cells, mut l: Layout) -> () fails { TooComplex } {
+    let first: Option<u64> = .None
+    for item in cells.items {
+        if natural_size(boxes[item.at].content).is_none() { continue }
+        if (find_open_image(boxes, item.at, is_image_stretched(boxes[item.at].style, boxes[at]), false, true, mut l)?).is_some() {
+            refuse_image(boxes[item.at], mut l)
+            return
+        }
+        if first.is_none() { first = .Some(item.at) }
+    }
+    if first is .Some(image) { refuse_image(boxes[image], mut l) }
+}
+
+priv fn grid_image(b: LayoutBox) -> str { if b.content is .Drawing { .. } { "<svg> in a grid" } else { "an image in a grid" } }
 
 /// The images whose height is one that they only get from the grid, in columns that are as wide as their contents: the first of each item, with the place of the item.
 /// Those with a width in px only `with_px`, and those that a flex box or a grid in this one stretches only if it `nests`.
@@ -439,7 +456,9 @@ priv fn open_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: b
         let asks = false
         for i in item.column..item.column + item.columns {
             let t = cells.columns[i]
-            if !(t.least is .Set(_) && (t.most is .Set(_) || (knows_width && t.most is .Share(_)))) { asks = true }
+            // A share of a width that is not known counts as `auto`.
+            let is_set: fn(Breadth, bool) -> bool = { b, knows => b is .Set(.Px(_)) || (knows && b is .Set(.Percent(_))) }
+            if !(is_set(t.least, knows_width) && (is_set(t.most, knows_width) || (knows_width && t.most is .Share(_)))) { asks = true }
         }
         let s = boxes[item.at].style
         let is_stretched = is_image_stretched(s, boxes[at])
@@ -447,9 +466,24 @@ priv fn open_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: b
         let how = justify_of(s, boxes[at].style)
         if s.width is .Content(_) || (s.width == .Auto && (s.margin.b == .Auto || s.margin.d == .Auto || (how != .Stretch && how != .Normal))) { asks = true }
         if !asks { continue }
-        if (find_open_image(boxes, item.at, is_stretched, nests, with_px, mut l)?) is .Some(image) { out.push((n, image)) }
+        // An image that is itself the item is only one of them `with_px`: `grid` computes the columns again for it.
+        if (find_open_image(boxes, item.at, is_stretched, nests, with_px, mut l)?) is .Some(image) && (with_px || image != item.at) { out.push((n, image)) }
     }
     out
+}
+
+/// Whether this grid has the width that its style names, and so none that follows from its contents. A flex box can shrink it.
+/// `across` is the width of its border box.
+priv fn has_own_width(boxes: Vec<LayoutBox>, at: u64, across: i64, l: Layout) -> bool {
+    let s = boxes[at].style
+    let parent = boxes[at].block
+    if !boxes[at].knows_width || boxes[parent].content == .Grid { return false }
+    let around = l.placed[parent]
+    let base = around.width - around.border.across() - around.padding.across()
+    let frame = borders(s).across() + paddings(s, base).across()
+    // A flex box without the room for it makes it as narrow as its contents let it.
+    if boxes[parent].content == .Flex && !boxes[parent].style.direction.column && across > base { return false }
+    if outer(s.width, .Some(base), s.border_box, frame) is .Some(w) { across >= fit_width(s, w, .Some(base), frame) } else { false }
 }
 
 /// Whether an image gets its height from the flex box or the grid that it is an item of. `normal` stretches it only in a flex box, from
@@ -465,7 +499,7 @@ priv fn find_open_image(boxes: Vec<LayoutBox>, at: u64, is_stretched: bool, nest
     spend(mut l, 1)?
     let s = boxes[at].style
     if !with_px && s.width is .Set(.Px(_)) { return .None }
-    if boxes[at].content is .Image { .. } {
+    if natural_size(boxes[at].content).is_some() {
         if is_stretched || s.height is .Set(.Percent(_)) || s.min_height is .Set(.Percent(_)) || s.max_height is .Set(.Percent(_)) { return .Some(at) }
         return .None
     }
@@ -527,7 +561,7 @@ priv fn item_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, grid: u64, at: u64, 
     let s = boxes[at].style
     let frame = borders(s).across() + paddings(s, area).across()
     if outer(s.width, .Some(area), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(area), frame)) }
-    let is_image = boxes[at].content is .Image { .. }
+    let is_image = natural_size(boxes[at].content).is_some()
     let how = justify_of(s, boxes[grid].style)
     let free = area - margins(s, area).across()
     let has_auto = s.margin.b == .Auto || s.margin.d == .Auto
@@ -547,37 +581,92 @@ priv fn align_in(area: i64, size: i64, before: Size, after: Size, margin: (i64, 
     margin.0 + match how { .End => free, .Center => free / 2, _ => 0 }
 }
 
-priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+/// The rows in columns of a known size: their sizes, what the items ask of them, the height and the row gap of the grid, and the
+/// sizes before the height of the grid was known, if they are others.
+priv fn grid_rows(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, cells: Cells, widths: Vec<i64>, inside: Inside, mut l: Layout) -> (Vec<i64>, Vec<Need>, i64, i64, Option<Vec<i64>>) fails { TooComplex } {
     let s = boxes[at].style
-    let cells = place_items(boxes, at, mut l)?
-    let column_gap = resolve(s.column_gap, inside.width)
-    let refused = refuse_images(boxes, at, cells, true, mut l)?
-    let columns = size_tracks(cells.columns, column_needs(boxes, faces, at, cells, mut l)?, .Known(inside.width), column_gap, s.justify_stretches, cells.columns_repeat, boxes[at].source, mut l)?
-    let lefts = track_starts(columns, inside.width, column_gap, s.justify)
-    let widths = [area_of(columns, lefts, item.column, item.columns) for item in cells.items]
-
     let needs = row_needs(boxes, faces, at, cells, widths, mut l)?
     let stretches = (s.align_content ?? .Stretch) == .Stretch
     let down = inside.height ?? 0
     let row_gap = resolve_in(s.row_gap, inside.height) ?? 0
     let rows = size_tracks(cells.rows, needs, if inside.height is .Some(h) { .Known(h) } else { .Widest }, row_gap, stretches, cells.rows_repeat, boxes[at].source, mut l)?
+    let before: Option<Vec<i64>> = .None
     if inside.height.is_none() {
         // Without a height the rows give the grid one. Those in `fr` and %, and all with a gap in %, also a single row, are then computed
         // again with it. `auto` rows fill what `min-height` adds.
         down = between(sum_of(rows) + row_gap * std.num.max(rows.len().to_i64() - 1, 0), .Some(inside.least), inside.most)
         row_gap = resolve(s.row_gap, down)
         if s.row_gap is .Percent(_) || cells.rows.any({ t => t.most is .Share(_) || t.most is .Set(.Percent(_)) || t.least is .Set(.Percent(_)) }) {
+            before = .Some(rows.clone())
             rows = size_tracks(cells.rows, needs, .Known(down), row_gap, stretches, cells.rows_repeat, boxes[at].source, mut l)?
         } else {
             if stretches { fill_auto(cells.rows, down - sum_of(rows) - row_gap * std.num.max(rows.len().to_i64() - 1, 0), mut rows) }
             // Recorded: with such an image Chromium computes the rows again with the height of the grid, and without one it does not.
             let images: Vec<(u64, u64)> = if sum_of(rows) + row_gap * std.num.max(rows.len().to_i64() - 1, 0) > down { open_images(boxes, at, cells, true, true, true, mut l)? } else { [] }
             if !images.is_empty() && rows != size_tracks(cells.rows, needs, .Known(down), row_gap, stretches, cells.rows_repeat, boxes[at].source, mut l)? {
-                l.found.error("BV5001", "an image in a grid", "its height follows from that of the grid, which has a `max-height` that is too small for its rows. How a browser then sizes the rows is not supported", boxes[images[0].1].source, "Give the grid a `height` in place of `max-height`, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
+                l.found.error("BV5001", grid_image(boxes[images[0].1]), "its height follows from that of the grid, which has a `max-height` that is too small for its rows. How a browser then sizes the rows is not supported", boxes[images[0].1].source, "Give the grid a `height` in place of `max-height`, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
             }
         }
     }
+    (rows, needs, down, row_gap, before)
+}
+
+priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
+    let s = boxes[at].style
+    let cells = place_items(boxes, at, mut l)?
+    let column_gap = resolve(s.column_gap, inside.width)
+    let refused = refuse_images(boxes, at, cells, true, mut l)?
+    let columns = size_tracks(cells.columns, column_needs(boxes, faces, at, cells, .None, mut l)?, .Known(inside.width), column_gap, s.justify_stretches, cells.columns_repeat, boxes[at].source, mut l)?
+    let lefts = track_starts(columns, inside.width, column_gap, s.justify)
+    let widths = [area_of(columns, lefts, item.column, item.columns) for item in cells.items]
+    let (rows, needs, down, row_gap, before) = grid_rows(boxes, faces, at, cells, widths, inside, mut l)?
     let tops = track_starts(rows, down, row_gap, s.align_content ?? .Stretch)
+    if cells.items.any({ item => natural_size(boxes[item.at].content).is_some() }) {
+        // From section 12.1, steps 3 and 4: with the heights known, an image can ask for another width, and then the columns
+        // are computed once more, and the rows after them.
+        let heights = [area_of(rows, tops, item.row, item.rows) for item in cells.items]
+        let again = size_tracks(cells.columns, column_needs(boxes, faces, at, cells, .Some(heights.clone()), mut l)?, .Known(inside.width), column_gap, s.justify_stretches, cells.columns_repeat, boxes[at].source, mut l)?
+        if before is .Some(sizes) {
+            // Which of the two sizes of a row counts here is not known.
+            let starts = track_starts(sizes, down, row_gap, s.align_content ?? .Stretch)
+            let other = column_needs(boxes, faces, at, cells, .Some([area_of(sizes, starts, item.row, item.rows) for item in cells.items]), mut l)?
+            if again != size_tracks(cells.columns, other, .Known(inside.width), column_gap, s.justify_stretches, cells.columns_repeat, boxes[at].source, mut l)? {
+                refuse_first(boxes, at, cells, mut l)?
+            }
+        }
+        // Of each of these three forms we recorded one grid that was wrong by a few px, and we do not know why. Most of the others were right.
+        if write && s.height == .Auto {
+            let has_limit = s.min_height is .Set(_) || s.max_height is .Set(_)
+            let has_late_rows = inside.height.is_some() && cells.rows.any({ t => t.most is .Set(.Px(_)) && !(t.least is .Set(_)) })
+            for item in cells.items {
+                let own = boxes[item.at].style
+                if natural_size(boxes[item.at].content).is_none() || !own.height.is_share() { continue }
+                let is_limited = own.min_width is .Set(.Percent(_)) || own.max_width is .Set(.Percent(_))
+                if (inside.height.is_some() && own.align_self == .Some(.Stretch) && !own.self_is_normal) || has_late_rows || (has_limit && is_limited) {
+                    l.found.error("BV5001", grid_image(boxes[item.at]), "with a height in %, in a grid without a `height` of its own, its row can be of another size in a browser if there is also an `align-self: stretch`, a row with a limit in px, or a `min-width` or `max-width` in %", boxes[item.at].source, "Give the grid a `height`, or the picture one in px.")
+                }
+            }
+        }
+        // If the grid is as wide as its contents, they were measured without these heights.
+        if write && l.widths[at] is .Some(_) && !has_own_width(boxes, at, l.placed[at].width, l) && column_sums(boxes, faces, at, cells, .None, mut l)? != column_sums(boxes, faces, at, cells, .Some(heights), mut l)? {
+            refuse_first(boxes, at, cells, mut l)?
+        }
+        if again != columns {
+            columns = again
+            lefts = track_starts(columns, inside.width, column_gap, s.justify)
+            widths = [area_of(columns, lefts, item.column, item.columns) for item in cells.items]
+            // Recorded in `testdata/svg-grids.txt`: the grid keeps the height that it has from the rows before.
+            let next = grid_rows(boxes, faces, at, cells, widths, Inside { height: .Some(down), ..inside }, mut l)?
+            // Beside a picture that got narrower a text can need fewer lines. The one such grid that we recorded did not keep its height.
+            if write && inside.height.is_none() && [i for i in 0..cells.items.len() if natural_size(boxes[cells.items[i].at].content).is_none() && needs[i].wide != next.1[i].wide].len() > 0 {
+                refuse_first(boxes, at, cells, mut l)?
+            }
+            rows = next.0
+            needs = next.1
+            row_gap = next.3
+            tops = track_starts(rows, down, row_gap, s.align_content ?? .Stretch)
+        }
+    }
     // Recorded with `record_grid.mjs images`: the same for an image that a flex box or a grid in this one stretches, if its rows are not as
     // high as the contents of the item.
     for (n, image) in open_images(boxes, at, cells, true, true, false, mut l)? {
@@ -587,7 +676,7 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
             refuse_image(boxes[image], mut l)
         } else if boxes[image].style.width is .Set(.Percent(_)) && cells.columns.any({ t => t.most is .Share(_) }) && cells.columns[item.column..item.column + item.columns].any({ t => t.most == .Auto }) {
             // Here the height of the row does not tell the wrong ones from the right ones. All wrong ones that we recorded had such columns.
-            l.found.warning("BV5013", "an image in a grid", "it has a width in %, a flex box or a grid stretches it, and its column is `auto` beside one in `fr`, so the picture may differ. Look at the widths of the columns: a browser can make this one narrower", boxes[image].source, "Give the image a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
+            l.found.warning("BV5013", grid_image(boxes[image]), "it has a width in %, a flex box or a grid stretches it, and its column is `auto` beside one in `fr`, so the picture may differ. Look at the widths of the columns: a browser can make this one narrower", boxes[image].source, "Give it a width in px, or make the columns independent of their contents, as `repeat(3, minmax(0, 1fr))` does.")
         }
     }
 
@@ -601,7 +690,7 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
         let frame = borders(c).down() + paddings(c, widths[i]).down()
         let align = c.align_self ?? s.align_items
         let is_normal = if c.align_self.is_some() { c.self_is_normal } else { s.items_are_normal }
-        let is_image = boxes[item.at].content is .Image { .. }
+        let is_image = natural_size(boxes[item.at].content).is_some()
         let has_auto = c.margin.a == .Auto || c.margin.c == .Auto
         let is_stretched = c.height == .Auto && !has_auto && align == .Stretch && !(is_image && is_normal)
         let set: Option<i64> = if is_stretched { .Some(fit_height(c, tall - margin.top - margin.bottom, .Some(tall), frame)) } else { .None }
@@ -644,7 +733,13 @@ priv fn grid_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Lay
     // A contained grid counts as one without items, which has only its named columns: CSS Containment 2, section 3.1.
     let cells = if is_empty { Cells { items: [], columns: s.grid.columns, rows: [] } } else { place_items(boxes, at, mut l)? }
     if !is_empty { let _ = refuse_images(boxes, at, cells, false, mut l)? }
-    let needs = column_needs(boxes, faces, at, cells, mut l)?
+    column_sums(boxes, faces, at, cells, .None, mut l)?
+}
+
+/// The same for these items. `heights` are those of `column_needs`.
+priv fn column_sums(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, cells: Cells, heights: Option<Vec<i64>>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let s = boxes[at].style
+    let needs = column_needs(boxes, faces, at, cells, heights, mut l)?
     let gap = resolve(s.column_gap, 0)
     let gaps = gap * std.num.max(cells.columns.len().to_i64() - 1, 0)
     (sum_of(size_tracks(cells.columns, needs, .Narrowest, gap, false, cells.columns_repeat, boxes[at].source, mut l)?) + gaps, sum_of(size_tracks(cells.columns, needs, .Widest, gap, false, cells.columns_repeat, boxes[at].source, mut l)?) + gaps)

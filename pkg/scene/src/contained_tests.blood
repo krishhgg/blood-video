@@ -12,7 +12,7 @@ test "grids and their items with container-type are as in Chromium" {
         // The last 71 have `cqh` and `cqb`. In 11 of those Chromium counts from 0 and not from the `min-height`, and all 11 are refused.
         let (exact, close, wrong, refused) = compare_grids("grid-contained.txt", 1.0, faces()?)?
         assert std.text.join(wrong, "\n") == ""
-        assert "$exact $close ${refused.len()}" == "206 0 55"
+        assert "$exact $close ${refused.len()}" == "216 0 45"
     }
 }
 

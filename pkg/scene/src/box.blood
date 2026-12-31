@@ -36,7 +36,7 @@ priv enum Sides {
     Sized,
     /// It has a size and no ratio: an `<svg>` without `viewBox` that names only one side, or none.
     Loose,
-    /// It has a size, and this ratio, which is not rounded as the size is: an `<svg>` with `viewBox` that names one side.
+    /// It has a size, and this ratio, which is not rounded as the size is: an `<svg>` that names both sides, or one and a `viewBox`.
     Ratio { width: i64, height: i64 },
     /// It has a ratio and no size: an `<svg>` with nothing but a `viewBox`. It is as wide as the space around it.
     Open,
@@ -310,10 +310,6 @@ priv fn open_box(t: Tree, images: Vec<ImageFacts>, parent: u64, place: u64, move
     if style.is_button && content == .Grid { b.found.error("BV5001", "display: grid", "it is not supported on a <button>", n.source, "Put the grid on an element in the button.") }
     if (style.names_start && content == .Flex && is_reversed(style)) || (style.self_names_start && is_in_flex && is_reversed(p)) {
         b.found.error("BV5001", "start or end in a reversed flex box", "`start` and `end` are supported only without `row-reverse`, `column-reverse` and `wrap-reverse`", n.source, "Use `flex-start` or `flex-end`. In a reversed flex box they are on the other side.")
-    }
-    if is_in_grid && style.position != .Absolute && content is .Drawing { .. } {
-        // How a grid measures it is not recorded.
-        b.found.error("BV5001", "<svg> in a grid", "an <svg> that is itself an item of a grid is not supported", n.source, "Put it into a <div> that is the item.")
     }
     let moves_items: fn(Justify) -> bool = { j => j != .Auto && j != .Normal && j != .Stretch }
     if content == .Blocks && moves_items(style.justify_items) {
