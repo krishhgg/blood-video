@@ -46,3 +46,99 @@ repeating, srgb, outside, with alpha	paint linear:6.53974596215561,45.6994845223
 repeating circle, srgb, outside, with alpha	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:srgb:repeat:0,-0.1219,0.8264,0.1986,0.8/0.6,1.0046,0.8185,0.8085,0.1/1,-0.0005,0.0004,0.9999,0.6 4 6 56 50 0
 turned, srgb, outside, with alpha	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:srgb:pad:0,-0.1219,0.8264,0.1986,0.8/0.6,1.0046,0.8185,0.8085,0.1/1,-0.0005,0.0004,0.9999,0.6 8 12 48 38 9;end
 opacity, srgb, outside, with alpha	paint linear:4,31,60,31:srgb:pad:0,-0.1219,0.8264,0.1986,0.48/0.6,1.0046,0.8185,0.8085,0.06/1,-0.0005,0.0004,0.9999,0.36 4 6 56 50 0
+linear, oklab, two colours	paint linear:4,31,60,31:oklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+linear, 30 degrees, oklab, two colours	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:oklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+circle, oklab, two colours	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:oklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+ellipse, oklab, two colours	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:oklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating, oklab, two colours	paint linear:6.53974596215561,45.69948452238572,32,31:oklab:repeat:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating circle, oklab, two colours	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:oklab:repeat:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+turned, oklab, two colours	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:oklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 8 12 48 38 9;end
+opacity, oklab, two colours	paint linear:4,31,60,31:oklab:pad:0,0.628,0.2249,0.1258,0.6/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+linear, oklab, one clear end	paint linear:4,31,60,31:oklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+linear, 30 degrees, oklab, one clear end	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:oklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+circle, oklab, one clear end	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:oklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+ellipse, oklab, one clear end	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:oklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating, oklab, one clear end	paint linear:6.53974596215561,45.69948452238572,32,31:oklab:repeat:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating circle, oklab, one clear end	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:oklab:repeat:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+turned, oklab, one clear end	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:oklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 8 12 48 38 9;end
+opacity, oklab, one clear end	paint linear:4,31,60,31:oklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+linear, oklab, alpha, inner stops	paint linear:4,31,60,31:oklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+linear, 30 degrees, oklab, alpha, inner stops	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:oklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+circle, oklab, alpha, inner stops	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:oklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+ellipse, oklab, alpha, inner stops	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:oklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+repeating, oklab, alpha, inner stops	paint linear:11.631796769724488,42.75958761790857,26.907949192431122,33.939896904477145:oklab:repeat:0,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/1,0.9,0.05,0.02,0.5 4 6 56 50 0
+repeating circle, oklab, alpha, inner stops	paint radial:0,0,0.32,0,0,0.68:20,0,0,20,32,31:oklab:repeat:0,0.8664,-0.2339,0.1795,0.3/0.49999999999999994,0.628,0.2249,0.1258,0.9/1,0.9,0.05,0.02,0.5 4 6 56 50 0
+turned, oklab, alpha, inner stops	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:oklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 8 12 48 38 9;end
+opacity, oklab, alpha, inner stops	paint linear:4,31,60,31:oklab:pad:0.2,0.8664,-0.2339,0.1795,0.18/0.5,0.628,0.2249,0.1258,0.54/0.8,0.9,0.05,0.02,0.3 4 6 56 50 0
+linear, oklab, a hard change	paint linear:4,31,60,31:oklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+linear, 30 degrees, oklab, a hard change	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:oklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+circle, oklab, a hard change	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:oklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+ellipse, oklab, a hard change	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:oklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+repeating, oklab, a hard change	paint linear:6.53974596215561,45.69948452238572,32,31:oklab:repeat:0,0.628,0.2249,0.1258,1/0.39999999999999997,0.452,-0.0325,-0.3115,1/0.39999999999999997,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+repeating circle, oklab, a hard change	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:oklab:repeat:0,0.628,0.2249,0.1258,1/0.3999999999999999,0.452,-0.0325,-0.3115,1/0.3999999999999999,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+turned, oklab, a hard change	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:oklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 8 12 48 38 9;end
+opacity, oklab, a hard change	paint linear:4,31,60,31:oklab:pad:0,0.628,0.2249,0.1258,0.6/0.4,0.452,-0.0325,-0.3115,0.6/0.4,0.9,0.05,0.02,0.6/1,0.8664,-0.2339,0.1795,0.6 4 6 56 50 0
+linear, oklab, outside of sRGB	paint linear:4,31,60,31:oklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+linear, 30 degrees, oklab, outside of sRGB	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:oklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+circle, oklab, outside of sRGB	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:oklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+ellipse, oklab, outside of sRGB	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:oklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+repeating, oklab, outside of sRGB	paint linear:6.53974596215561,45.69948452238572,32,31:oklab:repeat:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+repeating circle, oklab, outside of sRGB	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:oklab:repeat:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+turned, oklab, outside of sRGB	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:oklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 8 12 48 38 9;end
+opacity, oklab, outside of sRGB	paint linear:4,31,60,31:oklab:pad:0,0.75,-0.2,0.14,0.6/1,0.628,0.2249,0.1258,0.6 4 6 56 50 0
+linear, oklab, outside, with alpha	paint linear:4,31,60,31:oklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+linear, 30 degrees, oklab, outside, with alpha	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:oklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+circle, oklab, outside, with alpha	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:oklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+ellipse, oklab, outside, with alpha	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:oklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+repeating, oklab, outside, with alpha	paint linear:6.53974596215561,45.69948452238572,32,31:oklab:repeat:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+repeating circle, oklab, outside, with alpha	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:oklab:repeat:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+turned, oklab, outside, with alpha	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:oklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 8 12 48 38 9;end
+opacity, oklab, outside, with alpha	paint linear:4,31,60,31:oklab:pad:0,0.75,-0.2,0.14,0.48/0.6,0.9,0.05,0.02,0.06/1,0.452,-0.0325,-0.3115,0.36 4 6 56 50 0
+linear, plainoklab, two colours	paint linear:4,31,60,31:plainoklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+linear, 30 degrees, plainoklab, two colours	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:plainoklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+circle, plainoklab, two colours	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:plainoklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+ellipse, plainoklab, two colours	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:plainoklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating, plainoklab, two colours	paint linear:6.53974596215561,45.69948452238572,32,31:plainoklab:repeat:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating circle, plainoklab, two colours	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:plainoklab:repeat:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+turned, plainoklab, two colours	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:plainoklab:pad:0,0.628,0.2249,0.1258,1/1,0.452,-0.0325,-0.3115,1 8 12 48 38 9;end
+opacity, plainoklab, two colours	paint linear:4,31,60,31:plainoklab:pad:0,0.628,0.2249,0.1258,0.6/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+linear, plainoklab, one clear end	paint linear:4,31,60,31:plainoklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+linear, 30 degrees, plainoklab, one clear end	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:plainoklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+circle, plainoklab, one clear end	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:plainoklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+ellipse, plainoklab, one clear end	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:plainoklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating, plainoklab, one clear end	paint linear:6.53974596215561,45.69948452238572,32,31:plainoklab:repeat:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+repeating circle, plainoklab, one clear end	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:plainoklab:repeat:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 4 6 56 50 0
+turned, plainoklab, one clear end	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:plainoklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,1 8 12 48 38 9;end
+opacity, plainoklab, one clear end	paint linear:4,31,60,31:plainoklab:pad:0,0.628,0.2249,0.1258,0/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+linear, plainoklab, alpha, inner stops	paint linear:4,31,60,31:plainoklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+linear, 30 degrees, plainoklab, alpha, inner stops	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:plainoklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+circle, plainoklab, alpha, inner stops	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:plainoklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+ellipse, plainoklab, alpha, inner stops	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:plainoklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 4 6 56 50 0
+repeating, plainoklab, alpha, inner stops	paint linear:11.631796769724488,42.75958761790857,26.907949192431122,33.939896904477145:plainoklab:repeat:0,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/1,0.9,0.05,0.02,0.5 4 6 56 50 0
+repeating circle, plainoklab, alpha, inner stops	paint radial:0,0,0.32,0,0,0.68:20,0,0,20,32,31:plainoklab:repeat:0,0.8664,-0.2339,0.1795,0.3/0.49999999999999994,0.628,0.2249,0.1258,0.9/1,0.9,0.05,0.02,0.5 4 6 56 50 0
+turned, plainoklab, alpha, inner stops	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:plainoklab:pad:0.2,0.8664,-0.2339,0.1795,0.3/0.5,0.628,0.2249,0.1258,0.9/0.8,0.9,0.05,0.02,0.5 8 12 48 38 9;end
+opacity, plainoklab, alpha, inner stops	paint linear:4,31,60,31:plainoklab:pad:0.2,0.8664,-0.2339,0.1795,0.18/0.5,0.628,0.2249,0.1258,0.54/0.8,0.9,0.05,0.02,0.3 4 6 56 50 0
+linear, plainoklab, a hard change	paint linear:4,31,60,31:plainoklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+linear, 30 degrees, plainoklab, a hard change	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:plainoklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+circle, plainoklab, a hard change	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:plainoklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+ellipse, plainoklab, a hard change	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:plainoklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+repeating, plainoklab, a hard change	paint linear:6.53974596215561,45.69948452238572,32,31:plainoklab:repeat:0,0.628,0.2249,0.1258,1/0.39999999999999997,0.452,-0.0325,-0.3115,1/0.39999999999999997,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+repeating circle, plainoklab, a hard change	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:plainoklab:repeat:0,0.628,0.2249,0.1258,1/0.3999999999999999,0.452,-0.0325,-0.3115,1/0.3999999999999999,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 4 6 56 50 0
+turned, plainoklab, a hard change	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:plainoklab:pad:0,0.628,0.2249,0.1258,1/0.4,0.452,-0.0325,-0.3115,1/0.4,0.9,0.05,0.02,1/1,0.8664,-0.2339,0.1795,1 8 12 48 38 9;end
+opacity, plainoklab, a hard change	paint linear:4,31,60,31:plainoklab:pad:0,0.628,0.2249,0.1258,0.6/0.4,0.452,-0.0325,-0.3115,0.6/0.4,0.9,0.05,0.02,0.6/1,0.8664,-0.2339,0.1795,0.6 4 6 56 50 0
+linear, plainoklab, outside of sRGB	paint linear:4,31,60,31:plainoklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+linear, 30 degrees, plainoklab, outside of sRGB	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:plainoklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+circle, plainoklab, outside of sRGB	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:plainoklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+ellipse, plainoklab, outside of sRGB	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:plainoklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+repeating, plainoklab, outside of sRGB	paint linear:6.53974596215561,45.69948452238572,32,31:plainoklab:repeat:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+repeating circle, plainoklab, outside of sRGB	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:plainoklab:repeat:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 4 6 56 50 0
+turned, plainoklab, outside of sRGB	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:plainoklab:pad:0,0.75,-0.2,0.14,1/1,0.628,0.2249,0.1258,1 8 12 48 38 9;end
+opacity, plainoklab, outside of sRGB	paint linear:4,31,60,31:plainoklab:pad:0,0.75,-0.2,0.14,0.6/1,0.628,0.2249,0.1258,0.6 4 6 56 50 0
+linear, plainoklab, outside, with alpha	paint linear:4,31,60,31:plainoklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+linear, 30 degrees, plainoklab, outside, with alpha	paint linear:14.174682452694519,61.874355652982146,49.82531754730548,0.12564434701785387:plainoklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+circle, plainoklab, outside, with alpha	paint radial:0,0,0,0,0,1:24,0,0,24,32,26:plainoklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+ellipse, plainoklab, outside, with alpha	paint radial:0,0,0,0,0,1:30,0,0,14,24,30:plainoklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+repeating, plainoklab, outside, with alpha	paint linear:6.53974596215561,45.69948452238572,32,31:plainoklab:repeat:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+repeating circle, plainoklab, outside, with alpha	paint radial:0,0,0.2,0,0,0.8:20,0,0,20,32,31:plainoklab:repeat:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 4 6 56 50 0
+turned, plainoklab, outside, with alpha	move 0.996939 0.46488 -0.156833 0.80957 5.117 -8.782;paint linear:10.5,9.5,53.5,52.5:plainoklab:pad:0,0.75,-0.2,0.14,0.8/0.6,0.9,0.05,0.02,0.1/1,0.452,-0.0325,-0.3115,0.6 8 12 48 38 9;end
+opacity, plainoklab, outside, with alpha	paint linear:4,31,60,31:plainoklab:pad:0,0.75,-0.2,0.14,0.48/0.6,0.9,0.05,0.02,0.06/1,0.452,-0.0325,-0.3115,0.36 4 6 56 50 0

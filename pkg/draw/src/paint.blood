@@ -82,7 +82,7 @@ priv fn linear_paint(start: bvideo.contract.Point, end: bvideo.contract.Point, s
         parts.push(Part { from, start: a, slope })
     }
     parts.push(Part { from: last.offset.to_f64(), start: channels(last.color, opacity), slope: FLAT })
-    Paint.Mixed { blend: Blend { way: .Straight { x, y, c }, spread: .Pad, mix: .Premultiplied, parts } }
+    Paint.Mixed { blend: Blend { way: .Straight { x, y, c }, spread: .Pad, mix: .Premultiplied, parts, curve: [] } }
 }
 
 /// The last part that starts at or before `t`, so that at a hard edge the later colour counts. The first

@@ -7,7 +7,8 @@
 // The gradient is `linear:x1,y1,x2,y2:mix:spread:stops` or `radial:fx,fy,fr,cx,cy,r:matrix:mix:spread:stops`. The mix is
 // `srgb`, `oklab` or `plainoklab`, and the three numbers of a stop are in its space.
 //
-// With MORE=n it writes n random ones instead. SEED gives others again. SOLID=1 paints them all black, which shows the
+// With MORE=n it writes n random ones instead. SEED gives others again, MIX=oklab only that mix, and WHERE=in,out,far
+// says where their colours lie: inside of sRGB, outside, or more than 1/4 outside. SOLID=1 paints them all black, which shows the
 // differences that come from the shapes alone. The stored files are from Linux x86-64.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -57,8 +58,8 @@ const add = (name, mix, box, way, stops, { repeat = false, by = null, opacity = 
 
 if (process.env.MORE) {
   for (let i = 0; i < Number(process.env.MORE); i++) {
-    const kind = i % 2 ? "radial" : "linear", mix = ["oklab", "srgb", "plainoklab"][Math.floor(i / 2) % 3], turned = Math.floor(i / 6) % 2 === 1;
-    const where = ["in", "in", "out", "far"][Math.floor(i / 12) % 4], [w, h] = [whole(24, 52), whole(24, 52)];
+    const kind = i % 2 ? "radial" : "linear", mix = process.env.MIX ?? ["oklab", "srgb", "plainoklab"][Math.floor(i / 2) % 3], turned = Math.floor(i / 6) % 2 === 1;
+    const places = (process.env.WHERE ?? "in,in,out,far").split(","), where = places[Math.floor(i / 12) % places.length], [w, h] = [whole(24, 52), whole(24, 52)];
     const box = [whole(4, 60 - w), whole(4, 60 - h), w, h, random() < 0.5 ? 0 : whole(1, 12)];
     const count = pick([2, 2, 3, 4]), alpha = random() < 0.4, repeat = random() < 0.35;
     const offsets = random() < 0.5 ? Array.from({ length: count }, (_, k) => r3(k / (count - 1))) : Array.from({ length: count }, () => r3(random(repeat || kind === "radial" ? 0 : -0.3, repeat ? 0.6 : 1.2))).sort((a, b) => a - b);
@@ -87,7 +88,7 @@ if (process.env.MORE) {
   };
   const ways = [["linear", { degrees: 90 }], ["linear, 30 degrees", { degrees: 30 }], ["circle", { rx: 24, ry: 24, x: 28, y: 20 }], ["ellipse", { rx: 30, ry: 14, x: 20, y: 24 }]];
   const box = [4, 6, 56, 50, 0];
-  for (const mix of ["srgb"]) {
+  for (const mix of ["srgb", "oklab", "plainoklab"]) {
     for (const [name, list] of Object.entries(lists)) {
       const stops = list.map(([o, c, a]) => [o, ...(mix === "srgb" ? channels(colours[c]).map(r4) : colours[c]), a]);
       for (const [what, way] of ways) add(`${what}, ${mix}, ${name}`, mix, box, way, stops);

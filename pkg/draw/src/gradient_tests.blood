@@ -216,17 +216,72 @@ test "gradients along and inside of paths look as in Chromium" {
     }
 }
 
-test "gradients of CSS look as in Chromium" {
+test "gradients of CSS, and of SVG with newer colours, look as in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let cells = recorded_gradients("css_gradients")?
-        assert cells.len() == 48
+        assert cells.len() == 144
         let (inside, beside) = (0u64, 0u64)
         for cell in cells {
             assert cell.gap.ssim >= 0.95
             inside += cell.inside
             beside += cell.beside
         }
-        assert (inside, beside) == (116442, 0)
+        assert (inside, beside) == (349326, 0)
+    }
+}
+
+/// Boxes with gradients in oklab, over several bands: turned, with round corners, with alpha, with colours outside of sRGB,
+/// and in a group.
+priv fn many_oklab() -> bvideo.contract.DisplayList {
+    let wide = "linear:10,140,190,20:oklab:pad:0,0.628,0.2249,0.1258,1/0.5,0.9,-0.05,0.18,1/1,0.452,-0.0325,-0.3115,1"
+    let rings = "radial:0,0,0.1,0,0,1:50,10,-8,30,110,70:oklab:repeat:0,0.75,-0.2,0.14,0.9/0.6,0.3,0.1,-0.2,0.1/1,0.8,0.12,0.1,1"
+    let plain = "linear:20,0,90,50:plainoklab:reflect:0,0.7,0.25,0.12,0.2/1,0.5,-0.1,-0.1,1"
+    let turned = transform(bvideo.contract.Transform { a: 0.9, b: 0.3, c: -0.2, d: 1.1, e: 12.0, f: -4.0 })
+    small(200, 150, [
+        .FillPaint { shape: rounded(box(0.0, 0.0, 200.0, 150.0), 0.0, 0.0, 0.0, 0.0), paint: colours_of(wide) }
+        turned
+        .FillPaint { shape: rounded(box(20.0, 10.0, 130.0, 110.0), 12.0, 0.0, 30.0, 5.0), paint: colours_of(rings) }
+        .PopTransform
+        .PushLayer { opacity: 0.6 }
+        .FillPaint { shape: rounded(box(60.5, 40.25, 120.0, 90.0), 9.0, 9.0, 9.0, 9.0), paint: colours_of(plain) }
+        .PopLayer
+    ])
+}
+
+test "white is white in every mix, with any alpha" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // A thin line takes its colours without alpha, and the others with it.
+        for shape in ["path nonzero PAINT M2,2 L60,9 L50,60 L5,40 Z", "stroke PAINT 0.75 butt miter 4 M6,40 L58,14 L10,20"] {
+            let want = drawn_path("a\t${shape.replace("PAINT", "linear:8,0,56,0:pad:0,255,255,255,0.1/1,255,255,255,0.9")}")?.1
+            for mix in ["oklab", "plainoklab"] {
+                let got = drawn_path("a\t${shape.replace("PAINT", "linear:8,0,56,0:$mix:pad:0,1,0,0,0.1/1,1,0,0,0.9")}")?.1
+                assert got == want
+            }
+        }
+    }
+}
+
+test "a gradient in oklab from an unsure colour is refused" {
+    provide { std.tasks.PoolTasks } {
+        let refused: Option<Error> = .Some(Error.Unsupported { command: 0, why: "a gradient in Oklab with a colour outside of sRGB that Chromium does not mix as it is" })
+        for shape in ["linear:0,0,8,0", "radial:0,0,0,0,0,8:1,0,0,1,0,0"] {
+            for mix in ["oklab", "plainoklab"] {
+                // The unsure colour is the last one, and then the first.
+                assert problem(washed(8, 8, colours_of("$shape:$mix:pad:0,0.7,0,0,1/1,0.1732,-0.2815,-0.2245,1"))) == refused
+                assert problem(washed(8, 8, colours_of("$shape:$mix:pad:0,0.1732,-0.2815,-0.2245,1/1,0.7,0,0,1"))) == refused
+                assert problem(washed(8, 8, colours_of("$shape:$mix:pad:0,0.75,-0.2,0.14,1/1,0.02,0,0,1"))) == .None
+            }
+            // The same numbers as red, green and blue are fine.
+            assert problem(washed(8, 8, colours_of("$shape:srgb:pad:0,0.7,0,0,1/1,0.1732,-0.2815,-0.2245,1"))) == .None
+        }
+    }
+}
+
+test "gradients in oklab have the same bytes everywhere" {
+    provide { std.tasks.PoolTasks } {
+        assert is_same_in_bands(many_oklab())?
+        // The number of threads comes from BLOOD_THREADS, and the machine from CI.
+        assert std.enc.hex_str(std.crypto.sha256(draw_once(many_oklab(), [])?.bytes)) == "cb2f0657a05d3628b735ea049fd2b16f79e802007fb34b73aabac308cf4db1f1"
     }
 }
 
@@ -296,5 +351,32 @@ test "a FillLinearGradient has the bytes of the FillPaint that it stands for" {
                 }
             }
         }
+    }
+}
+
+test "the quick curve for gradients has the bytes of the exact one" {
+    let curve = curve_for(.Oklab)
+    // The curve ends at exactly 1, and `srgb_encoded` a last digit below it.
+    let exact: fn(f64, f64) -> u8 = { light, scale => to_byte(if light >= 1.0 { scale } else { bvideo.contract.srgb_encoded(std.f64.max(light, 0.0)) * scale }) }
+    let (r, unsure) = (std.rand.seeded(41), 0u64)
+    for i in 0..60000u64 {
+        // Evenly in the square root, which has more dark colours, and with all kinds of alpha.
+        let root = -0.02 + i.to_f64() / 57000.0
+        let light = root * root.abs()
+        let scale = if i % 3 == 0 { 255.0 } else { r.below(1000001).to_f64() / 1000000.0 * 255.0 }
+        assert encoded_byte(curve, light, scale) == exact(light, scale)
+        if light <= STRAIGHT || light >= 1.0 { continue }
+        let along = (std.f64.sqrt(light) - CURVE_START) / CURVE_STEP
+        let k = std.num.min(along.to_u64(), 255)
+        let off = (curve[k] + (curve[k + 1] - curve[k]) * (along - k.to_f64()) - bvideo.contract.srgb_encoded(light)) * 255.0
+        assert off.abs() < 0.0019
+        if (off.abs() > 0.001) { unsure += 1 }
+    }
+    // Some pieces come near to that.
+    assert unsure > 100
+    // Right beside the limits between two steps, where the quick curve alone would be wrong.
+    for step in 11..255u64 {
+        let light = bvideo.contract.srgb_linear((step.to_f64() + 0.5) / 255.0)
+        for k in [0.999999999f64, 1.000000001] { assert encoded_byte(curve, light * k, 255.0) == exact(light * k, 255.0) }
     }
 }

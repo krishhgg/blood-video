@@ -145,15 +145,29 @@ A Linear or Radial paint gives each pixel a colour by a number `t` at its centre
 | `mix` | `x`, `y`, `z` | Mixed | For |
 | --- | --- | --- | --- |
 | 1 Plain | Red, green and blue, sRGB-encoded, from 0 to 1 | All four numbers as they are | SVG |
-| 2 Premultiplied | The same, but any finite numbers | Multiplied by alpha first. The result is divided by the mixed alpha. | CSS with colours in sRGB |
+| 2 Premultiplied | The same, but any finite numbers | Multiplied by alpha first. The result is divided by the mixed alpha. | CSS `in srgb`, and CSS without a space if all colours have an old form |
+| 3 Oklab | `L` (0 is black, 1 is white), `a` and `b` of Oklab, any finite numbers | As 2 | CSS `in oklab`, and CSS without a space if a colour has a newer form |
+| 4 PlainOklab | As 3 | As 1 | SVG if a colour has a newer form |
+
+An old form is a name, `#f00`, `rgb()`, `hsl()` or `hwb()`. A newer one is `oklch()`, `color()` and all others.
+
+**Why there are two for Oklab.** As soon as one stop of an SVG gradient has a newer form, Chromium mixes in Oklab, but does not multiply by alpha first. 200 random gradients of this kind were within 1.31 steps of 255 of `mix` 4. As `mix` 3 they would be up to 93 steps off, and as `mix` 1 up to 117 (Linux arm64).
 
 **The colour of a pixel** is made in this order, and nothing is rounded before the end:
 
 1. Mix the stops at `t`, as the table says. Where the mixed alpha is 0, the pixel is clear.
-2. Cut red, green and blue to 0 to 1, each by itself. A writer never cuts the stops: a colour outside of sRGB is mixed as it is, and cut first it would give other colours.
-3. Multiply by alpha, and round once to the nearest step of 255, halves up.
+2. For `mix` 3 and 4: with `p = L + 0.3963377773761749 a + 0.2158037573099136 b`, `q = L - 0.1055613458156586 a - 0.0638541728258133 b` and `r = L - 0.0894841775298119 a - 1.2914855480194092 b`, the linear light is
+   - red `4.076741636075958 p³ - 3.307711539258062 q³ + 0.2309699031821045 r³`,
+   - green `-1.268437973285032 p³ + 2.6097573492876887 q³ - 0.34131937600265727 r³`,
+   - blue `-0.004196076138675557 p³ - 0.7034186179359363 q³ + 1.7076146940746117 r³`.
 
-**How exact.** Before the rounding, each channel has to be within 1/100 step of 255 of these formulas. So a backend can be one step off only where the exact value is that close to the middle between two steps. `pkg/draw` calculates in `f64`, only with `+ - * /` and square roots in a fixed order, without a mathematics library and without fused steps. So it has the same bytes on every machine.
+   These are the matrices of [CSS Color 4](https://www.w3.org/TR/css-color-4/#color-conversion-code), multiplied together. Then each channel `v` is encoded: `12.92 v` up to 0.0031308, and `1.055 v^(1/2.4) - 0.055` above.
+3. Cut red, green and blue to 0 to 1, each by itself. A writer never cuts the stops: a colour outside of sRGB is mixed as it is, and cut first it would be up to 167 steps off (Linux arm64).
+4. Multiply by alpha, and round once to the nearest step of 255, halves up.
+
+**Refused stops.** For `mix` 3 and 4, a backend refuses a stop that lies outside of sRGB if one of its `p`, `q` and `r` is closer to 0 than 0.1. Chromium mixes from a colour a little beside such a stop, by a rule that we do not know. The limit is our own choice, and 0.1 is a round value with room: where we saw a difference above 2 steps, the number was at most 0.02. "Outside" means an encoded channel below -0.001 or above 1.001. `is_unsure_stop` in `pkg/contract` says it for backends and writers, so that a writer can report the colour with its place in the source. No colour of sRGB is refused, and none of the 286 colours of Tailwind 4.
+
+**How exact.** Before the rounding, each channel has to be within 1/100 step of 255 of these formulas. So a backend can be one step off only where the exact value is that close to the middle between two steps. `pkg/draw` calculates in `f64`, only with `+ - * /` and square roots in a fixed order, without a mathematics library and without fused steps. So it has the same bytes on every machine. `srgb_encoded` in `pkg/contract` is that curve. For a channel from 0 to 1 its error is below 1.1e-13. That is measured, with a bound for the parts of the two series that are left out, and it is not a full proof of the rounding. `oklab_light` has the matrices. Writers that convert colours use them too.
 
 The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a negative radius, `start` equal to `end`, two equal circles, two circles with a radius of 0, and a `matrix` whose determinant is 0 in `f64`. The writer resolves these cases.
 
@@ -170,12 +184,12 @@ The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a n
 
 **Gradients of CSS.** The writer turns them into a paint like this:
 
-- **Colours** are sRGB-encoded and not cut, and `opacity` of the element is not in them. A component that is `none` takes the value of the stop next to it. A stop between two others can need two stops at one place for that.
+- **Colours** go to the space of the mix without being cut, except that the lightness of `oklab()` and `oklch()` is cut to 0 to 1, as in Chromium, and `opacity` of the element is not in them. A component that is `none` takes the value of the stop next to it. A stop between two others can need two stops at one place for that.
 - **Places outside of 0 to 1.** Without repeating, `start` and `end` of a linear gradient move out to the first and the last stop. A radial one has no colour before 0. If its first stops lie there, it begins at 0 with the mixed colour of that place.
 - **Repeating** is `spread` 3. Then `start` and `end`, or the two radii, are the places of the first and the last stop. If that is before 0 for a circle, both move out by the same number of whole lengths.
 - **`radial-gradient`** has `focus` equal to `centre`. An ellipse is a circle with a `matrix`.
 - **Without a length,** as Chromium shows them: a `linear-gradient` whose stops are all at one place has a hard change there. The last colour alone is seen for a `repeating-linear-gradient` like that, and for a `radial-gradient` with a size of 0 in one or both directions. A `repeating-radial-gradient` with a size of 0 has the mean colour.
-- **Reported, not sent:** `conic-gradient`, another space than sRGB, also the Oklab that Chromium uses as soon as one colour has a newer form such as `oklch()`, a gradient that is repeated as a tile, and a place alone between two colours, as in `red, 25%, blue`. There Chromium's colours are not those of the formula in the specification.
+- **Reported, not sent:** `conic-gradient`, another space than sRGB and Oklab, a refused stop, as above, a gradient that is repeated as a tile, and a place alone between two colours, as in `red, 25%, blue`. There Chromium's colours are not those of the formula in the specification.
 
 ## Pure scales
 

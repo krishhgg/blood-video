@@ -39,10 +39,14 @@ pub enum Mix {
     Plain,
     /// They are multiplied by alpha first, as in CSS. Mixed colours outside of sRGB are cut to it afterwards.
     Premultiplied,
+    /// `x`, `y` and `z` are L, a and b of Oklab. They are multiplied by alpha first, as in CSS.
+    Oklab,
+    /// The same without multiplying by alpha first. Chromium does this in SVG.
+    PlainOklab,
 }
 
 /// A colour at a place of a gradient. Unlike in `Color`, `x`, `y` and `z` are not multiplied by alpha. The mix of the
-/// gradient says what they are. For both kinds of today they are red, green and blue, sRGB-encoded.
+/// gradient says what they are.
 @derive(Copy, Eq, Show)
 pub struct PlainStop { pub offset: f32, pub x: f32, pub y: f32, pub z: f32, pub a: f32 }
 
@@ -269,7 +273,7 @@ priv fn put_paint(mut out: std.bytes.Bytes, paint: Paint) -> () fails { Error } 
 
 priv fn put_stops(mut out: std.bytes.Bytes, spread: Spread, mix: Mix, stops: Vec<PlainStop>) -> () fails { Error } {
     out.push_byte(match spread { .Pad => 1, .Reflect => 2, .Repeat => 3 })
-    out.push_byte(match mix { .Plain => 1, .Premultiplied => 2 })
+    out.push_byte(match mix { .Plain => 1, .Premultiplied => 2, .Oklab => 3, .PlainOklab => 4 })
     put_count(mut out, stops.len())?
     for s in stops {
         for x in [s.offset, s.x, s.y, s.z, s.a] { put_f32(mut out, x)? }
@@ -318,6 +322,8 @@ priv fn get_mix(mut r: std.bytes.Reader) -> Mix fails { Error } {
     match get_u8(mut r)? {
         1 => Mix.Plain,
         2 => Mix.Premultiplied,
+        3 => Mix.Oklab,
+        4 => Mix.PlainOklab,
         _ => fail invalid(at, "unknown mix of a gradient"),
     }
 }

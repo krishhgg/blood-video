@@ -14,9 +14,9 @@ priv enum Way {
     Rings { back: Matrix, first: f64, step: Spot, more: f64, square: f64 },
 }
 
-/// A gradient. Alpha in `parts` is in 1/255. If `mix` multiplies first, the other channels are
-/// multiplied by it. Else they are as in the stops.
-priv struct Blend { way: Way, spread: bvideo.contract.Spread, mix: bvideo.contract.Mix, parts: Vec<Part> }
+/// A gradient. Alpha in `parts` is in 1/255. For the kinds of `mix` that multiply first, the other channels are
+/// multiplied by it. For the others they are as in the stops. `curve` is empty if the colours are in sRGB.
+priv struct Blend { way: Way, spread: bvideo.contract.Spread, mix: bvideo.contract.Mix, parts: Vec<Part>, curve: Vec<f64> }
 
 /// Largest number in the way from the surface to a gradient. Its square and that of an `f32` fit an `f64` together.
 priv const MAX_BACK: f64 = 1.0e60
@@ -33,6 +33,11 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
     let steep = "a gradient that is too steep"
     // Such a path has no area, and there is no way back to its gradient.
     if flattens(m) { return .Ok(Paint.Solid { color: CLEAR }) }
+    if paint is .Linear { mix, stops, .. } | .Radial { mix, stops, .. } && (mix is .Oklab || mix is .PlainOklab) {
+        for s in stops {
+            if bvideo.contract.is_unsure_stop(s.x.to_f64(), s.y.to_f64(), s.z.to_f64()) { return .Err("a gradient in Oklab with a colour outside of sRGB that Chromium does not mix as it is") }
+        }
+    }
     match paint {
         .Solid { color } => .Ok(Paint.Solid { color: rgba(color, opacity) }),
         .Linear { start, end, spread, mix, stops } => {
@@ -43,7 +48,7 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
             let (gx, gy) = (dx / square, dy / square)
             let c = gx * (back.e - start.x.to_f64()) + gy * (back.f - start.y.to_f64())
             let way = Way.Straight { x: gx * back.a + gy * back.b, y: gx * back.c + gy * back.d, c }
-            .Ok(Paint.Mixed { blend: Blend { way, spread, mix, parts: parts_of(stops, mix, opacity) } })
+            .Ok(Paint.Mixed { blend: Blend { way, spread, mix, parts: parts_of(stops, mix, opacity), curve: curve_for(mix) } })
         },
         .Radial { focus, focus_radius, centre, radius, matrix, spread, mix, stops } => {
             let .Some(whole) = combine(m, matrix) else { return .Err(steep) }
@@ -57,7 +62,7 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
             let place = bvideo.contract.focus_place(focus, focus_radius, centre, radius)
             if place is .Almost { return .Err("a radial gradient whose focus is almost on the circle") }
             let square = if place is .On { 0.0 } else { step.x * step.x + step.y * step.y - more * more }
-            .Ok(Paint.Mixed { blend: Blend { way: .Rings { back, first, step, more, square }, spread, mix, parts: parts_of(stops, mix, opacity) } })
+            .Ok(Paint.Mixed { blend: Blend { way: .Rings { back, first, step, more, square }, spread, mix, parts: parts_of(stops, mix, opacity), curve: curve_for(mix) } })
         },
     }
 }
@@ -65,7 +70,7 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
 /// The channels of a stop, as `Blend` has them. `alpha` is the opacity in 1/255.
 priv fn channels_of(s: bvideo.contract.PlainStop, mix: bvideo.contract.Mix, alpha: f64) -> [f64; 4] {
     let a = s.a.to_f64() * alpha
-    let k = if mix is .Premultiplied { a } else { 1.0 }
+    let k = if mix is .Premultiplied || mix is .Oklab { a } else { 1.0 }
     [s.x.to_f64() * k, s.y.to_f64() * k, s.z.to_f64() * k, a]
 }
 
@@ -111,6 +116,40 @@ priv fn place_on(way: Way, x: f64, y: f64) -> Option<f64> {
     }
 }
 
+/// Where the straight beginning of the curve of sRGB ends, in linear light.
+priv const STRAIGHT: f64 = 0.0031308
+
+/// Its square root, and the length of one of the 256 pieces from there to 1.
+priv const CURVE_START: f64 = 0.055953552166060024
+priv const CURVE_STEP: f64 = 0.003687681436851328
+
+/// The curve of sRGB by the square root of linear light, or nothing if no colour is in Oklab. Between two places it is
+/// taken as straight. Its second derivative is below 4.24 there, so that is off by less than 0.0019 steps of 255.
+priv fn curve_for(mix: bvideo.contract.Mix) -> Vec<f64> {
+    if mix is .Plain || mix is .Premultiplied { return [] }
+    [curve_at(i) for i in 0..257u64]
+}
+
+priv fn curve_at(i: u64) -> f64 {
+    let root = CURVE_START + CURVE_STEP * i.to_f64()
+    1.055 * bvideo.contract.power(root * root, 1.0 / 2.4) - 0.055
+}
+
+/// Closer than this to a limit between two steps, the exact curve decides.
+priv const UNSURE: f64 = 0.0025
+
+/// The sRGB-encoded channel for this linear light, cut to 0 to 1, times `scale`, as a byte. `scale` is at most 255.
+@inline
+priv fn encoded_byte(curve: Vec<f64>, light: f64, scale: f64) -> u8 {
+    if !(light > STRAIGHT) { return if light > 0.0 { to_byte(12.92 * light * scale) } else { 0 } }
+    if light >= 1.0 { return to_byte(scale) }
+    let along = (std.f64.sqrt(light) - CURVE_START) / CURVE_STEP
+    let i = std.num.min(along.to_u64(), 255)
+    let v = (curve[i] + (curve[i + 1] - curve[i]) * (along - i.to_f64())) * scale
+    let above = v + 0.5 - (v + 0.5).floor()
+    to_byte(if above < UNSURE || above > 1.0 - UNSURE { bvideo.contract.srgb_encoded(light) * scale } else { v })
+}
+
 /// So many pixels are calculated at once.
 priv const RUN: u64 = 32
 
@@ -134,6 +173,7 @@ priv fn shade(g: Blend, y: u64, from: u64, to: u64, multiplied: bool, mut out: V
     let run = [0.0f64; 32]
     // The channels are multiplied by alpha already, and so shall be the result.
     let direct = g.mix is .Premultiplied && multiplied
+    let in_oklab = g.mix is .Oklab || g.mix is .PlainOklab
     let x = from
     while x < to {
         let count = std.num.min(to - x, RUN)
@@ -166,6 +206,13 @@ priv fn shade(g: Blend, y: u64, from: u64, to: u64, multiplied: bool, mut out: V
                 // test shows it, because it needs a difference below 1e-13 right at the rounding point. Colours outside of
                 // sRGB are cut here too.
                 for c in 0..3u64 { out[at + c] = std.num.min(to_byte(p.start[c] + p.slope[c] * d), own) }
+                continue
+            }
+            if in_oklab {
+                // Without alpha the colour does not matter.
+                let k = if g.mix is .PlainOklab { 1.0 } else if alpha > 0.0 { 1.0 / alpha } else { 0.0 }
+                let light = bvideo.contract.oklab_light((p.start[0] + p.slope[0] * d) * k, (p.start[1] + p.slope[1] * d) * k, (p.start[2] + p.slope[2] * d) * k)
+                for c in 0..3u64 { out[at + c] = encoded_byte(g.curve, light[c], if multiplied { alpha } else { 255.0 }) }
                 continue
             }
             for c in 0..3u64 {

@@ -15,7 +15,7 @@ Keep one `Drawer` for a video, so that repeated glyphs are drawn once and pictur
 
 ## What it draws
 
-Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, and a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)).
+Every command of the display list: solid fills, linear and radial gradients, rounded rectangles, rings, box shadows, transforms, clips, glyphs, images, opacity layers, filled paths, and lines along paths with or without dashes. Boxes and paths can both have gradients. These parts are refused with `Unsupported`: a StrokePath that is at most 1 px wide on the surface under a transform that stretches (see [Thin lines](#thin-lines)), paths with `smooth: false`, a radial gradient whose focus is almost on its circle (see [Gradients of paths](#gradients-of-paths)), and a gradient in Oklab with some colours outside of sRGB (see [Gradients of boxes](#gradients-of-boxes-and-in-oklab)).
 
 A transform whose determinant is 0 flattens everything to a line. Nothing is drawn under it, and a clip under it hides everything. This also holds for the transforms inside it, and for transforms that flatten only together, because their numbers become too small for an `f64`. A transform that is almost flat can still colour a few pixels, because heights are rounded to 1/4 px.
 
@@ -261,20 +261,35 @@ At the edges 240 of the 1,200 cells differ by more than 25 steps, up to 135. In 
 
 **Where these rules come from.** The meaning of the numbers is from the two specifications above. Read from recordings: where Chromium differs from them, and how the colour is rounded. The refused band around the circle is our own value.
 
-### Gradients of boxes
+### Gradients of boxes, and in Oklab
 
-[Gradients](contracts/display-list.md#gradients) has the formulas. FillPaint and FillLinearGradient share one drawing code, and a test compares their bytes. `capture_css_gradients.mjs` records 48 cells on Linux x86-64, `css_gradients.png`: linear, round, repeating, turned and in a group, with alpha and with colours outside of sRGB. All 116,442 pixels inside of the shapes are within 2 steps of Chromium.
+[Gradients](contracts/display-list.md#gradients) has the formulas. FillPaint and FillLinearGradient share one drawing code, and a test compares their bytes. `capture_css_gradients.mjs` records 144 cells on Linux x86-64, `css_gradients.png`, 48 for each `mix` from 2 to 4: linear, round, repeating, turned and in a group, with alpha and with colours outside of sRGB. All 349,326 pixels inside of the shapes are within 2 steps of Chromium.
 
-The limits were set before the 400 cells with `mix` 2 of 1,200 random ones were compared (`SEED=8123 MORE=1200`, Linux x86-64). Half of them are radial. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. A quarter of the cells has colours that are more than 1/4 outside of sRGB.
+The limits were set before random cells were compared, all on Linux x86-64 and half of them radial. "Inside" is at least one pixel from the edge of the shape and from a hard change of colour. Cells with a colour that is more than 1/4 outside of sRGB are counted apart as "far".
 
-| | Limit | Upright | Turned or stretched |
-| --- | --- | --- | --- |
-| At most 2 steps in every pixel inside | 99% | 200 of 200 | 199 of 199 |
-| SSIM of at least 0.95 | 99% | 200 of 200 | 200 of 200 |
+| At most 2 steps in every pixel inside | Limit | Upright | Turned or stretched | Far, upright | Far, turned |
+| --- | --- | --- | --- | --- | --- |
+| `mix` 2 | 99% | 150 of 150 | 149 of 149 | 50 of 50 | 50 of 50 |
+| `mix` 3, Oklab | 99% | 331 of 331 | 319 of 319 | 362 of 362 | 357 of 357 |
+| `mix` 4, Oklab as in SVG | 99% | 150 of 150 | 146 of 147 | 50 of 50 | 49 of 49 |
 
-At the edges 27 of the 400 differ by more than 25 steps, up to 62. In every one of them the same box in black (`SOLID=1`) also differs by more than 25 steps. All upright ones have round corners.
+`mix` 2 and 4 are 400 cells each (`SEED=8123 MORE=1200`), and `mix` 3 has 1,600 (`SEED=9461 MORE=1600 MIX=oklab WHERE=in,out,far,far`). SSIM is 0.95 or better in every cell that is drawn.
 
-One gradient that covers 1920 by 1080 px takes 19 ms if it is opaque and 29 ms with alpha on one thread, and 3.6 and 4.3 ms on eight (release build, Linux arm64 with 16 cores, load 22).
+**Refused colours.** In the first 1,200 cells `mix` 3 missed the limit in turned boxes, with 147 of 149. All 5 misses of `mix` 3 and 4, of up to 14 steps, had a colour outside of sRGB for which one of the three numbers between Oklab and light was almost 0. For `oklab(0.1732 -0.2815 -0.2245)` the first is 0.013, and Chromium takes 0.018. This was found by calculating the last colour back from pictures on Linux arm64. We found no rule for how far it moves. So [the contract](contracts/display-list.md#gradients) refuses such colours, with a wide limit of our own, and the 1,600 cells are a new set for that. Of them 223 are refused: none of the 408 inside of sRGB, 153 of the 400 up to 1/4 outside, and 70 of the 792 far ones. Most of these would have been right. The one miss of `mix` 4 is refused now too.
+
+At the edges 84 of the 1,377 drawn cells of `mix` 3 differ by more than 25 steps, 27 of `mix` 2 and 22 of `mix` 4, by up to 62. In every one of them the same box in black (`SOLID=1`) also differs by more than 25 steps.
+
+One gradient that covers 1920 by 1080 px, best of 30 (release build, Linux arm64 with 16 cores, load 22):
+
+| | Opaque, 1 thread | With alpha, 1 thread | Opaque, 8 threads | With alpha, 8 threads |
+| --- | --- | --- | --- | --- |
+| `mix` 2 | 19 ms | 29 ms | 3.6 ms | 4.3 ms |
+| `mix` 3 | 73 ms | 82 ms | 11.4 ms | 12.1 ms |
+| `mix` 4 | 68 ms | 77 ms | 10.8 ms | 11.5 ms |
+
+The curve of sRGB is read from a table. Where the table could give another step than the exact curve, the exact curve is calculated, so the bytes are the same.
+
+**Where these rules come from.** Mixing with alpha, the matrices of Oklab and the curve of sRGB are in [CSS Color 4](https://www.w3.org/TR/css-color-4/), and the places of the stops in [CSS Images 4](https://www.w3.org/TR/css-images-4/). Read from recordings: that colours outside of sRGB are mixed as they are and cut after that, and that SVG mixes without alpha. Which colours are refused is our own choice.
 
 ### Shadows
 
