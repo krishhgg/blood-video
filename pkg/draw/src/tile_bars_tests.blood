@@ -113,17 +113,23 @@ test "a wrong pixel of a striped bar lies on an edge, and the bar has a warning"
     }
 }
 
-test "striped bars of every recorded size are drawn, and small square tiles are refused" {
+test "striped bars of every recorded size are drawn, and square tiles unless their stripes are thinner than 4 px" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
-        let (bars, unsure, poles) = (0u64, 0u64, 0u64)
+        let (bars, unsure, poles, thin) = (0u64, 0u64, 0u64, 0u64)
         for line in std.sys.Fs.read_text("pkg/draw/testdata/tile_bars.tsv")?.lines() {
             let b = bar_of(line)
             let (drawn, warned) = answer(paint_of_bar(b, b.moved), box(b.moved, 0.0, b.width.to_f32(), b.height.to_f32()))?
-            assert drawn == (b.kind == "bar")
-            if drawn { bars += 1 } else { poles += 1; assert !warned }
-            if warned { unsure += 1 }
+            // The four stripes of a square tile share its diagonal.
+            assert drawn == (b.kind == "bar" || b.width >= 12)
+            if b.kind == "bar" {
+                bars += 1
+                if warned { unsure += 1 }
+            } else {
+                assert warned == drawn
+                if drawn { poles += 1 } else { thin += 1 }
+            }
         }
-        assert (bars, unsure, poles) == (400, 269, 26)
+        assert (bars, unsure, poles, thin) == (400, 269, 22, 4)
     }
 }
 

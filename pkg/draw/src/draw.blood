@@ -250,7 +250,7 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 if !(wide * high * 4.0 <= (d.album.most - d.album.in_use).to_f64()) { fail Error.TooManyCopies { command: i } }
                 let (columns, rows) = (wide.to_u64(), high.to_u64())
                 d.album.in_use += columns * rows * 4
-                let picture = try { plan_tile(paint, tile, columns, rows)? } catch { Refused { why } => fail Error.Unsupported { command: i, why } }
+                let picture = try { plan_tile(paint, tile, columns, rows, is_whole_tile(tile, matrix.a, matrix.d))? } catch { Refused { why } => fail Error.Unsupported { command: i, why } }
                 let way = Tiled {
                     raster: tiles.len()
                     across: along(tile.x, tile.width, rect.x, matrix.a, matrix.e, columns)
