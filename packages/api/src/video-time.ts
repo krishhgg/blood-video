@@ -34,6 +34,9 @@ const LONGEST_WAIT = 30_000;
  */
 export const ticksPerFrame = (fps: number): number => Math.max(1, Math.round(SCREEN / fps));
 
+/** In milliseconds. Two times that are no further apart are the same: 400 / 3 + 100 is not exactly 700 / 3. */
+export const SAME = 1e-6;
+
 export class VideoTime {
   /** In milliseconds since frame 0. */
   now = 0;
@@ -54,6 +57,8 @@ export class VideoTime {
   #to = 0;
   #ticks = 1;
   #tick = 1;
+  /** Animation frames in a second of the video. */
+  #rate = 1;
   /** The time of the last animation frame, or of the frame that is being rendered. */
   shown = 0;
   /** Those of animations, which a browser calls at the start of each animation frame. */
@@ -96,6 +101,16 @@ export class VideoTime {
     this.#ticks = frame === 0 ? 1 : ticksPerFrame(fps);
     this.#tick = 1;
     this.#calls = 0;
+    this.#rate = fps * ticksPerFrame(fps);
+  }
+  /**
+   * How long ago this was, in an animation. Between two animation frames it is counted in whole ones, because the difference of two rounded
+   * times can be a little too short, and then an animation ends one frame late.
+   */
+  since(start: number): number {
+    const [from, to] = [start, this.shown].map((time) => Math.round((time * this.#rate) / 1000)) as [number, number];
+    const isOne = (count: number, time: number) => Math.abs((count * 1000) / this.#rate - time) < SAME;
+    return isOne(from, start) && isOne(to, this.shown) ? ((to - from) * 1000) / this.#rate : this.shown - start;
   }
   /**
    * Runs the next thing that is due before the time of the frame, and says whether there was one. The promise jobs have to run after each.
@@ -107,11 +122,11 @@ export class VideoTime {
     if (this.#waiting.size > 0 || this.events.areWaiting()) {
       // Those that nobody waited for are left out at once. At a very low rate there are billions of them.
       this.#tick = Math.max(this.#tick, Math.floor(((this.now - this.#from) / (this.#to - this.#from)) * this.#ticks));
-      while (this.#tick < this.#ticks && this.#timeOf(this.#tick) < this.now) this.#tick++;
+      while (this.#tick < this.#ticks && this.#timeOf(this.#tick) < this.now - SAME) this.#tick++;
       if (this.#tick < this.#ticks) tickAt = this.#timeOf(this.#tick);
     }
     const first = this.#first();
-    if (first !== null && first[1].due < this.#to && first[1].due <= tickAt) return this.#fire(first);
+    if (first !== null && first[1].due < this.#to - SAME && first[1].due <= tickAt + SAME) return this.#fire(first);
     if (tickAt === Infinity) {
       this.now = this.#to;
       // A player changes the frame in an animation frame, so what is rendered for it already reads this time from an animation.
@@ -119,7 +134,7 @@ export class VideoTime {
       this.#tick = this.#ticks;
       return false;
     }
-    this.now = tickAt;
+    this.now = Math.max(this.now, tickAt);
     this.#tick++;
     this.#animate();
     return true;
@@ -128,7 +143,7 @@ export class VideoTime {
   at(): boolean {
     if (this.#runNext()) return true;
     const first = this.#first();
-    if (first !== null && first[1].due <= this.now) return this.#fire(first);
+    if (first !== null && first[1].due <= this.now + SAME) return this.#fire(first);
     if (this.#tick > this.#ticks) return false;
     this.#tick++;
     this.#animate();
