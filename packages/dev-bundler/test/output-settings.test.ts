@@ -34,7 +34,7 @@ test("a setting that would make another film or another kind of file is an error
 test("a setting that leaves the film the same is a warning", async (t) => {
   for (const call of [
     ...["setCrf(14)", 'setX264Preset("slow")', 'setVideoBitrate("8M")', 'setEncodingBufferSize("1M")', 'setEncodingMaxRate("1M")', "setGopSize(10)", "setJpegQuality(100)"],
-    ...['setCodec("vp9")', 'setPixelFormat("yuv444p10le")', 'setColorSpace("bt601")', 'setMetadata({ a: "b" })', 'setImageSequencePattern("[frame].[ext]")'],
+    ...['setCodec("vp9")', 'setPixelFormat("yuv444p10le")', 'setColorSpace("bt601")', 'setColorSpace("default")', 'setMetadata({ a: "b" })', 'setImageSequencePattern("[frame].[ext]")'],
     ...["setMuted(true)", 'setAudioCodec("pcm-16")', 'setAudioBitrate("128K")', "setSampleRate(44100)", "setPreferLosslessAudio(true)", "setForSeamlessAacConcatenation(true)", "setEnforceAudioTrack(true)"],
     ...["setChromiumDarkMode(true)", 'setChromiumFlags({ "--a": true })', "setChromiumFeatures({ A: true })", "setChromiumBlinkFeatures({ A: true })"],
   ]) assert.deepEqual(await found(t, `Config.${call};`), [`warning ${call.slice(0, call.indexOf("("))} 2:1`], call);
@@ -43,7 +43,7 @@ test("a setting that leaves the film the same is a warning", async (t) => {
 test("a setting that changes nothing here is not reported", async (t) => {
   for (const call of [
     ...['setCodec("h264")', "setCodec(`h264`)", 'setCodec("h2" + "64")', "setCodec(undefined)", "setCodec()", "setScale(1)", "setScale(1.0)", "setFrameRange(null)", "setEveryNthFrame(1)", "setImageSequence(false)"],
-    ...['setVideoImageFormat("jpeg")', 'setVideoImageFormat("png")', 'setPixelFormat("yuv420p")', 'setColorSpace("default")', 'setColorSpace("bt709")', "setMuted(false)", "setSampleRate(48000)"],
+    ...['setVideoImageFormat("jpeg")', 'setVideoImageFormat("png")', 'setPixelFormat("yuv420p")', "setCrf(18)", 'setColorSpace("bt709")', "setMuted(false)", "setSampleRate(48000)"],
     ...["setVideoBitrate(null)", "overrideWidth(null)", "setOverwriteOutput(true)", "setConcurrency(1)", 'setChromiumOpenGlRenderer("angle")', 'setPublicDir("public")'],
   ]) assert.deepEqual(await found(t, `Config.${call};`), [], call);
   assert.deepEqual(await found(t, '// Config.setScale(2);\n/*! Config.setScale(2) */\nconsole.log("Config.setScale(2)");'), []);
@@ -79,6 +79,38 @@ test("a call that may not run, or whose value is not known, is only a warning", 
   assert.deepEqual((await settingsOf(t, { "remotion.config.ts": `${IMPORT}Config.setScale(2);`, "remotion.config.js": "" })).map(short), ["warning setScale 2:1"]);
   // A config that is no code.
   assert.deepEqual(await found(t, "Config.setScale(2); Config.setCrf("), ["warning setScale 2:8", "warning setCrf 2:28"]);
+});
+
+test("Config from require() is followed in its plain forms", async (t) => {
+  const from = 'require("@remotion/cli/config")';
+  for (const [text, place] of [
+    [`const { Config } = ${from}; Config.setScale(2);`, "1:53"], [`const { Config } = ${from};\nConfig.setScale(2);`, "2:1"], [`"use strict";\nlet { Config: C } = ${from} // a\nC.setScale(2);`, "3:1"],
+    [`const x = ${from}; x.Config.setScale(2);`, "1:46"], [`var cli = require('@remotion/cli')\ncli.Config.setScale(2);`, "2:5"], [`const {\n  Config,\n  other,\n} = ${from};\nConfig.setScale(2);`, "5:1"],
+  ] as const) for (const name of ["remotion.config.js", "remotion.config.ts"]) {
+    const { settings, publicFolders, isPublicFolderSure } = await readConfig(project(t, { [name]: text }));
+    assert.deepEqual([settings.map(short), publicFolders, isPublicFolderSure], [[`error setScale ${name.endsWith(".ts") ? "" : `${name}:`}${place}`], [], true], text);
+  }
+  const root = project(t, { "remotion.config.js": `const { Config } = ${from};\nConfig.setPublicDir("static");\nif (x) Config.setScale(2);` });
+  const { settings, publicFolder } = await readConfig(root);
+  assert.deepEqual([settings.map(short), publicFolder?.path], [["warning setScale remotion.config.js:3:8"], "static"]);
+  // Node runs a file with exports in a function, and so does what is read here.
+  assert.deepEqual((await settingsOf(t, { "remotion.config.js": `const { Config } = ${from};\nConfig.setScale(2);\nmodule.exports = {};` })).map(short), ["warning setScale remotion.config.js:2:1"]);
+  assert.deepEqual(await settingsOf(t, { "remotion.config.js": `// const { Config } = ${from};\nconst a = \`\nconst { Config } = ${from};\nConfig.setScale(2);\`;` }), []);
+});
+
+test("any other way to reach Config is a warning that every setting may be missing", async (t) => {
+  const path = '"@remotion/cli/config"';
+  for (const [text, place] of [
+    [`const Config = require(${path}).Config;\nConfig.setScale(2);`, "1:24"], [`require(${path}).Config.setScale(2);`, "1:9"], [`const { Config, ...rest } = require(${path});\nConfig.setScale(2);`, "1:37"],
+    [`function f() {\n  const { Config } = require(${path});\n  Config.setScale(2);\n}\nf();`, "2:30"], [`let { Config } = require(${path});\nConfig = x;\nConfig.setScale(2);`, "1:26"],
+    [`const { Config } = await import(${path});\nConfig.setScale(2);`, "1:33"], [`import(${path}).then(({ Config }) => Config.setScale(2));`, "1:8"], [`import cli from ${path};\ncli.Config.setScale(2);`, "2:1"],
+    [`import cli = require(${path});\ncli.Config.setScale(2);`, "1:22"], [`const load = require;\nload(${path}).Config.setScale(2);`, "2:6"],
+    [`import { createRequire } from "node:module";\nconst { Config } = createRequire(import.meta.url)(${path});\nConfig.setScale(2);`, "2:51"], [`import { Config } from ${path};\nconst c = Config;\nc.setScale(2);`, "2:11"],
+  ] as const) {
+    const { settings, publicFolders, isPublicFolderSure } = await readConfig(project(t, { "remotion.config.ts": text }));
+    assert.deepEqual([settings, publicFolders.map(short), isPublicFolderSure], [[], [`warning Config ${place}`], false], text);
+    assert.match(publicFolders[0]!.message, /Any setting may be missing in this report/);
+  }
 });
 
 test("a wrong film stops the bundle, unless the user accepts it, and no value is shown", async (t) => {

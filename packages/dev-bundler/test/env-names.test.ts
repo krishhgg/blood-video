@@ -50,6 +50,18 @@ test("the file that the config sets is used", async (t) => {
   }
 });
 
+test("the file that the config sets is found with require(), and a way to it that is not followed is a warning", async (t) => {
+  const files = { ".env": ENV, "env/a": "LOCAL=SECRET" };
+  const reads = line("console.log(process.env.API_KEY, process.env.LOCAL);");
+  const config = (text: string) => ({ "remotion.config.js": `${text}\nConfig.setDotEnvLocation("env/a");\n` });
+  const from = 'require("@remotion/cli/config")';
+  assert.deepEqual(await found(t, { ...files, ...config(`const { Config } = ${from};`), ...reads }), ["warning BV1024 process.env.LOCAL src/index.ts:1:34"]);
+  const hidden = config(`const Config = ${from}.Config;`);
+  assert.deepEqual(await found(t, { ...files, ...hidden, ...reads }), ["warning BV1016 setDotEnvLocation remotion.config.js:1:24", "warning BV1016 Config remotion.config.js:1:24"]);
+  // Nothing in the film asks for a variable.
+  assert.deepEqual(await found(t, { ...files, ...hidden, ...line("console.log(1);") }), ["warning BV1016 Config remotion.config.js:1:24"]);
+});
+
 test("a REMOTION_ variable of the shell counts, and no other", async (t) => {
   process.env["REMOTION_TEST_NAME"] = "SECRET";
   process.env["BLOOD_VIDEO_TEST_NAME"] = "SECRET";

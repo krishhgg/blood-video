@@ -34,6 +34,20 @@ test("setEntryPoint comes first, but not before an entry that is given", async (
   assert.equal(given.entry, "src/index.ts");
 });
 
+test("setEntryPoint is found with require(), and a way to it that is not followed asks for the entry", async (t) => {
+  const from = 'require("@remotion/cli/config")';
+  const files = (start: string) => ({ "src/index.ts": CODE, "film/a.ts": CODE, "remotion.config.js": `${start}Config.setEntryPoint("film/a.ts");\n` });
+  assert.equal(await chosen(t, files(`const { Config } = ${from}; `)), "film/a.ts");
+  assert.equal(await chosen(t, files(`const x = ${from}; x.`)), "film/a.ts");
+  const hidden = files(`const Config = ${from}.Config;\n`);
+  assert.deepEqual(await chosen(t, hidden), ["BV1018 setEntryPoint: it cannot be told which entry file this sets 1"]);
+  // Also if another call is seen.
+  assert.deepEqual(await chosen(t, files(`import { Config } from "@remotion/cli/config";\nimport("@remotion/cli/config").then(f);\n`)), ["BV1018 setEntryPoint: it cannot be told which entry file this sets 3"]);
+  const given = await bundle({ entry: join(project(t, { "package.json": "{}", ...hidden }), "src/index.ts"), apiPackage });
+  assert.ok(given.ok);
+  assert.deepEqual([given.entry, given.diagnostics.map(({ severity, feature }) => `${severity} ${feature}`)], ["src/index.ts", ["warning Config"]]);
+});
+
 test("the command hears what the config sets for its output", async (t) => {
   const heard = async (text: string) => {
     const result = await bundle({ root: project(t, { "package.json": "{}", "src/index.ts": CODE, ...config(text) }), apiPackage });
