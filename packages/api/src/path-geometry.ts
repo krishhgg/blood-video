@@ -338,7 +338,8 @@ export function toCubics(curve: Curve): Bezier[] {
   const count = Math.max(1, Math.ceil((Math.abs(curve.sweep) * 2) / Math.PI - 1e-9));
   const share = curve.sweep / count;
   // The middle of the curve is at 1 on the circle if (4 cos a + 3 k sin a) / 4 = 1 for the half angle a and the distance k.
-  const far = (4 * (1 - Math.cos(share / 2))) / (3 * Math.sin(share / 2)) / curve.sweep;
+  // Between two ends that are almost the same point, rounding leaves no angle.
+  const far = curve.sweep === 0 ? 0 : (4 * (1 - Math.cos(share / 2))) / (3 * Math.sin(share / 2)) / curve.sweep;
   return Array.from({ length: count }, (_, i) => {
     const [t, u] = [i / count, (i + 1) / count];
     const [from, to, a, b] = [placeOn(curve, t), placeOn(curve, u), speedOn(curve, t), speedOn(curve, u)];

@@ -146,6 +146,11 @@ test("numbers that cannot be calculated with are an error that says where, and n
   // SVG, implementation notes, B.2.5: radii that are too small grow until they fit, here to half a circle.
   for (const radius of ["1e-20", "1e-160", "1e-320"]) assert.ok(Math.abs(getLength(`M 0 0 A ${radius} ${radius} 0 0 1 100 0`) - 50 * Math.PI) < 1e-9, radius);
   assert.ok(Math.abs(getLength("M 0 0 A 10 5 0 0 1 100 0") - getLength("M 0 0 A 50 25 0 0 1 100 0")) < 1e-9, "both radii grow by the same factor");
+  // Ends that are almost the same point: rounding leaves no angle between them.
+  for (const [end, radius] of [["1e-30", 50], ["1e-17", 50], ["5e-16", 1000]] as const) {
+    const path = `M 0 0 a ${radius} ${radius} 0 0 1 ${end} 0`;
+    for (const made of [paths.reversePath(path), paths.cutPath(path, 1), paths.scalePath(path, 2, 2)]) assert.doesNotMatch(made, /NaN|Infinity/, path);
+  }
 });
 
 test("a bundled project gets the same path in V8 and in QuickJS, and the bundler names what is missing", async (t) => {
