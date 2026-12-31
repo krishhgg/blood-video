@@ -241,6 +241,8 @@ Every element starts with `box-sizing: border-box`, and the language of the page
 
 `record_all_cases.mjs` records `cases-all.tsv`, which has what every character of the first four planes of Unicode does with each of the three values, and 3,760 texts with accents, joiners and variants of emoji in all places: each is as in Chromium or refused. It also has 1,078 names of languages. It was recorded on Linux x86-64.
 
+`record_shares.mjs` records shares of a height in lines: `shares-images.txt` has 300 layouts with a height, limits and insets in % on images, most of them beside a block; 55 have an absolute box that we report. `shares-inline.txt` has 300 with `position: relative` on inline elements; 19 have such a box. In runs with 6,000 others none was wrong. Both were recorded on Linux x86-64.
+
 `page.txt` has 454 layouts of what can be outermost in a composition, inside elements with the styles that we recorded from the page of a video. It was recorded on Linux x86-64, and the same script gave the same file on arm64. Twelve more boxes in the tests come from that page itself.
 
 `record_tags.mjs` records every computed value of about 110 tags that differs from that of a `<span>`, also in parents of 25 different weights, with styles of their own, with attributes such as `href`, and lists in each other. Each tag must have exactly these values or be refused. `tags.txt` has 360 layouts with the tags above: chosen ones, such as headings in two sections, margins that touch and flex items, and random ones. All of them match. `lists.txt` has 400 with lists without markers, links and italic and small text. Its italic font is another one, so that a wrong choice shows. Eleven of them use `font`, which is not supported yet.
