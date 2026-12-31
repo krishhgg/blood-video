@@ -51,7 +51,7 @@ export interface BundleOptions {
   tsconfig?: string;
   /** Folder of the package that implements the writing API. Default: packages/api. */
   apiPackage?: string;
-  /** Accept that overrides in remotion.config.ts are not applied. Another public folder is then a warning. */
+  /** Accept that overrides in remotion.config.ts are not applied. Another public folder and settings for the video are then warnings. */
   ignoreBundlerSettings?: boolean;
   /** Run the tailwindcss that the project has installed, if it is a finished version 4. Without this, no code of a project runs. */
   projectTailwind?: boolean;
@@ -974,7 +974,7 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const loaded = new Set<string>();
   const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING, options.projectTailwind) };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
-  const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
+  const ofConfig = options.ignoreBundlerSettings ? [...config.settings, ...publicFolders].map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...config.settings, ...publicFolders];
   const settings = [...setWarnings, ...ofConfig, ...lock.problems];
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {

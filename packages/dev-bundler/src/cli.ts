@@ -15,8 +15,8 @@ Development bundler, made with esbuild. A Blood bundler replaces it before relea
   --tsconfig <file>    default: tsconfig.json in the project root
   --api <folder>       package that implements the writing API (default: packages/api)
   --ignore-bundler-settings
-                       accept that overrides and another public folder in
-                       remotion.config.ts are not applied
+                       accept that overrides, settings for the video and
+                       another public folder in remotion.config.ts are not applied
   --project-tailwind   run the tailwindcss that the project has installed, if it is a
                        finished version 4. Its code gets all rights of this process.
                        Without this, no code of the project runs

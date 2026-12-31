@@ -1130,7 +1130,7 @@ test("the public folder in the config is found however Config is used, and only 
   await is(`import * as all from ${config};\nall.Config.setPublicDir("static");`, used("2:5"));
   await is('import * as cli from "@remotion/cli";\ncli.Config.setPublicDir("static");', used("2:5"));
   await is('import * as cli from "@remotion/cli";\ncli[process.env.X].setPublicDir("static");', maybe("1:1"));
-  await is(`const { Config } = require(${config});\nConfig.setPublicDir("static");`, maybe("1:28"));
+  await is(`const { Config } = require(${config});\nConfig.setPublicDir("static");`, used("2:1"));
   await is(`const { Config } = await import(${config});\nConfig.setPublicDir("static");`, maybe("1:33"));
   await is(`export { Config } from ${config};`);
   await is('import { Config } from "./tools/again";\nConfig.setPublicDir("static");', used("2:1"));
