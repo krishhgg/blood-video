@@ -652,6 +652,11 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
             if paint is .Some(paint) { .Some(bvideo.contract.Command.FillTiles { rect: bvideo.contract.Rect { x: f(left), y: f(top), width: f(across), height: f(down) }, tile, repeat_x: true, repeat_y: true, paint: paint.clone() }) } else { .None }
         },
     }
+    // Turned or scaled, a diagonal is no line of pixels, and other edges can be.
+    let m = p.map()
+    if made is .Some(.FillPaint { shape, paint }) && m[0..4] == [1.0, 0.0, 0.0, 1.0] && has_diagonal_edge(paint, shape.rect, m[4], m[5]) && p.is_box_on_page(at) {
+        p.found.warning("BV5013", "background-image", "a `conic-gradient()` changes its colour at once exactly on a diagonal, so the picture may differ: that edge can look one pixel wider or narrower", p.boxes[at].source.clone(), "Turn the gradient by a small angle, or let the colour change within 2 degrees.")
+    }
     if made.is_none() && p.is_box_on_page(at) { p.refuse(at, "background-image", "this gradient cannot be drawn: it has more than $MOST_STOPS colours, repeats without a size or with one next to nothing, or mixes in Oklab from a colour that a screen cannot show", "Use fewer colours, give the circle a size, or use colours that `#rrggbb` can say.") }
     made
 }

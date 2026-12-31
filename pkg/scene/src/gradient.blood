@@ -248,6 +248,53 @@ priv fn steepness_of(g: Gradient) -> Steepness {
     .Usual
 }
 
+/// How far apart the angles are, in turns, at which two colours are compared to find a hard change between them.
+priv const BESIDE: f64 = 0.000001
+
+/// Whether a conic gradient changes its colour at once exactly on a diagonal, on a line of pixel centres in `rect`. There
+/// Chromium gives a pixel one colour or the other, and we know no rule: 157 of 281 were not ours (docs/css.md, "Conic
+/// gradients"). `(dx, dy)` is how far the box is moved. Colours up to 3 steps of 255 apart do not count.
+priv fn has_diagonal_edge(paint: bvideo.contract.Paint, rect: bvideo.contract.Rect, dx: f64, dy: f64) -> bool {
+    let .Conic { centre, from, .. } = paint else { return false }
+    let (cx, cy) = (centre.x.to_f64(), centre.y.to_f64())
+    // Right or left, down or up, and the angle in turns.
+    for (right, down, angle) in [(1.0f64, -1.0f64, 0.125f64), (1.0, 1.0, 0.375), (-1.0, 1.0, 0.625), (-1.0, -1.0, 0.875)] {
+        let across = cx + dx - right * down * (cy + dy)
+        // Half a pixel in both directions adds up to a whole one, or to nothing.
+        if (across - across.round()).abs() > 0.01 { continue }
+        if way_in(cx, right, rect.x.to_f64(), rect.width.to_f64(), cy, down, rect.y.to_f64(), rect.height.to_f64()) < 1.0 { continue }
+        let (before, after) = (color_at(paint, angle - from.to_f64() - BESIDE), color_at(paint, angle - from.to_f64() + BESIDE))
+        for k in 0..4 { if (before[k] - after[k]).abs() > 3.0 / 255.0 { return true } }
+    }
+    false
+}
+
+/// How far a diagonal from `(x, y)` runs inside of a box, counted in one direction.
+priv fn way_in(x: f64, right: f64, left: f64, width: f64, y: f64, down: f64, top: f64, height: f64) -> f64 {
+    let (a, b) = ((left - x) * right, (left + width - x) * right)
+    let (c, d) = ((top - y) * down, (top + height - y) * down)
+    let first = std.f64.max(std.f64.max(std.f64.min(a, b), std.f64.min(c, d)), 0.0)
+    std.f64.min(std.f64.max(a, b), std.f64.max(c, d)) - first
+}
+
+/// The colour of a conic paint at an angle in turns from `from`: red, green and blue multiplied by alpha, and alpha.
+priv fn color_at(paint: bvideo.contract.Paint, angle: f64) -> [f64; 4] {
+    let .Conic { start, end, spread, mix, stops, .. } = paint else { return [0.0; 4] }
+    let t = (angle - angle.floor() - start.to_f64()) / (end.to_f64() - start.to_f64())
+    if spread is .Repeat { t -= t.floor() }
+    let parts: fn(bvideo.contract.PlainStop) -> [f64; 4] = { s => [s.x.to_f64() * s.a.to_f64(), s.y.to_f64() * s.a.to_f64(), s.z.to_f64() * s.a.to_f64(), s.a.to_f64()] }
+    let next = stops.find_index({ s => s.offset.to_f64() > t }) ?? stops.len()
+    let c = parts(stops[if next == 0 { 0 } else { next - 1 }])
+    if next > 0 && next < stops.len() {
+        let (a, b, to) = (stops[next - 1].offset.to_f64(), stops[next].offset.to_f64(), parts(stops[next]))
+        for k in 0..4 { c[k] += (to[k] - c[k]) * (t - a) / (b - a) }
+    }
+    if !(mix is .Oklab) || c[3] <= 0.0 { return c }
+    let light = bvideo.contract.oklab_light(c[0] / c[3], c[1] / c[3], c[2] / c[3])
+    for k in 0..3 { c[k] = bvideo.contract.srgb_encoded(std.f64.clamp(light[k], 0.0, 1.0)) * c[3] }
+    c
+}
+
 /// The line of a gradient: its middle, and the way from 0% to 100%.
 @derive(Copy)
 priv struct StraightLine { x: f64, y: f64, dx: f64, dy: f64 }

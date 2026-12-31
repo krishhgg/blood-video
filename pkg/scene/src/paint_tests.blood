@@ -410,8 +410,36 @@ test "a conic gradient goes around a place in the box" {
     }
     for (value, wanted) in [
         ("conic-gradient(red, blue) 0 0 / 30px 20px", "[BV5010 background-size]"), ("conic-gradient(red 10deg, blue 12deg)", "[]"), ("conic-gradient(red 10deg, blue 11.9deg)", "[BV5013 background-image]")
-        ("conic-gradient(red 10deg, red 11deg, blue 40deg 41deg)", "[]"), ("repeating-conic-gradient(red, blue 0.5deg)", "[BV5013 background-image]"), ("repeating-conic-gradient(red, blue 0.49deg)", "[BV5010 background-image]")
+        ("conic-gradient(red 10deg, red 11deg, blue 40deg 41deg)", "[]"), ("repeating-conic-gradient(red, blue 0.8deg)", "[BV5013 background-image]")
+        // One of its hard changes is on each diagonal, so it has that warning too.
+        ("repeating-conic-gradient(red, blue 0.5deg)", "[BV5013 background-image, BV5013 background-image]"), ("repeating-conic-gradient(red, blue 0.49deg)", "[BV5010 background-image]")
     ] { assert "$value ${painted_reports([], "<div style=\"width: 90px; height: 60px; background: $value\"></div>")?}" == "$value $wanted" }
+}
+
+test "a conic gradient with a hard change on a diagonal has a warning" {
+    for (style, warns) in [
+        // Two hard changes: at `from`, and a quarter further on.
+        ("background: conic-gradient(from 45deg, red 25%, blue 0)", true), ("background: conic-gradient(from 225deg, transparent, white 90deg, transparent 90deg)", true)
+        // Only the one at `from`, or only the other one.
+        ("background: conic-gradient(from 135deg, red, blue)", true), ("background: conic-gradient(red, blue 45deg, red 45deg, red)", true)
+        ("background: repeating-conic-gradient(red, blue 45deg)", true), ("background: repeating-conic-gradient(from 1deg, red, blue 45deg)", false)
+        ("background: conic-gradient(in oklab, red, blue 45deg, lime 45deg, red)", true)
+        // Straight to a side, in another direction, and without a hard change.
+        ("background: conic-gradient(red, blue)", false), ("background: conic-gradient(from 44deg, red, blue)", false), ("background: conic-gradient(from 45deg, red, blue, red)", false)
+        // Three steps of 255 are not seen, and four are.
+        ("background: conic-gradient(from 45deg, #000000, #030000)", false), ("background: conic-gradient(from 45deg, #000000, #040000)", true), ("background: conic-gradient(from 45deg, #f000, #00f0)", false)
+        // The line goes between the centres of the pixels, or through them again.
+        ("background: conic-gradient(from 45deg at 20.5px 20px, red, blue, blue)", false), ("background: conic-gradient(from 45deg at 20.5px 20.5px, red, blue, blue)", true)
+        // It does not get into the box, or only the part of the diagonal beyond the middle does.
+        ("background: conic-gradient(from 45deg at 100% 0, red, blue)", false), ("background: conic-gradient(from 45deg at 0 100%, red, blue)", true), ("background: conic-gradient(from 225deg at 0 100%, red, blue)", false)
+        // Moved, scaled and turned.
+        ("background: conic-gradient(from 45deg, red, blue); transform: translate(3px, 4px)", true), ("background: conic-gradient(from 45deg, red, blue); transform: translate(0.3px, 0)", false)
+        ("background: conic-gradient(from 45deg, red, blue); transform: scale(1.5)", false), ("background: conic-gradient(from 45deg, red, blue); transform: rotate(10deg)", false)
+    ] {
+        let codes = painted_reports([], "<div style=\"width: 90px; height: 60px; $style\"></div>")?
+        assert "$style ${codes == ["BV5013 background-image"]}" == "$style $warns"
+        assert codes.is_empty() != warns
+    }
 }
 
 test "a gradient of one colour has two stops" {
