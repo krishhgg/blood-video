@@ -103,6 +103,15 @@ function nearestPackageFolder(start: string): string | null {
   }
 }
 
+/**
+ * TypeScript of our own as JavaScript. The build gives the project's tsconfig to every file, and there `target` and
+ * `useDefineForClassFields` change what the fields of a class do.
+ */
+async function ownScript(path: string, text: string): Promise<{ contents: string; loader: "js" }> {
+  const { code } = await esbuild.transform(text, { loader: loaderOf(path), target: "es2023", jsx: "automatic", jsxDev: true, sourcemap: "inline", sourcefile: `${OWN}:${path}`, tsconfigRaw: {} });
+  return { contents: code, loader: "js" };
+}
+
 /** Machine-independent names for files that live outside the project: our API package and its dependencies. */
 class OwnFiles {
   readonly #api: ApiPackage;
@@ -237,9 +246,11 @@ function redirects(context: Context): esbuild.Plugin {
       // Under the name of the package, so that a message about a missing name can say which package it is.
       build.onLoad({ filter: /^react-dom(\/|$)/, namespace: OWN }, ({ path }) => ({ contents: reactDomText(path, api), resolveDir: api.folder }));
       build.onLoad({ filter: /^google-font\//, namespace: OWN }, ({ path }) => ({ contents: googleFontModule(path, fonts, api.googleFont!, (file) => useAsset(join(root, file))), resolveDir: api.folder }));
-      build.onLoad({ filter: /.*/, namespace: OWN }, ({ path }) => {
+      build.onLoad({ filter: /.*/, namespace: OWN }, async ({ path }) => {
         const file = own.file(path);
-        return { contents: readable(readFileSync(file, "utf8")), loader: "default", resolveDir: dirname(file) };
+        const text = readable(readFileSync(file, "utf8"));
+        const { contents, loader } = /\.tsx?$/.test(path) ? await ownScript(path, text) : { contents: text, loader: "default" as const };
+        return { contents, loader, resolveDir: dirname(file) };
       });
 
       // Its build for browsers reads each character from an element of the page. The default one has a table.
