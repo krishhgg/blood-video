@@ -346,7 +346,7 @@ priv fn either<T: std.Copy>(a: Option<T>, b: Option<T>) -> Option<T> { if a is .
 /// AVCDecoderConfigurationRecord: ISO/IEC 14496-15, section 5.3.3.1.
 priv fn read_config(c: [u8]) -> Sequence fails { Error } {
     let what = "the box avcC"
-    if c.len() < 7 || c[0] != 1 { fail damaged(what) }
+    if c.len() < 8 || c[0] != 1 { fail damaged(what) }
     if (c[4] & 3) != 3 { fail convert("H.264 with lengths of fewer than four bytes") }
     let count = (c[5] & 31).to_u64()
     if count == 0 { fail damaged(what) }

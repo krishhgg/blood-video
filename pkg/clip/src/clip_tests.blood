@@ -140,6 +140,23 @@ test "numbers that contradict the file are damage, or are refused by name" {
     }
 }
 
+test "an avcC that ends inside of the length of its first set is damage" {
+    provide { std.sys.Host } {
+        let whole = file("plain.mp4")?
+        let at = after(whole, "avcC") - 8
+        let size = be(whole, at, 4)
+        // The box ends after so many bytes, and the rest of it becomes a box `free`.
+        for left in 0..9u64 {
+            let b = whole.clone()
+            put32(mut b, at, 8 + left)
+            put32(mut b, at + 8 + left, size - 8 - left)
+            let letters = std.bytes.of_str("free")
+            for i in 0..4u64 { b[at + 12 + left + i] = letters[i] }
+            assert "$left ${refusal(b)}" == "$left damaged: the box avcC"
+        }
+    }
+}
+
 test "a file that is cut off anywhere is refused" {
     provide { std.sys.Host } {
         let b = file("plain.mp4")?
