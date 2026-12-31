@@ -1,0 +1,218 @@
+/// Turns finished pictures and sound into a WebM file with VP9 and Opus, on Linux. It is the shortest complete use of
+/// `pkg/video_file`.
+namespace bvideo.encode_frames
+
+priv const USAGE: str = r#"Makes a WebM video from raw pictures on standard input.
+
+  encode_frames OUTPUT WIDTH HEIGHT RATE [SOUND CHANNELS]
+
+Each picture is WIDTH x HEIGHT pixels of 4 bytes: red, green, blue and 255.
+RATE is like 30/1 or 30000/1001.
+
+SOUND is a file of raw samples: 48000 a second, 32-bit floating point, little-endian, one of each
+channel in turn. CHANNELS is 1 or 2. The first sample is heard with the first picture. All the
+sound is stored, even if it lasts longer than the pictures.
+
+A folder of PNG files, with ffmpeg to read them:
+
+  ffmpeg -v error -i 'frames/%04d.png' -f rawvideo -pix_fmt rgba - |
+    encode_frames video.webm 1920 1080 30/1
+
+The same for a sound file:
+
+  ffmpeg -v error -i sound.wav -f f32le -ar 48000 -ac 2 sound.raw
+"#
+
+/// Samples of each channel that are read at once, at most.
+priv const SOUND_PART: u64 = 16384
+
+@derive(Copy, Show)
+priv struct Usage {}
+
+@derive(Show)
+priv struct BadInput { why: str }
+
+priv struct Options { output: str, width: u32, height: u32, rate: timeline.Timebase, sound: Option<SoundFile> }
+
+priv struct SoundFile { path: str, channels: u16 }
+
+/// The sound on its way into the video. Without a file it is silent. Needs `defer s.close()` right after `open`.
+priv linear struct Sound {
+    file: Option<std.os.Fd>
+    channels: u16
+    /// Bytes of one sample of all channels.
+    size: u64
+    /// Samples of each channel in the file, and how many of them are read.
+    count: u64
+    at: u64
+}
+
+/// How long the parts took, in nanoseconds, and what the encoder said.
+priv struct Timing { report: bvideo.contract.EncodeReport, add: u64, finish: u64 }
+
+priv fn number(text: str) -> u32 fails { Usage } { std.num.parse_u32(text) catch { std.Malformed { .. } | std.Overflow { .. } => fail Usage {} } }
+
+priv fn options(args: Vec<str>) -> Options fails { Usage } {
+    if args.len() != 4 && args.len() != 6 { fail Usage {} }
+    let parts = args[3].split("/")
+    if parts.len() != 2 { fail Usage {} }
+    let made = try timeline.Timebase.new(number(parts[0])?.to_u64(), number(parts[1])?.to_u64())
+    let .Ok(rate) = made else { fail Usage {} }
+    let sound: Option<SoundFile> = .None
+    if args.len() == 6 {
+        let channels = number(args[5])?
+        if channels != 1 && channels != 2 { fail Usage {} }
+        sound = .Some(SoundFile { path: args[4].clone(), channels: channels.to_u16() })
+    }
+    Options { output: args[0].clone(), width: number(args[1])?, height: number(args[2])?, rate, sound }
+}
+
+/// Reads the next picture. Returns false at the end of the input.
+priv fn next_picture(mut into: std.bytes.Bytes, size: u64) -> bool needs { std.sys.Stdio } fails { BadInput, std.sys.IoError } {
+    into.clear()
+    while into.len() < size {
+        if std.sys.Stdio.read_in_max(mut into, size - into.len())? == 0 {
+            if into.is_empty() { return false }
+            fail BadInput { why: "the input ends inside a picture" }
+        }
+    }
+    true
+}
+
+priv fn Sound.open(from: Option<SoundFile>) -> Sound needs { std.sys.Fs } fails { BadInput, std.sys.IoError } {
+    let .Some(SoundFile { path, channels }) = from else { return Sound { file: .None, channels: 0, size: 0, count: 0, at: 0 } }
+    let size = channels.to_u64() * 4
+    let file = std.sys.Fs.open(path, .Read)?
+    errdefer std.sys.Fs.close_quiet(move file)
+    let bytes = std.sys.Fs.size(file)?
+    if bytes == 0 || bytes % size != 0 { fail BadInput { why: "the sound file is empty or ends inside a sample" } }
+    Sound { file: .Some(move file), channels, size, count: bytes / size, at: 0 }
+}
+
+priv fn Sound.close(move s: Sound) needs { std.sys.Fs } {
+    let Sound { file, .. } = move s
+    if move file is .Some(fd) { std.sys.Fs.close_quiet(move fd) }
+}
+
+/// Adds up to this many samples of each channel from the start.
+priv fn Sound.add_to(mut s: Sound, wanted: u64, mut v: bvideo.video_file.VideoFile) -> () needs { bvideo.codecs.OpusLib, std.sys.Fs } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
+    let end = std.num.min(wanted, s.count)
+    while s.at < end {
+        let want = std.num.min(end - s.at, SOUND_PART) * s.size
+        let data = std.bytes.Bytes.new()
+        if s.file is .Some(fd) {
+            while data.len() < want {
+                if std.sys.Fs.read_at(fd, s.at * s.size + data.len(), want - data.len(), mut data)? == 0 { fail BadInput { why: "the sound file became shorter" } }
+            }
+        }
+        v.add_sound(samples_of(data))?
+        s.at += want / s.size
+    }
+}
+
+priv fn samples_of(data: [u8]) -> Vec<f32> {
+    let out: Vec<f32> = Vec.with_capacity(data.len() / 4)
+    for i in 0..data.len() / 4 {
+        let bits: u32 = 0
+        for b in 0..4 { bits |= data[i * 4 + b].to_u32() << (b * 8).to_u32() }
+        out.push(std.f32.from_bits(bits))
+    }
+    out
+}
+
+priv fn encode(o: Options) -> Timing needs { bvideo.codecs.OpusLib, bvideo.codecs.Vpx, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { BadInput, bvideo.contract.MediaError, std.sys.IoError } {
+    let Options { output, width, height, rate, sound: file } = o
+    let sound = Sound.open(file)?
+    defer sound.close()
+    let v = bvideo.video_file.VideoFile.create(output, bvideo.video_file.VideoConfig { width, height, rate, channels: sound.channels })?
+    defer v.close()
+
+    let picture = bvideo.contract.Picture { format: .Rgba8, color: .Srgb, alpha: .Opaque, width, height }
+    let stride = width.to_u64() * 4
+    let input = std.bytes.Bytes.new()
+    let add: u64 = 0
+    let count: u64 = 0
+    while next_picture(mut input, stride * height.to_u64())? {
+        let time = bvideo.contract.FrameTime.of(rate, count)?
+        let frame = bvideo.contract.Frame.Cpu { frame: bvideo.contract.CpuFrame { picture, planes: [bvideo.contract.Plane { offset: 0, stride }], bytes: std.mem.take(mut input).into_vec() } }
+        let start = std.sys.Clock.now()
+        v.add(frame)?
+        // As much sound as there are pictures, so neither waits for long.
+        let (ticks, second) = (time.pts.to_u64() + time.duration, time.timescale.to_u64())
+        let whole = std.u64.checked_mul(ticks / second, 48000) ?? 0
+        sound.add_to(whole + ticks % second * 48000 / second, mut v)?
+        add += std.sys.Clock.now() - start
+        count += 1
+    }
+    if count == 0 { fail BadInput { why: "the input has no pictures" } }
+    // The encoder looks ahead, so it still holds the last pictures.
+    let start = std.sys.Clock.now()
+    sound.add_to(sound.count, mut v)?
+    let report = v.finish()?
+    Timing { report, add, finish: std.sys.Clock.now() - start }
+}
+
+/// With two decimals.
+priv fn milliseconds(ns: u64) -> str { "${ns / 1000000}.${ns / 100000 % 10}${ns / 10000 % 10}" }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+        try {
+            let Timing { report, add, finish } = encode(options(std.os.args())?)?
+            std.sys.Stdio.write_out("${report.encoder}: ${report.frames} pictures, ${report.packets} packets. Adding ${milliseconds(add / report.frames)} ms each, finishing ${milliseconds(finish)} ms.\n")?
+            0
+        } catch {
+            Usage {} => { std.sys.Stdio.eprintln(USAGE); 2 }
+            BadInput { why } => { std.sys.Stdio.eprintln("encode_frames: $why"); 1 }
+            bvideo.contract.MediaError.Invalid { why } | bvideo.contract.MediaError.Unsupported { why } | bvideo.contract.MediaError.Failed { why } => { std.sys.Stdio.eprintln("encode_frames: $why"); 1 }
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("encode_frames: $path: ${kind.message()}"); 1 }
+        }
+    }
+}
+
+test "pictures are read whole, and half a picture is an error" {
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed([1, 2, 3, 4, 5, 6, 7, 8])
+        let picture = std.bytes.Bytes.new()
+        assert next_picture(mut picture, 4)? && picture.view_of().eq([1u8, 2, 3, 4])
+        assert next_picture(mut picture, 4)? && picture.view_of().eq([5u8, 6, 7, 8])
+        assert !next_picture(mut picture, 4)?
+        std.sys.Stdio.Capture.feed([1, 2, 3])
+        let half: Option<bool> = try next_picture(mut picture, 4)
+        assert half.is_none()
+    }
+}
+
+test "wrong arguments give the usage text" {
+    let good = options(["a.webm", "1920", "1080", "30000/1001"])?
+    assert good.output == "a.webm" && good.width == 1920 && good.height == 1080 && good.rate == timeline.Timebase.NTSC_29_97 && good.sound.is_none()
+    let .Some(sound) = options(["a.webm", "1920", "1080", "30/1", "a.raw", "2"])?.sound else { assert false; return }
+    assert sound.path == "a.raw" && sound.channels == 2
+    let wrong: Vec<Vec<str>> = [
+        [], ["a.webm", "1920", "1080", "30/1", "a.raw"], ["a.webm", "1920", "1080", "30/1", "a.raw", "3"], ["a.webm", "1920", "1080", "30/1", "a.raw", "0"], ["a.webm", "x", "1080", "30/1"], ["a.webm", "1920", "-1", "30/1"],
+        ["a.webm", "1920", "1080", "30"], ["a.webm", "1920", "1080", "0/1"], ["a.webm", "1920", "1080", "30/0"],
+    ]
+    for args in wrong {
+        let refused = try { let _ = options(args)?; false } catch { Usage {} => true }
+        assert refused
+    }
+}
+
+test "raw samples are little-endian floating point" {
+    assert samples_of([0u8, 0, 0x80, 0x3F, 0, 0, 0, 0xBF, 1, 2, 3, 4]) == [1.0f32, -0.5, std.f32.from_bits(0x04030201)]
+}
+
+@target(os: "linux")
+test "a sound file must hold whole samples" {
+    provide { std.sys.MemFs, bvideo.codecs.OpusLib } {
+        for (len, fits) in [(0u64, false), (4, false), (7, false), (8, true), (12, false), (16, true)] {
+            std.sys.Fs.write("a.raw", Vec.filled<u8>(len, 0))?
+            let opened = try {
+                let s = Sound.open(.Some(SoundFile { path: "a.raw", channels: 2 }))?
+                s.close()
+                true
+            } catch { BadInput { .. } => false, _ => ? }
+            assert opened == fits
+        }
+    }
+}

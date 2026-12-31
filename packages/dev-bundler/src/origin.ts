@@ -104,6 +104,11 @@ export class Origins {
     return ![...this.#readable, this.#package(importer)].some((folder) => folder !== undefined && isInside(folder, target));
   }
 
+  /** The paths that lead to a file through a package that can be imported by name, the nearest package first. */
+  installedPaths(file: string): string[] {
+    return above(dirname(file)).flatMap((folder) => (this.#installed.get(folder) ?? []).map((path) => join(path, relative(folder, file))));
+  }
+
   #package(file: string): string | undefined {
     return above(dirname(file)).find((folder) => this.#installed.has(folder));
   }

@@ -1,6 +1,6 @@
 // styles.css.map leads from a rule to the file that the user has written, and tells nothing else.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, symlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { SourceMap, type SourceMapPayload } from "node:module";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -75,6 +75,17 @@ for (const [name, extra] of [
     assert.deepEqual(map.sources.filter((source) => source !== null).map(sourcePath).sort(), [...SHEETS].sort());
   });
 }
+
+test("pkg/contract tests its reader with the files that the bundler writes", async (t) => {
+  const root = project(t, FILES);
+  symlinkSync("../packages/linked", join(root, "node_modules/linked"), "junction");
+  const { files } = succeeded(await build(root));
+  const golden = join(import.meta.dirname, "../../../pkg/contract/golden");
+  for (const name of ["styles.css", "styles.css.map"] as const) {
+    if (process.env["UPDATE_GOLDEN"]) writeFileSync(join(golden, name), files[name]);
+    assert.equal(text(files[name]), readFileSync(join(golden, name), "utf8"), name);
+  }
+});
 
 test("the source map of a style sheet brings no path and no text into the bundle", async (t) => {
   for (const file of ["plain.css", "a.module.css"]) {

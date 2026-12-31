@@ -71,7 +71,55 @@ test "the cache, the order of frames and the number of threads change no byte" {
             }
         }
         // The same on every machine. BLOOD_THREADS sets the number of threads.
-        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "ebe752b66ec1c19a1503780e71244b94037003a54cd7fcc1e36e6c96f9090f8b"
+        assert std.enc.hex_str(std.crypto.sha256(want[1])) == "c77d6ced8346804a6a3b8409d29e2c1cf25ac1a69180df3709ba16bb8c2ba63c"
+    }
+}
+
+/// Any number of workers, however many the machine has.
+layer std.tasks.Tasks.Workers(move count: u64): std.tasks.Tasks needs { std.tasks.Tasks } {
+    fn width() -> u64 { count }
+    ..
+}
+
+/// One frame of a slow zoom, with text that gets a little larger and text that also turns.
+priv fn slow_zoom(frame: u64) -> Sheet needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported, font.OutOfRange } {
+    let s = sheet()
+    let scale = 1.0 + frame.to_f64() * 0.0023
+    add(mut s, turn(scale, 0.0, 0.0, scale, 0.0, 0.0, 40.0, 20.0))
+    write(mut s, .Poppins, 44.0, hex(0x12282e, 1.0), 0.0, 80.0, "EHTZ zoom")?
+    add(mut s, .PopTransform)
+    let (sin, cos) = std.f64.sin_cos(frame.to_f64() * 0.004)
+    let (a, b) = (cos * scale, sin * scale)
+    add(mut s, turn(a, b, -b, a, 0.0, 0.0, 40.0, 160.0))
+    write(mut s, .Serif, 30.0, hex(0x2f6f7a, 1.0), 0.0, 80.0, "and a turn")?
+    add(mut s, .PopTransform)
+    s
+}
+
+// Frames of a zoom share masks if their sizes are equal after rounding. No frame may see what was drawn before it.
+test "a slow zoom has the same bytes in any order and with any number of workers" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let lists: Vec<bvideo.contract.DisplayList> = []
+        // Each frame alone, without a cache.
+        let want: Vec<Vec<u8>> = []
+        for i in 0..12u64 {
+            let s = slow_zoom(i)?
+            s.drawer.masks = font.MaskCache.new(0)
+            want.push(s.drawer.draw(s.list, [])?.bytes.clone())
+            lists.push(s.list.clone())
+            if i > 0 { assert want[i] != want[i - 1] }
+        }
+        // One cache for the whole film, with the masks of all frames.
+        let film = slow_zoom(0)?.drawer
+        for workers in [1u64, 4, 8] {
+            provide { std.tasks.Tasks.Workers(workers) } {
+                assert std.tasks.Tasks.width() == workers
+                for order in [[0u64, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [7u64, 2, 11, 0, 9, 4, 1, 10, 5, 8, 3, 6]] {
+                    film.masks = font.MaskCache.new(1000000)
+                    for i in order { assert film.draw(lists[i], [])?.bytes == want[i] }
+                }
+            }
+        }
     }
 }
 
@@ -186,9 +234,7 @@ test "glyphs under a transform are placed and drawn as in Chromium" {
                     ink += (b - 11).to_u64()
                 }
             }
-            // At 0.0005 from upright a difference of 1/64 px in an edge moves its height by 1/4 px.
-            let limit = if i / 2 == 14 { 0.027 } else { 0.012 }
-            assert gap.to_f64() <= ink.to_f64() * limit
+            assert gap.to_f64() <= ink.to_f64() * 0.012
         }
         assert cases == 46
     }
