@@ -279,7 +279,9 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
     }
     // `pointer-events` only says what the pointer of a mouse can hit: SVG 2, 15.6. `add_marks` reads what `is_taken` names.
     let is_silent: fn(str) -> bool = { name => name.starts_with("--") || name == "box-sizing" || name == "pointer-events" }
+    let takes_moves = takes_effects && holds(MOVED, n.text)
     for s in n.style {
+        if takes_moves && (is_move(s.name) || is_usual_box(s.name, s.value)) { continue }
         if !counts_on_shape(n.text, s.name) && !is_silent(s.name) && !(takes_effects && is_taken(n.text, s.name)) {
             found.error("BV2001", "${s.name}: ${s.value}", "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
@@ -289,12 +291,17 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
         let .Sheet(i) = win.from else { continue }
         let .Some(text) = m.texts.lookup(i) else { continue }
         let (name, value) = (bvideo.css.modern_name(text.name), text.value.lower())
-        // Chromium draws a shape in another way with some values of `will-change`.
-        if (holds(MOVES_SHAPES, name) && value != "none") || (name == "will-change" && value != "auto") || (holds(GEOMETRY, name) && keyword_of(value).is_some()) {
+        if takes_moves && is_move(name) { continue }
+        // `none` takes away what an attribute of that name says. Chromium draws a shape in another way with some values of `will-change`.
+        if (holds(MOVES_SHAPES, name) && (value != "none" || n.attributes.any({ a => a.name == name }))) || (name == "will-change" && value != "auto") || (holds(GEOMETRY, name) && keyword_of(value).is_some()) {
             found.error("BV2001", rule_text(text), "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
     }
-    winners.wins.retain({ win => !(win.from is .Inline(i)) || counts_on_shape(n.text, n.style[i].name) })
+    winners.wins.retain({ win => match win.from {
+        .Inline(i) => counts_on_shape(n.text, n.style[i].name) || (takes_moves && is_move(n.style[i].name)),
+        .Sheet(i) => !(takes_moves && m.texts.lookup(i) is .Some(text) && is_usual_box(text.name, win.value ?? text.value)),
+        .Browser(_) => true,
+    } })
     // What places an element in its line does nothing here.
     let lines = Findings { list: [] }
     let others_ask = std.mem.replace(mut found.asks_container, false)
@@ -333,21 +340,26 @@ priv fn add_marks(t: Tree, place: u64, parent: Style, m: Matches, allows_classes
     let (filter, n) = take_property(n, if is_taken(n.text, "filter") { "filter" } else { "" })
     let (clip, n) = take_property(n, if is_taken(n.text, "clip-path") { "clip-path" } else { "" })
     let is_image = n.text == "image"
-    let matrix = around
+    let own = SAME_PLACE
     let parts: Option<[f64; 4]> = if n.text == "rect" { parts_of_rect(n) } else { .Some(NO_PARTS) }
     for a in n.attributes {
         let is_place = holds(places, a.name)
         let is_known = if is_place { a.name == "d" || a.name == "points" || attribute_length(a.value).is_some() || (n.text == "foreignObject" && attribute_part(a.value).is_some()) || (n.text == "rect" && attribute_part(a.value).is_some() && !a.name.starts_with("r") && parts.is_some()) } else { holds(PRESENTATION, a.name) || is_silent_in_svg(a.name) || (is_image && is_of_image(a.name)) || (is_text && holds(["x", "y", "dx", "dy"], a.name)) }
-        if a.name == "transform" && transform_in(a.value) is .Some(own) {
-            matrix = times(around, own)
-            // Many large scales inside each other do not fit into an `f32`.
-            for v in matrix { if !(v.abs() <= MAX_LENGTH) { refuse_attribute(a, n, mut found); return } }
+        if a.name == "transform" && transform_in(a.value) is .Some(value) {
+            own = value
         } else if !is_known { refuse_attribute(a, n, mut found) }
     }
     let s = shape_style(t, place, m, allows_classes, parent, mut found, true)
     if s.display == .None {
         // An animation in it could show it again.
         refuse_effects(t, place, true, mut found)
+        return
+    }
+    let matrix = times(around, move_of(t.node(place), m.elements[place], m, s, own, if d.view is .Some(v) { .Some((v[2], v[3])) } else { .None }, mut found))
+    // Many large scales inside each other do not fit into an `f32`.
+    if matrix.any({ v => !(v.abs() <= MAX_LENGTH) }) {
+        for a in n.attributes { if a.name == "transform" { refuse_attribute(a, n, mut found); return } }
+        found.error("BV2002", "transform of a <${n.text}>", "it is too large", n.source, "Use smaller numbers.")
         return
     }
     if n.text == "foreignObject" { return add_html(t, place, n, s, filter.is_some() || clip.is_some(), matrix, mut d, mut found) }

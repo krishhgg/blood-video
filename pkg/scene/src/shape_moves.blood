@@ -1,0 +1,59 @@
+/// `transform` and `transform-origin` from a style on a shape in an `<svg>`: CSS Transforms 1, https://www.w3.org/TR/css-transforms-1/.
+namespace bvideo.scene
+
+/// The elements on which they are read.
+priv const MOVED: [str; 9] = ["g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text"]
+
+priv fn is_move(name: str) -> bool { holds(["transform", "transform-origin"], bvideo.css.modern_name(name)) }
+
+/// Section 6.1, "Reference box": it is what an element in an `<svg>` has anyway.
+priv fn is_usual_box(name: str, value: str) -> bool { name == "transform-box" && value.trim().lower() == "view-box" }
+
+/// What a style declares for a property, as it is written and as it counts. `all` declares it too.
+priv struct Declared { property: str, value: str }
+
+priv fn declared(n: Node, w: bvideo.css.Winners, m: Matches, property: str) -> Option<Declared> {
+    let out: Option<Declared> = .None
+    for win in w.wins {
+        let (name, value): (str, str) = match win.from {
+            .Browser(_) => continue,
+            .Inline(i) => (n.style[i].name.clone(), (win.value ?? n.style[i].value).clone()),
+            .Sheet(i) => {
+                let .Some(text) = m.texts.lookup(i) else { continue }
+                (text.name.clone(), (win.value ?? text.value).clone())
+            },
+        }
+        let is_kept = win.kept.any({ one => bvideo.css.property_name(one) == property })
+        if bvideo.css.modern_name(name) == property || (name == "all" && !is_kept) { out = .Some(Declared { property: name, value }) }
+    }
+    out
+}
+
+/// The transform of a shape. `own` is that of its attribute, and `s` its style. `view` is the size of the `viewBox`.
+priv fn move_of(n: Node, w: bvideo.css.Winners, m: Matches, s: Style, own: [f64; 6], view: Option<(f64, f64)>, mut found: Findings) -> [f64; 6] {
+    if !holds(MOVED, n.text) { return own }
+    let (moved, origin) = (declared(n, w, m, "transform"), declared(n, w, m, "transform-origin"))
+    for one in [moved.clone(), origin.clone()] {
+        let .Some(d) = one else { continue }
+        // The parent can have its transform from an attribute, and the user agent style sheet gives it another origin than `Style` has.
+        if d.value.lower().contains("inherit") {
+            found.error("BV2002", "${d.property}: ${shortened(d.value)}", "a <${n.text}> in an <svg> cannot take over a transform", n.source, "Write the value itself.")
+            return own
+        }
+    }
+    let (across, down) = view ?? (0.0, 0.0)
+    if view.is_none() {
+        // They would refer to the size of the `<svg>`, which is not known here.
+        let is_share: fn(Length) -> bool = { l => part_of(l, 0.0) != part_of(l, 1024.0) }
+        let moves = moved.is_some() && s.transform.any({ t => if t is .Translate { x, y } { is_share(x) || is_share(y) } else { false } })
+        let turns = origin.is_some() && (is_share(s.origin_x) || is_share(s.origin_y))
+        for (is_wrong, one) in [(moves, moved.clone()), (turns, origin.clone())] {
+            if is_wrong && one is .Some(d) { found.error("BV2002", "${d.property}: ${shortened(d.value)}", "a share of an <svg> without a `viewBox` is not supported here", n.source, "Write lengths in px, or give the <svg> a `viewBox`.") }
+        }
+    }
+    // Section 8.1: any `transform` of a style replaces the attribute, `none` too. Section 5: `transform-origin` counts for both.
+    let matrix = if moved.is_some() { product(SAME_PLACE, s.transform, across, down) } else { own }
+    if origin.is_none() { return matrix }
+    let (x, y) = (part_of(s.origin_x, across), part_of(s.origin_y, down))
+    times(times([1.0f64, 0.0, 0.0, 1.0, x, y], matrix), [1.0, 0.0, 0.0, 1.0, -x, -y])
+}
