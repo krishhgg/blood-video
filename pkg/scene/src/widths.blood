@@ -36,7 +36,7 @@ priv fn child_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: O
     if natural_size(boxes[at].content) is .Some((w, h)) {
         let down = borders(s).down() + padding.down()
         let space = Space { height: height.map({ move x => x + down }), base: 0, base_height }
-        let (width, _) = image_size(s, false, w, h, space, base, borders(s), padding)
+        let (width, _) = image_size(s, false, w, h, sides_of(boxes[at].content), space, base, borders(s), padding)
         return (width, width)
     }
     let frame = borders(s).across() + padding.across()

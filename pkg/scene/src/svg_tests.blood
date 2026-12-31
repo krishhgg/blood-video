@@ -147,8 +147,6 @@ test "an absolute <svg> can have its size from percentages" {
     let boxes: Vec<bvideo.contract.Rect> = []
     for command in painted.list.commands { if command is .FillRect { rect, .. } { boxes.push(rect) } }
     assert boxes == [bvideo.contract.Rect { x: 0.0, y: 0.0, width: 200.0, height: 200.0 }]
-    // In the flow, the box around it can depend on it.
-    assert drawn("", "style=\"width: 100%\" viewBox=\"0 0 9 5\"")?.1 == ["BV5001 <svg> with two ratios"]
 }
 
 test "a shape has one matrix for all transforms around it" {
@@ -180,7 +178,7 @@ test "what an <svg> cannot have yet is reported" {
         ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV3021 fill: url(#a)")
         ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 -1 9\"", "BV3021 viewBox=\"0 0 -1 9\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
-        ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
+        ("", "style=\"overflow: visible\"", "BV5010 <svg> with overflow: visible"), ("", "height=\"-5%\"", "BV3021 height=\"-5%\""), ("", "height=\"2em\"", "BV3021 height=\"2em\"")
     ] {
         let (_, reports) = drawn(inside, attributes)?
         assert reports == [wanted.clone()]
@@ -188,9 +186,12 @@ test "what an <svg> cannot have yet is reported" {
         let (_, hidden) = drawn(inside, attributes, "opacity: 0")?
         assert hidden == if (wanted.starts_with("BV5010 <") || wanted.starts_with("BV5013")) && !inside.is_empty() { [] } else { [wanted.clone()] }
     }
-    let t = Tree.new()
-    t.apply(operations("<div style=\"display: flex\"><svg viewBox=\"0 0 9 9\"></svg></div>"))?
-    assert ["${d.code} ${d.feature}" for d in lay_out(t, [], [], 640, 360).found.list] == ["BV5001 <svg> without a size"]
+}
+
+test "what only the pointer of a mouse uses says nothing about the picture" {
+    let circle = "<circle r=\"3\"></circle>"
+    let plain = shapes("<g>$circle</g>")?
+    for value in ["none", "all", "bounding-box", "whatever"] { assert shapes("<g style=\"pointer-events: $value\">$circle</g>")? == plain && shapes("<g pointer-events=\"$value\">$circle</g>")? == plain }
 }
 
 test "a page with an <svg> is painted with the warnings about clips" {

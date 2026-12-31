@@ -70,6 +70,13 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     if top.is_some() && bottom.is_some() && (!is_image || (s.align_self.is_some() && !s.self_is_normal)) && s.height == .Auto && align == .Stretch {
         height = .Some(fit_height(s, std.num.max(area.height - (top ?? 0) - (bottom ?? 0), 0) - margin.down(), .Some(area.height), down))
     }
+    if left.is_none() && right.is_none() {
+        // The space starts where the box would be in the flow.
+        let start = x + l.placed[at].x
+        let p = l.placed[parent]
+        let room = if boxes[parent].content == .Flex { space_alone(boxes[parent].style, start, p.width - p.border.across() - p.padding.across(), s.align_self, area) } else { area.width - (start - area.x) }
+        free = std.num.max(room, 0) - margin.across()
+    }
     let width: Option<i64> = if is_image {
         .None
     } else if set_width is .Some(w) {
@@ -79,16 +86,9 @@ priv fn place_absolute(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at:
     } else {
         let inner = if height is .Some(h) { Option.Some(h - down) } else { height_for(boxes, parent, at, .Some(area.height), area.width) }
         let widths = child_widths(boxes, faces, at, inner, .Some(area.height), .Some(area.width), mut l)?
-        if left.is_none() && right.is_none() {
-            // The space starts where the box would be in the flow.
-            let start = x + l.placed[at].x
-            let p = l.placed[parent]
-            let room = if boxes[parent].content == .Flex { space_alone(boxes[parent].style, start, p.width - p.border.across() - p.padding.across(), s.align_self, area) } else { area.width - (start - area.x) }
-            free = std.num.max(room, 0) - margin.across()
-        }
         .Some(fit_width(s, shrink_to_fit(widths, free), .Some(area.width), across))
     }
-    let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height) }, true, mut l)?
+    let done = flow(boxes, faces, at, Space { width, height, base: area.width, base_height: .Some(area.height), room: .Some(free) }, true, mut l)?
 
     let in_flow = if boxes[parent].content == .Flex {
         alone(boxes[parent].style, l.placed[parent], s.align_self, done, margin)

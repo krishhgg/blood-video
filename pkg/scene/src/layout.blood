@@ -22,7 +22,7 @@ pub struct Placed {
 }
 
 /// The space that a box gets.
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct Space {
     /// Width of the border box, if the parent decides it.
     width: Option<i64> = .None
@@ -38,6 +38,8 @@ priv struct Space {
     /// Size of the containing block. The height may depend on this box, and is then unknown.
     base: i64
     base_height: Option<i64>
+    /// For an absolute box: what `left`, `right`, its margins and its place in the flow leave of the width.
+    room: Option<i64> = .None
 }
 
 /// What a parent has to know about a box.
@@ -150,7 +152,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     let width = 0i64
     let known_height = if space.height.is_some() { space.height } else { set_height.map({ move h => fit_height(s, h, space.base_height, frame.down()) }) }
     if natural_size(boxes[at].content) is .Some((natural_width, natural_height)) {
-        let (w, h) = image_size(s, true, natural_width, natural_height, space, .Some(space.base), border, padding)
+        let (w, h) = image_size(s, true, natural_width, natural_height, sides_of(boxes[at].content), space, .Some(space.base), border, padding)
         width = w
         known_height = .Some(h)
     } else if space.width is .Some(w) {
@@ -215,7 +217,7 @@ priv fn flow(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, space: Space, wri
     // Of a box that clips, the baseline stays inside.
     let baseline = if s.clips { filled.baseline.map({ move b => std.num.clamp(b, 0, height) }) } else { filled.baseline }
     let outcome = Outcome { width, height, top, bottom, is_through: is_flat, baseline }
-    if !write { l.measured[at].push((space, outcome.clone())) }
+    if !write { l.measured[at].push((space.clone(), outcome.clone())) }
     outcome
 }
 
@@ -267,7 +269,9 @@ priv fn scaled(length: i64, from: i64, to: i64) -> i64 { if from == 0 { 0 } else
 /// The border box of an image. A side that is not set follows from the other one, and so do the
 /// limits, from CSS 2.2 section 10.4. `base` is what percentages of the width refer to.
 /// Without `is_limited` the `width` of the image and the limits for it do not count.
-priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_height: i64, space: Space, base: Option<i64>, border: Edges, padding: Edges) -> (i64, i64) {
+/// What the documents leave open for an `<svg>` is recorded in `testdata/svg-sizes.txt`.
+priv fn image_size(s: Style, is_limited: bool, given_width: i64, given_height: i64, sides: Sides, space: Space, base: Option<i64>, border: Edges, padding: Edges) -> (i64, i64) {
+    let (ratio_width, ratio_height) = if sides is .Ratio { width, height } { (width, height) } else { (given_width, given_height) }
     let across = border.across() + padding.across()
     let down = border.down() + padding.down()
     let own_height: Option<i64> = if space.is_natural { .None } else { outer(s.height, space.base_height, s.border_box, down) }
@@ -275,11 +279,18 @@ priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_heigh
     let set_height = if space.height.is_some() { space.height } else { own_height.map({ move h => fit_height(s, h, space.base_height, down) }) }
     if set_width is .Some(w) {
         if set_height is .Some(h) { return (w, h) }
-        let height = scaled(w - across, natural_width, natural_height) + down
+        let height = if sides == .Loose { given_height } else { scaled(w - across, ratio_width, ratio_height) } + down
         return (w, if space.is_natural { height } else { fit_height(s, height, space.base_height, down) })
     }
     if set_height is .Some(h) {
-        return (fit_image(s, is_limited, scaled(h - down, natural_height, natural_width) + across, base, across), h)
+        return (fit_image(s, is_limited, if sides == .Loose { given_width } else { scaled(h - down, ratio_height, ratio_width) } + across, base, across), h)
+    }
+    let (natural_width, natural_height) = (given_width, given_height)
+    if sides == .Open {
+        // As wide as the space, and in a box that is as wide as its contents as narrow as possible. There a share of the
+        // width counts as 300 px, the width of an `<svg>` without any size.
+        natural_width = if space.room is .Some(room) { std.num.max(room - across, 0) } else if base is .Some(room) { std.num.max(room - margins(s, room).across() - across, 0) } else if s.width is .Set(.Percent(_)) { 300 * 64 } else { 0 }
+        natural_height = scaled(natural_width, ratio_width, ratio_height)
     }
     // Both sides are free. If a limit changes one, the other changes with it as far as its limits
     // allow.
@@ -287,8 +298,9 @@ priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_heigh
     let height = natural_height + down
     let fit_w = fit_image(s, is_limited, width, base, across)
     let fit_h = if space.is_natural { height } else { fit_height(s, height, space.base_height, down) }
-    let from_h = scaled(fit_h - down, natural_height, natural_width) + across
-    let from_w = scaled(fit_w - across, natural_width, natural_height) + down
+    if sides == .Loose { return (fit_w, fit_h) }
+    let from_h = scaled(fit_h - down, ratio_height, ratio_width) + across
+    let from_w = scaled(fit_w - across, ratio_width, ratio_height) + down
     let is_narrower = fit_w < width
     let is_wider = fit_w > width
     let is_lower = fit_h < height
@@ -297,7 +309,7 @@ priv fn image_size(s: Style, is_limited: bool, natural_width: i64, natural_heigh
     if by_width {
         let limited_h = if space.is_natural { from_w } else { fit_height(s, from_w, space.base_height, down) }
         // Rounding the height changes the width again, by less than one unit.
-        return (if is_narrower && limited_h == from_w { scaled(from_w - down, natural_height, natural_width) + across } else { fit_w }, limited_h)
+        return (if is_narrower && limited_h == from_w { scaled(from_w - down, ratio_height, ratio_width) + across } else { fit_w }, limited_h)
     }
     (fit_image(s, is_limited, from_h, base, across), fit_h)
 }
