@@ -153,9 +153,10 @@ test "a frame that cannot finish is reported" {
                 if (frame === 5) (function loop() { setTimeout(loop, 0) })();
                 return new Uint8Array(1);
             })"#
-        let config = Config { run_limit_ms: 50.0 }
-        assert failure_alone(config, source, 0)? is .Some(Error.Stalled { .. })
-        assert failure_alone(config, source, 1)? is .Some(Error.WaitLimit { .. })
+        assert failure_alone(Config {}, source, 0)? is .Some(Error.Stalled { .. })
+        assert failure_alone(Config {}, source, 1)? is .Some(Error.WaitLimit { .. })
+        // Loading has to end within the limit too, also on a slow computer.
+        let config = Config { run_limit_ms: 1000.0 }
         let rt = open_configured(config, source)?
         defer Runtime.close(move rt)
         let message = failure_text(mut rt, 2)

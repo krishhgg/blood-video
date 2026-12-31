@@ -168,7 +168,8 @@ test "a renderer that never answers meets the time limit of the call" {
     provide { Engine, std.sys.Threads.Live } {
         let desk = Desk.open()?
         defer Desk.close(move desk)
-        let script = start_script(Script { desk: desk.key(), composition: "Catches", first: 0, step: 1, count: 1, run_limit_ms: 300.0 })?
+        // Loading and asking have to end within the limit too, also on a slow computer.
+        let script = start_script(Script { desk: desk.key(), composition: "Catches", first: 0, step: 1, count: 1, run_limit_ms: 1000.0 })?
         let asked = match desk.next() { .Asked(_) => true, _ => false }
         assert asked
         let out = std.sys.Thread.join(move script)

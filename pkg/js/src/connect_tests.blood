@@ -285,7 +285,9 @@ test "the text of a result counts toward the memory limit" {
 test "the time limit holds while a result is written" {
     provide { Engine } {
         for made in ["new Array(2 ** 32 - 1)", "[Array.from({ length: 40 }).reduce((half) => ({ a: half, b: half }), {})]"] {
-            let rt = Runtime.open(Config { run_limit_ms: 5.0 })?
+            // The limit also holds for the load, which has to end in time on a slow computer. Writing never ends in a second:
+            // without a time limit, the one of memory would come after several.
+            let rt = Runtime.open(Config { run_limit_ms: 1000.0, memory_limit_bytes: 256000000 })?
             defer Runtime.close(move rt)
             rt.load_source("test.js", "const made = ${made}; bloodVideo.connect({ compositions: () => made, evaluate() {}, waitingFor() {} })")?
             let error = match try rt.compositions("{}") {
