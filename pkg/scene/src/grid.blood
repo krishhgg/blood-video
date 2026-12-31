@@ -461,6 +461,9 @@ priv fn open_images(boxes: Vec<LayoutBox>, at: u64, cells: Cells, knows_width: b
             if !(is_set(t.least, knows_width) && (is_set(t.most, knows_width) || (knows_width && t.most is .Share(_)))) { asks = true }
         }
         let s = boxes[item.at].style
+        // The least size of a share is not that of the contents here, see `least_size`. `with_px` asks about the heights, and there it counts.
+        let is_free = s.clips || s.min_width is .Set(_) || item.columns > 1
+        if !with_px && knows_width && is_free && cells.columns[item.column..item.column + item.columns].all({ t => t.most is .Share(_) && (t.least == .Auto || t.least is .Set(_)) }) { asks = false }
         let is_stretched = is_image_stretched(s, boxes[at])
         // An item that is as wide as its contents asks for them too.
         let how = justify_of(s, boxes[at].style)
@@ -634,7 +637,7 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
                 refuse_first(boxes, at, cells, mut l)?
             }
         }
-        // Of each of these three forms we recorded one grid that was wrong by a few px, and we do not know why. Most of the others were right.
+        // Of each of these four forms we recorded one grid that was wrong by a few px, and we do not know why. Most of the others were right.
         if write && s.height == .Auto {
             let has_limit = s.min_height is .Set(_) || s.max_height is .Set(_)
             let has_late_rows = inside.height.is_some() && cells.rows.any({ t => t.most is .Set(.Px(_)) && !(t.least is .Set(_)) })
@@ -642,8 +645,8 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
                 let own = boxes[item.at].style
                 if natural_size(boxes[item.at].content).is_none() || !own.height.is_share() { continue }
                 let is_limited = own.min_width is .Set(.Percent(_)) || own.max_width is .Set(.Percent(_))
-                if (inside.height.is_some() && own.align_self == .Some(.Stretch) && !own.self_is_normal) || has_late_rows || (has_limit && is_limited) {
-                    l.found.error("BV5001", grid_image(boxes[item.at]), "with a height in %, in a grid without a `height` of its own, its row can be of another size in a browser if there is also an `align-self: stretch`, a row with a limit in px, or a `min-width` or `max-width` in %", boxes[item.at].source, "Give the grid a `height`, or the picture one in px.")
+                if (inside.height.is_some() && own.align_self == .Some(.Stretch) && !own.self_is_normal) || has_late_rows || (has_limit && is_limited) || (s.max_height is .Set(_) && own.min_height is .Set(_)) {
+                    l.found.error("BV5001", grid_image(boxes[item.at]), "with a height in %, in a grid without a `height` of its own, its row can be of another size in a browser if there is also an `align-self: stretch`, a row with a limit in px, a `min-width` or `max-width` in %, or a `min-height`", boxes[item.at].source, "Give the grid a `height`, or the picture one in px.")
                 }
             }
         }
@@ -669,7 +672,7 @@ priv fn grid(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
     }
     // Recorded with `record_grid.mjs images`: the same for an image that a flex box or a grid in this one stretches, if its rows are not as
     // high as the contents of the item.
-    for (n, image) in open_images(boxes, at, cells, true, true, false, mut l)? {
+    for (n, image) in open_images(boxes, at, cells, !l.follows_contents[at], true, false, mut l)? {
         if refused.contains(image) { continue }
         let item = cells.items[n]
         if area_of(rows, tops, item.row, item.rows) != needs[n].wide {
@@ -733,6 +736,7 @@ priv fn grid_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Lay
     // A contained grid counts as one without items, which has only its named columns: CSS Containment 2, section 3.1.
     let cells = if is_empty { Cells { items: [], columns: s.grid.columns, rows: [] } } else { place_items(boxes, at, mut l)? }
     if !is_empty { let _ = refuse_images(boxes, at, cells, false, mut l)? }
+    l.follows_contents[at] = true
     column_sums(boxes, faces, at, cells, .None, mut l)?
 }
 

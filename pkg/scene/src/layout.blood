@@ -70,6 +70,8 @@ priv struct Layout {
     /// It is an inline element with blocks in it, and Chromium gives its absolute boxes another area than its box: if
     /// there is text in it or beside it, or a margin at its start or end, or if it is empty.
     is_uncertain: Vec<bool>
+    /// Of a grid: its width was asked of its contents, so also columns in `fr` can follow from them.
+    follows_contents: Vec<bool>
     work: u64
     /// How many lines a column with flex-wrap had when its contents were measured.
     columns: Vec<u64>
@@ -610,7 +612,7 @@ priv fn place_boxes(move built: Builder, move outside: Vec<Style>, move own_shee
     let most = std.num.max((n + looks + letters / STEP) * WORK_PER_BOX, LEAST_WORK)
     let empty: Vec<(Space, Outcome)> = []
     let l = Layout {
-        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), areas: Vec.filled(n, (0, 0)), is_uncertain: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n], filled: Vec.filled(n, .None)
+        placed: Vec.filled(n, Placed {}), measured: Vec.filled(n, move empty), widths: Vec.filled(n, .None), heights: Vec.filled(n, .None), areas: Vec.filled(n, (0, 0)), is_uncertain: Vec.filled(n, false), follows_contents: Vec.filled(n, false), columns: Vec.filled(n, 0), lines: [Lines {} for _ in 0..n], filled: Vec.filled(n, .None)
         work: most, found: move found
     }
     let w = limited(width.to_i64() * PX)

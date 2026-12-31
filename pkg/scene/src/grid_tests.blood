@@ -29,7 +29,7 @@ test "grids are laid out as Chromium lays them out" {
         let (exact, close, wrong, refused) = compare_grids("grid.txt", 5.0, faces()?)?
         for r in refused { assert r.starts_with("[BV5001") && r.contains("<img") }
         assert std.text.join(wrong, "\n") == ""
-        assert "$exact $close ${refused.len()}" == "596 3 24"
+        assert "$exact $close ${refused.len()}" == "597 3 23"
     }
 }
 
@@ -69,6 +69,16 @@ test "tracks of a grid that it does not name share its space as in Chromium" {
     }
 }
 
+/// The first one is a page of photos. The refused ones have columns that follow from an image.
+test "images in items that cut their contents are as in Chromium" {
+    provide { std.sys.Host } {
+        let (exact, close, wrong, refused) = compare_grids("grid-photos.txt", 1.0, faces()?)?
+        assert std.text.join(wrong, "\n") == ""
+        assert (exact, close, refused.len()) == (179, 1, 121)
+        assert !refused[0].contains("position: absolute; top: 0; left: 0; right: 0; bottom: 0")
+    }
+}
+
 test "what a grid cannot lay out right is reported" {
     let image = "<img src=\"lantern.png\" style=\"display: block; height: 100%\"/>"
     for (html, wanted) in [
@@ -99,6 +109,18 @@ test "what a grid cannot lay out right is reported" {
         ("<div style=\"display: grid; place-items: stretch; grid-template-columns: 1fr; max-height: 400px\"><div style=\"height: 30px\"></div><img src=\"lantern.png\" style=\"width: 60px; overflow: hidden\"/></div>", ""),
         ("<div style=\"display: grid; place-items: stretch; grid-template-columns: 1fr; max-height: 40px\"><div style=\"height: 30px\"></div><img src=\"lantern.png\" style=\"width: 60px; \"/></div>", ""),
         ("<div style=\"display: grid; place-items: stretch; grid-template-columns: minmax(0, 1fr); max-height: 40px\"><div style=\"height: 30px\"></div><img src=\"lantern.png\" style=\"width: 60px; overflow: hidden\"/></div>", ""),
+        ("<div style=\"display: grid; grid-template-columns: 1fr; max-height: 40px\"><img src=\"lantern.png\" style=\"width: 80px; overflow: hidden; max-height: 100%\"/></div>", "BV5001"),
+        // The image cannot make a share wider if the item cuts it, has a least width or lies in several shares, and the width of the grid is known.
+        ("<div style=\"display: grid; height: 50px; grid-template-columns: 1fr 1fr\"><div style=\"overflow: hidden\">$image</div></div>", ""),
+        ("<div style=\"display: grid; height: 50px; grid-template-columns: 1fr 1fr\"><div style=\"min-width: 9px\">$image</div></div>", ""),
+        ("<div style=\"display: grid; height: 50px; grid-template-columns: 1fr 1fr\"><div style=\"grid-column: span 2\">$image</div></div>", ""),
+        ("<div style=\"display: grid; height: 50px; grid-template-columns: 1fr 1fr\"><div>$image</div></div>", "BV5001"),
+        ("<div style=\"display: grid; height: 50px; grid-template-columns: auto 1fr\"><div style=\"grid-column: span 2; overflow: hidden\">$image</div></div>", "BV5001"),
+        ("<div style=\"display: flex\"><div style=\"display: grid; height: 50px; grid-template-columns: 1fr 1fr\"><div style=\"overflow: hidden\">$image</div></div></div>", "BV5001"),
+        ("<div style=\"display: grid; max-height: 80px\"><img src=\"lantern.png\" style=\"min-height: 120px; height: 100%\"/><div style=\"height: 9px\"></div></div>", "BV5001"),
+        // The grid is as wide as its contents, so the image counts, also if a flex box in the item stretches it.
+        ("<div style=\"display: grid; position: absolute; height: 200px; grid-template-columns: 2fr 1fr\"><div style=\"min-width: 0\"><div style=\"display: flex; height: 100%\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div></div>", "BV5001"),
+        ("<div style=\"display: grid; position: absolute; width: 90px; height: 200px; grid-template-columns: 2fr 1fr\"><div style=\"min-width: 0\"><div style=\"display: flex; height: 100%\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div></div>", ""),
         // An image without one that a flex box in the grid stretches, in a grid with a height and without.
         ("<div style=\"display: grid; grid-template-columns: auto; height: 80px\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div>", "BV5001"),
         ("<div style=\"display: grid; grid-template-columns: auto\"><div style=\"display: flex; overflow: hidden\"><img src=\"lantern.png\" style=\"width: 100%\"/></div></div>", ""),
