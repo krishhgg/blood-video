@@ -162,15 +162,17 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
             let clips = if boxes[child].style.position == .Absolute { around.clone() } else { within.clone() }
             let (x, y) = (out[at].x + placed[child].x, out[at].y + placed[child].y)
             let transform = boxes[child].style.transform
+            let own = boxes[child].style.own_picture
             if transform.is_empty() {
-                out[child] = Site { x, y, clips, is_turned: out[at].is_turned }
+                out[child] = Site { x: if own.drops_x { snap(x) * PX } else { x }, y: if own.drops_y { snap(y) * PX } else { y }, clips, is_turned: out[at].is_turned }
             } else {
                 // A box that is only moved keeps its fraction of a pixel. One that is scaled in one direction
                 // keeps it in the other, but one that is turned or skewed keeps none. As recorded in
                 // one-way-scales.html and one-way-scales-2.html of fixtures/layout.
-                let (keeps_x, keeps_y) = unscaled(transform)
+                let (is_wide, is_high) = unscaled(transform)
+                let (keeps_x, keeps_y) = (is_wide && !own.drops_x, is_high && !own.drops_y)
                 let (left, top) = (snap(x), snap(y))
-                out[child] = Site { x: if keeps_x { x - left * PX } else { 0 }, y: if keeps_y { y - top * PX } else { 0 }, start_x: left, start_y: top, clips, is_turned: out[at].is_turned || !(keeps_x && keeps_y) }
+                out[child] = Site { x: if keeps_x { x - left * PX } else { 0 }, y: if keeps_y { y - top * PX } else { 0 }, start_x: left, start_y: top, clips, is_turned: out[at].is_turned || !(is_wide && is_high) }
             }
             next.push((child, around.clone()))
         }

@@ -51,6 +51,7 @@ def scene():
         u16(37) + u32(4) + text("alt"),
         insert(2, 1, 4),
         u16(38) + u32(2) + u8(1) + text("src/Title.tsx") + u32(11) + u32(7),
+        u16(40) + u32(2) + records([text("opacity") + u8(1) + records([text("0"), text("1")]), text("transform") + u8(0) + records([text("scale(0.5)"), text("none")])]),
         u16(4) + u32(4),
     ]
     audio = [

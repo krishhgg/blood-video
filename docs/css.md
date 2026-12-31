@@ -296,9 +296,13 @@ In a browser they run by a clock. An animation takes the time of the video inste
 
 ### Elements with an animation
 
-While an animation of a style sheet changes `transform`, `opacity` or `filter`, also in its delay and while it is paused, Chromium draws the element once by itself and then moves the finished picture to its place. It stops at the end of the animation, also with `forwards`. We do the same, with the rules in [the display list](contracts/display-list.md#pictures). How near the drawing comes, in more than 1,600 random drawings on Linux x86-64, is in [drawing.md](drawing.md#elements-with-a-picture-of-their-own). It misses its bounds in some of them.
+While an animation of a style sheet or of a script (`element.animate()`) changes `transform`, `opacity` or `filter`, also in its delay and while it is paused, Chromium draws the element once by itself and then moves the finished picture to its place. It stops at the end of the animation, also with `forwards`. We do the same, with the rules in [the display list](contracts/display-list.md#pictures). How near the drawing comes, in more than 1,600 random drawings on Linux x86-64, is in [drawing.md](drawing.md#elements-with-a-picture-of-their-own). It misses its bounds in some of them.
 
 On whole pixels, neither scaled nor turned and in no round clip, such a picture looks the same as the element, and we draw the element as usual.
+
+**A scale or a turn between other values.** If a keyframe scales or turns the element, its box starts at a whole pixel and its size is rounded alone. That is so for as long as the animation runs, also at a moment where the transform does nothing, so a border can be one pixel further in than without an animation. An animation that only moves the element does not do this.
+
+Animations of scripts count like those of style sheets. In 48 of 48 rows of `testdata/script-pictures.tsv`, recorded in Chromium on Linux x86-64, both had the same picture: running, paused and ended, for `transform`, `opacity` and `filter`.
 
 Four cases are **warned** about, in the table under [painting](#painting). In the first of them the element is drawn as if it stood still.
 

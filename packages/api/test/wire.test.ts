@@ -30,6 +30,7 @@ test("every operation has the golden bytes", () => {
   w.removeAttribute(4, "alt");
   w.insert(2, 1, 4);
   w.setSource(2, { file, line: 11, column: 7 });
+  w.setAnimations(2, Uint32Array.of(1, 2, 0, 2), ["opacity", "0", "1", "transform", "scale(0.5)", "none"]);
   w.remove(4);
   const ours = w.finish()!;
   // Bytes 8 to 12 are the length, and the golden file goes on with audio, which we refuse.
@@ -38,6 +39,15 @@ test("every operation has the golden bytes", () => {
   assert.deepEqual([...ours.subarray(-4)], [0, 0, 0, 0]);
   assert.equal(new DataView(golden.buffer).getUint32(ours.length - 4, true), 2, "the golden audio list starts where ours does");
   new Replayer().apply(ours);
+});
+
+test("what animations of scripts move has the bytes of the contract", () => {
+  const w = new SceneWriter(0);
+  w.setAnimations(7, Uint32Array.of(1, 1, 0, 2), ["opacity", "0.5", "scale", "1", "é"]);
+  w.setAnimations(7, new Uint32Array(0), []);
+  const text = (one: string) => [Buffer.byteLength(one), 0, 0, 0, ...Buffer.from(one)];
+  const first = [40, 0, 7, 0, 0, 0, 2, 0, 0, 0, ...text("opacity"), 1, 1, 0, 0, 0, ...text("0.5"), ...text("scale"), 0, 2, 0, 0, 0, ...text("1"), ...text("é")];
+  assert.deepEqual([...w.finish()!.slice(20, -4)], [...first, 40, 0, 7, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 test("text is the UTF-8 that TextEncoder writes, also for half a pair", () => {

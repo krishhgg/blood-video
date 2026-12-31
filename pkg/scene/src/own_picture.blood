@@ -10,6 +10,10 @@ pub struct OwnPicture {
     pub moves: bool = false
     pub filters: bool = false
     pub fades: bool = false
+    /// Whether a keyframe of `transform` changes the width of the box, or turns it, and the same for its height. Then a browser places the
+    /// box at a whole pixel and rounds its size alone, also while the transform does nothing. Recorded in `testdata/script-pictures.tsv`.
+    pub drops_x: bool = false
+    pub drops_y: bool = false
 }
 
 /// Notes that an animation of this property keeps the element apart.
@@ -20,6 +24,37 @@ fn OwnPicture.add(mut o: OwnPicture, property: str) {
         "opacity" => o.fades = true,
         _ => {},
     }
+}
+
+/// Notes the transform of a keyframe.
+fn OwnPicture.pass(mut o: OwnPicture, transform: Vec<Transform>) {
+    let (keeps_x, keeps_y) = unscaled(transform)
+    if !keeps_x { o.drops_x = true }
+    if !keeps_y { o.drops_y = true }
+}
+
+/// What the animations of scripts do to an element, besides the values that they set. They count like those of a style sheet: 48 of 48
+/// pictures in Chromium were the same, see `testdata/script-pictures.tsv`.
+priv fn note_script_moves(moves: Vec<bvideo.contract.ScriptMove>, mut s: Style) {
+    for one in moves {
+        s.is_lifted = true
+        if one.name != "opacity" { s.holds_children = true }
+        if one.is_over { continue }
+        s.is_drawn_apart = true
+        s.own_picture.add(one.name)
+        if one.name != "transform" { continue }
+        for value in one.values {
+            // The value of this frame is in the style too, and what is wrong with it is reported there.
+            if (try { transforms_of(value, s.text.size)? }).ok() is .Some(list) { s.own_picture.pass(list) }
+        }
+    }
+}
+
+priv fn transforms_of(value: str, em: f64) -> Vec<Transform> fails { BadValue } {
+    let v = Values.read(value)?
+    let out = read_transforms(mut v, em)?
+    v.finish()?
+    out
 }
 
 /// A picture that is being painted.

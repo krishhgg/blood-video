@@ -1,0 +1,49 @@
+property	value	inside	style	css	css-paused	css-ended	script	script-paused	script-ended	script-over	css-middle	script-middle
+transform	rotate(23.4deg)	box	a 0	b 48	b 48	b 48	b 48	b 48	b 48	a 0	b 48	b 48
+transform	rotate(23.4deg)	text	a 0	b 106	b 106	b 106	b 106	b 106	b 106	a 0	b 106	b 106
+transform	rotate(23.4deg)	ring	a 0	b 115	b 115	b 115	b 115	b 115	b 115	a 0	b 115	b 115
+transform	rotate(23.4deg)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	rotate(2.3deg)	box	a 0	b 46	b 46	b 46	b 46	b 46	b 46	a 0	b 46	b 46
+transform	rotate(2.3deg)	text	a 0	b 118	b 118	b 118	b 118	b 118	b 118	a 0	b 118	b 118
+transform	rotate(2.3deg)	ring	a 0	b 100	b 100	b 100	b 100	b 100	b 100	a 0	b 100	b 100
+transform	rotate(2.3deg)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	translate(10.4px, 3.7px)	box	a 0	b 46	b 46	b 46	b 46	b 46	b 46	a 0	b 46	b 46
+transform	translate(10.4px, 3.7px)	text	a 0	b 83	b 83	b 83	b 83	b 83	b 83	a 0	b 83	b 83
+transform	translate(10.4px, 3.7px)	ring	a 0	b 61	b 61	b 61	b 61	b 61	b 61	a 0	b 61	b 61
+transform	translate(10.4px, 3.7px)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	scale(1.13)	box	a 0	b 62	b 62	b 62	b 62	b 62	b 62	a 0	b 62	b 62
+transform	scale(1.13)	text	a 0	b 69	b 69	b 69	b 69	b 69	b 69	a 0	b 69	b 69
+transform	scale(1.13)	ring	a 0	b 52	b 52	b 52	b 52	b 52	b 52	a 0	b 52	b 52
+transform	scale(1.13)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	scale(1)	box	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	b 255	b 255
+transform	scale(1)	text	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	b 255	b 255
+transform	scale(1)	ring	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	b 255	b 255
+transform	scale(1)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	b 255	b 255
+transform	translate(0px, 0px)	box	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	translate(0px, 0px)	text	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	translate(0px, 0px)	ring	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	translate(0px, 0px)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+transform	rotate(0deg)	box	a 0	b 255	b 255	b 255	b 255	b 255	b 255	a 0	b 255	b 255
+transform	rotate(0deg)	text	a 0	b 255	b 255	b 255	b 255	b 255	b 255	a 0	b 255	b 255
+transform	rotate(0deg)	ring	a 0	b 255	b 255	b 255	b 255	b 255	b 255	a 0	b 255	b 255
+transform	rotate(0deg)	backdrop	a 0	b 255	b 255	b 255	b 255	b 255	b 255	b 255	b 255	b 255
+opacity	0.7	box	a 0	b 1	b 1	b 1	b 1	b 1	b 1	a 0	b 1	b 1
+opacity	0.7	text	a 0	b 1	b 1	b 1	b 1	b 1	b 1	a 0	b 1	b 1
+opacity	0.7	ring	a 0	b 1	b 1	b 1	b 1	b 1	b 1	a 0	b 1	b 1
+opacity	0.7	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+opacity	1	box	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	-	-
+opacity	1	text	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	-	-
+opacity	1	ring	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	-	-
+opacity	1	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	-	-
+filter	blur(2px)	box	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	blur(2px)	text	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	blur(2px)	ring	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	blur(2px)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	brightness(0.8)	box	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	brightness(0.8)	text	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	brightness(0.8)	ring	a 0	b 1	b 1	b 1	b 1	b 1	b 1	a 0	b 1	b 1
+filter	brightness(0.8)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	brightness(1)	box	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	brightness(1)	text	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0
+filter	brightness(1)	ring	a 0	b 1	b 1	b 1	b 1	b 1	b 1	a 0	b 1	b 1
+filter	brightness(1)	backdrop	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0	a 0

@@ -24,6 +24,7 @@ priv fn golden_scene() -> SceneOps {
             .RemoveAttribute { id: 4, name: "alt" },
             .Insert { parent: 1, id: 2, before: 4 },
             .SetSource { id: 2, source: at(11, 7) },
+            .SetAnimations { id: 2, moves: [ScriptMove { name: "opacity", is_over: true, values: ["0", "1"] }, ScriptMove { name: "transform", is_over: false, values: ["scale(0.5)", "none"] }] },
             .Remove { id: 4 },
         ]
         audio: [
@@ -184,7 +185,7 @@ priv fn draw_source(mut t: std.Tape) -> Option<SourcePos> {
 
 priv fn draw_op(mut t: std.Tape) -> Op {
     let id = draw_id(mut t)
-    match t.pick(11) {
+    match t.pick(12) {
         0 => Op.Create { id, tag: draw_name(mut t), source: draw_source(mut t) },
         1 => Op.CreateText { id, text: t.utf8(40) },
         2 => Op.Insert { parent: if id == 7 { 8 } else { 7 }, id, before: if id == 9 { 0 } else { 9 } },
@@ -195,6 +196,7 @@ priv fn draw_op(mut t: std.Tape) -> Op {
         7 => Op.RemoveStyle { id, name: draw_name(mut t) },
         9 => Op.SetSource { id, source: draw_source(mut t) },
         8 => Op.SetAttribute { id, name: draw_name(mut t), value: t.utf8(12) },
+        10 => Op.SetAnimations { id, moves: [ScriptMove { name: name.clone(), is_over: t.bool(), values: ["v${t.utf8(12)}", "1"] } for name in MOVED_BY_SCRIPTS if t.bool()] },
         _ => Op.RemoveAttribute { id, name: draw_name(mut t) },
     }
 }

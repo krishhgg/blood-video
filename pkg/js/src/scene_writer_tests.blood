@@ -31,6 +31,7 @@ test "the scene writer writes the golden operations" {
                 w.removeAttribute(4, "alt");
                 w.insert(2, 1, 4);
                 w.setSource(2, { file, line: 11, column: 7 });
+                w.setAnimations(2, Uint32Array.of(1, 2, 0, 2), ["opacity", "0", "1", "transform", "scale(0.5)", "none"]);
                 w.remove(4);
                 return w.finish();
             })"#)?
@@ -118,6 +119,39 @@ test "the scene writer refuses what the contract forbids, and goes on" {
     }
 }
 
+test "the scene writer takes only animations that SceneOps allows" {
+    provide { Engine } {
+        let result = render_once(r#"
+            const u32 = (...numbers) => Uint32Array.of(...numbers);
+            const refused = [
+                [0, u32(0, 1), ["opacity", "1"]], [1], [1, [0, 1], ["opacity", "1"]], [1, new Int32Array([0, 1]), ["opacity", "1"]], [1, u32(0), ["opacity", "1"]], [1, u32(0, 1), "opacity"], [1, u32(0, 1), ["opacity", ""]],
+                [1, u32(2, 1), ["opacity", "1"]], [1, u32(0, 0), ["opacity"]], [1, u32(0, 2), ["opacity", "1"]], [1, u32(0, 2 ** 32 - 1), ["opacity", "1"]], [1, u32(0, 1), ["opacity", "1", "2"]], [1, u32(), ["opacity"]], [1, u32(0, 1), []], [1, u32(0, 1)],
+                [1, u32(0, 1), ["color", "1"]], [1, u32(0, 1), ["opacity\0", "1"]], [1, u32(0, 1, 0, 1), ["opacity", "1", "opacity", "1"]], [1, u32(0, 1, 0, 1), ["opacity", "1", "filter", "1"]],
+            ];
+            bloodVideo.onFrame(() => {
+                const w = new bloodVideo.SceneWriter(0);
+                for (const args of refused) {
+                    try { w.setAnimations(...args) } catch (e) { if (e instanceof TypeError) continue; throw e }
+                    throw new Error("accepted: " + args.map(String).join("; "));
+                }
+                w.setAnimations(7, u32(9, 1, 1, 0, 2, 9).subarray(1, 5), ["opacity", "0.5", "scale", "1", "a\ud83d"]);
+                w.setAnimations(7, u32(), []);
+                w.setAnimations(1, u32(0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1), ["filter", "a", "opacity", "a", "rotate", "a", "scale", "a", "transform", "a", "translate", "a"]);
+                const bytes = [...w.finish()].slice(20, -4);
+                const text = (one) => [one.length, 0, 0, 0, ...[...one].map((c) => c.charCodeAt(0))];
+                const expected = [40, 0, 7, 0, 0, 0, 2, 0, 0, 0, ...text("opacity"), 1, 1, 0, 0, 0, ...text("0.5"), ...text("scale"), 0, 2, 0, 0, 0, ...text("1"), 4, 0, 0, 0, 97, 0xef, 0xbf, 0xbd,
+                    40, 0, 7, 0, 0, 0, 0, 0, 0, 0,
+                    40, 0, 1, 0, 0, 0, 6, 0, 0, 0, ...["filter", "opacity", "rotate", "scale", "transform", "translate"].flatMap((name) => [...text(name), 0, 1, 0, 0, 0, ...text("a")])];
+                if (String(bytes) !== String(expected)) throw new Error("wrote " + bytes);
+                // JavaScript that runs while the texts are read may finish the writer.
+                const late = new bloodVideo.SceneWriter(0), list = ["opacity"]; Object.defineProperty(list, 1, { get() { late.finish(); return "1" } });
+                try { late.setAnimations(1, u32(0, 1), list); throw new Error("written after finish") } catch (e) { if (!(e instanceof TypeError)) throw e }
+                return new Uint8Array(1);
+            })"#)?
+        assert result == [0u8]
+    }
+}
+
 test "a project cannot change the scene writer" {
     provide { Engine } {
         let result = render_once(r#"
@@ -142,7 +176,7 @@ test "a project cannot change the scene writer" {
                 }
                 if (bytes() !== expected) throw new Error("other bytes");
             };
-            if (names.length < 13) throw new Error("only " + names);
+            if (names.length < 14) throw new Error("only " + names);
             change();
             bloodVideo.onFrame(() => { change(); return new Uint8Array(1) })"#)?
         assert result == [0u8]

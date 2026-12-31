@@ -13,7 +13,8 @@
 #define AUDIO_LIST 4 /* the length of the list at the end, always 0 */
 
 enum { CREATE = 1, CREATE_TEXT = 2, INSERT = 3, REMOVE = 4, SET_TEXT = 32, SET_CLASS = 33, SET_STYLE = 34,
-       REMOVE_STYLE = 35, SET_ATTRIBUTE = 36, REMOVE_ATTRIBUTE = 37, SET_SOURCE = 38 };
+       REMOVE_STYLE = 35, SET_ATTRIBUTE = 36, REMOVE_ATTRIBUTE = 37, SET_SOURCE = 38,
+       SET_ANIMATIONS = 40 };
 
 typedef struct Writer {
     uint8_t *bytes;
@@ -152,8 +153,29 @@ static Writer *writer_of(JSContext *ctx, JSValueConst value) {
     return w;
 }
 
-/* One operation: its number, a node, then up to two texts, or whatever `source` and `ids` add.
- * Everything that can fail or run JavaScript comes before the first byte. */
+/* Makes room for an operation and writes its number and its node. Everything that can fail or run JavaScript comes before the first byte.
+ * If it gives false, `result` is what to return. */
+static bool begin_op(JSContext *ctx, Writer *w, int code, uint32_t id, size_t need, JSValue *result) {
+    *result = JS_UNDEFINED;
+    if (w->ops == MAX_OPS || w->len + need + AUDIO_LIST > MAX_BYTES) {
+        w->too_large = true;
+    }
+    if (w->too_large) {
+        return false;
+    }
+    if (!grow(ctx, w, need)) {
+        *result = JS_EXCEPTION;
+        return false;
+    }
+    w->bytes[w->len] = (uint8_t)code;
+    w->bytes[w->len + 1] = 0;
+    w->len += 2;
+    add_u32(w, id);
+    w->ops++;
+    return true;
+}
+
+/* One operation: its number, a node, then up to two texts, or whatever `source` and `ids` add. */
 static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_t id, const uint32_t ids[2],
                         const char *const texts[2], const size_t lens[2], const Source *source) {
     Writer *w = writer_of(ctx, this_val);
@@ -164,19 +186,10 @@ static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_
     for (int i = 0; i < 2; i++) {
         need += texts[i] ? 4 + lens[i] : 0;
     }
-    if (w->ops == MAX_OPS || w->len + need + AUDIO_LIST > MAX_BYTES) {
-        w->too_large = true;
+    JSValue result;
+    if (!begin_op(ctx, w, code, id, need, &result)) {
+        return result;
     }
-    if (w->too_large) {
-        return JS_UNDEFINED;
-    }
-    if (!grow(ctx, w, need)) {
-        return JS_EXCEPTION;
-    }
-    w->bytes[w->len] = (uint8_t)code;
-    w->bytes[w->len + 1] = 0;
-    w->len += 2;
-    add_u32(w, id);
     if (ids) {
         add_u32(w, ids[0]);
         add_u32(w, ids[1]);
@@ -194,7 +207,6 @@ static JSValue write_op(JSContext *ctx, JSValueConst this_val, int code, uint32_
             add_u32(w, source->column);
         }
     }
-    w->ops++;
     return JS_UNDEFINED;
 }
 
@@ -294,6 +306,146 @@ static JSValue js_with_source(JSContext *ctx, JSValueConst this_val, int argc, J
     if (texts[0]) {
         JS_FreeCString(ctx, texts[0]);
     }
+    return result;
+}
+
+/* The bytes of a typed array of this type, or NULL with an exception. They stay where they are as long as no JavaScript runs. */
+static const uint8_t *array_bytes(JSContext *ctx, JSValueConst value, int type, const char *what, size_t *len) {
+    if (JS_GetTypedArrayType(value) != type) {
+        JS_ThrowTypeError(ctx, "SceneWriter: %s", what);
+        return NULL;
+    }
+    size_t offset;
+    JSValue buffer = JS_GetTypedArrayBuffer(ctx, value, &offset, len, NULL);
+    if (JS_IsException(buffer)) {
+        return NULL;
+    }
+    size_t whole;
+    const uint8_t *bytes = JS_GetArrayBuffer(ctx, &whole, buffer);
+    JS_FreeValue(ctx, buffer); /* the array still has it */
+    return bytes ? bytes + offset : NULL;
+}
+
+typedef struct Texts {
+    const char **text;
+    size_t *len;
+    uint32_t count;
+    size_t bytes; /* in the message, with the length of each */
+} Texts;
+
+static void free_texts(JSContext *ctx, Texts *texts) {
+    for (uint32_t i = 0; i < texts->count; i++) {
+        JS_FreeCString(ctx, texts->text[i]);
+    }
+    js_free(ctx, texts->text);
+    js_free(ctx, texts->len);
+}
+
+/* An array of strings, or undefined for none. The caller frees them, also after a failure. */
+static int read_texts(JSContext *ctx, JSValueConst value, Texts *out) {
+    *out = (Texts){0};
+    if (JS_IsUndefined(value)) {
+        return 0;
+    }
+    if (!JS_IsArray(value)) {
+        JS_ThrowTypeError(ctx, "SceneWriter: texts must be an array of strings");
+        return -1;
+    }
+    int64_t length;
+    if (JS_GetLength(ctx, value, &length) < 0) {
+        return -1;
+    }
+    if (length > MAX_OPS) {
+        JS_ThrowTypeError(ctx, "SceneWriter: there are too many texts");
+        return -1;
+    }
+    if (length == 0) {
+        return 0;
+    }
+    out->text = js_malloc(ctx, (size_t)length * sizeof *out->text);
+    out->len = js_malloc(ctx, (size_t)length * sizeof *out->len);
+    if (!out->text || !out->len) {
+        return -1;
+    }
+    while (out->count < length) {
+        JSValue item = JS_GetPropertyUint32(ctx, value, out->count);
+        if (JS_IsException(item)) {
+            return -1;
+        }
+        const char *text = to_text(ctx, item, false, "a text", &out->len[out->count]);
+        JS_FreeValue(ctx, item);
+        if (!text) {
+            return -1;
+        }
+        out->bytes += 4 + out->len[out->count];
+        out->text[out->count++] = text;
+    }
+    return 0;
+}
+
+/* In the order of the alphabet, in which SceneOps wants them. */
+static const char *const MOVED[] = {"filter", "opacity", "rotate", "scale", "transform", "translate"};
+#define MOVED_COUNT (sizeof MOVED / sizeof MOVED[0])
+
+/* The texts are read already, so no JavaScript runs from here on. */
+static JSValue write_animations(JSContext *ctx, JSValueConst this_val, uint32_t id, JSValueConst counts_val, const Texts *texts) {
+    Writer *w = writer_of(ctx, this_val);
+    if (!w) {
+        return JS_EXCEPTION;
+    }
+    size_t len;
+    const uint8_t *counts = array_bytes(ctx, counts_val, JS_TYPED_ARRAY_UINT32, "counts must be a Uint32Array", &len);
+    if (!counts) {
+        return JS_EXCEPTION;
+    }
+    bool is_good = len % 8 == 0;
+    uint32_t at = 0;
+    size_t known = 0;
+    for (size_t i = 0; is_good && i < len; i += 8) {
+        uint32_t move[2]; /* whether it is over, and how many values it has */
+        memcpy(move, counts + i, 8);
+        is_good = move[0] <= 1 && move[1] > 0 && at < texts->count && move[1] <= texts->count - at - 1;
+        if (is_good) {
+            while (known < MOVED_COUNT && (strlen(MOVED[known]) != texts->len[at] || memcmp(MOVED[known], texts->text[at], texts->len[at]) != 0)) {
+                known++;
+            }
+            is_good = known++ < MOVED_COUNT;
+            at += 1 + move[1];
+        }
+    }
+    if (!is_good || at != texts->count) {
+        return JS_ThrowTypeError(ctx, "SceneWriter: the animations break the rules of SceneOps");
+    }
+    JSValue result;
+    if (!begin_op(ctx, w, SET_ANIMATIONS, id, 6 + 4 + len / 8 * 5 + texts->bytes, &result)) {
+        return result;
+    }
+    add_u32(w, (uint32_t)(len / 8));
+    at = 0;
+    for (size_t i = 0; i < len; i += 8) {
+        uint32_t move[2];
+        memcpy(move, counts + i, 8);
+        add_text(w, texts->text[at], texts->len[at]);
+        at++;
+        w->bytes[w->len++] = (uint8_t)move[0];
+        add_u32(w, move[1]);
+        for (uint32_t end = at + move[1]; at < end; at++) {
+            add_text(w, texts->text[at], texts->len[at]);
+        }
+    }
+    return JS_UNDEFINED;
+}
+
+/* setAnimations(id, counts, texts) */
+static JSValue js_set_animations(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)argc;
+    uint32_t id;
+    if (!writer_of(ctx, this_val) || to_u32(ctx, argv[0], 1, "id", &id) < 0) {
+        return JS_EXCEPTION;
+    }
+    Texts texts;
+    JSValue result = read_texts(ctx, argv[2], &texts) < 0 ? JS_EXCEPTION : write_animations(ctx, this_val, id, argv[1], &texts);
+    free_texts(ctx, &texts);
     return result;
 }
 
@@ -403,6 +555,7 @@ int bv_add_scene_writer(JSContext *ctx, JSValueConst api, JSClassID *class_id) {
         JS_CFUNC_MAGIC_DEF("setAttribute", 3, js_two_texts, SET_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("removeAttribute", 2, js_one_text, REMOVE_ATTRIBUTE),
         JS_CFUNC_MAGIC_DEF("setSource", 2, js_with_source, SET_SOURCE),
+        JS_CFUNC_DEF("setAnimations", 3, js_set_animations),
         JS_CFUNC_DEF("finish", 0, js_finish),
     };
     JSRuntime *rt = JS_GetRuntime(ctx);
