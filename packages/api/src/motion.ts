@@ -1,7 +1,7 @@
 // The components of the npm packages motion and framer-motion, such as <motion.div>. They animate by changing the page by real time, and
 // there is no page here. So only their first render counts. Observed with version 15.0.3; test/motion.test.ts shows it.
 import { BY_FRAME } from "./browser.ts";
-import { knowsPackages } from "./caller.ts";
+import { hasMover } from "./environment.ts";
 import { sizes, timeFollowsVideo } from "./host.ts";
 import { type Diagnostic, problem } from "./problem.ts";
 import { sourceOf } from "./sources.ts";
@@ -187,7 +187,7 @@ function gapsOf(fiber: Fiber): Diagnostic[] {
   // Also while nothing moves: to find that out, the package measures the element whenever it renders again.
   const FIX = "Remove it, and move the element with animate, or calculate the way from useCurrentFrame().";
   if (isSet(now["layout"]) && sizes === null) gap("layout", "whoever renders this video does not say how large an element is, so it cannot move to a new place by itself", FIX);
-  else if (isSet(now["layout"]) && !knowsPackages()) gap("layout", "the bundle does not say which lines belong to a package, so it is not known which listeners are those of the package", "Make the bundle with Blood Video.");
+  else if (isSet(now["layout"]) && !hasMover()) gap("layout", "the bundle does not say which code is that of motion, for example because another package has it inside. So its own listener for resize is not known, and with that the element would jump", FIX);
   if (isSet(now["layoutId"])) gap("layoutId", "one element cannot move to the place of another one here yet", FIX);
   if (!hasOwnLayout(fiber)) return found;
   // Parts of `layout` that were not compared with a browser. <Reorder.Item> has `drag` too.

@@ -36,6 +36,7 @@ const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert",
 export class Replayer {
   readonly #nodes = new Map<number, Node>();
   readonly #used = new Set<number>([0]);
+  readonly #shown = new WeakMap<ReplayedNode, number>();
   readonly #root: Node;
   frame = -1;
   ops: string[] = [];
@@ -146,12 +147,19 @@ export class Replayer {
 
   /** Style order counts, and attribute order does not. Ids are left out, because they may differ. */
   tree(): ReplayedNode[] {
-    const plain = (node: Node): ReplayedNode =>
+    const plain = (node: Node): ReplayedNode => {
+      const shown = copy(node);
+      for (const [id, one] of this.#nodes) if (one === node) this.#shown.set(shown, id);
+      return shown;
+    };
+    const copy = (node: Node): ReplayedNode =>
       node.tag === null
         ? { text: node.text }
         : { tag: node.tag, className: node.className, style: [...node.style], attributes: [...node.attributes].sort(([a], [b]) => (a < b ? -1 : 1)), source: node.source, children: node.children.map(plain), ...(node.drawn && { drawn: node.drawn }) };
     return this.#root.children.map(plain);
   }
+  /** The number of a node that tree() has given. */
+  idOf = (node: ReplayedNode): number | undefined => this.#shown.get(node);
 }
 
 export type Settled = Exclude<Result, { status: "waiting" }>;

@@ -1,6 +1,6 @@
 // What a plain JavaScript engine lacks. setup.ts puts it in place before React loads.
 import { isMissingPart, loadProblem, missingBrowserPart } from "./browser.ts";
-import { callingPackage, takePackageLines } from "./caller.ts";
+import { callingPackage, hasPackage, takePackageLines } from "./caller.ts";
 import { setFaceSource } from "./canvas-font.ts";
 import { utcDates } from "./dates.ts";
 import { facesFor } from "./font-match.ts";
@@ -404,6 +404,8 @@ export function tellAsked(name: string): void {
 /** Packages that move things by the clock on their own. If frames come in any order, they have no correct use of it, so for them it stays an error. */
 const MOVES_BY_CLOCK = ["motion", "framer-motion", "motion-dom"];
 
+/** Whether the bundler has told where the code of one of them is. */
+export const hasMover = (): boolean => hasPackage(MOVES_BY_CLOCK);
 export const movesByClock = (name: string | null): boolean => name !== null && MOVES_BY_CLOCK.includes(name);
 
 /** Not if the time follows the video: then the clock is that of the frame, and an element takes what such a package writes into it. */
