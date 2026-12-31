@@ -35,6 +35,10 @@ pub enum Align { Stretch, Start, End, Center, Baseline }
 @derive(Copy, Eq, Show)
 pub enum TextAlign { Left, Right, Center }
 
+/// `vertical-align` of an image in a line. A share is one of its own line height.
+@derive(Copy, Eq, Show)
+pub enum Alignment { Baseline, Middle, Super, Sub, TextTop, TextBottom, Top, Bottom, Raised(Length) }
+
 @derive(Copy, Eq, Show)
 pub enum LineHeight { Normal, Times(f64), Px(f64) }
 
@@ -106,6 +110,8 @@ pub struct Style {
     /// `display: list-item`, which is a block with a marker.
     pub is_list_item: bool = false
     pub position: Position = .Static
+    /// Without an effect on blocks and flex items.
+    pub vertical_align: Alignment = .Baseline
     /// `z-index`, or none for `auto`.
     pub layer: Option<i64> = .None
     /// `box-sizing: border-box`

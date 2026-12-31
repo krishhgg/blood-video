@@ -89,6 +89,7 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
             c.style.is_list_item = v.take_word("list-item")
             c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])? }
         },
+        "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
         "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
@@ -229,6 +230,13 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
     c.style.text.size = std.f64.min(size, MAX_FONT_SIZE).to_f32().to_f64()
     c.style.text.has_size = c.has_size || !is_share
+}
+
+priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {
+    for (word, value) in [("baseline", Alignment.Baseline), ("middle", .Middle), ("super", .Super), ("sub", .Sub), ("text-top", .TextTop), ("text-bottom", .TextBottom), ("top", .Top), ("bottom", .Bottom)] {
+        if v.take_word(word) { return value }
+    }
+    .Raised(read_length(mut v, em)?)
 }
 
 /// The value that belongs to the next word.

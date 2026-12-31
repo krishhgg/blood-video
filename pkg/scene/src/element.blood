@@ -91,7 +91,7 @@ priv fn style_of(n: Node, parent: TextStyle, mut found: Findings) -> Style {
     let s = read_style(own ?? [], n.style, move start, mut found, n.source)
     if holds(LISTS, n.text) { s.text.in_list = true }
     // Chromium takes 13 px for this font where no element gave a size, and the text is reported anyway.
-    if is_plain_mono(s.text) && !is_plain_mono(parent) { report_kind("font-family: monospace", "monospace", n.source, mut found) }
+    if is_plain_mono(s.text) && !is_plain_mono(parent) { report_kind("font-family: monospace", "monospace", "Put a loaded font first.", n.source, mut found) }
     // Chromium breaks the line whatever else a <br> has, as recorded in `testdata/lines.txt`.
     if n.text == "br" {
         s.position = .Static
