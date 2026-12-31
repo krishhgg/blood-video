@@ -42,6 +42,9 @@ export const QUESTIONS: [code: string, answer: unknown][] = [
   // https://html.spec.whatwg.org/multipage/canvas.html#dom-path2d-addpath takes a Path2D and nothing else.
   ["[document, {}, null, undefined, 'M0 0'].map((value) => { try { return typeof new Path2D().addPath(value); } catch (error) { return error.name; } })", ["TypeError", "TypeError", "TypeError", "TypeError", "TypeError"]],
   ["[typeof new Path2D().addPath(new Path2D()), new Path2D() instanceof Path2D, document instanceof Path2D]", ["undefined", true, false]],
+  // In the page, and after it was taken away with what is around it.
+  ["((e, inside) => { e.append(inside); document.documentElement.append(e); const before = [inside.ownerDocument === document, inside.getRootNode() === document]; e.remove(); return [...before, inside.ownerDocument === document, inside.getRootNode() === e]; })(document.createElement('div'), document.createElement('p'))", [true, true, true, true]],
+  ["[document.defaultView === window, 'defaultView' in document]", [true, true]],
 ];
 /** https://dom.spec.whatwg.org/#aborting-ongoing-activities. Asked in the test of the writing API too. */
 export const ABORTING: [code: string, answer: unknown][] = [
@@ -81,6 +84,8 @@ export const DETACHED: [code: string, answer: unknown][] = [
   ["((s) => { s.left = '1px'; s.cssText = 'opacity: 0.5; TOP:5px;; width : 10px; --a: x;y'; return [s.left, s.opacity, s.top, s.width, s.getPropertyValue('--a')]; })(document.createElement('div').style)", ["", "0.5", "5px", "10px", "x"]],
   ["((s) => { s.cssText = 'opacity: 0.5'; s.cssText = ''; return s.opacity; })(document.createElement('div').style)", ""],
   ["((s) => { s.cssText = 'nope: 1; top: 5px; top: 6px'; return s.top; })(document.createElement('div').style)", "6px"],
+  // https://dom.spec.whatwg.org/#dom-node-ownerdocument and #dom-node-getrootnode: outside of the page, the root is the topmost element.
+  ["((e) => [e.ownerDocument === document, e.getRootNode() === e, e.getRootNode({ composed: true }) === e])(document.createElement('div'))", [true, true, true]],
   ["['', 'a b', '1a', '<p>'].map((name) => { try { document.createElement(name); } catch (error) { return error.name; } })", ["InvalidCharacterError", "InvalidCharacterError", "InvalidCharacterError", "InvalidCharacterError"]],
 ];
 
