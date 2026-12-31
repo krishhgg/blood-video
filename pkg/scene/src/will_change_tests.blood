@@ -80,6 +80,15 @@ test "will-change is drawn with a warning where Chromium draws it in another way
         ("<div style=\"$box; will-change: transform\"><div style=\"margin-top: 3.3px; height: 5px; background: #00f\"></div></div>", "BV5013 will-change"),
         ("<div style=\"$box; will-change: transform; transform: translateX(7.5px)\"></div>", "BV5013 will-change"), ("<div style=\"$box; will-change: opacity; transform: scale(2)\"></div>", "BV5013 will-change"),
         ("<div style=\"$box; transform: rotate(5deg)\"><div style=\"height: 5px; background: #00f; will-change: opacity\"></div></div>", "BV5013 will-change"),
+        // Nothing of the first one is on the page. The others have something in them that is or can be: a child, one with a transform, a text.
+        ("<div style=\"$box; will-change: transform; left: -60.5px\"></div>", ""), ("<div style=\"$box; will-change: opacity; transform: translateX(-90px) rotate(5deg)\"></div>", ""),
+        ("<div style=\"$box; will-change: transform; left: -60.5px\"><div style=\"position: absolute; left: 90px; width: 9px; height: 9px; background: #00f\"></div></div>", "BV5013 will-change"),
+        ("<div style=\"position: absolute; left: 10.5px; top: 5px; width: 0; height: 0; will-change: transform\"><div style=\"width: 9px; height: 9px; background: #00f\"></div></div>", "BV5013 will-change"),
+        ("<div style=\"$box; will-change: transform; left: -60.5px\"><div style=\"height: 9px; transform: translateX(90px); background: #00f\"></div></div>", "BV5013 will-change"),
+        // The transform of the child brings it back.
+        ("<div style=\"$box; will-change: transform; transform: translateX(-90.5px)\"><div style=\"width: 9px; height: 9px; transform: translateX(90px); background: #00f\"></div></div>", "BV5013 will-change"),
+        ("<div style=\"$box; will-change: transform; left: -60.5px\"><div style=\"height: 9px; background: #00f\"></div></div>", ""),
+        ("<div style=\"$box; will-change: transform; left: -60.5px; box-shadow: 30px 0 5px #000\"></div>", "BV5013 will-change"),
         // Not a stacking context, and not raised.
         ("<div style=\"$box; transform: rotate(5deg)\"><div style=\"height: 5px; background: #00f; will-change: top\"></div></div>", "BV5013 will-change"),
     ] { assert "$html: ${doubts(html)?.0}" == "$html: $wanted" }
@@ -94,18 +103,24 @@ test "will-change has the warning for every property that changes how Chromium d
         let count = 0u64
         for line in std.sys.Fs.read_text("pkg/scene/testdata/will-change-layers.tsv")?.lines() {
             let p = line.split("\t")
-            if p.len() < 5 || p[0] == "property" { continue }
+            if p.len() < 6 || p[0] == "property" { continue }
             count += 1
-            // Between two pixels, scaled and turned. These three are refused with another report.
+            // Between two pixels, scaled, turned, and only moved by a transform that ends between two pixels. There `rotate`, `scale` and
+            // `translate` change nothing and have the warning all the same. These three are refused with another report.
             if p[0] is "filter" | "backdrop-filter" | "-webkit-filter" { continue }
             let wanted: fn(bool) -> str = { is => if is { "BV5013 will-change" } else { "" } }
             assert "${p[0]} parts: ${doubts("<div style=\"$box; left: 10.3px; will-change: ${p[0]}\"></div>")?.0}" == "${p[0]} parts: ${wanted(drawn_as(p[2]) == "t")}"
-            for (i, turn) in [(3u64, "scale(2)"), (4, "rotate(7deg)")] {
-                assert "${p[0]} $turn: ${doubts("<div style=\"$box; transform: $turn; will-change: ${p[0]}\"></div>")?.0}" == "${p[0]} $turn: ${wanted(drawn_as(p[i]) != "-")}"
+            for (i, turn) in [(3u64, "scale(2)"), (4, "rotate(7deg)"), (5, "translate(0.3px, 0.6px)")] {
+                assert "${p[0]} $turn: ${doubts("<div style=\"$box; transform: $turn; will-change: ${p[0]}\"></div>")?.0}" == "${p[0]} $turn: ${wanted(drawn_as(p[i]) != "-" || (i == 5 && p[0] is "rotate" | "scale" | "translate"))}"
             }
         }
         assert count == 23
         let text = painted_reports(faces()?, "<div style=\"$box; font-family: 'PT Serif'; font-size: 16px; transform: scale(2)\">a <span style=\"will-change: top\">b</span></div>")?
         assert std.text.join(text, ", ") == "BV5013 will-change"
+        // The box ends left of the page, and the end of the long word is on it. A short word is not.
+        for (word, wanted) in [("Straightforwardness", "BV5013 will-change"), ("It", "")] {
+            let far = "position: absolute; left: -120.5px; top: 5px; width: 40px; height: 20px; font-family: 'PT Serif'; font-size: 16px; line-height: 1.3; will-change: transform"
+            assert "$word ${std.text.join(painted_reports(faces()?, "<div style=\"$far\">$word</div>")?, ", ")}" == "$word $wanted"
+        }
     }
 }

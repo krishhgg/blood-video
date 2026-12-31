@@ -183,23 +183,51 @@ priv fn mark_parts(boxes: Vec<LayoutBox>, placed: Vec<Placed>, sites: Vec<Site>,
 }
 
 /// For a box and the inline elements in its lines. Of those only boxes were recorded, so all that count get the warning.
+/// `will-change-layers.tsv` has which properties are drawn like which.
 fn Painter.look_at_will_change(mut p: Painter, at: u64) {
-    p.warn_of_will_change(p.boxes[at].style.will_change, p.parts[at], p.boxes[at].source.clone())
+    let fix = "Remove `will-change`. Nothing else depends on it, unless an absolute box or a `z-index` in this element does."
+    let will = p.boxes[at].style.will_change
+    if will.draws || will.draws_parts { p.warn_of_layer(at, "will-change", will.draws_parts && p.parts[at], "Chromium then draws it in another way than without `will-change`", p.boxes[at].source.clone(), fix) }
     for i in 1..p.boxes[at].paragraph.looks.len() {
-        let will = p.boxes[at].paragraph.looks[i].style.will_change
-        if will.draws { p.warn_of_will_change(WillChange { draws: true }, false, p.boxes[at].paragraph.looks[i].source.clone()) }
+        if p.boxes[at].paragraph.looks[i].style.will_change.draws { p.warn_of_layer(at, "will-change", false, "Chromium then draws it in another way than without `will-change`", p.boxes[at].paragraph.looks[i].source.clone(), fix) }
     }
 }
 
-/// Chromium draws an element with `will-change` like others, as long as it is moved by whole pixels at most. With
-/// `transform`, everything in it also has to be on whole pixels. Recorded in `testdata/will-change-pictures.tsv`, and
-/// `will-change-layers.tsv` has which properties are drawn like which.
-fn Painter.warn_of_will_change(mut p: Painter, will: WillChange, has_parts: bool, source: Option<bvideo.contract.SourcePos>) {
-    if !will.draws && !will.draws_parts { return }
+/// The one place that knows how an element on a layer of its own differs in Chromium: it is drawn like others, as long as it is
+/// moved by whole pixels at most. With some properties, everything in it also has to be on whole pixels: `has_parts` if
+/// it matters and is not so. Recorded in `testdata/will-change-pictures.tsv`.
+fn Painter.warn_of_layer(mut p: Painter, at: u64, feature: str, has_parts: bool, why: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
+    if p.is_on_pixels(has_parts) || !p.is_part_on_page(at) { return }
+    p.found.warning("BV5013", feature, "this element is turned, scaled or between two pixels, and $why, so the picture may differ. Look at its edges and its text: they can be up to a pixel elsewhere, and lighter or darker", source, fix)
+}
+
+/// Whether what is painted now is neither turned, scaled nor between two pixels, and has no such parts.
+fn Painter.is_on_pixels(p: Painter, has_parts: bool) -> bool {
     let m = p.map()
-    let is_moved_whole = m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5]
-    if is_moved_whole && !(will.draws_parts && has_parts) { return }
-    p.found.warning("BV5013", "will-change", "this element is turned, scaled or between two pixels, and Chromium then draws it in another way than without `will-change`, so the picture may differ. Look at its edges and its text: they can be up to a pixel elsewhere, and lighter or darker", source, "Remove `will-change`. Nothing else depends on it, unless an absolute box or a `z-index` in this element does.")
+    m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5] && !has_parts
+}
+
+/// After so many boxes the search for one on the page ends.
+priv const MOST_SEARCHED: u64 = 1000
+
+/// Whether a box or anything in it can be on the page. A box around others can be empty, or lie outside. What is not certain
+/// counts: a box with a transform, an inline element with shadows, and ink around letters.
+fn Painter.is_part_on_page(p: Painter, at: u64) -> bool {
+    let open: Vec<u64> = [at]
+    let count = 0u64
+    while (try open.pop()).ok() is .Some(box) {
+        count += 1
+        if count > MOST_SEARCHED || (box != at && !p.boxes[box].style.transform.is_empty()) || p.is_on_page(p.reach(box)) { return true }
+        if p.boxes[box].paragraph.looks.any({ look => !look.style.shadows.is_empty() }) { return true }
+        let (x, y) = (p.sites[box].x, p.sites[box].y)
+        for piece in p.lines[box].pieces {
+            let ink = piece.size.to_f64() / 65536.0 * 2.0
+            let (left, base) = ((x + piece.x).to_f64() / 64.0, (y + piece.baseline).to_f64() / 64.0)
+            if p.is_on_page(Extent { left: left - ink, top: base - ink, right: left + piece.width.to_f64() / 64.0 + ink, bottom: base + ink }) { return true }
+        }
+        for child in p.boxes[box].children { open.push(child) }
+    }
+    false
 }
 
 /// CSS 2.2, appendix E.

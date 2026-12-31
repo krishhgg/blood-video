@@ -224,7 +224,7 @@ The two properties are read, and then drawn like any other element. That is righ
 
 - **`opacity`, `mix-blend-mode`, `offset` and its parts, `translate`, `top`, `right`, `bottom`, `left` and `inset`:** on an element that is not turned or scaled and moved by whole pixels at most, 1 step of 255, and up to 13 in 3 pixels at round corners. That was measured with `opacity`. The others give the same picture as `opacity`, or as without `will-change`.
 - **`transform`, `rotate`, `scale`, `perspective` and `transform-style`:** the same, as long as the element and all that is in it start and end on whole pixels.
-- **Everything else is drawn with a warning,** see above.
+- **Everything else is drawn with a warning,** see above, unless nothing of the element and of what is in it can be on the page. On an element that a `transform` only moves by a part of a pixel, `translate`, `rotate` and `scale` change no picture and have the warning too.
 
 ## Tags
 

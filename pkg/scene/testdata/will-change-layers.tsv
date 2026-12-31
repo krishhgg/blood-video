@@ -1,25 +1,25 @@
-property	whole	parts	scaled	turned
--webkit-filter	auto opacity transform	opacity	?	?
--webkit-opacity	auto opacity transform	opacity	opacity	opacity transform
--webkit-perspective	auto opacity transform	transform	transform	opacity transform
--webkit-transform	auto opacity transform	transform	transform	opacity transform
--webkit-transform-style	auto opacity transform	transform	transform	opacity transform
-backdrop-filter	auto opacity transform	opacity	?	?
-bottom	auto opacity transform	auto	opacity	opacity transform
-filter	auto opacity transform	opacity	?	?
-inset	auto opacity transform	auto	opacity	opacity transform
-left	auto opacity transform	auto	opacity	opacity transform
-mix-blend-mode	auto opacity transform	opacity	opacity	opacity transform
-offset	auto opacity transform	opacity	opacity	opacity transform
-offset-path	auto opacity transform	opacity	opacity	opacity transform
-offset-position	auto opacity transform	opacity	opacity	opacity transform
-opacity	auto opacity transform	opacity	opacity	opacity transform
-perspective	auto opacity transform	transform	transform	opacity transform
-right	auto opacity transform	auto	opacity	opacity transform
-rotate	auto opacity transform	transform	transform	opacity transform
-scale	auto opacity transform	transform	transform	opacity transform
-top	auto opacity transform	auto	opacity	opacity transform
-transform	auto opacity transform	transform	transform	opacity transform
-transform-style	auto opacity transform	transform	transform	opacity transform
-translate	auto opacity transform	opacity	transform	opacity transform
+property	whole	parts	scaled	turned	moved
+-webkit-filter	auto opacity transform	opacity	?	?	?
+-webkit-opacity	auto opacity transform	opacity	opacity	opacity transform	opacity transform
+-webkit-perspective	auto opacity transform	transform	transform	opacity transform	opacity transform
+-webkit-transform	auto opacity transform	transform	transform	opacity transform	opacity transform
+-webkit-transform-style	auto opacity transform	transform	transform	opacity transform	opacity transform
+backdrop-filter	auto opacity transform	opacity	?	?	?
+bottom	auto opacity transform	auto	opacity	opacity transform	opacity transform
+filter	auto opacity transform	opacity	?	?	?
+inset	auto opacity transform	auto	opacity	opacity transform	opacity transform
+left	auto opacity transform	auto	opacity	opacity transform	opacity transform
+mix-blend-mode	auto opacity transform	opacity	opacity	opacity transform	opacity transform
+offset	auto opacity transform	opacity	opacity	opacity transform	opacity transform
+offset-path	auto opacity transform	opacity	opacity	opacity transform	opacity transform
+offset-position	auto opacity transform	opacity	opacity	opacity transform	opacity transform
+opacity	auto opacity transform	opacity	opacity	opacity transform	opacity transform
+perspective	auto opacity transform	transform	transform	opacity transform	opacity transform
+right	auto opacity transform	auto	opacity	opacity transform	opacity transform
+rotate	auto opacity transform	transform	transform	opacity transform	auto
+scale	auto opacity transform	transform	transform	opacity transform	auto
+top	auto opacity transform	auto	opacity	opacity transform	opacity transform
+transform	auto opacity transform	transform	transform	opacity transform	opacity transform
+transform-style	auto opacity transform	transform	transform	opacity transform	opacity transform
+translate	auto opacity transform	opacity	transform	opacity transform	auto
 # 777 properties, 754 without a difference
