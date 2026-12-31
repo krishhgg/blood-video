@@ -105,6 +105,22 @@ test "backdrops whose place and size are parts of a pixel look like in Chromium"
     }
 }
 
+test "backdrops with a border, a gradient or a shadow between two pixels look like in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let all: Vec<u8> = []
+        let (cases, near, pixels, wrong) = (0u64, 0u64, 0u64, "")
+        for (name, d) in filter_cases("pkg/draw/testdata", "framed", mut all)? {
+            cases += 1
+            pixels += d.pixels
+            if d.largest <= 2 { near += 1 }
+            // These bounds were written down before the recording.
+            if d.largest > (if name.contains("round") { 40 } else if name.contains("gradient") { 4 } else { 2 }) || d.ssim < 0.99 { wrong.push("$name: ${d.pixels} px, ${d.largest}, ${d.ssim}\n") }
+        }
+        assert wrong == ""
+        assert "$cases $near $pixels ${std.enc.hex_str(std.crypto.sha256(all))}" == "200 181 16422 77362d43fbfd45bb99ce3e282cebdf2d4963d27e4ca4727e0fc2aa7ac5cd59f8"
+    }
+}
+
 test "cards that cut a backdrop between two pixels look like in Chromium" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let all: Vec<u8> = []

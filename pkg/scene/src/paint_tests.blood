@@ -414,6 +414,63 @@ test "a backdrop is as large as the size of the element, rounded by itself" {
     }
 }
 
+/// The columns of `box` in the first backdrop, for an element at 40.6 px that is 100.5 px wide.
+priv fn columns_of_pane(style: str) -> str fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; left: 40.6px; top: 40px; width: 100.5px; height: 80px; box-sizing: border-box; backdrop-filter: grayscale(1); $style\"></div>"))?
+    for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands {
+        if command is .PushBackdrop { box, .. } { return "${box.x} ${box.x + box.width}, ${box.y} ${box.y + box.height}" }
+    }
+    "none"
+}
+
+test "a backdrop is seen in every pixel that the element touches if it has more than a background colour" {
+    let whole = "41.0 141.0, 40.0 120.0"
+    let exact = "40.0 142.0, 40.0 120.0"
+    for (style, wanted) in [
+        ("", "$whole"), ("background-color: #123", "$whole"), ("background-color: #123; border-radius: 9px", "$whole"), ("border-right: 2px solid #050", "$whole"), ("border-top: 2px solid #050", "$whole"), ("border: 0 solid #050", "$whole"), ("overflow: hidden", "$whole")
+        ("border: 1px solid #050", "$exact"), ("border: 1px solid transparent", "$exact"), ("border-top: 1px solid #050; border-bottom: 1px solid #050", "$exact"), ("border: 1px solid #050; border-radius: 9px; background-color: #123", "$exact")
+        ("border-right: 2px solid rgba(0, 80, 0, 0.5)", "$exact"), ("border-right: 2px solid #050; background-color: #123", "$exact"), ("border-right: 2px solid #050; border-radius: 9px", "$exact")
+        ("background-image: linear-gradient(#123, #456)", "$exact"), ("box-shadow: 0 2px 4px #000", "$exact")
+        // It ends on a whole pixel.
+        ("left: 40.5px; border: 1px solid #050", "40.0 141.0, 40.0 120.0")
+        // Moved by whole pixels, which start from 41, and in other ways, where the drawing does not use it.
+        ("transform: translate(3px, 2px); border: 1px solid #050", "-1.0 101.0, 0.0 80.0"), ("transform: translate(0.3px, 0px); border: 1px solid #050", "0.0 100.0, 0.0 80.0"), ("transform: scale(1.5); border: 1px solid #050", "0.0 101.0, 0.0 80.0")
+    ] {
+        assert "$style: ${columns_of_pane(style)?}" == "$style: $wanted"
+    }
+}
+
+test "a backdrop warns where what is in it decides over its last column" {
+    let warning = "BV5013 backdrop-filter"
+    let child = "position: absolute; left: 90px; top: 10px; width: 30px; height: 30px"
+    let full = "width: 100%; height: 100%"
+    for (style, inner, wanted) in [
+        ("", "", ""), ("", "$child", "$warning"), ("", "$child; opacity: 0; background-color: #000", "$warning"), ("", "position: absolute; left: 10px; top: 10px; width: 30px; height: 30px", "")
+        ("", "$full", ""), ("", "$full; background-color: #123", ""), ("", "$full; border: 1px solid #000", "$warning"), ("", "$full; background-image: linear-gradient(#123, #456)", "$warning"), ("", "$full; transform: translate(1px, 0)", "$warning")
+        ("", "$child; background-color: #000", ""), ("box-shadow: 0 0 0 9px rgba(0, 0, 0, 0)", "", "")
+        // Nothing hangs on it: it cuts them off, has the whole pane itself, or the pane is not the larger one.
+        ("overflow: hidden", "$child", ""), ("border: 1px solid #000", "$child", ""), ("left: 40px", "$child", ""), ("left: 40.2px; width: 100.9px", "$child", "")
+        // Smaller than half a pixel.
+        ("width: 0.4px", "", "$warning"), ("height: 0.1px", "", "$warning"), ("width: 0.5px", "", ""), ("width: 0", "", ""), ("width: 0.4px; opacity: 0", "", ""), ("width: 0.4px; left: 900px", "", "")
+    ] {
+        let html = "<div style=\"position: absolute; left: 40.6px; top: 40px; width: 100.5px; height: 80px; box-sizing: border-box; backdrop-filter: grayscale(1); $style\">${if inner == "" { "" } else { "<div style=\"$inner\"></div>" }}</div>"
+        assert "$style, $inner: ${std.text.join(painted_reports([], html)?, ", ")}" == "$style, $inner: $wanted"
+    }
+}
+
+test "a text that leaves an element with a backdrop between two pixels is warned of" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (style, inner, wanted) in [
+            ("left: 40.6px; width: 100.5px", "left: 60px", "BV5013 backdrop-filter"), ("left: 40.6px; width: 100.5px", "left: 10px", ""), ("left: 40px; width: 100px", "left: 60px", "")
+        ] {
+            let html = "<div style=\"position: absolute; top: 40px; height: 80px; backdrop-filter: grayscale(1); $style\"><div style=\"position: absolute; top: 20px; font-family: 'Poppins'; font-size: 16px; white-space: nowrap; $inner\">Wide text</div></div>"
+            assert "$style, $inner: ${std.text.join(painted_reports(fonts, html)?, ", ")}" == "$style, $inner: $wanted"
+        }
+    }
+}
+
 test "a backdrop takes the place of the group for the opacity" {
     let box = "width: 40px; height: 30px; background-color: #000; backdrop-filter: blur(2px)"
     for (style, wanted) in [("", "behind fill end"), ("opacity: 0.5; transform: scale(2); overflow: hidden", "move behind fill end back"), ("height: 0", "behind end")] {

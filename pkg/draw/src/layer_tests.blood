@@ -97,6 +97,37 @@ priv fn add_part(mut s: Sheet, part: str, mut open: Vec<bvideo.contract.Command>
             if word[7] != "-" { add(mut s, .FillRoundedRect { shape: corners(own, word[5]), color: rgba_of(word[7]) }) }
             open.push(.PopBackdrop)
         },
+        // The same with more than a background colour: `box` has every pixel that the exact box touches, but not for one opaque line alone.
+        "framed" => {
+            let nearest: fn(f32) -> f32 = { n => (n + 0.5).floor() }
+            let (x, y) = (nearest(v[0]), nearest(v[1]))
+            let own = box(x, y, nearest(v[0] + v[2]) - x, nearest(v[1] + v[3]) - y)
+            let (left, top) = (v[0].floor(), v[1].floor())
+            let seen = if word[6] == "line" { own } else { box(left, top, (v[0] + v[2]).ceil() - left, (v[1] + v[3]).ceil() - top) }
+            add(mut s, .PushBackdrop { shape: corners(box(x, y, nearest(v[2]), nearest(v[3])), word[5]), box: seen, functions: functions_of(word, 7), opacity: 1.0 })
+            let shape = corners(own, word[5])
+            let line = box(own.x + own.width - 2.0, own.y, 2.0, own.height)
+            let red = rgba_of("200,40,90,1")
+            match word[6] {
+                "border" => add(mut s, .FillRing { outer: shape, inner: shape.inside(2.0, 2.0, 2.0, 2.0) ?? shape, color: rgba_of("255,255,255,0.4") }),
+                "lines" => {
+                    add(mut s, .FillRect { rect: box(own.x, own.y, own.width, 2.0), color: red })
+                    add(mut s, .FillRect { rect: box(own.x, own.y + own.height - 2.0, own.width, 2.0), color: red })
+                },
+                "line" => add(mut s, .FillRect { rect: line, color: red }),
+                "faint-line" => add(mut s, .FillRect { rect: line, color: rgba_of("200,40,90,0.5") }),
+                "line-on-colour" => {
+                    add(mut s, .FillRect { rect: own, color: rgba_of("255,255,255,0.4") })
+                    add(mut s, .FillRect { rect: line, color: red })
+                },
+                "gradient" => {
+                    let ends: Vec<bvideo.contract.Stop> = [bvideo.contract.Stop { offset: 0.0, color: rgba_of("255,255,255,0.1") }, bvideo.contract.Stop { offset: 1.0, color: rgba_of("200,40,90,0.7") }]
+                    add(mut s, .FillLinearGradient { shape, start: at(own.x, own.y), end: at(own.x + own.width, own.y), stops: ends })
+                },
+                _ => {},
+            }
+            open.push(.PopBackdrop)
+        },
         "mask" => {
             // Where a gradient of CSS begins and ends, for this angle.
             let turn = v[4].to_f64() * std.f64.PI / 180.0

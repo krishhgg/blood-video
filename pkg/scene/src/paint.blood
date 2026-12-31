@@ -322,10 +322,12 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
             p.refuse(at, "backdrop-filter", "it is not supported inside of an element with `blur()` or `drop-shadow()`", "Put the element beside the one with the filter.")
         } else if (m[0] - 1.0).abs() > 0.00001 && (ends_between_pixels(mapped(m, p.raw(at, Edges {}, Edges {}))) || ends_between_pixels(mapped(m, extent_of(p.pane(at).rect)))) {
             p.warn_of_scaled_backdrop(at)
+        } else if p.is_box_on_page(at) {
+            p.check_pane(at)
         }
     }
     if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "before it in the same group") }
-    p.commands.push(.PushBackdrop { shape: p.pane(at), box: p.shape(at).rect, functions: s.backdrop.clone(), opacity: f(s.opacity) })
+    p.commands.push(.PushBackdrop { shape: p.pane(at), box: p.painted_box(at), functions: s.backdrop.clone(), opacity: f(s.opacity) })
     let c = p.cut()
     if s.opacity > 0.0 && c.soft > 1 && c.is_round && c.is_between { p.warn_of_round_clips(at) }
     p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c.area) { .Some(c.area) } else { .None }, false))
@@ -506,6 +508,74 @@ fn Painter.shape(p: Painter, at: u64) -> bvideo.contract.RoundedRect { p.rounded
 fn Painter.pane(p: Painter, at: u64) -> bvideo.contract.RoundedRect {
     let (x, y, _, _) = p.edges(at)
     p.rounded(at, (x, y, snap(p.placed[at].width).to_f64(), snap(p.placed[at].height).to_f64()))
+}
+
+/// The whole pixels in which a backdrop can be seen for what the element draws itself. For a background in one colour, or nothing, that
+/// is the box that it fills. For all else Chromium takes every pixel that the exact box touches, see docs/drawing.md. We only know this
+/// for boxes that are moved by whole pixels, and the drawing uses it only there.
+fn Painter.painted_box(p: Painter, at: u64) -> bvideo.contract.Rect {
+    let r = p.shape(at).rect
+    if !p.is_moved_whole() || !p.counts_exactly(at) { return r }
+    let (a, b) = (extent_of(r), outward(p.raw(at, Edges {}, Edges {})))
+    let (left, top) = (std.f64.min(a.left, b.left), std.f64.min(a.top, b.top))
+    bvideo.contract.Rect { x: f(left), y: f(top), width: f(std.f64.max(a.right, b.right) - left), height: f(std.f64.max(a.bottom, b.bottom) - top) }
+}
+
+fn Painter.is_moved_whole(p: Painter) -> bool {
+    let m = p.map()
+    m[0].to_f32() == 1.0 && m[3].to_f32() == 1.0 && m[1] == 0.0 && m[2] == 0.0 && [m[4], m[5]].all({ v => (v - (v + 0.5).floor()).abs() < 0.001 })
+}
+
+/// Whether a box counts with its exact place for the backdrop around it, and not with its place in whole pixels.
+fn Painter.counts_exactly(p: Painter, at: u64) -> bool {
+    let s = p.boxes[at].style
+    if s.gradient.is_some() || !s.shadows.is_empty() || p.boxes[at].content is .Image { .. } { return true }
+    let wide = [side for side in [s.border.a, s.border.b, s.border.c, s.border.d] if side.width > 0]
+    // One side alone is a box in one colour too.
+    !wide.is_empty() && !(wide.len() == 1 && is_opaque(wide[0].color) && s.corners == SQUARE && s.background.a == 0.0)
+}
+
+/// Warns where the last column or row of a backdrop can be missing, or be one too many.
+fn Painter.check_pane(mut p: Painter, at: u64) {
+    let (width, height) = (p.placed[at].width, p.placed[at].height)
+    if width > 0 && height > 0 && (snap(width) == 0 || snap(height) == 0) {
+        p.found.warning("BV5013", "backdrop-filter", "this element is less than half a pixel wide or high, so its filter does nothing here, but in Chromium it changes one column or row of pixels", p.boxes[at].source.clone(), "Give the element at least half a pixel, or do not draw it while it is that small.")
+        return
+    }
+    if p.is_moved_whole() && p.has_loose_end(at) {
+        p.found.warning("BV5013", "backdrop-filter", "the place and size of this element are parts of a pixel, and something in it reaches its edge or sticks out, so the last column or row that the filter changes can be missing here, or be one too many. Look at the right and lower edge", p.boxes[at].source.clone(), "Put the element on whole pixels with a whole width and height, or give it `overflow: hidden`.")
+    }
+}
+
+/// Whether the pane is larger than what the element draws itself, and something in it can show more of the pane in Chromium than here.
+fn Painter.has_loose_end(p: Painter, at: u64) -> bool {
+    let (pane, box, own) = (extent_of(p.pane(at).rect), extent_of(p.painted_box(at)), p.raw(at, Edges {}, Edges {}))
+    let larger = (pane.right > box.right, pane.bottom > box.bottom)
+    if larger == (false, false) || p.boxes[at].style.clips { return false }
+    // A clear shadow counts like one that can be seen.
+    if ends_later(p.reach(at), own, larger) && p.boxes[at].style.shadows.any({ c => c.color.a == 0.0 }) || p.has_text_outside(at, own) { return true }
+    let next = p.boxes[at].children.clone()
+    while (try next.pop()).ok() is .Some(child) {
+        let s = p.boxes[child].style
+        // It has coordinates of its own.
+        if !s.transform.is_empty() { return true }
+        let area = p.reach(child)
+        if p.counts_exactly(child) && ends_later(outward(area), box, larger) || (s.opacity == 0.0 || !is_decorated(s) && !(p.boxes[child].content is .Image { .. })) && ends_later(area, own, larger) || p.has_text_outside(child, own) { return true }
+        for inner in p.boxes[child].children { next.push(inner) }
+    }
+    false
+}
+
+/// Whether `a` ends after `b`, at the right or below. Only the sides in `which` count.
+priv fn ends_later(a: Extent, b: Extent, which: (bool, bool)) -> bool { which.0 && a.right > b.right || which.1 && a.bottom > b.bottom }
+
+/// Whether a text in this box can reach out of `area`. The place of a text is only about right here, as in the drawing.
+fn Painter.has_text_outside(p: Painter, at: u64, area: Extent) -> bool {
+    let (x, y) = (p.sites[at].x.to_f64() / 64.0, p.sites[at].y.to_f64() / 64.0)
+    p.lines[at].pieces.any { piece =>
+        let (left, baseline, size) = (x + piece.x.to_f64() / 64.0, y + piece.baseline.to_f64() / 64.0, piece.size.to_f64() / 65536.0)
+        !piece.glyphs.is_empty() && (left < area.left || left + piece.width.to_f64() / 64.0 > area.right || baseline - size < area.top || baseline + size / 2.0 > area.bottom)
+    }
 }
 
 /// A box in whole pixels with the round corners of the element.

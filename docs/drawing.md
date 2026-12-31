@@ -158,6 +158,17 @@ An earlier set (seed 4720, on Linux arm64) found mistakes in our rules, so the s
 
 All 8 that miss are in `scale(1.25)`, and their edges lie between two pixels. We did not find the rule, and such elements get a [warning](css.md#painting). With the size of the background in place of the own size, 98 of the 240 miss, by up to 176 steps.
 
+What the element draws decides whether that last column is seen. For no background, or one in one colour, the box of the background counts. With a border, a gradient or a shadow, also a clear one, it is every pixel that the exact box touches. One opaque side of a border alone, without a background and round corners, counts like a background. We found this on Linux arm64 with about 40 kinds of elements at five places, and it is our reading of what we saw, not a rule from a document. `capture_filters.mjs framed` records 200 such elements on Linux x86-64, with the same parts of a pixel as above, still or moved by whole pixels:
+
+| What it draws | Drawings | Bound | Largest difference | Lowest SSIM | Missed |
+|---|---|---|---|---|---|
+| A clear border or a clear shadow | 47 | 2 steps | 1 | 0.9999 | 0 |
+| A square border, two sides, or one side | 110 | 2 steps | 1 | 0.9999 | 0 |
+| A gradient | 23 | 4 steps | 2 | 0.9980 | 0 |
+| A round border | 20 | 40 steps, SSIM 0.99 | 4 | 0.9999 | 0 |
+
+The bounds were written down before the recording. With the box of the background for all of them, 49 miss, by up to 188 steps. What lies in the element counts in the same way: a child with a border, a gradient or an image at its edge, a text that leaves it, or a child that sticks out and draws nothing. We do not follow that yet, so such elements get a [warning](css.md#painting) where it can matter.
+
 **In boxes that lie between two pixels.** The drawings above have only one thing around the backdrop, so none has a box with `overflow: hidden` that is moved by a part of a pixel. `capture_filters.mjs cards` records 246 such cards on Linux x86-64: moved, smaller and larger ones, square and round, with a backdrop that fills the card, lies in it or sticks out, with and without a group. 126 are within 2 steps in every pixel, the largest difference is 48, and the lowest SSIM is 0.9977. The rules were changed while we looked at these cards on arm64. So we wrote down new bounds and recorded two random sets of 400 on Linux x86-64: an SSIM of at least 0.99, and at most 10 steps, or 40 with a text or a round corner, each only where the same card without the backdrop is within it. **Both sets miss them:**
 
 | Set | Cards | SSIM below 0.99 | More steps | Largest | Lowest SSIM |

@@ -31,6 +31,10 @@
 //
 //   pane 6.25 6 40.5 30 8 0.5 255,255,255,0.4 blur 2    end     as before, with the colour of its background, or - for none
 //
+// `node capture_filters.mjs framed` records framed.png and framed.tsv, the same with more than a background colour. LOOKS has the kinds:
+//
+//   framed 6.25 6 40.5 30 0 border grayscale 1    end     as before, without an opacity
+//
 // `BACKDROPS=1 node capture_filters.mjs SEED` records 400 random ones. With CONTROL=1 there is no `backdrop-filter`.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -159,6 +163,17 @@ const panes = () => {
   ];
 };
 
+// What such an element draws itself. Two of them draw nothing that can be seen.
+const LOOKS = {
+  "clear-border": "border:2px solid transparent", "clear-shadow": "box-shadow:inset 0 0 4px rgba(0,0,0,0)", border: "border:2px solid rgba(255,255,255,0.4)", lines: "border:solid rgb(200,40,90);border-width:2px 0",
+  line: "border-right:2px solid rgb(200,40,90)", "faint-line": "border-right:2px solid rgba(200,40,90,0.5)", "line-on-colour": "border-right:2px solid rgb(200,40,90);background:rgba(255,255,255,0.4)", gradient: "background:linear-gradient(90deg,rgba(255,255,255,0.1),rgba(200,40,90,0.7))",
+};
+const framed = () => PARTS.flatMap((_, i) => PARTS.flatMap((_, j) => [0, 1].map((k) => {
+  const look = [...Object.keys(LOOKS), "round"][(i + j * 3 + k * 4) % 9], move = (i + j + k) % 2 ? "move 1 0 0 1 3 2;" : "";
+  const place = `${8 + PARTS[i]} ${6 + PARTS[(i * 3 + j + 1) % 10]} ${30 + PARTS[j]} ${24 + PARTS[(j * 7 + i + 2) % 10]}`;
+  return [`${move ? "moved" : "still"}, ${look}, ${PARTS[i]} ${PARTS[j]}`, `${move}framed ${place} ${look === "round" ? 7 : 0} ${look === "round" ? "border" : look} ${(i + k) % 2 ? "blur 3" : "grayscale 1"};end${move && ";end"}`];
+})));
+
 // Random drawings, to check a rule that is finished.
 const random = (seed) => {
   let s = seed >>> 0;
@@ -210,9 +225,9 @@ const random = (seed) => {
   });
 };
 const wanted = process.argv[2];
-const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "rounds" ? rounds() : wanted === "panes" ? panes() : random(Number(wanted));
+const cases = !wanted ? list() : wanted === "blurs" ? blurs() : wanted === "masks" ? masks() : wanted === "backdrops" ? backdrops() : wanted === "cards" ? cards() : wanted === "rounds" ? rounds() : wanted === "panes" ? panes() : wanted === "framed" ? framed() : random(Number(wanted));
 
-const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "rounds" || wanted === "panes" || process.env.BACKDROPS;
+const behindThings = wanted === "backdrops" || wanted === "cards" || wanted === "rounds" || wanted === "panes" || wanted === "framed" || process.env.BACKDROPS;
 const data = (type, file) => `url(data:${type};base64,${readFileSync(file).toString("base64")})`;
 const picture = (name) => data("image/png", `${FOLDER}/noise-${name}.png`).slice(4, -1);
 const box = (x, y, w, h, css, inside = "") => `<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}`;
@@ -240,6 +255,7 @@ const html = (drawing) => drawing.split(";").map((part) => {
     case "mask": return box(...v.slice(0, 4), `mask-image:linear-gradient(${v[4]}deg,rgba(${v[5]}),rgba(${v[6]}))`, box(-v[0], -v[1], 0, 0, ""));
     case "backdrop": return box(...v.slice(0, 4), `opacity:${v[5]};border-radius:${v[4]}px;backdrop-filter:${functions(v.slice(6))}`, box(-v[0], -v[1], 0, 0, ""));
     case "pane": return box(...v.slice(0, 4), `opacity:${v[5]};border-radius:${v[4]}px;backdrop-filter:${functions(v.slice(7))}${v[6] === "-" ? "" : `;background:rgba(${v[6]})`}`, box(-v[0], -v[1], 0, 0, ""));
+    case "framed": return box(...v.slice(0, 4), `box-sizing:border-box;border-radius:${v[4]}px;backdrop-filter:${functions(v.slice(6))};${LOOKS[v[5]]}`, box(-v[0], -v[1], 0, 0, ""));
     case "clip": return box(...v.slice(0, 4), `overflow:hidden;border-radius:${v[4]}px`, box(-v[0], -v[1], 0, 0, ""));
     default: return "</div>";
   }
@@ -248,8 +264,8 @@ const close = (drawing) => {
   const open = [];
   return drawing.split(";").flatMap((part) => {
     const kind = part.split(" ")[0];
-    if (["group", "filter", "move", "clip", "mask", "backdrop", "pane"].includes(kind)) open.push(kind);
-    return kind === "end" && ["clip", "mask", "backdrop", "pane"].includes(open.pop()) ? ["end", "end"] : [part];
+    if (["group", "filter", "move", "clip", "mask", "backdrop", "pane", "framed"].includes(kind)) open.push(kind);
+    return kind === "end" && ["clip", "mask", "backdrop", "pane", "framed"].includes(open.pop()) ? ["end", "end"] : [part];
   }).join(";");
 };
 
@@ -264,7 +280,7 @@ for (const [i, [, drawing]] of cases.entries()) {
 }
 await browser.close();
 mkdirSync(OUT, { recursive: true });
-const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "rounds", "panes"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
+const name = !wanted ? "filters" : ["blurs", "masks", "backdrops", "cards", "rounds", "panes", "framed"].includes(wanted) ? wanted : `${process.env.CARDS ? "cards" : process.env.BACKDROPS ? "backdrops" : process.env.MASKS ? "masks" : "filters"}-${wanted}`;
 writeFileSync(`${OUT}/${name}.png`, PNG.sync.write(sheet, { colorType: 2 }));
 // A text of 16 px gets its baseline at 26 on these pages, and not at 27: seen in the recording, whose picture was not changed.
 if (name === "rounds") for (const c of cases) c[1] = c[1].replace("text 10 27 16", "text 10 26 16");
