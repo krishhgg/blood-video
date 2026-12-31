@@ -229,6 +229,29 @@ test "a rule that places or changes a shape is reported" {
     }
 }
 
+/// What is reported for this page, as code and feature.
+priv fn page_reports(page: str, rule: str) -> Vec<str> fails { BadScene } {
+    let t = Tree.new()
+    t.apply(operations(page))?
+    ["${d.code} ${d.feature}" for d in lay_out(t, [], [], 640, 360, Sheets.read([("a.css", rule.clone())], false, 640, 360)).found.list]
+}
+
+test "none in a rule takes an attribute away, and is reported there" {
+    let page = "<div style=\"display: flex\"><svg width=\"40\" height=\"40\"><defs><clipPath id=\"c\"><rect width=\"9\" height=\"9\"></rect></clipPath></defs><g transform=\"scale(2)\"></g><circle r=\"5\" transform=\"translate(20 0)\" clip-path=\"url(#c)\"></circle></svg></div>"
+    for (rule, count) in [("circle { transform: none }", 1u64), ("circle { clip-path: none }", 1), ("g { transform: none }", 1), ("circle { filter: none }", 0), ("g { clip-path: none }", 0)] {
+        let found = page_reports(page, rule)?
+        assert "$rule ${found.count({ d => d.starts_with("BV2001") })} of ${found.len()}" == "$rule $count of $count"
+    }
+}
+
+test "an icon in a line is an error by name" {
+    let icon = "<svg width=\"40\" height=\"40\"><g stroke=\"red\"><rect width=\"40\" height=\"40\" fill=\"red\"></rect></g></svg>"
+    for page in ["<div>$icon</div>", "<div><span>$icon</span></div>", "<div style=\"display: flex\"><button>$icon</button></div>", "<div><span><div style=\"height: 9px\"></div>$icon</span></div>", "<div><span>$icon<div style=\"height: 9px\"></div></span></div>"] {
+        assert "$page ${page_reports(page, "")?.contains("BV5001 <svg> among text")}" == "$page true"
+    }
+    assert page_reports("<div><svg style=\"display: block\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" fill=\"red\"></rect></svg></div>", "")?.is_empty()
+}
+
 test "the paint of a shape comes from a style sheet, and wins over an attribute" {
     for (sheet, wanted) in [
         ("rect { fill: blue }", "0 0 1"), ("#a { fill: blue }", "0 0 1"), ("g { fill: blue }", "0 1 0"), ("svg > rect { fill: blue }", "0 1 0"), ("svg rect { fill: inherit } g { fill: blue }", "0 0 1")

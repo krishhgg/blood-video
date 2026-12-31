@@ -289,8 +289,8 @@ priv fn shape_style(t: Tree, place: u64, m: Matches, allows_classes: bool, paren
         let .Sheet(i) = win.from else { continue }
         let .Some(text) = m.texts.lookup(i) else { continue }
         let (name, value) = (bvideo.css.modern_name(text.name), text.value.lower())
-        // Chromium draws a shape in another way with some values of `will-change`.
-        if (holds(MOVES_SHAPES, name) && value != "none") || (name == "will-change" && value != "auto") || (holds(GEOMETRY, name) && keyword_of(value).is_some()) {
+        // `none` takes away what an attribute of that name says. Chromium draws a shape in another way with some values of `will-change`.
+        if (holds(MOVES_SHAPES, name) && (value != "none" || n.attributes.any({ a => a.name == name }))) || (name == "will-change" && value != "auto") || (holds(GEOMETRY, name) && keyword_of(value).is_some()) {
             found.error("BV2001", rule_text(text), "this CSS property is not supported on a <${n.text}> in an <svg>", n.source, "Remove it, or put it on the <svg> itself.")
         }
     }
