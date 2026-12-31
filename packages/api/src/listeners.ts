@@ -1,6 +1,6 @@
 // Events that never come while a video is made, and MutationObserver for an element that never changes. The functions are taken and never called.
 // What Remotion does was recorded with version 4.0.550 on Linux x64 and macOS, in 60 frames with one and four tabs, for listeners that were
-// added at the top of a module and in an effect.
+// added at the top of a module and in an effect. The counts are in test/observed-listeners.json.
 import { refuse } from "./problem.ts";
 
 const words = (text: string) => text.trim().split(/\s+/);
@@ -13,22 +13,35 @@ const NEVER = new Set(
     mouseenter mouseleave mouseover mouseout pointerenter pointerleave pointerover pointerout
   `),
 );
-// The first three lines need a person, and of each kind one was recorded. Those of the fourth were recorded, except scrollend, which only
-// comes after a scroll. Of the last line, Remotion sends some once for each tab on Linux, to an element that covers the corner at 0,0: a mouse
+// The first three lines need a person, and keys, the pointer and the mouse were recorded. Those of the fourth were recorded, except scrollend:
+// it comes at the end of a scroll, and nothing scrolls while a video is made. Of the last line, Remotion sends some once for each tab on Linux, to the page and to an element that covers the corner at 0,0: a mouse
 // stands there. On macOS they never come. That depends on the machine and not on the video, so here they never come.
 
-/** They come once for each tab, before the first effect. So a listener that a component adds is never called. */
+/** They come for each tab, before the first effect. So a listener that a component adds is never called. */
 const BEFORE_COMPONENTS = new Set(words("load pageshow DOMContentLoaded readystatechange"));
 
 /** Only for window. */
 const WHY_RESIZE = "in Remotion this event comes in every frame, also if the size stays the same";
-/** Only for window and document, while the modules load. */
-const WHY_BEFORE = "in Remotion this event comes once for each browser tab, after the modules have loaded";
+/** Only for who hears it, while the modules load. */
+const WHY_BEFORE = "in Remotion this event comes for each browser tab, after the modules have loaded";
 const WHY_IMAGES = "with `capture` it also hears every image that loads";
-/** For an element, also <html>. A browser sends `load` to an image, and the others to window or document. */
-const WHY_LOAD = "a browser sends this event to what has loaded, such as an image, and it never comes here";
-const WHY_ELSEWHERE = "a browser sends this event to the window or the document, and it never comes here";
-const WHY_OTHER = "this event may come in a browser, and it never does here";
+/** For every other name and every target. */
+const WHY_OTHER = "it is not among the events that are known never to come while a video is made";
+/**
+ * Where a browser sends the events that have a reason of their own.
+ * resize: https://drafts.csswg.org/cssom-view/#resizing-viewports
+ * load, pageshow and DOMContentLoaded, which bubbles: https://html.spec.whatwg.org/multipage/parsing.html#the-end
+ * load of an element: https://html.spec.whatwg.org/multipage/indices.html#events-2
+ * readystatechange, which does not bubble: https://html.spec.whatwg.org/multipage/dom.html#update-the-current-document-readiness
+ */
+const SENT_TO: Readonly<Record<string, string>> = {
+  resize: "the window",
+  load: "the window, and to elements that load something, such as an image",
+  pageshow: "the window",
+  DOMContentLoaded: "the document, from where it goes on to the window",
+  readystatechange: "the document",
+};
+const HEARD_BY = { window: ["resize", "load", "pageshow", "DOMContentLoaded"], document: ["DOMContentLoaded", "readystatechange"], element: [] as string[] };
 
 export interface Listeners {
   readonly addEventListener: (type: unknown, listener?: unknown, options?: unknown) => void;
@@ -42,11 +55,12 @@ const captures = (options: unknown): boolean => Boolean(Object(options) === opti
  * have loaded, and is null for an element. `hasImages` is true for document: the `load` of an image passes through it, but not through window (https://dom.spec.whatwg.org/#interface-document, "get the parent").
  */
 export function quietListeners(report: (part: string, why: string) => never, isRunning: (() => boolean) | null, hasImages = false): Listeners {
-  const isPage = isRunning !== null;
+  const heard = HEARD_BY[isRunning === null ? "element" : hasImages ? "document" : "window"];
+  /** True for this target, and not only for the event. */
   const whyNot = (name: string): string => {
-    if (name === "resize") return isPage && !hasImages ? WHY_RESIZE : WHY_ELSEWHERE;
-    if (!BEFORE_COMPONENTS.has(name)) return WHY_OTHER;
-    return isPage ? WHY_BEFORE : name === "load" ? WHY_LOAD : WHY_ELSEWHERE;
+    if (!Object.hasOwn(SENT_TO, name)) return WHY_OTHER;
+    if (!heard.includes(name)) return `a browser sends this event to ${SENT_TO[name]}, and it never comes here`;
+    return name === "resize" ? WHY_RESIZE : WHY_BEFORE;
   };
   const addEventListener = (type: unknown, _listener?: unknown, options?: unknown): void => {
     const name = String(type);

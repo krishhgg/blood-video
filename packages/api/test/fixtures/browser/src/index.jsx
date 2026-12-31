@@ -64,12 +64,13 @@ const cases = {
   },
   Resize: inEffect(() => window.addEventListener("resize", () => {})),
   Transition: inEffect((element) => element.addEventListener("transitionend", () => {})),
-  ImageLoad: inEffect((element) => element.addEventListener("load", () => {})),
-  ImageReady: inEffect((element) => element.addEventListener("DOMContentLoaded", () => {})),
-  ImageResize: inEffect((element) => element.addEventListener("resize", () => {})),
-  DocumentResize: inEffect(() => document.addEventListener("resize", () => {})),
-  HtmlResize: inEffect(() => document.documentElement.addEventListener("resize", () => {})),
   DocumentUnknown: inEffect(() => document.addEventListener("made-up", () => {})),
+  /** Any event on any target. */
+  Listens: ({ target, name, capture }) => {
+    const ref = useRef(null);
+    useEffect(() => (target === "window" ? window.addEventListener(name, () => {}, capture) : { document, html: document.documentElement, ref: ref.current }[target].addEventListener(name, () => {}, capture)));
+    return <img ref={ref} />;
+  },
   LoadCapture: inEffect(() => document.addEventListener("load", () => {}, true)),
   LoadCaptureOption: inEffect(() => document.addEventListener("load", () => {}, { capture: true })),
   LoadOthers: () => {
@@ -96,7 +97,6 @@ const cases = {
     const name = ["add", "EventListener"].join("");
     return <p>{typeof globalThis[name] + typeof globalThis.addEventListener}</p>;
   },
-  HtmlLoad: inEffect(() => document.documentElement.addEventListener("load", () => {})),
   HtmlClass: inEffect(() => document.documentElement.classList),
   ObservesRef: inEffect((element) => new MutationObserver(() => {}).observe(element, { attributes: true })),
   ObservesTree: inEffect((element) => new MutationObserver(() => {}).observe(document.documentElement, { attributes: true, subtree: true })),

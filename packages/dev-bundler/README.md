@@ -71,7 +71,7 @@ The API package, `packages/api` by default, describes itself in its `package.jso
     "reactDomClient": "./src/react-dom-client.ts",
     "needsPage": { "react-dom": ["createPortal"], "react-dom/client": ["createRoot"] },
     "googleFont": "./src/google-fonts.ts",
-    "window": { "file": "./src/window.ts", "names": ["addEventListener"] },
+    "window": { "file": "./src/window.ts", "names": ["addEventListener", "removeEventListener"] },
     "provides": { "remotion": "./src/index.ts" }
   }
 }
