@@ -236,7 +236,7 @@ test("an import that we do not have is named, not undefined", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   writeFileSync(join(folder, "package.json"), "{}");
-  const names = ["Video", "VERSION", "OffthreadVideo", "getInputProps", "Html5Audio"];
+  const names = ["Video", "VERSION", "OffthreadVideo", "getStaticFiles", "Html5Audio"];
   const codes = async (code: string) => {
     writeFileSync(join(folder, "index.ts"), code);
     const { ok, diagnostics } = await bundle({ entry: join(folder, "index.ts") });
