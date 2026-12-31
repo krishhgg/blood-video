@@ -210,14 +210,43 @@ test "a shape counts from the box before it is moved to whole pixels" {
     assert cut_and_filled("left: 100px; top: 20px; width: 90px; height: 60px; clip-path: inset(5px 10%)")? == (bvideo.contract.Rect { x: 109.0, y: 25.0, width: 72.0, height: 50.0 }, bvideo.contract.Rect { x: 100.0, y: 20.0, width: 90.0, height: 60.0 })
 }
 
-test "a backdrop in a shape sees only what is in it, and is warned about under a scale" {
+priv const SIDES: str = "position: absolute; left: 0; top: 0; width: 50px; height: 40px"
+
+priv fn within(style: str, inside: str) -> str { "<div style=\"$SIDES; background-color: #000; $style\">$inside</div>" }
+
+test "all that is in a shape is cut once in an element that is only scaled, or has an opacity or a mask" {
+    let two = "<div style=\"$SIDES; background-color: #000\"></div>"
+    let slanted = "clip-path: polygon(0 0, 50px 0, 0 40px)"
+    let glass = "<div style=\"$SIDES; backdrop-filter: blur(2px)\"></div>"
+    let (once, each) = ("cut group fill fill end uncut", "cut fill fill uncut")
+    for (style, wanted) in [
+        ("clip-path: inset(5.3px)", each.clone()), ("clip-path: inset(5.3px); opacity: 0.5", "layer $once end"), ("clip-path: inset(5.3px); transform: scale(1.5)", "move $once back"), ("clip-path: inset(5.3px); transform: rotate(180deg)", "move $once back")
+        // A turn does not do it, a move does not, and neither does a scale with a move.
+        ("clip-path: inset(5.3px); transform: rotate(10deg)", "move $each back"), ("clip-path: inset(5.3px); transform: translate(1.3px, 2px)", "move $each back"), ("clip-path: inset(5.3px); transform: translate(3px) scale(1.5)", "move $each back"), ("clip-path: inset(5.3px); transform: scale(1)", "move $each back")
+        // A filter is a group already.
+        ("clip-path: inset(5.3px); opacity: 0.5; filter: grayscale(1)", "layer cut filter fill fill end uncut end"), ("clip-path: inset(5.3px); mask-image: linear-gradient(#000, #000)", "mask other on [ $once ] end")
+        // On whole pixels it is the same. Round and slanted edges are never on them.
+        ("clip-path: inset(5px); opacity: 0.5", "layer $each end"), ("clip-path: inset(6px); transform: scale(1.5); transform-origin: 0 0", "move $each back"), ("clip-path: circle(10px); opacity: 0.5", "layer $once end"), ("$slanted; opacity: 0.5", "layer path-4 group fill fill end uncut end"), (slanted, "path-4 fill fill uncut")
+    ] { assert "$style: ${painted_words([], within(style, two))?}" == "$style: $wanted" }
+    // What is around the element does not count.
+    assert painted_words([], "<div style=\"$SIDES; transform: scale(1.5)\">${within("clip-path: inset(5.3px)", two)}</div>")? == "move $each back"
+    // With a backdrop in it the shape is a group already. One in another, and what lies beside the backdrop.
+    assert painted_words([], within("clip-path: inset(5.3px); opacity: 0.5", glass))? == "layer cut fill behind end uncut end"
+    let inner = within("clip-path: inset(4.2px); opacity: 0.5", two)
+    assert painted_words([], within("clip-path: inset(5.3px); opacity: 0.5", inner))? == "layer cut group fill layer $once end end uncut end"
+    assert painted_words([], within("clip-path: inset(5.3px); opacity: 0.5", "$inner$glass"))? == "layer cut fill layer $once end behind end uncut end"
+}
+
+test "a backdrop in a shape sees only what is in it, and is warned about where its edges are not known" {
     let glass = "<div style=\"position: absolute; left: 0; top: 0; width: 30px; height: 20px; backdrop-filter: blur(2px)\"></div>"
     let around: fn(str, str) -> str = { style, inside => "<div style=\"position: absolute; left: 0; top: 0; width: 50px; height: 40px; transform-origin: 0 0; $style\">$inside</div>" }
     assert painted_words([], around("clip-path: inset(0)", glass))? == "cut behind end uncut"
     for (style, inside, wanted) in [
         // 5 px by 1.3 are 6.5 px. By 2 they are 10.
         ("clip-path: inset(5px); transform: scale(1.3)", glass.clone(), true), ("clip-path: circle(5.1px); transform: scale(2)", glass.clone(), true)
-        ("clip-path: inset(5px); transform: scale(2)", glass.clone(), false), ("clip-path: inset(5.3px)", glass.clone(), false), ("clip-path: inset(5px); transform: scale(1.3)", "", false)
+        ("clip-path: inset(5px); transform: scale(2)", glass.clone(), false), ("clip-path: inset(5px)", glass.clone(), false), ("clip-path: inset(5px); transform: scale(1.3)", "", false)
+        // Between two pixels also without a scale.
+        ("clip-path: inset(5.3px)", glass.clone(), true), ("clip-path: inset(5.3px)", "", false), ("clip-path: circle(5.1px)", glass.clone(), true), ("clip-path: inset(5.3px round 4px)", glass.clone(), true), ("clip-path: inset(5px round 4px)", glass.clone(), false), ("clip-path: polygon(0 0, 50px 0, 0 39.7px)", glass.clone(), true)
         ("clip-path: polygon(0 0, 50px 0, 0 40px); transform: scale(2)", glass.clone(), true), ("clip-path: polygon(0 0, 50px 0, 0 40px)", glass.clone(), false)
     ] {
         let found = [text.clone() for text in painted_reports([], around(style, inside))? if text == "BV5013 clip-path"]

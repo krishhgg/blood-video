@@ -124,3 +124,28 @@ test "a backdrop in a PushGroup is refused" {
         assert problem(small(10, 10, [.PushGroup, .PushBackdrop { shape, functions: [.Blur { deviation: 1.0 }], opacity: 1.0 }, .PopBackdrop, .PopLayer])) == .Some(Error.Unsupported { command: 0, why: "a PushBackdrop in a PushGroup is not drawn" })
     }
 }
+
+test "a group in a clip path is cut once, with any number of threads" {
+    provide { std.tasks.PoolTasks } {
+        let shape = rounded(box(10.25, 6.5, 24.0, 21.0), 0.0, 0.0, 0.0, 0.0)
+        let (black, white) = (fill(box(0.0, 0.0, 40.0, 40.0), 0x000000), fill(box(5.0, 0.0, 30.0, 36.0), WHITE))
+        let cuts: [bvideo.contract.Command; 3] = [.PushClipPath { shape }, .PushClipPath { shape: rounded(shape.rect, 9.0, 9.0, 9.0, 9.0) }, clip_along(["M20.3,2.7", "L37.8,33.1", "L3.4,29.9", "Z"], .NonZero)]
+        let all: Vec<u8> = []
+        for cut in cuts {
+            let one = draw_once(small(40, 40, [black.clone(), cut.clone(), white.clone(), .PopClipPath]), [])?.bytes
+            let each = draw_once(small(40, 40, [black.clone(), cut.clone(), white.clone(), white.clone(), .PopClipPath]), [])?.bytes
+            let once = draw_once(small(40, 40, [black.clone(), cut.clone(), .PushGroup, white.clone(), white.clone(), .PopLayer, .PopClipPath]), [])?.bytes
+            assert most_apart(one, once) <= 1
+            assert most_apart(each, once) > 50
+            all.push_bytes(once)
+        }
+        // The number of threads comes from BLOOD_THREADS, and the machine from CI.
+        assert std.enc.hex_str(std.crypto.sha256(all)) == "a4c14307cf6f5b6bdaae481e0cc919a0696f3ded26e86627d6b04670bb0c41bf"
+    }
+}
+
+priv fn most_apart(a: Vec<u8>, b: Vec<u8>) -> u32 {
+    let most = 0u32
+    for i in 0..a.len() { most = std.num.max(most, (a[i].to_i32() - b[i].to_i32()).abs().to_u32()) }
+    most
+}

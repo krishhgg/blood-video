@@ -175,6 +175,24 @@ The drawing stays as it is, and the elements that miss get a [warning](css.md#pa
 
 **Where these rules come from.** Filter, clip, mask and opacity in this order: [Filter Effects 1](https://www.w3.org/TR/filter-effects-1/#placement). That a clip path ends what a backdrop sees: the [Backdrop Root](https://drafts.csswg.org/filter-effects-2/#BackdropRoot) of Filter Effects 2. Read from recordings, each against other forms: that the numbers are not rounded, that `circle()` has the edges of a round box, and that with a backdrop inside all pixels that a square outline touches stay whole. The last one was wrong in the first version. We changed it after we had seen this list, so the fresh drawings had to confirm it.
 
+### What a clip path cuts at once
+
+Two opaque boxes over each other in one shape show how often it cuts. If a quarter of a pixel is inside, one cut leaves 0.25 of the colour there, and two leave 0.44. We measured this in Chromium on Linux arm64, with four shapes: `inset()`, `circle()`, a polygon and an upright polygon. All four gave the same answer.
+
+| On the element with the shape | Chromium cuts |
+|---|---|
+| nothing, `scale(1)`, `rotate(360deg)`, `scale(2) scale(0.5)` | each drawing |
+| `translate()` | each drawing |
+| `scale()` in one direction or both, larger or smaller, also by 1.0000001 | once |
+| `scale(-1, 1)`, `scale(1, -1)`, `rotate(180deg)` | once |
+| `rotate()` by 0.001 to 45, 90 and 270 degrees, `skewX()`, `skewY()`, a matrix with one of them | each drawing |
+| `translate()` with a `scale()` or a half turn, in any order | each drawing |
+| an opacity below 1, also with a turn or a move | once |
+| a mask, or a filter | once |
+| nothing, but a scale or a move on the element around it | each drawing |
+
+The transforms in this list that cut once are those of a [pure scale](contracts/display-list.md#pure-scales), which was read from other recordings. The contract has the [rule](contracts/display-list.md#clip-paths) for the writer. An element with a surface of its own, by `translateZ(0)`, `translate3d()`, `will-change` or `mix-blend-mode`, is another case: its straight sides were on whole pixels there. We do not draw that, see "Elements that an animation moves" in [Known differences](#known-differences).
+
 ### Polygons as a clip
 
 [The contract](contracts/display-list.md#clip-paths) has the command for `clip-path: polygon()`. A pixel keeps what a `FillPath` with the same path and rule covers there, times what a `PushClipPath` with the box around the path covers. This box is rounded outwards to whole pixels in the space of the element, before its transforms. So a straight side of the path at 10.25 px cuts once, and one at 10 px that a transform moves by 0.25 px cuts twice, as in Chromium. A polygon that is only an upright box is a `PushClipPath` with that box. A path without an area leaves nothing. Three points on one slanted line are rounded one by one, so under a scale they can leave a faint trace, in Chromium too.

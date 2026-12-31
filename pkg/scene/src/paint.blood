@@ -75,8 +75,8 @@ priv struct Painter {
     /// For each open backdrop: what the clips around it leave of the page if one of them ends between two pixels, and whether they cut
     /// something off that belongs to it.
     glasses: Vec<(Option<Extent>, bool)> = []
-    /// For each open `clip-path`: whether the edges of a backdrop in it could be wrong, and whether one is in it.
-    outlines: Vec<(bool, bool)> = []
+    /// The open `clip-path`s.
+    outlines: Vec<OpenOutline> = []
     /// How often something was painted that can be seen.
     seen: u64 = 0
 }
@@ -92,6 +92,11 @@ priv const MOST_OPEN_IN_A_BOX: u64 = 3
 /// A part of the page.
 @derive(Copy, Eq)
 priv struct Extent { left: f64, top: f64, right: f64, bottom: f64 }
+
+/// Of an open `clip-path`: whether the edges of a backdrop in it could be wrong, whether one that can be seen is in it, and
+/// where the group for its contents begins, if they need one.
+@derive(Copy)
+priv struct OpenOutline { is_unsure: bool, has_backdrop: bool, group: Option<u64> }
 
 /// `is_thin` if a clip in it is thinner than half a pixel, but shows a whole one.
 @derive(Copy)
@@ -335,32 +340,51 @@ fn Painter.open_outline(mut p: Painter, at: u64, outline: Outline) {
     // `warn_of_clips` goes through these in step with the commands.
     p.cut_by.push(CutBy { feature: "clip-path", source: p.boxes[at].source.clone() })
     p.layers += 1
+    let (is_unsure, cuts_parts) = (false, true)
     match outline {
         .Rounded(shape) => {
             let o = shape.rect
             let (left, top) = (o.x.to_f64(), o.y.to_f64())
-            p.outlines.push((is_scaled && ends_between_pixels(mapped(m, Extent { left, top, right: left + o.width.to_f64(), bottom: top + o.height.to_f64() })), false))
+            let is_between = ends_between_pixels(mapped(m, Extent { left, top, right: left + o.width.to_f64(), bottom: top + o.height.to_f64() }))
+            let is_square = shape.radii == SQUARE_RADII
+            is_unsure = is_between
+            // On whole pixels it does not matter how often it cuts.
+            cuts_parts = is_between || !is_square || m[1] != 0.0 || m[2] != 0.0
             p.commands.push(.PushClipPath { shape })
         },
         .Lines { points, is_even_odd } => {
             // A slanted line lies between two pixels somewhere.
             // `MAX_VALUE` of `token.blood` keeps the points below the 65,536 segments that a path may have.
-            p.outlines.push((is_scaled, false))
             let path = [bvideo.contract.Segment.Move { to: points[0] }].to_vec()
             for i in 1..points.len() { path.push(.Line { to: points[i] }) }
             path.push(.Close)
+            let o = box_around(path).rect
+            let (left, top) = (o.x.to_f64(), o.y.to_f64())
+            is_unsure = is_scaled || ends_between_pixels(mapped(m, Extent { left, top, right: left + o.width.to_f64(), bottom: top + o.height.to_f64() }))
             p.commands.push(.PushClipOutline { path, rule: if is_even_odd { .EvenOdd } else { .NonZero } })
         },
     }
+    // Chromium then cuts all that is in the shape once. Otherwise it cuts each drawing by itself, also under a turn, a move with a
+    // scale, or a scale further out. See docs/drawing.md, "What a clip path cuts at once". A filter is a group already.
+    let s = p.boxes[at].style
+    let in_group = cuts_parts && s.filters.is_empty() && (s.opacity < 1.0 || s.mask.is_some() || p.is_pure_scale(at))
+    if in_group { p.layers += 1 }
+    p.outlines.push(OpenOutline { is_unsure, has_backdrop: false, group: if in_group { .Some(p.commands.len()) } else { .None } })
 }
 
 fn Painter.close_outline(mut p: Painter, at: u64) {
     if p.boxes[at].style.clip.is_empty() { return }
+    let .Ok(outline) = (try p.outlines.pop()) else { return }
+    if outline.group is .Some(begin) {
+        // Nothing before it has been taken away since, so it is never beyond the end.
+        if (try p.commands.insert(begin, .PushGroup)) is .Ok(_) { p.commands.push(.PopLayer) }
+        p.layers -= 1
+    }
     p.commands.push(.PopClipPath)
     p.layers -= 1
     // Measured on Linux x86-64: all 7 drawings with a backdrop in a shape under a scale of 1.3 were up to 57 of 255 off along its edges.
-    // What Chromium does there is not known. See docs/drawing.md, "Clip paths".
-    if (try p.outlines.pop()) is .Ok((true, true)) { p.found.warning("BV5013", "clip-path", "this element is scaled, an element with `backdrop-filter` is in it, and an edge of the shape lies between two pixels here, so the picture may differ. Look at the edges of the shape", p.boxes[at].source.clone(), "Give the element its final size without a scale, or cut it with `overflow: hidden` and `border-radius`.") }
+    // Shapes between two pixels were also off without a scale, on Linux arm64. What Chromium does there is not known. See docs/drawing.md, "Clip paths".
+    if outline.is_unsure && outline.has_backdrop { p.found.warning("BV5013", "clip-path", "an element with `backdrop-filter` is in this one, and an edge of the shape lies between two pixels here, so the picture may differ. Look at the edges of the shape", p.boxes[at].source.clone(), "Give the element its final size without a scale and let the shape end on whole pixels, or cut it with `overflow: hidden` and `border-radius`.") }
 }
 
 /// In place of the group for the opacity, which would be all that it sees.
@@ -384,7 +408,12 @@ fn Painter.open_backdrop(mut p: Painter, at: u64) {
     if s.opacity > 0.0 && begin_of_group(p.commands) is .Some(first) && is_lone_image(p.commands, first) { p.warn_of_lone_image(at, "before it in the same group") }
     p.commands.push(.PushBackdrop { shape: p.shape(at), functions: s.backdrop.clone(), opacity: f(s.opacity) })
     let c = p.cut().area
-    if s.opacity > 0.0 { for outline in mut p.outlines { outline.1 = true } }
+    // A shape with a backdrop in it is a group already.
+    for outline in mut p.outlines {
+        outline.has_backdrop = outline.has_backdrop || s.opacity > 0.0
+        if outline.group is .Some(_) { p.layers -= 1 }
+        outline.group = .None
+    }
     p.glasses.push((if s.opacity > 0.0 && ends_between_pixels(c) { .Some(c) } else { .None }, false))
     p.note_cut(at, p.raw(at, Edges {}, Edges {}))
 }

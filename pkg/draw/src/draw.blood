@@ -337,7 +337,7 @@ priv fn prepare_from(mut d: Drawer, list: bvideo.contract.DisplayList, mut plan:
                 extra.push(if edges is .Some(_) { 1 } else { 0 })
             },
             .PushGroup => {
-                // No writer sends that: it is only for the layers of one background.
+                // For the layers of one background, and for what a clip path cuts at once. No writer sends one with a backdrop in it.
                 if has_backdrop(list, i) { fail Error.Unsupported { command: i, why: "a PushBackdrop in a PushGroup is not drawn" } }
                 counted.push(true)
                 begin_group(mut groups, mut steps, 1.0, [], i, fences, w, h)
