@@ -152,6 +152,14 @@ fn weight_of(css: f64) -> i32 {
     215
 }
 
+/// The CSS weight of a font file from `Font.weight`. Between two names it is the lower one, so that a text that may need artificial bold
+/// is not taken for one that does not.
+pub fn css_weight(weight: f64) -> u32 {
+    let css = 100.0f64
+    for (name, own) in WEIGHTS { if own <= weight { css = name } }
+    css.to_u32()
+}
+
 /// Chromium takes no font of another format. One whose format we could not read may be usable.
 priv fn is_usable(f: Font) -> bool { f.format == "TrueType" || f.format == "CFF" || (f.format == "" && f.problem is .Some(_)) }
 

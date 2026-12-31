@@ -96,8 +96,7 @@ priv fn ask(settings: str, wish: bvideo.scene.FontWish) -> Known needs { bvideo.
             known.gaps.push((link.nth, "the computer's font \"$family\" (${font.path}) cannot be read: ${kind.message()}"))
             continue
         } }
-        // 180 is what fontconfig calls the weight 600.
-        known.fonts.push(InstalledFont { nth: link.nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: if font.weight >= 180.0 { 700 } else { 400 }, italic: font.slant > 0 })
+        known.fonts.push(InstalledFont { nth: link.nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: bvideo.sysfont.css_weight(font.weight), italic: font.slant > 0 })
     }
     known
 }
