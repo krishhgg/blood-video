@@ -45,7 +45,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
         // A ring takes 114, a glyph 12 and a stop 20.
         bytes += 120 + many * 20
@@ -625,6 +625,10 @@ fn Painter.under_border(p: Painter, at: u64, shape: bvideo.contract.RoundedRect)
     less(shape, b.a.width.to_f64() / 2.0, b.b.width.to_f64() / 2.0, b.c.width.to_f64() / 2.0, b.d.width.to_f64() / 2.0)
 }
 
+fn Painter.refuse_gradient(mut p: Painter, at: u64, name: str) {
+    if p.is_box_on_page(at) { p.refuse(at, name, "this gradient cannot be drawn: it has more than $MOST_STOPS colours, repeats without a size or with one next to nothing, or mixes in Oklab from a colour that a screen cannot show", "Use fewer colours, give the circle a size, or use colours that `#rrggbb` can say.") }
+}
+
 fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect, g: Gradient) {
     let s = p.boxes[at].style
     let b = s.border
@@ -636,7 +640,7 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
     if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return }
     let is_cut = has_border && filled.radii != SQUARE_RADII
     if is_cut { p.push_clip(at, "background-image", filled) }
-    p.commands.push(gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, x + b.d.width.to_f64(), y + b.a.width.to_f64(), across, down))
+    if gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, x + b.d.width.to_f64(), y + b.a.width.to_f64(), across, down) is .Some(c) { p.commands.push(c.clone()) } else { p.refuse_gradient(at, "background-image") }
     if is_cut { p.commands.push(.PopClip) }
 }
 
@@ -659,7 +663,7 @@ priv fn without_ends(s: bvideo.contract.RoundedRect, part: Fragment, more: f32) 
     bvideo.contract.RoundedRect { rect: bvideo.contract.Rect { x: s.rect.x - before, y: s.rect.y - more, width: s.rect.width + before + after, height: s.rect.height + 2.0 * more }, radii: ALMOST_SQUARE }
 }
 
-priv fn is_opaque_gradient(g: Gradient) -> bool { g.stops.all { stop => is_opaque(stop.color) } }
+priv fn is_opaque_gradient(g: Gradient) -> bool { g.stops.all { stop => stop.color.alpha == .Some(1.0) } }
 
 /// Whether next to nothing of a thin box lies behind the pixel on which it starts. It shows no gradient then.
 fn Painter.has_no_room(p: Painter, at: u64) -> bool {

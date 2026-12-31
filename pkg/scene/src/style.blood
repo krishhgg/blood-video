@@ -96,11 +96,34 @@ pub enum Towards {
     Corner { right: bool, bottom: bool },
 }
 
+/// How large the circle or ellipse of a radial gradient is at 100%.
 @derive(Copy, Eq, Show)
-pub struct GradientStop { pub color: bvideo.contract.Color, pub at: Option<Length> }
+pub enum GradientReach {
+    ClosestSide,
+    FarthestSide,
+    ClosestCorner,
+    FarthestCorner,
+    /// Its radii, of the width and of the height.
+    Radii { x: Length, y: Length },
+}
+
+@derive(Copy, Eq, Show)
+pub enum GradientKind {
+    Linear(Towards),
+    Radial { reach: GradientReach, is_circle: bool, x: Length, y: Length },
+}
 
 @derive(Eq, Show)
-pub struct Gradient { pub towards: Towards, pub stops: Vec<GradientStop> }
+pub struct GradientStop { pub color: Wide, pub at: Option<Length> }
+
+@derive(Eq, Show)
+pub struct Gradient {
+    pub kind: GradientKind
+    pub repeats: bool
+    /// The space that is named: Oklab, or else sRGB. Without one the forms of the colours decide.
+    pub in_oklab: Option<bool>
+    pub stops: Vec<GradientStop>
+}
 
 /// Angles are in degrees.
 @derive(Copy, Eq, Show)

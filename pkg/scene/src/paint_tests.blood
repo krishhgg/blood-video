@@ -212,6 +212,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 if name.starts_with("border-widths") && (different_in(pixels, wanted, page.width, 0, 320, 2) > 0 || different_in(pixels, wanted, page.width, 320, 448, 15) > 0 || different_in(pixels, wanted, page.width, 448, 640, 2) > 0) { wrong.push("$name: a border lies in another place\n") }
                 // Single rows and columns of pictures, where a place falls exactly between two weights.
                 if name == "image-fit" && different(pixels, wanted, 15) > 0 { wrong.push("$name: a picture lies in another place\n") }
+                if name.starts_with("gradient-") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a gradient has other colours\n") }
                 if name == "scaled-clips" && different(pixels, wanted, 1) > 0 { wrong.push("$name: a scaled box is not cut as a whole\n") }
                 if (name.starts_with("one-way-") || name == "near-one-scales") && different(pixels, wanted, 2) > 0 { wrong.push("$name: a box that is scaled in one direction has a wrong edge\n") }
                 // The last two columns have turned and skewed boxes, whose edges are up to 43 off.
@@ -352,6 +353,31 @@ test "a box cuts off its own text, but not its background, border and shadow" {
             // Clear text is sent too, because it counts for the clips around it.
             ("color: transparent", "text", "fill [ text ]")
         ] { assert "$style $inner: ${painted_words(fonts, "<div style=\"$box; $style\">$inner</div>")?}" == "$style $inner: $wanted" }
+    }
+}
+
+test "a gradient of circles begins at 0, and a repeating one with its first colour" {
+    let short: fn(f32) -> str = { v => "${(v.to_f64() * 100.0).round() / 100.0}" }
+    for (value, wanted) in [
+        ("radial-gradient(circle 10px, red, blue)", "0.0 to 10.0 Spread.Pad Mix.Premultiplied: 0.0 0.0 1.0"), ("radial-gradient(circle 10px, red 5px, blue)", "0.0 to 10.0 Spread.Pad Mix.Premultiplied: 0.0 0.5 1.0")
+        ("radial-gradient(circle 10px, red -10px, blue)", "0.0 to 10.0 Spread.Pad Mix.Premultiplied: 0.0 0.0 1.0"), ("radial-gradient(circle 10px in oklab, red, blue 20px)", "0.0 to 20.0 Spread.Pad Mix.Oklab: 0.0 0.0 1.0")
+        // The last colour below 0 does not count for the space, and those before it do.
+        ("radial-gradient(circle 10px, lab(50 0 0) -10px, blue)", "0.0 to 10.0 Spread.Pad Mix.Premultiplied: 0.0 0.0 1.0"), ("radial-gradient(circle 10px, lab(50 0 0) -10px, red -5px, blue)", "0.0 to 10.0 Spread.Pad Mix.Oklab: 0.0 0.0 1.0")
+        ("repeating-radial-gradient(circle 10px, red 2px, blue 5px)", "2.0 to 5.0 Spread.Repeat Mix.Premultiplied: 0.0 1.0"), ("repeating-radial-gradient(circle 10px, red -4px, blue -1px)", "2.0 to 5.0 Spread.Repeat Mix.Premultiplied: 0.0 1.0")
+        // The same colour everywhere.
+        ("radial-gradient(0px, red, blue)", "flat"), ("radial-gradient(circle 10px, red -9px, blue -5px)", "flat"), ("repeating-radial-gradient(circle 10px, red 5px, blue 5px)", "flat")
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"width: 90px; height: 60px; background-image: $value\"></div>"))?
+        let found = ""
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands {
+            if command is .FillPaint { paint: .Radial { focus_radius, radius, spread, mix, stops, .. }, .. } { found = "${short(focus_radius)} to ${short(radius)} $spread $mix: ${std.text.join([short(s.offset) for s in stops], " ")}" }
+            if command is .FillPaint { paint: .Linear { stops, .. }, .. } { if stops.len() == 2 && stops[0].x == stops[1].x && stops[0].z == stops[1].z { found = "flat" } }
+        }
+        assert "$value: $found" == "$value: $wanted"
+    }
+    for value in ["repeating-radial-gradient(0px, red, blue)", "repeating-radial-gradient(circle, red 1000000px, blue 1000000.01px)", "repeating-linear-gradient(90deg, red 5px, blue 5.0000001px)"] {
+        assert "$value ${painted_reports([], "<div style=\"width: 90px; height: 60px; background-image: $value\"></div>")?}" == "$value [BV5010 background-image]"
     }
 }
 
@@ -703,12 +729,11 @@ test "a scale in one direction keeps the fraction of a pixel in the other" {
 }
 
 test "a gradient stop is never before an earlier one" {
-    let color = bvideo.contract.Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
     for (places, wanted) in [
-        ([Option<Length>.Some(.Percent(60.0)), .Some(.Percent(20.0)), .Some(.Percent(80.0))], [0.6f32, 0.6, 0.8]), ([.Some(.Percent(60.0)), .None, .Some(.Percent(20.0))], [0.6f32, 0.6, 0.6])
-        ([.Some(.Px(150.0)), .Some(.Px(50.0)), .None], [0.75f32, 0.75, 1.0]), ([.None, .None, .None], [0.0f32, 0.5, 1.0])
+        ([Option<Length>.Some(.Percent(60.0)), .Some(.Percent(20.0)), .Some(.Percent(80.0))], [0.6f64, 0.6, 0.8]), ([.Some(.Percent(60.0)), .None, .Some(.Percent(20.0))], [0.6f64, 0.6, 0.6])
+        ([.Some(.Px(150.0)), .Some(.Px(50.0)), .None], [0.75f64, 0.75, 1.0]), ([.None, .None, .None], [0.0f64, 0.5, 1.0])
     ] {
-        assert [s.offset for s in stops_of([GradientStop { at, color } for at in places], 200.0)] == wanted.to_vec()
+        assert offsets_of(places.to_vec(), 200.0) == wanted.to_vec()
     }
 }
 
@@ -905,7 +930,7 @@ test "turns that end upright have an exact matrix" {
 priv const RANDOM_STYLES: [(str, str); 17] = [
     ("transform", "none|scale(1000000)|scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000) scale(1000000)|scale(1e10) scale(1e-10)|scale(0)|scale(1e-10)|skewX(90deg)|skewY(90deg)|skew(90deg, 90deg)|skewX(270deg)|skewX(90deg) skewX(-90deg)|skewX(20deg)|translate(0px)|translate(9999999px, -1e10%)|rotate(1e10deg)|rotate(12deg) scale(0.5, 2)|matrix(1e10, 0, 0, 1, 0, 0)|matrix(1, 2, 3, 4, 5, 6)"),
     ("transform-origin", "0 0|1e10% 50%|-9999999px 9999999px|right bottom"),
-    ("background-image", "none|linear-gradient(red)|linear-gradient(red 50%)|linear-gradient(1e10deg, red, blue)|linear-gradient(red -1e10%, blue 1e10%)|linear-gradient(to top left, red 9999999px, blue 0.0000001px)|linear-gradient(red, blue)|linear-gradient(red 5px 5px, blue, rgba(0, 0, 0, 0) 3px)"),
+    ("background-image", "none|linear-gradient(red)|linear-gradient(red 50%)|linear-gradient(1e10deg, red, blue)|linear-gradient(red -1e10%, blue 1e10%)|linear-gradient(to top left, red 9999999px, blue 0.0000001px)|linear-gradient(red, blue)|linear-gradient(red 5px 5px, blue, rgba(0, 0, 0, 0) 3px)|radial-gradient(red, blue)|radial-gradient(0px, red, blue)|radial-gradient(circle 9999999px at 1e10% 0, red, lab(50 9 9) -1e10%)|radial-gradient(1e-10px 5px in oklab, red -5px, blue 1e10%)|repeating-radial-gradient(circle, red -1e10%, blue 0.0000001px)|repeating-linear-gradient(12deg, red 5px, blue 5.0000001px)|repeating-linear-gradient(oklch(0.7 0.1 none), blue 9px)"),
     ("background-color", "transparent|red|rgba(9, 200, 30, 0.4)|rgba(9, 200, 30, 0.999)"),
     ("border-radius", "0px|4px|50%|1e10%|9999999px 0.0000001px|1e10% 1px / 0px 1e10%"),
     ("border", "0px solid red|1px solid red|3px solid rgba(0, 0, 0, 0.5)|999999px solid blue"),
