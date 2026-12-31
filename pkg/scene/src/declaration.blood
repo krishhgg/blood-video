@@ -201,6 +201,7 @@ fn declare_one(mut c: Cascade, name: str, mut v: Values) -> () fails { BadValue,
         "line-height" => c.style.text.line_height = read_line_height(mut v, em, c.style.text.letter_size())?,
         "-webkit-text-stroke-color" => c.style.text.stroke = read_own_color(mut v, current)?,
         "-webkit-text-stroke-width" => c.style.text.stroke_width = read_stroke_width(mut v, em)?,
+        "paint-order" => c.style.text.stroke_first = read_paint_order(mut v)?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { ZERO } else { read_length(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
@@ -376,6 +377,21 @@ priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     c.style.text.has_size = c.has_size || !(is_em || length is .Percent(_))
     // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
     c.style.text.size = in_32(std.f64.min(if length is .Percent(p) { c.size * p / 100.0 } else { length.of(c.size) }, MAX_FONT_SIZE))
+}
+
+/// SVG 2, section 13.8: `normal`, or some of the three words. Those that are left out follow in the order fill, stroke, markers.
+/// Letters have no markers. True if the stroke comes before the fill.
+priv fn read_paint_order(mut v: Values) -> bool fails { BadValue } {
+    if v.take_word("normal") { return false }
+    let (fill, stroke, markers): (Option<u64>, Option<u64>, Option<u64>) = (.None, .None, .None)
+    let place = 0u64
+    while !v.is_empty() {
+        if fill.is_none() && v.take_word("fill") { fill = .Some(place) } else if stroke.is_none() && v.take_word("stroke") { stroke = .Some(place) } else if markers.is_none() && v.take_word("markers") { markers = .Some(place) } else { fail BadValue {} }
+        place += 1
+    }
+    if place == 0 { fail BadValue {} }
+    let .Some(at) = stroke else { return false }
+    at < (fill ?? place)
 }
 
 /// The value that belongs to the next word.

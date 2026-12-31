@@ -840,7 +840,10 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     if !p.is_seen(at, EVERYWHERE) { return }
     p.check_inline(at, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
-    for item in items {
+    let next = 0u64
+    while next < items.len() {
+        let item = items[next]
+        next += 1
         if !item.is_text {
             let fragment = p.lines[at].fragments[item.i]
             let (left, top) = (snap(x + fragment.x), snap(y + fragment.y))
@@ -851,16 +854,59 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
             p.fill(left.to_f64(), top.to_f64(), w.to_f64(), h.to_f64(), item.color)
             continue
         }
-        // Glyphs can reach out of their line, so for text the place does not count.
-        if item.color.a > 0.0 { p.seen += 1 }
-        let piece = p.lines[at].pieces[item.i].clone()
-        if piece.stroke == .Seen { p.refuse(at, "-webkit-text-stroke", "a line around letters is not supported", "Remove it, or give it a clear colour.") }
-        let font = p.resource(.Font, faces[piece.face].sha256)
-        // The baseline is on a whole pixel before any transform.
-        let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
-        let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
-        p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs })
+        // The same text on the same line, if its letters come from several files.
+        let pieces = [p.lines[at].pieces[item.i].clone()].to_vec()
+        while next < items.len() && items[next].is_text && items[next].part == item.part && items[next].baseline == item.baseline {
+            pieces.push(p.lines[at].pieces[items[next].i].clone())
+            next += 1
+        }
+        let is_first = pieces[0].line is .Some(line) && line.is_first
+        if is_first { for piece in pieces { p.letters(faces, at, piece, true) } }
+        for piece in pieces { p.letters(faces, at, piece, false) }
+        if !is_first { for piece in pieces { p.letters(faces, at, piece, true) } }
     }
+}
+
+/// Draws the letters of a piece, or the lines around them if it has some.
+fn Painter.letters(mut p: Painter, faces: Vec<Face>, at: u64, piece: Piece, around: bool) {
+    let (color, width) = if !around { (piece.color, 0.0f32) } else if piece.line is .Some(line) { (line.color, f(line.width)) } else { return }
+    // Glyphs can reach out of their line, so for text the place does not count.
+    if color.a > 0.0 { p.seen += 1 }
+    let number = p.resource(.Font, faces[piece.face].sha256)
+    // The baseline is on a whole pixel before any transform.
+    let (left, baseline) = ((p.sites[at].x + piece.x).to_f64() / 64.0, snap(p.sites[at].y + piece.baseline).to_f64())
+    let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
+    let size = piece.size.to_f64() / 65536.0
+    if !around {
+        p.commands.push(.DrawGlyphs { font: number, size: f(size), color, glyphs })
+        return
+    }
+    if width <= 0.0 { return }
+    let m = p.map()
+    if !font.Turn.of(size, m[0], m[1], m[2], m[3]).is_small() {
+        p.refuse(at, "-webkit-text-stroke", "a line around letters of more than 256 px is not supported. Scales count too", "Make the letters smaller, or remove the line.")
+        return
+    }
+    if !is_known_line(size, piece.line, m) { p.found.warning("BV5013", "-webkit-text-stroke", "these letters or the line around them are smaller, larger or more scaled than what we have compared, so the picture may differ. Look at the edges of the line", p.boxes[at].source.clone(), "Compare this frame with a browser. Letters of 16 to 200 px with a line of 0.25 px to 0.16em are compared, under scales from 0.15 to 3, if the letters have at least 6.4 px and the line 0.15 px on the frame.") }
+    p.commands.push(.StrokeGlyphs { font: number, size: f(size), width, color, glyphs })
+}
+
+/// Whether pictures of such a line are compared with those of Chromium: the 762 cells of docs/drawing.md, "Lines around letters",
+/// and `text-strokes-moved` of fixtures/layout.
+priv fn is_known_line(size: f64, around: Option<LetterLine>, m: [f64; 6]) -> bool {
+    let .Some(line) = around else { return true }
+    if size < 16.0 || size > 200.0 || line.width < 0.25 || line.width > size * 0.16 + 1e-6 { return false }
+    for scale in [(m[0] * m[0] + m[1] * m[1]).sqrt(), (m[2] * m[2] + m[3] * m[3]).sqrt()] {
+        // The smallest ones on the frame are 16 px under a scale of 0.4, and a line of 1 px under one of 0.15.
+        if scale < 0.15 - 1e-6 || scale > 3.0 + 1e-6 || size * scale < 6.4 - 1e-6 || line.width * scale < 0.15 - 1e-6 { return false }
+    }
+    true
+}
+
+/// Whether something of a thing in a line can be seen.
+fn Painter.shows(p: Painter, at: u64, item: LineItem) -> bool {
+    if item.is_text { return item.color.a > 0.0 || p.lines[at].pieces[item.i].line.is_some() }
+    item.color.a > 0.0 && p.lines[at].fragments[item.i].width > 0
 }
 
 /// Whether letters in a box have a line around them, clear or not.
@@ -897,7 +943,7 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
         let (is_there, is_stroked) = (false, false)
         for item in items {
             if item.part >= part && item.part < end && item.is_text && p.lines[at].pieces[item.i].stroke != .None { is_stroked = true }
-            if item.part >= part && item.part < end && item.color.a > 0.0 && (item.is_text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
+            if item.part >= part && item.part < end && p.shows(at, item) { is_there = true }
         }
         if s.opacity < 1.0 && is_there { p.refuse_inline_opacity(source) }
         if s.layer.is_some() && is_there { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }

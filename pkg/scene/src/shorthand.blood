@@ -83,7 +83,7 @@ priv fn read_stroke(mut v: Values, mut c: Cascade) -> () fails { BadValue } {
     let (width, color): (Option<f64>, Option<Option<bvideo.contract.Color>>) = (.None, .None)
     if v.is_empty() { fail BadValue {} }
     while !v.is_empty() {
-        if width.is_none() && at_stroke_width(v) { width = .Some(read_stroke_width(mut v, c.size)?) } else if color.is_none() { color = .Some(read_own_color(mut v, c.color)?) } else { fail BadValue {} }
+        if width.is_none() && at_stroke_width(v) { width = .Some(read_stroke_width(mut v, c.style.text.size)?) } else if color.is_none() { color = .Some(read_own_color(mut v, c.style.text.color)?) } else { fail BadValue {} }
     }
     c.style.text.stroke_width = width ?? 0.0
     c.style.text.stroke = color ?? .None

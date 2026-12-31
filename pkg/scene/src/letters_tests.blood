@@ -83,16 +83,17 @@ test "a letter-spacing that comes to 0 keeps the ligatures" {
     }
 }
 
-test "a line around letters is reported if it would be seen" {
+test "a line around letters is reported where a background shows in them" {
     provide { std.sys.Host } {
         let fonts = faces()?
+        // What is drawn for the others is in stroke_tests.blood.
         let (seen, cut) = ("BV5010 -webkit-text-stroke", "BV5010 background-clip")
         for (style, wanted) in [
-            ("-webkit-text-stroke: 1px red", seen.clone()), ("-webkit-text-stroke: 0.01px red", seen.clone()), ("-webkit-text-stroke: 1px", seen.clone()), ("-webkit-text-stroke: 1px rgb(255 0 0 / 0.003)", seen.clone())
+            ("-webkit-text-stroke: 1px red", ""), ("-webkit-text-stroke: 0.01px red", "BV5013 -webkit-text-stroke"), ("-webkit-text-stroke: 1px", ""), ("-webkit-text-stroke: 1px rgb(255 0 0 / 0.003)", "")
             ("-webkit-text-stroke: 0 red", ""), ("-webkit-text-stroke: 1px transparent", ""), ("-webkit-text-stroke: 1px rgb(255 0 0 / 0.001)", ""), ("-webkit-text-stroke: 1px; color: transparent", "")
-            ("-webkit-text-stroke: 1px red; -webkit-text-fill-color: transparent", seen.clone()), ("-webkit-text-stroke: 1px red; color: transparent", seen.clone())
+            ("-webkit-text-stroke: 1px red; -webkit-text-fill-color: transparent", ""), ("-webkit-text-stroke: 1px red; color: transparent", "")
             // Letters can reach out of their box, so its place does not count.
-            ("-webkit-text-stroke: 1px red; margin-left: -300px", seen.clone())
+            ("-webkit-text-stroke: 1px red; margin-left: -300px", "")
             // The background shows under a clear line too.
             ("-webkit-text-stroke: 1px transparent; background: red; background-clip: text", "$seen, $cut"), ("-webkit-text-stroke: 0 red; background: red; background-clip: text", cut.clone()), ("-webkit-text-stroke: 1px transparent; background: red", "")
         ] {
