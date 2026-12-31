@@ -130,7 +130,10 @@ priv fn has_effect(text: str, spaces: KeptSpaces, is_flex: bool) -> bool {
 priv fn fill(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
     let (made, has_line, holders) = styles_in(t, at, mut b)
     if b.boxes[at].content == .Lines { return paragraph(t, images, faces, at, .None, mut b) }
-    if !holders.is_empty() { check_holders(t, made, holders, at, mut b) }
+    if !holders.is_empty() {
+        check_holders(t, made, holders, at, mut b)
+        if !b.boxes[at].holds_blocks { check_boxes_beside(t, at, mut b) }
+    }
     let nth = 0u64
     let is_flex = b.boxes[at].content == .Flex
     // Places in `made`.

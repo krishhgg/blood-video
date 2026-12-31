@@ -156,6 +156,7 @@ priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, t
     find_blank_starts(mut p)
     check_images(p, mut b)
     check_frames(p, mut b.found)
+    warn_isolated(t, p, mut b.found)
     b.boxes[at].paragraph = move p
 }
 
@@ -165,6 +166,29 @@ priv fn style_in_line(n: Node, place: u64, at: u64, look: u64, p: Paragraph, mut
     let owner = b.boxes[at].owner
     [Made { place, style: child_style(n, place, owner, mut b) }]
 }
+
+/// Warns about inline elements that isolate their text, if there is something in the text outside of them, or a line
+/// feed anywhere. Chromium does not kern across their sides, and an empty line in one can have another height:
+/// `testdata/isolates.txt`.
+priv fn warn_isolated(t: Tree, p: Paragraph, mut found: Findings) {
+    // Everything is in the elements that start before the first content and end after the last.
+    let first = p.parts.find_index({ part => !(part is .Open { .. }) && !is_beside_nothing(part) }) ?? p.parts.len()
+    let last = p.parts.len()
+    let has_feed = p.text.contains("\n")
+    while last > 0 && (p.parts[last - 1] is .Close { .. } || is_beside_nothing(p.parts[last - 1])) { last -= 1 }
+    for k in 0..p.parts.len() {
+        let .Open { look, .. } = p.parts[k] else { continue }
+        // `after` is the part after the end.
+        if !has_feed && k < first && p.after[k] > last { continue }
+        let n = t.node(p.looks[look].place)
+        if !isolates_text(n) { continue }
+        let (feature, fix) = if is_block_tag(n) { ("<${n.text}> with `display: inline`", "Use a `<span>` instead.") } else { ("dir on an inline element", "Remove the `dir`. All text goes from left to right without it.") }
+        found.warning("BV5013", feature, "Chromium sets its text apart from what is beside it, so the picture may differ. Look at its start and end: the space between two letters, a line break or the height of the line can be different", n.source, fix)
+    }
+}
+
+/// White space without effect, or an absolute box.
+priv fn is_beside_nothing(part: Part) -> bool { part is .Blank { .. } || part is .Box { .. } }
 
 /// For each part that starts an inline element, the part after its end. For the others, the next one.
 priv fn after_elements(parts: Vec<Part>) -> Vec<u64> {

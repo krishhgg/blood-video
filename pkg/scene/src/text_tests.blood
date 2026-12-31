@@ -319,6 +319,59 @@ test "blocks in inline elements are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("blocks-in-elements.txt")? == (394, 61, 0) }
 }
 
+/// 52 of them have a `vertical-align` that moves an empty piece on a line with something else, which is reported.
+test "an element with a vertical-align around a block is as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("aligned-blocks.txt")? == (100, 52, 0) }
+}
+
+/// 59 differ from Chromium. Each of them has the warning, and 52 others.
+test "text beside an element that isolates it is as in Chromium or has a warning" {
+    provide { std.sys.Host } {
+        let lines = [l.clone() for l in std.sys.Fs.read_text("pkg/scene/testdata/isolates.txt")?.lines()]
+        let fonts = faces()?
+        let (warned, off) = (0u64, 0u64)
+        let silent: Vec<str> = []
+        for i in 0..lines.len() / 3 {
+            let (t, laid) = lay_out_page(fonts, lines[3 * i], 640, 360)?
+            assert laid.found.list.all({ d => d.code == "BV5013" && d.severity == .Warning })
+            let has_warning = !laid.found.list.is_empty()
+            if has_warning { warned += 1 }
+            if text_miss(t, laid, lines[3 * i + 1], lines[3 * i + 2])? != .Some(0.0) {
+                off += 1
+                if !has_warning { silent.push(lines[3 * i].clone()) }
+            }
+        }
+        assert silent == []
+        assert (lines.len() / 3, warned, off) == (136, 111, 59)
+    }
+}
+
+/// 70 have a box whose place depends on text on the other side of an element's start or end, which is reported.
+test "an absolute box beside an element with a block in it is as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("boxes-by-blocks.txt")? == (100, 70, 0) }
+}
+
+test "what is beside an element with a block in it is checked with the rules of a style sheet" {
+    provide { std.sys.Host } {
+        let fonts = faces()?
+        for (css, html, report) in [
+            ("b { vertical-align: 6px }", "a<b><div>b</div></b>", "BV5001 a block in an inline element")
+            ("div { vertical-align: 6px } b { vertical-align: inherit }", "a<b><div>b</div></b>", "BV5001 a block in an inline element")
+            ("b { vertical-align: top }", "a<b><div>b</div></b>", "")
+            ("i { position: absolute }", "a<b><i>x</i><div>b</div></b>", "BV5001 position: absolute")
+            ("i { position: absolute; left: 0; top: 0 }", "a<b><i>x</i><div>b</div></b>", "")
+            ("p { display: inline; position: absolute }", "a<b><p>x</p><div>b</div></b>", "BV5001 position: absolute")
+            ("h1 { display: inline }", "a<h1>b</h1>", "BV5013 <h1> with `display: inline`")
+        ] {
+            let t = Tree.new()
+            t.apply(operations("<div>$html</div>"))?
+            let sheets = Sheets.read([("1.css", "* { font-family: Poppins; font-size: 20px; font-weight: 400; font-style: normal; line-height: 1.5; margin: 0 } $css")], false, 640, 360)
+            let reports = ["${d.code} ${d.feature}" for d in lay_out(t, [], fonts, 640, 360, sheets).found.list]
+            assert "$css $html: ${std.text.join(reports, ", ")}" == "$css $html: $report"
+        }
+    }
+}
+
 /// 5 of them have something that is reported.
 test "sizes that follow from the contents are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("content-sizes.txt")? == (478, 5, 0) }
@@ -386,6 +439,11 @@ test "text that we cannot set as Chromium does is refused" {
             // A block in an inline element, and absolute boxes that refer to one.
             ("", "a<span>c<div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span><div>b</div>c</span>a", "BV5001 a block in an inline element"), ("", "a<span><div>b</div></span>c", ""),
             ("", "a<span style=\"line-height: 3\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"line-height: 3\"><div>b</div></span>a", "BV5001 a block in an inline element"), ("", "a<span><span style=\"font-size: 30px\"><div>b</div></span></span>", "BV5001 a block in an inline element"),
+            ("", "a<span style=\"vertical-align: 6px\"><div>b</div></span>", "BV5001 a block in an inline element"), ("", "<span style=\"vertical-align: 6px\"><div>b</div></span>a", "BV5001 a block in an inline element"), ("", "a<span><span style=\"vertical-align: middle\"><div>b</div></span></span>", "BV5001 a block in an inline element"),
+            ("", "<span style=\"vertical-align: 6px\"><div>b</div></span>", ""), ("", "a<span style=\"vertical-align: top\"><div>b</div></span>", ""),
+            // The same with a value from outside.
+            ("vertical-align: 6px", "a<span style=\"vertical-align: inherit\"><div>b</div></span>", "BV5001 a block in an inline element"), ("vertical-align: 6px", "<span style=\"vertical-align: inherit\"><div>b</div></span>", ""), ("vertical-align: 6px", "a<span><div>b</div></span>", ""),
+            ("", "a<span style=\"vertical-align: 6px\"><span style=\"vertical-align: inherit\"><div>b</div></span></span>", "BV5001 a block in an inline element"), ("vertical-align: 6px", "a<span><span style=\"vertical-align: inherit\"><div>b</div></span></span>", ""),
             // An italic file has heights of its own.
             ("", "a<span style=\"font-style: italic\"><div style=\"font-style: normal\">b</div></span>", "BV5001 a block in an inline element"),
             ("", "<span style=\"line-height: 3\"><div>b</div></span>", ""), ("", "<div>c</div><span style=\"line-height: 3\"><div>b</div></span><div>c</div>a", ""), ("", "<span style=\"padding: 1px\"><div>b</div></span>", "BV5001 a block in an inline element"),
@@ -400,6 +458,12 @@ test "text that we cannot set as Chromium does is refused" {
             ("", "<span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>a", "BV5001 position: absolute"), ("", "<span>a<div>c</div><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>", "BV5001 position: absolute"),
             ("", "a<span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span><div>c</div></span>", "BV5001 position: absolute"), ("", "<span><div>c</div><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span></span>a", "BV5001 position: absolute"),
             ("", "a<div>c</div><span><span style=\"position: relative\"><div>b</div><div style=\"position: absolute; left: 0; top: 0\">x</div></span><div>c</div></span>", ""),
+            // An absolute box and text with the start or end of an element with a block between them.
+            ("", "<span>a<div>b</div>c</span><span style=\"position: absolute\">x</span>", "BV5001 position: absolute"), ("", "<span>a<div>b</div>c</span> <span><span style=\"position: absolute\">x</span><div>b</div></span>", "BV5001 position: absolute"), ("", "a<span><span style=\"position: absolute\">x</span><div>b</div></span>", "BV5001 position: absolute"), ("text-align: center", "<span style=\"position: absolute\">x</span><span>a<div>b</div></span>", "BV5001 position: absolute"), ("", "<div style=\"position: absolute\">x</div><span>a<div>b</div></span>", "BV5001 position: absolute"), ("", "<span>a<div>b</div>c</span><span style=\"position: absolute; left: 1px\">x</span>", "BV5001 position: absolute"), ("", "<span>a<div>b</div>c</span><span style=\"position: absolute; left: 1px; top: 1px\">x</span>", ""), ("", "<span style=\"position: absolute\">x</span><span>a<div>b</div></span>", ""), ("", "<span>a<div>b</div></span><span style=\"position: absolute\">x</span>", ""), ("", "<span>a<div>b</div>c</span><div style=\"position: absolute\">x</div>", ""),
+            // Elements that isolate their text, unless they are alone.
+            ("", "a<div style=\"display: inline\">b</div>", "BV5013 <div> with `display: inline`"), ("", "<h1 style=\"display: inline; margin: 0\">b</h1> a", "BV5013 <h1> with `display: inline`"), ("", "a<span dir=\"ltr\">b</span>", "BV5013 dir on an inline element"),
+            ("", "<div style=\"display: inline\">b</div>", ""), ("", " <span> <div style=\"display: inline\">b</div></span>", ""), ("", "<div style=\"display: inline\">b</div> ", "BV5013 <div> with `display: inline`"), ("", "<div style=\"display: inline\">b<span>c</span></div>", ""), ("", "<div style=\"display: inline\">a<br />b</div>", "BV5013 <div> with `display: inline`"),
+            ("", "a<div style=\"display: inline-block\">b</div>", ""), ("", "a<span>b</span>", ""), ("", "<div dir=\"ltr\">a</div>", ""), ("", "<div style=\"display: inline\">a</div><span></span>", "BV5013 <div> with `display: inline`"),
             // Letters whose case we do not know, and languages with rules of their own.
             ("text-transform: uppercase", "aƒ", "BV5001 text-transform with U+0192"), ("text-transform: uppercase", "aİ", ""), ("text-transform: lowercase", "aİ", "BV5001 text-transform with U+0130"),
             ("text-transform: capitalize", "aƒ", "BV5001 text-transform with U+0192"), ("text-transform: capitalize", "ƒ<span>a</span>", "BV5001 text-transform with U+0192"),
