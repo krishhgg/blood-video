@@ -9,7 +9,7 @@ priv fn turn_by(angle: f64) -> bvideo.contract.Command {
     transform(bvideo.contract.Transform { a: c, b: s, c: -s, d: c, e: 0.0, f: 0.0 })
 }
 
-/// A white box in this clip on black, and the same path filled with white in a clip with the box around it.
+/// A white box in this clip on black, and the same path filled with white in a clip with the box around it, which is rounded outwards.
 priv fn cut_and_filled(words: [str], rule: bvideo.contract.FillRule, around: Vec<bvideo.contract.Command>) -> (Vec<u8>, Vec<u8>) needs { std.tasks.Tasks } fails { Error } {
     let black = fill(box(0.0, 0.0, 40.0, 40.0), 0x000000)
     let cut: Vec<bvideo.contract.Command> = [black.clone()]
@@ -22,8 +22,8 @@ priv fn cut_and_filled(words: [str], rule: bvideo.contract.FillRule, around: Vec
     cut.push(fill(box(-100.0, -100.0, 300.0, 300.0), WHITE))
     cut.push(.PopClipPath)
     let around_it = bounds_of_path(segments_of(words), IDENTITY)
-    let (left, top) = (around_it.from.x.to_f32(), around_it.from.y.to_f32())
-    filled.push(.PushClip { shape: rounded(box(left, top, around_it.to.x.to_f32() - left, around_it.to.y.to_f32() - top), 0.0, 0.0, 0.0, 0.0) })
+    let (left, top) = (around_it.from.x.floor().to_f32(), around_it.from.y.floor().to_f32())
+    filled.push(.PushClip { shape: rounded(box(left, top, around_it.to.x.ceil().to_f32() - left, around_it.to.y.ceil().to_f32() - top), 0.0, 0.0, 0.0, 0.0) })
     filled.push(filled_path(words, rule, WHITE, 1.0))
     filled.push(.PopClip)
     for c in around { if c is .PushTransform { .. } {
@@ -49,6 +49,19 @@ test "a clip along a path leaves what a FillPath covers in the box around it" {
                     assert (words[0].clone(), cut == filled) == (words[0].clone(), true)
                 }
             }
+        }
+    }
+}
+
+test "a side between two pixels cuts once, and twice if a transform moves it there" {
+    provide { std.tasks.PoolTasks } {
+        // Its left side is at x, and a quarter of the column there is outside. Chromium on Linux arm64 leaves 0.753, 0.565 and 0.376 of
+        // the colour in such columns, of 0.75, 0.5625 and 0.375: docs/drawing.md, "Polygons as a clip".
+        let along: fn(str) -> [str; 5] = { x => ["M$x,4", "L25,4", "L36,34", "L$x,34", "Z"] }
+        let moved_by: fn(f32) -> Vec<bvideo.contract.Command> = { x => [transform(bvideo.contract.Transform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: x, f: 0.0 })] }
+        for (x, around, share) in [("10.25", moved_by(0.0), 0.75f64), ("10", moved_by(0.25), 0.5625), ("10.25", moved_by(0.25), 0.375), ("10.75", moved_by(0.25), 0.0), ("10", moved_by(0.0), 1.0)] {
+            let red = red_at(cut_and_filled(along(x), .NonZero, around)?.0, 10, 20).to_f64()
+            assert "$x $share ${(red - share * 255.0).abs() <= 2.0}" == "$x $share true"
         }
     }
 }
@@ -88,11 +101,11 @@ test "a clip along a path without an area leaves nothing" {
 
 test "a clip along a path is one more factor, and its pop ends it" {
     provide { std.tasks.PoolTasks } {
-        // Half of the second pixel is in the path, and half in the box around it.
+        // Half of the second pixel is in the path. The box around it is rounded outwards, so it cuts nothing there.
         let half = ["M0,0", "L1.5,0", "L1.5,3", "L0,1", "Z"]
         let black = fill(box(0.0, 0.0, 2.0, 1.0), 0x000000)
-        assert two_reds([black.clone(), clip_along(half, .NonZero), white(), .PopClipPath])? == [255u8, 64]
-        assert two_reds([black.clone(), clip_along(half, .NonZero), clip_along(half, .NonZero), white(), .PopClipPath, .PopClipPath])? == [255u8, 16]
+        assert two_reds([black.clone(), clip_along(half, .NonZero), white(), .PopClipPath])? == [255u8, 128]
+        assert two_reds([black.clone(), clip_along(half, .NonZero), clip_along(half, .NonZero), white(), .PopClipPath, .PopClipPath])? == [255u8, 64]
         assert two_reds([black.clone(), clip_along(half, .NonZero), .PopClipPath, white()])? == [255u8, 255]
     }
 }

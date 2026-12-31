@@ -158,7 +158,7 @@ For the writer:
 
 **PushClipOutline** is a PushClipPath with a path, for `polygon()`. All of the above holds for it too, except what is said about `shape`.
 
-- **What it leaves.** Each pixel keeps the part that a FillPath with the same `path` and `rule` would cover, under the same transforms. The smallest box around the path, in its own space, cuts like a PushClipPath too. So where a side of this box covers only a part of a pixel, that part counts twice. A subpath that is not closed is closed for this. The path follows the rules of [Paths](#paths), and may have curves.
+- **What it leaves.** Each pixel keeps the part that a FillPath with the same `path` and `rule` would cover, under the same transforms. The smallest box around the path cuts like a PushClipPath too. In the space of the path, before the transforms, its sides are rounded outwards to whole px. So a straight side at 10.25 px cuts once, and one at 10 px that a transform moves by 0.25 px cuts twice. This was read from our own pages in Chromium: on Linux arm64, then checked with fresh ones on Linux x86-64, see [drawing.md](../drawing.md#polygons-as-a-clip). A subpath that is not closed is closed for this. The path follows the rules of [Paths](#paths), and may have curves.
 - **A path that is nothing but one upright box** in its own space is the PushClipPath with this box, and nothing more.
 - **`rule`** is 1 for nonzero and 2 for even-odd, as in a FillPath, and as the first word of `polygon()` in CSS. In a polygon that crosses itself, such as a star drawn in one line, nonzero keeps the middle and even-odd leaves it out.
 - **Edges on the border between two pixels** cut neither of them, and two parts of a path that meet there leave no seam.
