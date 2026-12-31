@@ -11,7 +11,7 @@ import { type ApiPackage, readApiPackage } from "./api-package.ts";
 import { type Asset, byText, describeAsset, isImportableAsset, isInside, realLocation, toPosix, walk } from "./assets.ts";
 import { browserChecks, type Question } from "./browser-checks.ts";
 import { BROWSER_FIX, CODES, type Diagnostic, type Explanation, customJsx, fromEsbuild, locate, problem, type SourcePosition } from "./diagnostics.ts";
-import { readConfig } from "./bundler-settings.ts";
+import { postcssSettings, readConfig } from "./bundler-settings.ts";
 import { type LockedFamily, missingLicenses, readFontLock } from "./font-lock.ts";
 import { googleFontModule, googleFontPath } from "./google-fonts.ts";
 import { carriesMap, dataText, readDataText, withoutInlineMaps } from "./inline-maps.ts";
@@ -941,10 +941,12 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
   const lock = readFontLock(root);
   const styleAssets: Import[] = [];
   const loaded = new Set<string>();
-  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING, options.projectTailwind) };
+  const context: Context = { root, readable, entry, publicFolder, isPublicFolderSure, api, own: new OwnFiles(api), assets: new Map(), styleAssets, fonts: lock.families, loaded, tailwind: new Tailwind(root, readable, styleAssets, loaded, TAILWIND.fix, RESOLVING, options.projectTailwind, config.tailwindSettings) };
   // Who accepts a missing override may not know that files come from another folder. So that is still said.
   const ofConfig = options.ignoreBundlerSettings ? publicFolders.map((one): Diagnostic => ({ ...one, severity: "warning" })) : [...ignored, ...publicFolders];
   const settings = [...setWarnings, ...ofConfig, ...lock.problems];
+  /** They depend on where the stylesheets lie, so this comes after the first build, whether it was good or not. */
+  const addPostcss = () => void (config.usesPostcss && !options.ignoreBundlerSettings && settings.push(...postcssSettings(root, readable, [...loaded].filter((file) => /\.css$/i.test(file)))));
   const linesOf = linesIn(root);
   const build: Build = async (stdin, { banner, footer }, plugins) => {
     const temp = mkdtempSync(join(tmpdir(), "blood-video-bundle-"));
@@ -1042,8 +1044,11 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
       first = outputOf(second);
     }
   } catch (error) {
+    addPostcss();
     return fail(...withTailwindErrors(context, failures(context, error, (message) => withoutMark(root, message))).map((found) => explainMissing(root, found)), ...settings);
   }
+
+  addPostcss();
 
   // The parts of react-dom are made up here.
   const inputNames = Object.keys(built.metafile.inputs).filter((path) => !path.startsWith(`${OWN}:`) || !isPartOfReactDom(path.slice(OWN.length + 1))).sort(byText);

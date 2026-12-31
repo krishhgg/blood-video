@@ -82,4 +82,6 @@ test "the advice to use the project's Tailwind has the whole command" {
     let one = bvideo.render.problem("BV1013", "a.css", "it is for Tailwind 3", .Some("Use --project-tailwind. Then its code runs."))
     let shown = with_whole_command([bvideo.render.Found { frame: .None, diagnostic: one }], "npx blood-video render A --project-tailwind")
     assert shown.len() == 1 && shown[0].diagnostic.fix == "Use `npx blood-video render A --project-tailwind`. Then its code runs."
+    let both = "If it is for Tailwind 3, try --project-tailwind --ignore-bundler-settings. For anything else: pass --ignore-bundler-settings."
+    assert whole_command_in(both, "npx blood-video render A --project-tailwind") == "If it is for Tailwind 3, try `npx blood-video render A --project-tailwind --ignore-bundler-settings`. For anything else: pass --ignore-bundler-settings."
 }

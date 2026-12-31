@@ -149,6 +149,8 @@ These are left out, unless a line of `@source` says otherwise: `node_modules` an
 
 **A file of the bundle is not searched because it is in the bundle.** A package in `node_modules` has no rules in Tailwind either unless `@source` names it, and with them the picture would be another one. A class that is put together while the video runs, such as `` `p-[${size}px]` ``, has no rule either, as in Tailwind. It stays on the element.
 
+An override in `remotion.config.ts` that is only `enableTailwind` from `@remotion/tailwind-v4` is no error, because the bundler does the same: `Config.overrideWebpackConfig(enableTailwind)`, or in a function that only returns `enableTailwind(config)`. The documentation of that package shows the second one. With anything else in it, the override is still BV1016, and also if it is not certain that the call runs, such as in a function or behind a condition. As in Remotion 4.0.550, the project's settings for PostCSS are not read with it.
+
 A remote `@import` moves to the start of the sheet, because it counts only there.
 
 ### Tailwind 3
@@ -162,7 +164,11 @@ We have no copy of version 3, because two of its packages are under Apache 2.0. 
 - **The files in `content`** are found by the search below, so a folder outside of the project needs `--also-read`. Version 3 gets only their text. A pattern with a group such as `+(a|b)` is an error.
 - **An `@import` moves before all rules,** as `css-loader` does it. Another sheet is compiled by itself.
 - **Not done:** `autoprefixer` and `postcss-preset-env`, which `@remotion/tailwind` also runs. They rewrite CSS for old browsers. In 176 pictures of common classes they changed nothing in Chrome.
-- An override in `remotion.config.ts` that switches Tailwind on is still BV1016, and needs `--ignore-bundler-settings` too.
+- **The override in `remotion.config.ts`** that is only `enableTailwind` from `@remotion/tailwind` needs no option of its own, in the same forms as the one for version 4. It can have `configLocation` as a plain text, which starts at the project's folder. `@config` in a sheet comes before it. `path.join(__dirname, …)` is still BV1016: in Remotion 4.0.550, `__dirname` is not the project's folder there, and the bundle stops.
+- **An override that somebody wrote by hand** is not recognised, so it is BV1016. If the project has version 3 installed, the message names `--project-tailwind --ignore-bundler-settings`. Then Tailwind 3 compiles the sheets, and the rest of the override is left out, whatever it does.
+- **Remotion uses the project's settings for PostCSS with this override,** and this bundler does not. So with it, such settings are BV1016, except if they have only `tailwindcss` and `autoprefixer` without options.
+  - It looks from the folder of each stylesheet upwards, also above the project, and takes the first folder that has any: `postcss.config.*`, `.postcssrc*`, `.config/postcssrc*`, or `postcss` in `package.json`. Recorded with `remotion bundle` 4.0.550 for `.js`, `.cjs`, `.mjs` and `.ts`, `.postcssrc`, `.postcssrc.json`, `.postcssrc.js`, `.config/postcssrc.json` and `package.json`, and for one folder above the project. Other endings count here too.
+  - Here every one in that folder has to be usual, so nobody has to know which comes first. A file outside of the project is not read, only named, unless `--also-read` allows it. In a `package.json` above the project, only `postcss` is looked at.
 
 Tested with 3.4.19: `npm --prefix packages/dev-bundler/test/tailwind-3 ci --ignore-scripts` installs it for the tests.
 

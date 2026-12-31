@@ -33,9 +33,16 @@ priv fn no_result(stderr: str) -> bvideo.render.Stopped {
     bvideo.render.stopped(bvideo.render.problem("BV1031", "bundler", "it stopped without a result$why", fix))
 }
 
+/// The bundler writes these two side by side if only both together help.
+priv const BOTH: str = "--project-tailwind --ignore-bundler-settings"
+
 /// The bundler does not know the command that somebody has typed. So its advice to use this option gets the whole command.
+priv fn whole_command_in(fix: str, command: str) -> str {
+    if fix.contains(BOTH) { fix.replace(BOTH, "`$command --ignore-bundler-settings`") } else { fix.replace("--project-tailwind", "`$command`") }
+}
+
 priv fn with_whole_command(found: Vec<bvideo.render.Found>, command: str) -> Vec<bvideo.render.Found> {
-    [bvideo.render.Found { diagnostic: bvideo.contract.Diagnostic { fix: one.diagnostic.fix.replace("--project-tailwind", "`$command`"), ..one.diagnostic.clone() }, ..one.clone() } for one in found]
+    [bvideo.render.Found { diagnostic: bvideo.contract.Diagnostic { fix: whole_command_in(one.diagnostic.fix, command), ..one.diagnostic.clone() }, ..one.clone() } for one in found]
 }
 
 /// Bundles `entry` into `folder`.

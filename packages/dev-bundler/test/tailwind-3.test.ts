@@ -220,3 +220,104 @@ test("anything else in the settings is an error with its place", async () => {
     assert.match(error.detail.message, message, code);
   }
 });
+
+const HEAD = 'import { Config } from "@remotion/cli/config";\nimport { enableTailwind } from "@remotion/tailwind";\n';
+/** The spelling of the documentation. */
+const ON = `${HEAD}Config.overrideBundlerConfig((currentConfiguration) => {\n  return enableTailwind(currentConfiguration);\n});\n`;
+const located = (path: string) => `${HEAD}Config.overrideWebpackConfig((c) => enableTailwind(c, { configLocation: ${path} }));\n`;
+
+test("the override that only turns on Tailwind 3 needs no other option than --project-tailwind", { skip }, async (t) => {
+  for (const config of [ON, `${HEAD}Config.overrideWebpackConfig(enableTailwind);\n`, `${HEAD}{\n  Config.overrideWebpackConfig(enableTailwind);\n}\n`, `${HEAD.replace("enableTailwind", "enableTailwind as on")}Config.setCodec("h264");\nConfig.overrideWebpackConfig((c) => on(c));\n`]) {
+    assert.match(good(await run(film(t, ALL, { "remotion.config.ts": config }))).css, /rgb\(17 34 51/, config);
+  }
+  // One error, and its advice is the whole way out.
+  const without = await run(film(t, ALL, { "remotion.config.ts": ON }), { projectTailwind: false });
+  assert.deepEqual(errors(without), [["BV1013", "@tailwind base", "src/in.css:1:1"]]);
+  assert.match(without.diagnostics[0]!.fix, /^Use --project-tailwind\. /);
+});
+
+test("the settings that the override names are read, and those of the sheet come first", { skip }, async (t) => {
+  const other = { "style/tw.js": CONFIG.replace("#112233", "#445566"), "remotion.config.ts": located('"./style/tw.js"') };
+  assert.match(good(await run(film(t, ALL, other))).css, /rgb\(68 85 102/);
+  assert.match(good(await run(film(t, `@config "../tailwind.config.js";\n${ALL}`, other))).css, /rgb\(17 34 51/);
+  assert.deepEqual(errors(await run(film(t, ALL, { "remotion.config.ts": located('"./gone.js"') }))), [["BV1004", "configLocation", "remotion.config.ts:3:57"]]);
+  const outside = film(t, ALL, { "../project-2/tw.js": CONFIG, "remotion.config.ts": located('"../project-2/tw.js"') });
+  assert.deepEqual(errors(await run(outside)), [["BV1020", "configLocation", "remotion.config.ts:3:57"]]);
+  good(await run(outside, { alsoRead: ["../project-2"] }));
+});
+
+test("an override that does more, or that this cannot follow, is still an error", { skip }, async (t) => {
+  const error = [["BV1016", "overrideWebpackConfig", "remotion.config.ts:3:8"]];
+  for (const code of [
+    "Config.overrideWebpackConfig((c) => enableTailwind({ ...c, cache: false }));",
+    // In Remotion 4.0.550 __dirname is not the project's folder there, and it stops too.
+    'Config.overrideWebpackConfig((c) => enableTailwind(c, { configLocation: __dirname + "/tw.js" }));',
+    'Config.overrideWebpackConfig((c) => enableTailwind(c, { configLocation: "./tw.js", more: 1 }));',
+    'Config.overrideWebpackConfig((c) => enableTailwind(c, { configLocation: "./a.js" }));\nConfig.overrideWebpackConfig((c) => enableTailwind(c, { configLocation: "./b.js" }));',
+    // Nobody knows whether these are called.
+    ...["if (process.env.NOPE) @", "process.env.NOPE && @", "export function f() {\n@\n}", "export const f = () => @", "for (const a of [1]) @", "class A { static {\n@\n} }", "try {\n@\n} catch {}"].map((around) => around.replace("@", "Config.overrideWebpackConfig(enableTailwind);")),
+    'Config.overrideWebpackConfig((c) => enableTailwind(c));\nimport { enableTailwind as four } from "@remotion/tailwind-v4";\nConfig.overrideWebpackConfig(four);',
+  ]) assert.deepEqual(errors(await run(film(t, ALL, { "remotion.config.ts": `${HEAD}${code}\n` }))).map(([code, feature, at]) => [code, feature, at?.split(":")[0]]), [["BV1016", "overrideWebpackConfig", "remotion.config.ts"]], code);
+  // The rules of version 4 are not those that the override asks for.
+  const four = film(t, '@import "tailwindcss";\n', { "remotion.config.ts": `${HEAD}Config.overrideWebpackConfig(enableTailwind);\n`, "node_modules/tailwindcss/package.json": '{ "name": "tailwindcss", "version": "4.3.5" }' }, false);
+  assert.deepEqual(errors(await run(four, { projectTailwind: false })), error);
+});
+
+test("the error for an override written by hand names the options that compile Tailwind 3 without it", { skip }, async (t) => {
+  const byHand = { "remotion.config.ts": 'import { Config } from "@remotion/cli/config";\nConfig.overrideWebpackConfig((c) => ({ ...c, module: { rules: [{ test: /\\.css$/, use: ["postcss-loader"] }] } }));\n' };
+  const advice = async (root: string) => {
+    const result = await run(root, { projectTailwind: false });
+    assert.deepEqual(errors(result).filter(([code]) => code === "BV1016"), [["BV1016", "overrideWebpackConfig", "remotion.config.ts:2:8"]]);
+    return result.diagnostics.find(({ code }) => code === "BV1016")!.fix;
+  };
+  const root = film(t, ALL, byHand);
+  assert.match(await advice(root), /^If it is for Tailwind 3, try --project-tailwind --ignore-bundler-settings\. .* the rest of the override is left out\. .*compilerOptions\.paths/);
+  // And they work.
+  assert.match(good(await run(root, { ignoreBundlerSettings: true })).css, /rgb\(17 34 51/);
+  // Where they would not work, they are not named.
+  assert.match(await advice(film(t, ALL, byHand, false)), /^Move path aliases .* Tailwind or PostCSS/);
+  for (const version of ["4.3.5", "3.5.0-beta.1"]) {
+    const other = film(t, ALL, { ...byHand, "node_modules/tailwindcss/package.json": JSON.stringify({ name: "tailwindcss", version }) }, false);
+    assert.match(await advice(other), /^Move path aliases /, version);
+  }
+});
+
+test("settings for PostCSS beside it are an error, except for the two plugins that every project has", { skip }, async (t) => {
+  const beside = (text: string, config = ON) => run(film(t, ALL, { "remotion.config.ts": config, "postcss.config.js": text }));
+  good(await beside("// For the website.\nmodule.exports = {\n  plugins: {\n    tailwindcss: {},\n    autoprefixer: {},\n  },\n};\n"));
+  good(await beside("export default { plugins: { 'tailwindcss': {}, 'autoprefixer': {} } }"));
+  const error = [["BV1016", "postcss.config.js", "postcss.config.js:1:1"]];
+  for (const text of ["module.exports = { plugins: { tailwindcss: {}, autoprefixer: {}, cssnano: {} } };", 'module.exports = { plugins: { tailwindcss: { config: "./b.js" }, autoprefixer: {} } };', "module.exports = make();"]) assert.deepEqual(errors(await beside(text)), error, text);
+  // Every file counts, and package.json too.
+  const usual = "module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };";
+  const more = (files: Record<string, string>) => run(film(t, ALL, { "remotion.config.ts": ON, ...files }));
+  assert.deepEqual(errors(await more({ "postcss.config.cjs": usual, "postcss.config.js": "module.exports = make();", ".postcssrc.json": "{}" })), [["BV1016", ".postcssrc.json", ".postcssrc.json:1:1"], ...error]);
+  assert.deepEqual(errors(await more({ "package.json": '{\n  "postcss": { "plugins": { "tailwindcss": {}, "cssnano": {} } }\n}' })), [["BV1016", "postcss in package.json", "package.json:2:3"]]);
+  good(await more({ "package.json": '{ "postcss": { "plugins": { "tailwindcss": {}, "autoprefixer": {} } } }' }));
+  const linked = film(t, ALL, { "remotion.config.ts": ON, "../outside/postcss.js": usual });
+  symlinkSync("../outside/postcss.js", join(linked, "postcss.config.js"));
+  assert.deepEqual(errors(await run(linked)), error);
+  good(await run(film(t, ALL, { "remotion.config.ts": ON, "postcss.config.js": "module.exports = make();" }), { ignoreBundlerSettings: true }));
+});
+
+test("settings for PostCSS count from the folder of each stylesheet upwards, as Remotion looks for them", { skip }, async (t) => {
+  // Recorded with `remotion bundle` 4.0.550 and a plugin in each place that leaves a mark.
+  const usual = "module.exports = { plugins: { tailwindcss: {}, autoprefixer: {} } };";
+  const at = (name: string) => [["BV1016", name, `${name}:1:1`]];
+  const inside = (files: Record<string, string>) => film(t, "", { "remotion.config.ts": ON, "src/index.ts": START.replace("./in.css", "./look/all.css"), "src/look/all.css": ALL, ...files });
+  assert.deepEqual(errors(await run(inside({ "src/look/postcss.config.js": "module.exports = make();" }))), at("src/look/postcss.config.js"));
+  // The first folder that has any decides.
+  good(await run(inside({ "src/look/postcss.config.js": usual, "postcss.config.js": "module.exports = make();" })));
+  assert.deepEqual(errors(await run(inside({ "src/look/package.json": "{}", ".config/postcssrc.json": "{}" }))), at(".config/postcssrc.json"));
+  // One that no stylesheet of the film finds does nothing.
+  good(await run(inside({ "site/postcss.config.js": "module.exports = make();" })));
+  // Above the project it is named, and not read.
+  const above = inside({ "../postcss.config.mjs": usual });
+  assert.deepEqual(errors(await run(above)), at("../postcss.config.mjs"));
+  good(await run(above, { alsoRead: [".."] }));
+  const closed = inside({ "../package.json/in.txt": "-" }); // A folder of that name cannot be read as a file, for any user.
+  assert.deepEqual(errors(await run(closed)).map(([code, feature]) => [code, feature]), [["BV1016", "postcss in ../package.json"]]);
+  assert.deepEqual(errors(await run(inside({ "postcss.config.js/in.txt": "-" }))), at("postcss.config.js"));
+  // A film that does not bundle says both.
+  assert.deepEqual(errors(await run(inside({ "src/Film.tsx": 'import "./none";\n' + FILM, "postcss.config.js": "module.exports = make();" }))).map(([code]) => code).sort(), ["BV1004", "BV1016"]);
+});

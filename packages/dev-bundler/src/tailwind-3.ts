@@ -5,7 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { createRequire, type SourceMapPayload } from "node:module";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { isInside, toPosix } from "./assets.ts";
-import type { Explanation } from "./diagnostics.ts";
+import type { Explanation, SourcePosition } from "./diagnostics.ts";
 import { readable as decoded } from "./loader.ts";
 import { realPath } from "./real-path.ts";
 import { type Data, NotPlain, readSettings, safeForThree, type Settings } from "./tailwind-3-settings.ts";
@@ -54,6 +54,12 @@ export interface Made {
   plain(words: string[]): Promise<string>;
 }
 
+/** Settings that remotion.config.ts names, and where. */
+export interface Named {
+  path: string;
+  at: SourcePosition;
+}
+
 interface Job {
   root: string;
   file: string;
@@ -62,6 +68,8 @@ interface Job {
   readable: readonly string[];
   /** What else can be done. It goes on after another sentence. */
   advice: string;
+  /** `@config` in the sheet comes before it, as in version 3. */
+  named: Named | null;
   textOf(path: string): string | null;
 }
 
@@ -92,7 +100,7 @@ function contentOf(settings: Settings, file: string): { patterns: string[]; own:
   return { patterns, own, isRelative: isObject(content) && content["relative"] === true };
 }
 
-export async function compileThree({ root, file, folder, readable, advice, textOf }: Job): Promise<Made> {
+export async function compileThree({ root, file, folder, readable, advice, named, textOf }: Job): Promise<Made> {
   const name = (path: string) => toPosix(relative(root, path));
   const need = createRequire(join(folder, "package.json"));
   const postcss = need("postcss") as PostCss;
@@ -119,6 +127,10 @@ export async function compileThree({ root, file, folder, readable, advice, textO
     take(path === undefined ? "" : resolve(dirname(file), path), "the folder of this stylesheet, in quotes", refuse);
     rule.remove();
   });
+  if (config === null && named !== null) {
+    const { path, at } = named;
+    take(path, "the project's folder", (detail) => new Wrong(join(root, at.file), { ...detail, feature: "configLocation" }, at.line, at.column - 1));
+  }
   const usual = NAMES.map((one) => join(root, one)).find(isFile);
   if (config === null && usual !== undefined) take(usual, "the project's folder", (detail) => new Wrong(file, { ...detail, feature: basename(usual) }));
 
