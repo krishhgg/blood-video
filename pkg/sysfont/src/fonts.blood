@@ -1,0 +1,138 @@
+/// The fonts that are installed on the computer.
+namespace bvideo.sysfont
+
+/// A font as fontconfig describes it. A file can hold several.
+@derive(Eq, Show)
+pub struct Font {
+    /// The first one is its usual name.
+    pub families: Vec<str>
+    /// Its PostScript name. Empty for a variable font.
+    pub name: str
+    /// As fontconfig says it, such as `TrueType`, `CFF` or `Type 1`.
+    pub format: str
+    pub path: str
+    /// Which font of the file. Above 0xFFFF it is a named instance of a variable font.
+    pub index: u32
+    /// On fontconfig's scale: 80 is regular, 200 bold. -1 for a variable font without a weight of its own.
+    pub weight: f64
+    /// 0 is upright, 100 italic, 110 oblique.
+    pub slant: i32
+    pub is_coloured: bool
+    pub is_variable: bool
+    /// Why the font cannot be used, if so. Its texts can then be empty. The other fonts are not touched by this, and
+    /// [[Fonts.choose]] is only unsure where this very font could be the one.
+    pub problem: Option<str>
+}
+
+@derive(Eq, Show)
+pub enum Error {
+    /// We only know how a browser chooses fonts on Linux.
+    NotLinux
+    /// `libfontconfig.so.1` is not there, or cannot be loaded.
+    NoLibrary
+    /// It lacks a function that we call.
+    OldLibrary
+    /// It could not read its settings.
+    BadSettings
+    OutOfMemory
+    /// Its list or an answer is broken as a whole. A single bad font has a `Font.problem` instead.
+    BadList { reason: str }
+    /// A font file could not be read.
+    BadFile { path: str }
+}
+
+/// Such a font can have the name that is asked for among those that were not read.
+const TOO_MANY: str = "it has too many family names"
+
+/// All installed fonts, read once. End it with [[Fonts.close]].
+pub linear struct Fonts {
+    priv handle: u64
+    priv fonts: Vec<Font>
+}
+
+/// Reads the list with the settings of the computer.
+pub fn Fonts.open() -> Fonts needs { Library } fails { Error } { Fonts.open_with("")? }
+
+/// The same with another settings file.
+pub fn Fonts.open_with(settings: str) -> Fonts needs { Library } fails { Error } {
+    let problem = 0i32
+    let handle = Library.open(std.bytes.of_str(settings), mut problem)
+    if handle == 0 {
+        match problem {
+            NOT_LINUX => fail Error.NotLinux,
+            NO_LIBRARY => fail Error.NoLibrary,
+            OLD_LIBRARY => fail Error.OldLibrary,
+            BAD_CONFIG => fail Error.BadSettings,
+            OUT_OF_MEMORY => fail Error.OutOfMemory,
+            _ => fail Error.BadList { reason: "the list of fonts is broken or too long" },
+        }
+    }
+    errdefer Library.close(handle)
+    let fonts = Vec.new<Font>()
+    for i in 0..Library.count(handle) { fonts.push(read_font(handle, i)?) }
+    Fonts { handle, fonts }
+}
+
+pub fn Fonts.close(move f: Fonts) needs { Library } {
+    let Fonts { handle, .. } = move f
+    Library.close(handle)
+}
+
+/// The version of fontconfig, as 21500 for 2.15.0.
+pub fn Fonts.version(f: Fonts) -> i32 needs { Library } { Library.version(f.handle) }
+
+/// Every font, also those with a `problem`. A [[Place]] has a number of this list.
+pub fn Fonts.all(f: Fonts) -> [Font] { f.fonts.view_of() }
+
+/// How many fonts have a `problem`.
+pub fn Fonts.count_unusable(f: Fonts) -> u64 {
+    let n = 0u64
+    for font in f.fonts { if font.problem is .Some(_) { n += 1 } }
+    n
+}
+
+/// Whether one of them is of this family.
+pub fn Fonts.has_unusable(f: Fonts, family: str) -> bool {
+    f.fonts.any { font => font.problem is .Some(_) && font.families.any({ name => std.text.eq_fold(name, family) }) }
+}
+
+priv fn read_font(handle: u64, i: u32) -> Font needs { Library } fails { Error } {
+    let raw = RawFont {}
+    if Library.font(handle, i, mut raw) == 0 { fail Error.BadList { reason: "a font is missing from the list" } }
+    let bytes = Vec.filled<u8>(raw.text_len, 0)
+    if Library.text(handle, i, mut bytes) != raw.text_len { fail Error.BadList { reason: "the text of a font changed" } }
+    let problem: Option<str> = match raw.problem {
+        0 => .None,
+        NO_FILE => .Some("it has no file"),
+        NO_FAMILY => .Some("it has no family name"),
+        LONG_TEXT => .Some("a name or its path is too long"),
+        MANY_FAMILIES => .Some(TOO_MANY.clone()),
+        _ => .Some("fontconfig describes it wrongly"),
+    }
+    if raw.index < 0 { problem = .Some("its number in the file is negative") }
+    // Each part has a zero byte after it.
+    let (parts, from) = (Vec.new<str>(), 0u64)
+    for at in 0..bytes.len() {
+        if bytes[at] != 0 { continue }
+        parts.push(try { std.text.from_utf8_slice(bytes[from..at])? } catch {
+            std.Malformed { .. } => {
+                problem = .Some("a name or its path is not UTF-8")
+                ""
+            },
+        })
+        from = at + 1
+    }
+    if parts.len() < 4 { fail Error.BadList { reason: "the text of a font is cut off" } }
+    Font {
+        families: parts.slice(3, parts.len()).filter({ name => name != "" }),
+        name: parts[0].clone(),
+        format: parts[1].clone(),
+        path: parts[2].clone(),
+        index: if raw.index < 0 { 0u32 } else { raw.index.to_u32() },
+        weight: raw.weight,
+        slant: raw.slant,
+        is_coloured: raw.color != 0,
+        is_variable: raw.variable != 0,
+        problem,
+    }
+}

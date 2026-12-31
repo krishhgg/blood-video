@@ -1,0 +1,197 @@
+/// The fonts of the computer that a film uses. The check asks for them, and drawing only takes what the check has found.
+namespace bvideo.render
+
+/// Where fonts come from that the project does not load.
+@derive(Eq, Show)
+pub enum SystemFonts {
+    /// Such a text is an error.
+    Refused
+    /// The fonts that a browser on this computer would take. `settings` is a settings file of fontconfig, or empty for the computer's own.
+    Computer { settings: str }
+    /// Those that the check has found, and no others.
+    Checked
+}
+
+/// A font file for one entry of a list. See `bvideo.scene.Answer`.
+@derive(Eq, Show)
+priv struct InstalledFont { nth: u64, path: str, sha256: [u8; 32], family: str, weight: u32, italic: bool }
+
+/// Everything that is known about a list. `gaps` has the entries whose font cannot be used, and why.
+@derive(Eq, Show)
+priv struct Known { wish: bvideo.scene.FontWish, fonts: Vec<InstalledFont>, gaps: Vec<(u64, str)>, left_out: u64 }
+
+@derive(Eq, Show)
+struct Installed {
+    source: SystemFonts = .Refused
+    known: Vec<Known> = []
+    /// What the frames really use, as the warning says it.
+    used: Vec<str> = []
+}
+
+fn Installed.knows(i: Installed, wish: bvideo.scene.FontWish) -> bool { i.known.any { k => k.wish == wish } }
+
+/// Takes over what another worker has found. All of them ask the same computer.
+fn Installed.join(mut i: Installed, other: Installed) {
+    if other.source != .Refused { i.source = .Checked }
+    for k in other.known { if !i.knows(k.wish) { i.known.push(k.clone()) } }
+    for u in other.used { if !i.used.contains(u) { i.used.push(u.clone()) } }
+}
+
+/// One for the whole film. Its text does not depend on which worker found what.
+fn Installed.warning(i: Installed) -> Option<bvideo.contract.Diagnostic> {
+    if i.used.is_empty() { return .None }
+    let used = i.used.clone()
+    used.sort()
+    let left_out = 0u64
+    for k in i.known { left_out = std.num.max(left_out, k.left_out) }
+    let more = if left_out == 0 { "" } else { ". fontconfig lists $left_out more that cannot be used, also of a family that is asked for" }
+    .Some(bvideo.contract.Diagnostic {
+        severity: .Warning
+        ..problem("BV4011", "fonts of this computer", "the project does not load ${std.text.join(used, ", ")}. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels$more", .Some("Load a font file for each."))
+    })
+}
+
+priv fn listed(family: str) -> bvideo.sysfont.Listed {
+    if family.len() > 2 && family.starts_with("\"") { return .Name { name: family[1..family.len() - 1].clone() } }
+    match family.lower() {
+        "serif" | "sans-serif" | "monospace" | "cursive" | "fantasy" | "system-ui" | "math" | "emoji" | "-webkit-body" => .Generic { name: family.clone() },
+        _ => .Name { name: family.clone() },
+    }
+}
+
+priv fn reason(e: bvideo.sysfont.Error) -> str {
+    match e {
+        .NotLinux => "they are only supported on Linux",
+        .NoLibrary => "libfontconfig.so.1 is not installed",
+        .OldLibrary => "its fontconfig is too old",
+        .BadSettings => "fontconfig cannot read its settings",
+        .OutOfMemory => "there is not enough memory",
+        .BadList { reason } => "fontconfig gave a wrong answer: $reason",
+        .BadFile { path } => "$path cannot be read",
+    }
+}
+
+/// Why a font that the computer names cannot be used, if so.
+priv fn refusal(doubt: Option<str>, f: bvideo.sysfont.Font) -> Option<str> {
+    if doubt is .Some(d) { return .Some("we do not know whether a browser takes it: $d") }
+    if f.is_coloured { return .Some("it has coloured letters, which are not supported") }
+    if f.is_variable { return .Some("it is a variable font, which is not supported") }
+    if f.format != "TrueType" { return .Some("it has ${f.format} outlines, which are not supported") }
+    if f.index != 0 { return .Some("it is in a file with several fonts, which is not supported") }
+    .None
+}
+
+/// Asks the computer about one list.
+priv fn ask(settings: str, wish: bvideo.scene.FontWish) -> Known needs { bvideo.sysfont.Library, std.sys.Fs } fails { bvideo.sysfont.Error } {
+    let found = bvideo.sysfont.look_up(settings, [listed(name) for name in wish.families], wish.weight.to_f64(), wish.italic)?
+    let known = Known { wish: wish.clone(), fonts: [], gaps: [], left_out: found.left_out }
+    for (link, font) in found.fonts {
+        let family = if font.families.is_empty() { font.name.clone() } else { font.families[0].clone() }
+        let why = refusal(link.doubt, font)
+        if why is .Some(w) {
+            known.gaps.push((link.nth, "the computer's font \"$family\" (${font.path}) cannot be used: $w"))
+            continue
+        }
+        let bytes = std.sys.Fs.read(font.path) catch { std.sys.IoError { kind, .. } => {
+            known.gaps.push((link.nth, "the computer's font \"$family\" (${font.path}) cannot be read: ${kind.message()}"))
+            continue
+        } }
+        known.fonts.push(InstalledFont { nth: link.nth, path: font.path.clone(), sha256: std.crypto.sha256(bytes), family, weight: bvideo.sysfont.css_weight(font.weight), italic: font.slant > 0 })
+    }
+    known
+}
+
+/// Whether the style sheets have rules for a family, right or wrong.
+priv fn Worker.has_rules(w: Worker, family: str) -> bool {
+    let (fonts, reports) = w.sheets.fonts_of(family)
+    !fonts.is_empty() || !reports.is_empty()
+}
+
+/// Whether the first family of the list that is not loaded is one of the style sheets. Then the computer is not asked yet.
+priv fn Worker.waits_for_sheet(w: Worker, wish: bvideo.scene.FontWish) -> bool {
+    for family in wish.families {
+        if listed(family) is .Generic { .. } { return false }
+        if !w.faces.any({ f => f.answer is .None && f.family.lower() == family.lower() }) { return w.has_rules(family) }
+    }
+    false
+}
+
+/// Finds the fonts of the computer for these lists. Returns whether layout can go further with them. A family of the style sheets
+/// goes first where it stands in the list, and `Findings.families` asks for it.
+fn Worker.ask_computer(mut w: Worker, wishes: Vec<bvideo.scene.FontWish>) -> bool needs { bvideo.sysfont.Library, std.sys.Fs } {
+    if w.installed.source == .Refused { return false }
+    let has_new = false
+    for wish in wishes {
+        if w.waits_for_sheet(wish) { continue }
+        if w.faces.any({ f => if f.answer is .Some(a) { a.wish == wish } else { false } }) { continue }
+        if !w.installed.knows(wish) {
+            let .Computer { settings } = w.installed.source else { continue }
+            let known = ask(settings, wish) catch { e => Known { wish: wish.clone(), fonts: [], gaps: [(0, "the fonts of this computer cannot be used: ${reason(e)}")], left_out: 0 } }
+            w.installed.known.push(move known)
+        }
+        if w.load_installed(wish) { has_new = true }
+    }
+    has_new
+}
+
+/// Loads the files for a list. One that cannot be loaded becomes a gap. Returns whether there is one that can.
+priv fn Worker.load_installed(mut w: Worker, wish: bvideo.scene.FontWish) -> bool needs { std.sys.Fs } {
+    let .Some(at) = w.installed.known.find_index({ k => k.wish == wish }) else { return false }
+    let known = w.installed.known[at].clone()
+    let (faces, gaps): (Vec<bvideo.scene.Face>, Vec<(u64, str)>) = ([], known.gaps.clone())
+    for f in known.fonts {
+        let i = w.installed_at(f) catch { NotLoaded { why } => {
+            let gap = (f.nth, "the computer's font \"${f.family}\" (${f.path}) cannot be used: $why")
+            if !gaps.contains(gap) { gaps.push(gap) }
+            continue
+        } }
+        faces.push(bvideo.scene.Face { family: f.family.clone(), weight: f.weight, italic: f.italic, sha256: f.sha256, font: w.fonts[i].font.clone(), answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: f.nth }) })
+    }
+    w.installed.known[at].gaps = gaps.clone()
+    let sheets = [name.clone() for name in wish.families if w.has_rules(name)]
+    for face in move faces {
+        let whole = bvideo.scene.Face { answer: .Some(bvideo.scene.Answer { wish: wish.clone(), nth: if face.answer is .Some(a) { a.nth } else { 0 }, gaps: gaps.clone(), sheets: sheets.clone() }), ..move face }
+        w.faces.push(whole.clone())
+        // They stay for all later frames. Only this list uses them.
+        w.sheet_faces.push(move whole)
+    }
+    w.faces.any { f => if f.answer is .Some(a) { a.wish == wish } else { false } }
+}
+
+priv struct NotLoaded { why: str }
+
+/// The place in `fonts` of a file that the check has found.
+priv fn Worker.installed_at(mut w: Worker, f: InstalledFont) -> u64 needs { std.sys.Fs } fails { NotLoaded } {
+    // No address of the project starts like this.
+    let url = "computer:${f.path}"
+    if w.fonts.find_index({ l => l.url == url }) is .Some(i) { return i }
+    let bytes = std.sys.Fs.read(f.path) catch { std.sys.IoError { kind, .. } => fail NotLoaded { why: kind.message() } }
+    if std.crypto.sha256(bytes) != f.sha256 { fail NotLoaded { why: "the file has changed since the check" } }
+    let parsed = font.parse(move bytes) catch {
+        font.Unsupported { feature, at, codepoint, tag } => fail NotLoaded { why: font.Unsupported { feature, at, codepoint, tag }.message() },
+        font.Malformed { table, at, .. } => fail NotLoaded { why: "it is damaged at byte $at of the table \"$table\"" },
+    }
+    if !w.fonts.any({ l => l.sha256 == f.sha256 }) { w.drawer.add_font(f.sha256, 0, parsed.clone()) }
+    w.fonts.push(LoadedFont { url, sha256: f.sha256, font: move parsed })
+    w.fonts.len() - 1
+}
+
+/// Keeps what the frame uses, and reports the lists that have no font.
+fn Worker.note_installed(mut w: Worker, n: u32, laid: bvideo.scene.Findings, mut found: Vec<Found>) {
+    if w.installed.source == .Refused { return }
+    for i in laid.used {
+        let face = w.faces[i]
+        let .Some(a) = face.answer else { continue }
+        let kind = match (face.weight >= 600, face.italic) { (true, true) => " bold italic", (true, false) => " bold", (false, true) => " italic", _ => "" }
+        let asked = if a.wish.families.is_empty() { "text without a `font-family`" } else { "`font-family: ${std.text.join(a.wish.families, ", ")}`" }
+        let text = "\"${face.family}\"$kind for $asked"
+        if !w.installed.used.contains(text) { w.installed.used.push(text) }
+    }
+    for wish in laid.wishes {
+        let feature = if wish.families.is_empty() { "font-family" } else { "font-family: ${std.text.join(wish.families, ", ")}" }
+        let known = w.installed.known.find_index({ k => k.wish == wish })
+        if known is .Some(i) {
+            if !w.installed.known[i].gaps.is_empty() { found.push(at_frame(n, problem("BV4011", feature, w.installed.known[i].gaps[0].1, .Some("Load a font file, and name it first.")))) }
+        } else if w.installed.source == .Checked { found.push(at_frame(n, problem("BV9004", feature, "drawing needs a font of the computer that the check did not find", .None))) }
+    }
+}

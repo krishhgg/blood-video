@@ -1,0 +1,173 @@
+/// The computer's fontconfig with a private settings file and fonts of this repository, so that the fonts of the computer change nothing.
+namespace bvideo.render
+
+/// Three fonts as those of the computer: Poppins, Poppins Bold and PT Serif.
+priv fn private_fonts(dir: std.test.TempDir) -> SystemFonts needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir.join("fonts")?)?
+    for (name, from) in [("a.ttf", "poppins/Poppins-Regular.ttf"), ("b.ttf", "poppins/Poppins-Bold.ttf"), ("c.ttf", "ptserif/PT_Serif-Web-Regular.ttf")] {
+        std.sys.Fs.write(dir.join("fonts/$name")?, std.sys.Fs.read("fixtures/fonts/$from")?)?
+    }
+    let path = dir.join("fonts.conf")?
+    std.sys.Fs.write(path, std.bytes.of_str("<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\"><fontconfig><dir>${dir.join("fonts")?}</dir><cachedir>${dir.join("cache")?}</cachedir></fontconfig>"))?
+    .Computer { settings: path }
+}
+
+/// A text whose `font-family` changes from frame to frame.
+priv fn text_film(families: str, text: str) -> str {
+    scripted("${element(1, "div", [("font-size", "20px"), ("color", "rgb(255, 0, 0)")], [])}writer.createText(2, '$text'); writer.insert(2, 1, 0)", "const wanted = $families; writer.setStyle(1, 'font-family', wanted[frame % wanted.length])")
+}
+
+priv fn told_with(dir: std.test.TempDir, name: str, script: str, fonts: SystemFonts, workers: u64) -> Vec<str> needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let bundle = dir.join(name)?
+    write_bundle(bundle, std.bytes.of_str(script), [])?
+    let p = open_project(bundle)?
+    defer Project.close(move p)
+    let stop = Stop.new()
+    defer stop.close()
+    let found = p.save_pngs(Composition { fonts: fonts.clone(), ..film(6)? }, "{}", 0, 5, workers, stop, dir.join("$name-out")?, false) catch { Stopped { list } => list.clone(), e => fail e }
+    ["${f.diagnostic.code} ${f.diagnostic.severity} ${f.diagnostic.feature}: ${f.diagnostic.message}" for f in found]
+}
+
+@target(os: "linux")
+test "fonts of the computer give the same frames and one warning for any number of workers" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        let script = text_film("['Menlo, Poppins', 'PT Serif', 'Menlo, Poppins']", "ab")
+        for workers in [1u64, 4, 8] {
+            assert std.text.join(told_with(dir, "w$workers", script, fonts, workers)?, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif`, \"Poppins\" for `font-family: Menlo, Poppins`. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels"
+            for n in 0..6u32 { assert std.sys.Fs.read(png_name(dir.join("w$workers-out")?, n))? == std.sys.Fs.read(png_name(dir.join("w1-out")?, n))? }
+        }
+        let (first, second) = (std.sys.Fs.read(png_name(dir.join("w1-out")?, 0))?, std.sys.Fs.read(png_name(dir.join("w1-out")?, 1))?)
+        assert first != second
+    }
+}
+
+@target(os: "linux")
+test "what the computer cannot give is an error with a reason" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        // As without fonts of the computer.
+        let strict = told_with(dir, "strict", text_film("['Poppins']", "a"), .Refused, 2)?
+        assert strict.len() == 1 && strict[0].starts_with("BV4004 Severity.Error font-family: Poppins: \"Poppins\" is not loaded")
+        let missing = told_with(dir, "missing", text_film("['Poppins']", "漢"), fonts, 2)?
+        if !missing.any({ m => m.starts_with("BV4006 Severity.Error") }) { assert std.text.join(missing, "\n") == "BV4006" }
+        let none = told_with(dir, "none", text_film("['Poppins']", "a"), .Computer { settings: dir.join("no.conf")? }, 2)?
+        assert none.any { m => m.starts_with("BV4011 Severity.Error font-family: Poppins: the fonts of this computer cannot be used: fontconfig cannot read its settings") }
+        // A word without a rule, but only if the list comes to it.
+        for word in ["cursive", "Sans-Serif"] {
+            let told = told_with(dir, "word-$word", text_film("['Menlo, $word']", "a"), fonts, 2)?
+            if !told.any({ m => m.starts_with("BV4011 Severity.Error font-family: Menlo, $word: ") && m.contains("the list names `$word`, and we have no rule for that word") }) { assert std.text.join(told, "\n") == word }
+            let fine = told_with(dir, "after-$word", text_film("['Poppins, $word']", "a"), fonts, 2)?
+            assert fine.len() == 1 && fine[0].starts_with("BV4011 Severity.Warning")
+        }
+    }
+}
+
+test "each kind of font that cannot be used has a reason" {
+    let good = bvideo.sysfont.Font { families: ["A"], name: "A", format: "TrueType", path: "/a.ttf", index: 0, weight: 80.0, slant: 0, is_coloured: false, is_variable: false, problem: .None }
+    assert refusal(.None, good) == .None
+    let cases = [
+        (refusal(.Some("why"), good), "we do not know whether a browser takes it: why"), (refusal(.None, bvideo.sysfont.Font { is_coloured: true, ..good.clone() }), "it has coloured letters, which are not supported")
+        (refusal(.None, bvideo.sysfont.Font { is_variable: true, ..good.clone() }), "it is a variable font, which is not supported")
+        (refusal(.None, bvideo.sysfont.Font { format: "CFF", ..good.clone() }), "it has CFF outlines, which are not supported")
+        (refusal(.None, bvideo.sysfont.Font { index: 1, ..good.clone() }), "it is in a file with several fonts, which is not supported")
+    ]
+    for (got, wanted) in cases { assert (got ?? "") == wanted }
+}
+
+/// The font as the only one of a collection: 16 bytes before it, and all places in it moved by them (OpenType, "Font Collections").
+priv fn collection_of(font: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = [0x74, 0x74, 0x63, 0x66, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 16]
+    for b in font { out.push(b) }
+    let tables = font[4].to_u64() * 256 + font[5].to_u64()
+    for i in 0..tables {
+        let at = 16 + 12 + 16 * i + 8
+        let place = 16u32
+        for k in 0..4u64 { place += out[at + k].to_u32() << (24 - 8 * k.to_u32()) }
+        for k in 0..4u64 { out[at + k] = (place >> (24 - 8 * k.to_u32()) & 0xFF).to_u8() }
+    }
+    out
+}
+
+@target(os: "linux")
+test "a font that cannot be used stops the film where it is the one, and is named" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        // Poppins is only a collection here.
+        std.sys.Fs.write(dir.join("fonts/a.ttf")?, collection_of(std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?))?
+        std.sys.Fs.remove(dir.join("fonts/b.ttf")?)?
+        for workers in [1u64, 4] {
+            let told = told_with(dir, "c$workers", text_film("['Poppins']", "a"), fonts, workers)?
+            if !told.any({ m => m.starts_with("BV4011 Severity.Error font-family: Poppins: the computer's font \"Poppins\" (") && m.contains("fonts/a.ttf) cannot be used: ") }) { assert std.text.join(told, "\n") == "a collection" }
+            // Before it in the list there is a good one that has the letter.
+            let fine = told_with(dir, "d$workers", text_film("['PT Serif, Poppins']", "a"), fonts, workers)?
+            assert std.text.join(fine, "\n") == "BV4011 Severity.Warning fonts of this computer: the project does not load \"PT Serif\" for `font-family: PT Serif, Poppins`. Another computer can draw the text differently, and so can Chrome on this one, because it can fit the letters of such fonts to the pixels"
+        }
+    }
+}
+
+@target(os: "linux")
+test "text without a font-family gets the browser's own font" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        let script = scripted("${element(1, "div", [("font-size", "20px")], [])}writer.createText(2, 'ab'); writer.insert(2, 1, 0)", "")
+        let told = told_with(dir, "none", script, fonts, 2)?
+        assert told.len() == 1 && told[0].starts_with("BV4011 Severity.Warning") && told[0].contains(" for text without a `font-family`. Another")
+    }
+}
+
+/// Reports of a film whose texts are "a b" with one list of families after the other, and whose style sheets have these rules.
+priv fn told_with_sheets(dir: std.test.TempDir, name: str, families: str, fonts: SystemFonts, workers: u64) -> Vec<str> needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs, std.sys.Threads } fails { bvideo.contract.Error, std.sys.IoError, std.NotFound, Stopped } {
+    let rules: Vec<str> = [
+        "@font-face { font-family: Small; src: url(/f/regular.ttf); unicode-range: U+20, U+61 }", "@font-face { font-family: All; src: url(/f/regular.ttf) }"
+        "@font-face { font-family: Spaceless; src: url(/f/regular.ttf); unicode-range: U+61-7A }", "@font-face { font-family: Far; src: url(https://x.y/far.ttf) }"
+    ]
+    let bundle = dir.join(name)?
+    write_bundle(bundle, std.bytes.of_str(text_film("[$families]", "a b")), [("/f/regular.ttf", std.sys.Fs.read("fixtures/fonts/poppins/Poppins-Regular.ttf")?)], [std.bytes.of_str(std.text.join(rules, "\n"))])?
+    let p = open_project(bundle)?
+    defer Project.close(move p)
+    let out: Vec<str> = []
+    for f in looked(p, Composition { fonts: fonts.clone(), ..film(12)? }, 0, 11, workers)? {
+        // Of the warning only the fonts, which are what is asked here.
+        let m = f.diagnostic.message.clone()
+        let end = m.find(". Another computer") ?? 0
+        out.push(if f.diagnostic.severity == .Warning && end > 0 { m[26..end].clone() } else { "${f.diagnostic.code} ${f.diagnostic.feature}" })
+    }
+    out
+}
+
+@target(os: "linux")
+test "the style sheets and the computer are asked for the families that a text needs, and in their order" {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let fonts = private_fonts(dir)?
+        let case = 0u64
+        for (families, wanted) in [
+            // The computer does not have the first one, and the style sheet has the second one.
+            ("'Menlo, All'", ""), ("'Menlo, All', 'PT Serif'", "\"PT Serif\" for `font-family: PT Serif`")
+            ("'Small, Menlo, All'", ""), ("'Menlo, Spaceless, All'", "")
+            // A wrong rule stops only a text that needs it.
+            ("'PT Serif, Far'", "\"PT Serif\" for `font-family: PT Serif, Far`"), ("'All, Far, PT Serif'", ""), ("'Small, PT Serif, Far'", "\"PT Serif\" for `font-family: Small, PT Serif, Far`")
+            ("'Small, Far, PT Serif'", "BV4002 @font-face Far (styles/0.css:4); BV4006 text \"a b\""), ("'Far, PT Serif'", "BV4002 @font-face Far (styles/0.css:4); BV4004 font-family: Far, PT Serif")
+            ("'Menlo, Far, PT Serif'", "BV4002 @font-face Far (styles/0.css:4); BV4011 font-family: Menlo, Far, PT Serif")
+            // Only the space is missing.
+            ("'Spaceless, PT Serif'", "\"PT Serif\" for `font-family: Spaceless, PT Serif`"), ("'All', 'Spaceless, PT Serif'", "\"PT Serif\" for `font-family: Spaceless, PT Serif`")
+        ] {
+            for workers in [1u64, 3, 8] {
+                case += 1
+                assert "$families, $workers: ${std.text.join(told_with_sheets(dir, "s$case", families, fonts, workers)?, "; ")}" == "$families, $workers: $wanted"
+            }
+        }
+        // Without the fonts of the computer it is an error.
+        assert told_with_sheets(dir, "refused", "'Spaceless, PT Serif'", .Refused, 2)? == ["BV4004 font-family: Spaceless, PT Serif"]
+    }
+}

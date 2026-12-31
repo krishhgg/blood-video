@@ -1,0 +1,28 @@
+namespace bvideo.cli
+
+/// A bundle whose only frame has a text in a font that no file of the project has.
+priv fn write_text_bundle(folder: str) needs { std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError } {
+    let film = "{ id: 'A', width: 64, height: 36, fps: 30, durationInFrames: 1, defaultProps: {}, diagnostics: [] }"
+    let text = "writer.create(1, 'div', { file: 'a.tsx', line: 1, column: 1 }); writer.setStyle(1, 'font-family', 'No File Has This'); writer.insert(1, 0, 0); writer.createText(2, 'ab'); writer.insert(2, 1, 0)"
+    let script = std.bytes.of_str("bloodVideo.connect({ compositions: () => [$film], waitingFor: () => [], evaluate({ frame }) { const writer = new bloodVideo.SceneWriter(frame); $text; return { made: true, ops: writer.finish(), diagnostics: [], fonts: [], stack: null }; } })")
+    let bundle = bvideo.contract.Bundle { version: 0, script: bvideo.contract.BundleFile.describe("bundle.js", script), source_map: bvideo.contract.BundleFile.describe("bundle.js.map", []), stylesheets: [], assets: [] }
+    std.sys.Fs.make_dir_all(folder)?
+    std.sys.Fs.write("$folder/bundle.js", script)?
+    std.sys.Fs.write("$folder/bundle.js.map", [])?
+    std.sys.Fs.write("$folder/bundle.json", std.bytes.of_str(bundle.to_json()?))?
+}
+
+test "--strict-fonts stops at a font of the computer" {
+    provide { std.sys.Host, std.tasks.PoolTasks, std.sys.Threads.Live, bvideo.js.Engine, bvideo.sysfont.Library, bvideo.codecs.OpusLib, bvideo.codecs.Vpx } {
+        let dir = std.test.TempDir.new()?
+        defer dir.close_quiet()
+        let bundle = dir.join("bundle")?
+        write_text_bundle(bundle)?
+        let stop = bvideo.render.Stop.new()
+        defer stop.close()
+        // Without the option the answer depends on the computer.
+        let options = parse([bundle.clone(), "A", "${dir.join("out")?}/", "--strict-fonts"])?
+        let list = match try render(options, dir.join("made")?, stop) { .Ok(found) => found, .Err(s) => s.list }
+        assert ["${f.diagnostic.code} ${f.diagnostic.severity} ${f.diagnostic.feature}" for f in list] == ["BV4004 Severity.Error font-family: No File Has This"]
+    }
+}

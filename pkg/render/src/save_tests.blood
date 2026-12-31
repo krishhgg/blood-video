@@ -2,7 +2,7 @@ namespace bvideo.render
 
 /// A project with a box that fills the picture. In frame `n` its red is `n % 256`, so that every frame has other
 /// pixels than its neighbours. `body` runs in each `evaluate`.
-priv fn red_project(bundle: str, body: str) -> Project needs { bvideo.js.Engine, std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError, Stopped } {
+priv fn red_project(bundle: str, body: str) -> Project needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs } fails { bvideo.contract.Error, std.sys.IoError, Stopped } {
     let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px")], [])
     write_bundle(bundle, std.bytes.of_str(scripted(build, "writer.setStyle(1, 'background-color', 'rgb(' + frame % 256 + ', 0, 0)'); $body")), [])?
     open_project(bundle)?
@@ -19,7 +19,7 @@ priv fn left_over(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.
 priv fn red_of(folder: str, n: u32) -> u8 needs { std.sys.Fs } fails { image.Error, std.sys.IoError } { image.decode(std.sys.Fs.read(png_name(folder, n))?, image.Caps.default())?.pixels[0] }
 
 /// Stores the frames, and nobody asks for a stop.
-priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u64, output: str) -> Vec<Found> needs { bvideo.js.Engine, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
+priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u64, output: str) -> Vec<Found> needs { bvideo.js.Engine, bvideo.sysfont.Library, std.sys.Fs, std.sys.Threads, std.tasks.Tasks } fails { Stopped } {
     let stop = Stop.new()
     defer stop.close()
     p.save_pngs(video, "{}", first, last, workers, stop, output, false)?
@@ -27,7 +27,7 @@ priv fn stored(p: Project, video: Composition, first: u32, last: u32, workers: u
 
 test "every frame has its own pixels and its place, also if some take longer" {
     for workers in [1u64, 2, 4, 7] {
-        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
             let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)
@@ -44,7 +44,7 @@ test "every frame has its own pixels and its place, also if some take longer" {
 }
 
 test "the files of a frame that one can see through have the colours that CSS says" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let (bundle, out) = (dir.join("bundle")?, dir.join("out")?)
@@ -64,7 +64,7 @@ test "the pictures that a worker keeps change no pixel, with any number of worke
     let place: fn(u64, str) -> str = { id, side => element(id, "img", [("position", "absolute"), ("left", "${id * 8 - 8}px"), ("width", side.clone()), ("height", side.clone())], [("src", "good0.png")]) }
     let build = std.text.join([place(1, "8px"), place(2, "3px")], "")
     let body = "writer.setAttribute(1, 'src', 'good' + frame % 5 + '.png'); writer.setAttribute(2, 'src', 'good' + frame * 3 % 5 + '.png')"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let bundle = dir.join("bundle")?
@@ -88,7 +88,7 @@ test "the pictures that a worker keeps change no pixel, with any number of worke
 }
 
 test "a picture that is read again has to be the same file" {
-    provide { std.sys.Host, bvideo.js.Engine } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library } {
         for is_gone in [false, true] {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
@@ -116,7 +116,7 @@ test "a picture that is read again has to be the same file" {
 test "if the time follows the video, every worker draws a frame after all those before it" {
     let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px")], [])
     let body = "globalThis.made = (globalThis.made ?? 0) + 1; if (frame === 3) bloodVideo.usesTime(); writer.setStyle(1, 'background-color', 'rgb(' + made + ', 0, 0)')"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let bundle = dir.join("bundle")?
@@ -136,7 +136,7 @@ test "an animation of a style sheet follows the video, also over frames that a w
     let build = element(1, "div", [("position", "absolute"), ("width", "16px"), ("height", "16px"), ("background-color", "rgb(0, 0, 0)")], [])
     // It begins in frame 5, and goes up by one step of red in each frame.
     let body = "if (frame === 5) writer.setStyle(1, 'animation', 'redder 1s linear')"
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let bundle = dir.join("bundle")?
@@ -154,7 +154,7 @@ test "an animation of a style sheet follows the video, also over frames that a w
 
 test "of several errors while drawing, the one in the first frame counts" {
     for workers in [1u64, 2, 4, 7] {
-        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
             let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)
@@ -171,7 +171,7 @@ test "of several errors while drawing, the one in the first frame counts" {
 }
 
 test "an error or a stop leaves nothing, and nothing takes the name of something else" {
-    provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+    provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
         let dir = std.test.TempDir.new()?
         defer dir.close_quiet()
         let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)
@@ -201,7 +201,7 @@ priv fn is_third_there(folder: str) -> bool needs { std.sys.Fs } {
 
 test "a stop between the frames ends a render, and leaves nothing" {
     for workers in [1u64, 4] {
-        provide { std.sys.Host, bvideo.js.Engine, std.tasks.PoolTasks, std.sys.Threads.Live } {
+        provide { std.sys.Host, bvideo.js.Engine, bvideo.sysfont.Library, std.tasks.PoolTasks, std.sys.Threads.Live } {
             let dir = std.test.TempDir.new()?
             defer dir.close_quiet()
             let (bundle, v) = (dir.join("bundle")?, dir.join("results")?)

@@ -50,9 +50,13 @@ priv fn cascade_from(move start: Style, units: Units) -> Cascade {
 /// does not, those of `IN_LINES` in `lines`. `parent` is what `inherit` takes values from.
 priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winners, m: Matches, move start: Style, parent: Style, mut found: Findings, mut lines: Findings, source: Option<bvideo.contract.SourcePos>) -> Style {
     let c = cascade_from(move start, m.units)
-    // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written.
+    // The size and the colour give `em` and `currentcolor` their meaning, wherever they are written. The size
+    // needs the family.
     for first in [true, false] {
-        if !first && m.is_root { c.units.rem = c.style.text.size }
+        if !first {
+            fit_mono(mut c.style.text, parent.text)
+            if m.is_root { c.units.rem = c.style.text.size }
+        }
         for win in w.wins {
             let (name, value, sheet): (str, str, Option<u64>) = match win.from {
                 .Browser(i) => (own[i].0.clone(), own[i].1.clone(), .None),
@@ -82,7 +86,20 @@ priv fn read_style(own: Vec<(str, str)>, inline: Vec<Named>, w: bvideo.css.Winne
     style
 }
 
-priv fn is_first(name: str) -> bool { name == "font-size" || name == "color" }
+priv fn is_first(name: str) -> bool { name is "font-size" | "font-family" | "color" }
+
+/// Whether `monospace` is the only family. In quotes it is a name like others.
+priv fn is_plain_mono(t: TextStyle) -> bool { t.families.len() == 1 && t.families[0].lower() == "monospace" }
+
+/// Chromium has a size of its own for text whose only family is `monospace`: 13 px in place of 16. While no element up
+/// to here has a size that is more than a share, the size changes by this ratio where such text starts or ends. No standard
+/// says so. The rule is general knowledge of unknown source, confirmed by all lines of `testdata/mono.tsv`.
+priv fn fit_mono(mut t: TextStyle, parent: TextStyle) {
+    let was = !t.is_initial_size && is_plain_mono(parent)
+    t.is_initial_size = false
+    if t.has_size || is_plain_mono(t) == was { return }
+    t.size = in_32(if was { t.size * 16.0 / 13.0 } else { t.size * 13.0 / 16.0 })
+}
 
 /// Applies one declaration, or reports it. `sheet` is its number in `m`, if it is not inline. `kept` are properties
 /// that it has too, but that keep what they have. Only with `first` it sets the size and the colour.
@@ -332,6 +349,7 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
 }
 
 priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
+    c.style.text.is_initial_size = false
     let is_em = !v.is_empty() && v.tokens[v.at] is .Dimension { unit: "em", .. }
     // CSS Fonts 4, section 2.5, leaves the ratio open. Recorded for 21 sizes, with a width of 30000em.
     let step = if v.take_word("smaller") { c.size / 1.2 } else if v.take_word("larger") { c.size * 1.2 } else { -1.0f64 }
@@ -554,7 +572,8 @@ priv fn read_families(mut v: Values) -> Vec<str> fails { BadValue } {
     let out: Vec<str> = []
     while true {
         match v.next()? {
-            .Text(name) => out.push(name.clone()),
+            // In quotes, such a word is a name. It keeps the quotes, so that it is not taken for the kind.
+            .Text(name) => out.push(if holds(FONT_KINDS, name.lower()) || name.lower() == "emoji" { "\"$name\"" } else { name.clone() }),
             .Word { name: first, source } => {
                 let name = source.clone()
                 if (if at_value(v) { holds(FONT_KINDS, first) } else { holds(NOT_A_FAMILY, first) }) { fail BadValue {} }

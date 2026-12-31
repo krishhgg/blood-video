@@ -233,6 +233,7 @@ priv fn Mover.stop(o: Mover, i: u64, values: Vec<Vec<Option<str>>>, m: Matches, 
             }
         }
     }
+    c.style.text.is_initial_size = false
     let Cascade { style, .. } = move c
     Stop { at: frame.at, style, names, easing }
 }

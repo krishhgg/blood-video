@@ -54,7 +54,7 @@ priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, 
     if holds(FONT_KINDS, family.lower()) { return (files, .None) }
     let best = 0u32
     for i in 0..faces.len() {
-        if !same_name(faces[i].family, family) { continue }
+        if faces[i].answer is .Some(_) || !same_name(faces[i].family, family) { continue }
         let rank = distance(faces[i].weight, style.weight) + if faces[i].italic != style.italic { 10000 } else { 0u32 }
         if files.is_empty() || rank < best {
             files = []
@@ -72,20 +72,101 @@ priv fn files_of(faces: Vec<Face>, family: str, style: TextStyle) -> (Vec<u64>, 
     (files, gap)
 }
 
+/// For reports.
+priv fn first_family(s: TextStyle) -> str { if s.families.is_empty() { "the browser's own font" } else { "\"${s.families[0]}\"" } }
+
+priv fn answers(face: Face, s: TextStyle) -> Option<u64> {
+    let .Some(a) = face.answer else { return .None }
+    if a.wish.weight == s.weight && a.wish.italic == s.italic && a.wish.families == s.families { .Some(a.nth) } else { .None }
+}
+
+/// Whether the fonts of the computer are known for the list of the text.
+priv fn is_answered(faces: Vec<Face>, s: TextStyle) -> bool { faces.any { f => answers(f, s) is .Some(_) } }
+
+/// Whether the style sheets have a family that is not loaded yet. It goes before the fonts of the computer.
+priv fn waits_for_sheet(faces: Vec<Face>, s: TextStyle, family: str) -> bool {
+    faces.any { f => answers(f, s) is .Some(_) && (if f.answer is .Some(a) { a.sheets.any({ name => same_name(name, family) }) } else { false }) }
+}
+
+/// Why the font of the computer for an entry cannot be used, if so.
+priv fn gap_at(faces: Vec<Face>, s: TextStyle, nth: u64) -> Option<str> {
+    for f in faces {
+        if answers(f, s) is .None { continue }
+        let .Some(a) = f.answer else { continue }
+        for (at, why) in a.gaps { if at == nth { return .Some(why.clone()) } }
+        return .None
+    }
+    .None
+}
+
+/// Chromium makes the letters of an installed font bolder if a text asks for more than this above the weight of its file. Recorded,
+/// see "Bold letters" in pkg/sysfont/README.md. A font of the project follows another rule.
+priv const BOLDER_ABOVE: u32 = 200
+
+/// Adds the font of the computer for an entry of the list, if there is one. How the letters look that a browser makes bolder or slants
+/// itself is not measured.
+priv fn add_installed(faces: Vec<Face>, nth: u64, mut look: Look) -> Option<Gap> {
+    let s = look.style.text
+    for i in 0..faces.len() {
+        if answers(faces[i], s) != .Some(nth) { continue }
+        let f = faces[i]
+        if s.weight > f.weight + BOLDER_ABOVE { return .Some(Gap { feature: "font-weight: ${s.weight}", message: "the computer's font \"${f.family}\" only has the weight ${f.weight}, and artificial bold is not supported", fix: "Load a bold font file, or use a weight up to ${f.weight + BOLDER_ABOVE}." }) }
+        if s.italic && !f.italic { return .Some(Gap { feature: "font-style: italic", message: "the computer's font \"${f.family}\" is not slanted, and slanting it is not supported", fix: "Load a font file with this name." }) }
+        if !look.files.contains(i) { look.files.push(i) }
+    }
+    .None
+}
+
+/// Whether an `@font-face` of a `<style>` has the family. A browser would load its file, and not look on the computer.
+priv fn is_in_style(not_loaded: Vec<str>, family: str) -> bool { not_loaded.any { value => names_family(value, family) } }
+
+priv fn in_style(family: str) -> str { "\"$family\" is in an `@font-face` of a <style>, which loads no font" }
+
 /// Lists the files of the element's families, up to the first family that cannot be used. A browser
-/// would look for that one on the computer.
-priv fn add_files(faces: Vec<Face>, mut look: Look) {
+/// would look for that one on the computer. If the answers for the list are known, they are used. Returns what is wrong
+/// with one of them.
+priv fn add_files(faces: Vec<Face>, not_loaded: Vec<str>, mut look: Look) -> Option<Gap> {
     look.stop = "no other font is named after it"
     let families = look.style.text.families.clone()
-    for family in families {
+    let knows = is_answered(faces, look.style.text)
+    for nth in 0..families.len() {
+        let family = families[nth]
         let (files, gap) = files_of(faces, family, look.style.text)
+        if files.is_empty() && is_in_style(not_loaded, family) {
+            look.stop = in_style(family)
+            return .None
+        }
+        if files.is_empty() && knows && !waits_for_sheet(faces, look.style.text, family) {
+            if gap_at(faces, look.style.text, nth) is .Some(why) {
+                look.stop = why
+                return .None
+            }
+            if add_installed(faces, nth, mut look) is .Some(g) {
+                look.stop = g.message.clone()
+                return .Some(g)
+            }
+            continue
+        }
         if files.is_empty() || gap.is_some() {
             look.stop = "\"$family\" ${if gap is .Some(g) { g.message.clone() } else { "is not loaded" }}"
             if files.is_empty() && !holds(FONT_KINDS, family.lower()) { look.next = .Some(family.clone()) }
-            return
+            return .None
         }
         for i in files { look.files.push(i) }
     }
+    if knows && gap_at(faces, look.style.text, families.len()) is .Some(why) {
+        look.stop = why
+        return .None
+    }
+    if knows && add_installed(faces, families.len(), mut look) is .Some(g) {
+        look.stop = g.message.clone()
+        return .Some(g)
+    }
+    .None
+}
+
+priv fn use_file(faces: Vec<Face>, file: u64, mut found: Findings) {
+    if faces[file].answer is .Some(_) && !found.used.contains(file) { found.used.push(file) }
 }
 
 /// The files that one layout has chosen so far, because a search takes much longer than to look here.
@@ -112,6 +193,8 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
     p.files = Vec.filled(p.text.len(), 0)
     let lists: Vec<u64> = []
     for k in p.looks {
+        // It gives the line its height.
+        if !k.files.is_empty() { use_file(faces, k.face, mut found) }
         let name = std.text.join(["$i" for i in k.files], ",")
         let list = choices.lists.get(name) ?? choices.lists.len()
         choices.lists.insert(move name, list)
@@ -125,17 +208,22 @@ priv fn find_files(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut
             let end = char_end(p.text, at)
             let key = choice_key(lists[look], code(char))
             if (try choices.files.get(key)).ok() is .Some(file) {
+                use_file(faces, file, mut found)
                 for i in at..end { p.files[i] = file.to_u32() }
                 at = end
                 continue
             }
             match file_for(faces, k, code(char), mut choices) {
                 .Ok(file) => {
+                    use_file(faces, file, mut found)
                     choices.files.insert(key, file)
                     for i in at..end { p.files[i] = file.to_u32() }
                 },
                 .Err(NoFile { why, is_last }) => {
-                    if is_last { ask_next(mut found, k) }
+                    if is_last {
+                        ask_next(mut found, k)
+                        if !is_answered(faces, k.style.text) { found.wish(k.style.text) }
+                    }
                     found.error("BV4006", "text \"${p.text[from..to].trim()}\"", "$why (at byte ${at - from}, U+${hex(code(char))})", k.source, "Load a font file with this character and name it in `fontFamily`, or change the text.")
                     return false
                 },
@@ -158,7 +246,7 @@ priv fn file_for(faces: Vec<Face>, k: Look, c: u32, mut choices: Choices) -> Res
         if c == 0x20 && is_for(faces[i], c) { return .Err(NoFile { why: "the file of \"${faces[i].family}\" for the space has no glyph for it" }) }
         if may_replace(faces[i], c) { return .Err(NoFile { why: "a browser may make it from other glyphs of a file of \"${faces[i].family}\" that has none for it" }) }
     }
-    .Err(NoFile { why: "\"${k.style.text.families[0]}\" has no file with it, and ${k.stop}", is_last: true })
+    .Err(NoFile { why: "${first_family(k.style.text)} has no file with it, and ${k.stop}", is_last: true })
 }
 
 priv fn has_glyph(face: Face, c: u32) -> bool {

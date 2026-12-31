@@ -94,12 +94,13 @@ fn Worker.load_family(mut w: Worker, p: Content, family: str) -> bool needs { st
     is_new
 }
 
-/// Lays out the frame, with the fonts of the style sheets that its text asks for.
-fn Worker.lay_out(mut w: Worker, job: Job, n: u32, mut found: Vec<Found>) -> bvideo.scene.Laid needs { std.sys.Fs } {
+/// Lays out the frame, with the fonts of the style sheets and of the computer that its text asks for.
+fn Worker.lay_out(mut w: Worker, job: Job, n: u32, mut found: Vec<Found>) -> bvideo.scene.Laid needs { bvideo.sysfont.Library, std.sys.Fs } {
     let laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height, w.sheets, job.builds_up(), time_of(job, n), w.before)
     while true {
         let has_new = false
         for family in laid.found.families { if w.load_family(job.project, family) { has_new = true } }
+        if !has_new && w.ask_computer(laid.found.wishes) { has_new = true }
         if !has_new { break }
         // Another font can show text that asks for one more.
         laid = bvideo.scene.lay_out(w.tree, job.project.images, w.faces, job.video.width, job.video.height, w.sheets, job.builds_up(), time_of(job, n), w.before)
@@ -107,5 +108,6 @@ fn Worker.lay_out(mut w: Worker, job: Job, n: u32, mut found: Vec<Found>) -> bvi
     for family in laid.found.families {
         for f in w.families { if f.name == family.lower() { for one in f.wrong { found.push(at_frame(n, one.diagnostic.clone())) } } }
     }
+    w.note_installed(n, laid.found, mut found)
     laid
 }

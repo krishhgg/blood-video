@@ -28,7 +28,7 @@ The packages of the project have to be installed too, in its own folder.
 | Inline styles and style sheets with the properties in [css.md](css.md) | Other properties and values (BV2001, BV2002) |
 | Animations of style sheets, by the time of the video | A transition that a browser would start (BV2007) |
 | Blocks, flex boxes and absolute boxes | `display: grid` (BV2002) |
-| Text in a font file that the project loads | Text in a font of the computer (BV4004) |
+| Text in a font file that the project loads. On Linux also in a TrueType font of the computer, with the warning BV4011 | Text in other fonts of the computer, such as variable and coloured ones (BV4011), and on a Mac in all of them |
 | Images | Sound, and elements such as `<video>` and `<svg>` (BV3020 for elements) |
 | The writing API in [packages/api](../packages/api/README.md) | Code that needs a browser, such as `window` (BV3007) |
 
@@ -64,6 +64,7 @@ An option is written as `--name value` or `--name=value`.
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |
 | `--workers <n>` | How many frames are made at the same time, at most 64. The default is half the number of threads of the task pool, at least 1 and at most 8. That is a first choice, not measured. |
+| `--strict-fonts` | Text that needs a font of the computer is an error (BV4004), not a warning (BV4011). For films that have to look the same on every computer |
 | `--json` | Prints the problems as one [diagnostics report](contracts/diagnostics.md) on standard output, instead of text on standard error |
 
 ### Options of Remotion that are not followed

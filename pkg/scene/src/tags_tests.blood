@@ -21,7 +21,6 @@ priv fn has_value(s: Style, name: str, value: str, reports: Vec<str>) -> Option<
     // None of these is drawn, so each has to be reported.
     if name == "text-decoration-line" { return .Some(reports.contains("text-decoration-line: $value")) }
     if name == "white-space-collapse" { return .Some(reports.contains("white-space: pre")) }
-    if reports.contains("font-family: monospace") && (name == "font-size" || name.starts_with("margin")) { return .None }
     let wanted = styled("$name: $value")
     .Some(match name {
         "display" => s.display == wanted.display && s.is_list_item == wanted.is_list_item,
@@ -115,7 +114,6 @@ test "every tag has the computed style of Chromium or is refused" { provide { st
             // Each of these is looked for below, but only if Chromium has it.
             "text-decoration-line: underline" | "text-decoration-line: line-through" => p[3].contains("text-decoration-line"),
             "white-space: pre" => p[3].contains("white-space-collapse"),
-            "font-family: monospace" => p[3].contains("font-family: monospace") && !p[1].contains("font-size"),
             _ => false,
         } })
         let other: Vec<str> = []
@@ -191,15 +189,45 @@ test "italic text takes the italic file, and is refused without one" { provide {
     }
 } }
 
-test "sizes of code are reported where the font of the computer changes them" {
-    let found = Findings { list: [] }
-    tag_style("code", TextStyle {}, "font-family: A", mut found)
-    tag_style("code", TextStyle { has_size: true }, "", mut found)
-    tag_style("code", TextStyle {}, "font-size: 12px", mut found)
-    tag_style("code", TextStyle { families: ["monospace"] }, "", mut found)
-    assert found.list.is_empty()
-    tag_style("code", TextStyle {}, "", mut found)
-    assert found.list.len() == 1 && found.list[0].code == "BV4004"
+test "text whose only font is monospace has the sizes of Chromium" {
+    provide { std.sys.Host } {
+        let count = 0u64
+        let wrong: Vec<str> = []
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/mono.tsv")?.lines() {
+            let p = [w.clone() for w in line.split("\t")]
+            let chain = [w.clone() for w in p[0].split(" > ")]
+            let found = Findings { list: [] }
+            let s = Style {}
+            for i in 0..chain.len() {
+                let own = if i + 1 == chain.len() { "${chain[i]}; margin-left: 1em" } else { chain[i].clone() }
+                s = tag_style("div", s.text, own, mut found)
+            }
+            count += 1
+            let size = std.num.parse_f64(p[1].strip_suffix("px") ?? "")?
+            let em = std.num.parse_f64(p[2].strip_suffix("px") ?? "")?
+            // A margin is a whole number of 1/64 px in the browser's answer.
+            let is_right = found.list.is_empty() && near(s.text.letter_size(), size) && s.margin.d is .Set(.Px(x)) && (x - em).abs() <= 1.0 / 64.0
+            if !is_right { wrong.push(line.clone()) }
+        }
+        assert wrong == [] && count == 2057
+    }
+}
+
+test "a family in a keyframe that would change the size is reported" {
+    let still = TextStyle { has_size: true, families: ["A"] }
+    let mono = TextStyle { has_size: true, families: ["monospace"] }
+    let to = Style { text: still.clone() }
+    mix_property("font-family", Style { text: still.clone() }, Style { text: mono.clone() }, 0.7, false, mut to)?
+    assert to.text.families == ["monospace"]
+    let base = Style { text: TextStyle { has_size: false, ..still.clone() } }
+    let other = Style { text: TextStyle { has_size: false, ..mono.clone() } }
+    let on = base.clone()
+    let is_reported = false
+    mix_property("font-family", base, other, 0.7, false, mut on) catch {
+        BadValue { .. } => is_reported = true,
+        e => fail e,
+    }
+    assert is_reported
 }
 
 priv fn href(address: str) -> Vec<Named> { [Named { name: "href", value: address.clone() }, Named { name: "target", value: "_blank" }] }

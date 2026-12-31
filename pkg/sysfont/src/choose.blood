@@ -1,0 +1,304 @@
+/// How Chromium chooses a font of the computer. README.md has the rules in words, with their origin, and the recordings
+/// that check them. `testdata/rules.mjs` has them for the recorder.
+namespace bvideo.sysfont
+
+/// One entry of a `font-family`.
+@derive(Eq, Show)
+pub enum Listed {
+    /// A family that the project has loaded: whether its font has the character, and whether it has all parts of one of
+    /// `Question.made_of`.
+    Project { has: bool, has_parts: bool }
+    /// A name, in quotes or not, as it is written.
+    Name { name: str }
+    /// A generic name without quotes, as it is written.
+    Generic { name: str }
+}
+
+pub struct Question {
+    pub families: Vec<Listed>
+    /// As in CSS, from 1 to 1000.
+    pub weight: f64
+    /// `italic` or `oblique`.
+    pub is_slanted: bool
+    pub character: u32
+    /// What Unicode makes the character of: each entry has all the characters that can stand for it together. U+2011 can be made of
+    /// U+2010. Empty means that nothing can stand for it. The caller has to know that: nothing here fills or checks this list, and
+    /// a wrong empty one can lead to a wrong font.
+    pub made_of: Vec<Vec<u32>>
+}
+
+@derive(Copy, Eq, Show)
+pub enum Place {
+    /// The project's font at this place of `Question.families`.
+    Project { listed: u64 }
+    /// A font of the computer, by its number in [[Fonts.all]].
+    Computer { font: u32 }
+}
+
+@derive(Eq, Show)
+pub enum Choice {
+    /// This font has the character.
+    Has { place: Place }
+    /// No font of the list has the character, and neither has the browser's standard font. A browser then looks at the other fonts of
+    /// the computer. The rules for that are not in this package yet, so this is an error of the caller, and never a box.
+    Lacking
+    /// We do not know what Chromium does. `why` is a part of a sentence about `font`.
+    Unsure { font: Place, why: str }
+    /// There is no font at all.
+    NoFont
+}
+
+/// What the rules ask about the installed fonts. A font is its number in the list.
+service Source {
+    /// The best font for a family. A weight is on fontconfig's scale.
+    fn best(family: str, weight: i32, slant: i32) -> Option<u32> fails { Error }
+    /// The best one for the family `emoji` that has colours, if fontconfig can.
+    fn best_emoji() -> Option<u32> fails { Error }
+    fn has(font: u32, character: u32) -> bool
+}
+
+layer Source.Live(handle: u64): Source needs { Library } {
+    fn best(family: str, weight: i32, slant: i32) -> Option<u32> fails { Error } {
+        number(Library.match_font(handle, std.bytes.of_str(family), weight, slant, 0))?
+    }
+    fn best_emoji() -> Option<u32> fails { Error } { number(Library.match_font(handle, std.bytes.of_str("emoji"), -1, 0, 1))? }
+    fn has(font: u32, character: u32) -> bool { Library.has(handle, font, character) != 0 }
+}
+
+priv fn number(found: i64) -> Option<u32> fails { Error } {
+    if found == NONE { return .None }
+    if found < 0 { fail Error.BadList { reason: "a question for a font failed" } }
+    .Some(found.to_u32())
+}
+
+/// The font of the list for a character, or the browser's standard font.
+pub fn Fonts.choose(f: Fonts, q: Question) -> Choice needs { Library } fails { Error } {
+    provide { Source.Live(f.handle) } { choose(q, f.fonts)? }
+}
+
+/// The font of the computer for one entry of a list, at place `nth`. The font after the list has the length of the list.
+@derive(Eq, Show)
+pub struct Link {
+    pub nth: u64
+    /// Its number in [[Fonts.all]].
+    pub font: u32
+    /// Why it is not certain that Chromium takes it, if so.
+    pub doubt: Option<str>
+}
+
+/// The fonts that a character is looked for in, in this order. Entries without a font are not in it, nor are fonts of the project.
+/// What a browser takes after them is not in this package yet.
+pub fn Fonts.chain(f: Fonts, families: Vec<Listed>, weight: f64, is_slanted: bool) -> Vec<Link> needs { Library } fails { Error } {
+    let places = provide { Source.Live(f.handle) } { places_of(families, weight_of(weight), if is_slanted { 100 } else { 0 }, f.fonts)? }
+    let out: Vec<Link> = []
+    for (nth, place, no_rule) in places {
+        let .Computer { font } = place else { continue }
+        let one = f.fonts[font.to_u64()]
+        out.push(Link { nth, font, doubt: if no_rule is .Some(why) { .Some(why.clone()) } else if one.problem is .Some(why) { .Some(why.clone()) } else { doubt(one, f.fonts) } })
+    }
+    out
+}
+
+/// The answer of the computer for one list. `left_out` is how many fonts cannot be used, if one of them is of a family in the list.
+pub struct Installed { pub fonts: Vec<(Link, Font)>, pub left_out: u64 }
+
+/// Asks the computer about one list, without a handle to keep. `settings` is a settings file of fontconfig, or empty for the computer's own.
+pub fn look_up(settings: str, families: Vec<Listed>, weight: f64, is_slanted: bool) -> Installed needs { Library } fails { Error } {
+    let f = if settings.is_empty() { Fonts.open()? } else { Fonts.open_with(settings)? }
+    defer Fonts.close(move f)
+    let names_bad = families.any({ entry => if entry is .Name { name } { f.has_unusable(name) } else { false } })
+    Installed {
+        fonts: [(link.clone(), f.fonts[link.font.to_u64()].clone()) for link in f.chain(families, weight, is_slanted)?]
+        left_out: if names_bad { f.count_unusable() } else { 0u64 }
+    }
+}
+
+/// Unsure if the font has a problem, because we do not know whether a browser takes it.
+priv fn has(font: u32, all: [Font]) -> Choice {
+    let place = Place.Computer { font }
+    if all[font.to_u64()].problem is .Some(why) { return .Unsure { font: place, why: why.clone() } }
+    .Has { place }
+}
+
+/// Families with letters of the same widths, from the list in fontconfig's settings file 30-metric-aliases.conf. Chromium takes
+/// one for another.
+priv const TWINS: [[str; 4]; 5] = [
+    ["arial", "helvetica", "arimo", "liberation sans"],
+    ["times new roman", "times", "tinos", "liberation serif"],
+    ["courier new", "courier", "cousine", "liberation mono"],
+    ["calibri", "carlito", "", ""],
+    ["cambria", "caladea", "", ""]
+]
+
+/// CSS weights and what fontconfig calls them, from the names that both have (fontconfig's user manual, CSS Fonts 4).
+priv const WEIGHTS: [(f64, f64); 12] = [
+    (100.0, 0.0), (200.0, 40.0), (300.0, 50.0), (350.0, 55.0), (380.0, 75.0), (400.0, 80.0), (500.0, 100.0), (600.0, 180.0),
+    (700.0, 200.0), (800.0, 205.0), (900.0, 210.0), (1000.0, 215.0)
+]
+
+/// A CSS weight on fontconfig's scale: on straight lines between the names, and rounded down.
+fn weight_of(css: f64) -> i32 {
+    if css <= 100.0 { return 0 }
+    for i in 1..WEIGHTS.len() {
+        let ((a, x), (b, y)) = (WEIGHTS[i - 1], WEIGHTS[i])
+        if css <= b { return std.f64.floor(x + (css - a) * (y - x) / (b - a)).to_i32() }
+    }
+    215
+}
+
+/// The CSS weight of a font file from `Font.weight`. Between two names it is the lower one, so that a text that may need artificial bold
+/// is not taken for one that does not.
+pub fn css_weight(weight: f64) -> u32 {
+    let css = 100.0f64
+    for (name, own) in WEIGHTS { if own <= weight { css = name } }
+    css.to_u32()
+}
+
+/// Chromium takes no font of another format. One whose format we could not read may be usable.
+priv fn is_usable(f: Font) -> bool { f.format == "TrueType" || f.format == "CFF" || (f.format == "" && f.problem is .Some(_)) }
+
+priv fn is_of(f: Font, family: str) -> bool { f.families.any { name => std.text.eq_fold(name, family) } }
+
+priv fn share_family(a: Font, b: Font) -> bool { a.families.any { name => is_of(b, name) } }
+
+/// The same without regard to spaces, as fontconfig compares names.
+priv fn share_letters(a: Font, b: Font) -> bool {
+    a.families.any { x => b.families.any { y => std.text.eq_fold(x.replace(" ", ""), y.replace(" ", "")) } }
+}
+
+/// Why nothing is certain about a named font, if so. Chromium takes a family that was missing once as missing for all later text of
+/// the page. That can happen if fontconfig's best font for another weight is of a format that it does not take, or has another name.
+priv fn doubt(f: Font, all: [Font]) -> Option<str> {
+    for other in all {
+        if !share_family(f, other) {
+            if share_letters(f, other) { return .Some("another installed family has the same name apart from spaces") }
+        } else if !is_usable(other) && !all.any({ g => is_usable(g) && share_family(f, g) && g.weight == other.weight && g.slant == other.slant }) {
+            return .Some("some weights of its family are only installed in a format that browsers do not take")
+        }
+    }
+    .None
+}
+
+/// A usable font for a family.
+priv fn best(all: [Font], family: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    let .Some(n) = Source.best(family, weight, slant)? else { return .None }
+    if is_usable(all[n.to_u64()]) { .Some(n) } else { .None }
+}
+
+/// The font for a name, if fontconfig's best one is of that family or of a twin.
+priv fn named(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    if std.text.eq_fold(name, "system-ui") { return best(all, "sans", weight, slant)? }
+    let .Some(n) = best(all, name, weight, slant)? else { return .None }
+    // Names to which fontconfig itself gives a meaning. `sans-serif` is not one of them.
+    if ["monospace", "sans", "serif"].any({ known => std.text.eq_fold(known, name) }) { return .Some(n) }
+    let f = all[n.to_u64()]
+    if is_of(f, name) { return .Some(n) }
+    for twins in TWINS {
+        if twins.any({ t => std.text.eq_fold(t, name) }) && twins.any({ t => t != "" && is_of(f, t) }) { return .Some(n) }
+    }
+    // It can be of this family after all. `choose` is unsure about a font with a problem.
+    if f.problem is .Some(why) && why == TOO_MANY { return .Some(n) }
+    .None
+}
+
+priv fn colour_font(all: [Font]) -> Option<u32> needs { Source } fails { Error } {
+    let .Some(n) = Source.best_emoji()? else { return .None }
+    let f = all[n.to_u64()]
+    if f.is_coloured && is_usable(f) { .Some(n) } else { .None }
+}
+
+/// Why there is no rule for a word, if so. Chromium has fonts of its own for three of them. Recorded: with a capital letter,
+/// `sans-serif` without quotes and `system-ui` in quotes are not what they are in small letters.
+priv fn missing_rule(entry: Listed) -> Option<str> {
+    let (name, small) = match entry {
+        .Name { name } => (name.clone(), "system-ui"),
+        .Generic { name } => (name.clone(), "sans-serif"),
+        .Project { .. } => return .None,
+    }
+    let has_none = ["cursive", "fantasy", "math"].any({ word => std.text.eq_fold(word, name) }) || (name != small && std.text.eq_fold(name, small))
+    if has_none { .Some("the list names `$name`, and we have no rule for that word") } else { .None }
+}
+
+priv fn generic(all: [Font], name: str, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    match name.lower() {
+        "sans-serif" => if named(all, "Arial", weight, slant)? is .Some(n) { .Some(n) } else { best(all, "sans-serif", weight, slant)? },
+        "serif" => if named(all, "Times New Roman", weight, slant)? is .Some(n) { .Some(n) } else { best(all, "serif", weight, slant)? },
+        "monospace" => best(all, "monospace", weight, slant)?,
+        "emoji" => colour_font(all)?,
+        // `system-ui`, and all others, which count as names.
+        _ => named(all, name, weight, slant)?,
+    }
+}
+
+priv fn is_known_generic(entry: Listed) -> bool {
+    match entry {
+        .Generic { name } => ["sans-serif", "serif", "monospace", "system-ui"].any({ known => std.text.eq_fold(known, name) }),
+        _ => false,
+    }
+}
+
+/// Fontconfig's best font for a word, without regard to whether a browser takes it.
+priv fn word_font(entry: Listed, weight: i32, slant: i32) -> Option<u32> needs { Source } fails { Error } {
+    match entry {
+        .Project { .. } => .None,
+        .Name { name } => Source.best(name, weight, slant)?,
+        .Generic { name } => Source.best(name.lower(), weight, slant)?,
+    }
+}
+
+/// Whether a font has all parts of one way to make the character.
+priv fn has_parts(q: Question, n: u32) -> bool needs { Source } {
+    for parts in q.made_of {
+        let has_all = true
+        for c in parts { if !Source.has(n, c) { has_all = false } }
+        if has_all { return true }
+    }
+    false
+}
+
+/// The fonts of a list and the browser's standard font after it, each with its place in the list, and with the
+/// reason why there is no rule for it, if so.
+priv fn places_of(families: Vec<Listed>, weight: i32, slant: i32, all: [Font]) -> Vec<(u64, Place, Option<str>)> needs { Source } fails { Error } {
+    let places = Vec.new<(u64, Place, Option<str>)>()
+    for i in 0..families.len() {
+        if missing_rule(families[i]) is .Some(why) {
+            // Any font tells that there is one.
+            if word_font(families[i], weight, slant)? is .Some(font) { places.push((i, .Computer { font }, .Some(why))) }
+            continue
+        }
+        let found = match families[i] {
+            .Project { .. } => { places.push((i, .Project { listed: i }, .None)); continue },
+            .Name { name } => named(all, name, weight, slant)?,
+            .Generic { name } => generic(all, name, weight, slant)?,
+        }
+        if found is .Some(font) { places.push((i, .Computer { font }, .None)) }
+    }
+    let standard = named(all, "Times New Roman", weight, slant)?
+    if standard is .None && !families.any({ entry => is_known_generic(entry) }) { standard = best(all, "sans", weight, slant)? }
+    if standard is .Some(font) { places.push((families.len(), .Computer { font }, .None)) }
+    places
+}
+
+fn choose(q: Question, all: [Font]) -> Choice needs { Source } fails { Error } {
+    let c = q.character
+    let (weight, slant) = (weight_of(q.weight), if q.is_slanted { 100i32 } else { 0i32 })
+    let places = places_of(q.families, weight, slant, all)?
+
+    for (_, place, no_rule) in places {
+        if no_rule is .None && place is .Computer { font } && doubt(all[font.to_u64()], all) is .Some(why) { return .Unsure { font: place, why } }
+    }
+    for (_, place, no_rule) in places {
+        if no_rule is .Some(why) { return .Unsure { font: place, why: why.clone() } }
+        if place is .Computer { font } && has(font, all) is .Unsure { font, why } { return .Unsure { font, why } }
+        let (has, makes) = match place {
+            .Project { listed } => match q.families[listed] {
+                .Project { has, has_parts } => (has, has_parts),
+                _ => (false, false),
+            },
+            .Computer { font } => (Source.has(font, c), has_parts(q, font)),
+        }
+        if has { return .Has { place } }
+        if makes { return .Unsure { font: place, why: "it lacks the character, and a browser may make it from others that it has" } }
+    }
+    if places.len() == 0 { .NoFont } else { .Lacking }
+}
