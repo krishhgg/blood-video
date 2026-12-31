@@ -1,0 +1,99 @@
+namespace font
+
+// Rules of `calt`. testdata/alternates_font.py builds the font, and testdata/capture_alternates.mjs records which
+// glyphs Chromium takes and where it puts them.
+
+test "letters change by their neighbours as in Chromium" {
+    provide { std.sys.Host } {
+        let f = parse(std.sys.Fs.read("pkg/font/testdata/compose_alternates.ttf")?)?
+        let off: Vec<str> = []
+        let (count, changed) = (0u64, 0u64)
+        for row in std.sys.Fs.read_text("pkg/font/testdata/alternates.tsv")?.lines() {
+            let p = row.split("\t")
+            // `shape` has no option for these two.
+            if p[1] == "font-variant-ligatures:no-common-ligatures" || p[1] == "font-variant-ligatures:no-contextual" { continue }
+            let is_spaced = p[1].starts_with("letter-spacing")
+            let options = ShapeOptions { kerning: p[1] != "font-kerning:none", ligatures: !is_spaced && p[1] != "font-variant-ligatures:none" }
+            let size = page_size(std.num.parse_f64(p[0])?)
+            let text = p[2].replace("/", "")
+            let run = f.shape(text, size, options)?
+            let wanted = p[4].split(" ")
+            let is_good = run.glyphs.len() == wanted.len()
+            for i in 0..std.num.min(run.glyphs.len(), wanted.len()) {
+                let w = wanted[i].split(",")
+                if "${run.glyphs[i].id}" != w[0] { is_good = false }
+                // Letter spacing is up to layout. It leaves the glyphs alone.
+                if is_spaced { continue }
+                if (to_px(run.glyphs[i].x) * 1000.0 - std.num.parse_f64(w[1])?).abs() > 1000.0 / 64.0 || w[2] != "0" { is_good = false }
+            }
+            if !is_spaced && !p[2].contains("/") && (to_px(run.width) * 64.0 - std.num.parse_f64(p[3])?).abs() > 1.0 { is_good = false }
+            if !is_good { off.push("$row | ${to_px(run.width) * 64.0} ${[(g.id, to_px(g.x)) for g in run.glyphs]}") }
+            let plain = f.shape(text, size, ShapeOptions { ligatures: false })?
+            if [g.id for g in plain.glyphs] != [g.id for g in run.glyphs] { changed += 1 }
+            count += 1
+        }
+        // The second number is how many texts the rules change.
+        assert std.text.join(off, "\n") == ""
+        assert (count, changed) == (1376, 309)
+    }
+}
+
+/// A context that matches glyph 1 before glyph 2 and calls these lookups for glyph 1.
+priv fn calls(lookups: [i64]) -> Vec<u8> {
+    let n = lookups.len().to_i64()
+    let w: Vec<i64> = [3, 0, 1, 14 + 4 * n, 1, 20 + 4 * n, n]
+    for l in lookups {
+        w.push(0)
+        w.push(l)
+    }
+    for v in [1i64, 1, 1, 1, 1, 2] { w.push(v) }
+    words(w)
+}
+
+/// The sample font with such a context in a feature, and a second lookup.
+priv fn caller(feature: str, lookups: [i64], kind: i64, flags: i64, move body: Vec<u8>) -> Vec<u8> {
+    let first = TestLookup { kind: 6, flags: 0, body: calls(lookups) }
+    sample_with("GSUB", rules([TestFeature { tag: feature.clone(), lookups: [0] }], [move first, TestLookup { kind, flags, body: move body }], NO_FEATURE))
+}
+
+/// Glyph 1 becomes glyph 2.
+priv fn next_glyph() -> Vec<u8> { words([1, 6, 1, 1, 1, 1]) }
+
+test "a rule in context picks another glyph only where it matches" {
+    let f = parse(caller("calt", [1], 1, 0, next_glyph()))?
+    let run = f.shape("AAB", EM, ShapeOptions {})?
+    assert [(g.id, g.at, g.x / FONT_UNIT, g.advance / FONT_UNIT) for g in run.glyphs] == [(1u32, 0u64, 0, 600), (2, 1, 600, 400), (2, 2, 1000, 400)]
+    // The rule looked from the second letter to the third one.
+    assert run.reaches == [(1u64, 2u64)]
+    assert f.shape("BA", EM, ShapeOptions {})?.reaches.is_empty()
+    assert f.shape("AB", EM, ShapeOptions { ligatures: false })?.width / FONT_UNIT == 1000
+}
+
+test "rules that look over letters and change nothing count for the ends of lines" {
+    let body: Vec<Vec<u8>> = [calls([])]
+    let run = parse(sample_with("GSUB", layout_table("calt", 6, 0, body)))?.shape("AB", EM, ShapeOptions {})?
+    assert [g.id for g in run.glyphs] == [1u32, 2] && run.reaches == [(0u64, 1u64)]
+}
+
+test "other rules in context are reported" {
+    let refused = "Feature.Substitution 0 calt"
+    // One glyph becomes several, one of several forms, and a context in a context.
+    assert width_of(caller("calt", [1], 2, 0, words([1, 8, 1, 14, 1, 1, 1, 2, 1, 2])), "AB", ShapeOptions {}) == refused
+    assert width_of(caller("calt", [1], 3, 0, words([1, 8, 1, 14, 1, 1, 1, 1, 2])), "AB", ShapeOptions {}) == refused
+    assert width_of(caller("calt", [1], 6, 0, calls([1])), "AB", ShapeOptions {}) == refused
+    // Two calls, and a lookup with other flags than the one that calls it.
+    assert width_of(caller("calt", [1, 1], 1, 0, next_glyph()), "AB", ShapeOptions {}) == refused
+    assert width_of(caller("calt", [1], 1, 4, next_glyph()), "AB", ShapeOptions {}) == refused
+    // Without a context, and in another feature.
+    assert width_of(sample_with("GSUB", rule("calt", 1, 0, next_glyph())), "AB", ShapeOptions {}) == refused
+    assert width_of(caller("liga", [1], 1, 0, next_glyph()), "AB", ShapeOptions {}) == "Feature.Substitution 0 liga"
+    // None of them matters where the rule does not match.
+    assert width_of(caller("calt", [1, 1], 1, 0, next_glyph()), "BA", ShapeOptions {}) == "1000"
+}
+
+test "letters with separate marks are refused in a font with such rules" {
+    provide { std.sys.Host } {
+        let data = std.sys.Fs.read("pkg/font/testdata/compose_alternates.ttf")?
+        assert width_of(data, "bx\u{301}", ShapeOptions {}).starts_with("Feature.CombiningMark 2")
+    }
+}

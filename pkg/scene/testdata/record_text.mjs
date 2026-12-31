@@ -6,6 +6,7 @@
 //   node pkg/scene/testdata/record_text.mjs spacing 5 260 > pkg/scene/testdata/spacing.txt
 //   node pkg/scene/testdata/record_text.mjs tags 9 360 > pkg/scene/testdata/tags.txt
 //   node pkg/scene/testdata/record_text.mjs lists 6 400 > pkg/scene/testdata/lists.txt
+//   node pkg/scene/testdata/record_text.mjs alternates 32 600 > pkg/scene/testdata/alternates.txt
 //   node pkg/scene/testdata/record_text.mjs again pkg/scene/testdata/lines.txt > new.txt
 //
 // The last one records the layouts of a file again. The others take the seed and the number of
@@ -15,7 +16,8 @@
 // pkg/font/testdata. Most have no kerning, which would depend on the whole paragraph too. "tags" has headings,
 // paragraphs and other tags with styles of the browser's own, first some chosen layouts and then random ones.
 // "lists" has lists without markers, links, and italic and small text. Its italic Poppins is PT Serif, so that a wrong
-// choice shows. "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
+// choice shows. "alternates" is "edges" with a font of pkg/font/testdata whose letters change by their neighbours.
+// "ranges" is "random" with several files of one family. Files whose names start with "ranges" are
 // recorded with those fonts, too.
 //
 // Each layout takes three lines, all with lengths in 1/64 px: the HTML, then x,y,width,height of the
@@ -131,6 +133,17 @@ function edgeBlock() {
   let inner = "";
   for (let n = 2 + Math.floor(next() * 3); n > 0; n--) inner += some(0.55) ? edgeSpan(0) : space() + edgeText(2) + space();
   return (width) => `<div style="${out.join("; ")}${width}">${inner}</div>`;
+}
+
+/** Letters that change by their neighbours, also across a space. Every form has a width of its own. */
+function alternateBlock() {
+  const parts = ["x y", "x y", "bx", "bxc", "y y", "yc", "zaaa", "abx", "ab", "cd", "x", "y", "a", "c", "b"];
+  const text = () => Array.from({ length: 1 + Math.floor(next() * 6) }, () => pick(parts) + pick(["", " ", " "])).join("");
+  let inner = "";
+  for (let n = 1 + Math.floor(next() * 4); n > 0; n--) inner += some(0.4) ? `<span style="color: ${pick(["red", "blue"])}">${text()}</span>` : text();
+  const more = some(0.15) ? `; letter-spacing: ${pick(["1px", "-0.5px"])}` : some(0.2) ? `; text-align: ${pick(["center", "right"])}` : "";
+  const size = pick(["20px", "33.7px", "13.3px", "45px"]);
+  return (width) => `<div style="font-family: 'Alternates'; font-size: ${size}${more}${width}">${inner}</div>`;
 }
 
 function spacingLayouts() {
@@ -286,7 +299,7 @@ if (process.argv[2] === "again") layouts.push(...readFileSync(process.argv[3], "
 else if (process.argv[2] === "spacing") layouts.push(...spacingLayouts());
 else if (process.argv[2] === "tags") layouts.push(...tagLayouts());
 else if (process.argv[2] === "lists") layouts.push(...listLayouts());
-else if (process.argv[2] !== "edges") for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
+else if (!["edges", "alternates"].includes(process.argv[2])) for (let n = Number(process.argv[4] ?? 400); n > 0; n--) layouts.push(`<div style="position: relative; width: 640px; height: 360px">${block(0)}</div>`.replaceAll("\n", "&#10;"));
 
 const browser = await launch();
 
@@ -294,15 +307,16 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await page.goto(pathToFileURL(`${REPO}/${isRanges ? "pkg/scene/testdata/ranges/fonts.html" : "fixtures/layout/text-breaks.html"}`).href);
   await page.addStyleTag({ content: `@font-face { font-family: Cuts; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/cuts_usual.ttf`).href}) }` });
+  await page.addStyleTag({ content: `@font-face { font-family: Alternates; src: url(${pathToFileURL(`${REPO}/pkg/font/testdata/compose_alternates.ttf`).href}) }` });
   if (["lists", "again"].includes(process.argv[2])) await page.addStyleTag({ content: ["Regular", "Bold"].map((name) => `@font-face { font-family: Poppins; font-style: italic; font-weight: ${name === "Bold" ? 700 : 400}; src: url(${pathToFileURL(`${REPO}/fixtures/fonts/ptserif/PT_Serif-Web-${name}.ttf`).href}) }`).join(" ") });
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())));
   return page;
 }
 
-if (process.argv[2] === "edges") {
+if (["edges", "alternates"].includes(process.argv[2])) {
   const page = await open();
   for (let n = Number(process.argv[4] ?? 150); n > 0; n--) {
-    const block = edgeBlock();
+    const block = process.argv[2] === "edges" ? edgeBlock() : alternateBlock();
     const ends = await page.evaluate((html) => {
       document.body.innerHTML = html;
       const ends = [];

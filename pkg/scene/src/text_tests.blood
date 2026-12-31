@@ -70,6 +70,7 @@ priv fn compare_texts(file: str) -> (u64, u64, u64) needs { std.sys.Fs } fails {
     if !file.starts_with("ranges") {
         fonts.push(Face { family: "Cuts", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/cuts_usual.ttf")?)? })
     }
+    if file == "alternates.txt" { fonts.push(Face { family: "Alternates", weight: 400, italic: false, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("pkg/font/testdata/compose_alternates.ttf")?)? }) }
     if file == "lists.txt" {
         for (weight, name) in [(400u32, "Regular"), (700, "Bold")] { fonts.push(Face { family: "Poppins", weight, italic: true, sha256: [0u8; 32], font: font.parse(std.sys.Fs.read("fixtures/fonts/ptserif/PT_Serif-Web-$name.ttf")?)? }) }
     }
@@ -179,6 +180,11 @@ test "a paragraph whose scripts are not known is refused" {
 
 test "texts in boxes that are as wide as a part of them are as in Chromium" {
     provide { std.sys.Host } { assert compare_texts("edges.txt")? == (150, 0, 0) }
+}
+
+/// Letters that change by their neighbours. A line that ends between them takes the change away.
+test "lines with letters that change by their neighbours are as in Chromium" {
+    provide { std.sys.Host } { assert compare_texts("alternates.txt")? == (600, 0, 0) }
 }
 
 test "the place of a character that cannot be set counts from the start of the text" {
