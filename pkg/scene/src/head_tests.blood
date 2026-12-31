@@ -54,7 +54,7 @@ test "each rule in document.head is read by itself" {
     // The text of a <style> has several.
     assert color_in("", head_with([["i { color: red } $green"]]), [])? == "0,255 Size.Auto"
     // A report says where the rule is.
-    assert color_in("", head_with([[green.clone()], [green.clone(), ".a { filter: blur(1px) }"]]), [])? == "BV2001 .a { filter: blur(1px) } (<style> 2 in document.head:1)"
+    assert color_in("", head_with([[green.clone()], [green.clone(), ".a { background-blend-mode: multiply }"]]), [])? == "BV2001 .a { background-blend-mode: multiply } (<style> 2 in document.head:1)"
     assert color_in("", head_with([[green.clone()]], [("disabled", "")]), [])? == "BV3021 <style disabled>"
 }
 
