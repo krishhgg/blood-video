@@ -52,8 +52,8 @@ An option is written as `--name value` or `--name=value`.
 | `--props <JSON or file.json>` | Props over the composition's `defaultProps`. Anything but a JSON object is refused before the project is bundled (BV3031). |
 | `--frames <first>-<last>` | Only these frames, both included. `100-` goes on to the end, and `5` is one frame. |
 | `--output <output>` | The same as `<output>` |
-| `--overwrite=false` | Stops if the output exists. |
-| `--overwrite` | Replaces an older folder of frames. That is also what happens without this option, except in a project with a `remotion.config.ts` (or `.js`). [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) could be set there, and this version does not read it. So the command stops with BV6020 if the output exists, and asks for `--overwrite`. |
+| `--overwrite=false` | Stops if the output exists. [`setOverwriteOutput(false)`](https://www.remotion.dev/docs/config#setoverwriteoutput) in `remotion.config.ts` does the same. |
+| `--overwrite` | Replaces an older folder of frames. That is also what happens without this option and without that setting. For a bundle nobody reads a config, so if there is one above it, the command stops with BV6020 if the output exists, and asks for `--overwrite`. |
 | `--codec <h264 or vp9>` | Only says again what the output's name says: `.mp4` or `.webm`. Anything else is an error. |
 | `--ignore-bundler-settings` | Accepts that settings of `remotion.config.ts` are not applied (BV1016) |
 | `--concurrency <n or n%>` | As `--workers`, or a part of the threads of the task pool |

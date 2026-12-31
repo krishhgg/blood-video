@@ -93,7 +93,7 @@ const OTHERS = new Set([
   ...["overrideWebpackConfig", "overrideRspackConfig", "overrideBundlerConfig", "setPublicDir"],
   // Only for a format that setCodec reports, or for a still.
   ...["setNumberOfGifLoops", "setProResProfile", "setProResBitsPerMacroblock", "setStillImageFormat"],
-  // The command names these itself.
+  // Read in bundler-settings.ts, for the entry file and for the command.
   ...["setEntryPoint", "setOutputLocation", "setOverwriteOutput"],
   // env-names.ts reports the variables.
   "setDotEnvLocation",

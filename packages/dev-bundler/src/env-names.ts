@@ -7,16 +7,11 @@ import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { transform } from "esbuild";
 import { byText, isInside } from "./assets.ts";
+import type { SetValue } from "./bundler-settings.ts";
 import { type Diagnostic, problem, type SourcePosition } from "./diagnostics.ts";
 import { ANY_DECORATORS, loaderOf, readable } from "./loader.ts";
 import { uncertainSetting } from "./output-settings.ts";
 import { realPath } from "./real-path.ts";
-
-/** The file that setDotEnvLocation names, or null if it cannot be told which one that is. */
-export interface EnvLocation {
-  path: string | null;
-  at: SourcePosition;
-}
 
 /** Each name that Remotion would give a value, and where it is set. NODE_ENV has its own value in every bundle. */
 function givenNames(root: string, path: string | undefined): Map<string, string> {
@@ -88,9 +83,9 @@ const warning = (feature: string, message: string, at: SourcePosition): Diagnost
  * One warning for each variable that a file reads and Remotion would give, at its first place. `files` are in the bundle, and
  * `isOwn` tells the project's own from those of packages: only for its own is it said that they take all of process.env.
  */
-export async function envProblems(root: string, files: readonly { file: string; isOwn: boolean }[], location: EnvLocation | null): Promise<Diagnostic[]> {
+export async function envProblems(root: string, files: readonly { file: string; isOwn: boolean }[], location: SetValue<string> | null): Promise<Diagnostic[]> {
   // The names of a file outside of the project are not read. It is as if it could not be told which file it is.
-  const path = location?.path ?? null;
+  const path = location?.value ?? null;
   const isKnown = location === null || (path !== null && isInside(root, realPathOr(resolve(root, path))));
   const names = givenNames(root, isKnown ? (path ?? undefined) : "");
   if (names.size === 0 && isKnown) return [];

@@ -54,6 +54,8 @@ A file that is also loaded with `import()` or `require()` runs only when it is a
 
 ## Project root
 
+Without an entry file, the bundler takes the one that `setEntryPoint` names in `remotion.config.ts`, relative to the project root, or else [the first that exists](https://www.remotion.dev/docs/terminology/entry-point) of `src/index`, `remotion/index` and `src/remotion/index`. The root is then the nearest folder above the current one that has a `package.json`.
+
 The entry file always runs, whatever `sideEffects` in the `package.json` of the project says.
 
 The root is the nearest folder above the entry file that has a `package.json`, or the folder given with `--root`. Every file in the bundle must be inside it, also when a link leads to the file. The exception is an installed package that code imports by name, such as a workspace package. A file path to such a package is an error. For anything else, pass a larger folder with `--root`.
@@ -162,7 +164,7 @@ Settings of `remotion.config.ts` for the video are not applied. Each one that ch
 - **Nothing** if the value is what happens anyway, such as `setCodec("h264")` or `setScale(1)`, and nothing for settings of the Studio, the browser, the speed and AWS.
 - **If it cannot be told** whether the line runs, or what a computed value is, it is a warning. With several calls of a setting that all run, the last one counts.
 
-Three settings are only for the command and are not reported here: `setEntryPoint`, `setOutputLocation` and `setOverwriteOutput`. `setStillImageFormat` is only for stills.
+`setEntryPoint` is used if no entry file is given. If the config reaches `Config` in a way that is not followed, it could set any entry file, so one has to be given: BV1018. `setOutputLocation` and `setOverwriteOutput` are for the render command: the answer of `--json` has them as `command.output` and `command.overwrite`, or `null`. `setStillImageFormat` is only for stills.
 
 `Config` is found by `import`, by `const { Config } = require("@remotion/cli/config")` and by `const cli = require(…)` with `cli.Config`, each as a statement at the start of a line. Any other way to reach it, such as `import()`, the default import or `require(…).Config`, is a warning that names `Config`: any setting may be missing in the report then. If a file has `module.exports` or ends with `.cjs`, it cannot be told whether its lines run, so its settings are only warnings.
 
