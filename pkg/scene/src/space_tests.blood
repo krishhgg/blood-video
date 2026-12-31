@@ -56,7 +56,7 @@ test "nothing is drawn of an edge and of a hidden back" {
         // What has a place of its own is there, and what has none goes with the parent.
         ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box\"></div></div>", 0), ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box; transform: translate(0, 0)\"></div></div>", 1)
         ("<div style=\"$deep; $hidden; transform: rotateY(180deg)\"><div style=\"$box; z-index: 1\"></div></div>", 0)
-        ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box\"></div></div>", 0), ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box; transform: rotateY(-90deg)\"></div></div>", 1)
+        ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box\"></div></div>", 0), ("<div style=\"$deep; transform: rotateY(29deg)\"><div style=\"$box; transform: rotateY(61deg)\"></div></div>", 0), ("<div style=\"$box; transform: scale(0.0001)\"></div>", 1), ("<div style=\"$deep; transform: rotateY(90deg)\"><div style=\"$box; transform: rotateY(-90deg)\"></div></div>", 1)
     ] {
         let (codes, got) = drawn_in_space(html)?
         assert "$html: $got ${codes.contains("BV5010")}" == "$html: $count false"
@@ -106,6 +106,8 @@ test "planes that are flat inside of a turned one are reported" {
     for (html, wanted) in [
         ("<div style=\"$deep; transform: rotateX(20deg)\">$inner</div>", ""), ("<div style=\"$deep; transform: rotateX(20deg)\"><div>$inner</div></div>", "BV5010 transform")
         ("<div style=\"$own; transform: rotateX(20deg)\">$inner</div>", "BV5010 transform"), ("<div style=\"$deep; transform: rotateX(20deg)\"><div style=\"$own; transform: rotateY(5deg)\">$inner</div></div>", "BV5010 transform")
+        // Nothing is seen of the one between them.
+        ("<div style=\"$deep; transform: rotateX(10deg)\"><div style=\"$own; background: #f00; transform: rotateX(80deg)\">$inner</div></div>", "")
         // A turn without a depth is no other plane.
         ("<div style=\"$own; transform: rotate(20deg)\">$inner</div>", ""), ("<div style=\"$own; transform: translateZ(0)\">$inner</div>", "")
         ("<div style=\"$own; transform: rotateX(20deg)\"><div style=\"$own; background: #f00; transform: scaleY(0.5)\"></div></div>", "")

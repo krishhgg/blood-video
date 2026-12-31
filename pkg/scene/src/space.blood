@@ -37,7 +37,7 @@ priv fn solid_of(list: Vec<Transform>, w: f64, h: f64) -> [f64; 16] {
         m = times_solid(m, match t {
             .MoveInSpace { x, y, z } => [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, part_of(x, w), part_of(y, h), z, 1.0],
             .ScaleInSpace { x, y, z } => [x, 0.0, 0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 0.0, z, 0.0, 0.0, 0.0, 0.0, 1.0],
-            .TurnInSpace { x, y, z, degrees } => turned(x, y, z, degrees),
+            .TurnInSpace { x, y, z, degrees } => turned_around(x, y, z, degrees),
             .MatrixInSpace(n) => n,
             _ => standing(product([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], [t], w, h)),
         })
@@ -46,7 +46,7 @@ priv fn solid_of(list: Vec<Transform>, w: f64, h: f64) -> [f64; 16] {
 }
 
 /// CSS Transforms Level 2, section 12.1, with sine and cosine instead of those of the half angle.
-priv fn turned(x: f64, y: f64, z: f64, degrees: f64) -> [f64; 16] {
+priv fn turned_around(x: f64, y: f64, z: f64, degrees: f64) -> [f64; 16] {
     if (x, y, z) == (0.0, 0.0, 0.0) { return STILL }
     let (s, c) = sin_cos(degrees)
     let t = 1.0 - c
@@ -59,22 +59,29 @@ priv fn turned(x: f64, y: f64, z: f64, degrees: f64) -> [f64; 16] {
 }
 
 /// How many times larger an area is on the screen. Below 0 it is the other way round.
-priv fn area_of(m: [f64; 16]) -> f64 { m[0] * m[5] - m[1] * m[4] }
+priv fn area_on_screen(m: [f64; 16]) -> f64 { m[0] * m[5] - m[1] * m[4] }
 
 priv fn volume_of(m: [f64; 16]) -> f64 { m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) }
 
-/// Below this there is nothing of an area.
-priv const NO_AREA: f64 = 1e-12
+/// Below this share of its area a plane is seen from its edge. The numbers of a transform have 32 bits, so two turns that
+/// make 90 degrees together leave a little.
+priv const NO_AREA: f64 = 1e-6
+
+/// Below this there is no inverse.
+priv const NO_VOLUME: f64 = 1e-12
+
+/// The length of the first or of the second column, in space.
+priv fn column_length(m: [f64; 16], from: u64) -> f64 { (m[from] * m[from] + m[from + 1] * m[from + 1] + m[from + 2] * m[from + 2]).sqrt() }
 
 /// Whether nothing of a plane can be seen: it is seen from its edge, or its matrix has no inverse.
-priv fn is_edge_on(m: [f64; 16]) -> bool { area_of(m).abs() <= NO_AREA || volume_of(m).abs() <= NO_AREA }
+priv fn is_edge_on(m: [f64; 16]) -> bool { area_on_screen(m).abs() <= NO_AREA * column_length(m, 0) * column_length(m, 4) || volume_of(m).abs() <= NO_VOLUME }
 
 /// Whether a plane is parallel to the screen, and not on it.
 priv fn is_only_deep(m: [f64; 16]) -> bool { m[2].abs() < 1e-9 && m[6].abs() < 1e-9 && m[14].abs() > 1e-9 }
 
 /// Whether the screen shows the back of a plane. CSS Transforms Level 2, section 6: by the sign of the third number on
 /// the diagonal of the inverse.
-priv fn shows_back(m: [f64; 16]) -> bool { !is_edge_on(m) && (area_of(m) < 0.0) != (volume_of(m) < 0.0) }
+priv fn shows_back(m: [f64; 16]) -> bool { !is_edge_on(m) && (area_on_screen(m) < 0.0) != (volume_of(m) < 0.0) }
 
 /// Whether the content of an element is in the same space as the element. Section 4.2: these properties make it flat.
 priv fn is_deep(s: Style) -> bool { s.keeps_depth && !s.clips && s.opacity == 1.0 && s.clip.is_empty() && !s.is_fading }
@@ -112,14 +119,14 @@ priv fn depth_on_page(m: [f64; 16], map: [f64; 6]) -> Depth {
 priv fn placed_by(m: [f64; 6], x: f64, y: f64) -> (f64, f64) { (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) }
 
 /// Below 0 on one side of the line from `a` to `b`, and above it on the other.
-priv fn turn_of(a: (f64, f64), b: (f64, f64), p: (f64, f64)) -> f64 { (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0) }
+priv fn side_of_line(a: (f64, f64), b: (f64, f64), p: (f64, f64)) -> f64 { (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0) }
 
 /// The part of a shape without dents that is on one side of the line from `a` to `b`: where `side` times the turn is not below 0.
 priv fn half_of(shape: Vec<(f64, f64)>, a: (f64, f64), b: (f64, f64), side: f64) -> Vec<(f64, f64)> {
     let out: Vec<(f64, f64)> = []
     for i in 0..shape.len() {
         let (p, q) = (shape[i], shape[(i + 1) % shape.len()])
-        let (d, e) = (side * turn_of(a, b, p), side * turn_of(a, b, q))
+        let (d, e) = (side * side_of_line(a, b, p), side * side_of_line(a, b, q))
         if d >= 0.0 { out.push(p) }
         if (d > 0.0 && e < 0.0) || (d < 0.0 && e > 0.0) {
             let part = d / (d - e)
@@ -130,7 +137,7 @@ priv fn half_of(shape: Vec<(f64, f64)>, a: (f64, f64), b: (f64, f64), side: f64)
 }
 
 /// Twice the area of a shape. The sign says which way round its corners are.
-priv fn size_of(shape: Vec<(f64, f64)>) -> f64 {
+priv fn size_of_shape(shape: Vec<(f64, f64)>) -> f64 {
     let sum = 0.0
     for i in 0..shape.len() {
         let (p, q) = (shape[i], shape[(i + 1) % shape.len()])
@@ -141,7 +148,7 @@ priv fn size_of(shape: Vec<(f64, f64)>) -> f64 {
 
 priv fn overlap(a: Vec<(f64, f64)>, b: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     let out = a.clone()
-    let side = if size_of(b) < 0.0 { -1.0 } else { 1.0 }
+    let side = if size_of_shape(b) < 0.0 { -1.0 } else { 1.0 }
     for i in 0..b.len() { out = half_of(out, b[i], b[(i + 1) % b.len()], side) }
     out
 }
@@ -152,7 +159,7 @@ priv fn is_behind(later: Plane, first: Plane, page: Extent) -> bool {
     let edges: Vec<(f64, f64)> = [(page.left, page.top), (page.right, page.top), (page.right, page.bottom), (page.left, page.bottom)]
     let both = overlap(overlap(later.corners, first.corners), edges)
     // Less than a hundredth of a pixel is only the rounding of the corners.
-    size_of(both).abs() > 0.02 && both.any({ p => later.depth.at(p.0, p.1) < first.depth.at(p.0, p.1) - 0.001 })
+    size_of_shape(both).abs() > 0.02 && both.any({ p => later.depth.at(p.0, p.1) < first.depth.at(p.0, p.1) - 0.001 })
 }
 
 /// How many things can be painted in one space. Each is compared with each.
