@@ -64,6 +64,36 @@ test "a radial gradient takes the largest circle through a point, and leaves poi
     }
 }
 
+test "a conic gradient goes around clockwise from the top" {
+    provide { std.tasks.PoolTasks } {
+        // The middle of a square of 4 by 4 px. The first two pixels to the right of the top lie at 18.4 and 45 degrees.
+        let got = red_and_alpha("conic:2,2,0,0,1:pad:0,0,0,0,1/1,200,0,0,1", 4, 4)?
+        assert [got[k].0 for k in [2u64, 3, 7, 11, 15, 14, 13, 12, 8, 4, 0, 1]] == [10u8, 25, 40, 60, 75, 90, 110, 125, 140, 160, 175, 190]
+        // It begins elsewhere, and a point has the same colour as one a quarter further on before.
+        let turned = red_and_alpha("conic:2,2,0.25,0,1:pad:0,0,0,0,1/1,200,0,0,1", 4, 4)?
+        assert [turned[k].0 for k in [11u64, 15, 14, 13, 12, 8, 4, 0, 1, 2, 3, 7]] == [got[k].0 for k in [2u64, 3, 7, 11, 15, 14, 13, 12, 8, 4, 0, 1]]
+        // Four times around, and only from the angle where it starts.
+        assert red_and_alpha("conic:2,2,0,0,0.25:repeat:0,0,0,0,1/1,200,0,0,1", 4, 4)?[15] == (100u8, 255u8)
+        assert red_and_alpha("conic:2,2,0,0.5,0.75:pad:0,9,0,0,1/1,200,0,0,1", 4, 4)?[3] == (9u8, 255u8)
+    }
+}
+
+test "a pixel on a hard edge of a conic gradient has the colour after it" {
+    provide { std.tasks.PoolTasks } {
+        // Straight up, right, down and left of the pixel in the middle. A twelfth of a turn is not exact in an `f32`.
+        for from in ["0", "0.25", "0.5", "0.75", "0.083333336", "0.16666667", "0.33333334"] {
+            let start = std.num.parse_f64(from) ?? 0.0
+            for (k, at) in [(0u64, 3u64), (1, 27), (2, 45), (3, 21)] {
+                let place = k.to_f64() / 4.0 - start
+                let offset = (place - place.floor()).to_f32()
+                if offset < 0.01 || offset > 0.99 { continue }
+                let got = red_and_alpha("conic:3.5,3.5,$from,0,1:pad:0,10,0,0,1/$offset,10,0,0,1/$offset,90,0,0,1/1,90,0,0,1", 7, 7)?
+                assert "$from $k ${got[at].0}" == "$from $k 90"
+            }
+        }
+    }
+}
+
 test "a focus is on the circle or not, whatever its last digit is" {
     provide { std.tasks.PoolTasks } {
         let stops = "1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,0,1"
@@ -86,7 +116,7 @@ test "a gradient that cannot be drawn is refused, and one on a flat path is noth
         let paint = colours_of("linear:0,0,8,0:pad:0,255,0,0,1/1,0,0,0,1")
         let steep: Option<Error> = .Some(Error.Unsupported { command: 2, why: "a gradient that is too steep" })
         for a in [0.0f32, 1.0e-32] {
-            for p in [paint.clone(), colours_of("radial:0,0,0,0,0,8:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,0,1")] {
+            for p in [paint.clone(), colours_of("radial:0,0,0,0,0,8:1,0,0,1,0,0:pad:0,255,0,0,1/1,0,0,0,1"), colours_of("conic:0,0,0,0,1:pad:0,255,0,0,1/1,0,0,0,1")] {
                 let list = washed(8, 8, p)
                 let path = list.commands[0].clone()
                 let turned = transform(bvideo.contract.Transform { a, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })

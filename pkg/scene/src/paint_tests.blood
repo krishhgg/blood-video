@@ -389,6 +389,73 @@ test "a gradient of circles begins at 0, and a repeating one with its first colo
     }
 }
 
+test "a conic gradient goes around a place in the box" {
+    let short: fn(f32) -> str = { v => "${(v.to_f64() * 100.0).round() / 100.0}" }
+    for (value, wanted) in [
+        ("conic-gradient(red, blue)", "45.0,30.0 from 0.0 0.0 to 1.0 Spread.Pad Mix.Premultiplied: 0.0 1.0"), ("conic-gradient(from -90deg at 10px 100%, red, blue)", "10.0,60.0 from 0.75 0.0 to 1.0 Spread.Pad Mix.Premultiplied: 0.0 1.0")
+        // Places outside of the turn stay as they are.
+        ("conic-gradient(in oklab, red -90deg, blue 450deg)", "45.0,30.0 from 0.0 -0.25 to 1.25 Spread.Pad Mix.Oklab: 0.0 1.0"), ("repeating-conic-gradient(red 90deg, blue 180deg)", "45.0,30.0 from 0.0 0.25 to 0.5 Spread.Repeat Mix.Premultiplied: 0.0 1.0")
+        // All colours at one angle: a hard change there, or the last one alone.
+        ("conic-gradient(red 90deg, blue 90deg)", "45.0,30.0 from 0.0 -0.25 to 0.75 Spread.Pad Mix.Premultiplied: 0.5 0.5"), ("repeating-conic-gradient(red 90deg, blue 90deg)", "flat")
+        ("conic-gradient(red, blue) 0 0 / 30px 20px no-repeat", "15.0,10.0 from 0.0 0.0 to 1.0 Spread.Pad Mix.Premultiplied: 0.0 1.0")
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"width: 90px; height: 60px; background: $value\"></div>"))?
+        let found = ""
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands {
+            if command is .FillPaint { paint: .Conic { centre, from, start, end, spread, mix, stops }, .. } { found = "${short(centre.x)},${short(centre.y)} from ${short(from)} ${short(start)} to ${short(end)} $spread $mix: ${std.text.join([short(s.offset) for s in stops], " ")}" }
+            if command is .FillPaint { paint: .Linear { stops, .. }, .. } { if stops.len() == 2 && stops[0].x == stops[1].x && stops[0].z == stops[1].z { found = "flat" } }
+        }
+        assert "$value: $found" == "$value: $wanted"
+    }
+    for (value, wanted) in [
+        ("conic-gradient(red, blue) 0 0 / 30px 20px", "[BV5010 background-size]"), ("conic-gradient(red 10deg, blue 12deg)", "[]"), ("conic-gradient(red 10deg, blue 11.9deg)", "[BV5013 background-image]")
+        ("conic-gradient(red 10deg, red 11deg, blue 40deg 41deg)", "[]"), ("repeating-conic-gradient(red, blue 0.8deg)", "[BV5013 background-image]")
+        // One of its hard changes is on each diagonal, so it has that warning too.
+        ("repeating-conic-gradient(red, blue 0.5deg)", "[BV5013 background-image, BV5013 background-image]"), ("repeating-conic-gradient(red, blue 0.49deg)", "[BV5010 background-image]")
+    ] { assert "$value ${painted_reports([], "<div style=\"width: 90px; height: 60px; background: $value\"></div>")?}" == "$value $wanted" }
+}
+
+test "a conic gradient with a hard change on the centres of pixels has a warning" {
+    for (style, warns) in [
+        // Two hard changes: at `from`, and a quarter further on.
+        ("background: conic-gradient(from 45deg, red 25%, blue 0)", true), ("background: conic-gradient(from 225deg, transparent, white 90deg, transparent 90deg)", true)
+        // Only the one at `from`, or only the other one.
+        ("background: conic-gradient(from 135deg, red, blue)", true), ("background: conic-gradient(red, blue 45deg, red 45deg, red)", true)
+        ("background: repeating-conic-gradient(red, blue 45deg)", true), ("background: repeating-conic-gradient(from 1deg, red, blue 45deg)", false)
+        ("background: conic-gradient(in oklab, red, blue 45deg, lime 45deg, red)", true)
+        // Straight to a side, in another direction, and without a hard change.
+        ("background: conic-gradient(red, blue)", false), ("background: conic-gradient(from 44deg, red, blue)", false), ("background: conic-gradient(from 45deg, red, blue, red)", false)
+        // Three steps of 255 are not seen, and four are.
+        ("background: conic-gradient(from 45deg, #000000, #030000)", false), ("background: conic-gradient(from 45deg, #000000, #040000)", true), ("background: conic-gradient(from 45deg, #f000, #00f0)", false)
+        // The line goes between the centres of the pixels, or through them again.
+        ("background: conic-gradient(from 45deg at 20.5px 20px, red, blue, blue)", false), ("background: conic-gradient(from 45deg at 20.5px 20.5px, red, blue, blue)", true)
+        // It does not get into the box, or only the part of the diagonal beyond the middle does.
+        ("background: conic-gradient(from 45deg at 100% 0, red, blue)", false), ("background: conic-gradient(from 45deg at 0 100%, red, blue)", true), ("background: conic-gradient(from 225deg at 0 100%, red, blue)", false)
+        // Moved, scaled and turned.
+        ("background: conic-gradient(from 45deg, red, blue); transform: translate(3px, 4px)", true), ("background: conic-gradient(from 45deg, red, blue); transform: translate(0.3px, 0)", false)
+        ("background: conic-gradient(from 45deg, red, blue); transform: rotate(10deg)", false), ("background: conic-gradient(from 45deg, red, blue); transform: scale(2, 1)", false)
+        // It stays on a diagonal in quarter turns, in a mirror and with one scale for both directions.
+        ("background: conic-gradient(red 45deg, blue 45deg 225deg, red 225deg); transform: rotate(90deg)", true), ("background: conic-gradient(red 45deg, blue 45deg 225deg, red 225deg); transform: rotate(180deg)", true)
+        ("background: conic-gradient(from 45deg, red, blue, blue); transform: scaleX(-1)", true), ("background: conic-gradient(from 45deg, red, blue, blue); transform: scale(1.5)", true)
+        ("background: conic-gradient(from 45deg, red, blue, blue); transform: scale(0.5)", true), ("background: conic-gradient(from 45deg, red, blue, blue); transform: scale(0)", false)
+        // Another edge gets there by a turn or by two scales.
+        ("background: conic-gradient(red 25%, blue 0 50%, green 0 75%, gold 0); transform: rotate(45deg)", true), ("background: conic-gradient(from 15deg, red, blue, blue); transform: rotate(30deg)", true)
+        ("background: conic-gradient(from 26.565051deg, red, blue, blue); transform: scale(2, 1)", true), ("background: conic-gradient(from 45deg, red, blue, blue); transform: rotate(45deg)", false)
+        // Straight to a side it is on centres too. Without an angle that has to be rounded, both pictures are the same there.
+        ("background: conic-gradient(at 20.5px 20.5px, red 25%, blue 0)", false), ("background: conic-gradient(at 20.5px 20.5px, red 25%, blue 0); transform: rotate(90deg)", false)
+        ("background: conic-gradient(at 20.25px 20.25px, red 25%, blue 0); transform: translate(0.25px, 0.25px)", true)
+        ("background: conic-gradient(from 26.56505deg at 20.5px 20.5px, red 63.43495deg, blue 0)", true), ("background: conic-gradient(from 26.56505deg at 20px 20px, red 63.43495deg, blue 90deg, blue)", false)
+        ("background: conic-gradient(at 20.5px 20.5px, red 25%, blue 0); transform: scale(1.5); transform-origin: 20.5px 20.5px", true)
+        // One pixel to the side for each two down.
+        ("background: conic-gradient(from 26.56505deg at 40.5px 30.5px, red, blue, blue)", true), ("background: conic-gradient(from 26.56505deg at 40px 30px, red, blue, blue)", false), ("background: conic-gradient(from 30deg, red, blue, blue)", false)
+    ] {
+        let codes = painted_reports([], "<div style=\"width: 90px; height: 60px; $style\"></div>")?
+        assert "$style ${codes == ["BV5013 background-image"]}" == "$style $warns"
+        assert codes.is_empty() != warns
+    }
+}
+
 test "a gradient of one colour has two stops" {
     for (value, wanted) in [("red", [0.0f32, 0.0]), ("red 40%", [0.4f32, 0.4]), ("red 20% 60%", [0.2f32, 0.6])] {
         let t = Tree.new()

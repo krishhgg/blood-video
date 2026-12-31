@@ -1,13 +1,18 @@
 /// Gradients: what CSS says about them, and the paint in the display list.
 namespace bvideo.scene
 
-/// Whether a function is a radial gradient, and whether it repeats.
-priv fn gradient_named(name: str) -> Option<(bool, bool)> {
+@derive(Copy)
+priv enum GradientForm { Line, Oval, Cone }
+
+/// What a function is, and whether it repeats.
+priv fn gradient_named(name: str) -> Option<(GradientForm, bool)> {
     match name {
-        "linear-gradient" => .Some((false, false)),
-        "radial-gradient" => .Some((true, false)),
-        "repeating-linear-gradient" => .Some((false, true)),
-        "repeating-radial-gradient" => .Some((true, true)),
+        "linear-gradient" => .Some((.Line, false)),
+        "radial-gradient" => .Some((.Oval, false)),
+        "conic-gradient" => .Some((.Cone, false)),
+        "repeating-linear-gradient" => .Some((.Line, true)),
+        "repeating-radial-gradient" => .Some((.Oval, true)),
+        "repeating-conic-gradient" => .Some((.Cone, true)),
         _ => .None,
     }
 }
@@ -15,20 +20,28 @@ priv fn gradient_named(name: str) -> Option<(bool, bool)> {
 /// CSS Images 4, section 3. A place alone between two colours is refused: Chromium does not mix them as the text says.
 priv fn read_gradient(mut v: Values, em: f64, current: Wide) -> Gradient fails { BadValue } {
     let .Open(name) = v.next()? else { fail BadValue {} }
-    let (is_radial, repeats) = gradient_named(name) ?? fail BadValue {}
+    let (form, repeats) = gradient_named(name) ?? fail BadValue {}
     let space = read_mix_space(mut v)?
     let has_first = space.is_some()
-    let shape: Option<GradientKind> = if is_radial { read_ending(mut v, em)? } else { read_way(mut v)?.map({ move t => GradientKind.Linear(t) }) }
+    let shape: Option<GradientKind> = match form {
+        .Line => read_way(mut v)?.map({ move t => GradientKind.Linear(t) }),
+        .Oval => read_ending(mut v, em)?,
+        .Cone => read_turn(mut v, em)?,
+    }
     if space.is_none() { space = read_mix_space(mut v)? }
     if has_first || space.is_some() || shape.is_some() { v.expect(.Comma)? }
-    let kind = shape ?? (if is_radial { GradientKind.Radial { reach: .FarthestCorner, is_circle: false, x: HALF, y: HALF } } else { GradientKind.Linear(.Angle(180.0)) })
+    let kind = shape ?? match form {
+        .Line => GradientKind.Linear(.Angle(180.0)),
+        .Oval => GradientKind.Radial { reach: .FarthestCorner, is_circle: false, x: HALF, y: HALF },
+        .Cone => GradientKind.Conic { from: 0.0, x: HALF, y: HALF },
+    }
     let stops: Vec<GradientStop> = []
     while true {
         let color = read_wide(mut v, current)?
         // A colour with two places is two stops.
         let places = 0u64
         while places < 2 && !v.is_empty() && v.tokens[v.at] != .Comma && v.tokens[v.at] != .Close {
-            stops.push(GradientStop { color: color.clone(), at: .Some(read_length(mut v, em)?) })
+            stops.push(GradientStop { color: color.clone(), at: .Some(if form is .Cone { read_share_of_turn(mut v, em)? } else { read_length(mut v, em)? }) })
             places += 1
         }
         if places == 0 { stops.push(GradientStop { color, at: .None }) }
@@ -96,20 +109,39 @@ priv fn read_ending(mut v: Values, em: f64) -> Option<GradientKind> fails { BadV
     // One size is a circle, and two are an ellipse. A circle has no share of the box.
     if sizes.len() == 1 && (shape == .Some(false) || !(sizes[0] is .Px(_))) { fail BadValue {} }
     if sizes.len() == 2 && shape == .Some(true) { fail BadValue {} }
-    let (x, y) = (HALF, HALF)
-    if v.take_word("at") {
-        let place: Vec<Token> = []
-        while !v.is_empty() && v.tokens[v.at] != .Comma && !(v.tokens[v.at] is .Word { name: "in", .. }) { place.push(v.next()?) }
-        if place.is_empty() { fail BadValue {} }
-        let inner = Values { tokens: place, at: 0, units: v.units, mixes_current: false, has_new_color: false, bend: Bend {} }
-        let origin = read_origin(mut inner, em)?
-        x = origin.0
-        y = origin.1
-        inner.finish()?
-    }
+    let (x, y) = read_gradient_middle(mut v, em)? ?? (HALF, HALF)
     if v.at == from { return .None }
     let reach = if sizes.len() == 1 { GradientReach.Radii { x: sizes[0], y: sizes[0] } } else if sizes.len() == 2 { GradientReach.Radii { x: sizes[0], y: sizes[1] } } else { word ?? .FarthestCorner }
     .Some(.Radial { reach, is_circle: shape ?? (sizes.len() == 1), x, y })
+}
+
+/// The place after `at`, if there is one.
+priv fn read_gradient_middle(mut v: Values, em: f64) -> Option<(Length, Length)> fails { BadValue } {
+    if !v.take_word("at") { return .None }
+    let place: Vec<Token> = []
+    while !v.is_empty() && v.tokens[v.at] != .Comma && !(v.tokens[v.at] is .Word { name: "in", .. }) { place.push(v.next()?) }
+    if place.is_empty() { fail BadValue {} }
+    let inner = Values { tokens: place, at: 0, units: v.units, mixes_current: false, has_new_color: false, bend: Bend {} }
+    let origin = read_origin(mut inner, em)?
+    inner.finish()?
+    .Some(origin)
+}
+
+/// Where a conic gradient begins and where its middle is, or none if there is nothing of it.
+priv fn read_turn(mut v: Values, em: f64) -> Option<GradientKind> fails { BadValue } {
+    let start = v.at
+    let from = if v.take_word("from") { read_angle(mut v)? } else { 0.0 }
+    let (x, y) = read_gradient_middle(mut v, em)? ?? (HALF, HALF)
+    if v.at == start { .None } else { .Some(.Conic { from, x, y }) }
+}
+
+/// The place of a colour in a conic gradient: an angle, or a share of the turn. A sum of the two is not built.
+priv fn read_share_of_turn(mut v: Values, em: f64) -> Length fails { BadValue } {
+    let start = v.at
+    let share = read_length(mut v, em) catch { BadValue { .. } => Length.Px(0.0) }
+    if share is .Percent(_) { return share }
+    v.at = start
+    .Percent(read_angle(mut v)? / 3.6)
 }
 
 priv fn is_length_next(v: Values) -> bool { !v.is_empty() && (v.tokens[v.at] is .Number { .. } | .Dimension { .. } | .Percent(_) || v.is_at_sum()) }
@@ -177,7 +209,158 @@ priv fn gradient_command(g: Gradient, shape: bvideo.contract.RoundedRect, x: f64
             for m in marks { all.push(m) }
             paint_command(shape, oval.paint(0.0, to, .Pad, mix_of(seen), all))
         },
+        .Conic { from: turned, x: left, y: top } => {
+            let marks = marks_of(g, offsets_of([s.at for s in g.stops], 1.0))?
+            let (from, to) = (marks[0].at, marks[marks.len() - 1].at)
+            if from == to && g.repeats { return flat(g, shape, marks[marks.len() - 1]) }
+            // All colours at one angle are a hard change there.
+            let (start, end) = if from == to { (from - 0.5, from + 0.5) } else { (from, to) }
+            let turn = turned / 360.0
+            paint_command(shape, .Conic {
+                centre: bvideo.contract.Point { x: f(x + left.of(w)), y: f(y + top.of(h)) }
+                from: f(turn - turn.floor())
+                start: f(start)
+                end: f(end)
+                spread: if g.repeats { .Repeat } else { .Pad }
+                mix: mix_of(g)
+                stops: plain_stops(marks, start, end)
+            })
+        },
     }
+}
+
+/// How steep a conic gradient is.
+@derive(Copy, Eq)
+priv enum Steepness { Usual, Quick, TooShort }
+
+/// Chromium's angles are off by about 1/10,000 of a radian. That shows where the colour changes quickly: from black to white
+/// within 2 degrees by at most 2 steps of 255, within 1 by 3, and within half of one by 6 (docs/css.md, "Conic gradients").
+/// The two limits are our own choice.
+priv fn steepness_of(g: Gradient) -> Steepness {
+    if !(g.kind is .Conic { .. }) { return .Usual }
+    let at = offsets_of([s.at for s in g.stops], 1.0)
+    let length = at[at.len() - 1] - at[0]
+    if g.repeats && length > 0.0 && length < 0.5 / 360.0 { return .TooShort }
+    for i in 1..at.len() {
+        let way = at[i] - at[i - 1]
+        if way > 0.0 && way < 2.0 / 360.0 && g.stops[i].color != g.stops[i - 1].color { return .Quick }
+    }
+    .Usual
+}
+
+/// How far on both sides of a place, in turns, two colours are compared to find a hard change there: 1/10,000 of a radian,
+/// by which Chromium's angles are off (docs/css.md, "Conic gradients").
+priv const BESIDE: f64 = 0.000016
+
+/// Most pixels that are looked at for the hard changes of one gradient.
+priv const MOST_CENTRES: u64 = 2_000_000
+
+/// Whether a conic gradient changes its colour at once on a line that runs through the centres of a row of pixels in `rect`.
+/// There Chromium gives a pixel one colour or the other, and we know no rule (docs/css.md, "Conic gradients"). `m` puts the box
+/// into the picture. A line straight to a side is no such one if no angle has to be rounded: with `from` at a quarter of a turn,
+/// in a box that is moved by quarter turns, mirrors and whole or half pixels only, none of 3,919 pixels was off. Colours up to 3 steps of 255
+/// apart do not count.
+priv fn has_edge_on_centres(paint: bvideo.contract.Paint, rect: bvideo.contract.Rect, m: [f64; 6]) -> bool {
+    let .Conic { centre, from, start, end, spread, stops, .. } = paint else { return false }
+    if m[0] * m[3] - m[1] * m[2] == 0.0 { return false }
+    let is_quarter: fn(f64) -> bool = { turns => turns * 4.0 == (turns * 4.0).round() }
+    let is_exact = is_quarter(from.to_f64()) && m[0..4].all({ v => v == 0.0 || v.abs() == 1.0 }) && m[4..6].all({ v => v * 2.0 == (v * 2.0).round() })
+    let (first, length) = (start.to_f64(), end.to_f64() - start.to_f64())
+    // At `from` the last colour meets the first, and with a repeat again after each round.
+    let angles: Vec<f64> = [0.0]
+    if spread is .Repeat && is_hard(paint, first) { add_rounds(first, length, mut angles) }
+    for i in 1..stops.len() {
+        if stops[i].offset != stops[i - 1].offset { continue }
+        let angle = first + stops[i].offset.to_f64() * length
+        if !is_hard(paint, angle) { continue }
+        if spread is .Repeat { add_rounds(angle, length, mut angles) } else if angle > 0.0 && angle < 1.0 { angles.push(angle) }
+    }
+    let left = MOST_CENTRES
+    for angle in angles {
+        if (is_exact && is_quarter(angle)) || (angle == 0.0 && !is_hard(paint, 0.0)) { continue }
+        let turned = (angle + from.to_f64()) * 2.0 * std.f64.PI
+        if runs_on_centres((centre.x.to_f64(), centre.y.to_f64()), (turned.sin(), -turned.cos()), rect, m, mut left) { return true }
+    }
+    false
+}
+
+/// The same place in each round of a repeating gradient.
+priv fn add_rounds(angle: f64, length: f64, mut angles: Vec<f64>) {
+    let at = angle - (angle / length).floor() * length
+    while at < 1.0 {
+        if at > 0.0 { angles.push(at) }
+        at += length
+    }
+}
+
+/// Whether the colour of a conic paint changes at once at an angle in turns from `from`.
+priv fn is_hard(paint: bvideo.contract.Paint, angle: f64) -> bool {
+    let seen = [color_at(paint, angle + BESIDE * by) for by in [-3.0f64, -1.0, 1.0, 3.0]]
+    for k in 0..4 {
+        // A steep change that is not hard goes on beside it.
+        let beside = std.f64.max((seen[0][k] - seen[1][k]).abs(), (seen[2][k] - seen[3][k]).abs())
+        if (seen[1][k] - seen[2][k]).abs() - beside > 3.0 / 255.0 { return true }
+    }
+    false
+}
+
+/// Whether a line from a point of the box in the direction `step` has the centres of at least 3 pixels on it, and of one in 4 on
+/// its way or more. Another line meets single centres, by chance: one in 50 is within 0.01 px.
+priv fn runs_on_centres(from: (f64, f64), step: (f64, f64), rect: bvideo.contract.Rect, m: [f64; 6], mut left: u64) -> bool {
+    let (first, last) = way_in(from, step, rect)
+    let (x, y) = (m[0] * from.0 + m[2] * from.1 + m[4], m[1] * from.0 + m[3] * from.1 + m[5])
+    let (right, down) = (m[0] * step.0 + m[2] * step.1, m[1] * step.0 + m[3] * step.1)
+    // From centre to centre in the direction in which it is longer.
+    let (along, across, way, side) = if right.abs() >= down.abs() { (x, y, right, down) } else { (y, x, down, right) }
+    let slope = side / way
+    let (a, b) = (along + first * way, along + last * way)
+    let centre = (std.f64.min(a, b) - 0.5).ceil() + 0.5
+    let to = std.f64.max(a, b)
+    let (met, seen) = (0u64, 0u64)
+    while centre < to {
+        if left == 0 { return true }
+        left -= 1
+        let beside = across + (centre - along) * slope - 0.5
+        // The middle itself has no angle.
+        if (beside - beside.round()).abs() < 0.01 * (1.0 + slope * slope).sqrt() && (centre - along).abs() > 0.01 { met += 1 }
+        seen += 1
+        centre += 1.0
+    }
+    met >= 3 && met * 4 >= seen
+}
+
+/// From where to where the way from a point is inside of a box, counted in steps of `step`.
+priv fn way_in(from: (f64, f64), step: (f64, f64), box: bvideo.contract.Rect) -> (f64, f64) {
+    let (first, last) = (0.0f64, std.f64.INFINITY)
+    for (at, by, low, size) in [(from.0, step.0, box.x.to_f64(), box.width.to_f64()), (from.1, step.1, box.y.to_f64(), box.height.to_f64())] {
+        // Next to nothing is the rounding of a turn.
+        if by.abs() < 0.000000001 {
+            if at < low || at > low + size { return (0.0, 0.0) }
+            continue
+        }
+        let (a, b) = ((low - at) / by, (low + size - at) / by)
+        first = std.f64.max(first, std.f64.min(a, b))
+        last = std.f64.min(last, std.f64.max(a, b))
+    }
+    if last > first { (first, last) } else { (0.0, 0.0) }
+}
+
+/// The colour of a conic paint at an angle in turns from `from`: red, green and blue multiplied by alpha, and alpha.
+priv fn color_at(paint: bvideo.contract.Paint, angle: f64) -> [f64; 4] {
+    let .Conic { start, end, spread, mix, stops, .. } = paint else { return [0.0; 4] }
+    let t = (angle - angle.floor() - start.to_f64()) / (end.to_f64() - start.to_f64())
+    if spread is .Repeat { t -= t.floor() }
+    let parts: fn(bvideo.contract.PlainStop) -> [f64; 4] = { s => [s.x.to_f64() * s.a.to_f64(), s.y.to_f64() * s.a.to_f64(), s.z.to_f64() * s.a.to_f64(), s.a.to_f64()] }
+    let next = stops.find_index({ s => s.offset.to_f64() > t }) ?? stops.len()
+    let c = parts(stops[if next == 0 { 0 } else { next - 1 }])
+    if next > 0 && next < stops.len() {
+        let (a, b, to) = (stops[next - 1].offset.to_f64(), stops[next].offset.to_f64(), parts(stops[next]))
+        for k in 0..4 { c[k] += (to[k] - c[k]) * (t - a) / (b - a) }
+    }
+    if !(mix is .Oklab) || c[3] <= 0.0 { return c }
+    let light = bvideo.contract.oklab_light(c[0] / c[3], c[1] / c[3], c[2] / c[3])
+    for k in 0..3 { c[k] = bvideo.contract.srgb_encoded(std.f64.clamp(light[k], 0.0, 1.0)) * c[3] }
+    c
 }
 
 /// The line of a gradient: its middle, and the way from 0% to 100%.
@@ -208,6 +391,7 @@ priv fn paint_command(shape: bvideo.contract.RoundedRect, move paint: bvideo.con
     let (count, has_length) = match paint {
         .Linear { start, end, stops, .. } => (stops.len(), start != end),
         .Radial { focus_radius, radius, stops, .. } => (stops.len(), focus_radius != radius),
+        .Conic { start, end, stops, .. } => (stops.len(), start != end),
         .Solid { .. } => (0u64, true),
     }
     // The numbers of the display list have 32 bits, and next to a large place a short way is none.

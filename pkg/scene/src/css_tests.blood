@@ -344,12 +344,22 @@ test "the shape and the place of a radial gradient" {
     for text in ["20%", "ellipse 20px", "circle 20px 30px", "circle 20%", "-1px", "1px -1%", "closest-side 3px", "at", "circle circle", "at left left", "at 1px 2px 3px", "to left", "45deg", "circle at 3px red"] {
         assert "$text ${refusals("background-image: radial-gradient($text, red, blue)")}" == "$text ${["BV2002"].to_vec()}"
     }
-    assert refusals("background: conic-gradient(red, blue)") == ["BV2002"]
+}
+
+test "the turn and the places of a conic gradient" {
+    let conic: fn(str) -> str = { text => "${(styled("background-image: conic-gradient($text, red, blue)").gradient() ?? gradient("red")).kind}" }
+    let wanted: fn(f64, Length, Length) -> str = { from, x, y => "${GradientKind.Conic { from, x, y }}" }
+    assert conic("red") == wanted(0.0, HALF, HALF) && conic("in oklab") == wanted(0.0, HALF, HALF) && conic("from 0.25turn") == wanted(90.0, HALF, HALF)
+    assert conic("from calc(45deg * 2) at 20px 30%") == wanted(90.0, .Px(20.0), .Percent(30.0)) && conic("in oklab from -45deg at left") == wanted(-45.0, .Percent(0.0), HALF)
+    let places = styled("background: repeating-conic-gradient(red 0 90deg, blue 0.5turn, red 75%, blue)").gradient() ?? gradient("red")
+    assert places.repeats && [s.at for s in places.stops] == [.Some(Length.Percent(0.0)), .Some(.Percent(25.0)), .Some(.Percent(50.0)), .Some(.Percent(75.0)), .None]
+    // A browser takes a sum of a share and an angle. We report it.
+    for text in ["red 10px, blue", "red calc(10% + 45deg), blue", "red, 45deg, blue"] { assert "$text ${refusals("background-image: conic-gradient($text)")}" == "$text ${["BV2002"].to_vec()}" }
 }
 
 test "a repeating gradient" {
-    for (name, repeats) in [("repeating-linear-gradient", true), ("repeating-radial-gradient", true), ("linear-gradient", false), ("radial-gradient", false)] {
-        assert (styled("background: $name(red, blue 3px)").gradient() ?? gradient("red")).repeats == repeats
+    for (name, repeats) in [("repeating-linear-gradient", true), ("repeating-radial-gradient", true), ("repeating-conic-gradient", true), ("conic-gradient", false), ("linear-gradient", false), ("radial-gradient", false)] {
+        assert (styled("background: $name(red, blue 30%)").gradient() ?? gradient("red")).repeats == repeats
     }
 }
 
@@ -361,7 +371,7 @@ test "gradients are taken and refused as in Chromium" {
             if refusals("background-image: ${p[0]}").is_empty() != (p[1] == "1") { wrong.push(line.clone()) }
             seen += 1
         }
-        assert std.text.join(wrong, "\n") == "" && seen == 335
+        assert std.text.join(wrong, "\n") == "" && seen == 460
     }
 }
 

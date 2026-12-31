@@ -1017,7 +1017,7 @@ test "a path command with an unknown number in it is refused" {
     assert display_error(filled) == .None
     for kind in [0u8, 7, 255] { assert reason(display_error(patched(filled, first, kind))) == "unknown kind of segment" }
     for rule in [0u8, 3] { assert reason(display_error(patched(filled, after, rule))) == "unknown fill rule" }
-    for kind in [0u8, 4] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
+    for kind in [0u8, 5] { assert reason(display_error(patched(filled, after + 2, kind))) == "unknown kind of paint" }
     let drawn = finish_message(raw_display([], [.StrokePath { path: a_line(), width: 1.0, cap: .Butt, join: .Miter, miter_limit: 4.0, dashes: [], dash_offset: 0.0, smooth: true, paint: black.clone() }])?)?
     assert display_error(drawn) == .None
     for code in [0u8, 4] {
@@ -1106,6 +1106,13 @@ test "the gradient of a path has a length and a way back" {
     for (focus, focus_radius, radius, matrix, want) in cases {
         assert paint_verdict(.Radial { focus, focus_radius, centre: origin(), radius, matrix, spread: .Repeat, mix: .Plain, stops: stops.clone() })? == want
     }
+}
+
+test "a conic gradient has a length, and does not go back" {
+    let stops: Vec<PlainStop> = [grey_stop(0.0), grey_stop(1.0)]
+    for (start, end, spread, want) in [
+        (0.0f32, 1.0f32, Spread.Pad, "ok"), (-2.5, 7.0, .Repeat, "ok"), (0.25, 0.25, .Pad, "gradient has no length"), (0.5, 0.25, .Repeat, "gradient has no length"), (0.0, 1.0, .Reflect, "conic gradient reflects")
+    ] { assert "$start $end ${paint_verdict(.Conic { centre: origin(), from: 0.0, start, end, spread, mix: .Premultiplied, stops: stops.clone() })?}" == "$start $end $want" }
 }
 
 test "a gradient with an unknown spread or mix is refused" {

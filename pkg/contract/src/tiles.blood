@@ -26,7 +26,7 @@ pub fn needs_of_tiles(shape: RoundedRect, layers: Vec<Command>) -> TileNeeds {
     for layer in layers {
         match layer {
             .FillRect { color, .. } | .FillPaint { paint: .Solid { color }, .. } | .FillTiles { paint: .Solid { color }, .. } => { if color.a > 0.0 { seen += 1 } },
-            .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } | .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } => {
+            .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } | .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } | .FillPaint { paint: .Conic { stops, .. }, .. } => {
                 seen += 1
                 if fades([(s.offset, s.a) for s in stops]) { faint = true }
             },

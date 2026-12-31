@@ -99,6 +99,8 @@ pub enum GradientReach {
 pub enum GradientKind {
     Linear(Towards),
     Radial { reach: GradientReach, is_circle: bool, x: Length, y: Length },
+    /// `from` is in degrees. The places of its stops are shares of a whole turn.
+    Conic { from: f64, x: Length, y: Length },
 }
 
 @derive(Eq, Show)

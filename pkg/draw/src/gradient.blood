@@ -12,6 +12,9 @@ priv enum Way {
     /// `first`. With each step of 1 in `t` the middle moves by `step`, and the radius grows by `more`. `square` is
     /// `|step|² - more²`, or 0 if all circles touch in one point.
     Rings { back: Matrix, first: f64, step: Spot, more: f64, square: f64 },
+    /// `back` leads from the surface to a space whose origin is the middle, with `y` down. `t` is `scale` times the angle in
+    /// turns, clockwise from the way up and less `from`, and more by `c`.
+    Around { back: Matrix, from: f64, scale: f64, c: f64 },
 }
 
 /// A gradient. Alpha in `parts` is in 1/255. For the kinds of `mix` that multiply first, the other channels are
@@ -33,7 +36,7 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
     let steep = "a gradient that is too steep"
     // Such a path has no area, and there is no way back to its gradient.
     if flattens(m) { return .Ok(Paint.Solid { color: CLEAR }) }
-    if paint is .Linear { mix, stops, .. } | .Radial { mix, stops, .. } && (mix is .Oklab || mix is .PlainOklab) {
+    if paint is .Linear { mix, stops, .. } | .Radial { mix, stops, .. } | .Conic { mix, stops, .. } && (mix is .Oklab || mix is .PlainOklab) {
         for s in stops {
             if bvideo.contract.is_unsure_stop(s.x.to_f64(), s.y.to_f64(), s.z.to_f64()) { return .Err("a gradient in Oklab with a colour outside of sRGB that Chromium does not mix as it is") }
         }
@@ -63,6 +66,15 @@ priv fn paint_of(paint: bvideo.contract.Paint, m: Matrix, opacity: f32) -> Resul
             if place is .Almost { return .Err("a radial gradient whose focus is almost on the circle") }
             let square = if place is .On { 0.0 } else { step.x * step.x + step.y * step.y - more * more }
             .Ok(Paint.Mixed { blend: Blend { way: .Rings { back, first, step, more, square }, spread, mix, parts: parts_of(stops, mix, opacity), curve: curve_for(mix) } })
+        },
+        .Conic { centre, from, start, end, spread, mix, stops } => {
+            let back = inverse(m)
+            back.e -= centre.x.to_f64()
+            back.f -= centre.y.to_f64()
+            if !is_near(back) { return .Err(steep) }
+            let scale = 1.0 / (end.to_f64() - start.to_f64())
+            let way = Way.Around { back, from: from.to_f64(), scale, c: -start.to_f64() * scale }
+            .Ok(Paint.Mixed { blend: Blend { way, spread, mix, parts: parts_of(stops, mix, opacity), curve: curve_for(mix) } })
         },
     }
 }
@@ -113,8 +125,22 @@ priv fn place_on(way: Way, x: f64, y: f64) -> Option<f64> {
             }
             if first + large * more >= 0.0 { .Some(large) } else if first + small * more >= 0.0 { .Some(small) } else { .None }
         },
+        .Around { back: m, from, scale, c } => {
+            let (px, py) = (m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f)
+            // The middle itself has no angle. It gets the place of `from`.
+            let turned = if px == 0.0 && py == 0.0 { 0.0 } else { std.f64.atan2(px, -py) / FULL_TURN - from + ON_TIME }
+            .Some((turned - turned.floor()) * scale + c)
+        },
     }
 }
+
+/// Two right angles twice.
+priv const FULL_TURN: f64 = 6.283185307179586
+
+/// A point this part of a turn before a hard edge counts as on it, and so has the colour after it. The angles in a list are
+/// rounded to an `f32`, and without this the rounding would decide about edges straight to one side. It is a bit more than
+/// three such roundings, and less than 1/1,000 px at 1,500 px from the middle.
+priv const ON_TIME: f64 = 0.0000001
 
 /// Where the straight beginning of the curve of sRGB ends, in linear light.
 priv const STRAIGHT: f64 = 0.0031308
@@ -162,7 +188,7 @@ priv fn places(way: Way, x: u64, y: u64, mut out: [f64]) {
             let row = gy * down + c
             for i in 0..out.len() { out[i] = gx * ((x + i).to_f64() + 0.5) + row }
         },
-        .Rings { .. } => { for i in 0..out.len() { out[i] = place_on(way, (x + i).to_f64() + 0.5, down) ?? std.f64.NAN } },
+        .Rings { .. } | .Around { .. } => { for i in 0..out.len() { out[i] = place_on(way, (x + i).to_f64() + 0.5, down) ?? std.f64.NAN } },
     }
 }
 

@@ -120,6 +120,15 @@ priv fn golden_display() -> DisplayList {
                 mix: .PlainOklab
                 stops: [PlainStop { offset: 0.0, x: 0.0, y: 0.0, z: 0.0, a: 1.0 }, PlainStop { offset: 0.5, x: 1.0, y: 0.25, z: -0.5, a: 0.0 }]
             } },
+            .FillPaint { shape: card, paint: .Conic {
+                centre: Point { x: 600.0, y: 350.0 }
+                from: 0.625
+                start: -0.125
+                end: 0.125
+                spread: .Repeat
+                mix: .Premultiplied
+                stops: [PlainStop { offset: 0.0, x: 1.0, y: 1.0, z: 1.0, a: 0.0 }, PlainStop { offset: 1.0, x: 1.0, y: 0.5, z: 0.0, a: 1.0 }]
+            } },
             .PushGroup,
             .FillTiles { rect: card.rect, tile: Rect { x: 312.0, y: 176.0, width: 24.0, height: 16.0 }, repeat_x: true, repeat_y: true, paint: .Radial {
                 focus: Point { x: 324.0, y: 184.0 }
@@ -181,7 +190,7 @@ test "DisplayList matches its golden bytes and hash both ways" {
         let want = std.sys.Fs.read("pkg/contract/golden/display.bin")?
         assert golden_display().encode()? == want
         assert DisplayList.decode(want)? == golden_display()
-        assert std.enc.hex_str(display_hash(want)) == "cb0e86046ee2eadfb4694365c45beafc4a42230a3f0affe11910118fd9710b17"
+        assert std.enc.hex_str(display_hash(want)) == "63ec6bb62b13439a986e159e1724ec1356d9032c40f0d6e4f609e325ad933f5d"
     }
 }
 
@@ -305,9 +314,13 @@ priv fn draw_colours(mut t: std.Tape) -> Paint {
     let spread = [Spread.Pad, Spread.Reflect, Spread.Repeat][t.pick(3)]
     let mix = [Mix.Plain, Mix.Premultiplied, Mix.Oklab, Mix.PlainOklab][t.pick(4)]
     let start = draw_point(mut t)
-    match t.pick(3) {
+    match t.pick(4) {
         0 => Paint.Solid { color: draw_color(mut t) },
         1 => Paint.Linear { start, end: if start.x > 0.0 { Point { x: -1.0, ..start } } else { Point { x: 1.0, ..start } }, spread, mix, stops: draw_stops(mut t, mix) },
+        2 => {
+            let from = draw_unit(mut t) * 4.0 - 2.0
+            Paint.Conic { centre: start, from, start: from - 1.0, end: from + 2.0, spread: if spread is .Reflect { Spread.Pad } else { spread }, mix, stops: draw_stops(mut t, mix) }
+        },
         _ => {
             let radius = draw_size(mut t)
             let matrix = Transform { a: 1.0 + draw_unit(mut t), b: draw_unit(mut t) / 2.0, c: draw_unit(mut t), d: 1.0, e: draw_number(mut t), f: draw_number(mut t) }

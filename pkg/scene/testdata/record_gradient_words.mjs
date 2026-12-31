@@ -4,7 +4,8 @@
 //   node pkg/scene/testdata/record_gradient_words.mjs > pkg/scene/testdata/gradient-words.tsv
 //
 // Each line has a value of `background-image`, and 1 if the browser takes it. Shapes, sizes, places, directions and spaces are put together at random,
-// also in orders and numbers that are wrong. All of them have two colours, except for the last ones.
+// also in orders and numbers that are wrong. The linear and radial ones
+// have two colours, except for the last ones.
 import { launch } from "../../../tools/reference/lib/browser.mjs";
 
 let seed = 5;
@@ -25,6 +26,14 @@ for (let i = 0; i < 360; i++) {
   cases.push(`${next(4) === 0 ? "repeating-" : ""}${is_oval ? "radial" : "linear"}-gradient(${[parts.join(" "), "red, blue"].filter((x) => x).join(", ")})`);
 }
 for (const stops of ["red", "", ",", "red,", ", red", "red blue", "red 10%", "red 10% 20%", "red 10% 20% 30%", "10% red", "10% 20% red", "red 45deg", "red 5", "red 0", "red 1px, blue 0 9px", "red calc(10% + 3px), blue", "red calc(3), blue", "red, blue, ", "red,, blue", "red none", "none, red", "oklch(0.7 0.1 none), red", "currentcolor, red"]) for (const name of ["linear", "radial", "repeating-radial"]) cases.push(`${name}-gradient(${stops})`);
+// Conic ones, with the parts in every order.
+Object.assign(words, { turn: ["from 45deg", "from 0", "from 45", "from 10%", "from", "from 1turn", "from calc(45deg * 2)", "45deg", "from 45deg from 45deg"], angle: ["45deg", "0", "0px", "10px", "5", "20%", "-10deg", "0.5turn", "0 90deg", "10% 90deg", "10deg 20deg 30deg", "calc(10deg * 2)", "calc(10% * 2)", "calc(5)"] });
+for (let i = 0; i < 160; i++) {
+  const parts = [];
+  for (const kind of ["turn", "place", "space"]) if (next(kind === "space" ? 4 : 2) === 0) parts.push(pick(words[kind]));
+  if (parts.length > 1 && next(3) === 0) parts.unshift(parts.splice(1 + next(parts.length - 1), 1)[0]);
+  cases.push(`${next(4) === 0 ? "repeating-" : ""}conic-gradient(${[parts.join(" "), next(3) ? "red, blue" : `red ${pick(words.angle)}, blue ${pick(words.angle)}`].filter((x) => x).join(", ")})`);
+}
 const all = [...new Set(cases)], browser = await launch(), page = await browser.newPage();
 const taken = await page.evaluate((all) => all.map((value) => CSS.supports("background-image", value)), all);
 all.forEach((c, i) => console.log(`${c}\t${taken[i] ? 1 : 0}`));

@@ -96,17 +96,17 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 
 ## Gradients
 
-`linear-gradient()`, `radial-gradient()`, `repeating-linear-gradient()` and `repeating-radial-gradient()`, with `in srgb` and `in oklab`. [CSS Images 4, section 3](https://www.w3.org/TR/css-images-4/#gradients) says what the directions, shapes, sizes and places mean, and [the display list](contracts/display-list.md#gradients) has how the colours are mixed and what was measured there.
+`linear-gradient()`, `radial-gradient()`, `conic-gradient()` and the same three with `repeating-` before them, with `in srgb` and `in oklab`. [CSS Images 4, section 3](https://www.w3.org/TR/css-images-4/#gradients) says what the directions, shapes, sizes and places mean, and [the display list](contracts/display-list.md#gradients) has how the colours are mixed and what was measured there.
 
 **The space of the mix.** Without a named space, one colour in a new form is enough for the whole gradient to be mixed in Oklab, also one that `currentcolor` stands for. [Color Space for Interpolation](https://www.w3.org/TR/css-color-4/#interpolation-space) does not count `currentcolor` as a new form, but Chromium 161 gives the pixels of the colour that it stands for. `gradient-colors.tsv` has them for eight colours.
 
-**What a browser takes.** `gradient-words.tsv` has 335 random gradients, with directions, sizes, places and spaces that are right and wrong, and whether Chromium 161 takes them. We take the same ones. One of its answers is not in the text of the standard: a size of a radial gradient cannot be a sum of a length and a `%`, as in `calc(10px + 5%) 20px`. A place can.
+**What a browser takes.** `gradient-words.tsv` has 460 random gradients, with directions, sizes, places and spaces that are right and wrong, and whether Chromium 161 takes them. We take the same ones. One of its answers is not in the text of the standard: a size of a radial gradient cannot be a sum of a length and a `%`, as in `calc(10px + 5%) 20px`. A place can.
 
 These are reported:
 
 | What | Why |
 |---|---|
-| `conic-gradient()` and `repeating-conic-gradient()` | Not built. |
+| In a `conic-gradient()`: a size with which it repeats as tiles, a repeat within less than half a degree, and a sum of an angle and a `%`, as in `calc(10% + 45deg)` | Not built, or too fine: see [Conic gradients](#conic-gradients). |
 | Another space, such as `in oklch` or `in srgb-linear`, and the words for a hue, such as `longer hue` | Not built. |
 | A place alone between two colours, as in `red, 25%, blue` | Chromium's colours there are not those of the formula in the standard. |
 | More than 1,024 colours, a repeating circle or ellipse without a size, a way between the first and the last colour that is next to nothing beside its place, and a colour in Oklab that a screen cannot show and from which Chromium mixes in another way ("Refused stops" in [the display list](contracts/display-list.md#gradients)) | The display list cannot say them. |
@@ -128,6 +128,36 @@ These are reported:
 | round corners | 100 | not limited, 75 boxes have single pixels that are 8 or more off | | 0.991 |
 
 13 rows of dots are refused by the drawing, because a hard change of colour in a copy lies on the centre of a pixel, and 4 boxes under a transform are refused by name. 108 of the 900 are in the repository as a test.
+
+### Conic gradients
+
+`conic-gradient()` and `repeating-conic-gradient()` with `from`, `at`, `in srgb` and `in oklab`. The place of a colour is an angle or a `%` of the turn, also below 0 and above the whole turn. [CSS Images 4, section 3.3](https://www.w3.org/TR/css-images-4/#conic-gradients) says what they mean, and [the display list](contracts/display-list.md#gradients) how a pixel gets its angle.
+
+`capture_conic_gradients.mjs` has the limits in its first lines. They were written down before the set of 500 boxes was recorded (`SEED=52361`, Linux x86-64), and it was compared once. All of them are met:
+
+| Kind, 100 boxes each | Drawn | Most steps of 255 off | Lowest SSIM |
+|---|---|---|---|
+| alone | 100 | 2 | 0.988 |
+| repeating | 100 | 2 | 0.998 |
+| with newer colours or `in oklab` | 100 | 2 | 0.993 |
+| two layers, or one copy with a size | 100 | 3 | 0.995 |
+| moved, scaled and turned | 100 | 2 | 0.986 |
+
+Three sorts of pixels are not in that column:
+
+- **On a hard edge.** Where the colour changes at once, a pixel whose centre lies on the edge has one or the other colour in Chromium, and we know no rule. In the boxes that are not moved, 0 of 2,275 pixels within 0.01 px of an edge straight up, down or to one side have the other colour, 157 of 281 on a diagonal, and 12 of 615 in other directions. Where an edge runs through the centres of a row of pixels, as on a diagonal, it can look one pixel wider or narrower, and it has a warning, see below.
+- **The middle.** If the centre of a pixel is exactly the middle of the gradient, that one pixel has no angle. We give it the colour at `from`. It was off in 25 of 65 boxes.
+- **The border of a moved box,** which is soft and differs a little for every box.
+
+**Limits of our own,** from open recordings of black to white in every direction (Linux arm64). Chromium's angles are off by about 1/10,000 of a radian, and that shows where the colour changes quickly:
+
+| Black to white within | 2° or more | 1.5° | 1° | 0.5° | 0.2° | 0.05° |
+|---|---|---|---|---|---|---|
+| Most steps off | 2 | 3, in one pixel | 3 | 6 | 13 | 49 |
+
+- Two different colours less than 2° apart give the warning BV5013, whatever the colours are. A hard change, with both at one angle, does not.
+- A hard change of colour on a line through the centres of a row of pixels gives the warning BV5013, if the colours are more than 3 steps apart: at least 3 pixels of the box, and every fourth on the way or more. A diagonal is such a line in many boxes. What counts is the line in the picture, after every `transform`: a turn by 45° makes a diagonal of an edge that was straight. The edge at `from` counts too, where the last colour meets the first. An edge straight up, down or to one side has no warning if no angle has to be rounded, which is with `from` at 0°, 90°, 180° or 270° in a box that a `transform` only mirrors, turns by quarter turns, or moves by whole or half pixels. There 0 of 3,919 pixels had the other colour, in two trial sets of 720 boxes on Linux arm64. In both sets no box had 3 or more such pixels without a warning. Of the 500 boxes above 13 have it. Of the 95 projects that we count, one is known to have it, in its first frame.
+- A gradient that repeats within less than half a degree is refused. There nearly every pixel lies on such a change.
 
 ## Properties
 

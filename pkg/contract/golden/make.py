@@ -103,6 +103,9 @@ def display():
         + records([f32(0, 0.5, -0.25, 0.125, 1), f32(1, 1.25, 0, 0, 0.5)]),
         u16(39) + shape(352, 500, 576, 8, 4) + u8(2) + f32(352, 500, 352, 508) + u8(1) + u8(4)
         + records([f32(0, 0, 0, 0, 1), f32(0.5, 1, 0.25, -0.5, 0)]),
+        # A quarter turn that repeats around a point beside the middle.
+        u16(39) + card + u8(4) + f32(600, 350, 0.625, -0.125, 0.125) + u8(3) + u8(2)
+        + records([f32(0, 1, 1, 1, 0), f32(1, 1, 0.5, 0, 1)]),
         # Dots in a grid that begins above and left of the box, in a group.
         u16(8),
         u16(40) + f32(320, 180, 640, 360) + f32(312, 176, 24, 16) + u8(1) + u8(1) + u8(3) + f32(324, 184, 0, 324, 184, 2)

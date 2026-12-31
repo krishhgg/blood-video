@@ -39,7 +39,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } | .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } => stops.len(), _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } | .FillPaint { paint: .Conic { stops, .. }, .. } | .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
         // A ring takes 114, a glyph 12 and a stop 20.
         bytes += 120 + many * 20
@@ -632,6 +632,10 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
             gradient_command(g, bvideo.contract.RoundedRect { rect: seen, radii: SQUARE_RADII }, left + a.shown(), top + b.shown(), a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
         },
         .Many { x: a, y: b } => {
+            if g.kind is .Conic { .. } {
+                if p.is_box_on_page(at) { p.refuse(at, "background-size", "a `conic-gradient()` that repeats as tiles is not supported", "Let it fill the element, or add `background-repeat: no-repeat`.") }
+                return .None
+            }
             let tile = bvideo.contract.Rect { x: f(left + a.start.to_f64() / 64.0), y: f(top + b.start.to_f64() / 64.0), width: f(a.size.to_f64() / 64.0), height: f(b.size.to_f64() / 64.0) }
             let one = gradient_command(g, bvideo.contract.RoundedRect { rect: tile, radii: SQUARE_RADII }, left + a.start.to_f64() / 64.0, top + b.start.to_f64() / 64.0, a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
             let paint: Option<bvideo.contract.Paint> = if one is .Some(c) { paint_of(c) } else { .None }
@@ -639,7 +643,26 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
         },
     }
     if made.is_none() && p.is_box_on_page(at) { p.refuse(at, "background-image", "this gradient cannot be drawn: it has more than $MOST_STOPS colours, repeats without a size or with one next to nothing, or mixes in Oklab from a colour that a screen cannot show", "Use fewer colours, give the circle a size, or use colours that `#rrggbb` can say.") }
+    if made is .Some(c) { if !p.can_show(at, g, c) { return .None } }
     made
+}
+
+/// Whether a command that [[gradient_command]] made for this gradient may be drawn. Whoever draws one asks here first, so that
+/// every way to paint a conic gradient has the same refusal and the same warnings.
+fn Painter.can_show(mut p: Painter, at: u64, g: Gradient, made: bvideo.contract.Command) -> bool {
+    if !p.is_box_on_page(at) { return true }
+    match steepness_of(g) {
+        .Usual => {},
+        .Quick => p.found.warning("BV5013", "background-image", "a `conic-gradient()` changes its colour within less than 2 degrees, so the picture may differ: pixels there can be some steps of 255 lighter or darker", p.boxes[at].source.clone(), "Use a wider angle, or a hard change with two colours at one angle."),
+        .TooShort => {
+            p.refuse(at, "background-image", "a `repeating-conic-gradient()` that repeats within less than half a degree is not supported", "Use a wider angle.")
+            return false
+        },
+    }
+    if made is .FillPaint { shape, paint } && has_edge_on_centres(paint, shape.rect, p.map()) {
+        p.found.warning("BV5013", "background-image", "a `conic-gradient()` changes its colour at once on a line through the centres of pixels, such as a diagonal, so the picture may differ: that edge can look one pixel wider or narrower", p.boxes[at].source.clone(), "Turn the gradient by a small angle, or let the colour change within 2 degrees.")
+    }
+    true
 }
 
 /// A picture as a background. Only `cover` is drawn, which leaves no gap. The rules are recorded, see docs/pictures.md:

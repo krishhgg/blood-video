@@ -26,6 +26,9 @@ pub enum Paint {
     /// The circle of `t` goes from that around `focus`, with `t` 0, to that around `centre`, with `t` 1, and beyond
     /// both. A point has the largest `t` whose circle goes through it. `matrix` leads from the circles to the path.
     Radial { focus: Point, focus_radius: f32, centre: Point, radius: f32, matrix: Transform, spread: Spread, mix: Mix, stops: Vec<PlainStop> },
+    /// The colours go around `centre`. The angle of a point is counted in turns from the way up, clockwise as `y` goes
+    /// down, less `from`, and is at least 0 and below 1. `t` is 0 at the angle `start` and 1 at the angle `end`.
+    Conic { centre: Point, from: f32, start: f32, end: f32, spread: Spread, mix: Mix, stops: Vec<PlainStop> },
 }
 
 /// What a gradient does where `t` is below 0 or above 1.
@@ -133,6 +136,11 @@ priv fn check_paint(paint: Paint, at: u64) -> () fails { Error } {
             if focus_radius == 0.0 && radius == 0.0 { fail invalid(at, "both circles of a gradient are points") }
             // The products of two `f32` are exact in `f64`.
             if m.a.to_f64() * m.d.to_f64() == m.b.to_f64() * m.c.to_f64() { fail invalid(at, "matrix of a gradient has no way back") }
+            check_stops(stops, mix, at)?
+        },
+        .Conic { start, end, spread, mix, stops, .. } => {
+            if !(end > start) { fail invalid(at, "gradient has no length") }
+            if spread is .Reflect { fail invalid(at, "conic gradient reflects") }
             check_stops(stops, mix, at)?
         },
     }
@@ -268,6 +276,11 @@ priv fn put_paint(mut out: std.bytes.Bytes, paint: Paint) -> () fails { Error } 
             for x in [focus.x, focus.y, focus_radius, centre.x, centre.y, radius, m.a, m.b, m.c, m.d, m.e, m.f] { put_f32(mut out, x)? }
             put_stops(mut out, spread, mix, stops)?
         },
+        .Conic { centre, from, start, end, spread, mix, stops } => {
+            out.push_byte(4)
+            for x in [centre.x, centre.y, from, start, end] { put_f32(mut out, x)? }
+            put_stops(mut out, spread, mix, stops)?
+        },
     }
 }
 
@@ -302,6 +315,15 @@ priv fn get_paint(mut r: std.bytes.Reader) -> Paint fails { Error } {
             let spread = get_spread(mut r)?
             let mix = get_mix(mut r)?
             Paint.Radial { focus, focus_radius, centre, radius, matrix, spread, mix, stops: get_stops(mut r)? }
+        },
+        4 => {
+            let centre = get_point(mut r)?
+            let from = get_f32(mut r)?
+            let start = get_f32(mut r)?
+            let end = get_f32(mut r)?
+            let spread = get_spread(mut r)?
+            let mix = get_mix(mut r)?
+            Paint.Conic { centre, from, start, end, spread, mix, stops: get_stops(mut r)? }
         },
         _ => fail invalid(at, "unknown kind of paint"),
     }
