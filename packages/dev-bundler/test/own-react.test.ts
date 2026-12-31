@@ -41,3 +41,28 @@ test("a React that the project forces on our package stops the bundle", async (t
   }
   assert.deepEqual((await said(t, { "react-reconciler": "0.33.0" }, needs)).said, [message("react-reconciler", "0.33.0")]);
 });
+
+test("our React has the same name wherever the installation puts it", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "blood-video-own-react-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  // Our API package, its React, and a link to that if there is one.
+  const places: Record<string, [api: string, react: string, link?: string]> = {
+    "beside it": ["film/api", "react"],
+    "npm, if the project has another React": ["film/api", "film/node_modules/react"],
+    pnpm: [".pnpm/film@1.0.0/node_modules/film/api", ".pnpm/react@19.3.1/node_modules/react", ".pnpm/film@1.0.0/node_modules/react"],
+  };
+  for (const [name, [api, react, link]] of Object.entries(places)) {
+    const project = join(folder, name);
+    const installed = join(project, "node_modules");
+    cpSync(join(import.meta.dirname, "api-double"), join(installed, api), { recursive: true });
+    cpSync(join(modules, "react"), join(installed, react), { recursive: true, dereference: true });
+    if (link !== undefined) symlinkSync(join(installed, react), join(installed, link));
+    mkdirSync(join(project, "src"));
+    writeFileSync(join(project, "package.json"), "{}");
+    writeFileSync(join(project, "src/index.js"), "globalThis.loaded = true;\n");
+    const result = await bundle({ entry: join(project, "src/index.js"), apiPackage: join(installed, api) });
+    assert.ok(result.ok, JSON.stringify(result.diagnostics));
+    const names = result.inputs.map(({ path }) => path).filter((path) => path.startsWith("blood-video:npm/"));
+    assert.ok(names.includes("blood-video:npm/react/jsx-runtime.js"), `${name}: ${names.join(" ")}`);
+  }
+});

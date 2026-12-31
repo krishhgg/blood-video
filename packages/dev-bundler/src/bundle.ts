@@ -115,16 +115,31 @@ class OwnFiles {
   name(file: string): string {
     const path = toPosix(file);
     const inApi = toPosix(relative(this.#api.folder, file));
-    const marker = "/node_modules/";
-    const index = path.indexOf(marker);
+    const installed = this.#installed(path);
     let name: string;
     if (!inApi.startsWith("../") && !isAbsolute(inApi) && !inApi.startsWith("node_modules/")) name = `api/${inApi}`;
-    else if (index !== -1) name = `npm/${path.slice(index + marker.length)}`;
+    else if (installed !== null) name = `npm/${installed}`;
     else throw new Error(`The API package imports ${file}, which is neither inside it nor an installed package.`);
     const known = this.#fileByName.get(name);
     if (known !== undefined && known !== file) throw new Error(`${known} and ${file} would both be named ${name}.`);
     this.#fileByName.set(name, file);
     return name;
+  }
+
+  /**
+   * The path below the node_modules folder in which our API package finds it. The renderer knows React by its name, so
+   * that must be the same if npm puts our React into our own package, because the project has another one, and with pnpm.
+   */
+  #installed(path: string): string | null {
+    const marker = "/node_modules/";
+    for (let folder = this.#api.folder; ; folder = dirname(folder)) {
+      const start = `${toPosix(folder).replace(/\/$/, "")}${marker}`;
+      // pnpm keeps each package in a folder such as .pnpm/react@19.3.1/node_modules.
+      if (path.startsWith(start)) return path.slice(start.length).replace(/^\.[^/]+\/[^/]+\/node_modules\//, "");
+      if (folder === dirname(folder)) break;
+    }
+    const index = path.indexOf(marker);
+    return index === -1 ? null : path.slice(index + marker.length);
   }
 
   file(name: string): string {
