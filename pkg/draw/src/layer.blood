@@ -266,6 +266,7 @@ priv fn bounds_of_drawing(command: bvideo.contract.Command, step: Step, m: Matri
         .DrawImage { to, .. } | .TileImage { to, .. } => bounds_of(to),
         .FillRoundedRect { shape, .. } | .FillLinearGradient { shape, .. } => bounds_of(shape.rect),
         .FillRing { outer, .. } => bounds_of(outer.rect),
+        .FillPath { path, .. } => bounds_of_path(path, IDENTITY),
         .BoxShadow { shape, offset, blur, spread, .. } => {
             // Three deviations of the blur more on each side.
             let (b, more) = (bounds_of(shape.rect), spread.to_f64() + blur.to_f64() * 1.5)

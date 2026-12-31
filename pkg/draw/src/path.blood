@@ -1,0 +1,624 @@
+namespace bvideo.draw
+
+// Paths may cross themselves and have holes, so a row can have any number of spans.
+// docs/drawing.md has the measurements that these rules come from.
+
+/// Farthest that a point of a path may be from the corner of the surface, in pixels, in x and in y.
+pub const MAX_REACH: f64 = 1048576.0
+
+/// Most straight pieces that the paths of a frame may become. Each counts, also one that is level or not on the surface.
+pub const MAX_PIECES: u64 = 1000000
+
+/// Most work for the edges of all paths of a frame: 16 for each row that an edge crosses, and 1 for each column.
+/// One thread needs up to about 4 s for that much.
+pub const MAX_WORK: u64 = 134217728
+
+/// A row has the exact area of the path, but not if edges cross in it. Then it is the mean of this many lines, and also if
+/// there are more than `MANY` edges, or if they begin and end at more than `HEIGHTS` places inside the row.
+priv const LINES: u64 = 16
+priv const MANY: u64 = 32
+priv const HEIGHTS: u64 = 7
+
+/// The edges of all paths of a frame, and what they cost.
+priv struct Edges { list: Vec<Edge>, pieces: u64, work: u64 }
+
+/// A path on the surface. Its edges are `from..to` in the list of the frame, from top to bottom by upper end.
+priv struct Filled {
+    from: u64
+    to: u64
+    area: Area
+    rule: bvideo.contract.FillRule
+    /// Set for a small box, which has no edges in the list.
+    small_box: Option<Bounds>
+}
+
+/// Makes the edges of one path.
+priv struct Tracer {
+    pen: Pen
+    /// The last corner of the subpath, rounded.
+    last: Option<Spot>
+    edges: Vec<Edge>
+    surface: Bounds
+}
+
+/// The path on a surface of `width` by `height` pixels, with subpaths that are open closed. `room` is as for `outline`.
+priv fn trace_path(path: Vec<bvideo.contract.Segment>, rule: bvideo.contract.FillRule, m: Matrix, width: u32, height: u32, room: Area, mut all: Edges, command: u64) -> Filled fails { Error } {
+    for segment in path {
+        for p in points_of(segment) {
+            let q = place(m, p)
+            // NaN does not pass either.
+            if !(q.x.abs() <= MAX_REACH && q.y.abs() <= MAX_REACH) { fail Error.TooFar { command } }
+        }
+    }
+    let from = all.list.len()
+    let surface = Bounds { from: Spot { x: 0.0, y: 0.0 }, to: Spot { x: width.to_f64(), y: height.to_f64() } }
+    if small_box(path, m) is .Some(b) {
+        // Chromium has `f32` here. Sides on tenths of a pixel often fall exactly between two steps of 255.
+        let (p, q) = (into(rounded_to_f32(b.from), surface), into(rounded_to_f32(b.to), surface))
+        let is_seen = p.x < q.x && p.y < q.y
+        let area = if is_seen { Area { left: p.x.floor().to_u64(), top: p.y.floor().to_u64(), right: q.x.ceil().to_u64(), bottom: q.y.ceil().to_u64() } } else { NO_AREA }
+        return Filled { from, to: from, area, rule, small_box: .Some(Bounds { from: p, to: q }) }
+    }
+    let box = bounds_of_path(path, m)
+    let around = bounds_of_area(room)
+    let is_inside = box.from.x >= around.from.x && box.from.y >= around.from.y && box.to.x <= around.to.x && box.to.y <= around.to.y
+    let inside: Option<Bounds> = if is_inside { .None } else { .Some(around) }
+    let t = Tracer { pen: Pen { spots: [], room: inside, at: .None, first: .None, size: around }, last: .None, edges: [], surface }
+    let (start, at) = (Spot { x: 0.0, y: 0.0 }, Spot { x: 0.0, y: 0.0 })
+    for segment in path {
+        match segment {
+            .Move { to } => {
+                t.close(start, at, mut all, command)?
+                start = on_surface(m, to)
+                at = start
+                line_to(mut t.pen, start)
+            },
+            .Line { to } => {
+                at = on_surface(m, to)
+                line_to(mut t.pen, at)
+            },
+            .Quad { control, to } => {
+                let end = on_surface(m, to)
+                draw_curve(mut t.pen, at, on_surface(m, control), end)
+                at = end
+            },
+            .Cubic { first, second, to } => {
+                let end = on_surface(m, to)
+                add_cubic(mut t.pen, [at, on_surface(m, first), on_surface(m, second), end])
+                at = end
+            },
+            .Conic { control, to, weight } => {
+                let (c, end, w) = (on_surface(m, control), on_surface(m, to), weight.to_f64())
+                // Twice as many curves are four times closer.
+                let (n, off) = (1u64, distance_of_conic(at, c, end, w))
+                while off > 0.25 {
+                    n *= 2
+                    off /= 4.0
+                }
+                t.add_conic((at, c, end), w, n, mut all, command)?
+                at = end
+            },
+            .Close => {
+                t.close(start, at, mut all, command)?
+                at = start
+            },
+        }
+        t.flush(mut all, command)?
+    }
+    t.close(start, at, mut all, command)?
+    finish(mut all, move t.edges, from, width, rule)
+}
+
+priv fn rounded_to_f32(p: Spot) -> Spot { Spot { x: p.x.to_f32().to_f64(), y: p.y.to_f32().to_f64() } }
+
+priv fn finish(mut all: Edges, move edges: Vec<Edge>, from: u64, width: u32, rule: bvideo.contract.FillRule) -> Filled {
+    edges.sort_by { a, b => a.ay.cmp(b.ay) }
+    let (area, bottom) = (NO_AREA, 0i64)
+    if edges.len() > 0 {
+        let (left, right) = (edges[0].ax, edges[0].ax)
+        for e in edges {
+            left = std.num.min(left, std.num.min(e.ax, e.bx))
+            right = std.num.max(right, std.num.max(e.ax, e.bx))
+            bottom = std.num.max(bottom, e.by)
+        }
+        area = Area { left: (left / ONE).to_u64(), top: (edges[0].ay / ONE).to_u64(), right: std.num.min(row_after(right), width.to_u64()), bottom: row_after(bottom) }
+        for e in edges { all.list.push(e) }
+    }
+    Filled { from, to: all.list.len(), area, rule, small_box: .None }
+}
+
+/// The first whole number that is not before `v`.
+priv fn row_after(v: i64) -> u64 { ((v + ONE - 1) / ONE).to_u64() }
+
+/// Where a point of a path lies on the surface, as an `f32`. This decides on which side an edge falls that is almost on the
+/// limit between two quarters of a pixel. path_ties.tsv has recordings.
+priv fn on_surface(m: Matrix, p: bvideo.contract.Point) -> Spot {
+    let at = place(m, spot_of(p))
+    Spot { x: at.x.to_f32().to_f64(), y: at.y.to_f32().to_f64() }
+}
+
+priv fn spot_of(p: bvideo.contract.Point) -> Spot { Spot { x: p.x.to_f64(), y: p.y.to_f64() } }
+
+priv fn points_of(s: bvideo.contract.Segment) -> Vec<Spot> {
+    match s {
+        .Move { to } | .Line { to } => [spot_of(to)],
+        .Quad { control, to } | .Conic { control, to, .. } => [spot_of(control), spot_of(to)],
+        .Cubic { first, second, to } => [spot_of(first), spot_of(second), spot_of(to)],
+        .Close => [],
+    }
+}
+
+/// Ends the subpath with a line to its start.
+priv fn Tracer.close(mut t: Tracer, start: Spot, at: Spot, mut all: Edges, command: u64) -> () fails { Error } {
+    if at != start { line_to(mut t.pen, start) }
+    t.flush(mut all, command)?
+    t.last = .None
+    t.pen.at = .None
+}
+
+/// Makes edges between the corners that the pen has collected.
+priv fn Tracer.flush(mut t: Tracer, mut all: Edges, command: u64) -> () fails { Error } {
+    for p in t.pen.spots {
+        if t.last is .Some(q) { t.add_line(q, p, mut all, command)? }
+        t.last = .Some(p)
+    }
+    t.pen.spots.clear()
+}
+
+/// A straight piece of the outline. The pieces of a curve can reach a little over its box, because some of their ends move along the piece to a whole row.
+/// What is left or right of the surface goes along that side, so that it still counts for the pixels beside it.
+priv fn Tracer.add_line(mut t: Tracer, p: Spot, q: Spot, mut all: Edges, command: u64) -> () fails { Error } {
+    let (left, right) = (t.surface.from.x, t.surface.to.x)
+    if std.f64.min(p.x, q.x) >= left && std.f64.max(p.x, q.x) <= right { return put_edge(mut all, mut t.edges, p, q, command)? }
+    let from = into(p, t.surface)
+    for x in (if p.x < q.x { [left, right] } else { [right, left] }) {
+        if !((p.x - x) * (q.x - x) < 0.0) { continue }
+        let cut = into(Spot { x, y: p.y + (q.y - p.y) * ((x - p.x) / (q.x - p.x)) }, t.surface)
+        put_edge(mut all, mut t.edges, from, cut, command)?
+        from = cut
+    }
+    put_edge(mut all, mut t.edges, from, into(q, t.surface), command)?
+}
+
+/// Counts a straight piece, and keeps it if it is not level.
+priv fn put_edge(mut all: Edges, mut edges: Vec<Edge>, p: Spot, q: Spot, command: u64) -> () fails { Error } {
+    if p == q { return }
+    all.pieces += 1
+    if all.pieces > MAX_PIECES { fail Error.TooManyEdges { command } }
+    let (px, py, qx, qy) = (to_fixed(p.x), to_fixed(p.y), to_fixed(q.x), to_fixed(q.y))
+    if py == qy { return }
+    let e = if py < qy { Edge { ax: px, ay: py, bx: qx, by: qy, sign: 1 } } else { Edge { ax: qx, ay: qy, bx: px, by: py, sign: -1 } }
+    let (left, right) = (std.num.min(px, qx), std.num.max(px, qx))
+    all.work += (row_after(e.by) - (e.ay / ONE).to_u64()) * LINES + (right / ONE - left / ONE + 1).to_u64()
+    if all.work > MAX_WORK { fail Error.TooManyRows { command } }
+    edges.push(e)
+}
+
+/// How far the middle of the quadratic curve with the same three points is from the middle of the conic.
+priv fn distance_of_conic(a: Spot, c: Spot, b: Spot, w: f64) -> f64 { (1.0 - w) / (4.0 * (1.0 + w)) * length_of(a, c, b) }
+
+/// Draws an arc as `n` quadratic curves of equal angle, a power of two.
+priv fn Tracer.add_conic(mut t: Tracer, curve: (Spot, Spot, Spot), w: f64, n: u64, mut all: Edges, command: u64) -> () fails { Error } {
+    let (a, c, b) = curve
+    if t.pen.room is .Some(_) && is_beyond(a, c, b, t.pen.size) {
+        line_to(mut t.pen, a)
+        line_to(mut t.pen, b)
+    } else if n == 1 { draw_curve(mut t.pen, a, c, b) } else {
+        let near = between(a, c, w / (1.0 + w))
+        let far = between(b, c, w / (1.0 + w))
+        let (middle, half) = (between(near, far, 0.5), std.f64.sqrt((1.0 + w) / 2.0))
+        t.add_conic((a, near, middle), half, n / 2, mut all, command)?
+        t.add_conic((middle, far, b), half, n / 2, mut all, command)?
+    }
+    t.flush(mut all, command)?
+}
+
+/// Draws a cubic curve. It is cut where it turns up or down. If it can leave the room, it is also cut where it
+/// turns left or right, and at the borders.
+priv fn add_cubic(mut pen: Pen, p: [Spot; 4]) {
+    let cuts: Vec<f64> = []
+    add_turns(mut cuts, [p[1].y - p[0].y, 2.0 * (p[2].y - p[1].y), p[3].y - p[2].y])
+    if pen.room is .Some(room) {
+        if is_beyond(p[0], p[1], p[2], room) && is_beyond(p[1], p[2], p[3], room) && is_beyond(p[0], p[1], p[3], room) {
+            line_to(mut pen, p[0])
+            line_to(mut pen, p[3])
+            return
+        }
+        add_turns(mut cuts, [p[1].x - p[0].x, 2.0 * (p[2].x - p[1].x), p[3].x - p[2].x])
+        sort_few(mut cuts)
+        // Between two turns it crosses each border at most once.
+        let turns: Vec<f64> = [0.0]
+        for t in cuts { turns.push(t) }
+        turns.push(1.0)
+        for i in 1..turns.len() {
+            let (a, b) = (turns[i - 1], turns[i])
+            let (from, to) = (on_cubic(p, a, a, a), on_cubic(p, b, b, b))
+            for y in [room.from.y, room.to.y] {
+                if (from.y - y) * (to.y - y) < 0.0 { cuts.push(crossing(a, b, from.y < y) { t => on_cubic(p, t, t, t).y < y }) }
+            }
+            for x in [room.from.x, room.to.x] {
+                if (from.x - x) * (to.x - x) < 0.0 { cuts.push(crossing(a, b, from.x < x) { t => on_cubic(p, t, t, t).x < x }) }
+            }
+        }
+    }
+    sort_few(mut cuts)
+    cuts.push(1.0)
+    let (done, start) = (0.0f64, p[0])
+    for t in cuts {
+        let end = if t == 1.0 { p[3] } else { on_cubic(p, t, t, t) }
+        add_cubic_part(mut pen, [start, on_cubic(p, done, done, t), on_cubic(p, done, t, t), end])
+        done = t
+        start = end
+    }
+    if pen.room is .Some(_) { pen.at = .Some(p[3]) }
+}
+
+/// A part that turns nowhere and is on one side of each border.
+priv fn add_cubic_part(mut pen: Pen, p: [Spot; 4]) {
+    let (from, to) = (p[0], p[3])
+    if pen.room is .Some(room) {
+        let middle = on_cubic(p, 0.5, 0.5, 0.5)
+        if middle.y <= room.from.y || middle.y >= room.to.y { return }
+        from = into(from, room)
+        to = into(to, room)
+        if middle.x <= room.from.x || middle.x >= room.to.x {
+            pen.spots.push(to_quarter(from))
+            pen.spots.push(to_quarter(to))
+            return
+        }
+    }
+    // A straight piece is at most this far from the curve, and one of `n` pieces `n * n` times less.
+    let off = 0.75 * std.f64.max(length_of(p[0], p[1], p[2]), length_of(p[1], p[2], p[3]))
+    let n = 1u64
+    while off > 0.125 {
+        n *= 2
+        off /= 4.0
+    }
+    let (a, b) = (to_quarter(from), to_quarter(to))
+    let (high, low) = (std.f64.min(a.y, b.y), std.f64.max(a.y, b.y))
+    pen.spots.push(a)
+    for i in 1..n {
+        let t = i.to_f64() / n.to_f64()
+        let q = on_cubic(p, t, t, t)
+        if pen.room is .Some(room) { q = into(q, room) }
+        // Only the ends are rounded, so the rest may not reach over them.
+        pen.spots.push(Spot { x: q.x, y: std.f64.clamp(q.y, high, low) })
+    }
+    pen.spots.push(b)
+}
+
+/// The place `t` of the curve, if all three are the same. Else a control point of a part of it: that from `t` to `v` has
+/// `(t, t, t)`, `(t, t, v)`, `(t, v, v)` and `(v, v, v)`.
+priv fn on_cubic(p: [Spot; 4], t: f64, u: f64, v: f64) -> Spot {
+    let (a, b, c) = (between(p[0], p[1], t), between(p[1], p[2], t), between(p[2], p[3], t))
+    between(between(a, b, u), between(b, c, u), v)
+}
+
+/// Where `below` changes between `a` and `b`. At `a` it is `at_start`.
+priv fn crossing(a: f64, b: f64, at_start: bool, below: f64 -> bool) -> f64 {
+    let (low, high) = (a, b)
+    // An `f64` has no more digits.
+    for _ in 0..60 {
+        let middle = (low + high) / 2.0
+        if below(middle) == at_start { low = middle } else { high = middle }
+    }
+    high
+}
+
+/// Where a curve turns: the places in 0 to 1 where `k[0] (1-t)² + k[1] t (1-t) + k[2] t²` changes its sign.
+priv fn add_turns(mut out: Vec<f64>, k: [f64; 3]) {
+    let (a, n) = (k[0] - k[1] + k[2], k[1] / 2.0 - k[0])
+    let root = n * n - a * k[0]
+    if !(root > 0.0) { return }
+    // The form that loses no digits.
+    let q = if n < 0.0 { std.f64.sqrt(root) - n } else { -(n + std.f64.sqrt(root)) }
+    for t in [q / a, k[0] / q] {
+        // Not for infinity or NaN.
+        if t > 0.0 && t < 1.0 { out.push(t) }
+    }
+}
+
+priv fn sort_few(mut v: Vec<f64>) {
+    for i in 1..std.num.max(1, v.len()) {
+        let k = i
+        while k > 0 && v[k] < v[k - 1] {
+            v.swap(k, k - 1)
+            k -= 1
+        }
+    }
+}
+
+/// The smallest box around the curves of a path after a transform. Every subpath counts, also one without a length.
+priv fn bounds_of_path(path: Vec<bvideo.contract.Segment>, m: Matrix) -> Bounds {
+    let first = on_surface(m, if path[0] is .Move { to } { to } else { CORNER })
+    let (b, start, at) = (Bounds { from: first, to: first }, first, first)
+    for segment in path {
+        match segment {
+            .Move { to } => {
+                at = on_surface(m, to)
+                start = at
+            },
+            .Line { to } => at = on_surface(m, to),
+            .Quad { control, to } => {
+                let (c, end) = (on_surface(m, control), on_surface(m, to))
+                let cuts: Vec<f64> = []
+                add_turns(mut cuts, [c.x - at.x, end.x - at.x, end.x - c.x])
+                add_turns(mut cuts, [c.y - at.y, end.y - at.y, end.y - c.y])
+                for t in cuts { include(mut b, between(between(at, c, t), between(c, end, t), t)) }
+                at = end
+            },
+            .Cubic { first, second, to } => {
+                let p = [at, on_surface(m, first), on_surface(m, second), on_surface(m, to)]
+                let cuts: Vec<f64> = []
+                add_turns(mut cuts, [p[1].x - p[0].x, 2.0 * (p[2].x - p[1].x), p[3].x - p[2].x])
+                add_turns(mut cuts, [p[1].y - p[0].y, 2.0 * (p[2].y - p[1].y), p[3].y - p[2].y])
+                for t in cuts { include(mut b, on_cubic(p, t, t, t)) }
+                at = p[3]
+            },
+            .Conic { control, to, weight } => {
+                let (c, end, w) = (on_surface(m, control), on_surface(m, to), weight.to_f64())
+                let cuts: Vec<f64> = []
+                add_turns(mut cuts, [w * (c.x - at.x), end.x - at.x, w * (end.x - c.x)])
+                add_turns(mut cuts, [w * (c.y - at.y), end.y - at.y, w * (end.y - c.y)])
+                for t in cuts {
+                    let (p, q, r) = ((1.0 - t) * (1.0 - t), 2.0 * w * t * (1.0 - t), t * t)
+                    let sum = p + q + r
+                    include(mut b, Spot { x: (p * at.x + q * c.x + r * end.x) / sum, y: (p * at.y + q * c.y + r * end.y) / sum })
+                }
+                at = end
+            },
+            .Close => at = start,
+        }
+        include(mut b, at)
+    }
+    b
+}
+
+priv fn include(mut b: Bounds, p: Spot) {
+    b.from = Spot { x: std.f64.min(b.from.x, p.x), y: std.f64.min(b.from.y, p.y) }
+    b.to = Spot { x: std.f64.max(b.to.x, p.x), y: std.f64.max(b.to.y, p.y) }
+}
+
+/// The box on the surface, if the path is nothing but one upright box and that is small. Chromium does not
+/// round the heights of such a box.
+priv fn small_box(path: Vec<bvideo.contract.Segment>, m: Matrix) -> Option<Bounds> {
+    // The corners, with those left out where the outline goes straight on.
+    let spots: Vec<Spot> = []
+    for i in 0..path.len() {
+        let p = match path[i] {
+            .Move { to } => if i == 0 { on_surface(m, to) } else { return .None },
+            .Line { to } => on_surface(m, to),
+            .Close => spots[0],
+            _ => return .None,
+        }
+        if !add_corner_of_box(mut spots, p) { return .None }
+    }
+    if !add_corner_of_box(mut spots, spots[0]) { return .None }
+    // Back at the start. If that is in the middle of a side, it is no corner.
+    let n = spots.len()
+    let whole = match n {
+        5 => true,
+        6 => goes_on(spots[4], spots[0], spots[1]),
+        _ => false,
+    }
+    // Of four sides that are level and upright in turn and end at their start, two pairs are equal.
+    if !whole { return .None }
+    let b = Bounds { from: spots[1], to: spots[1] }
+    for p in spots { include(mut b, p) }
+    let (columns, rows) = (b.to.x.ceil() - b.from.x.floor(), b.to.y.ceil() - b.from.y.floor())
+    if columns >= 3.0 && columns <= 32.0 && (columns / 4.0).ceil() * 4.0 * rows <= 1024.0 { .Some(b) } else { .None }
+}
+
+/// Whether `b` is on the level or upright way from `a` to `c`.
+priv fn goes_on(a: Spot, b: Spot, c: Spot) -> bool {
+    (a.x == b.x && b.x == c.x && (b.y - a.y) * (c.y - b.y) > 0.0) || (a.y == b.y && b.y == c.y && (b.x - a.x) * (c.x - b.x) > 0.0)
+}
+
+/// Goes on to `p`. False if that is neither level nor upright, or straight back.
+priv fn add_corner_of_box(mut spots: Vec<Spot>, p: Spot) -> bool {
+    let n = spots.len()
+    if n == 0 {
+        spots.push(p)
+        return true
+    }
+    let last = spots[n - 1]
+    if p == last { return true }
+    if (p.x != last.x && p.y != last.y) || n > 6 { return false }
+    if n > 1 {
+        let before = spots[n - 2]
+        if goes_on(before, last, p) {
+            spots[n - 1] = p
+            return true
+        }
+        if (before.x == last.x) == (last.x == p.x) { return false }
+    }
+    spots.push(p)
+    true
+}
+
+/// An edge between two heights inside a row. `middle` is the sum of both places.
+@derive(Copy)
+priv struct Side { middle: i64, from: i64, to: i64, sign: i64 }
+
+/// What a worker needs to go down a path row by row. The memory is used again for the next path.
+priv struct Walk {
+    /// The edges that reach the current row, and the first one that is not looked at yet.
+    active: Vec<u32>
+    next: u64
+    /// The heights in the row where edges begin or end.
+    heights: Vec<i64>
+    sides: Vec<Side>
+    /// The places of edges on one line as `2 * x`, plus 1 if the edge goes down.
+    places: Vec<u64>
+    spare: Vec<u64>
+}
+
+priv fn new_walk() -> Walk { Walk { active: [], next: 0, heights: [], sides: [], places: [], spare: [] } }
+
+priv fn start_walk(mut w: Walk, p: Filled) {
+    w.active.clear()
+    w.next = p.from
+}
+
+/// Writes the coverage of row `y`, as `cover` does. The rows have to come from top to bottom.
+priv fn cover_path(p: Filled, edges: Vec<Edge>, y: u64, mut w: Walk, mut cells: Vec<i64>, mut out: Vec<u8>) -> Span {
+    if p.small_box is .Some(b) { return cover_box(b, y, mut out) }
+    let row_top = y.to_i64() * ONE
+    let row_end = row_top + ONE
+    let kept = 0u64
+    for k in 0..w.active.len() {
+        let i = w.active[k]
+        if edges[i.to_u64()].by > row_top {
+            w.active[kept] = i
+            kept += 1
+        }
+    }
+    w.active.truncate(kept)
+    while w.next < p.to && edges[w.next].ay < row_end {
+        if edges[w.next].by > row_top { w.active.push(w.next.to_u32()) }
+        w.next += 1
+    }
+    if w.active.is_empty() { return NOTHING }
+    let touched = Touched { from: out.len() + 2, to: 0 }
+    let is_exact = w.active.len() <= MANY && find_heights(edges, mut w, row_top, row_end)
+    for i in 1..(if is_exact { w.heights.len() } else { 1 }) {
+        let (from, to) = (w.heights[i - 1], w.heights[i])
+        if !collect(edges, mut w, from, to) {
+            is_exact = false
+            for x in touched.from..touched.to { cells[x] = 0 }
+            touched = Touched { from: out.len() + 2, to: 0 }
+            break
+        }
+        add_sides(w.sides, to - from, p.rule, mut cells, mut touched)
+    }
+    if !is_exact {
+        let step = ONE / LINES.to_i64()
+        for k in 0..LINES.to_i64() {
+            let line = row_top + k * step + step / 2
+            w.places.clear()
+            for i in w.active {
+                let e = edges[i.to_u64()]
+                if e.ay <= line && e.by > line { w.places.push(place_at(e, line).to_u64() * 2 + if e.sign > 0 { 1u64 } else { 0 }) }
+            }
+            sort_places(mut w.places, mut w.spare)
+            let (turns, was) = (0i64, false)
+            for v in w.places {
+                turns += if v % 2 == 1 { 1i64 } else { -1 }
+                let is = is_inside(turns, p.rule)
+                if is != was {
+                    let x = (v / 2).to_i64()
+                    include_cells(mut touched, add_edge(mut cells, x, x, if is { step } else { -step }))
+                }
+                was = is
+            }
+        }
+    }
+    if touched.from >= touched.to { return NOTHING }
+    let to = std.num.min(touched.to, out.len())
+    let sum = 0i64
+    for x in touched.from..to {
+        sum += cells[x]
+        out[x] = to_coverage(sum, false)
+    }
+    for x in touched.from..touched.to { cells[x] = 0 }
+    Span { from: std.num.min(touched.from, to), to, full_from: to, full_to: to }
+}
+
+/// Writes the coverage of row `y` of a small box. It is rounded down in steps of 255, and has no very small and no very
+/// large steps.
+priv fn cover_box(b: Bounds, y: u64, mut out: Vec<u8>) -> Span {
+    let (from, to, top) = (b.from.x.floor().to_u64(), b.to.x.ceil().to_u64(), y.to_f64())
+    let height = std.f64.min(b.to.y, top + 1.0) - std.f64.max(b.from.y, top)
+    for x in from..to {
+        let left = x.to_f64()
+        let v = ((std.f64.min(b.to.x, left + 1.0) - std.f64.max(b.from.x, left)) * height * 255.0).floor()
+        out[x] = if v < 8.0 { 0 } else if v > 247.0 { 255 } else { v.to_u8() }
+    }
+    Span { from, to, full_from: to, full_to: to }
+}
+
+/// The heights in this row at which edges begin or end, with both borders of the row. False if there are too many.
+priv fn find_heights(edges: Vec<Edge>, mut w: Walk, row_top: i64, row_end: i64) -> bool {
+    w.heights.clear()
+    w.heights.push(row_top)
+    for i in w.active {
+        let e = edges[i.to_u64()]
+        for y in [e.ay, e.by] {
+            if y <= row_top || y >= row_end || w.heights.contains(y) { continue }
+            if w.heights.len() > HEIGHTS { return false }
+            w.heights.push(y)
+        }
+    }
+    w.heights.push(row_end)
+    w.heights.sort_by { a, b => a.cmp(b) }
+    true
+}
+
+/// Finds the edges between two heights at which none begins or ends, from left to right. False if some cross there.
+priv fn collect(edges: Vec<Edge>, mut w: Walk, from: i64, to: i64) -> bool {
+    w.sides.clear()
+    for i in w.active {
+        let e = edges[i.to_u64()]
+        if e.ay <= from && e.by >= to {
+            let (a, b) = (place_at(e, from), place_at(e, to))
+            w.sides.push(Side { middle: a + b, from: a, to: b, sign: e.sign })
+        }
+    }
+    sort_sides(mut w.sides)
+    for i in 1..std.num.max(1, w.sides.len()) {
+        // Rounding moves each end by less than one step.
+        if w.sides[i].from + 1 < w.sides[i - 1].from || w.sides[i].to + 1 < w.sides[i - 1].to { return false }
+    }
+    true
+}
+
+priv fn sort_sides(mut sides: Vec<Side>) {
+    if sides.len() > 32 {
+        sides.sort_by { a, b => a.middle.cmp(b.middle) }
+        return
+    }
+    for i in 1..std.num.max(1, sides.len()) {
+        let (side, k) = (sides[i], i)
+        while k > 0 && sides[k - 1].middle > side.middle {
+            sides[k] = sides[k - 1]
+            k -= 1
+        }
+        sides[k] = side
+    }
+}
+
+/// Adds those edges that have the inside of the path on one side only.
+priv fn add_sides(sides: Vec<Side>, height: i64, rule: bvideo.contract.FillRule, mut cells: Vec<i64>, mut touched: Touched) {
+    let (turns, was) = (0i64, false)
+    for s in sides {
+        turns += s.sign
+        let is = is_inside(turns, rule)
+        if is != was { include_cells(mut touched, add_edge(mut cells, s.from, s.to, if is { height } else { -height })) }
+        was = is
+    }
+}
+
+@inline
+priv fn is_inside(turns: i64, rule: bvideo.contract.FillRule) -> bool { if rule is .NonZero { turns != 0 } else { turns % 2 != 0 } }
+
+/// Many places are sorted by their digits, 11 bits at a time. The time for that only grows with their number, and 33
+/// bits are enough for the widest surface.
+priv fn sort_places(mut v: Vec<u64>, mut spare: Vec<u64>) {
+    if v.len() < 256 {
+        v.sort_by { a, b => a.cmp(b) }
+        return
+    }
+    spare.clear()
+    for x in v { spare.push(x) }
+    for shift in [0u64, 11, 22] {
+        let starts: [u32; 2049] = [0; 2049]
+        for x in v { starts[((x >> shift) & 2047) + 1] += 1 }
+        for i in 1..2049u64 { starts[i] += starts[i - 1] }
+        for x in v {
+            let digit = (x >> shift) & 2047
+            spare[starts[digit].to_u64()] = x
+            starts[digit] += 1
+        }
+        std.mem.swap(mut v, mut spare)
+    }
+}
