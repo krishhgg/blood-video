@@ -82,6 +82,20 @@ export class ScriptWriter {
     this.#source(source);
   }
 
+  /** What the animations of scripts move on this element now. For each move, `counts` has 1 if it is over and else 0, and how many values it has. `texts` has its name and then the values. */
+  setAnimations(id: number, counts: Uint32Array, texts: readonly string[]) {
+    this.#op(40, id);
+    this.#u32(counts.length / 2);
+    let at = 0;
+    for (let i = 0; i < counts.length; i += 2) {
+      this.#text(texts[at++]!);
+      this.#room(1);
+      this.#bytes[this.#at++] = counts[i]!;
+      this.#u32(counts[i + 1]!);
+      for (const end = at + counts[i + 1]!; at < end; at++) this.#text(texts[at]!);
+    }
+  }
+
   /** The message, or null when it is larger than the contract allows. Audio is refused elsewhere, so its list is empty. */
   finish(): Uint8Array | null {
     this.#u32(0);

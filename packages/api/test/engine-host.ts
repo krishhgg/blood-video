@@ -10,7 +10,10 @@ export interface ReplayedNode {
   attributes?: [string, string][];
   source?: string | null;
   children?: ReplayedNode[];
+  moves?: Moved[];
 }
+/** What animations of scripts move: the name, whether it is over, and the values of the keyframes. */
+export type Moved = [name: string, isOver: boolean, ...values: string[]];
 interface Node {
   tag: string | null;
   text: string;
@@ -20,9 +23,10 @@ interface Node {
   source: string | null;
   parent: Node | null;
   children: Node[];
+  moves?: Moved[];
 }
 
-const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource" };
+const OPS: Record<number, string> = { 1: "Create", 2: "CreateText", 3: "Insert", 4: "Remove", 32: "SetText", 33: "SetClass", 34: "SetStyle", 35: "RemoveStyle", 36: "SetAttribute", 37: "RemoveAttribute", 38: "SetSource", 40: "SetAnimations" };
 
 /** Reads messages from the pages in docs/contracts, and refuses what they forbid. */
 export class Replayer {
@@ -95,7 +99,19 @@ export class Replayer {
         else if (op === "RemoveStyle") assert.ok(node.style.delete(name()), "a removed style was set");
         else if (op === "SetAttribute") node.attributes.set(name(), str());
         else if (op === "RemoveAttribute") assert.ok(node.attributes.delete(name()), "a removed attribute was set");
-        else node.source = source();
+        else if (op === "SetAnimations") {
+          const moves = Array.from({ length: u32() }, (): Moved => {
+            const [what, isOver] = [name(), u8()];
+            assert.ok(isOver <= 1, "a bool is 0 or 1");
+            return [what, isOver === 1, ...Array.from({ length: u32() }, name)];
+          });
+          const names = moves.map(([what]) => what);
+          assert.deepEqual(names, ["filter", "opacity", "rotate", "scale", "transform", "translate"].filter((what) => names.includes(what)), "known names, once each, by the alphabet");
+          assert.ok(moves.every((move) => move.length > 2), "each has a value");
+          assert.notDeepEqual(moves, node.moves ?? [], "it is sent only if it changes");
+          if (moves.length > 0) node.moves = moves;
+          else delete node.moves;
+        } else node.source = source();
       }
     }
     assert.equal(u32(), 0, "no audio");
@@ -125,7 +141,7 @@ export class Replayer {
     const plain = (node: Node): ReplayedNode =>
       node.tag === null
         ? { text: node.text }
-        : { tag: node.tag, className: node.className, style: [...node.style], attributes: [...node.attributes].sort(([a], [b]) => (a < b ? -1 : 1)), source: node.source, children: node.children.map(plain) };
+        : { tag: node.tag, className: node.className, style: [...node.style], attributes: [...node.attributes].sort(([a], [b]) => (a < b ? -1 : 1)), source: node.source, children: node.children.map(plain), ...(node.moves && { moves: node.moves }) };
     return this.#root.children.map(plain);
   }
 }
