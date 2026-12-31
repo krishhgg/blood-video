@@ -210,8 +210,6 @@ priv fn look_beside(s: Style, w: bvideo.css.Winners, around: Vec<Style>, mut m: 
     if is_moved { for d in below.list { found.list.push(d.clone()) } } else { m.if_above = move below }
 }
 
-priv fn is_below_zero(s: Size) -> bool { if s is .Set(l) { l.of(1000.0) < 0.0 } else { false } }
-
 /// Not what is only taken over by children, or changes nothing.
 priv fn is_of_box(name: str) -> bool { !is_inherited(name) && !is_unseen(name) && !holds(NEVER_SEEN, name) }
 

@@ -361,7 +361,7 @@ priv struct OutsideCase { css: str, boxes: str, rows: str }
 
 priv const OUTSIDE_VIDEO: str = "<div style=\"box-sizing: border-box; position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: flex; flex-direction: column\"><div style=\"box-sizing: border-box; width: 50%; height: 50%; background: rgb(0, 0, 200)\"></div></div><section style=\"box-sizing: border-box; height: 30px; background: rgb(200, 200, 0)\"></section>"
 
-priv fn is_in(r: bvideo.contract.Rect, x: f32, y: f32) -> bool { x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height }
+priv fn covers(r: bvideo.contract.Rect, x: f32, y: f32) -> bool { x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height }
 
 /// The colours of a picture without round corners, turns, or an opacity between 0 and 1.
 priv fn colors_of(list: bvideo.contract.DisplayList) -> Vec<str> {
@@ -376,10 +376,10 @@ priv fn colors_of(list: bvideo.contract.DisplayList) -> Vec<str> {
             match command {
                 .PushTransform { matrix, .. } => shift.push((dx + matrix.e, dy + matrix.f)),
                 .PopTransform => { let _ = shift.try_pop() },
-                .PushClip { shape } => clips.push(shows && is_in(shape.rect, x - dx, y - dy)),
+                .PushClip { shape } => clips.push(shows && covers(shape.rect, x - dx, y - dy)),
                 .PopClip => { let _ = clips.try_pop() },
-                .FillRect { rect, color } => if shows && is_in(rect, x - dx, y - dy) { points[i] = color },
-                .FillRing { outer, inner, color } => if shows && is_in(outer.rect, x - dx, y - dy) && !is_in(inner.rect, x - dx, y - dy) { points[i] = color },
+                .FillRect { rect, color } => if shows && covers(rect, x - dx, y - dy) { points[i] = color },
+                .FillRing { outer, inner, color } => if shows && covers(outer.rect, x - dx, y - dy) && !covers(inner.rect, x - dx, y - dy) { points[i] = color },
                 _ => return ["$command"],
             }
         }
