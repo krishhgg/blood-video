@@ -386,8 +386,8 @@ test "layouts with every other word are as in Chromium" {
 
 test "an <svg> has the size and the place of Chromium" {
     // Some have two reasons. Reported are `align-content` 24 times, `align-self` 9, `flex-wrap` in a column 3 and a margin in % 3, as in the
-    // files that these layouts come from. 20 have an <svg> without a size, and 14 one with two ratios, see docs/css.md.
-    provide { std.sys.Host } { assert compare("svg-boxes.txt")? == (68, 3) }
+    // files that these layouts come from. 20 have an <svg> without a size, and 11 one with two ratios, see docs/css.md.
+    provide { std.sys.Host } { assert compare("svg-boxes.txt")? == (66, 3) }
 }
 
 test "layouts with calc() and its like are as in Chromium" {

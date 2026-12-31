@@ -132,6 +132,38 @@ test "viewBox puts the drawing into the middle" {
     for view in ["", "viewBox=\"0 0 20 10\""] { assert drawn(rect, "$view style=\"object-fit: none; object-position: 0 0\"")? == drawn(rect, view)? }
 }
 
+test "a percentage on a <rect> is a part of the <svg>" {
+    let grid = "<rect width=\"100%\" height=\"50%\"></rect>"
+    assert shapes(grid)? == "rect(0 0 40 20 a1)"
+    // The line around it is a ring too: the same as with numbers, for an <svg> of 40 px by 40 px.
+    let line = "fill=\"none\" stroke=\"#000\" stroke-width=\"2\""
+    assert shapes("<rect x=\"25%\" y=\"6\" width=\"50%\" height=\"20%\" $line></rect>")? == "ring(9 5 22 10 to 11 7 18 6 a1)"
+    assert shapes("<rect x=\"25%\" y=\"3\" width=\"5\" height=\"10%\"></rect><rect width=\"0%\" height=\"9\"></rect>")? == "rect(10 3 5 4 a1)"
+    // Of what `viewBox` shows, and also inside of another `<svg>` that has no size of its own.
+    let (words, reports) = drawn(grid, "viewBox=\"0 0 20 10\" style=\"width: 40px; height: 40px\"")?
+    assert reports == [] && words == "move(1 0 0) clip(40 40) move(2 0 10) rect(0 0 20 5 a1) back end back"
+    let (words, reports) = drawn("<svg x=\"-1\" y=\"2\" style=\"overflow: visible\">$grid</svg>")?
+    assert reports == [] && words == "move(1 0 0) clip(40 40) move(1 -1 2) rect(0 0 40 20 a1) back end back"
+    // A style sheet can say the same.
+    assert drawn("<svg x=\"-1\" y=\"2\">$grid</svg>", "", "", "svg > svg { overflow: visible }")? == (words, reports)
+}
+
+test "an absolute <svg> can have its size from percentages" {
+    let rect = "<rect width=\"100%\" height=\"100%\"></rect>"
+    let t = Tree.new()
+    t.apply(operations("<div style=\"position: absolute; left: 10px; top: 20px; width: 200px; height: 100px\"><svg style=\"position: absolute; left: 0; right: 0; top: -30%; bottom: -30%; width: 100%; height: 200%\">$rect</svg></div>"))?
+    let painted = paint(lay_out(t, [], [], 640, 360), [], [], 640, 360)
+    assert painted.found.list.is_empty()
+    let boxes: Vec<bvideo.contract.Rect> = []
+    for command in painted.list.commands { if command is .FillRect { rect, .. } { boxes.push(rect) } }
+    assert boxes == [bvideo.contract.Rect { x: 0.0, y: 0.0, width: 200.0, height: 200.0 }]
+    // The same from a style sheet, as with the classes of Tailwind.
+    let grid = drawn(rect, "", "position: relative; width: 200px; height: 100px", "svg { position: absolute; inset: 0; width: 100%; height: 100% } .c1 rect { width: auto }")?
+    assert grid.0.contains("rect(0 0 200 100 a1)") && grid.1 == ["BV2001 .c1 rect { width: auto } (a.css:1)"]
+    // In the flow, the box around it can depend on it.
+    assert drawn("", "style=\"width: 100%\" viewBox=\"0 0 9 5\"")?.1 == ["BV5001 <svg> with two ratios"]
+}
+
 test "a shape has one matrix for all transforms around it" {
     let rect = "<rect width=\"3\" height=\"3\"></rect>"
     for (outer, inner, wanted) in [
@@ -169,7 +201,8 @@ test "what an <svg> cannot have yet is reported" {
         ("<path d=\"M0 0h9\" stroke=\"red\"></path>", "style=\"transform: scale(1, 0.5)\"", "BV5010 <path>"), ("<circle r=\"9\" stroke=\"red\" stroke-dasharray=\"4 2\"></circle>", "", "BV5013 stroke-dasharray")
         ("<path stroke-dasharray=\"3 -1\"></path>", "", "BV2002 stroke-dasharray: 3 -1")
         ("<path stroke-miterlimit=\"0.5\"></path>", "", "BV2002 stroke-miterlimit: 0.5")
-        ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<rect width=\"50%\" height=\"9\"></rect>", "", "BV3021 width=\"50%\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
+        ("<text>a</text>", "", "BV3020 <text> in an <svg>"), ("<circle r=\"50%\"></circle>", "", "BV3021 r=\"50%\""), ("<rect width=\"-1%\" height=\"9\"></rect>", "", "BV3021 width=\"-1%\""), ("<rect width=\"50%\" height=\"9\" rx=\"2\"></rect>", "", "BV3021 width=\"50%\"")
+        ("<svg></svg>", "", "BV3020 <svg> in an <svg>"), ("<svg viewBox=\"0 0 9 9\" style=\"overflow: visible\"></svg>", "", "BV3021 viewBox=\"0 0 9 9\""), ("<svg width=\"9\" style=\"overflow: visible\"></svg>", "", "BV3021 width=\"9\""), ("<rect width=\"-1\" height=\"9\"></rect>", "", "BV3021 width=\"-1\"")
         ("<g transform=\"rotate(9deg)\"></g>", "", "BV3021 transform=\"rotate(9deg)\""), ("<g transform=\"Scale(2)\"></g>", "", "BV3021 transform=\"Scale(2)\""), ("<g transform=\"scale(9e6)\"><g transform=\"scale(9)\"></g></g>", "", "BV3021 transform=\"scale(9)\""), ("<g clip-path=\"url(#a)\"></g>", "", "BV3021 clip-path=\"url(#a)\""), ("<rect fill=\"url(#a)\"></rect>", "", "BV2002 fill: url(#a)")
         ("<g style=\"transform: scale(2)\"></g>", "", "BV2001 transform: scale(2)"), ("", "viewBox=\"0 0 0 9\"", "BV3021 viewBox=\"0 0 0 9\""), ("", "viewBox=\"0 0 1e-40 1e-40\"", "BV3021 viewBox=\"0 0 1e-40 1e-40\""), ("", "preserveAspectRatio=\"none\"", "BV3021 preserveAspectRatio=\"none\"")
         ("", "style=\"overflow: visible\"", "BV5010 <svg> with a box"), ("", "style=\"padding: 3px\"", "BV5010 <svg> with a box"), ("", "style=\"width: 50%\" viewBox=\"0 0 9 5\"", "BV5001 <svg> with two ratios")
@@ -209,7 +242,7 @@ test "an element that could change a drawing is reported wherever it is" {
         assert drawn("<$around fill=\"none\"><title>a</title><desc>b</desc><metadata></metadata>c</$around>")?.1 == []
     }
     let wanted = ["BV3020 <animate> in an <svg>"]
-    assert drawn(animation)?.1 == wanted
+    assert drawn(animation)?.1 == wanted && drawn("<svg style=\"overflow: visible\">$animation</svg>")?.1 == wanted
     // Where nothing is drawn, only what can reach something else.
     for name in ["href", "xlink:href"] { assert drawn("<defs>${linked(name)}</defs>$circle")?.1 == wanted && drawn("<defs><g>${linked(name)}</g></defs>")?.1 == wanted }
     assert drawn("<defs>$animation<circle r=\"9\">$animation</circle><text>animate</text></defs>$circle")?.1 == []
