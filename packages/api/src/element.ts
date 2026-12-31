@@ -2,8 +2,8 @@
 // element can stay there, as in a browser. If frames can come in any order, reconciler.ts refuses every use of a ref.
 import { contextMaker, isCanvas, isSide, sizeIn, sizeText } from "./canvas.ts";
 import { SPACE, NUMBER, trimmed, withSingleSpaces, isImportant } from "./css-text.ts";
-import { kindOf } from "./element-kinds.ts";
-import { classNamed, classString, madeAs } from "./kinds.ts";
+import { prototypeFor } from "./element-kinds.ts";
+import { classNamed, classString, hasName, madeAs } from "./kinds.ts";
 import { LISTENER_FIX, quietListeners } from "./listeners.ts";
 import { classListOf, listOfNodes } from "./lists.ts";
 import { findElementsWith } from "./mutation-observer.ts";
@@ -285,6 +285,10 @@ const thePage = (): unknown => (globalThis as { document?: unknown }).document;
 function build(node: HostElement): object {
   const report: Report = (part, why = NOT_THERE, fix = FIX) => refuse("elementAccess", `${node.tag} ref: ${part}`, why, fix, node.source);
   const kind = classOfTag(node.tag, node.isSvg);
+  const base = prototypeFor(kind, node.isSvg);
+  const prototype = kind === null ? (Object.create(base, { [Symbol.toStringTag]: { get: () => report("its class", NO_CLASS) } }) as object) : base;
+  // These also have the names of what is in them: https://webidl.spec.whatwg.org/#dfn-support-named-properties
+  const isThere = kind === null || /^(?:form|select|object|embed)$/i.test(node.tag) ? null : (part: string) => hasName(kind, part);
   const listeners = quietListeners((part, why) => report(part, why, LISTENER_FIX), () => false);
   const { style, writeAll } = styleOf(node, report);
 
@@ -358,7 +362,7 @@ function build(node: HostElement): object {
   }
   const other = (part: string): unknown => {
     const found = layoutPart(node, part);
-    return found === null ? report(part) : found.value;
+    return found !== null ? found.value : isThere?.(part) === false ? undefined : report(part);
   };
   const write = (part: string, value: unknown) => {
     if (isCanvas(node) && isSide(part)) return methods.setAttribute(part, sizeText(part, value));
@@ -373,7 +377,7 @@ function build(node: HostElement): object {
   }
   // An <svg> that is not in another one has none: https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement
   if (node.isSvg) parts["ownerSVGElement"] = () => ownerOf(node);
-  return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], Object.create(kindOf(node.isSvg).prototype, { [Symbol.toStringTag]: { get: () => kind ?? report("its class", NO_CLASS) } }) as object);
+  return reporting(report, parts, other, write, node.isSvg ? [] : ["ownerSVGElement"], prototype, isThere);
 }
 
 /** Puts a private field on the object that it is given. So the node can be found again, and a project sees nothing of it. */

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { KIND_NAMES } from "../src/kind-names.ts";
 import { tagClasses } from "../src/tag-classes.ts";
 import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
-import { EXCEPTIONS, NAMES_IN, NOT_THESE, OBJECTS } from "./fixtures/kinds/page-questions.mjs";
+import { EXCEPTIONS, NAMES_IN, NOT_THESE, OBJECTS, PROTOTYPES } from "./fixtures/kinds/page-questions.mjs";
 
 const folder = mkdtempSync(join(tmpdir(), "blood-video-kinds-"));
 const script = await (async () => {
@@ -80,10 +80,31 @@ test("a name is there if Chrome has it", () => {
   }
 });
 
+test("a prototype can be asked as in Chrome", () => {
+  for (const [name, realm] of Object.entries(realms)) for (const [code, answer] of PROTOTYPES) assert.deepEqual(ask(realm, attempt(code as string)), answer, `${name}: ${code}`);
+});
+
+test("what is found in a prototype is reported when it is used", () => {
+  const LINE = 'document.createElementNS("http://www.w3.org/2000/svg", "line")';
+  const wanted: Record<string, string> = {
+    "Element.prototype.matches.call(document.createElement('div'), 'a')": "Element.prototype.matches",
+    "HTMLDivElement.prototype.closest('a')": "Element.prototype.closest",
+    "SVGPathElement.prototype.getTotalLength()": "SVGGeometryElement.prototype.getTotalLength",
+    "HTMLElement.prototype.inert": "HTMLElement.prototype.inert",
+    "HTMLInputElement.prototype.value": "HTMLInputElement.prototype.value",
+    "(HTMLElement.prototype.mine = 1)": "HTMLElement.prototype.mine =",
+    "Object.keys(Element.prototype)": "Element.prototype",
+    "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(document.createElement('input'))": "HTMLInputElement.prototype.value",
+    "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(document.createElement('input'), 'a')": "HTMLInputElement.prototype.value",
+    [`Object.getOwnPropertyDescriptor(Object.getPrototypeOf(${LINE}), 'x1').get.call(${LINE})`]: "SVGLineElement.prototype.x1",
+  };
+  for (const realm of Object.values(realms)) for (const [code, part] of Object.entries(wanted)) assert.match(String(ask(realm, attempt(code))), new RegExp(`^error: .*${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), code);
+});
+
 /** In Chrome too: it hides that it has the first one, and the second one is empty until the signal aborts. */
 const UNDEFINED: Record<string, string[]> = { document: ["all"], signal: ["reason"] };
 test("no name of Chrome is just undefined", () => {
-  const namesOf = (kind: string | null): string[] => (kind === null ? [] : [...KIND_NAMES[kind]![1].replaceAll(".", "").trim().split(/\s+/), ...namesOf(KIND_NAMES[kind]![0])]);
+  const namesOf = (kind: string | null): string[] => (kind === null ? [] : [...KIND_NAMES[kind]![1].replaceAll(".", "").trim().split(/\s+/).map((name) => name.replace(/\(\)$|[=#]$/, "")), ...namesOf(KIND_NAMES[kind]![0])]);
   let count = 0;
   for (const realm of Object.values(realms)) {
     for (const [id, [code, list]] of Object.entries(OBJECTS)) {

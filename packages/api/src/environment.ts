@@ -18,6 +18,7 @@ import { pageReach } from "./sizes.ts";
 import { START, VideoTime } from "./video-time.ts";
 import { classNamed, classString, hasName, isRecorded, kindNameOf, madeAs } from "./kinds.ts";
 import { openPerformance } from "./performance.ts";
+import { parentOfClass } from "./tag-classes.ts";
 import { DOCUMENT_METHODS } from "./window-names.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -376,14 +377,8 @@ function tellOnce(what: string, code: "timeFollows" | "randomRepeats" | "caughtB
   keep([problem(code, feature, message, fix, null, "warning")]);
 }
 
-/** What `HTMLCanvasElement.prototype` gives. canvas-confetti looks there while it loads, and draws without a worker if a canvas cannot be given to one. */
-let canvasPrototype: object | null = null;
-export const prototypeOfCanvas = (): object => (canvasPrototype ??= madeAs(only("HTMLCanvasElement.prototype", {
-  get transferControlToOffscreen(): undefined {
-    tellOnce("offscreen", "caughtBrowserGlobal", "HTMLCanvasElement.prototype.transferControlToOffscreen", "the code asked whether a canvas can be drawn in a worker. It was told that this is not there, so it may take another path than in a browser, and the picture may differ", "Compare the picture. If it is wrong, tell the package not to use a worker.");
-    return undefined;
-  },
-}, "this part of the browser does not exist here", "Pass the value in as a prop, or look for an option of the package that works without a browser."), "HTMLElement"));
+/** canvas-confetti looks for this method while it loads, and draws without a worker if a canvas cannot be given to one. */
+export const tellOffscreen = (): void => tellOnce("offscreen", "caughtBrowserGlobal", "HTMLCanvasElement.prototype.transferControlToOffscreen", "the code asked whether a canvas can be drawn in a worker. It was told that this is not there, so it may take another path than in a browser, and the picture may differ", "Compare the picture. If it is wrong, tell the package not to use a worker.");
 
 let askedNavigator: { readonly names: string; readonly found: Diagnostic } | null = null;
 /** One report with all names, because many packages only look. A later one takes the place of the one before. */
@@ -778,6 +773,12 @@ export function only(name: string, known: object, message: string, fix: string, 
     defineProperty: (target, part, given) => (mayPutIn?.(part) ? Reflect.defineProperty(target, part, given) : report(part)),
     deleteProperty: (target, part) => (mayPutIn?.(part) ? Reflect.deleteProperty(target, part) : report(part)),
     ownKeys: () => refuse("browserGlobal", `the list of what is in ${name}`, message, fix),
+    // <html> and <body> come from the prototype of their class, as the elements behind a ref do.
+    getPrototypeOf(target) {
+      const kind = kindNameOf(made);
+      const isElement = kind !== null && !name.endsWith(".prototype") && parentOfClass(kind) !== null;
+      return isElement ? (classNamed(kind) as { prototype: object }).prototype : Reflect.getPrototypeOf(target);
+    },
     setPrototypeOf: () => refuse("browserGlobal", `Object.setPrototypeOf() on ${name}`, message, fix),
     preventExtensions: () => refuse("browserGlobal", `${FREEZING} on ${name}`, message, fix),
   });
