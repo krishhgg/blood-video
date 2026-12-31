@@ -1,0 +1,295 @@
+namespace bvideo.clip
+
+priv fn webm(name: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.read("$PLACE/webm/$name.webm")? }
+
+priv fn webm_refusal(bytes: [u8]) -> str {
+    match try read_webm(bytes) {
+        .Ok(_) => "shown",
+        .Err(.Unsupported { feature, .. }) => feature,
+        .Err(.Damaged { what }) => "damaged: $what",
+    }
+}
+
+test "every picture of a WebM file has the time, the size and the bytes that ffprobe names" {
+    provide { std.sys.Host } {
+        let seen: u64 = 0
+        for line in std.sys.Fs.read_text("$PLACE/expected-webm.tsv")?.lines() {
+            let cells = line.split("\t")
+            let bytes = std.sys.Fs.read("$PLACE/webm/${cells[0]}")?
+            let info = read_webm(bytes)?
+            assert "${info.width} ${info.height} ${info.timescale}" == "${cells[1]} ${cells[2]} ${cells[3]}"
+            let ours = [{
+                let s = info.samples[p.sample.to_u64()]
+                let hash = std.enc.hex_str(std.crypto.sha256(bytes.view_of()[s.offset..s.offset + s.size.to_u64()]))
+                "${p.start}:${s.size}:${if s.is_key { "1" } else { "0" }}:$hash"
+            } for p in info.pictures]
+            assert ours == cells[4..cells.len()].to_vec()
+            assert info.codec == .Vp9 && info.turn == .None && info.config.is_empty()
+            seen += 1
+        }
+        assert seen == 10
+    }
+}
+
+test "what a WebM file says about shape, colours, length and sound" {
+    provide { std.sys.Host } {
+        let plain = read_webm(webm("plain")?)?
+        assert plain.pixel == (1, 1) && plain.sound is .None
+        // The last picture starts at 767 ms. A picture lasts 33 ms, to the nearest one.
+        assert plain.length == Length { ticks: 800, timescale: 1000 }
+        assert plain.colours == .Says(Colours { primaries: .None, transfer: .None, matrix: .None, full_range: .Some(false) })
+        // 64 x 4/3 is 85 1/3, and the file can only say whole numbers.
+        assert read_webm(webm("shape")?)?.pixel == (85, 64)
+        assert read_webm(webm("late")?)?.pictures[0].start == 500
+        assert read_webm(webm("tagged")?)?.colours == .Says(Colours { primaries: .Some(1), transfer: .Some(1), matrix: .Some(1), full_range: .Some(false) })
+        let .Says(full) = read_webm(webm("full")?)?.colours else { assert false; return }
+        assert full.matrix == .Some(6) && full.full_range == .Some(true)
+        assert read_webm(webm("ours")?)?.colours == .Says(Colours { primaries: .Some(1), transfer: .Some(1), matrix: .Some(1), full_range: .Some(false) })
+        let .Some(sound) = read_webm(webm("sound")?)?.sound else { assert false; return }
+        assert sound.timescale == 1000 && sound.ticks >= 1000 && sound.ticks < 1030
+        for name in ["plain", "ntsc", "late", "live", "ours"] { assert read_webm(webm(name)?)?.rate() == .Even }
+        assert read_webm(webm("varying")?)?.rate() == .Uneven
+    }
+}
+
+test "a WebM clip that we cannot show is refused by name" {
+    provide { std.sys.Host } {
+        assert webm_refusal(webm("alpha")?) == "a transparent clip"
+        for name in ["ten-bits", "full-colour"] {
+            assert webm_refusal(webm(name)?) == "a VP9 clip of which we cannot be sure: it is not VP9 profile 0, so it has more than 8 bits or other chroma"
+        }
+        assert webm_refusal(webm("vp8")?) == "VP8"
+        assert webm_refusal(webm("turned")?) == "a WebM file that turns its picture"
+        assert webm_refusal(webm("h264")?) == "H.264 in a Matroska file"
+        assert webm_refusal(webm("only-sound")?) == "a file without a picture track"
+        assert webm_refusal(file("plain.mp4")?) == "damaged: the head of an element"
+        assert webm_refusal([]).starts_with("damaged")
+    }
+}
+
+/// An element, with its size in 8 bytes.
+priv fn put(id: [u8], inside: Vec<u8>) -> Vec<u8> {
+    let out = id.to_vec()
+    out.push(1)
+    for i in 0..7u32 { out.push((inside.len() >> (48 - 8 * i) & 255).to_u8()) }
+    out.append_cloned(inside)
+    out
+}
+
+priv fn join(parts: Vec<Vec<u8>>) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for p in parts { out.append_cloned(p) }
+    out
+}
+
+/// The first bytes of a key frame of 64 x 36, and of a frame that needs others.
+priv const KEY: [u8; 10] = [0x82, 0x49, 0x83, 0x42, 0x00, 0x03, 0xf0, 0x02, 0x30, 0x00]
+priv const NEXT: [u8; 10] = [0x86, 0x00, 0x40, 0x92, 0x9c, 0, 0, 0, 0, 0]
+
+priv fn block(later: u8, flags: u8, frame: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = [0x81, 0, later, flags]
+    out.push_bytes(frame)
+    out
+}
+
+/// A file with one picture track, more elements in its `Video`, and these clusters.
+priv fn made(more: Vec<u8>, info: Vec<u8>, clusters: Vec<Vec<u8>>) -> Vec<u8> {
+    let video = put([0xe0], join([put([0xb0], [64]), put([0xba], [36]), more.clone()]))
+    let tracks = put([0x16, 0x54, 0xae, 0x6b], put([0xae], join([put([0xd7], [1]), put([0x83], [1]), put([0x86], b"V_VP9".to_vec()), video])))
+    let all = join([put([0x15, 0x49, 0xa9, 0x66], info), tracks])
+    for c in clusters { all.append_cloned(put([0x1f, 0x43, 0xb6, 0x75], c)) }
+    join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], all)])
+}
+
+/// Two pictures: at 0 in a simple block, at 40 in a group that says 60.
+priv fn two() -> Vec<u8> {
+    join([put([0xe7], [0]), put([0xa3], block(0, 128, KEY)), put([0xa0], join([put([0x9b], [60]), put([0xa1], block(40, 0, NEXT)), put([0xfb], [216])]))])
+}
+
+/// More in the track's `Video`, more in `Info`, or other elements in the only cluster.
+priv fn with(more: Vec<u8>) -> str { webm_refusal(made(more, [], [two()])) }
+
+priv fn info(more: Vec<u8>) -> str { webm_refusal(made([], more, [two()])) }
+
+priv fn cluster(parts: Vec<Vec<u8>>) -> str { webm_refusal(made([], [], [join(parts)])) }
+
+priv fn says(parts: Vec<Vec<u8>>) -> ColourAnswer fails { Error } { read_webm(made(put([0x55, 0xb0], join(parts)), [], [two()]))?.colours }
+
+priv fn stream(space: u8, matrix: Option<u16>) -> ColourAnswer fails { Error } {
+    with_stream(Colours { primaries: .None, transfer: .None, matrix, full_range: .None }, bvideo.vp9.Colours { space, full_range: false })?
+}
+
+test "groups say how long a picture lasts and whether it needs another one" {
+    let info = read_webm(made([], [], [two()]))?
+    assert [p.start for p in info.pictures] == [0, 40]
+    assert [s.is_key for s in info.samples] == [true, false]
+    assert info.length == Length { ticks: 100, timescale: 1000 }
+    // Ticks of 100 microseconds.
+    assert read_webm(made([], put([0x2a, 0xd7, 0xb1], [1, 0x86, 0xa0]), [two()]))?.timescale == 10000
+    // The time of a second cluster counts from the start of the file.
+    let later = join([put([0xe7], [100]), put([0xa3], block(5, 0, NEXT))])
+    assert [p.start for p in read_webm(made([], [], [two(), later.clone()]))?.pictures] == [0, 40, 105]
+}
+
+test "the length of a tick counts for the length of a picture, wherever it stands" {
+    // Ticks of 100 microseconds, and pictures of 40 milliseconds: DefaultDuration, in nanoseconds.
+    let info = put([0x15, 0x49, 0xa9, 0x66], put([0x2a, 0xd7, 0xb1], [1, 0x86, 0xa0]))
+    let video = put([0xe0], join([put([0xb0], [64]), put([0xba], [36])]))
+    let tracks = put([0x16, 0x54, 0xae, 0x6b], put([0xae], join([put([0xd7], [1]), put([0x83], [1]), put([0x23, 0xe3, 0x83], [2, 0x62, 0x5a, 0]), put([0x86], b"V_VP9".to_vec()), video])))
+    let pictures = put([0x1f, 0x43, 0xb6, 0x75], join([put([0xe7], [0]), put([0xa3], block(0, 128, KEY))]))
+    for (name, parts) in [("Info first", [info.clone(), tracks.clone(), pictures.clone()]), ("Tracks first", [tracks.clone(), info.clone(), pictures.clone()])] {
+        let whole = join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], join(parts.to_vec()))])
+        let length = read_webm(whole)?.length
+        assert "$name: ${length.ticks}/${length.timescale}" == "$name: 400/10000"
+    }
+}
+
+test "a WebM file that contradicts itself, or says what we cannot show, is refused" {
+    assert with([]) == "shown"
+    assert with(put([0x9a], [1])) == "an interlaced picture"
+    assert with(put([0x53, 0xb8], [1])) == "a picture for two eyes"
+    assert with(put([0x54, 0xaa], [2])) == "a picture that is cut by its container"
+    assert with(put([0x76, 0x70], put([0x76, 0x71], [1]))) == "a picture for a view all around"
+    assert with(put([0x55, 0xb0], put([0x55, 0xb2], [10]))) == "a picture with 10 bits"
+    assert info(put([0x2a, 0xd7, 0xb1], [0])) == "damaged: the length of a tick"
+    assert info(put([0x2a, 0xd7, 0xb1], [7])) == "a WebM file whose ticks are no whole part of a second"
+    let time = put([0xe7], [0])
+    let first = put([0xa3], block(0, 128, KEY))
+    assert cluster([first.clone()]) == "damaged: the time of a cluster, which is missing"
+    assert cluster([time.clone(), first.clone()]) == "a WebM file that does not say how long its last picture lasts"
+    assert cluster([time.clone(), first.clone(), first.clone()]) == "damaged: the times of the pictures, which go back"
+    assert cluster([time.clone(), put([0xa3], block(0, 0, NEXT))]) == "damaged: the first picture, which needs one before it"
+    assert cluster([time.clone(), first.clone(), put([0xa3], block(9, 128, NEXT))]) == "damaged: a picture that is called a key picture and is none"
+    assert cluster([time.clone(), put([0xa3], block(0, 130, KEY))]) == "a picture track with several pictures in a block"
+    assert cluster([time.clone(), put([0xa3], block(0, 128, []))]) == "damaged: a picture without bytes"
+    let large = KEY.to_vec()
+    large[6] = 0xe0
+    assert cluster([time.clone(), put([0xa3], block(0, 128, large))]) == "a picture track that says another size than its video stream"
+    // A cluster inside of another one, and tracks that come too late.
+    assert cluster([time.clone(), put([0x1f, 0x43, 0xb6, 0x75], [])]) == "damaged: the size of a cluster"
+    assert webm_refusal(join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], put([0x1f, 0x43, 0xb6, 0x75], []))])).starts_with("damaged: the list of tracks")
+}
+
+test "a size that is not known ends at the next cluster, at another part of the file or at its end" {
+    let first = join([put([0xe7], [0]), put([0xa3], block(0, 128, KEY))])
+    let second = join([put([0xe7], [50]), put([0xa3], block(0, 0, NEXT))])
+    let whole = made([], [], [])
+    // Everything up to the segment, which gets no size, and then clusters without one.
+    let start = whole.view_of()[0..12].to_vec()
+    start.push_bytes([0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])
+    start.push_bytes(whole.view_of()[24..whole.len()])
+    let open = [0x1fu8, 0x43, 0xb6, 0x75, 0xff]
+    let cues = put([0x1c, 0x53, 0xbb, 0x6b], [0, 0, 0])
+    let all = join([start, open.to_vec(), first, cues.clone(), open.to_vec(), second, cues])
+    let info = read_webm(all)?
+    assert [p.start for p in info.pictures] == [0, 50]
+    // A block of unknown size has no end.
+    let endless = all.clone()
+    endless.push_bytes([0xa3, 0xff, 0x81, 0, 60, 0])
+    assert webm_refusal(endless) == "damaged: an element without a size"
+}
+
+test "sizes in a file are only claims" {
+    // 4096 terabytes for the header, and a header of 2 MiB that is really there.
+    let whole = made([], [], [two()])
+    let claim = whole.clone()
+    // The size of `Info` starts after the EBML header, the segment and four bytes of its own name.
+    for i in 0..6u64 { claim[24 + 4 + 2 + i] = 255 }
+    assert webm_refusal(claim) == "damaged: the end of the file, which is missing"
+    assert webm_refusal(made([], put([0xec], Vec.filled<u8>(2_097_152, 0)), [two()])) == "a WebM file with a header of more than a megabyte"
+    let tracks: Vec<u8> = []
+    for i in 0..65u8 { tracks.append_cloned(put([0xae], join([put([0xd7], [i + 2]), put([0x83], [2])]))) }
+    let many = join([put([0x1a, 0x45, 0xdf, 0xa3], []), put([0x18, 0x53, 0x80, 0x67], put([0x16, 0x54, 0xae, 0x6b], tracks))])
+    assert webm_refusal(many) == "a WebM file with more than 64 sound tracks"
+}
+
+test "the stream and the container can contradict each other about colours" {
+    assert says([put([0x55, 0xb9], [2])])? == .Contradiction
+    let .Says(c) = says([put([0x55, 0xb1], [9]), put([0x55, 0xbb], [9])])? else { assert false; return }
+    // The stream leaves the matrix open here, so the container decides.
+    assert c == Colours { primaries: .Some(9), transfer: .None, matrix: .Some(9), full_range: .Some(false) }
+    assert stream(1, .Some(5))? == .Says(Colours { primaries: .None, transfer: .None, matrix: .Some(5), full_range: .Some(false) })
+    assert stream(2, .Some(6))? == .Contradiction
+    assert stream(2, .None)? == .Says(Colours { primaries: .None, transfer: .None, matrix: .Some(1), full_range: .Some(false) })
+}
+
+test "a WebM file that is cut off anywhere is refused" {
+    provide { std.sys.Host } {
+        for name in ["plain", "sound", "ours"] {
+            let b = webm(name)?
+            // `Cues` and other parts at the end are not needed, but the segment says that they are there.
+            for n in 0..b.len() { assert webm_refusal(b.view_of()[0..n]).starts_with("damaged") }
+        }
+    }
+}
+
+test "a file is read in small steps, and its pictures are not among them" {
+    provide { std.sys.Host } {
+        let b = webm("sound")?
+        let r = WebmReader.open(b.len())
+        let read: u64 = 0
+        while r.wants() is .Some((at, size)) {
+            assert size <= 1024 && at + size <= b.len()
+            r.take(b.view_of()[at..at + size])?
+            read += size
+        }
+        assert (move r).finish()? == read_webm(b)?
+    }
+}
+
+/// Every place of the index lies in the file, and the times go up.
+priv fn fits_webm(i: Info, size: u64) -> bool {
+    for s in i.samples { if s.size == 0 || s.offset > size || s.size.to_u64() > size - s.offset { return false } }
+    for n in 1..i.pictures.len() { if i.pictures[n].start <= i.pictures[n - 1].start { return false } }
+    i.samples.len() == i.pictures.len() && i.samples[0].is_key && i.width.to_u64() * i.height.to_u64() <= MAX_PIXELS && i.length.ticks > 0
+}
+
+test "no changed byte of a WebM file stops the reader" {
+    provide { std.sys.Host } {
+        let (shown, refused) = (0u64, 0u64)
+        for name in ["plain", "live"] {
+            let whole = webm(name)?
+            for i in 0..whole.len() {
+                for v in [0u8, 1, 127, 128, 255] {
+                    let b = whole.clone()
+                    b[i] = v
+                    match try read_webm(b) {
+                        .Ok(info) => {
+                            assert fits_webm(info, b.len())
+                            shown += 1
+                        },
+                        .Err(_) => refused += 1,
+                    }
+                }
+            }
+        }
+        assert shown > 0 && refused > 0
+    }
+}
+
+test "WebM files damaged at random get an answer" (seed: u64) {
+    provide { std.sys.Host } {
+        let state = 0x9E37_79B9_7F4A_7C15 ^ (seed + 1)
+        let wholes = [webm("plain")?, webm("live")?, webm("sound")?, webm("ours")?, made([], [], [two(), two()])]
+        let refused: u64 = 0
+        for _ in 0..FILES {
+            let b = wholes[next_random(mut state) % wholes.len()].clone()
+            // Mostly near the start, where the header is, and with bytes that make sizes and names.
+            for _ in 0..next_random(mut state) % 4 + 1 {
+                let reach = if next_random(mut state) % 2 == 0 { b.len() } else { std.num.min(b.len(), 500) }
+                let at = next_random(mut state) % reach
+                let marks = [0u8, 1, 0x40, 0x80, 0x81, 0xff, 0xa0, 0xa1, 0xa3, 0xe7, 0xfb, 0x9b]
+                b[at] = if next_random(mut state) % 3 == 0 { (next_random(mut state) & 255).to_u8() } else { marks[next_random(mut state) % 12] }
+            }
+            if next_random(mut state) % 8 == 0 { b.truncate(next_random(mut state) % b.len()) }
+            let start = std.sys.Clock.now()
+            match try read_webm(b) {
+                .Ok(info) => assert fits_webm(info, b.len()),
+                .Err(_) => refused += 1,
+            }
+            assert std.sys.Clock.now() - start < MOST_TIME
+        }
+        assert refused > FILES / 8 && refused < FILES
+        assert most_memory()? < MOST_MEMORY
+    }
+}

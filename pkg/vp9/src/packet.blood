@@ -38,6 +38,10 @@ pub fn frames(packet: [u8]) -> Vec<Frame> fails { Error } {
     [read_frame(packet, from, to)? for (from, to) in split(packet)?]
 }
 
+/// The first frame of a packet, from the first bytes of it: 24, or fewer if the packet is smaller. Whoever
+/// reads only the index of a file learns so what the stream says about itself.
+pub fn first_frame(start: [u8]) -> Frame fails { Error } { read_frame(start, 0, start.len())? }
+
 /// The frames of a packet that must give exactly one picture, of exactly this size. No frame of
 /// another size gets through, also no hidden one, so the size bounds the memory of a decoder.
 pub fn picture(packet: [u8], width: u32, height: u32) -> Vec<Frame> fails { Error } {

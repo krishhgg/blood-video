@@ -1,0 +1,184 @@
+/// The sequence parameter set of H.264: ITU-T H.264, sections 7.3.1, 7.3.2.1.1 and 7.4.2.1.1, and annex E.
+namespace bvideo.clip
+
+/// What we need of it.
+@derive(Copy, Eq, Show)
+priv struct Sequence { width: u32, height: u32, pixel: Option<(u32, u32)>, colours: Colours }
+
+priv const NO_COLOURS: Colours = Colours { primaries: .None, transfer: .None, matrix: .None, full_range: .None }
+
+/// The bits of a parameter set, the highest of each byte first.
+priv struct Bits { bytes: Vec<u8>, at: u64 }
+
+priv fn cut_off() -> Error { damaged("the parameter set of the video") }
+
+priv fn Bits.bit(mut b: Bits) -> u32 fails { Error } {
+    if b.at >= b.bytes.len() * 8 { fail cut_off() }
+    let v = b.bytes[b.at / 8] >> (7 - b.at % 8).to_u8() & 1
+    b.at += 1
+    v.to_u32()
+}
+
+priv fn Bits.flag(mut b: Bits) -> bool fails { Error } { b.bit()? == 1 }
+
+/// `u(n)`, up to 32 bits.
+priv fn Bits.bits(mut b: Bits, n: u64) -> u32 fails { Error } {
+    let v: u32 = 0
+    for _ in 0..n { v = v << 1 | b.bit()? }
+    v
+}
+
+/// `ue(v)` of section 9.1. The largest value that the standard allows anywhere is 2^32 - 2.
+priv fn Bits.ue(mut b: Bits) -> u64 fails { Error } {
+    let zeros: u64 = 0
+    while !b.flag()? {
+        zeros += 1
+        if zeros > 31 { fail cut_off() }
+    }
+    (1u64 << zeros) - 1 + b.bits(zeros)?.to_u64()
+}
+
+/// `ue(v)` that may be at most `most`.
+priv fn Bits.ue_to(mut b: Bits, most: u64) -> u64 fails { Error } {
+    let v = b.ue()?
+    if v > most { fail cut_off() }
+    v
+}
+
+/// `se(v)` of section 9.1.1.
+priv fn Bits.se(mut b: Bits) -> i64 fails { Error } {
+    let v = b.ue()?.to_i64()
+    if v % 2 == 1 { (v + 1) / 2 } else { -(v / 2) }
+}
+
+/// The bytes without those that keep a start code from appearing: a 3 after two zeros.
+priv fn unescaped(nal: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(nal.len())
+    let zeros: u64 = 0
+    for b in nal {
+        if zeros >= 2 && b == 3 {
+            zeros = 0
+            continue
+        }
+        zeros = if b == 0 { zeros + 1 } else { 0 }
+        out.push(b)
+    }
+    out
+}
+
+/// Profiles whose parameter set has the fields for colour format and depth.
+priv fn has_format(profile: u32) -> bool {
+    match profile { 100 | 110 | 122 | 244 | 44 | 83 | 86 | 118 | 128 | 138 | 139 | 134 | 135 => true, _ => false }
+}
+
+priv fn Bits.skip_scaling_list(mut b: Bits, size: u64) -> () fails { Error } {
+    let last: i64 = 8
+    let next: i64 = 8
+    for _ in 0..size {
+        if next != 0 {
+            let delta = b.se()?
+            if delta < -128 || delta > 127 { fail cut_off() }
+            next = (last + delta + 256) % 256
+        }
+        if next != 0 { last = next }
+    }
+}
+
+/// Reads the NAL unit of a sequence parameter set.
+priv fn read_sequence(nal: [u8]) -> Sequence fails { Error } {
+    if nal.len() < 4 || (nal[0] & 0x9f) != 7 { fail cut_off() }
+    let b = Bits { bytes: unescaped(nal[1..nal.len()]), at: 0 }
+    let profile = b.bits(8)?
+    let _ = b.bits(16)?
+    let _ = b.ue_to(31)?
+    if has_format(profile) {
+        let format = b.ue_to(3)?
+        if format != 1 { fail convert(match format { 0 => "H.264 without colour", 2 => "H.264 with 4:2:2 colour", _ => "H.264 with 4:4:4 colour" }) }
+        let luma = b.ue_to(6)? + 8
+        let chroma = b.ue_to(6)? + 8
+        if luma != 8 || chroma != 8 { fail convert("H.264 with ${if luma > chroma { luma } else { chroma }} bits for each colour") }
+        let _ = b.flag()?
+        if b.flag()? {
+            for i in 0..8 { if b.flag()? { b.skip_scaling_list(if i < 6 { 16 } else { 64 })? } }
+        }
+    }
+    let _ = b.ue_to(12)?
+    match b.ue_to(2)? {
+        0 => { let _ = b.ue_to(12)? },
+        1 => {
+            let _ = b.flag()?
+            let _ = b.se()?
+            let _ = b.se()?
+            for _ in 0..b.ue_to(255)? { let _ = b.se()? }
+        },
+        _ => (),
+    }
+    let _ = b.ue_to(16)?
+    let _ = b.flag()?
+    let across = b.ue()? + 1
+    let down = b.ue()? + 1
+    let frames_only = b.flag()?
+    if !frames_only { fail convert("interlaced H.264") }
+    let _ = b.flag()?
+    if across > MAX_PIXELS / 256 || down > MAX_PIXELS / 256 || across * down > MAX_PIXELS / 256 { fail convert("pictures of more than 139,264 blocks of 16 by 16") }
+    let (width, height) = (across * 16, down * 16)
+    if b.flag()? {
+        let (left, right, top, bottom) = (b.ue()?, b.ue()?, b.ue()?, b.ue()?)
+        // In 4:2:0 the edges are counted in steps of two pixels.
+        if (left + right) * 2 >= width || (top + bottom) * 2 >= height { fail cut_off() }
+        if left > 0 || top > 0 { fail convert("H.264 that is cut at the left or the top") }
+        width -= (left + right) * 2
+        height -= (top + bottom) * 2
+    }
+    let (pixel, colours): (Option<(u32, u32)>, Colours) = if b.flag()? { b.usability()? } else { (.None, NO_COLOURS) }
+    Sequence { width: width.to_u32(), height: height.to_u32(), pixel, colours }
+}
+
+/// The start of the VUI of annex E, up to the colours.
+priv fn Bits.usability(mut b: Bits) -> (Option<(u32, u32)>, Colours) fails { Error } {
+    let pixel: Option<(u32, u32)> = .None
+    if b.flag()? {
+        let code = b.bits(8)?
+        let (w, h) = if code == 255 { (b.bits(16)?, b.bits(16)?) } else { pixel_of(code)? }
+        // 0 means that the shape is not known.
+        if w > 0 && h > 0 { pixel = .Some((w, h)) }
+    }
+    if b.flag()? { let _ = b.flag()? }
+    let colours = NO_COLOURS
+    if b.flag()? {
+        let _ = b.bits(3)?
+        colours.full_range = .Some(b.flag()?)
+        if b.flag()? {
+            colours.primaries = named(b.bits(8)?.to_u16())
+            colours.transfer = named(b.bits(8)?.to_u16())
+            colours.matrix = named(b.bits(8)?.to_u16())
+        }
+    }
+    (pixel, colours)
+}
+
+priv fn named(code: u16) -> Option<u16> { if code == 2 { .None } else { .Some(code) } }
+
+/// Table E-1.
+priv fn pixel_of(code: u32) -> (u32, u32) fails { Error } {
+    match code {
+        0 => (0, 0),
+        1 => (1, 1),
+        2 => (12, 11),
+        3 => (10, 11),
+        4 => (16, 11),
+        5 => (40, 33),
+        6 => (24, 11),
+        7 => (20, 11),
+        8 => (32, 11),
+        9 => (80, 33),
+        10 => (18, 11),
+        11 => (15, 11),
+        12 => (64, 33),
+        13 => (160, 99),
+        14 => (4, 3),
+        15 => (3, 2),
+        16 => (2, 1),
+        _ => fail cut_off(),
+    }
+}
