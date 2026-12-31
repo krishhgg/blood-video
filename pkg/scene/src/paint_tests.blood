@@ -187,7 +187,7 @@ priv fn compare_pages(pages: [str]) needs { std.sys.Fs, std.tasks.Tasks } fails 
                 // In column 14 is a box with round corners, which are up to 40 off under a scale.
                 if name == "covered" && (different_in(pixels, wanted, page.width, 0, 280, 4) > 0 || different_in(pixels, wanted, page.width, 280, 300, 40) > 0 || different_in(pixels, wanted, page.width, 300, 640, 4) > 0) { wrong.push("$name: a background is missing, or should not be there\n") }
                 // Edges of letters are up to 60 off, and text in another row and images in another order by more.
-                if (name == "images-in-text" || name == "images-in-moved-text") && different(pixels, wanted, 64) > 0 { wrong.push("$name: something is in another place\n") }
+                if (name.starts_with("images-in-") || name == "inline-opacity") && different(pixels, wanted, 64) > 0 { wrong.push("$name: something is in another place\n") }
                 // Its cells from 76 to 146 px down and from 217 to 429 px across have turned images and no text. Round
                 // an image in an element there is a thin line of the background under it.
                 let (above, below) = (76 * page.width.to_u64() * 4, 146 * page.width.to_u64() * 4)
@@ -268,7 +268,7 @@ test "what cannot be painted is reported" {
             ("border: 4px solid #000; border-top-width: 9px; border-radius: 8px", "BV5010 border-radius")
             ("border: 4px solid rgba(0, 0, 0, 0.5); background-image: linear-gradient(#000, #fff)", "BV5010 background-image")
         ] { assert painted_reports(fonts, "<div style=\"$box; $style\"></div>")? == [wanted.clone()] }
-        for (style, wanted) in [("opacity: 0.5", "opacity"), ("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
+        for (style, wanted) in [("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
             assert painted_reports(fonts, "<div style=\"font-family: 'Poppins'\">a <span style=\"$style\">b</span></div>")? == ["BV5010 $wanted"]
         }
         // The absolute box is not cut off by the box that hides its overflow, but its group is.
@@ -504,7 +504,7 @@ test "what nobody can see is not reported" {
             ("<div style=\"$thin\"><div style=\"$box; left: 0; top: 0; background-color: #000; transform: scale(0)\"></div></div>", "")
             ("<div style=\"$thin\"><div style=\"$box; left: 0; top: 0; background-color: #000; transform: scale(0, 1)\"></div></div>", "")
         ] { assert "$html: ${std.text.join([r.replace("BV5010 ", "").replace("BV5013 ", "") for r in painted_reports(fonts, "<div style=\"width: 640px; height: 360px\">$html</div>")?], " ")}" == "$html: $wanted" }
-        for (style, feature) in [("opacity: 0.5; background-color: #fff", "opacity"), ("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
+        for (style, feature) in [("background-image: linear-gradient(#000, #fff)", "background-image"), ("box-shadow: 0 2px 4px #000", "box-shadow"), ("z-index: 1", "z-index"), ("background-color: #fff; border-radius: 8px", "border-radius")] {
             for (around, inner, is_there) in [
                 ("", "", false), ("width: 0px; overflow: hidden", "b", false), ("opacity: 0", "b", false), ("", "b", true), ("", "<span>b</span>", true), ("width: 9px; overflow: hidden", "b", true)
             ] {
@@ -522,59 +522,40 @@ priv fn in_a_box(faces: Vec<Face>, html: str) -> str fails { BadScene } {
     std.text.join(painted_reports(faces, "<div style=\"position: relative; width: 300px; height: 140px; font-family: 'Poppins'\">$html</div>")?, " ")
 }
 
-test "the opacity of an inline element around an absolute box is reported" {
+test "an inline element with an opacity is a group" {
     provide { std.sys.Host } {
         let fonts = faces()?
         let place = "position: absolute; left: 20px; top: 30px; width: 80px; height: 80px"
         let red = "<div style=\"$place; background-color: #f00\"></div>"
-        for opacity in ["0.2", "0"] {
-            let faded = "opacity: $opacity"
-            for html in [
-                "<span style=\"$faded\">$red</span>", "a<span style=\"$faded\">$red</span>b", "<span style=\"$faded\"><span>$red</span></span>", "<span><span style=\"$faded\">$red</span></span>"
-                // The box itself draws nothing, but what is in it does.
-                "<span style=\"$faded\"><div style=\"$place\">a</div></span>", "<span style=\"$faded\"><div style=\"$place\"><div style=\"height: 9px; background-color: #f00\"></div></div></span>"
-                "<span style=\"$faded\"><div style=\"$place\">$red</div></span>", "<span style=\"$faded\"><div style=\"$place\"><div style=\"position: relative; height: 9px; background-color: #f00\"></div></div></span>"
-                "<span style=\"$faded\"><div style=\"$place\"><span>$red</span></div></span>", "<span style=\"$faded\"><div style=\"$place; opacity: 0.5\">$red</div></span>"
-                // In lines that get a box of their own, because a block is beside them.
-                "<span style=\"$faded\"><div style=\"$place\"><div></div><span>$red</span></div></span>"
-                // It is not cut off with the text beside it.
-                "<div style=\"width: 0px; height: 0px; overflow: hidden\"><span style=\"$faded\">$red</span></div>"
-            ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: BV5010 opacity" }
-            // Nobody can see these.
-            for html in [
-                "<span style=\"$faded\"><div style=\"$place\"></div></span>", "<span style=\"$faded\"><div style=\"$place; left: 900px; background-color: #f00\"></div></span>"
-                "<span style=\"$faded\"><div style=\"$place; opacity: 0\">$red</div></span>", "<div style=\"opacity: 0\"><span style=\"$faded\">$red</span></div>"
-                "<span style=\"$faded\"><div style=\"$place; color: transparent\">a</div></span>", "<div style=\"position: relative; width: 0px; height: 0px; overflow: hidden\"><span style=\"$faded\">$red</span></div>"
-            ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: " }
-            for html in [
-                "<span style=\"$faded\"><div style=\"$place; border: 2px solid transparent\"></div></span>", "<span style=\"$faded\"><div style=\"$place; border: 2px solid transparent; border-top-width: 5px\"></div></span>"
-                // The background of the letters, cut off.
-                "<div style=\"position: relative; width: 20px; height: 20px; overflow: hidden\"><span style=\"$faded\"><div style=\"$place; color: transparent\"><span style=\"background-color: #f00\">a</span></div></span></div>"
-            ] { assert "$html: ${in_a_box(fonts, html)?}" == "$html: " }
-            // An image.
-            let t = Tree.new()
-            t.apply(operations("<div style=\"position: relative; width: 300px; height: 140px\"><span style=\"$faded\"><img src=\"a.png\" style=\"$place\" /></span></div>"))?
-            let images: Vec<ImageFacts> = [ImageFacts { url: "a.png", width: 8, height: 8 }]
-            let painted = paint(lay_out(t, images, [], 640, 360), images, [], 640, 360)
-            assert ["${d.code} ${d.feature}" for d in painted.found.list] == ["BV5010 opacity"]
-            // In text that wraps, the element can be in one line, go over two, or be where the line breaks.
-            for (html, is_seen) in [
-                ("hello <span style=\"$faded\">$red</span> wrapping words", true), ("hello wrap<span style=\"$faded\">$red</span>ping words", true)
-                ("hello <span style=\"$faded\">wrapping $red words</span>", true), ("hello<span style=\"$faded\"> $red</span>wrapping", true)
-                ("hello<span style=\"$faded\">$red</span><br />wrapping", true), ("hello <span style=\"$faded\"><span>$red</span></span> wrapping $red", true)
-                ("<span style=\"$faded; color: transparent\">hello wrapping$red</span>", true)
-                ("hello <span style=\"$faded\"><div style=\"$place\"></div></span> wrapping words", false), ("hello <span style=\"$faded\"></span>$red wrapping words", false)
-            ] {
-                let found = in_a_box(fonts, "<div style=\"width: 60px\">$html</div>")?
-                assert "$html: $found" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
-                // The box is not cut off with the text.
-                let cut = in_a_box(fonts, "<div style=\"width: 0px; height: 0px; overflow: hidden\">$html</div>")?
-                assert "$html: $cut" == "$html: ${if is_seen { "BV5010 opacity" } else { "" }}"
-            }
-            // A box beside the element, or in a flex item, is not lost.
-            assert in_a_box(fonts, "a<span style=\"$faded\"></span>$red")? == ""
-            assert in_a_box(fonts, "<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>")? == ""
-        }
+        let faded = "opacity: 0.2"
+        let marked = "background-color: #ff0"
+        for (html, wanted) in [
+            ("a<span style=\"$faded\">b</span>c", "text text layer text end")
+            // After the text around it, and in the order of the page with other raised elements.
+            ("<span style=\"$faded\">b</span>$red<span style=\"$faded; $marked\">c</span>d", "text layer text end fill layer fill text end")
+            ("<div style=\"$place; z-index: 1; $marked\"></div><span style=\"$faded\">b</span>", "layer text end fill")
+            // One group for all of its lines, and one in it for each element in it with an opacity.
+            ("<span style=\"$faded; $marked\">b<br />c</span>", "layer fill text fill text end")
+            ("<span style=\"$faded\">b<span style=\"$faded; $marked\">c</span>d</span>", "layer text text layer fill text end end")
+            ("<span style=\"$marked\">a<span style=\"$faded\">b</span></span>", "fill text layer text end")
+            // Nothing leaves the group, whatever its `z-index`.
+            ("a<span style=\"$faded\"><div style=\"$place; z-index: -1; $marked\"></div>b$red</span>", "text layer fill text fill end")
+            ("<span style=\"$faded\"><div style=\"$place\">b$red</div></span>", "layer text fill end")
+            ("<span style=\"$faded; color: transparent\">hello wrapping$red</span>", "layer text fill end")
+            // Nobody can see it, or what is in it.
+            ("a<span style=\"opacity: 0; $marked\">b$red<span style=\"$faded\">c</span></span>", "text"), ("<div style=\"opacity: 0\">a<span style=\"$faded\">b</span></div>", "")
+            // The group is in the clip of the box around it.
+            ("<div style=\"overflow: hidden\">a<span style=\"$faded\">b</span></div>", "[ text layer text end ]")
+            ("<div style=\"overflow: hidden; position: relative; height: 100px\">a<span style=\"$faded\">$red</span></div>", "[ text layer fill end ]")
+            // A flex item is no inline element.
+            ("<div style=\"display: flex\"><span style=\"$faded\">$red</span></div>", "layer fill end")
+        ] { assert "$html: ${painted_words(fonts, "<div style=\"position: relative; width: 300px; height: 140px; font-family: 'Poppins'\">$html</div>")?}" == "$html: $wanted" }
+        // What is not supported in it is reported, if it can be seen.
+        assert in_a_box(fonts, "<span style=\"$faded\">a<span style=\"z-index: 1\">b</span></span>")? == "BV5010 z-index"
+        assert in_a_box(fonts, "<span style=\"opacity: 0\">a<span style=\"z-index: 1\">b</span></span>")? == ""
+        // The absolute box is not cut off with the text, but the group is.
+        assert in_a_box(fonts, "<div style=\"overflow: hidden\">a<span style=\"$faded\">$red</span></div>")? == "BV5010 position: absolute"
+        assert in_a_box(fonts, "<div style=\"overflow: hidden\">a<span style=\"$faded\"><div style=\"$place\"></div></span></div>")? == ""
         // In Chromium no other property of the element changes the box. A shadow of its own can be seen.
         for style in ["opacity: 1", "transform: scale(0.5)", "overflow: hidden", "z-index: 1", "z-index: -1", "border-radius: 20px", "background-color: #00f", "background-image: linear-gradient(#00f, #0f0)", "box-shadow: 0 0 9px #00f", "width: 5px"] {
             assert "$style: ${in_a_box(fonts, "<span style=\"$style\">$red</span>")?}" == "$style: "
