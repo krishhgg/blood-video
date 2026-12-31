@@ -21,6 +21,8 @@ export interface ApiManifest {
   needsPage: Record<string, string[]>;
   /** Exports `googleFont(name, family, files)`, which gives what a module of @remotion/google-fonts exports. Without it, those imports are errors. */
   googleFont?: string;
+  /** `file` exports `pageWindow`. In project code and in packages, `window.X` means `pageWindow.X` for each X in `names`. */
+  window: { file: string; names: readonly string[] };
 }
 
 export interface ApiPackage extends ApiManifest {
@@ -33,8 +35,8 @@ export function readApiPackage(path: string): ApiPackage {
   if (!existsSync(manifestPath)) throw new Error(`No API package at ${path}: package.json is missing.`);
   const folder = realPath(path);
   const manifest = (JSON.parse(readFileSync(manifestPath, "utf8")) as { bloodVideo?: Partial<ApiManifest> }).bloodVideo;
-  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.reactDomClient || !manifest.needsPage || !manifest.provides?.["remotion"]) {
-    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom", "reactDomClient", "needsPage" and "provides" with an entry for "remotion".`);
+  if (!manifest?.setup || !manifest.jsxRuntime || !manifest.reactDom || !manifest.reactDomClient || !manifest.needsPage || !manifest.window || !manifest.provides?.["remotion"]) {
+    throw new Error(`${manifestPath}: "bloodVideo" needs "setup", "jsxRuntime", "reactDom", "reactDomClient", "needsPage", "window" and "provides" with an entry for "remotion".`);
   }
   const absolute = (file: string) => {
     const target = join(folder, file);
@@ -49,6 +51,7 @@ export function readApiPackage(path: string): ApiPackage {
     reactDomClient: absolute(manifest.reactDomClient),
     needsPage: manifest.needsPage,
     ...(manifest.googleFont !== undefined && { googleFont: absolute(manifest.googleFont) }),
+    window: { file: absolute(manifest.window.file), names: manifest.window.names },
     provides: Object.fromEntries(Object.entries(manifest.provides).map(([name, file]) => [name, absolute(file)])),
   };
 }
