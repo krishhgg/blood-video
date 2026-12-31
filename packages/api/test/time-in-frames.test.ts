@@ -8,7 +8,7 @@ import { bareRealm, bundled, load, quickJsRealm } from "./bundle-host.ts";
 import type { Diagnostic } from "../src/problem.ts";
 import { ask, type Host, Replayer, type ReplayedNode } from "./engine-host.ts";
 
-const scriptOf = async (body: string): Promise<string> => {
+const scriptOf = async (body: string, fps = 30): Promise<string> => {
   const folder = mkdtempSync(join(tmpdir(), "blood-video-api-"));
   try {
     writeFileSync(join(folder, "package.json"), "{}");
@@ -17,7 +17,7 @@ const scriptOf = async (body: string): Promise<string> => {
       import { Composition, continueRender, delayRender, registerRoot, useCurrentFrame } from "remotion";
       let Around = ({ children }) => children;
       ${body}
-      const Root = () => h(Around, null, Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: 30, durationInFrames: 20000 })));
+      const Root = () => h(Around, null, Object.keys(scenes).map((id) => h(Composition, { key: id, id, component: scenes[id], width: 6, height: 4, fps: ${fps}, durationInFrames: 20000 })));
       if (typeof later === "undefined") registerRoot(Root); else setTimeout(() => registerRoot(Root), 0);
     `);
     return await bundled(join(folder, "index.ts"));
@@ -155,6 +155,31 @@ test("a notice names the first call for the time, for a date and for a random nu
   assert.deepEqual(await own("new Date(); performance.now(); Date.now()"), ["BV3033 new Date()"]);
   assert.deepEqual(await own("try { crypto.randomUUID(); } catch {}"), ["BV3034 crypto.randomUUID()"]);
   assert.deepEqual(await own("useCurrentFrame(); new Date(0)"), []);
+});
+
+test("the first notice for the time says how many animation frames a second has, if there are not about 60", async () => {
+  const said = async (fps: number, body: string, before = "") => {
+    const show = viewer(await open(await scriptOf(`${before}; const scenes = { One: () => { const frame = useCurrentFrame(); useEffect(() => { ${body} }, [frame]); return null; } };`, fps)));
+    const texts = [];
+    // Every frame says the same, or a render would print it more than once.
+    for (const frame of [0, 1, 7]) texts.push(JSON.stringify((await show("One", frame)).diagnostics.map(({ code, feature, message }) => `${code} ${feature} ${/This video has ([\d.]+) /.exec(message)?.[1] ?? "-"}`)));
+    assert.equal(new Set(texts).size, 1, texts.join(" "));
+    return JSON.parse(texts[0]!) as string[];
+  };
+  for (const [fps, rate] of [[24, "72"], [25, "50"], [50, "50"], [23.976, "71.93"], [120, "120"], [30, "-"], [60, "-"], [29.97, "-"]] as const) {
+    assert.deepEqual(await said(fps, "requestAnimationFrame(() => {})"), [`BV3033 requestAnimationFrame() ${rate}`], String(fps));
+  }
+  // The rate is not known yet while the project loads.
+  assert.deepEqual(await said(25, "requestAnimationFrame(() => {}); Date.now()", "setTimeout(() => {}, 0)"), ["BV3033 setTimeout() 50", "BV3033 Date.now() -"]);
+  assert.deepEqual(await said(25, "requestAnimationFrame(() => {}); performance.now()", "Date.now()"), ["BV3033 Date.now() 50"]);
+  // Between two frames, before the next one is rendered.
+  const show = viewer(await open(await scriptOf(`const scenes = { One: () => { useEffect(() => { setTimeout(() => { throw new Error("late"); }, 100); }, []); return null; } };`, 25)));
+  const [{ message }] = (await show("One", 0)).diagnostics as [Diagnostic];
+  for (const frame of [1, 2]) await show("One", frame);
+  const failed = await show("One", 3);
+  assert.equal(failed.status, "failed");
+  assert.deepEqual(failed.diagnostics.filter(({ code }) => code === "BV3033").map((one) => one.message), [message]);
+  assert.deepEqual(await said(25, "if (frame > 9) requestAnimationFrame(() => {})"), []);
 });
 
 test("going back, or on after an error, needs a new runtime", async () => {

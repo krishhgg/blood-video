@@ -111,7 +111,7 @@ function Shown({ info, component, given }: { info: CompositionInfo; component: A
   const problems = info.diagnostics.map((found, index) => report(found, `problem ${index}`));
   const works = !info.diagnostics.some(({ severity }) => severity === "error");
   if (works) {
-    setFrameTime((frame * 1000) / info.fps);
+    setFrameTime((frame * 1000) / info.fps, info.fps);
     setPageSize(info);
   }
   // The stage says which frame it shows, because React keeps the old one while a component is loading.

@@ -108,6 +108,7 @@ The check finds out whether a project needs this. It first goes through the fram
 
 - Every worker now lets JavaScript make every frame, from 0 on and in order. It lays out, checks and draws only its own. So the pictures still do not depend on the number of workers, but more workers save less time.
 - The video renders with a warning, BV3033 for the time and BV3034 for random numbers. Each is printed once, and does not change the exit code.
+- Animation frames come 60 times in a second at 30 and 60 frames per second, but 72 times at 24, and 50 times at 25 and 50. A script that moves one step in each of them, as some for confetti do, therefore has another speed than on a screen with 60. BV3033 says so at these rates.
 - After a frame that cannot be made, no later one can be. The check ends there, and BV3032 says so.
 
 With `--strict-time` a project that asks for the time or for random numbers is refused instead, and the errors say what to write instead. Timers do not run then, except those of 0 ms. One that is left is a warning (BV3014), and the picture is the one without it.

@@ -34,6 +34,16 @@ const LONGEST_WAIT = 30_000;
  */
 export const ticksPerFrame = (fps: number): number => Math.max(1, Math.round(SCREEN / fps));
 
+/**
+ * What to say about the number of animation frames in a second, or null if there are about as many as on most screens. We do not know which
+ * code counts its calls, so this only says what is so. Up to one more or less is not told, as at 29.97 frames per second. That is our own choice.
+ */
+export function otherRate(fps: number): string | null {
+  const rate = fps * ticksPerFrame(fps);
+  if (!(fps > 0) || Math.abs(rate - SCREEN) <= 1) return null;
+  return `This video has ${Number(rate.toFixed(2))} animation frames in a second, not ${SCREEN} as most screens, so what moves one step in each of them has another speed than there`;
+}
+
 export class VideoTime {
   /** In milliseconds since frame 0. */
   now = 0;

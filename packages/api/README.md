@@ -279,7 +279,7 @@ Calculate what you show from `useCurrentFrame()` instead. Work that takes time b
 - **A component shows the time at which it was last rendered**, as in a browser. `<p>{new Date().toISOString()}</p>` alone stays at the time of frame 0. A component whose clock has to be right in every frame calls `useCurrentFrame()`, or sets its state with a timer or an animation frame.
 - **Waiting takes no time of the video.** While `delayRender()` holds a frame, the timers of the next 30 seconds run early. They, and the promises that they settle, see a clock that goes on with them, so a chain of timers or a `debounce()` comes to its end. Components still see the time of the frame. After the wait, timers that were started or repeated in it go on as if it had taken no time.
 - Timers that the project sets while it loads also belong to the video. They run early only if a `delayRender()` at the top of a module is still open, or if `registerRoot()` has not been called.
-- Warnings name the first call: BV3033 for the time, and again for the first date, and BV3034 for random numbers.
+- Warnings name the first call: BV3033 for the time, and again for the first date, and BV3034 for random numbers. If a second does not have about 60 animation frames, the first BV3033 says how many.
 
 The start date, the number of animation frames, the seed and the limits below are our own choices.
 

@@ -9,7 +9,7 @@ import { callLoadListener, type Place } from "./load-events.ts";
 import { missingFunction } from "./missing-function.ts";
 import { addNew, CODES, type Diagnostic, errorText, note, problem, refusalOf, refuse, takeNoted } from "./problem.ts";
 import { listKey } from "./text.ts";
-import { START, VideoTime } from "./video-time.ts";
+import { otherRate, START, VideoTime } from "./video-time.ts";
 import { DOCUMENT_METHODS } from "./window-names.ts";
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -19,7 +19,20 @@ let evaluating = false;
 export const isEvaluating = (): boolean => evaluating;
 let loadProblems: Diagnostic[] = [];
 /** From while the project loaded, and about what packages have asked for since then. They hold for every later frame. */
-export const problemsWhileLoading = (): readonly Diagnostic[] => loadProblems;
+export function problemsWhileLoading(): readonly Diagnostic[] {
+  const rate = otherRate(fps);
+  if (rate === null) return loadProblems;
+  // Only here, because the rate is not known yet if the project asks for the time while it loads. Nothing was rendered before it is.
+  const all: Diagnostic[] = [];
+  let isSaid = false;
+  for (let i = 0; i < loadProblems.length; i++) {
+    const one = loadProblems[i]!;
+    const isFirst: boolean = !isSaid && one.code === CODES.timeFollows;
+    isSaid ||= isFirst;
+    addNew(all, isFirst ? { ...one, message: `${one.message}. ${rate}` } : one);
+  }
+  return all;
+}
 /**
  * For what a module does while it is evaluated, which can be in a frame too, but only once. Each problem is there once.
  * Without iterators, which the project could use to put in problems of its own.
@@ -385,7 +398,12 @@ function refuseMover(name: string | null): void {
 
 /** In milliseconds. */
 let frameTime = 0;
-export const setFrameTime = (time: number): void => void (frameTime = time);
+/** Of the composition. 0 before there is one. */
+let fps = 0;
+export function setFrameTime(time: number, rate = fps): void {
+  frameTime = time;
+  fps = rate;
+}
 
 export interface Size {
   width: number;
