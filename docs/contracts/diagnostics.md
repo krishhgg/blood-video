@@ -10,6 +10,8 @@ A diagnostic says what cannot be rendered as written, where it is and how to fix
 | `message` | What is wrong with it. Not empty. |
 | `source` | `file`, `line`, `column` as in [SceneOps](scene-ops.md), or none |
 | `fix` | What to change. Empty when no fix is known. |
+| `first_frame` | Optional: the first frame that has the problem, counted from 0 |
+| `frames` | Optional: in how many frames it is, at least 1. Only together with `first_frame`. |
 
 ## Text
 
@@ -41,6 +43,15 @@ A report follows [the JSON rules](README.md#rules-for-json). It is shown here wi
 ```
 
 `source` is `null` when there is no position.
+
+`first_frame` and `frames` are the only keys that can be missing. They come after `fix`, and are left out instead of being `null`. Only `render --json` writes them, and it says the same as its text:
+
+| Text | JSON |
+|---|---|
+| `in 38 frames, first in frame 12` | `"first_frame":12,"frames":38` |
+| `in frame 12` | `"first_frame":12,"frames":1` |
+| `first in frame 12` | `"first_frame":12`. The number is not known, because the check ended early, or because the warning stays in every later frame of the same worker. |
+| nothing | Neither. The problem belongs to no frame. |
 
 ## Codes
 
@@ -84,6 +95,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV1022 | A `react-is` older than 19 in the bundle. It takes no element of React 19 for an element. A warning, but the picture may differ. It names the packages whose files in the bundle import it. The code that needs it may have been dropped. Not reported if only `hoist-non-react-statics` 3.3.2 imports it, in one of the 24 releases from 16.7.0 to 18.3.1: on React 19.3.1 it copied the same statics as with `react-is` 19.3.1 between all pairs of a class, a function, `memo`, `forwardRef` and `memo(forwardRef())`. |
 | BV1023 | Source text left out of the bundle's source map, because the source maps that the file carries in itself cannot be cut out. A warning, once for each file |
 | BV1030 | File of the bundle missing or changed, or a bundle from another version |
+| BV1031 | The development bundler cannot run |
 | BV2001 | CSS property not supported |
 | BV2002 | CSS value not supported |
 | BV2003 | Class on an element, while style sheets are not applied |
@@ -107,6 +119,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV3020 | Element not supported |
 | BV3021 | Attribute not supported |
 | BV3030 | The code of the project failed |
+| BV3031 | `--props` is not valid |
 | BV3032 | The list of problems is not complete. A warning if only warnings are missing. An error if some frames were not checked, or if errors are missing. One frame reports up to 255 different problems of layout and painting, and then this one. |
 | BV4001 | Font source not supported |
 | BV4002 | Font that could not be loaded. Also when the host calls `poll()` again before it has answered any font of the list. |
@@ -124,6 +137,7 @@ A code keeps its meaning forever. Add yours here in the pull request that first 
 | BV5011 | Frame that cannot be drawn |
 | BV5012 | Picture that cannot be read |
 | BV5013 | Drawn, but the picture may differ. A warning, and its message says what to look at. [css.md](../css.md#painting) says for each use how far it can be off |
+| BV6005 | This version has no H.264 encoder for this system |
 | BV6020 | The output cannot be written |
 | BV6021 | Stopped by the user |
 | BV6022 | The thread of a worker cannot be started |

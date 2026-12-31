@@ -124,8 +124,7 @@ pub fn Project.save_pngs(p: Project, video: Composition, props: str, first: u32,
     let job = Job { project: p.content, video, props, first, last, workers: useful(workers, first, last), stop }
     let found = job.check()?
     if errors_in(found) > 0 { fail Stopped { list: move found } }
-    let (process, number) = std.sys.Fs.temp_seed(output)
-    let folder = "$output.$process-$number.part"
+    let folder = beside(output, "part")
     try {
         job.save(folder)?
         // This fails if somebody made something with the name and content meanwhile.
