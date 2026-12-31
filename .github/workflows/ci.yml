@@ -87,6 +87,18 @@ jobs:
         run: |
           blood test --ubsan pkg/js benchmarks/js
           bash pkg/js/check-memory.sh
+      # The development bundler needs Node. Rendering a bundle does not.
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Render whole projects with the finished program
+        if: runner.os == 'Linux'
+        run: |
+          npm ci --ignore-scripts
+          blood build bvideo.render.main --release -o "$RUNNER_TEMP/blood-video"
+          node tools/end-to-end/end-to-end.mjs "$RUNNER_TEMP/blood-video"
 
   node:
     name: Node
