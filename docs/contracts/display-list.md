@@ -18,7 +18,7 @@ A `Resource` is a kind (`u8`), a font face index (`u32`, 0 for images) and the S
 
 - 1: an image.
 - 2: a font at its own weight.
-- 3: a variable font at other values of its axes. After the hash follows a list of them: a tag (4 bytes) and a value (`i32`, in 1/65536, on the scale of the font file). So far the list must have exactly one entry, `wght`. The value lies on the axis of the font, and is not the font's own, which is kind 2. A renderer refuses a value outside of the axis.
+- 3: a variable font at other values of its axes. After the hash follows a list of them: a tag (4 bytes) and a value (`i32`, in 1/65536, on the scale of the font file). So far the list must have exactly one entry, `wght`. The value lies on the axis of the font. The scene lists the font's own value as kind 2. A renderer refuses a value outside of the axis.
 
 One file at two weights is two resources. Commands refer to resources by position. List each one once, in the order that commands first use them, and list no others. The reader refuses a table that breaks this.
 

@@ -480,7 +480,7 @@ priv fn Drawer.find_cut(mut d: Drawer, resources: Vec<bvideo.contract.Resource>,
     if d.cuts.find_index({ c => c.font == file && c.value == wanted.weight }) is .Some(k) { return k }
     let weight = font.Weight.fixed()
     if wanted.weight is .Some(value) {
-        let found = d.fonts[file].font.weight_of(value) catch { font.Malformed { .. } => fail Error.Glyph { command, why: "the font is damaged" } }
+        let found = d.fonts[file].font.weight_of(value) catch { font.Malformed { table, .. } => fail Error.Glyph { command, why: "the table `$table` of the font is damaged" } }
         let .Some(own) = found else { fail Error.Glyph { command, why: "the font does not have the weight that the display list asks for" } }
         weight = own
     }

@@ -302,9 +302,15 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     // Chromium cuts it to 1/65536 px.
     look.spacing = (s.letter_spacing * 65536.0).to_i64()
     // The height of a line does not know the cut to 1/64 px.
-    let .Some(m) = measures_in(face, s) else {
-        found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
-        return false
+    let m = try { measures_in(face, s)? } catch {
+        font.OutOfRange.Size => {
+            found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
+            return false
+        },
+        font.Malformed { .. } | font.OutOfRange.Offset | font.OutOfRange.Position | font.OutOfRange.Mask => {
+            found.error("BV4006", feature, "a font file of \"$family\" is damaged: it gives no height for lines at weight ${s.weight}", look.source, "Use another copy of the font.")
+            return false
+        },
     }
     look.ascent = m.ascent / UNIT
     look.descent = m.descent / UNIT
@@ -563,11 +569,26 @@ priv fn options_of(k: Look, face: Face) -> font.ShapeOptions fails { font.Malfor
     font.ShapeOptions { weight: weight_in(face, k.style.text)?, kerning: k.style.text.kerning ?? true, ligatures: k.style.text.letter_spacing == 0.0, language: k.style.text.language.clone().map({ move tag => font.Language.of(tag) }) }
 }
 
+/// Whether each file that sets a part of this text says how high its lines are. The first file of the element does.
+priv fn has_measures(p: Paragraph, faces: Vec<Face>, k: Look, from: u64, to: u64) -> bool {
+    let at = from
+    while at < to {
+        let file = p.files[at].to_u64()
+        if file != k.face && (try { measures_in(faces[file], k.style.text)? }).ok().is_none() { return false }
+        at = file_end(p, at, to)
+    }
+    true
+}
+
 /// Shapes text of one font, and gives the glyphs to the nodes from `first` on.
 priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64, line: End, first: u64, mut out: Vec<Shaped>, mut found: Findings) -> bool {
     let k = p.looks[look]
     let message = try {
         let run = set_text(p, faces, k, from, to)?
+        if !has_measures(p, faces, k, from, to) {
+            found.error("BV4006", "text \"${p.text[from..to].trim_view()}\"", "a font file of \"${k.style.text.families[0]}\" is damaged: it gives no height for lines at weight ${k.style.text.weight}", k.source, "Use another copy of the font.")
+            return false
+        }
         // The next glyph, and where it is without letter spacing.
         let (at, pen) = (0u64, 0i64)
         for i in first..out.len() {

@@ -53,8 +53,9 @@ fn weight_in(face: Face, style: TextStyle) -> font.Weight fails { font.Malformed
 /// The same weight as a display list names it. None is the file's own.
 fn axis_value(face: Face, style: TextStyle) -> Option<i32> { face.font.weight_value(style.weight, face.weight, face.boldest()) }
 
-/// How high a line of this text is. None if the size or a value in the file is too large.
-fn measures_in(face: Face, style: TextStyle) -> Option<font.LineMetrics> { (try { face.font.line_metrics(font.page_size(style.size), weight_in(face, style)?)? }).ok() }
+/// How high a line of this text is. Fails with `OutOfRange.Size` if the size is too large. Everything else comes from a damaged file,
+/// for example where `MVAR` makes a measure negative at some weights.
+fn measures_in(face: Face, style: TextStyle) -> font.LineMetrics fails { font.Malformed, font.OutOfRange } { face.font.line_metrics(font.page_size(style.size), weight_in(face, style)?)? }
 
 /// The files of a family in the wanted style, or else the other one, and in the weight that is nearest to the
 /// wanted one, the last loaded first, as it comes before the others. `testdata/weights.tsv` has 600 choices of Chromium. Files of another style or weight are not

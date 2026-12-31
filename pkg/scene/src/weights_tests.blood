@@ -117,6 +117,29 @@ test "bold text needs a file that goes up to a bold weight" {
     }
 }
 
+priv fn face_for_part(file: font.Font, ranges: Vec<(u32, u32)>) -> Face { Face { family: "W", weight: 100, up_to: .Some(900), italic: false, sha256: [0u8; 32], font: file.clone(), ranges: ranges.clone() } }
+
+test "a file without a height for lines at some weights is reported there" {
+    provide { std.sys.Host } {
+        let good = font.parse(std.sys.Fs.read("pkg/scene/testdata/weights.ttf")?)?
+        // The lower edge is 1 unit below the baseline now, and `MVAR` still moves it up by 10 at the lightest weight.
+        let bytes = std.sys.Fs.read("pkg/scene/testdata/weights.ttf")?
+        assert bytes[478..480] == [0xFF, 0x10]
+        bytes[479] = 0xFF
+        let bad = font.parse(move bytes)?
+        for (weight, text, is_first_bad, is_reported) in [(100u32, "AT", true, true), (900, "AT", true, false), (100, "AT", false, true), (900, "AT", false, false), (100, "A", false, false)] {
+            // The file with the space is the first one, and only "T" needs the other.
+            let first = if is_first_bad { face_for_part(bad, [(0x20, 0x41)]) } else { face_for_part(good, [(0x20, 0x41)]) }
+            let faces: Vec<Face> = [first, face_for_part(bad, [(0x42, 0x5A)])]
+            let (_, laid) = lay_out_page(faces, "<div style=\"font-family: W; font-weight: $weight\">$text</div>", 640, 360)?
+            let reports = std.text.join(["${d.code} ${d.message.contains("is damaged")}" for d in laid.found.list], " ")
+            assert "$weight $text $is_first_bad: $reports" == "$weight $text $is_first_bad: ${if is_reported { "BV4006 true" } else { "" }}"
+        }
+        let (_, laid) = lay_out_page([face_for_part(bad, [])], "<div style=\"font-family: W; font-weight: 900; font-size: 9000px\">A</div>", 640, 360)?
+        assert codes_of(laid) == ["BV5001"]
+    }
+}
+
 /// The faces that `record_text.mjs weights` adds, in its order.
 priv fn weight_faces() -> Vec<Face> needs { std.sys.Fs } fails { std.sys.IoError, font.Malformed, font.Unsupported } {
     let file = font.parse(std.sys.Fs.read("pkg/scene/testdata/weights.ttf")?)?

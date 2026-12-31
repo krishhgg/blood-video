@@ -37,7 +37,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 
 /// Whether a display list can hold all this. Counts at least the bytes that it takes.
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
-    let bytes = 100 + resources * 40
+    let bytes = 100 + resources * 49
     for command in commands {
         let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
