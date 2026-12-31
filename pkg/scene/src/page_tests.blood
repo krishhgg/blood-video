@@ -214,7 +214,7 @@ test "the layout pages are as in Chromium" {
             }
         }
         assert refused == []
-        assert letters == 2836
+        assert letters == 3142
     }
 }
 
@@ -296,6 +296,28 @@ test "random flex boxes are as in Chromium" {
     provide { std.sys.Host } { assert compare("flex.txt")? == (23, 4) }
 }
 
+/// The box of the last element in a box of 200x100, below a block that is 10 px high, in 1/64 px.
+priv fn below_a_block(html: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, BadScene, font.Malformed, font.Unsupported } {
+    let (boxes, codes) = page("<div style=\"width: 200px; height: 100px; font-family: Poppins; font-size: 16px\"><div style=\"height: 10px\"></div>$html</div>", 640, 360, faces()?)?
+    if !codes.is_empty() { return std.text.join(codes, " ") }
+    let Option.Some((x, y, w, h)) = boxes[boxes.len() - 1] else { return "-" }
+    "$x,$y,$w,$h"
+}
+
+test "shares of a height in lines are as in Chromium, also beside a block" {
+    provide { std.sys.Host } {
+        // The refused ones have absolute boxes whose place depends on the text.
+        assert compare("shares-images.txt", faces()?)? == (55, 0)
+        // From the same recorder, with the seed 71.
+        for (style, wanted) in [
+            ("height: 50%", "0,640,4266,3200"), ("max-height: 50%", "0,640,4266,3200"),
+            ("height: 25%; width: 30px; position: relative; bottom: 50%", "0,-2560,1920,1600"),
+        ] {
+            assert "$style: ${below_a_block("<img src=\"lantern.png\" style=\"$style\"/>")?}" == "$style: $wanted"
+        }
+    }
+}
+
 test "flex items share what is left in the whole units of Chromium" {
     provide { std.sys.Host } { assert compare("flex-rounding.txt")? == (0, 0) }
 }
@@ -371,9 +393,16 @@ priv fn assert_grows_evenly(fonts: Vec<Face>, style: str, one: str) -> () fails 
 
 test "the work of a line grows evenly with its elements" {
     provide { std.sys.Host } {
-        assert_grows_evenly(faces()?, "font-size: 0; white-space: nowrap", "<span>A</span>")?
-        // Lines without any text.
-        assert_grows_evenly(faces()?, "line-height: 1px", "<span></span><br />")?
+        let fonts = faces()?
+        assert_grows_evenly(fonts, "font-size: 0; white-space: nowrap", "<span>A</span>")?
+        let image = "<img src=\"lantern.png\" style=\"width: 9px\" />"
+        for one in ["$image", "a $image", "<span>$image</span>", "a<br />$image"] {
+            assert_grows_evenly(fonts, "width: 1px", one)?
+            assert_grows_evenly(fonts, "width: 90px", one)?
+            assert_grows_evenly(fonts, "white-space: nowrap", one)?
+        }
+        // Empty elements have places, but no text.
+        for one in ["<span></span><br />", "<br /><span></span>", "<span><br /></span>", "a<span></span><br />", "<span></span>$image<br />"] { assert_grows_evenly(fonts, "line-height: 1px", one)? }
     }
 }
 
@@ -398,12 +427,12 @@ test "nothing is painted in the box of a missing image" {
     }
 }
 
-priv const PAGES: [str; 70] = [
+priv const PAGES: [str; 72] = [
     "absolute-insets", "absolute-nested", "block-auto-margins", "block-flow", "block-margins",
     "block-min-max", "border-widths", "border-widths-2", "box-sizing", "covered", "decorations", "flex-align", "flex-align-baseline", "flex-align-content", "flex-basis",
     "flex-column", "flex-column-full", "flex-gap", "flex-grow", "flex-justify", "flex-min-max", "flex-nested",
     "flex-reverse", "flex-row", "flex-shrink", "flex-wrap", "flex-wrap-reverse", "fractions", "gradients",
-    "image-fit", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
+    "image-fit", "image-fixed", "image-opacity", "image-scaled", "image-translucent", "images-in-moved-text", "images-in-text", "near-one-scales", "one-way-borders", "one-way-scales", "one-way-scales-2", "opacity", "order-clips", "order-flex",
     "order-layers", "order-opacity", "own-clips", "padding-border", "padding-shorthand", "percentages", "rounded-clip",
     "pure-scales", "rounded-corners", "scaled-clips", "shadow-edges", "shadows", "stretched-shadows", "text-align", "text-breaks", "text-colours", "text-in-flex",
     "text-inherited", "text-kerning", "text-letter-spacing", "text-line-height", "text-sizes", "text-spans",

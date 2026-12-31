@@ -9,7 +9,7 @@ The test projects under `fixtures/`, and the reference data that the renderer is
 | `fixtures/fonts/` | Poppins and PT Serif, Regular and Bold, with licences and `SHA256SUMS` |
 | `fixtures/title-card/` | A documentary title card. Composition `TitleCard`, 1920x1080, 30 fps, 150 frames |
 | `fixtures/harbour-notes/` | Wrapped text, an image, a shadow, opacity, movement and a late `Sequence`, in three sizes and rates. `Wide`, `Tall` and `Small` leave out what is listed as a [known difference](drawing.md#known-differences) of more than 2 of 255. `WideRich`, `TallRich` and `SmallRich` have round corners, a gradient, scales and turns too. 60 frames each |
-| `fixtures/layout/*.html` | 70 small pages with inline styles, for layout, text and drawing |
+| `fixtures/layout/*.html` | 72 small pages with inline styles, for layout, text and drawing |
 | `fixtures/layout/reference/linux-x64/` | What the pinned browser measured and drew for each page, on Linux |
 | `fixtures/title-card/crops.json` | Boxes around the text blocks and the picture, for the compare tool |
 | `fixtures/title-card/reference/linux-x64/` | Hashes of the Remotion output on Linux, and the observed values |
@@ -68,6 +68,12 @@ To replace the references after you change a page, take the `layout-linux-x64` a
 ### Translucent images
 
 `image-translucent.html` draws `lantern.png` upright on a dark box, scaled by 1.3, turned by 4 degrees, three times on top of itself, and shrunk to 0.7 and 0.3 of its size on coloured boxes. The picture has flat areas with an alpha of 0, 26, 128, 217 and 255, hard edges, and a glow that ends softly. Its clear pixels are green. A filter that does not multiply colours by alpha shows them as a green fringe.
+
+### Images in lines of text
+
+`images-in-text.html` has images among text: lines that start and end between two pixels, with text in elements with and without a box of their own, images that cover the background around them or do not, every `vertical-align`, and images over text, over each other and in a changed order. A byte may be 64 of 255 off, as edges of letters are, and 12 in the cells with turned images, which have no text.
+
+`images-in-moved-text.html` has 30 such lines in elements that are moved by parts of a pixel, scaled or turned. A baseline that is rounded before the transform puts text there one pixel too low. The same 64 of 255 hold.
 
 ### Thin boxes and their shadows
 

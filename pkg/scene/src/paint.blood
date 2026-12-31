@@ -215,7 +215,8 @@ fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u
 
 /// The backgrounds and borders of the blocks in a box.
 fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
-    if p.boxes[at].content == .Flex { return }
+    // Lines paint their images themselves.
+    if p.boxes[at].content == .Flex || p.boxes[at].content == .Lines { return }
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
         p.decorate(images, child)
@@ -227,7 +228,7 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
 fn Painter.contents(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     match p.boxes[at].content {
         .Image { image, .. } => p.image(images, at, image),
-        .Lines => p.text(faces, at),
+        .Lines => return p.text(images, faces, at),
         _ => {},
     }
     let is_flex = p.boxes[at].content == .Flex
@@ -625,7 +626,7 @@ fn Painter.is_hidden(p: Painter, images: Vec<ImageFacts>, at: u64, area: Extent,
     if depth == 0 { return false }
     for child in p.boxes[at].children {
         let s = p.boxes[child].style
-        if p.is_raised(child) || s.clips { continue }
+        if p.is_raised(child) || p.boxes[child].is_in_element || s.clips { continue }
         if s.corners == SQUARE {
             let is_filled = is_opaque(s.background) || (if s.gradient is .Some(g) { is_opaque_gradient(g) } else { false })
             if is_filled && encloses(p.raw(child, Edges {}, Edges {}), area) { return true }
@@ -854,12 +855,16 @@ fn Painter.resource(mut p: Painter, kind: bvideo.contract.ResourceKind, sha256: 
     number
 }
 
-/// One thing in a line: text, or the background of an inline element.
+/// One thing in a line: text, the background of an inline element, or an image. `i` is its place in the list
+/// of its kind.
 @derive(Copy)
-priv struct LineItem { baseline: i64, part: u64, is_text: bool, i: u64, color: bvideo.contract.Color }
+priv struct LineItem { baseline: i64, part: u64, kind: ItemKind, i: u64, color: bvideo.contract.Color }
+
+@derive(Copy, Eq)
+priv enum ItemKind { Text, Background, Image }
 
 /// The lines of a box. In each line, an inline element paints its background and then what is in it.
-fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
+fn Painter.text(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
     let items = p.items(at)
     if items.is_empty() && !p.boxes[at].paragraph.looks.any({ k => k.style.gradient.is_some() || !k.style.shadows.is_empty() }) { return }
     // Unlike its background and border, the lines of a box are cut off by its own `overflow: hidden`.
@@ -870,7 +875,14 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
     p.check_inline(at, items)
     let (x, y) = (p.sites[at].x, p.sites[at].y)
     for item in items {
-        if !item.is_text {
+        if item.kind == .Image {
+            let child = p.lines[at].images[item.i].box
+            let before = p.seen
+            p.atom(images, faces, child)
+            if p.seen > before { for source in p.boxes[child].faded_by.clone() { p.refuse_inline_opacity(source) } }
+            continue
+        }
+        if item.kind == .Background {
             let fragment = p.lines[at].fragments[item.i]
             let (left, top) = (snap(x + fragment.x), snap(y + fragment.y))
             let (w, h) = (extent(x + fragment.x, fragment.width), extent(y + fragment.y, fragment.height))
@@ -884,8 +896,12 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
         if item.color.a > 0.0 { p.seen += 1 }
         let piece = p.lines[at].pieces[item.i].clone()
         let font = p.resource(.Font, faces[piece.face].sha256)
-        // The baseline is on a whole pixel before any transform.
-        let (left, baseline) = ((x + piece.x).to_f64() / 64.0, snap(y + piece.baseline).to_f64())
+        // In an element with a box of its own, the baseline is on a whole pixel before any transform. Elsewhere
+        // the top of the line is, and an image in the line can put the baseline on a part of a pixel. That is
+        // rounded after the transform, in the drawing. Measured in Chromium: `images-in-text.html` and
+        // `images-in-moved-text.html`.
+        let baseline = if p.is_in_boxed(at, item.part) { snap(y + piece.baseline).to_f64() } else { snap(y + piece.line).to_f64() + (piece.baseline - piece.line).to_f64() / 64.0 }
+        let left = (x + piece.x).to_f64() / 64.0
         let glyphs = [bvideo.contract.Glyph { id: g.id, x: f(left + g.x.to_f64() / 65536.0), y: f(baseline + g.y.to_f64() / 65536.0) } for g in piece.glyphs]
         for run in runs_of(faces[piece.face].font, piece) {
             let r = run.reach
@@ -900,6 +916,17 @@ fn Painter.text(mut p: Painter, faces: Vec<Face>, at: u64) {
             p.commands.push(.DrawGlyphs { font, size: f(piece.size.to_f64() / 65536.0), color: item.color, glyphs: glyphs[run.from..run.to].to_vec() })
         }
     }
+}
+
+/// Whether a part of the text is in an inline element that `has_box`.
+fn Painter.is_in_boxed(p: Painter, at: u64, part: u64) -> bool {
+    let k = p.boxes[at].paragraph
+    let .Text { look, .. } = k.parts[part] else { return false }
+    while look > 0 {
+        if k.looks[look].has_box { return true }
+        look = k.looks[look].parent
+    }
+    false
 }
 
 /// Where a part of an inline element is, before any rounding.
@@ -925,7 +952,7 @@ fn Painter.check_inline(mut p: Painter, at: u64, items: Vec<LineItem>) {
         }
         let is_there = false
         for item in items {
-            if item.part >= part && item.part < end && item.color.a > 0.0 && (item.is_text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
+            if item.part >= part && item.part < end && item.color.a > 0.0 && (item.kind == .Text || p.lines[at].fragments[item.i].width > 0) { is_there = true }
         }
         if s.opacity < 1.0 && is_there { p.refuse_inline_opacity(source) }
         if s.layer.is_some() && is_there { p.found.error("BV5010", "z-index", "it is not supported on an inline element", source, "Remove it, because it has no effect there, or make the element a flex item.") }
@@ -955,7 +982,7 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
             .Text { node, .. } => {
                 for i in 0..p.lines[at].pieces.len() {
                     let piece = p.lines[at].pieces[i]
-                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, is_text: true, i, color: piece.color }) }
+                    if piece.node == node && !piece.glyphs.is_empty() { out.push(LineItem { baseline: piece.baseline, part, kind: .Text, i, color: piece.color }) }
                 }
             },
             .Open { look, .. } => {
@@ -964,8 +991,13 @@ fn Painter.items(p: Painter, at: u64) -> Vec<LineItem> {
                 if s.background.a == 0.0 { continue }
                 for i in 0..p.lines[at].fragments.len() {
                     let fragment = p.lines[at].fragments[i]
-                    if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, is_text: false, i, color: s.background }) }
+                    if fragment.look == look { out.push(LineItem { baseline: fragment.y + k.ascent, part, kind: .Background, i, color: s.background }) }
                 }
+            },
+            .Image { box, nth, .. } => {
+                // If the layout is not finished, not every one has a place.
+                if p.is_raised(box) || nth >= p.lines[at].images.len() { continue }
+                out.push(LineItem { baseline: p.lines[at].images[nth].baseline, part, kind: .Image, i: nth, color: CLEAR })
             },
             .Close { .. } | .Blank { .. } | .Box { .. } => {},
         }
