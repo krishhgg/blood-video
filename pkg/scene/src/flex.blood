@@ -47,8 +47,9 @@ priv fn flex(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, w
         }
         items.push(start_item(boxes, faces, at, child, inside, mut l)?)
     }
-    let main_gap = resolve_in(if column { s.row_gap } else { s.column_gap }, if column { base_height(inside) } else { .Some(inside.width) }) ?? 0
-    let cross_gap = resolve_in(if column { s.column_gap } else { s.row_gap }, if column { .Some(inside.width) } else { base_height(inside) }) ?? 0
+    // CSS Box Alignment 3, section 8.3: a share of a height that is not known is 0.
+    let main_gap = if column { resolve(s.row_gap, base_height(inside) ?? 0) } else { resolve(s.column_gap, inside.width) }
+    let cross_gap = if column { resolve(s.column_gap, inside.width) } else { resolve(s.row_gap, base_height(inside) ?? 0) }
 
     // Lines, and the size of the container along them.
     let room: Option<i64> = if column { inside.room } else { .Some(inside.width) }
@@ -159,14 +160,14 @@ priv fn start_item(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64
     } else if !column {
         let (a, b) = child_widths(boxes, faces, at, height_for(boxes, parent, at, base_height(inside), inside.width), base_height(inside), .Some(inside.width), mut l)?
         narrow = a
-        wide = b
+        wide = if s.width is .Content(fit) { by_contents(fit, (a, b), inside.width - margin.left - margin.right) } else { b }
     }
     item.base = std.num.max(from_basis ?? wide, frame)
     if is_loose {
         // An item does not shrink below its contents, or below its own size if that is less.
         item.least = std.num.max(std.num.min(between(std.num.min(narrow, set ?? narrow), .None, most), MAX_UNITS), frame)
     } else {
-        item.least = std.num.max(outer(limit_size, room, s.border_box, frame) ?? 0, frame)
+        item.least = std.num.max(least_outer(limit_size, room, s.border_box, frame) ?? 0, frame)
     }
     item.wanted = between(item.base, .Some(item.least), item.most)
     item
@@ -179,9 +180,10 @@ priv fn column_width(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, item:
     let frame = borders(s).across() + paddings(s, inside.width).across()
     let free = room - item.cross_margin.0 - item.cross_margin.1
     if outer(s.width, .Some(inside.width), s.border_box, frame) is .Some(w) { return .Some(fit_width(s, w, .Some(inside.width), frame)) }
-    if boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
+    if s.width == .Auto && boxes[parent].style.wrap == .NoWrap && item.align == .Stretch && item.cross_auto == (false, false) { return .Some(fit_width(s, free, .Some(inside.width), frame)) }
     if boxes[item.at].content is .Image { .. } { return .None }
-    .Some(fit_width(s, shrink_to_fit(child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?, free), .Some(inside.width), frame))
+    let widths = child_widths(boxes, faces, item.at, height, base_height(inside), .Some(inside.width), mut l)?
+    .Some(fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, free), .Some(inside.width), frame))
 }
 
 priv fn split(items: Vec<Item>, room: Option<i64>, gap: i64) -> Vec<Line> {
@@ -417,7 +419,7 @@ priv fn has_image_share(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool f
         let c = boxes[child].style
         if c.position == .Absolute { continue }
         if boxes[child].content is .Image { .. } {
-            if c.height is .Set(.Percent(_)) || c.min_height is .Set(.Percent(_)) || c.max_height is .Set(.Percent(_)) { return true }
+            if c.height.is_share() || c.min_height.is_share() || c.max_height.is_share() { return true }
         } else if has_image_share(boxes, child, mut l)? { return true }
     }
     false
@@ -435,26 +437,26 @@ priv fn has_plain_columns(boxes: Vec<LayoutBox>, at: u64, columns: u64, mut l: L
         count += 1
         if (c.align_self ?? s.align_items) == .Baseline || boxes[child].content is .Image { .. } { return false }
         for size in [c.width, c.min_width, c.max_width, c.height, c.min_height, c.max_height, c.margin.a, c.margin.b, c.margin.c, c.margin.d] {
-            if size is .Set(.Percent(_)) { return false }
+            if size.is_share() { return false }
         }
         for side in [c.padding.a, c.padding.b, c.padding.c, c.padding.d] {
-            if side is .Percent(_) { return false }
+            if side.is_share() { return false }
         }
     }
-    let has_gap = count > 1 && (s.row_gap is .Percent(_) || s.column_gap is .Percent(_))
+    let has_gap = count > 1 && (s.row_gap.is_share() || s.column_gap.is_share())
     !has_gap && l.columns[at] == columns && !has_image_share(boxes, at, mut l)?
 }
 
 /// Whether an item has a size across that is a share of the width of this box.
 priv fn shares_width(boxes: Vec<LayoutBox>, at: u64) -> bool {
-    if boxes[at].style.column_gap is .Percent(_) { return true }
+    if boxes[at].style.column_gap.is_share() { return true }
     for child in boxes[at].children {
         let c = boxes[child].style
         if c.position == .Absolute { continue }
         for size in [c.width, c.min_width, c.max_width, c.margin.b, c.margin.d] {
-            if size is .Set(.Percent(_)) { return true }
+            if size.is_share() { return true }
         }
-        if c.padding.b is .Percent(_) || c.padding.d is .Percent(_) { return true }
+        if c.padding.b.is_share() || c.padding.d.is_share() { return true }
     }
     false
 }
@@ -466,8 +468,8 @@ priv fn has_share_down(boxes: Vec<LayoutBox>, at: u64, mut l: Layout) -> bool fa
     for child in boxes[at].children {
         let c = boxes[child].style
         let only_moves = if c.position == .Absolute { c.inset.a == .Auto || c.inset.c == .Auto || c.height != .Auto } else { boxes[at].content == .Blocks }
-        if !only_moves && (c.margin.a is .Set(.Percent(_)) || c.margin.c is .Set(.Percent(_))) { return true }
-        if boxes[child].content is .Image { .. } && (c.padding.a is .Percent(_) || c.padding.c is .Percent(_)) { return true }
+        if !only_moves && (c.margin.a.is_share() || c.margin.c.is_share()) { return true }
+        if boxes[child].content is .Image { .. } && (c.padding.a.is_share() || c.padding.c.is_share()) { return true }
         if has_share_down(boxes, child, mut l)? { return true }
     }
     false
@@ -555,7 +557,7 @@ priv fn as_item(s: Style, wrap: Wrap, least: i64, most: i64, set: Option<i64>, h
     // It keeps its size if it may not shrink, unless it starts from nothing.
     let start = if s.basis == .Auto { set } else { basis }
     let can_vanish = gives && !(wrap == .NoWrap && s.shrink == 0.0 && (start ?? 0) > frame)
-    let low = outer(s.min_width, .None, s.border_box, frame)
+    let low = least_outer(s.min_width, .None, s.border_box, frame)
     let lower = low
     let is_loose = s.min_width == .Auto && !s.clips
     if is_loose {

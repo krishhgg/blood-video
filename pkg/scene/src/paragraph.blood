@@ -28,8 +28,16 @@ priv struct Look {
     /// element, wherever the line starts.
     is_decorated: bool
     /// Whether it has a box on each of its lines, also where it has nothing. That is so with a
-    /// decoration, without visible text, and around an element whose font reaches higher or lower.
+    /// decoration, an opacity, a border, a padding, a margin or `position: relative`, without visible text, right
+    /// around an image, and around an element that has a margin or whose font reaches higher or lower.
     has_box: bool
+    /// Whether it has a border, a padding or a margin.
+    is_framed: bool = false
+    /// Whether it has `position: relative`. The box around the lines does not count.
+    is_moved: bool = false
+    /// Whether it starts with a space without effect and is not at the start of the text. For Chromium, that can
+    /// still be on the line before.
+    starts_blank: bool = false
     /// Place in the list of faces of the first file that is for the space. It gives the element its
     /// height.
     face: u64 = 0
@@ -45,6 +53,9 @@ priv struct Look {
     /// How far a line reaches from the baseline because of this element.
     up: i64 = 0
     down: i64 = 0
+    /// How far up the middle of an image goes with `vertical-align: middle`: half the height of a small x. None
+    /// if the font does not state it.
+    middle: Option<i64> = .None
 }
 
 /// `at`, `from` and `to` are bytes of the paragraph's text.
@@ -52,11 +63,14 @@ priv struct Look {
 priv enum Part {
     /// Text of one node. After an absolute box it `is_apart`: glyphs do not reach across.
     Text { node: u64, look: u64, from: u64, to: u64, is_apart: bool },
-    /// An absolute box, and its place in `box_sources`.
-    Box { at: u64, source: u64 },
+    /// An image, or an inline block, which behaves like one in its line: its place in the list of boxes and among
+    /// the images here. The text has an `OBJECT` for it.
+    Image { look: u64, from: u64, to: u64, box: u64, nth: u64 },
+    /// An absolute box, its place in `box_sources` and in the list of boxes.
+    Box { at: u64, source: u64, box: u64 },
     /// An inline element starts. It is empty if there is no text in it.
     Open { look: u64, at: u64, is_empty: bool },
-    Close { at: u64 },
+    Close { look: u64, at: u64 },
     /// White space without effect. It still counts for the height of the line that it ends.
     Blank { at: u64 },
 }
@@ -65,6 +79,8 @@ priv struct Paragraph {
     /// Without the white space that has no effect. "\n" is a <br>.
     text: str = ""
     parts: Vec<Part> = []
+    /// For each part that starts an inline element, the part after its end.
+    after: Vec<u64> = []
     /// The first one is that of the box.
     looks: Vec<Look> = []
     /// Whether a line may start at each byte.
@@ -88,8 +104,18 @@ priv struct Paragraph {
     next_safe: Vec<u64> = []
     /// For each part with text, how much wider it is if nothing comes after it.
     ends: Vec<i64> = []
+    /// Whether spaces keep their places, as in `pre` and `pre-wrap`.
+    keeps: bool = false
+    /// Whether white space without a place of its own counts for nothing here: after text that ends with white space,
+    /// after a `<br>` and at the start, but not at the start of an inline element or after one.
+    is_after_space: bool = true
+    /// Until there is something in the flow: how many text nodes there were before the paragraph. Text in an absolute
+    /// box at its start is more.
+    texts: Option<u64> = .None
     /// Whether an absolute box comes after the last text so far.
     is_apart: bool = false
+    /// How many there are.
+    images: u64 = 0
     /// Of each absolute box.
     box_sources: Vec<Option<bvideo.contract.SourcePos>> = []
 }
@@ -111,31 +137,260 @@ priv fn refuse_in_text(s: Style, source: Option<bvideo.contract.SourcePos>, mut 
     }
 }
 
-/// Reads the inline elements and text nodes of the box at `at`.
-priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, mut b: Builder) {
+/// The nearest element with `position: relative` from `look` outwards, or 0.
+priv fn holder_of(p: Paragraph, look: u64) -> u64 {
+    let at = look
+    while at > 0 && !p.looks[at].is_moved { at = p.looks[at].parent }
+    at
+}
+
+/// Reads the inline elements and text nodes of the box at `at`. If there are no more than `texts` text nodes before
+/// the first thing in the flow, `capitalize` starts anew.
+priv fn paragraph(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, texts: Option<u64>, mut b: Builder) {
     let p = start_paragraph(b.boxes[at])
+    p.texts = texts
     for place in b.boxes[at].inline.clone() { collect(t, images, faces, at, place, 0, mut p, mut b) }
     // Without text there is no line, and the fonts do not matter.
     if !p.text.is_empty() && !prepare(faces, mut p, mut b.choices, mut b.found) { p = Paragraph {} }
+    p.after = after_elements(p.parts)
+    find_blank_starts(mut p)
+    check_images(p, mut b)
+    check_frames(p, mut b.found)
+    warn_isolated(t, p, mut b.found)
     b.boxes[at].paragraph = move p
 }
 
+/// Warns about inline elements that isolate their text, if there is something in the text outside of them, or a line
+/// feed anywhere. Chromium does not kern across their sides, and an empty line in one can have another height:
+/// `testdata/isolates.txt`.
+priv fn warn_isolated(t: Tree, p: Paragraph, mut found: Findings) {
+    // Everything is in the elements that start before the first content and end after the last.
+    let first = p.parts.find_index({ part => !(part is .Open { .. }) && !is_beside_nothing(part) }) ?? p.parts.len()
+    let last = p.parts.len()
+    let has_feed = p.text.contains("\n")
+    while last > 0 && (p.parts[last - 1] is .Close { .. } || is_beside_nothing(p.parts[last - 1])) { last -= 1 }
+    for k in 0..p.parts.len() {
+        let .Open { look, .. } = p.parts[k] else { continue }
+        // `after` is the part after the end.
+        if !has_feed && k < first && p.after[k] > last { continue }
+        let n = t.node(p.looks[look].place)
+        if !isolates_text(n) { continue }
+        let (feature, fix) = if is_block_tag(n) { ("<${n.text}> with `display: inline`", "Use a `<span>` instead.") } else { ("dir on an inline element", "Remove the `dir`. All text goes from left to right without it.") }
+        found.warning("BV5013", feature, "Chromium sets its text apart from what is beside it, so the picture may differ. Look at its start and end: the space between two letters, a line break or the height of the line can be different", n.source, fix)
+    }
+}
+
+/// White space without effect, or an absolute box.
+priv fn is_beside_nothing(part: Part) -> bool { part is .Blank { .. } || part is .Box { .. } }
+
+/// For each part that starts an inline element, the part after its end. For the others, the next one.
+priv fn after_elements(parts: Vec<Part>) -> Vec<u64> {
+    let out = [at + 1 for at in 0..parts.len()]
+    let open: Vec<u64> = []
+    for at in 0..parts.len() {
+        match parts[at] {
+            .Open { .. } => open.push(at),
+            .Close { .. } => {
+                let start = open.pop() ?? continue
+                out[start] = at + 1
+            },
+            _ => {},
+        }
+    }
+    for start in open { out[start] = parts.len() }
+    out
+}
+
+/// Finds the elements that start with a space without effect.
+priv fn find_blank_starts(mut p: Paragraph) {
+    // The open elements with nothing in them so far.
+    let fresh: Vec<u64> = []
+    for part in p.parts.clone() {
+        match part {
+            .Open { look, .. } => fresh.push(look),
+            .Blank { at } => for look in std.mem.take(mut fresh) { p.looks[look].starts_blank = at > 0 },
+            .Text { .. } | .Image { .. } => fresh = [],
+            .Close { .. } => { let _ = fresh.pop() ?? 0 },
+            .Box { .. } => {},
+        }
+    }
+}
+
+/// Reports what is not supported for an image in a line and depends on the text around it.
+priv fn check_images(p: Paragraph, mut b: Builder) {
+    for part in p.parts {
+        let .Image { look, box, .. } = part else { continue }
+        let s = b.boxes[box].style
+        if s.vertical_align == .Middle && p.looks[look].middle.is_none() {
+            b.found.error("BV5001", "vertical-align: middle", "the font does not state the height of a small x, which this depends on", b.boxes[box].source, "Give `vertical-align` a length, or use another font.")
+        }
+        if s.vertical_align is .Raised(length) && length.is_share() && s.text.line_height == .Normal {
+            b.found.error("BV5001", "vertical-align in %", "it is a share of the line height, which is `normal` here", b.boxes[box].source, "Set `lineHeight`, or use a length.")
+        }
+    }
+}
+
+/// Whether there is a space that has no effect at the end of a line.
+priv fn is_space_at(p: Paragraph, at: u64) -> bool { !p.keeps && at < p.text.len() && p.text.byte(at) == ' ' }
+
+/// The elements with a side that takes room and is next to white space without text, or to an element with nothing in
+/// it, inside of the element. Also those with nothing in them after a space. Chromium does not break such lines in a simple order.
+priv fn next_to_space(p: Paragraph) -> Vec<u64> {
+    let out: Vec<u64> = []
+    // The last text, image or white space without text so far.
+    let last: Option<u64> = .None
+    for i in 0..p.parts.len() {
+        match p.parts[i] {
+            .Text { .. } | .Image { .. } | .Blank { .. } => last = .Some(i),
+            .Close { look, .. } => {
+                let .Some(at) = last else { continue }
+                let is_loose = match p.parts[at] {
+                    // An element with only a space in it, before any text, is one with nothing in it.
+                    .Blank { .. } => at + 1 < i || at == 0 || !(p.parts[at - 1] is .Open { .. }),
+                    .Text { from, to, .. } => to == from + 1 && is_space_at(p, from),
+                    _ => false,
+                }
+                if is_loose && sides_of(p.looks[look].style).1 { out.push(look) }
+            },
+            .Open { look, at, is_empty: true } => {
+                let (is_left, is_right) = sides_of(p.looks[look].style)
+                if (is_left || is_right) && (is_space_at(p, at) || (at > 0 && is_space_at(p, at - 1))) { out.push(look) }
+            },
+            _ => {},
+        }
+    }
+    // Whether what comes next is such white space, or behind another element.
+    let is_loose = false
+    for k in 0..p.parts.len() {
+        match p.parts[p.parts.len() - 1 - k] {
+            .Text { .. } | .Image { .. } => is_loose = false,
+            .Blank { .. } | .Close { .. } | .Box { .. } => is_loose = true,
+            .Open { look, at, is_empty } => {
+                let is_apart = is_space_at(p, at) || (at < p.text.len() && p.text.byte(at) == 0x0A)
+                if (is_loose || is_apart) && !is_empty && (is_apart || !starts_line(p, at)) && sides_of(p.looks[look].style).0 { out.push(look) }
+            },
+        }
+    }
+    out
+}
+
+/// Reports elements that make a line without anything else in it.
+priv fn check_frames(p: Paragraph, mut found: Findings) {
+    for look in next_to_space(p) {
+        found.error("BV5001", "margin, padding or border of an inline element", "it is not supported if there is no text between it and a space, a `<br>` or an empty element", p.looks[look].source, "Move that space or `<br>` out of the element, or make the element a flex item.")
+    }
+    for part in p.parts {
+        let (look, is_negative) = match part {
+            .Open { look, is_empty: true, .. } => (look, is_below_zero(p.looks[look].style.margin.d) || is_below_zero(p.looks[look].style.margin.b)),
+            .Close { look, at } => (look, at > 0 && (is_space_at(p, at - 1) || p.text[..at].ends_with(OBJECT_TEXT)) && is_below_zero(p.looks[look].style.margin.b)),
+            _ => continue,
+        }
+        if is_negative { found.error("BV5001", "a negative margin of an inline element", "it is not supported on an element with nothing in it, or on the right side of one that ends with an image or a space", p.looks[look].source, "Use a margin that is not below 0, or move the space out of the element.") }
+    }
+    let is_open_end = p.text.is_empty() || p.text.ends_with("\n")
+    // An element with sides and nothing in it but absolute boxes. The last line is looked at below.
+    let empty: Vec<u64> = []
+    for part in p.parts {
+        if is_open_end && end_of(part) == p.text.len() { break }
+        match part {
+            .Open { look, is_empty: true, .. } => empty.push(look),
+            .Close { .. } => { let _ = empty.pop() ?? 0 },
+            .Box { .. } => for look in empty {
+                let (left, right) = sides_of(p.looks[look].style)
+                if left || right { found.error("BV5001", "margin, padding or border of an empty inline element", "it is not supported on an element with nothing in it but an absolute box", p.looks[look].source, "Remove the style, or make the element a flex item.") }
+            },
+            _ => {},
+        }
+    }
+    if !is_open_end { return }
+    // Elements that end right after a forced break are still on its line, unless an absolute box comes first.
+    let is_new = false
+    for part in p.parts {
+        if end_of(part) < p.text.len() { continue }
+        if part is .Box { .. } { is_new = true }
+        let (look, takes_room) = match part {
+            .Open { look, .. } => (look, sides_of(p.looks[look].style).0),
+            .Close { look, .. } => (look, is_new && sides_of(p.looks[look].style).1),
+            _ => continue,
+        }
+        if part is .Open { .. } { is_new = true }
+        if takes_room { found.error("BV5001", "margin, padding or border of an empty inline element", "it is not supported in a line that has nothing else", p.looks[look].source, "Give the element text, or make it a flex item.") }
+    }
+}
+
 priv fn start_paragraph(b: LayoutBox) -> Paragraph {
-    let p = Paragraph {}
+    let p = Paragraph { keeps: b.style.text.spaces == .Keep }
     p.looks.push(Look { place: b.place, parent: 0, source: b.source.clone(), style: b.style.clone(), is_decorated: b.is_decorated, has_box: true })
     p
 }
 
-priv fn collect_text(place: u64, text: str, look: u64, mut p: Paragraph) {
-    let from = p.text.len()
+priv fn collect_text(place: u64, written: str, look: u64, mut p: Paragraph, mut b: Builder) {
+    let (first, from) = (p.text.len(), p.text.len())
+    let spaces = p.looks[0].style.text.spaces
+    if has_effect(written, spaces, false) { start_flow(mut p, mut b) }
+    let text = change_case(written, p.looks[look], b.last, mut b.found)
     for c in text.chars() {
-        if !collapses(c) { p.text.push_char(c) } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
+        if c == '\n' && spaces != .Collapse {
+            // Like a <br>.
+            add_text(place, look, from, mut p)
+            p.text.push("\n")
+            from = p.text.len()
+        } else if !collapses(c) || p.keeps {
+            if c == '\t' || c == '\r' {
+                b.found.error("BV5001", "white-space", "a tab or a carriage return that it keeps is not supported", p.looks[look].source, "Write spaces instead.")
+                p.text.push(" ")
+            } else { p.text.push_char(c) }
+        } else if !p.text.is_empty() && !p.text.ends_with(" ") && !p.text.ends_with("\n") { p.text.push(" ") }
     }
-    if p.text.len() > from {
-        p.parts.push(.Text { node: place, look, from, to: p.text.len(), is_apart: p.is_apart })
-        p.is_apart = false
+    add_text(place, look, from, mut p)
+    if p.text.len() > first {
+        for c in text.chars() { b.last = code(c) }
+        p.is_after_space = collapses(b.last)
+        b.texts += 1
     } else {
-        p.parts.push(.Blank { at: from })
+        // White space that takes no place counts for `capitalize`, except after other white space.
+        if !p.is_after_space { b.last = ' ' }
+        p.is_after_space = true
+        p.parts.push(.Blank { at: first })
+    }
+}
+
+/// Makes a part of the text from `from` on, if there is any. With `pre-wrap`, Chromium sets the spaces of a node at
+/// the start of the text or after a line feed alone, so that kerning does not reach across: `testdata/spaces.txt`.
+priv fn add_text(node: u64, look: u64, from: u64, mut p: Paragraph) {
+    let to = p.text.len()
+    let start = from
+    if p.keeps && p.looks[0].style.text.wraps && starts_line(p, from) {
+        while start < to && p.text.byte(start) == ' ' { start += 1 }
+        if start > from {
+            p.parts.push(.Text { node, look, from, to: start, is_apart: p.is_apart })
+            p.is_apart = true
+        }
+    }
+    if start == to { return }
+    p.parts.push(.Text { node, look, from: start, to, is_apart: p.is_apart })
+    p.is_apart = false
+}
+
+/// Something in the flow comes next.
+priv fn start_flow(mut p: Paragraph, mut b: Builder) {
+    if p.texts == .Some(b.texts) { b.last = 0 }
+    p.texts = .None
+}
+
+/// The text of a node after `text-transform`. `before` is the last character in front of it.
+priv fn change_case(text: str, k: Look, before: u32, mut found: Findings) -> str {
+    let to = k.style.text.letter_case
+    if to != .AsWritten && !is_blank(text) && has_own_case(k.style.text.language ?? "") {
+        found.error("BV5001", "text-transform", "it is not supported in the language \"${k.style.text.language ?? ""}\", which has rules of its own", k.source, "Write the text with the letters that it should have, and remove the style.")
+        return text.clone()
+    }
+    match with_case(text, to, before) {
+        .Ok(new) => new,
+        .Err(c) => {
+            found.error("BV5001", "text-transform with U+${hex(c)}", "we do not know the capital and small letters of this character", k.source, "Write the text with the letters that it should have, and remove the style.")
+            text.clone()
+        },
     }
 }
 
@@ -143,90 +398,150 @@ priv fn collect_text(place: u64, text: str, look: u64, mut p: Paragraph) {
 /// does not need for that is in functions of its own, where it does not stay on the stack.
 priv fn collect(t: Tree, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64, place: u64, look: u64, mut p: Paragraph, mut b: Builder) {
     let n = t.node(place)
-    if n.kind == .Text { return collect_text(place, n.text, look, mut p) }
+    if n.kind == .Text { return collect_text(place, n.text, look, mut p, mut b) }
     let s = style_of(n, p.looks[look].style.text, b.allows_classes, mut b.found)
     if s.display == .None { return }
     if s.position == .Absolute {
         refuse_in_text(s, n.source, mut b.found)
-        place_box(n, mut p)
-        // What is around the box here is not a box, so it counts for as long as this one is added.
-        let outside = b.boxes[at].faded_by.clone()
-        let around = look
-        while around > 0 {
-            if p.looks[around].style.opacity < 1.0 { b.boxes[at].faded_by.push(p.looks[around].source.clone()) }
-            around = p.looks[around].parent
-        }
+        let box = b.boxes.len()
+        place_box(n, box, mut p)
         add(t, images, faces, at, place, move s, mut b)
-        b.boxes[at].faded_by = outside
+        b.boxes[box].holder = holder_of(p, look)
         return
     }
+    start_flow(mut p, mut b)
     if n.text == "br" {
         p.text.push("\n")
+        p.is_after_space = true
+        b.last = 0
+        return
+    }
+    if s.display == .InlineBlock || s.display == .InlineFlex || (n.text == "img" && s.display == .Inline) {
+        let box = b.boxes.len()
+        place_image(box, look, mut p)
+        add(t, images, faces, at, place, move s, mut b)
+        b.boxes[box].is_in_element = look > 0
+        b.boxes[box].holder = holder_of(p, look)
         return
     }
     if !is_supported(n, s, p, mut b.found) { return }
     let own = open_look(n, place, look, move s, mut p)
+    let (is_left, is_right) = sides_of(p.looks[own].style)
     let (open, from) = (p.parts.len(), p.text.len())
+    // Glyphs do not reach across the side of an element that has a border, a padding or a margin, also if
+    // these add up to nothing.
+    if is_left { p.is_apart = true }
     p.parts.push(.Open { look: own, at: from, is_empty: false })
+    p.is_after_space = false
     for child in t.children(place) { collect(t, images, faces, at, child, own, mut p, mut b) }
-    if p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") { p.looks[own].has_box = true }
+    if (if p.keeps { p.text.len() == from } else { p.text[from..].trim_view().is_empty() && !p.text[from..].contains("\n") }) { p.looks[own].has_box = true }
     p.parts[open] = .Open { look: own, at: from, is_empty: p.text.len() == from }
-    p.parts.push(.Close { at: p.text.len() })
+    p.parts.push(.Close { look: own, at: p.text.len() })
+    p.is_after_space = false
+    if is_right { p.is_apart = true }
+}
+
+/// Whether there is a border, a padding or a margin at the left of an inline element, and at the right.
+priv fn sides_of(s: Style) -> (bool, bool) {
+    (is_set(s.margin.d, s.padding.d, s.border.d), is_set(s.margin.b, s.padding.b, s.border.b))
+}
+
+priv fn is_set(margin: Size, padding: Length, border: Border) -> bool {
+    border.width > 0 || !is_nothing(.Set(padding)) || !is_nothing(margin)
+}
+
+/// For a sum: whether it can be, for some width.
+priv fn is_below_zero(s: Size) -> bool {
+    match s {
+        .Auto | .Content(_) => false,
+        .Set(.Px(n)) | .Set(.Percent(n)) => n < 0.0,
+        .Set(.Mixed { px, percent, low, high }) => high < 0.0 || (low < 0.0 && (px < 0.0 || percent < 0.0)),
+    }
+}
+
+priv fn is_nothing(s: Size) -> bool {
+    match s {
+        .Auto | .Content(_) => true,
+        .Set(.Px(n)) | .Set(.Percent(n)) => n == 0.0,
+        .Set(.Mixed { px, percent, low, high }) => px == 0.0 && percent == 0.0 && low <= 0.0 && high >= 0.0,
+    }
 }
 
 /// Whether this element can be in a line. Reports what is not supported.
 priv fn is_supported(n: Node, s: Style, p: Paragraph, mut found: Findings) -> bool {
-    if n.text == "img" || s.display != .Inline {
-        found.error("BV5001", "<${n.text}> among text", "only text and inline elements can be in a line of text", n.source, "Put the text beside it in an element of its own, or give the image `display: block`.")
+    if s.display != .Inline {
+        found.error("BV5001", "<${n.text}> among text", "only text, images, inline elements and inline blocks can be in a line of text", n.source, "Set `display: inline-block` on it, or put the text beside it in an element of its own.")
         return false
     }
-    if s.position != .Static || s.margin != ZERO_SIZES || s.padding != ZERO_LENGTHS || s.border != NO_BORDERS {
-        found.error("BV5001", "margin, padding, border or position of inline <${n.text}>", "it is supported only for blocks and flex items", n.source, "Make it a flex item, or remove the style.")
-    }
-    if s.text.wraps != p.looks[0].style.text.wraps {
+    if s.vertical_align != .Baseline { found.error("BV5001", "vertical-align", "it is supported only for images and inline blocks", n.source, "Set `display: inline-block` too, or remove it.") }
+    if s.text.wraps != p.looks[0].style.text.wraps || s.text.spaces != p.looks[0].style.text.spaces {
         found.error("BV5001", "white-space", "a part of a text that wraps in another way is not supported", n.source, "Set `white-space` on the element around the whole text.")
     }
     true
 }
 
 /// An absolute box starts here.
-priv fn place_box(n: Node, mut p: Paragraph) {
+priv fn place_box(n: Node, box: u64, mut p: Paragraph) {
     p.is_apart = !p.text.is_empty()
-    p.parts.push(.Box { at: p.text.len(), source: p.box_sources.len() })
+    p.parts.push(.Box { at: p.text.len(), source: p.box_sources.len(), box })
     p.box_sources.push(n.source.clone())
+}
+
+priv fn place_image(box: u64, look: u64, mut p: Paragraph) {
+    let from = p.text.len()
+    p.text.push(OBJECT_TEXT)
+    p.parts.push(.Image { look, from, to: p.text.len(), box, nth: p.images })
+    p.images += 1
+    p.is_apart = false
+    p.looks[look].has_box = true
 }
 
 priv fn open_look(n: Node, place: u64, parent: u64, move style: Style, mut p: Paragraph) -> u64 {
     let is_decorated = is_decorated(style)
-    p.looks.push(Look { place, parent, source: n.source.clone(), style, is_decorated, has_box: is_decorated })
+    let is_moved = style.position == .Relative
+    let is_framed = style.margin != ZERO_SIZES || style.padding != ZERO_LENGTHS || style.border != NO_BORDERS
+    let has_box = is_decorated || is_framed || style.opacity < 1.0 || is_moved
+    p.looks.push(Look { place, parent, source: n.source.clone(), style, is_decorated, has_box, is_framed, is_moved })
     p.looks.len() - 1
 }
 
 /// Finds the fonts and the possible breaks. False if something is reported.
 priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut found: Findings) -> bool {
     let is_good = true
+    let has_text = p.images == 0 || !p.text.replace(OBJECT_TEXT, "").trim_view().is_empty()
     for look in mut p.looks {
-        if !find_font(faces, mut look, mut found) { is_good = false }
+        if !find_font(faces, has_text, mut look, mut found) { is_good = false }
     }
     if !is_good || !find_files(faces, mut p, mut choices, mut found) { return false }
     for i in 1..p.looks.len() {
         let outer = p.looks[i].parent
-        if p.looks[i].ascent != p.looks[outer].ascent || p.looks[i].descent != p.looks[outer].descent { p.looks[outer].has_box = true }
+        if p.looks[i].ascent != p.looks[outer].ascent || p.looks[i].descent != p.looks[outer].descent || p.looks[i].style.margin != ZERO_SIZES { p.looks[outer].has_box = true }
     }
-    let (breaks, unknown) = breaks_of(p.text, [])
-    p.breaks = move breaks
+    let images: Vec<u64> = []
+    // Text after an image is read as if it began there.
+    let ends: Vec<u64> = []
     let starts: Vec<u64> = []
     for part in p.parts {
-        if part is .Text { from, .. } { starts.push(from) }
+        match part {
+            .Text { from, .. } => starts.push(from),
+            .Image { from, to, .. } => {
+                images.push(from)
+                ends.push(to)
+            },
+            _ => {},
+        }
     }
-    p.node_breaks = breaks_of(p.text, starts).0
+    let (breaks, unknown) = breaks_of(p.text, ends, images, false)
+    p.breaks = move breaks
+    p.node_breaks = breaks_of(p.text, starts, images, true).0
+    allow_before_forced(mut p)
     p.pen = [0]
     find_scripts(mut p)
     let n = p.text.len()
     p.is_safe = Vec.filled(p.text.len() + 1, true)
     p.next_safe = [at for at in 0..p.text.len() + 1]
     let pen = 0i64
-    let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
+    let .Some(shaped) = shape(p, faces, 0, 0, End { seen: n, past: n, next: n, stop: p.parts.len(), reset: n, reset_look: 0, is_over: false, is_doubtful: false, is_kept: false, is_last: true }, mut found) else { return false }
     if !has_scripts(p, p.looks[0].source, mut found) { return false }
     for s in shaped {
         let .Text { look, to, .. } = p.parts[s.part] else { continue }
@@ -237,6 +552,7 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
         }
     }
     while p.pen.len() <= p.text.len() { p.pen.push(pen) }
+    while p.owners.len() < p.text.len() { p.owners.push(0) }
     if unknown is .Some(c) {
         // Most of these are refused by the font already.
         found.error("BV5001", "text with U+${hex(c)}", "we do not know where a line may break at this character", p.looks[0].source, "Remove the character.")
@@ -245,6 +561,44 @@ priv fn prepare(faces: Vec<Face>, mut p: Paragraph, mut choices: Choices, mut fo
     find_safe(faces, mut p)
     find_ends(faces, mut p)
     true
+}
+
+/// A line can also end between an image and a <br> if an element starts there, or an absolute box is there. It
+/// does so if the image is too wide: `testdata/inline.txt`. Kept spaces there do the same: `testdata/spaces.txt`.
+priv fn allow_before_forced(mut p: Paragraph) {
+    for i in 0..p.parts.len() {
+        let .Image { to, .. } = p.parts[i] else { continue }
+        let at = to
+        while at < p.text.len() && p.text.byte(at) == ' ' { at += 1 }
+        if at < p.text.len() && p.text.byte(at) == '\n' && ((p.keeps && at > to) || start_after(p, i + 1, at, true) is .Some(_)) { p.breaks[at] = true }
+    }
+}
+
+/// The first part from `first` on where an element starts or an absolute box is, before the text goes on at `end`.
+/// Elements that end before that count only `with_empty`.
+priv fn start_after(p: Paragraph, first: u64, end: u64, with_empty: bool) -> Option<u64> {
+    let open: Vec<u64> = []
+    for i in first..p.parts.len() {
+        match p.parts[i] {
+            .Open { at, .. } => {
+                if at > end { break }
+                if with_empty { return .Some(i) }
+                open.push(i)
+            },
+            .Box { at, .. } => {
+                if at > end { break }
+                if open.is_empty() { open.push(i) }
+                break
+            },
+            .Text { to, .. } | .Image { to, .. } => if to > end { break },
+            .Close { at, .. } => {
+                if at > end { break }
+                let _ = open.pop() ?? 0
+            },
+            .Blank { .. } => {},
+        }
+    }
+    if open.is_empty() { .None } else { .Some(open[0]) }
 }
 
 priv fn hex(c: u32) -> str {
@@ -257,27 +611,28 @@ priv fn hex(c: u32) -> str {
     out
 }
 
-priv fn report_kind(feature: str, family: str, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
-    found.error("BV4004", feature, "\"$family\" stands for a font of the computer, which differs between computers", source, "Put a loaded font first.")
+priv fn report_kind(feature: str, family: str, help: str, source: Option<bvideo.contract.SourcePos>, mut found: Findings) {
+    found.error("BV4004", feature, "\"$family\" stands for a font of the computer, which differs between computers", source, help)
 }
 
 /// Chooses a face by the rules of CSS Fonts, and reads its measures. Only the first family counts:
 /// Chromium takes one that is not loaded from the computer, if it is there, and a generic one always.
-priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool {
+/// Without `has_text` there are only images, and what helps is something else.
+priv fn find_font(faces: Vec<Face>, has_text: bool, mut look: Look, mut found: Findings) -> bool {
     let s = look.style.text
     let names = ""
     for f in s.families { names.push(if names.is_empty() { f } else { ", $f" }) }
     let feature = "font-family: $names"
     if s.families.is_empty() {
-        found.error("BV4004", "font-family", "this text has no font, and the browser's own differs between computers", look.source, "Load a font file, and name it in `fontFamily` of the element around the text.")
+        found.error("BV4004", "font-family", "this text has no font, and the browser's own differs between computers", look.source, if has_text { "Load a font file, and name it in `fontFamily` of the element around the text." } else { NO_TEXT })
         return false
     }
     let family = s.families[0]
     let is_kind = holds(FONT_KINDS, family.lower())
     let (files, gap) = files_of(faces, family, s)
     if files.is_empty() {
-        if is_kind { report_kind(feature, family, look.source, mut found) } else {
-            found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, "Load a font file with this name, or put a loaded font first.")
+        if is_kind { report_kind(feature, family, if has_text { "Put a loaded font first." } else { NO_TEXT }, look.source, mut found) } else {
+            found.error("BV4004", feature, "\"$family\" is not loaded, so what Chromium draws depends on the fonts of the computer", look.source, if has_text { "Load a font file with this name, or put a loaded font first." } else { NO_TEXT })
         }
         return false
     }
@@ -296,24 +651,29 @@ priv fn find_font(faces: Vec<Face>, mut look: Look, mut found: Findings) -> bool
     }
     let face = faces[at]
     look.face = at
-    look.size = font.page_size(s.size)
+    look.size = font.page_size(s.letter_size())
     // Chromium cuts it to 1/65536 px.
     look.spacing = (s.letter_spacing * 65536.0).to_i64()
     // The height of a line does not know the cut to 1/64 px.
-    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.size))) else {
-        found.error("BV5001", "font-size: ${s.size}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
+    let .Ok(m) = (try face.font.line_metrics(font.page_size(s.letter_size()))) else {
+        found.error("BV5001", "font-size: ${s.letter_size()}px", "this font size is not supported", look.source, "Use a size from 0 to ${font.MAX_SIZE / font.ONE}px.")
         return false
     }
     look.ascent = m.ascent / UNIT
     look.descent = m.descent / UNIT
     let height = match s.line_height {
         .Normal => m.normal_height() / UNIT,
-        .Times(n) => times_size(n, s.size),
+        .Times(n) => times_size(n, s.letter_size()),
         .Px(px) => units(rounded(px)),
     }
     let (up, down) = split_height(height, look.ascent, look.descent)
     look.up = up
     look.down = down
+    // To the nearest unit. Measured at 1,560 sizes and fonts, some of them in `testdata/inline.txt`.
+    if face.font.x_height() is .Some(x) {
+        let em = face.font.units_per_em() * UNIT
+        look.middle = .Some((x * look.size + em).div_floor(2 * em))
+    }
     true
 }
 
@@ -331,6 +691,9 @@ priv fn times_size(n: f64, size: f64) -> i64 {
     // Without a size, a number can still be too large for 32 bits.
     if size == 0.0 { 0 } else { units(share.to_f64() / 100.0) }
 }
+
+/// How to get rid of the font that a line with nothing but images has.
+priv const NO_TEXT: str = "The height of a line depends on its font, also around an image. Give the image `display: block`, or name a loaded font in `fontFamily` of the element around it."
 
 /// Units of `font` in one of layout.
 priv const UNIT: i64 = 1024
@@ -370,6 +733,9 @@ priv struct End {
     /// Where the text ends that the last glyph depends on.
     past: u64
     next: u64
+    /// The first part that has nothing to do with this line. All loops over the parts of a line end there, and
+    /// the budget counts the parts up to there.
+    stop: u64
     /// Where glyphs start that have the letter spacing of another look, and which.
     reset: u64
     reset_look: u64
@@ -381,6 +747,11 @@ priv struct End {
     is_kept: bool
     /// Whether the text or a forced break ends here.
     is_last: bool
+    /// Whether the line is too long because of an image at its end.
+    is_image_over: bool = false
+    /// Where the kept spaces at the end of the line start, unless it is 0, and whether glyphs do not reach across.
+    spaces: u64 = 0
+    is_split: bool = false
 }
 
 /// The glyphs of a line from `from`, which is in part `first`. The text up to `past` can move them,
@@ -392,11 +763,8 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
     // The look of the text since `start`, where it ends, and how much of `out` is finished.
     let last: Option<u64> = .None
     let (end, done) = (from, 0u64)
-    for i in first..p.parts.len() {
-        let .Text { look, from: a, to: b, is_apart, .. } = p.parts[i] else {
-            if end_of(p.parts[i]) > past { break }
-            continue
-        }
+    for i in first..line.stop {
+        let .Text { look, from: a, to: b, is_apart, .. } = p.parts[i] else { continue }
         if a >= past { break }
         if last is .Some(l) {
             if a != end || is_apart || is_cut || !is_same_font(p.looks[l], p.looks[look]) {
@@ -419,9 +787,19 @@ priv fn shape(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, line: End, 
     }
     for i in 0..out.len() {
         let .Text { from: a, to: b, .. } = p.parts[out[i].part] else { continue }
-        add_up(p, mut out[i], out[i].from > a, to < b && line.next == to)
+        if line.spaces > out[i].from && line.spaces < out[i].to { round_apart(line.spaces, mut out[i]) } else { add_up(p, mut out[i], out[i].from > a, to < b && line.next == to) }
     }
     .Some(out)
+}
+
+/// At a break, Chromium rounds up the width of kept spaces apart from that of the word before: `testdata/spaces.txt`.
+priv fn round_apart(spaces: u64, mut s: Shaped) {
+    let word = 0i64
+    for g in s.glyphs { if s.from + g.at < spaces { word += g.advance } }
+    for g in mut s.glyphs {
+        if s.from + g.at >= spaces { g.x += round_up(word) * UNIT - word }
+    }
+    s.width = round_up(word) + round_up(s.exact - word)
 }
 
 /// Chromium keeps the glyphs in the middle of a line, and sets again those at its start that depend on
@@ -477,7 +855,8 @@ priv fn find_safe(faces: Vec<Face>, mut p: Paragraph) {
         let c = code(char).to_u64()
         let from = at
         at = char_end(p.text, from)
-        if c == 0x0A {
+        // Nothing reaches across an image.
+        if c == 0x0A || c == OBJECT.to_u64() {
             p.is_safe[at] = true
             continue
         }
@@ -510,11 +889,26 @@ priv fn char_end(text: str, at: u64) -> u64 {
     end
 }
 
+/// The text as the scripts are found in it. An image or an inline block changes none, as a line feed does not: `scripts-boxes.txt` in
+/// `testdata`. A U+FFFC that the text itself has stays, and is reported. The places of all bytes are the same.
+priv fn text_for_scripts(p: Paragraph) -> str {
+    let out = ""
+    let at = 0u64
+    for part in p.parts {
+        let .Image { from, to, .. } = part else { continue }
+        out.push(p.text[at..from])
+        out.push("\n\n\n")
+        at = to
+    }
+    out.push(p.text[at..])
+    out
+}
+
 /// Spaces and punctuation have the script of the text around them, also if that is in another element or line.
 priv fn find_scripts(mut p: Paragraph) {
     // If a character has a script that `font` does not know, it says so when it sets the text, or else has_scripts() does.
     p.is_joined = Vec.filled(p.text.len(), false)
-    let .Ok(found) = (try font.scripts_of(p.text)) else { return }
+    let .Ok(found) = (try font.scripts_of(text_for_scripts(p))) else { return }
     p.is_joined = font.joined_bytes(p.text, found)
     p.scripts = move found
 }
@@ -523,7 +917,7 @@ priv fn find_scripts(mut p: Paragraph) {
 priv fn has_scripts(p: Paragraph, source: Option<bvideo.contract.SourcePos>, mut found: Findings) -> bool {
     if p.scripts.len() == p.text.len() { return true }
     let message = try {
-        let _ = font.scripts_of(p.text)?
+        let _ = font.scripts_of(text_for_scripts(p))?
         "it has none"
     } catch {
         font.Unsupported { feature, at, codepoint, tag } => font.Unsupported { feature, at, codepoint, tag: tag.clone() }.message(),
@@ -564,7 +958,12 @@ priv fn options_of(k: Look) -> font.ShapeOptions {
 priv fn shape_run(p: Paragraph, faces: Vec<Face>, look: u64, from: u64, to: u64, line: End, first: u64, mut out: Vec<Shaped>, mut found: Findings) -> bool {
     let k = p.looks[look]
     let message = try {
-        let run = set_text(p, faces, k, from, to)?
+        let middle = if line.is_split && line.spaces > from && line.spaces < to { line.spaces } else { to }
+        let run = set_text(p, faces, k, from, middle)?
+        if middle < to {
+            let rest = set_text(p, faces, k, middle, to)?
+            for g in rest.glyphs { run.glyphs.push(font.Glyph { at: g.at + middle - from, x: g.x + run.width, ..g }) }
+        }
         // The next glyph, and where it is without letter spacing.
         let (at, pen) = (0u64, 0i64)
         for i in first..out.len() {

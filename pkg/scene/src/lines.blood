@@ -6,6 +6,8 @@ namespace bvideo.scene
 pub struct Piece {
     /// Place of the text node in the tree.
     pub node: u64
+    /// The element around it, as a place in `Paragraph.looks`.
+    priv look: u64
     pub text: str
     pub color: bvideo.contract.Color
     /// Place in the list of faces.
@@ -15,6 +17,10 @@ pub struct Piece {
     /// Where the text of the node starts on this line, also if other files set the first part of it.
     pub x: i64
     pub baseline: i64
+    /// Top of the line.
+    pub line: i64
+    /// Top of the box of the nearest element that `has_box`, if there is one. The box around the lines does not count.
+    priv top: Option<i64>
     /// From `x` to the end of this piece.
     pub width: i64
     /// Positions count from `x` and the baseline.
@@ -23,83 +29,473 @@ pub struct Piece {
     pub descent: i64
 }
 
-/// The part of an inline element that is on one line. `look` is its place in `Paragraph.looks`.
+/// The part of an inline element that is on one line. `look` is its place in `Paragraph.looks`. Only the first
+/// one has the left border and padding of the element, and only the last one has the right ones.
 @derive(Copy, Eq, Show)
-pub struct Fragment { pub node: u64, pub look: u64, pub x: i64, pub y: i64, pub width: i64, pub height: i64 }
+pub struct Fragment { pub node: u64, pub look: u64, pub x: i64, pub y: i64, pub width: i64, pub height: i64, pub is_first: bool, pub is_last: bool, priv baseline: i64 }
 
 /// The lines of one box.
-pub struct Lines { pub pieces: Vec<Piece> = [], pub fragments: Vec<Fragment> = [] }
+pub struct Lines {
+    pub pieces: Vec<Piece> = []
+    pub fragments: Vec<Fragment> = []
+    priv images: Vec<InlineImage> = []
+    /// Places in `pieces`, sorted by node, and in `fragments`, sorted by look. So what belongs to one of them is found
+    /// without going through all.
+    priv by_node: Vec<u64> = []
+    priv by_look: Vec<u64> = []
+}
 
-/// Bytes of text that count as one step of work.
+/// Sorts the places. To call when nothing is added any more.
+fn Lines.sort_places(mut l: Lines) {
+    let nodes = [p.node for p in l.pieces]
+    let looks = [f.look for f in l.fragments]
+    l.by_node = sorted_places(nodes)
+    l.by_look = sorted_places(looks)
+}
+
+priv fn sorted_places(keys: Vec<u64>) -> Vec<u64> {
+    let out = [at for at in 0..keys.len()]
+    out.sort_by { a, b => keys[a].cmp(keys[b]).then(a.cmp(b)) }
+    out
+}
+
+/// Where the pieces of a text node are in `pieces`, in rising order. Empty if it has none.
+pub fn Lines.pieces_of(l: Lines, node: u64) -> Vec<u64> {
+    let (first, end) = (0u64, l.by_node.len())
+    while first < end {
+        let middle = (first + end) / 2
+        if l.pieces[l.by_node[middle]].node < node { first = middle + 1 } else { end = middle }
+    }
+    let out: Vec<u64> = []
+    while first < l.by_node.len() && l.pieces[l.by_node[first]].node == node {
+        out.push(l.by_node[first])
+        first += 1
+    }
+    out
+}
+
+/// Where the parts of an inline element are in `fragments`, in rising order. Empty if it has none.
+pub fn Lines.fragments_of(l: Lines, look: u64) -> Vec<u64> { l.first_fragments(look, l.by_look.len()) }
+
+/// Not more than `most` of them.
+fn Lines.first_fragments(l: Lines, look: u64, most: u64) -> Vec<u64> {
+    let (first, end) = (0u64, l.by_look.len())
+    while first < end {
+        let middle = (first + end) / 2
+        if l.fragments[l.by_look[middle]].look < look { first = middle + 1 } else { end = middle }
+    }
+    let out: Vec<u64> = []
+    while out.len() < most && first < l.by_look.len() && l.fragments[l.by_look[first]].look == look {
+        out.push(l.by_look[first])
+        first += 1
+    }
+    out
+}
+
+/// An image in a line: its place in the list of boxes, where its border box goes, and where the baseline of
+/// the line is.
+@derive(Copy)
+priv struct InlineImage { box: u64, x: i64, y: i64, baseline: i64 }
+
+/// What takes room in the lines of a paragraph besides its text, at one width of its box: images, inline blocks,
+/// and what is around inline elements.
+priv struct Images {
+    /// In the order of the text.
+    sizes: Vec<ImageSize> = []
+    /// For each look. Empty if no element has any.
+    frames: Vec<Frame> = []
+    /// For each byte of the text, how wide all that is before it, together. Empty if there is nothing.
+    before: Vec<i64> = []
+}
+
+/// Border and padding of an inline element, and its margins.
+@derive(Copy)
+priv struct Frame { inner: Edges = Edges {}, margin: Edges = Edges {} }
+
+fn Images.frame(m: Images, look: u64) -> Frame { if m.frames.is_empty() { Frame {} } else { m.frames[look] } }
+
+/// The size with margins, and the margins at the left and the top. `raise` is the distance that
+/// `vertical-align` has, if it has one, less what an inline block has below its own baseline.
+priv struct ImageSize { width: i64, height: i64 = 0, left: i64 = 0, top: i64 = 0, align: Alignment = .Baseline, raise: i64 = 0 }
+
+/// How far an image reaches up from the baseline, or none if it depends on the rest of the line. `k` is the
+/// element around it. Measured at 1,560 sizes and fonts, some of them in `testdata/inline.txt`.
+fn ImageSize.up(m: ImageSize, k: Look) -> Option<i64> {
+    // To the nearest unit, unlike most lengths. Very small text counts as large as its letters are: recorded.
+    let size = units(rounded(k.style.text.letter_size()))
+    .Some(match m.align {
+        .Baseline | .Raised(_) => m.height + m.raise,
+        .Super => m.height + m.raise + size / 3 + PX,
+        .Sub => m.height + m.raise - size / 5 - PX,
+        .Middle => (k.middle ?? 0) - (-m.height).div_floor(2),
+        .TextTop => k.ascent,
+        .TextBottom => m.height - k.descent,
+        .Top | .Bottom => return .None,
+    })
+}
+
+/// What `vertical-align` adds to the place of an image.
+priv fn raise_of(s: Style) -> i64 {
+    let .Raised(length) = s.vertical_align else { return 0 }
+    resolve(length, match s.text.line_height {
+        // `paragraph` reports a share of it.
+        .Normal => 0,
+        .Times(n) => times_size(n, s.text.letter_size()),
+        .Px(px) => units(rounded(px)),
+    })
+}
+
+/// Shares are of the width `base`.
+priv fn frames_of(p: Paragraph, base: i64) -> Vec<Frame> {
+    // A box without any text has no looks.
+    if !p.looks.any({ k => k.is_framed }) { return [] }
+    let out: Vec<Frame> = [Frame {}]
+    for k in p.looks[1..] {
+        let (b, a) = (borders(k.style), paddings(k.style, base))
+        out.push(Frame { inner: Edges { top: a.top + b.top, right: a.right + b.right, bottom: a.bottom + b.bottom, left: a.left + b.left }, margin: margins(k.style, base) })
+    }
+    out
+}
+
+/// Whether a line surely starts here.
+priv fn starts_line(p: Paragraph, at: u64) -> bool { at == 0 || p.text.byte(at - 1) == 0x0A }
+
+/// Adds up how wide everything is.
+fn Images.add_up(mut m: Images, p: Paragraph) {
+    if m.sizes.is_empty() && m.frames.is_empty() { return }
+    // What is added at each byte. The left side of an element belongs to what is after it, and an element with
+    // nothing in it to what is before it, except at the start of a line.
+    let starts: Vec<u64> = []
+    let more: Vec<i64> = Vec.filled(p.text.len() + 2, 0)
+    for part in p.parts {
+        match part {
+            .Image { to, nth, .. } => more[to] += m.sizes[nth].width,
+            .Open { look, at, is_empty } => {
+                let f = m.frame(look)
+                starts.push(at)
+                more[if is_empty && !starts_line(p, at) { at } else { at + 1 }] += f.margin.left + f.inner.left
+            },
+            .Close { at, look } => {
+                let f = m.frame(look)
+                let start = starts.pop() ?? 0
+                let is_empty = start == at
+                more[if is_empty && starts_line(p, at) { at + 1 } else { at }] += f.margin.right + f.inner.right
+            },
+            _ => {},
+        }
+    }
+    let sum = 0i64
+    for width in more {
+        sum += width
+        m.before.push(sum)
+    }
+}
+
+/// How wide everything between two places in the text is.
+fn Images.between(m: Images, from: u64, to: u64) -> i64 {
+    if m.before.is_empty() { return 0 }
+    let last = m.before.len() - 1
+    m.before[std.num.min(to, last)] - m.before[std.num.min(from, last)]
+}
+
+/// The border box of an inline block, from CSS 2.2 section 10.3.9.
+priv fn width_in_line(boxes: Vec<LayoutBox>, faces: Vec<Face>, parent: u64, at: u64, inside: Inside, mut l: Layout) -> i64 fails { TooComplex } {
+    let s = boxes[at].style
+    let base = Option.Some(inside.width)
+    let frame = borders(s).across() + paddings(s, inside.width).across()
+    if outer(s.width, base, s.border_box, frame) is .Some(w) { return fit_width(s, w, base, frame) }
+    let height = height_for(boxes, parent, at, base_height(inside), inside.width)
+    let widths = child_widths(boxes, faces, at, height, base_height(inside), base, mut l)?
+    fit_width(s, by_contents(if s.width is .Content(fit) { fit } else { .Room }, widths, inside.width - margins(s, inside.width).across()), base, frame)
+}
+
+priv fn images_in(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Images fails { TooComplex } {
+    let out = Images { frames: frames_of(boxes[at].paragraph, inside.width) }
+    for part in boxes[at].paragraph.parts {
+        let .Image { box, .. } = part else { continue }
+        let s = boxes[box].style
+        let margin = margins(s, inside.width)
+        let width = if boxes[box].content is .Image { .. } { Option<i64>.None } else { Option.Some(width_in_line(boxes, faces, at, box, inside, mut l)?) }
+        let done = flow(boxes, faces, box, Space { width, base: inside.width, base_height: base_height(inside), is_late: inside.is_late }, write, mut l)?
+        let below = if done.last is .Some(b) { done.height - b + margin.bottom } else { 0 }
+        out.sizes.push(ImageSize { width: done.width + margin.across(), height: done.height + margin.down(), left: margin.left, top: margin.top, align: s.vertical_align, raise: raise_of(s) - below })
+    }
+    out.add_up(boxes[at].paragraph)
+    out
+}
+
+/// How wide everything besides the text of a line is: what comes up to its last glyph, and what comes after that.
+/// If this `is_fit`, only what has to be on the line counts. A break can come before an element with nothing in
+/// it, and after a space the sides of elements that end there need no room if text follows. At the end of the
+/// text, after an image, or where no space follows, only those count that come at once. Recorded in `testdata/boxes-in-text.txt`.
+priv fn Images.room(m: Images, p: Paragraph, first: u64, from: u64, end: End, is_fit: bool, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let sum = m.between(from, end.seen)
+    if m.frames.is_empty() { return (sum, 0) }
+    sum += m.ended(p, first, from)
+    let is_forced = p.text.byte(end.next - 1) == 0x0A
+    let with_empty = !is_fit || is_forced
+    let last = if is_forced { end.next - 1 } else if !is_fit || end.is_last { end.next } else { end.seen }
+    // After an image a line can end without a space.
+    let is_free = end.is_last || end.seen == end.next || p.text[from..end.seen].ends_with(OBJECT_TEXT)
+    let (is_at_end, is_ended) = (is_fit && !is_forced && is_free, false)
+    let after = 0i64
+    // For each open element, whether it has something before the end.
+    let open: Vec<bool> = []
+    let seen = 0u64
+    for part in p.parts[first..end.stop] {
+        seen += 1
+        match part {
+            .Open { look, at, is_empty } => {
+                if at > last { break }
+                open.push(at < end.seen)
+                if at < end.seen { continue }
+                let f = m.frame(look)
+                let width = f.margin.left + f.inner.left
+                if at == end.seen && is_empty && end.seen > from { sum -= width }
+                if is_at_end { is_ended = true }
+                // Kept spaces have no width there, but the element around them does.
+                if (is_empty && with_empty) || (p.keeps && !is_fit && at < end.next) { after += width }
+            },
+            .Close { at, look } => {
+                if at > last { break }
+                let is_filled = open.pop() ?? true
+                if at < end.seen { continue }
+                let f = m.frame(look)
+                let width = f.margin.right + f.inner.right
+                if at == end.seen && end.seen > from { sum -= width }
+                if is_ended { continue }
+                if is_filled || with_empty { after += width }
+            },
+            .Text { from: start, .. } | .Image { from: start, .. } => if start >= end.next { break },
+            _ => {},
+        }
+    }
+    spend(mut l, seen / STEP)?
+    (sum, after)
+}
+
+/// The right sides of elements that go on from the line before and end at the start of this one, and the sides of
+/// elements with nothing in them there, which `before` counts for the line before. The first is so if there is an element
+/// with nothing in it between them and a forced break, and the second if they are in an element that moved to this line.
+priv fn Images.ended(m: Images, p: Paragraph, first: u64, from: u64) -> i64 {
+    let sum = 0i64
+    // Of the open elements, whether they have nothing in them.
+    let open: Vec<bool> = []
+    let is_start = starts_line(p, from)
+    for part in p.parts[first..] {
+        if end_of(part) > from { break }
+        match part {
+            .Open { look, is_empty, .. } => {
+                if is_empty && !is_start { sum += m.frame(look).margin.left + m.frame(look).inner.left }
+                open.push(is_empty && !is_start)
+            },
+            .Close { look, .. } => if open.pop() ?? true { sum += m.frame(look).margin.right + m.frame(look).inner.right },
+            _ => {},
+        }
+    }
+    sum
+}
+
+/// Whether negative margins let the node that ends here, or goes on, start before the line does. Then a box of no
+/// width has room for some of it.
+priv fn Images.is_drawn_back(m: Images, p: Paragraph, first: u64, from: u64, end: End) -> bool {
+    if m.frames.is_empty() { return false }
+    for part in p.parts[first..end.stop] {
+        let .Text { from: a, to, .. } = part else { continue }
+        if to < end.seen { continue }
+        let start = std.num.max(a, from)
+        return p.pen[start] - p.pen[from] + m.between(from, start + 1) * UNIT < 0
+    }
+    false
+}
+
+/// The right sides of the elements that end right after the forced break at this byte, if there is one. A line does
+/// not need room for them.
+priv fn Images.behind(m: Images, p: Paragraph, first: u64, at: u64) -> i64 {
+    if m.frames.is_empty() || at >= p.text.len() || p.text.byte(at) != 0x0A { return 0 }
+    let sum = 0i64
+    for part in p.parts[first..] {
+        if end_of(part) <= at { continue }
+        if end_of(part) > at + 1 { break }
+        let .Close { look, .. } = part else { break }
+        sum += m.frame(look).margin.right + m.frame(look).inner.right
+    }
+    sum
+}
+
+/// Bytes of text that count as one step of work. The number is ours.
 priv const STEP: u64 = 16
 
 priv fn lines(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, inside: Inside, write: bool, mut l: Layout) -> Filled fails { TooComplex } {
     let p = boxes[at].paragraph
     let s = boxes[at].style.text
+    let images = images_in(boxes, faces, at, inside, write, mut l)?
+    if write && s.wraps {
+        for part in p.parts {
+            if part is .Image { nth, box, .. } && images.sizes[nth].width < 0 {
+                l.found.error("BV5001", "margin", "an image or inline block whose margins make it narrower than nothing is not supported in text that wraps", boxes[box].source, "Use larger margins, or `position: relative` to move it.")
+            }
+        }
+    }
+    // Whether a side beside an absolute box still has to be looked at.
+    let has_sides = write && s.wraps && !images.frames.is_empty() && !p.text.is_empty()
+    if has_sides {
+        // While Chromium measures the narrowest width, it counts such sides in another way.
+        if side_at_box(p) is .Some(look) && inside.width <= line_widths(boxes, faces, at, inside.height, mut l)?.0 {
+            l.found.error("BV5001", "margin, padding or border of an inline element", "it is not supported next to an absolute box if the text is as narrow as its longest word", p.looks[look].source, "Give the text more room, or put the absolute box between two letters.")
+            has_sides = false
+        }
+    }
     let y = 0i64
     let baseline: Option<i64> = .None
+    let last: Option<i64> = .None
     let out = Lines {}
     let line = Cursor { filled: Vec.filled(p.looks.len(), 0) }
     while line.start < p.text.len() {
-        let end = line_end(p, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)?
-        let (piece, fragment) = (out.pieces.len(), out.fragments.len())
+        let end = line_end(p, images, faces, line, if s.wraps { Option.Some(inside.width) } else { .None }, false, mut l)?
+        let (piece, fragment, image) = (out.pieces.len(), out.fragments.len(), out.images.len())
         if write && box_in_way(p, line.part, end) is .Some(source) {
             l.found.error("BV5001", "position: absolute", "a box between a word and the space after it is not supported if the space does not fit on the line", p.box_sources[source], "Put the box before the word, or after the space.")
         }
-        let row = fill_line(p, faces, end, mut line, mut out, mut l)?
+        if has_sides {
+            if side_in_way(p, images, faces, line, end, inside.width, mut l)? is .Some(look) {
+                l.found.error("BV5001", "margin, padding or border of an inline element", "it is not supported on the right side after an absolute box if it does not fit on the line", p.looks[look].source, "Move the absolute box to the start of the element, or make more room.")
+                has_sides = false
+            }
+        }
+        let first = (line.part, line.start)
+        let row = fill_line(p, images, faces, end, mut line, mut out, mut l)?
         if write { check_reach(boxes, at, inside.x.abs() + row.width, mut l) }
-        let free = std.num.max(inside.width - row.width, 0)
+        if write && p.keeps && s.wraps && row.width > inside.width && box_after_spaces(p, images, faces, first, end, inside.width, mut l)? is .Some(source) {
+            l.found.error("BV5001", "position: absolute", "a box between spaces, or between them and a line feed or the end of an element, is not supported if `white-space` keeps the spaces and they do not fit on the line", p.box_sources[source], "Put the box before the word, or remove the spaces.")
+        }
+        if write && p.keeps && s.wraps && row.width > inside.width && has_kerned_spaces(p, images, faces, first, end, mut l)? is .Some(look) {
+            l.found.error("BV5001", "white-space: pre-wrap", "spaces at the end of a line that go on in another element are not supported if the last letter has kerning with them and they do not fit on the line", p.looks[look].source, "Put the spaces into one element, remove them, or set `font-kerning: none`.")
+        }
+        let hanging = if p.keeps && s.wraps { hanging_width(p, images, faces, first, end, row.width - inside.width, mut l)? } else { 0 }
+        let free = std.num.max(inside.width - row.width + hanging, 0)
         let x = inside.x + align_by(s.align, free)
         let base = inside.y + y + row.up
         for i in piece..out.pieces.len() {
             out.pieces[i].x += x
             out.pieces[i].baseline = base
+            out.pieces[i].line = inside.y + y
+            out.pieces[i].top = out.pieces[i].top.map({ move top => top + base })
         }
         for i in fragment..out.fragments.len() {
             out.fragments[i].x += x
             out.fragments[i].y += base
+            out.fragments[i].baseline = base
+        }
+        for i in image..out.images.len() {
+            out.images[i].x += x
+            out.images[i].y += base
+            out.images[i].baseline = base
+            if write {
+                l.placed[out.images[i].box].x = out.images[i].x
+                l.placed[out.images[i].box].y = out.images[i].y
+            }
         }
         if baseline.is_none() { baseline = .Some(base) }
+        last = .Some(base)
         y += row.up + row.down
         if write { check_reach(boxes, at, inside.y.abs() + y, mut l) }
     }
     if write {
         // What is left has no line of its own.
-        let left: Vec<u64> = if line.part < p.parts.len() { line.open.clone() } else { [] }
+        let left: Vec<u64> = if line.part < p.parts.len() { [look for (look, _) in line.open] } else { [] }
         for i in line.part..p.parts.len() {
             if p.parts[i] is .Open { look, .. } { left.push(look) }
         }
         let first = out.fragments.len()
         for look in left {
-            out.fragments.push(Fragment { node: p.looks[look].place, look, x: inside.x + align_by(s.align, inside.width), y: inside.y + y, width: 0, height: 0 })
+            out.fragments.push(Fragment { node: p.looks[look].place, look, x: inside.x + align_by(s.align, inside.width), y: inside.y + y, width: 0, height: 0, is_first: true, is_last: true, baseline: inside.y + y })
         }
         line.nth += 1
         spend(mut l, drop_empty(p, first, mut line, mut out))?
+        out.sort_places()
         l.lines[at] = move out
     }
-    Filled { height: y, baseline, is_through: p.text.is_empty() }
+    Filled { height: y, baseline, last, is_through: p.text.is_empty() }
+}
+
+/// How much of the kept spaces at the end of a line does not count when the line is aligned. `first` is the part and
+/// the place that it starts with, and `over` how much wider it is than its box. At a break that is all of them. On
+/// the last line they count if they have room. If they have none and an absolute box follows, none of them does. If only a part of those in the last node has none, only that does not
+/// count. Recorded in `testdata/spaces.txt`.
+priv fn hanging_width(p: Paragraph, images: Images, faces: Vec<Face>, first: (u64, u64), end: End, over: i64, mut l: Layout) -> i64 fails { TooComplex } {
+    if end.is_last && over <= 0 { return 0 }
+    let seen = end.seen
+    while seen > first.1 && p.text.byte(seen - 1) == ' ' { seen -= 1 }
+    let whole = width_of(p, images, faces, first.0, first.1, end, mut l)?
+    // The sides of elements among the spaces count.
+    let all = whole - width_of(p, images, faces, first.0, first.1, End { seen, ..end }, mut l)? - images.between(seen, end.seen)
+    // An absolute box after them works like a break.
+    if !end.is_last || (seen < end.seen && p.parts[first.0..end.stop].any({ t => t is .Box { at, .. } && at == end.seen })) { return all }
+    let start = seen
+    for part in p.parts[first.0..end.stop] {
+        if part is .Text { from, .. } && from < end.seen { start = std.num.max(start, from) }
+    }
+    let last = whole - width_of(p, images, faces, first.0, first.1, End { seen: start, ..end }, mut l)? - images.between(start, end.seen)
+    if over <= last { over } else { all }
 }
 
 /// Widths of the longest line: when every possible break is taken, and when none is.
-priv fn line_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+/// `height` is what percentages in the height of an image refer to.
+priv fn line_widths(boxes: Vec<LayoutBox>, faces: Vec<Face>, at: u64, height: Option<i64>, mut l: Layout) -> (i64, i64) fails { TooComplex } {
     let p = boxes[at].paragraph
-    let most = longest(p, faces, .None, mut l)?
-    (if boxes[at].style.text.wraps { longest(p, faces, .Some(0), mut l)? } else { most }, most)
+    let (narrow, wide) = (Images { frames: frames_of(p, 0) }, Images { frames: frames_of(p, 0) })
+    for part in p.parts {
+        let .Image { box, .. } = part else { continue }
+        let (a, b) = outer_widths(boxes, faces, at, box, height, mut l)?
+        narrow.sizes.push(ImageSize { width: a })
+        wide.sizes.push(ImageSize { width: b })
+    }
+    narrow.add_up(p)
+    wide.add_up(p)
+    let most = longest(p, wide, faces, .None, mut l)?
+    (longest(p, narrow, faces, if boxes[at].style.text.wraps { Option.Some(0) } else { .None }, mut l)?, most)
 }
 
-priv fn longest(p: Paragraph, faces: Vec<Face>, room: Option<i64>, mut l: Layout) -> i64 fails { TooComplex } {
+priv fn longest(p: Paragraph, images: Images, faces: Vec<Face>, room: Option<i64>, mut l: Layout) -> i64 fails { TooComplex } {
     let width = 0i64
     // Chromium takes the narrowest width from the text as it is set on one line.
     let line = Cursor { is_kept: true }
     while line.start < p.text.len() {
-        let end = line_end(p, faces, line, room, true, mut l)?
-        let own = width_of(p, faces, line.part, line.start, end, mut l)?
+        let end = line_end(p, images, faces, line, room, true, mut l)?
+        let own = width_of(p, images, faces, line.part, line.start, end, mut l)? - images.between(line.start, end.seen)
         if room.is_some() { own += rounded_places(p, faces, line, end, mut l.found) }
+        let others = images.room(p, line.part, line.start, end, false, mut l)?
+        own += match tail_of(p, images, line) {
+            .Some(to) if room.is_some() => images.between(line.start, to) + images.behind(p, line.part, to),
+            _ => others.0 + others.1 + images.behind(p, line.part, end.next - 1),
+        }
         width = std.num.max(width, own)
         line.start = end.next
         while line.part < p.parts.len() && end_of(p.parts[line.part]) <= end.next { line.part += 1 }
     }
     width
+}
+
+/// The end of the node that a line starts in, if a line can also end there and nothing before the text takes room.
+/// For the narrowest width, Chromium puts all words of such a node in one place, and adds the sides of the
+/// elements that end after it. Recorded in `testdata/boxes-in-text.txt`.
+priv fn tail_of(p: Paragraph, images: Images, line: Cursor) -> Option<u64> {
+    if images.frames.is_empty() { return .None }
+    for part in p.parts[line.part..] {
+        match part {
+            .Text { from, to, .. } => {
+                if to <= line.start { continue }
+                if from >= line.start && images.between(line.start, from + 1) != 0 { return .None }
+                // A space there has no effect at the end of a line.
+                let end = if is_space_at(p, to) { to + 1 } else { to }
+                return if end == p.text.len() || p.text.byte(end) == 0x0A || p.node_breaks[to] { Option.Some(to) } else { .None }
+            },
+            .Image { .. } => return .None,
+            _ => {},
+        }
+    }
+    .None
 }
 
 /// How much wider the narrowest width is than the line. Chromium takes it from the places where the
@@ -117,7 +513,12 @@ priv fn rounded_places(p: Paragraph, faces: Vec<Face>, line: Cursor, end: End, m
 }
 
 priv fn end_of(part: Part) -> u64 {
-    match part { .Text { to, .. } => to, .Open { at, .. } | .Close { at } | .Blank { at } | .Box { at, .. } => at }
+    match part { .Text { to, .. } | .Image { to, .. } => to, .Open { at, .. } | .Close { at, .. } | .Blank { at } | .Box { at, .. } => at }
+}
+
+/// Whether this starts after a place. Nothing from there on matters for a line that ends at that place.
+priv fn begins_after(part: Part, at: u64) -> bool {
+    match part { .Text { from, .. } | .Image { from, .. } => from > at, _ => end_of(part) > at }
 }
 
 /// Where the next line starts.
@@ -125,8 +526,8 @@ priv struct Cursor {
     start: u64 = 0
     /// The first part that is not finished.
     part: u64 = 0
-    /// Looks of the elements that started on earlier lines and go on.
-    open: Vec<u64> = []
+    /// Looks of the elements that started on earlier lines and go on, and whether they have nothing there.
+    open: Vec<(u64, bool)> = []
     /// Whether it is never set alone, see `is_alone`.
     is_kept: bool = false
     /// The line, counted from 1, and for each look the last line that had something of it. So nothing has to be
@@ -137,71 +538,100 @@ priv struct Cursor {
 
 /// The last break where the line still fits, or the first one if none does. Without `room` only
 /// forced breaks count.
-priv fn line_end(p: Paragraph, faces: Vec<Face>, line: Cursor, room: Option<i64>, is_narrowest: bool, mut l: Layout) -> End fails { TooComplex } {
+priv fn line_end(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, room: Option<i64>, is_narrowest: bool, mut l: Layout) -> End fails { TooComplex } {
     let from = line.start
     // While Chromium measures the narrowest width, every line starts at the left.
     let is_left = p.looks[0].style.text.align == .Left || is_narrowest
     let ends: Vec<End> = []
+    let stop = line.part
     for next in from + 1..p.text.len() + 1 {
         let is_last = next == p.text.len() || p.text.byte(next - 1) == 0x0A
         if !is_last && (room.is_none() || !(if is_narrowest { p.node_breaks[next] } else { p.breaks[next] }) || keeps_hyphen(p.text, from, next)) { continue }
+        if !is_last && is_over_before_image(p, images, line.part, from, next, room ?? 0) { continue }
         let seen = next
-        while seen > from && (p.text.byte(seen - 1) == 0x20 || p.text.byte(seen - 1) == 0x0A) { seen -= 1 }
-        ends.push(End { seen, past: seen, next, reset: seen, reset_look: 0, is_over: false, is_doubtful: false, is_kept: line.is_kept, is_last })
-        if is_last || p.pen[seen] - p.pen[from] > (room ?? 0) * UNIT { break }
+        while seen > from && ((p.text.byte(seen - 1) == 0x20 && !(p.keeps && room.is_none())) || p.text.byte(seen - 1) == 0x0A) { seen -= 1 }
+        // Kept spaces move the last glyph.
+        let past = if !p.keeps { seen } else if p.text.byte(next - 1) == 0x0A { next - 1 } else { next }
+        while stop < p.parts.len() && !begins_after(p.parts[stop], next) { stop += 1 }
+        ends.push(End { seen, past, next, stop, reset: seen, reset_look: 0, is_over: false, is_doubtful: false, is_kept: line.is_kept, is_last })
+        // Images may be too wide by one unit, see below.
+        let most = (room ?? 0) + if images.before.is_empty() { 0 } else { 1 }
+        if is_last || p.pen[seen] - p.pen[from] > (most - images.between(from, seen)) * UNIT { break }
     }
     let i = ends.len() - 1
     // See `width_alone`.
     let is_free = false
-    spend(mut l, (ends[i].next - from) / STEP)?
+    spend(mut l, (ends[i].next - from + stop - line.part) / STEP)?
     if room is .Some(most) {
         let is_too_long = false
         while true {
-            let alone: Option<i64> = if ends[i].is_last || line.is_kept { .None } else { width_alone(p, line.part, from, ends[i].seen, ends[i].next) }
+            let alone: Option<i64> = if ends[i].is_last || line.is_kept { .None } else { width_alone(p, line.part, ends[i].stop, from, ends[i].seen, ends[i].next) }
             is_free = alone.is_some()
             if !ends[i].is_last {
                 let (seen, next) = (ends[i].seen, ends[i].next)
-                // The narrowest width is measured without setting anything again.
-                ends[i].past = if is_free { seen } else if is_narrowest && seen == next { char_end(p.text, next) } else { past_of(p, line.part, from, seen, next, is_left, is_narrowest, false) }
+                // The narrowest width is measured without setting anything again, unless a negative margin makes room.
+                ends[i].past = if is_free { seen } else if is_narrowest && seen == next && !images.is_drawn_back(p, line.part, from, ends[i]) { char_end(p.text, next) } else { past_of(p, line.part, ends[i].stop, from, seen, next, is_left, is_narrowest, false) }
             }
-            spend(mut l, 1 + (ends[i].next - from) / STEP)?
+            spend(mut l, 1 + (ends[i].next - from + ends[i].stop - line.part) / STEP)?
             let shaped = shape(p, faces, line.part, from, ends[i], mut l.found) ?? []
             let own = 0i64
             for s in shaped { own += s.width }
+            let (before, after) = images.room(p, line.part, from, ends[i], true, mut l)?
+            let (extra, least) = if p.keeps && !is_narrowest { sides_after_spaces(p, images, faces, line.part, from, ends[i], most + 1, mut l)? } else { (0i64, 0i64) }
+            after -= extra
+            // What is after the last glyph never makes room for it.
+            let others = before + std.num.max(after, 0)
+            own = std.num.max(own + others, least)
             // What the line takes, and the room that Chromium wants for it.
-            let width = alone ?? own
+            let width = if alone is .Some(w) { w + others } else { own }
             if alone.is_none() && !shaped.is_empty() {
                 let last = shaped[shaped.len() - 1]
                 width += needed_width(p, last, if i == 0 || ends[i].is_last { last.to } else { ends[i - 1].next }) - last.width
             }
+            width = std.num.max(width, least)
             is_too_long = width > most + 1
             // The width of `width_alone` only helps if it is shorter by a pixel or more.
             let is_near = own > most + 1 && own - width < PX
             // Every width is rounded up, and Chromium makes up for that with one unit.
-            ends[i].is_doubtful = is_too_long || is_near || is_space_too_wide(p, faces, line.part, ends[i], most + 1 - width, is_left, is_narrowest, mut l)?
+            ends[i].is_doubtful = is_too_long || is_near || is_space_too_wide(p, images, faces, line.part, ends[i], most + 1 - width, is_left, is_narrowest, mut l)?
             if i == 0 || !ends[i].is_doubtful { break }
             // From here Chromium goes back to the same place.
             if !is_too_long && element_at(p, line.part, ends[i]) is .Some((_, .Some(_))) { break }
             // A break that fits only as long as the text after it moves its last glyph is tried and
             // given up. Then a space before it in the same node is taken away with its effect.
             let end = ends[i]
-            if is_left && end.seen == end.next && !end.is_last && is_within(p, line.part, ends[i - 1].next, end.next) {
-                is_left = width_of(p, faces, line.part, from, End { past: char_end(p.text, end.next), ..end }, mut l)? > most + 1
+            if is_left && end.seen == end.next && !end.is_last && is_within(p, line.part, end.stop, ends[i - 1].next, end.next) {
+                is_left = width_of(p, images, faces, line.part, from, End { past: char_end(p.text, end.next), ..end }, mut l)? > most + 1
             }
             i -= 1
         }
         ends[i].is_over = is_too_long
+        ends[i].is_image_over = is_too_long && p.text[from..ends[i].seen].ends_with(OBJECT_TEXT)
         let end = ends[i]
         if !end.is_last && end.seen < end.next {
-            let is_room = width_of(p, faces, line.part, from, End { seen: end.next, past: char_end(p.text, end.next), reset: end.next, ..end }, mut l)? <= most + 1
+            let is_room = width_of(p, images, faces, line.part, from, End { seen: end.next, past: char_end(p.text, end.next), reset: end.next, ..end }, mut l)? <= most + 1
             ends[i].is_over = !is_room
             if is_room || is_too_long {
-                if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, from, end.seen, end.next, is_left, is_narrowest, true) }
+                if !is_free || ends_node(p, line.part, end) { ends[i].past = past_of(p, line.part, ends[i].stop, from, end.seen, end.next, is_left, is_narrowest, true) }
                 if ends[i].past == end.seen { find_reset(p, line.part, from, mut ends[i], mut l)? }
             }
         }
     }
+    if room is .Some(most) && p.keeps && !is_narrowest { ends[i] = with_spaces(p, images, faces, line.part, from, ends[i], most + 1, mut l)? }
     ends[i]
+}
+
+/// Whether a line starts with an image and has no room even for the sides of the elements around it. Then it does
+/// not end between the image and a <br>, unless an absolute box comes right after the image. See
+/// `allow_before_forced`.
+priv fn is_over_before_image(p: Paragraph, images: Images, first: u64, from: u64, next: u64, room: i64) -> bool {
+    if p.text.byte(next) != 0x0A || p.text[from..next].trim_end_view() != OBJECT_TEXT || images.between(from, from + 1) <= room + 1 { return false }
+    for part in p.parts[first..] {
+        if end_of(part) <= from { continue }
+        if begins_after(part, next) { break }
+        match part { .Box { .. } => return false, .Open { at, .. } if at > from => return true, _ => {} }
+    }
+    true
 }
 
 /// Whether a space at the end of a line keeps its effect on the text around it, which is in this part.
@@ -213,13 +643,70 @@ priv fn keeps_space(p: Paragraph, part: u64, is_left: bool, is_narrowest: bool) 
     if p.parts[part] is .Text { look, .. } { !p.looks[look].is_decorated } else { true }
 }
 
+/// Sides of elements after the kept spaces at the end of a line need no room: the first value is how much of what
+/// `Images.room` counts that is. But if the first of them are a node of their own, and have room, the line has to
+/// be as wide as with both, which is the second value. Recorded in `testdata/spaces.txt`.
+priv fn sides_after_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: u64, from: u64, end: End, room: i64, mut l: Layout) -> (i64, i64) fails { TooComplex } {
+    let is_forced = p.text.byte(end.next - 1) == 0x0A
+    let stop = if is_forced { end.next - 1 } else { end.next }
+    if stop == end.seen { return (0, 0) }
+    for part in p.parts[first..end.stop] {
+        if part is .Text { from: a, to, .. } && a == end.seen && to <= stop {
+            let sides = images.right_at(p, first, to, false)
+            if sides == 0 { break }
+            let spaces = width_of(p, images, faces, first, from, End { seen: to, past: to, reset: to, ..end }, mut l)? - images.right_at(p, first, to, true)
+            if spaces <= room { return (0, spaces + sides) }
+        }
+    }
+    (if end.is_last { images.right_at(p, first, stop, is_forced) } else { 0 }, 0)
+}
+
+/// Adds the kept spaces to the end of a line, also where they have no room. If Chromium breaks a node after a word, or
+/// only the spaces at the end of a node have no room, it rounds up the width of the word and of the spaces apart. It
+/// also sets the word again without them if they have no effect, see `keeps_space`, or if every place in the
+/// word depends on the text around it. Recorded in `testdata/spaces.txt`.
+priv fn with_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: u64, from: u64, end: End, room: i64, mut l: Layout) -> End fails { TooComplex } {
+    let seen = if p.text.byte(end.next - 1) == 0x0A { end.next - 1 } else { end.next }
+    // Without any, the last glyph is as in other text.
+    if seen == end.seen { return end }
+    // The next letter moves the last space.
+    let whole = End { seen, past: if end.is_last { seen } else { char_end(p.text, seen) }, reset: seen, is_over: false, ..end }
+    let is_over = width_of(p, images, faces, first, from, whole, mut l)? - images.right_at(p, first, seen, true) > room
+    // What starts after them then stays on the line, as with a space that collapses.
+    if !end.is_last { whole.is_over = is_over }
+    // The node that the break is in, if the word is there too.
+    let node: Option<u64> = .None
+    for i in first..end.stop {
+        if p.parts[i] is .Text { from: a, to, .. } && to >= seen {
+            if a < end.seen { node = .Some(i) } else if !end.is_last && to > end.next {
+                // If they have room, the first one is like a word, and the others come after it.
+                let keeps = keeps_space(p, i, p.looks[0].style.text.align == .Left, false)
+                let has_room = if keeps || seen > a + 1 { !is_over } else { width_of(p, images, faces, first, from, End { past: seen, ..whole }, mut l)? <= room }
+                let others = seen - a - if has_room { 1 } else { 0 }
+                return End { past: if keeps || others == 1 { whole.past } else { seen }, spaces: if has_room { a + 1 } else { 0 }, ..whole }
+            }
+            break
+        }
+    }
+    let .Some(i) = node else { return whole }
+    let is_inside = !end.is_last && end_of(p.parts[i]) > end.next
+    if !is_inside {
+        let is_short = is_over && width_of(p, images, faces, first, from, End { past: seen, reset: end.seen, ..end }, mut l)? <= room
+        if !is_short { return whole }
+    }
+    let keeps = !is_inside || keeps_space(p, i, p.looks[0].style.text.align == .Left, false)
+    let is_split = !keeps || (!p.is_safe[from] && p.next_safe[from] > end.seen)
+    // Several spaces that lose their effect are also apart from the next letter.
+    End { past: if !keeps && seen > end.seen + 1 { seen } else { whole.past }, spaces: end.seen, is_split, ..whole }
+}
+
 /// If the space at a break does not keep its effect and starts an element, Chromium goes back one more
 /// break if the space has room only as long as the text after it moves it.
-priv fn is_space_too_wide(p: Paragraph, faces: Vec<Face>, first: u64, end: End, room: i64, is_left: bool, is_narrowest: bool, mut l: Layout) -> bool fails { TooComplex } {
+priv fn is_space_too_wide(p: Paragraph, images: Images, faces: Vec<Face>, first: u64, end: End, room: i64, is_left: bool, is_narrowest: bool, mut l: Layout) -> bool fails { TooComplex } {
     let .Some((part, _)) = element_at(p, first, end) else { return false }
     if keeps_space(p, part, is_left, is_narrowest) { return false }
     if p.pen[end.next] - p.pen[end.seen] > room * UNIT { return false }
-    width_of(p, faces, part, end.seen, End { seen: end.next, past: end.next, reset: end.next, ..end }, mut l)? > room
+    width_of(p, images, faces, part, end.seen, End { seen: end.next, past: end.next, reset: end.next, ..end }, mut l)? > room
 }
 
 /// The text that starts with the space at a break, if there is more of it and an element starts right
@@ -235,12 +722,19 @@ priv fn element_at(p: Paragraph, first: u64, end: End) -> Option<(u64, Option<u6
     // Whether that place moves on behind an element with nothing in it that comes next.
     // The start of an element or a box right behind the start of another one ends that.
     let (moves, is_second) = (false, false)
-    for i in first..p.parts.len() {
+    for i in first..end.stop {
         match p.parts[i] {
             .Text { from, to, .. } => {
                 if from >= end.seen {
                     return if is_open && from == end.seen && end.next < to { Option.Some((i, back)) } else { .None }
                 }
+                closed = 0
+                back = .None
+                moves = false
+                is_open = false
+            },
+            .Image { from, .. } => {
+                if from >= end.seen { return .None }
                 closed = 0
                 back = .None
                 moves = false
@@ -281,8 +775,8 @@ priv fn element_at(p: Paragraph, first: u64, end: End) -> Option<(u64, Option<u6
 /// node ends there are exceptions. `is_whole` says that
 /// Chromium did not have to look for a break in the node: it fits with the space at its end, or it
 /// has no break. See also `width_alone`.
-priv fn past_of(p: Paragraph, first: u64, from: u64, seen: u64, next: u64, is_left: bool, is_narrowest: bool, is_whole: bool) -> u64 {
-    for i in first..p.parts.len() {
+priv fn past_of(p: Paragraph, first: u64, stop: u64, from: u64, seen: u64, next: u64, is_left: bool, is_narrowest: bool, is_whole: bool) -> u64 {
+    for i in first..stop {
         let .Text { from: a, to: b, .. } = p.parts[i] else { continue }
         if b < next { continue }
         let keeps = keeps_space(p, i, is_left, is_narrowest)
@@ -298,7 +792,7 @@ priv fn past_of(p: Paragraph, first: u64, from: u64, seen: u64, next: u64, is_le
 
 /// Whether the space at a break is the end of the node that the last glyph is in.
 priv fn ends_node(p: Paragraph, first: u64, end: End) -> bool {
-    for i in first..p.parts.len() {
+    for i in first..end.stop {
         if p.parts[i] is .Text { from, to, .. } && to >= end.next { return to == end.next && from < end.seen && end.seen < end.next }
     }
     false
@@ -309,8 +803,8 @@ priv fn ends_node(p: Paragraph, first: u64, end: End) -> bool {
 /// fits, Chromium takes the width it has among the other text of its node. If the rest of the node has
 /// no such place either, it adds what the end of the node would be longer without the next one. This
 /// returns that width, or none for other lines.
-priv fn width_alone(p: Paragraph, first: u64, from: u64, seen: u64, next: u64) -> Option<i64> {
-    for i in first..p.parts.len() {
+priv fn width_alone(p: Paragraph, first: u64, stop: u64, from: u64, seen: u64, next: u64) -> Option<i64> {
+    for i in first..stop {
         let .Text { from: a, to: b, .. } = p.parts[i] else { continue }
         if b < next && b < seen { continue }
         // The space can also be in another node than the last glyph.
@@ -355,7 +849,7 @@ priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End, mut l: Lay
     let around: Option<u64> = .None
     let (now, depth) = (0u64, 0u64)
     let stop = box_stop(p, first, end, mut l)?
-    for i in first..p.parts.len() {
+    for i in first..end.stop {
         if around.is_some() && stop == .Some(i) {
             around = .Some(now)
             break
@@ -380,6 +874,10 @@ priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End, mut l: Lay
                 now = p.looks[now].parent
                 if depth > 0 { depth -= 1 } else { around = .Some(now) }
             },
+            .Image { .. } => {
+                if around.is_some() { break }
+                continue
+            },
             .Blank { .. } | .Box { .. } => {},
         }
         if end.is_over && around.is_some() {
@@ -393,20 +891,24 @@ priv fn find_reset(p: Paragraph, first: u64, from: u64, mut end: End, mut l: Lay
 }
 
 /// Whether two places are in the same node, and more of it follows.
-priv fn is_within(p: Paragraph, first: u64, from: u64, to: u64) -> bool {
-    for i in first..p.parts.len() {
+priv fn is_within(p: Paragraph, first: u64, stop: u64, from: u64, to: u64) -> bool {
+    for i in first..stop {
         if p.parts[i] is .Text { from: a, to: b, .. } && b > from { return a < from && to < b }
     }
     false
 }
 
 /// The width of a line which starts at `from` in part `first`.
-priv fn width_of(p: Paragraph, faces: Vec<Face>, first: u64, from: u64, end: End, mut l: Layout) -> i64 fails { TooComplex } {
-    spend(mut l, 1 + (end.next - from) / STEP)?
-    let width = 0i64
+priv fn width_of(p: Paragraph, images: Images, faces: Vec<Face>, first: u64, from: u64, end: End, mut l: Layout) -> i64 fails { TooComplex } {
+    spend(mut l, 1 + (end.next - from + end.stop - first) / STEP)?
+    let width = images.between(from, end.seen)
     for s in shape(p, faces, first, from, end, mut l.found) ?? [] { width += s.width }
     width
 }
+
+/// An image at the top or the bottom of its line, and its place in `Lines.images`.
+@derive(Copy)
+priv struct EdgeImage { at: u64, height: i64, is_top: bool }
 
 /// What a line takes up, measured from its baseline.
 @derive(Copy)
@@ -417,8 +919,42 @@ fn Row.reach(mut r: Row, k: Look) {
     r.down = std.num.max(r.down, k.down)
 }
 
+/// With an image at the top or the bottom of the line, that edge of the line also counts borders above and below the
+/// text of an element, but not its padding: the height of its line is spread around both. An element with nothing
+/// in it on this line has no effect: `line.filled` says which have text, an image, a <br>, an absolute box or another
+/// element that is there. Found by recording, see `testdata/boxes-in-text.txt`.
+fn Row.reach_borders(mut r: Row, p: Paragraph, edges: Vec<EdgeImage>, on_line: [Fragment], line: Cursor) {
+    if edges.is_empty() { return }
+    let has_top = edges.any({ e => e.is_top })
+    let has_bottom = edges.any({ e => !e.is_top })
+    for f in on_line {
+        let look = f.look
+        if line.filled[look] != line.nth { continue }
+        let border = borders(p.looks[look].style)
+        if border.down() == 0 { continue }
+        let (ascent, descent, height) = (p.looks[look].ascent, p.looks[look].descent, p.looks[look].up + p.looks[look].down)
+        let up = ascent + border.top + ((height - ascent - descent - border.down()) / 2).div_floor(PX) * PX
+        if has_top { r.up = std.num.max(r.up, up) }
+        if has_bottom { r.down = std.num.max(r.down, height - up) }
+    }
+}
+
+/// Makes room for the images at the top and the bottom of the line, and places them. The highest one moves
+/// the other edge, and then the others have room too.
+fn Row.fit(mut r: Row, edges: Vec<EdgeImage>, mut out: Lines) {
+    let highest: Option<EdgeImage> = .None
+    for e in edges {
+        if highest is .Some(h) && h.height >= e.height { continue }
+        highest = .Some(e)
+    }
+    if highest is .Some(h) && h.height > r.up + r.down {
+        if h.is_top { r.down = h.height - r.up } else { r.up = h.height - r.down }
+    }
+    for e in edges { out.images[e.at].y += if e.is_top { -r.up } else { r.down - e.height } }
+}
+
 /// Puts the parts of a line next to each other, and moves on to the next line.
-priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mut out: Lines, mut l: Layout) -> Row fails { TooComplex } {
+priv fn fill_line(p: Paragraph, images: Images, faces: Vec<Face>, end: End, mut line: Cursor, mut out: Lines, mut l: Layout) -> Row fails { TooComplex } {
     let row = Row { up: p.looks[0].up, down: p.looks[0].down }
     let is_forced = p.text.byte(end.next - 1) == 0x0A
     // If Chromium finds no earlier break, it goes back to a place in front of the space. The next line
@@ -429,6 +965,11 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
         back = .Some(place)
         line.is_kept = p.parts[place..next].any({ k => k is .Open { .. } })
     }
+    if end.is_image_over && !is_forced {
+        let image = line.part
+        while image < p.parts.len() && !(p.parts[image] is .Image { .. } && end_of(p.parts[image]) == end.seen) { image += 1 }
+        back = start_after(p, image + 1, end.next, false)
+    }
     // The open elements, and which fragments are theirs.
     let open: Vec<(u64, u64)> = []
     let later: Vec<u64> = []
@@ -436,10 +977,14 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
     let done = 0u64
     let stop = if back.is_some() { back } else { box_stop(p, line.part, end, mut l)? }
     // The first fragment of the line, and the elements that have something on it.
-    let first = out.fragments.len()
+    let (first, first_piece) = (out.fragments.len(), out.pieces.len())
     line.nth += 1
+    // The elements that have an absolute box in them there.
+    let beside: Vec<u64> = []
     let is_ended = false
-    for look in std.mem.take(mut line.open) { open.push((look, start_fragment(p.looks[look], look, mut row, mut out))) }
+    // Images that go to the top or the bottom of the line, and their place in `out`.
+    let edges: Vec<EdgeImage> = []
+    for (look, is_first) in std.mem.take(mut line.open) { open.push((look, start_fragment(p.looks[look], look, images.frame(look), is_first, mut row, mut out))) }
     while line.part < p.parts.len() && line.part != (stop ?? p.parts.len()) {
         if is_forced && !is_ended && end_of(p.parts[line.part]) >= end.next {
             is_ended = true
@@ -450,13 +995,27 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
                 if from >= end.next { break }
                 if done < shaped.len() {
                     let s = shaped[done]
-                    let k = p.looks[look]
-                    write_pieces(p, faces, s, k, node, mut row, mut out)
+                    // A space that ended the line before can be in an element that moved to this one.
+                    if s.from < s.to { write_pieces(p, images, faces, s, node, look, p.keeps && out.pieces.len() > first_piece, mut row, mut out) }
                     row.width += s.width
                     done += 1
                     line.filled[look] = line.nth
                 }
                 if to > end.next { break }
+            },
+            .Image { look, from, box, nth, .. } => {
+                if from >= end.next { break }
+                let size = images.sizes[nth]
+                let up = size.up(p.looks[look])
+                if up is .Some(up) {
+                    row.up = std.num.max(row.up, up)
+                    row.down = std.num.max(row.down, size.height - up)
+                } else {
+                    edges.push(EdgeImage { at: out.images.len(), height: size.height, is_top: size.align == .Top })
+                }
+                out.images.push(InlineImage { box, x: row.width + size.left, y: size.top - (up ?? 0), baseline: 0 })
+                row.width += size.width
+                line.filled[look] = line.nth
             },
             .Open { look, at, is_empty } => {
                 // An element moves to the next line together with the text in it, but if the space
@@ -467,15 +1026,23 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
                     line.part += 1
                     continue
                 }
-                for outer in later { row.reach(p.looks[outer]) }
-                open.push((look, start_fragment(p.looks[look], look, mut row, mut out)))
+                // What stays behind has the elements around it with it.
+                for outer in std.mem.take(mut later) { open.push((outer, start_fragment(p.looks[outer], outer, images.frame(outer), true, mut row, mut out))) }
+                open.push((look, start_fragment(p.looks[look], look, images.frame(look), true, mut row, mut out)))
             },
-            .Close { at } => {
+            .Close { at, .. } => {
                 if at > end.next { break }
                 let (_, i) = open.pop() ?? break
+                let f = images.frame(out.fragments[i].look)
+                row.width += f.inner.right
                 out.fragments[i].width = row.width - out.fragments[i].x
+                out.fragments[i].is_last = true
+                row.width += f.margin.right
             },
-            .Box { at, .. } => if at > end.next { break },
+            .Box { at, .. } => {
+                if at > end.next { break }
+                if !open.is_empty() { beside.push(open[open.len() - 1].0) }
+            },
             .Blank { at } => {
                 if at > end.next { break }
                 // With it, the elements around it start here.
@@ -486,19 +1053,24 @@ priv fn fill_line(p: Paragraph, faces: Vec<Face>, end: End, mut line: Cursor, mu
     }
     for (look, i) in open {
         out.fragments[i].width = row.width - out.fragments[i].x
-        line.open.push(look)
+        line.open.push((look, false))
     }
     if is_forced && !is_ended {
         for (look, _) in open { line.filled[look] = line.nth }
     }
     spend(mut l, drop_empty(p, first, mut line, mut out))?
-    for look in later { line.open.push(look) }
+    for look in beside { line.filled[look] = line.nth }
+    row.reach_borders(p, edges, out.fragments[first..], line)
+    row.fit(edges, mut out)
+    for look in later { line.open.push((look, true)) }
     line.start = end.next
     row
 }
 
-/// One piece for each file that sets a part of the text.
-priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u64, mut row: Row, mut out: Lines) {
+/// One piece for each file that sets a part of the text. What comes next of a node goes on in the piece that it has on
+/// this line already, if the same file sets it. See `add_text`.
+priv fn write_pieces(p: Paragraph, images: Images, faces: Vec<Face>, s: Shaped, node: u64, look: u64, has_one: bool, mut row: Row, mut out: Lines) {
+    let k = p.looks[look]
     let (from, first, pen) = (s.from, 0u64, 0i64)
     while from < s.to {
         let to = file_end(p, from, s.to)
@@ -509,7 +1081,10 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
             last += 1
         }
         let glyphs = [font.Glyph { at: s.from + g.at - from, ..g } for g in s.glyphs[first..last]]
-        out.pieces.push(Piece { node, text: p.text[from..to].clone(), color: k.style.text.color, face, size: k.size, x: row.width, baseline: 0, width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+        let width = if to == s.to { s.width } else { round_up(pen) }
+        if from > s.from || !join_piece(glyphs, face, width, p.text[from..to], node, row.width, has_one, mut out) {
+            out.pieces.push(Piece { node, look, text: p.text[from..to].clone(), color: k.style.text.color, face, size: k.size, x: row.width, baseline: 0, line: 0, top: top_of(p, images, look), width, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+        }
         if face != k.face && k.style.text.line_height == .Normal { reach_file(faces[face], k, mut row) }
         from = to
         first = last
@@ -519,20 +1094,165 @@ priv fn write_pieces(p: Paragraph, faces: Vec<Face>, s: Shaped, k: Look, node: u
 /// With `line-height: normal`, every file that a line uses makes room for itself.
 priv fn reach_file(face: Face, k: Look, mut row: Row) {
     // The size is good, as the first file of the element has it.
-    let .Ok(m) = (try face.font.line_metrics(font.page_size(k.style.text.size))) else { return }
+    let .Ok(m) = (try face.font.line_metrics(k.size)) else { return }
     let (up, down) = split_height(m.normal_height() / UNIT, m.ascent / UNIT, m.descent / UNIT)
     row.up = std.num.max(row.up, up)
     row.down = std.num.max(row.down, down)
+}
+
+/// Adds what comes next of a node to the piece that it has on this line already. See `add_text`.
+priv fn join_piece(glyphs: Vec<font.Glyph>, face: u64, width: i64, text: str, node: u64, x: i64, has_one: bool, mut out: Lines) -> bool {
+    if !has_one { return false }
+    let at = out.pieces.len() - 1
+    if out.pieces[at].node != node || out.pieces[at].face != face { return false }
+    // Both start at a whole unit.
+    let start = (x - out.pieces[at].x) * UNIT
+    let before = out.pieces[at].text.len()
+    for g in glyphs { out.pieces[at].glyphs.push(font.Glyph { at: g.at + before, x: g.x + start, ..g }) }
+    out.pieces[at].text.push(text)
+    out.pieces[at].width = x - out.pieces[at].x + width
+    true
 }
 
 /// An absolute box between the last glyph of a line and a space that has no room, as its place in
 /// `box_sources`. Chromium then gives some elements around it no place at all.
 priv fn box_in_way(p: Paragraph, first: u64, end: End) -> Option<u64> {
     if !end.is_over || end.seen == end.next || end.next == p.text.len() || p.text.byte(end.next - 1) == 0x0A { return .None }
-    for i in first..p.parts.len() {
+    for i in first..end.stop {
         match p.parts[i] {
-            .Text { from, .. } => if from >= end.seen { return .None },
-            .Box { at, source } => if at == end.seen { return .Some(source) },
+            .Text { from, .. } | .Image { from, .. } => if from >= end.seen { return .None },
+            .Box { at, source, .. } => if at == end.seen { return .Some(source) },
+            _ => {},
+        }
+    }
+    .None
+}
+
+/// The element with the last letter of a line, if kept spaces come after it in the same text and then in another one, and
+/// there is kerning between the letter and them. If they have no room, Chromium leaves that kerning out in some lines and
+/// not in others, and we do not know when. In 2,400 recorded layouts that alone was off, in 247 of them.
+/// 40 of these are the last ones in `testdata/spaces.txt`.
+priv fn has_kerned_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: (u64, u64), end: End, mut l: Layout) -> Option<u64> fails { TooComplex } {
+    // Where the word ends.
+    let word = end.seen
+    while word > first.1 && p.text.byte(word - 1) == ' ' { word -= 1 }
+    if word == end.seen || word == first.1 || word == end.spaces { return .None }
+    for i in first.0..end.stop {
+        let .Text { from, to, look, .. } = p.parts[i] else { continue }
+        if to < word { continue }
+        if from >= word || to == word || to >= end.seen { break }
+        let own = End { seen: to, past: to, next: to, reset: to, spaces: 0, is_split: false, ..end }
+        let kerned = width_of(p, images, faces, first.0, first.1, own, mut l)?
+        // Two widths instead of one are rounded up one time more.
+        if (width_of(p, images, faces, first.0, first.1, End { spaces: word, is_split: true, ..own }, mut l)? - kerned).abs() > 1 { return .Some(look) }
+        break
+    }
+    .None
+}
+
+/// An absolute box after kept spaces that have no room, with another space or a forced break after it, or at the end
+/// of the text in an element that starts there, as its place in `box_sources`. Chromium then goes on in the next line
+/// right before or after the box: `testdata/spaces.txt`.
+priv fn box_after_spaces(p: Paragraph, images: Images, faces: Vec<Face>, first: (u64, u64), end: End, room: i64, mut l: Layout) -> Option<u64> fails { TooComplex } {
+    let start: Option<u64> = .None
+    // The place that was measured last. Many boxes can be there.
+    let measured = 0u64
+    for part in p.parts[first.0..end.stop] {
+        if part is .Open { at, .. } { start = .Some(at) }
+        let .Box { at, source, .. } = part else { continue }
+        if at == measured { continue }
+        if at > end.next || (at == end.next && at < p.text.len()) { break }
+        if at <= first.1 || p.text.byte(at - 1) != ' ' { continue }
+        if if at == p.text.len() { start != .Some(at) } else { p.text.byte(at) != ' ' && p.text.byte(at) != 0x0A } { continue }
+        let width = width_of(p, images, faces, first.0, first.1, End { seen: at, past: at, reset: at, ..end }, mut l)?
+        measured = at
+        if width - images.right_at(p, first.0, at, true) > room { return .Some(source) }
+    }
+    .None
+}
+
+/// How wide the sides are that come right after the text that ends at this place, also `with_empty` elements or only
+/// up to the first one that starts there.
+fn Images.right_at(m: Images, p: Paragraph, first: u64, at: u64, with_empty: bool) -> i64 {
+    if m.frames.is_empty() { return 0 }
+    let sum = 0i64
+    for part in p.parts[first..] {
+        match part {
+            .Text { from, .. } | .Image { from, .. } if from >= at => break,
+            .Open { at: place, .. } if place == at && !with_empty => break,
+            .Open { look, is_empty: true, at: place } if place == at => sum += m.frame(look).margin.left + m.frame(look).inner.left,
+            .Close { look, at: place } if place == at => sum += m.frame(look).margin.right + m.frame(look).inner.right,
+            _ => {},
+        }
+    }
+    sum
+}
+
+/// How wide the sides are that come at this place in the text, from this part on.
+fn Images.at_end(m: Images, p: Paragraph, first: u64, at: u64) -> i64 {
+    let sum = 0i64
+    for part in p.parts[first..] {
+        match part {
+            .Open { look, is_empty: true, at: place } if place == at => sum += m.frame(look).margin.left + m.frame(look).inner.left,
+            .Close { look, at: place } if place == at => sum += m.frame(look).margin.right + m.frame(look).inner.right,
+            .Box { .. } | .Blank { .. } => {},
+            _ => break,
+        }
+    }
+    sum
+}
+
+/// An inline element with a left or right side that has no text between it and an absolute box.
+priv fn side_at_box(p: Paragraph) -> Option<u64> {
+    let is_after_box = false
+    let side: Option<u64> = .None
+    for part in p.parts {
+        match part {
+            .Text { .. } | .Image { .. } => {
+                is_after_box = false
+                side = .None
+            },
+            .Box { .. } => {
+                if side.is_some() { return side }
+                is_after_box = true
+            },
+            .Open { look, .. } | .Close { look, .. } => {
+                let (left, right) = sides_of(p.looks[look].style)
+                if !(if part is .Open { .. } { left } else { right }) { continue }
+                if is_after_box { return .Some(look) }
+                side = .Some(look)
+            },
+            .Blank { .. } => {},
+        }
+    }
+    .None
+}
+
+/// An inline element that ends right after an absolute box, if there is no room on this line for its right side.
+/// Chromium does not keep that side with the text before the box, and gives it a line of its own.
+priv fn side_in_way(p: Paragraph, images: Images, faces: Vec<Face>, line: Cursor, end: End, room: i64, mut l: Layout) -> Option<u64> fails { TooComplex } {
+    // An element that ends after the next break is on a later line, and this one is not too short because of its side.
+    // A <br> is one too.
+    let next = end.next + 1
+    while next < p.text.len() && !p.breaks[next] && p.text.byte(next - 1) != 0x0A { next += 1 }
+    let stop = end.stop
+    while stop < p.parts.len() && !begins_after(p.parts[stop], next) { stop += 1 }
+    spend(mut l, (stop - line.part + next - end.next) / STEP)?
+    let is_after_box = false
+    for i in line.part..stop {
+        match p.parts[i] {
+            .Text { .. } | .Image { .. } => is_after_box = false,
+            .Box { .. } => is_after_box = true,
+            .Close { look, at } => {
+                if !is_after_box || !sides_of(p.looks[look].style).1 || at <= line.start { continue }
+                if at > next { return .None }
+                let whole = End { seen: at, past: at, next: at, stop: i, reset: at, ..end }
+                if width_of(p, images, faces, line.part, line.start, whole, mut l)? <= room { continue }
+                // Without the sides, and without a space before the box.
+                let seen = if is_space_at(p, at - 1) { at - 1 } else { at }
+                let least = width_of(p, images, faces, line.part, line.start, End { seen, past: seen, ..whole }, mut l)? - if seen == at { images.at_end(p, i, at) } else { 0 }
+                if at <= end.next || least <= room + 1 { return .Some(look) }
+            },
             _ => {},
         }
     }
@@ -549,14 +1269,14 @@ priv fn box_stop(p: Paragraph, first: u64, end: End, mut l: Layout) -> Option<u6
     let from = if is_end && end.is_over { end.seen } else { end.next }
     while start < p.parts.len() && end_of(p.parts[start]) < from { start += 1 }
     if start == p.parts.len() { return .None }
-    if p.parts[start] is .Text { to, .. } {
+    if p.parts[start] is .Text { to, .. } | .Image { to, .. } {
         if to > end.next { return .None }
         start += 1
     }
     let to = start
     let box: Option<u64> = .None
     // What is after the next forced break belongs to another line.
-    while to < p.parts.len() && end_of(p.parts[to]) <= end.next && (is_end || !(p.parts[to] is .Text { .. })) {
+    while to < p.parts.len() && end_of(p.parts[to]) <= end.next && (is_end || !(p.parts[to] is .Text { .. } | .Image { .. })) {
         if box.is_none() && p.parts[to] is .Box { .. } { box = .Some(to) }
         to += 1
     }
@@ -591,7 +1311,7 @@ priv fn box_stop(p: Paragraph, first: u64, end: End, mut l: Layout) -> Option<u6
                 is_kept = false
             },
             .Close { .. } => if !is_kept { can_end = false },
-            .Text { .. } => {},
+            .Text { .. } | .Image { .. } => {},
         }
     }
     // What ends there stays, and so do elements with nothing in them.
@@ -626,8 +1346,17 @@ priv fn drop_empty(p: Paragraph, first: u64, mut line: Cursor, mut out: Lines) -
     count
 }
 
-priv fn start_fragment(k: Look, look: u64, mut row: Row, mut out: Lines) -> u64 {
+/// Where the box of the nearest element that `has_box` starts, from the baseline.
+priv fn top_of(p: Paragraph, images: Images, look: u64) -> Option<i64> {
+    let at = look
+    while at > 0 && !p.looks[at].has_box { at = p.looks[at].parent }
+    if at == 0 { .None } else { .Some(-p.looks[at].ascent - images.frame(at).inner.top) }
+}
+
+priv fn start_fragment(k: Look, look: u64, f: Frame, is_first: bool, mut row: Row, mut out: Lines) -> u64 {
     row.reach(k)
-    out.fragments.push(Fragment { node: k.place, look, x: row.width, y: -k.ascent, width: 0, height: k.ascent + k.descent })
+    if is_first { row.width += f.margin.left }
+    out.fragments.push(Fragment { node: k.place, look, x: row.width, y: -k.ascent - f.inner.top, width: 0, height: k.ascent + k.descent + f.inner.down(), is_first, is_last: false, baseline: 0 })
+    if is_first { row.width += f.inner.left }
     out.fragments.len() - 1
 }

@@ -1863,6 +1863,24 @@ font-family	"revert-rule"	1
 font-family	"revert-rule" Foo	0	
 line-height	-1	0	
 box-shadow	0 0 -1px red	0	
+vertical-align	baseline	1	
+vertical-align	middle	1	
+vertical-align	super	1	
+vertical-align	sub	1	
+vertical-align	text-top	1	
+vertical-align	text-bottom	1	
+vertical-align	top	1	
+vertical-align	bottom	1	
+vertical-align	MIDDLE	1	
+vertical-align	3.5px	1	
+vertical-align	-1em	1	
+vertical-align	25%	1	
+vertical-align	0	1	
+vertical-align	7	0	
+vertical-align	auto	0	
+vertical-align	center	0	
+vertical-align	normal	0	
+vertical-align	top left	0	
 color	aliceblue	1	rgb(240, 248, 255)
 color	antiquewhite	1	rgb(250, 235, 215)
 color	aqua	1	rgb(0, 255, 255)

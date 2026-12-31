@@ -15,16 +15,16 @@ priv struct UnknownProperty {}
 @derive(Copy)
 priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color> }
 
-/// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are those of
-/// the parent, which the properties of the same name count from.
+/// A style while its declarations are applied, one after the other. `size`, `has_size`, `color` and `weight` are
+/// those of the parent, which the properties of the same name count from.
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 25] = [
+priv const WITHOUT_EFFECT: [(str, str); 24] = [
     ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
     ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
     ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
-    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("text-transform", "none"), ("transition", "none"),
+    ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("transition", "none"),
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
 ]
 
@@ -79,21 +79,27 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         "font-weight" => c.style.text.weight = if v.take_word("bolder") { bolder(c.weight) } else if v.take_word("lighter") { lighter(c.weight) } else { read_weight(mut v)? },
         "font-style" => c.style.text.italic = pick(mut v, [("normal", false), ("italic", true)])?,
         "font-kerning" => c.style.text.kerning = pick(mut v, [("auto", Option.None), ("normal", Option.Some(true)), ("none", Option.Some(false))])?,
-        "line-height" => c.style.text.line_height = read_line_height(mut v, em)?,
+        "line-height" => c.style.text.line_height = read_line_height(mut v, em, c.style.text.letter_size())?,
         "letter-spacing" => c.style.text.letter_spacing = if v.take_word("normal") { 0.0 } else { read_px(mut v, em)? },
         "text-align" => c.style.text.align = pick(mut v, [("left", TextAlign.Left), ("start", .Left), ("right", .Right), ("end", .Right), ("center", .Center)])?,
         "list-style" | "list-style-type" | "list-style-image" => read_list_style(name, mut v, mut c.style.text)?,
-        "white-space" => c.style.text.wraps = pick(mut v, [("normal", true), ("nowrap", false)])?,
+        "text-transform" => c.style.text.letter_case = pick(mut v, [("none", LetterCase.AsWritten), ("uppercase", .Upper), ("lowercase", .Lower), ("capitalize", .Capital)])?,
+        "white-space" => {
+            let (wraps, spaces) = pick(mut v, [("normal", (true, KeptSpaces.Collapse)), ("nowrap", (false, .Collapse)), ("pre", (false, .Keep)), ("pre-wrap", (true, .Keep)), ("pre-line", (true, .KeepLines))])?
+            c.style.text.wraps = wraps
+            c.style.text.spaces = spaces
+        },
 
         "display" => {
             c.style.is_list_item = v.take_word("list-item")
-            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex)])? }
+            c.style.display = if c.style.is_list_item { Display.Block } else { pick(mut v, [("none", Display.None), ("block", .Block), ("inline", .Inline), ("flex", .Flex), ("inline-block", .InlineBlock), ("inline-flex", .InlineFlex)])? }
         },
+        "vertical-align" => c.style.vertical_align = read_alignment(mut v, em)?,
         "position" => c.style.position = pick(mut v, [("static", Position.Static), ("relative", .Relative), ("absolute", .Absolute)])?,
         "z-index" => c.style.layer = read_layer(mut v)?,
         "box-sizing" => c.style.border_box = pick(mut v, [("content-box", false), ("border-box", true)])?,
-        "width" => c.style.width = read_size(mut v, em, "auto")?,
-        "height" => c.style.height = read_size(mut v, em, "auto")?,
+        "width" => c.style.width = read_own_size(mut v, em)?,
+        "height" => c.style.height = read_own_size(mut v, em)?,
         "min-width" => c.style.min_width = read_size(mut v, em, "auto")?,
         "min-height" => c.style.min_height = read_size(mut v, em, "auto")?,
         "max-width" => c.style.max_width = read_size(mut v, em, "none")?,
@@ -230,16 +236,24 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
 
 priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {
     let is_em = !v.is_empty() && v.tokens[v.at] is .Dimension { unit: "em", .. }
-    // CSS Fonts 4, section 2.5, leaves the ratio of the words open. Recorded for 21 sizes, with a width of 30000em.
-    let (size, is_share) = if v.take_word("smaller") { (c.size / 1.2, true) } else if v.take_word("larger") { (c.size * 1.2, true) } else {
-        match read_extent(mut v, c.size)? {
-            .Px(px) => (px, is_em),
-            .Percent(p) => (c.size * p / 100.0, true),
-        }
+    // CSS Fonts 4, section 2.5, leaves the ratio open. Recorded for 21 sizes, with a width of 30000em.
+    let step = if v.take_word("smaller") { c.size / 1.2 } else if v.take_word("larger") { c.size * 1.2 } else { -1.0f64 }
+    if step >= 0.0 {
+        c.style.text.size = in_32(std.f64.min(step, MAX_FONT_SIZE))
+        c.style.text.has_size = c.has_size
+        return
     }
+    let length = read_extent(mut v, c.size)?
+    c.style.text.has_size = c.has_size || !(is_em || length is .Percent(_))
     // A browser keeps it in 32 bits, and `font.page_size` depends on the last one.
-    c.style.text.size = std.f64.min(size, MAX_FONT_SIZE).to_f32().to_f64()
-    c.style.text.has_size = c.has_size || !is_share
+    c.style.text.size = in_32(std.f64.min(if length is .Percent(p) { c.size * p / 100.0 } else { length.of(c.size) }, MAX_FONT_SIZE))
+}
+
+priv fn read_alignment(mut v: Values, em: f64) -> Alignment fails { BadValue } {
+    for (word, value) in [("baseline", Alignment.Baseline), ("middle", .Middle), ("super", .Super), ("sub", .Sub), ("text-top", .TextTop), ("text-bottom", .TextBottom), ("top", .Top), ("bottom", .Bottom)] {
+        if v.take_word(word) { return value }
+    }
+    .Raised(read_length(mut v, em)?)
 }
 
 /// The value that belongs to the next word.
@@ -251,6 +265,10 @@ priv fn pick<T: std.Copy>(mut v: Values, choices: [(str, T)]) -> T fails { BadVa
 }
 
 priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
+    if v.is_at_sum() { sum_length(read_sum(mut v, em)?)? } else { read_plain_length(mut v, em)? }
+}
+
+priv fn read_plain_length(mut v: Values, em: f64) -> Length fails { BadValue } {
     let px = match v.next()? {
         .Percent(p) => return Length.Percent(p),
         .Number { value: n, .. } if n == 0.0 => 0.0,
@@ -267,20 +285,40 @@ priv fn read_length(mut v: Values, em: f64) -> Length fails { BadValue } {
     Length.Px(px)
 }
 
-/// A length that cannot be a percentage.
+/// A length that cannot be a percentage, and cannot have one in its sum: CSS Values 4, section 10.5. `max(0%, 12px)`
+/// is wrong here, although it is always 12 px.
 priv fn read_px(mut v: Values, em: f64) -> f64 fails { BadValue } {
-    match read_length(mut v, em)? {
+    let length = if v.is_at_sum() {
+        let sum = read_sum(mut v, em)?
+        if sum.is_mixed { fail BadValue {} }
+        sum_length(sum)?
+    } else {
+        read_plain_length(mut v, em)?
+    }
+    match length {
         .Px(px) => px,
-        .Percent(_) => fail BadValue {},
+        _ => fail BadValue {},
     }
 }
 
 /// A length that cannot be negative, such as a padding.
 priv fn read_extent(mut v: Values, em: f64) -> Length fails { BadValue } {
+    // CSS Values 4, section 10.12: what `calc()` gives is cut to the range, and is never wrong.
+    let is_cut = v.is_at_sum()
     let length = read_length(mut v, em)?
-    let n = match length { .Px(px) => px, .Percent(p) => p }
-    if n < 0.0 { fail BadValue {} }
-    length
+    match length {
+        .Mixed { px, percent, low, high } => return .Mixed { px, percent, low: std.f32.max(low, 0.0), high: std.f32.max(high, 0.0) },
+        .Px(n) | .Percent(n) => if n >= 0.0 { return length },
+    }
+    if !is_cut { fail BadValue {} }
+    if length.is_share() { .Percent(0.0) } else { ZERO }
+}
+
+/// The same without a share.
+priv fn read_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
+    let is_cut = v.is_at_sum()
+    let px = read_px(mut v, em)?
+    if px >= 0.0 { px } else if is_cut { 0.0 } else { fail BadValue {} }
 }
 
 priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
@@ -290,6 +328,14 @@ priv fn read_gap(mut v: Values, em: f64) -> Length fails { BadValue } {
 /// `none` is the word for no size, `auto` or `none`.
 priv fn read_size(mut v: Values, em: f64, none: str) -> Size fails { BadValue } {
     if v.take_word(none) { .Auto } else { .Set(read_extent(mut v, em)?) }
+}
+
+/// A `width` or `height`, which can also follow from the contents.
+priv fn read_own_size(mut v: Values, em: f64) -> Size fails { BadValue } {
+    for (word, fit) in [("min-content", ContentSize.Least), ("max-content", .Most), ("fit-content", .Room)] {
+        if v.take_word(word) { return .Content(fit) }
+    }
+    read_size(mut v, em, "auto")?
 }
 
 /// A margin or an inset. These can be negative.
@@ -341,7 +387,7 @@ priv fn read_side(mut v: Values, em: f64, current: bvideo.contract.Color) -> Sid
 priv fn part_at(v: Values) -> u64 fails { BadValue } {
     if v.is_empty() { fail BadValue {} }
     match v.tokens[v.at] {
-        .Number { .. } | .Dimension { .. } => 0,
+        .Number { .. } | .Dimension { .. } | .Open("calc" | "min" | "max" | "clamp") => 0,
         .Word { name, .. } => match name {
             "thin" | "medium" | "thick" => 0,
             "none" | "hidden" | "solid" => 1,
@@ -355,9 +401,7 @@ priv fn read_line_width(mut v: Values, em: f64) -> f64 fails { BadValue } {
     if v.take_word("thin") { return 1.0 }
     if v.take_word("medium") { return 3.0 }
     if v.take_word("thick") { return 5.0 }
-    let width = read_px(mut v, em)?
-    if width < 0.0 { fail BadValue {} }
-    width
+    read_width(mut v, em)?
 }
 
 priv fn read_line_style(mut v: Values) -> bool fails { BadValue } { pick(mut v, [("solid", true), ("none", false), ("hidden", false)])? }
@@ -455,7 +499,7 @@ priv fn read_weight(mut v: Values) -> u32 fails { BadValue } {
 priv fn bolder(parent: u32) -> u32 { if parent < 350 { 400 } else if parent < 550 { 700 } else if parent < 900 { 900 } else { parent } }
 priv fn lighter(parent: u32) -> u32 { if parent < 100 { parent } else if parent < 550 { 100 } else if parent < 750 { 400 } else { 700 } }
 
-priv fn read_line_height(mut v: Values, em: f64) -> LineHeight fails { BadValue } {
+priv fn read_line_height(mut v: Values, em: f64, letters: f64) -> LineHeight fails { BadValue } {
     if v.take_word("normal") { return .Normal }
     if !v.is_empty() && v.tokens[v.at] is .Number { value: n, .. } {
         if n < 0.0 { fail BadValue {} }
@@ -463,9 +507,21 @@ priv fn read_line_height(mut v: Values, em: f64) -> LineHeight fails { BadValue 
         v.at += 1
         return .Times(times)
     }
+    if v.is_at_sum() {
+        let start = v.at
+        let sum = read_sum(mut v, em)?
+        if sum.is_number {
+            // The same limit as for a plain number.
+            if sum.amount.abs() > MAX_NUMBER { fail BadValue {} }
+            return .Times(std.f64.max(sum.amount, 0.0))
+        }
+        v.at = start
+    }
     match read_extent(mut v, em)? {
+        .Percent(p) => .Px(letters * p / 100.0),
         .Px(px) => .Px(px),
-        .Percent(p) => .Px(em * p / 100.0),
+        // Recorded: here a sum with a share counts from whole 1/64 px, and gives whole ones.
+        length => .Px((length.of((letters * 64.0).trunc() / 64.0) * 64.0).trunc() / 64.0),
     }
 }
 
@@ -589,8 +645,7 @@ priv fn read_shadows(mut v: Values, em: f64, current: bvideo.contract.Color) -> 
         if part_at(v)? == 2 { color = .Some(read_color(mut v, current)?) }
         let x = read_px(mut v, em)?
         let y = read_px(mut v, em)?
-        let blur = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
-        if blur < 0.0 { fail BadValue {} }
+        let blur = if at_value(v) && part_at(v)? == 0 { read_width(mut v, em)? } else { 0.0 }
         let spread = if at_value(v) && part_at(v)? == 0 { read_px(mut v, em)? } else { 0.0 }
         if color.is_none() && at_value(v) { color = .Some(read_color(mut v, current)?) }
         out.push(Shadow { x, y, blur, spread, color: color ?? current })

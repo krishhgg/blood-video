@@ -3,17 +3,49 @@ namespace bvideo.scene
 
 /// A distance in pixels, or a share of a length that only layout knows.
 @derive(Copy, Eq, Show)
-pub enum Length { Px(f64), Percent(f64) }
+pub enum Length {
+    Px(f64),
+    Percent(f64),
+    /// Both together, from `calc()`, and from `low` to `high` px. `low` is never above `high`.
+    Mixed { px: f32, percent: f32, low: f32, high: f32 },
+}
+
+/// Whether it depends on another length.
+fn Length.is_share(l: Length) -> bool { !(l is .Px(_)) }
+fn Size.is_share(s: Size) -> bool { if s is .Set(length) { length.is_share() } else { false } }
+
+priv fn in_32(x: f64) -> f64 { x.to_f32().to_f64() }
+
+/// The length in px, as a share of `whole` px. Chromium does each step in 32 bits, in another order for a
+/// share alone. Compared with 2,000 to 3,000 lengths of each kind that end on a whole 1/64 px, where the last
+/// bit decides. `testdata/sums.txt` has some of them.
+fn Length.of(l: Length, whole: f64) -> f64 {
+    match l {
+        .Px(px) => px,
+        .Percent(p) => in_32(in_32(whole * in_32(p)) / 100.0),
+        .Mixed { px, percent, low, high } => std.f64.max(low.to_f64(), std.f64.min(high.to_f64(), in_32(in_32(in_32(percent.to_f64() / 100.0) * whole) + px.to_f64()))),
+    }
+}
 
 @derive(Copy, Eq, Show)
-pub enum Size { Auto, Set(Length) }
+pub enum Size { Auto, Set(Length), Content(ContentSize) }
+
+/// A size that follows from the contents, from CSS Box Sizing: `min-content`, `max-content` and `fit-content`.
+@derive(Copy, Eq, Show)
+pub enum ContentSize { Least, Most, Room }
 
 /// One value for each side or each corner, clockwise from the top or the top left.
 @derive(Copy, Eq, Show)
 pub struct Four<T> { pub a: T, pub b: T, pub c: T, pub d: T }
 
 @derive(Copy, Eq, Show)
-pub enum Display { None, Block, Inline, Flex }
+pub enum Display { None, Block, Inline, Flex, InlineBlock, InlineFlex }
+
+/// Whether something goes into a line of text.
+pub fn Display.is_in_line(d: Display) -> bool { d == .Inline || d == .InlineBlock || d == .InlineFlex }
+
+/// What it is outside of a line, from CSS Display 3, section 2.7.
+pub fn Display.out_of_line(d: Display) -> Display { match d { .Inline | .InlineBlock => .Block, .InlineFlex => .Flex, _ => d } }
 
 @derive(Copy, Eq, Show)
 pub enum Position { Static, Relative, Absolute }
@@ -38,6 +70,10 @@ pub enum Align { Stretch, Start, End, Center, Baseline }
 
 @derive(Copy, Eq, Show)
 pub enum TextAlign { Left, Right, Center }
+
+/// `vertical-align` of an image in a line. A share is one of its own line height.
+@derive(Copy, Eq, Show)
+pub enum Alignment { Baseline, Middle, Super, Sub, TextTop, TextBottom, Top, Bottom, Raised(Length) }
 
 @derive(Copy, Eq, Show)
 pub enum LineHeight { Normal, Times(f64), Px(f64) }
@@ -76,6 +112,17 @@ pub enum Transform {
     Matrix(bvideo.contract.Transform),
 }
 
+/// What `white-space` does with spaces and line feeds in a text.
+@derive(Copy, Eq, Show)
+pub enum KeptSpaces {
+    /// Any number of both is one space.
+    Collapse,
+    /// Any number of spaces is one, and a line feed ends the line, as in `pre-line`.
+    KeepLines,
+    /// All of them stay, as in `pre` and `pre-wrap`.
+    Keep,
+}
+
 /// What children take over from their parent.
 @derive(Eq, Show)
 pub struct TextStyle {
@@ -83,7 +130,8 @@ pub struct TextStyle {
     /// In order of preference. Empty means the browser's own choice.
     pub families: Vec<str> = []
     pub size: f64 = 16.0
-    /// Whether an element up to here has a size that is more than a share of its parent's, in `px` or `rem`.
+    /// Whether an element up to here has a size that is more than a share of its parent's: in `px` or `rem`, or a
+    /// `calc()` with a length.
     pub has_size: bool = false
     pub weight: u32 = 400
     pub italic: bool = false
@@ -91,6 +139,9 @@ pub struct TextStyle {
     pub letter_spacing: f64 = 0.0
     pub align: TextAlign = .Left
     pub wraps: bool = true
+    pub spaces: KeptSpaces = .Collapse
+    /// `text-transform`
+    pub letter_case: LetterCase = .AsWritten
     /// `font-kerning`: none for `auto`. A browser kerns then too, but not together with `normal`.
     pub kerning: Option<bool> = .None
     /// Whether a list item has a marker, by `list-style-type` and by `list-style-image`.
@@ -103,6 +154,15 @@ pub struct TextStyle {
     pub language: Option<str> = .Some("en")
 }
 
+/// Up to this size, in px, there are no letters. Chromium counts very small sizes as 0 too, but where that begins has
+/// not been measured. This is a value of our own, not a rule of a browser.
+priv const NO_SIZE: f64 = 0.000001
+
+/// The size that letters are drawn with. Chromium goes no smaller than 6 px while the size is only a share of the
+/// page's own. Then `em` still means the smaller size, but a number or a `%` for `line-height` does not. All
+/// recorded in `testdata/values.tsv`.
+fn TextStyle.letter_size(t: TextStyle) -> f64 { if !t.has_size && t.size > NO_SIZE { std.f64.max(t.size, 6.0) } else { t.size } }
+
 pub struct Style {
     pub text: TextStyle = TextStyle {}
 
@@ -110,6 +170,8 @@ pub struct Style {
     /// `display: list-item`, which is a block with a marker.
     pub is_list_item: bool = false
     pub position: Position = .Static
+    /// Without an effect on blocks and flex items.
+    pub vertical_align: Alignment = .Baseline
     /// `z-index`, or none for `auto`.
     pub layer: Option<i64> = .None
     /// `box-sizing: border-box`
