@@ -20,7 +20,7 @@ const CONSTANTS: PropertyDescriptorMap = Object.fromEntries(
 
 /** Every name that is not known is reported, also if code only asks whether it is there: a browser has most names that somebody asks for. */
 function told(name: string, target: object, own: readonly string[], hasInstance?: (value: unknown) => boolean): object {
-  const report = (part: string) => refuse("browserGlobal", part, "this part of the browser is not supported", "Use the element of a ref.");
+  const report = (part: string) => refuse("browserGlobal", part, "this part of the browser is not supported", "If a package asks for it, look for an option of the package that works without a browser. In your own code, use the element of a ref.");
   // A promise that resolves with the object asks for `then`, and JSON.stringify() for `toJSON`. No browser has them here.
   const isKnown = (part: string | symbol) => typeof part === "symbol" || own.includes(part) || part in CONSTANTS || part === "then" || part === "toJSON";
   const partOf = (part: string | symbol) => `${name}.${String(part)}`;

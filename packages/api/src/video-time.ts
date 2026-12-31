@@ -74,6 +74,7 @@ export class VideoTime {
   }
   stopTimer(id: unknown): void {
     const timer = this.#timers.get(id as number);
+    if (timer?.isTask) return; // Of a message. In a browser it has no number, so nobody can stop it, also not who stops all numbers.
     if (timer !== undefined) this.#stopped?.set(id, timer);
     this.#timers.delete(id as number);
   }
