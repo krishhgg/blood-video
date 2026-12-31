@@ -93,13 +93,34 @@ test "the times of the packets" {
     provide { std.sys.Host, bvideo.codecs.OpusDecoderLib } {
         let b = std.sys.Fs.read("pkg/codecs/testdata/opus/music.packets")?
         assert why(b, track_of(b, 20, 0)) == "23688"
-        // Each time is rounded for itself. After a gap the sound plays on.
+        // Each time is rounded for itself. After a gap the sound plays on: here 24 gaps with 192 ms together.
         let rough = track_of(b, 20, 0)
         rough.packets[3].start -= 1
         rough.packets[4].start += 1
-        assert why(b, rough) == "23688" && why(b, track_of(b, 30, 0)) == "23688"
+        assert why(b, rough) == "23688" && why(b, track_of(b, 28, 0)) == "23688"
+        assert why(b, track_of(b, 30, 0)) == LONG
         assert why(b, track_of(b, 18, 0)) == "damaged: the times of its packets, which are too close"
         assert why(b, track_of(b, 20, -1)) == "a start before the clip"
+    }
+}
+
+priv const LONG: str = "gaps of more than 200 ms between its packets"
+
+/// The packets from the sixth on are later by `gap`, and those from the seventh on earlier by `back`.
+priv fn with_gap(b: [u8], gap: i64, back: i64) -> bvideo.clip.OpusTrack {
+    let t = track_of(b, 20, 0)
+    for i in 5..t.packets.len() { t.packets[i].start += gap - (if i > 5 { back } else { 0 }) }
+    t
+}
+
+@target(os: "linux")
+test "a gap has a longest length, and leaves no room for packets that are too close" {
+    provide { std.sys.Host, bvideo.codecs.OpusDecoderLib } {
+        let b = std.sys.Fs.read("pkg/codecs/testdata/opus/music.packets")?
+        for (gap, back, want) in [(200i64, 0i64, "23688"), (202, 0, "23688"), (203, 0, LONG), (10_000, 0, LONG), (200, 2, "23688"),
+            (200, 3, "damaged: the times of its packets, which are too close"), (200, 19, "damaged: the times of its packets, which are too close")] {
+            assert "$gap $back ${why(b, with_gap(b, gap, back))}" == "$gap $back $want"
+        }
     }
 }
 

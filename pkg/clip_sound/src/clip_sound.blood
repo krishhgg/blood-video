@@ -8,6 +8,9 @@ priv const SECOND: u64 = 1_000_000_000
 /// Two packets can be this much closer than their sound is long: a file rounds each time to whole ticks, mostly to
 /// milliseconds, and each one for itself.
 priv const LOOSE: i64 = 2_000_000
+/// The most that all gaps of a clip can have together, in nanoseconds. Our recording has one gap of 200 ms. What the original does
+/// with a longer one is not known, and it would move all later sound.
+priv const MOST_GAP: i64 = 200_000_000
 
 @derive(Eq, Show)
 pub enum Error {
@@ -31,6 +34,8 @@ pub linear struct SoundReader {
     priv skip: u64
     /// Of each channel, decoded so far.
     priv decoded: u64
+    /// Nanoseconds in all gaps so far.
+    priv gaps: i64
     /// Of each channel, the most in `out`.
     priv most: u64
     priv next: u64
@@ -50,7 +55,7 @@ pub fn SoundReader.open(track: bvideo.clip.OpusTrack, most: u64) -> SoundReader 
     let room = most / 4 / head.channels.to_u64()
     if silence / head.channels.to_u64() > room { fail too_long() }
     let decoder = bvideo.codecs.OpusDecoder.open(head.channels) catch { e => fail not_read(e) }
-    SoundReader { track: track.clone(), decoder: move decoder, channels: head.channels, skip: head.skip, decoded: 0, most: room, next: 0, out: Vec.filled<f32>(silence, 0.0) }
+    SoundReader { track: track.clone(), decoder: move decoder, channels: head.channels, skip: head.skip, decoded: 0, gaps: 0, most: room, next: 0, out: Vec.filled<f32>(silence, 0.0) }
 }
 
 pub fn SoundReader.close(move r: SoundReader) needs { bvideo.codecs.OpusDecoderLib } {
@@ -69,9 +74,12 @@ pub fn SoundReader.wants(r: SoundReader) -> Option<(u64, u64)> {
 pub fn SoundReader.take(mut r: SoundReader, packet: [u8]) -> () needs { bvideo.codecs.OpusDecoderLib } fails { Error } {
     let (channels, i) = (r.channels.to_u64(), r.next)
     let first = r.track.packets[0].start
-    let off = nanos(r.track, r.track.packets[i].start - first) - (r.decoded * SECOND / SAMPLE_RATE).to_i64()
-    // After a gap the sound plays on at once: recorded for all three elements.
-    if off < -LOOSE { fail damaged("the times of its packets, which are too close") }
+    let late = nanos(r.track, r.track.packets[i].start - first) - (r.decoded * SECOND / SAMPLE_RATE).to_i64()
+    // From the last gap on, so that a gap leaves no room for packets that are too close.
+    if late - r.gaps < -LOOSE { fail damaged("the times of its packets, which are too close") }
+    if late > MOST_GAP + LOOSE { fail other("gaps of more than 200 ms between its packets") }
+    // After a gap the sound plays on at once: recorded for all three elements, with one gap of 200 ms.
+    if late - r.gaps > LOOSE { r.gaps = late }
     let count = bvideo.codecs.opus_samples(packet) catch { e => fail not_read(e) }
     if r.out.len() / channels + count > r.most { fail too_long() }
     let from = r.out.len()
