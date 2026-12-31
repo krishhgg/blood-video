@@ -389,6 +389,31 @@ test "a gradient of circles begins at 0, and a repeating one with its first colo
     }
 }
 
+test "a conic gradient goes around a place in the box" {
+    let short: fn(f32) -> str = { v => "${(v.to_f64() * 100.0).round() / 100.0}" }
+    for (value, wanted) in [
+        ("conic-gradient(red, blue)", "45.0,30.0 from 0.0 0.0 to 1.0 Spread.Pad Mix.Premultiplied: 0.0 1.0"), ("conic-gradient(from -90deg at 10px 100%, red, blue)", "10.0,60.0 from 0.75 0.0 to 1.0 Spread.Pad Mix.Premultiplied: 0.0 1.0")
+        // Places outside of the turn stay as they are.
+        ("conic-gradient(in oklab, red -90deg, blue 450deg)", "45.0,30.0 from 0.0 -0.25 to 1.25 Spread.Pad Mix.Oklab: 0.0 1.0"), ("repeating-conic-gradient(red 90deg, blue 180deg)", "45.0,30.0 from 0.0 0.25 to 0.5 Spread.Repeat Mix.Premultiplied: 0.0 1.0")
+        // All colours at one angle: a hard change there, or the last one alone.
+        ("conic-gradient(red 90deg, blue 90deg)", "45.0,30.0 from 0.0 -0.25 to 0.75 Spread.Pad Mix.Premultiplied: 0.5 0.5"), ("repeating-conic-gradient(red 90deg, blue 90deg)", "flat")
+        ("conic-gradient(red, blue) 0 0 / 30px 20px no-repeat", "15.0,10.0 from 0.0 0.0 to 1.0 Spread.Pad Mix.Premultiplied: 0.0 1.0")
+    ] {
+        let t = Tree.new()
+        t.apply(operations("<div style=\"width: 90px; height: 60px; background: $value\"></div>"))?
+        let found = ""
+        for command in paint(lay_out(t, [], [], 640, 360), [], [], 640, 360).list.commands {
+            if command is .FillPaint { paint: .Conic { centre, from, start, end, spread, mix, stops }, .. } { found = "${short(centre.x)},${short(centre.y)} from ${short(from)} ${short(start)} to ${short(end)} $spread $mix: ${std.text.join([short(s.offset) for s in stops], " ")}" }
+            if command is .FillPaint { paint: .Linear { stops, .. }, .. } { if stops.len() == 2 && stops[0].x == stops[1].x && stops[0].z == stops[1].z { found = "flat" } }
+        }
+        assert "$value: $found" == "$value: $wanted"
+    }
+    for (value, wanted) in [
+        ("conic-gradient(red, blue) 0 0 / 30px 20px", "[BV5010 background-size]"), ("conic-gradient(red 10deg, blue 12deg)", "[]"), ("conic-gradient(red 10deg, blue 11.9deg)", "[BV5013 background-image]")
+        ("conic-gradient(red 10deg, red 11deg, blue 40deg 41deg)", "[]"), ("repeating-conic-gradient(red, blue 0.5deg)", "[BV5013 background-image]"), ("repeating-conic-gradient(red, blue 0.49deg)", "[BV5010 background-image]")
+    ] { assert "$value ${painted_reports([], "<div style=\"width: 90px; height: 60px; background: $value\"></div>")?}" == "$value $wanted" }
+}
+
 test "a gradient of one colour has two stops" {
     for (value, wanted) in [("red", [0.0f32, 0.0]), ("red 40%", [0.4f32, 0.4]), ("red 20% 60%", [0.2f32, 0.6])] {
         let t = Tree.new()

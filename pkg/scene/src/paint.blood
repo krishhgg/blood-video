@@ -39,7 +39,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } | .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } => stops.len(), _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), .FillPaint { paint: .Linear { stops, .. }, .. } | .FillPaint { paint: .Radial { stops, .. }, .. } | .FillPaint { paint: .Conic { stops, .. }, .. } | .FillTiles { paint: .Linear { stops, .. }, .. } | .FillTiles { paint: .Radial { stops, .. }, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
         // A ring takes 114, a glyph 12 and a stop 20.
         bytes += 120 + many * 20
@@ -615,6 +615,16 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
     let (across, down) = (w - (b.b.width + b.d.width).to_f64(), h - (b.a.width + b.c.width).to_f64())
     if across <= 0.0 || down <= 0.0 || p.has_no_room(at) { return .None }
     let (left, top) = (x + b.d.width.to_f64(), y + b.a.width.to_f64())
+    if p.is_box_on_page(at) {
+        match steepness_of(g) {
+            .Usual => {},
+            .Quick => p.found.warning("BV5013", "background-image", "a `conic-gradient()` changes its colour within less than 2 degrees, so the picture may differ: pixels there can be some steps of 255 lighter or darker", p.boxes[at].source.clone(), "Use a wider angle, or a hard change with two colours at one angle."),
+            .TooShort => {
+                p.refuse(at, "background-image", "a `repeating-conic-gradient()` that repeats within less than half a degree is not supported", "Use a wider angle.")
+                return .None
+            },
+        }
+    }
     let made: Option<bvideo.contract.Command> = match copies {
         .Nowhere => return .None,
         .Whole => gradient_command(g, if has_border { square(p.inside(at)) } else { filled }, left, top, across, down),
@@ -632,6 +642,10 @@ fn Painter.gradient(mut p: Painter, at: u64, filled: bvideo.contract.RoundedRect
             gradient_command(g, bvideo.contract.RoundedRect { rect: seen, radii: SQUARE_RADII }, left + a.shown(), top + b.shown(), a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
         },
         .Many { x: a, y: b } => {
+            if g.kind is .Conic { .. } {
+                if p.is_box_on_page(at) { p.refuse(at, "background-size", "a `conic-gradient()` that repeats as tiles is not supported", "Let it fill the element, or add `background-repeat: no-repeat`.") }
+                return .None
+            }
             let tile = bvideo.contract.Rect { x: f(left + a.start.to_f64() / 64.0), y: f(top + b.start.to_f64() / 64.0), width: f(a.size.to_f64() / 64.0), height: f(b.size.to_f64() / 64.0) }
             let one = gradient_command(g, bvideo.contract.RoundedRect { rect: tile, radii: SQUARE_RADII }, left + a.start.to_f64() / 64.0, top + b.start.to_f64() / 64.0, a.size.to_f64() / 64.0, b.size.to_f64() / 64.0)
             let paint: Option<bvideo.contract.Paint> = if one is .Some(c) { paint_of(c) } else { .None }

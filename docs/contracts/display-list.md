@@ -46,6 +46,7 @@ A `Path` is a `Segment[]`. A `Paint` is a `u8` kind and its fields:
 | 1 Solid | `color: Color` |
 | 2 Linear | `start: Point`, `end: Point`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
 | 3 Radial | `focus: Point`, `focus_radius: f32`, `centre: Point`, `radius: f32`, `matrix: Transform`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
+| 4 Conic | `centre: Point`, `from: f32`, `start: f32`, `end: f32`, `spread: u8`, `mix: u8`, `stops: PlainStop[]` |
 
 A `PlainStop` is `offset: f32`, `x: f32`, `y: f32`, `z: f32`, `a: f32`. `mix` says what `x`, `y` and `z` are. They are **not** multiplied by alpha, unlike a `Color`. [Gradients](#gradients) has the rules.
 
@@ -136,12 +137,16 @@ A backend can have a limit for how far points reach on the surface, and must rep
 
 ## Gradients
 
-A Linear or Radial paint gives each pixel a colour by a number `t` at its centre, in the space of the path or box, before the open transforms.
+A Linear, Radial or Conic paint gives each pixel a colour by a number `t` at its centre, in the space of the path or box, before the open transforms.
 
 - **Linear.** `t` is 0 at `start` and 1 at `end`, and the same along each line at a right angle to the way between them: `t = ((P - start) · (end - start)) / |end - start|²`.
 - **Radial.** `matrix` leads from the space of the two circles to that of the path or box. For each `t` there is a circle with the centre `focus + t (centre - focus)` and the radius `focus_radius + t (radius - focus_radius)`. A point has the largest `t` whose circle goes through it with a radius of at least 0. A point without such a circle is not painted.
   - The focus lies **on** the circle if `|centre - focus|` and `|radius - focus_radius|` differ by at most `m / 2^21`, taken in `f64`, where `m` is the largest absolute value of the six numbers of the two circles. Then they count as equal, whatever the last digits are: all circles touch in one point, and the points on their common tangent and beyond it are not painted. A writer can calculate the numbers in any way that is exact to an `f32`.
   - `pkg/draw` refuses a focus that is not on the circle, but where the two differ by less than 1/20 of `|radius - focus_radius|`. That is our own choice. `focus_place` in `pkg/contract` tells both apart for backends and writers.
+- **Conic.** Angles are in turns, clockwise from the way up, as `y` goes down. `u` is the angle of the point around `centre`, less `from`, taken as a number from 0 to below 1. Then `t = (u - start) / (end - start)`, with `end` above `start`. Both can be outside of 0 to 1.
+  - A point less than 1/10,000,000 of a turn before a hard edge, or before `from`, counts as on it, and has the colour after it. So it does not matter for an edge straight up, down or to one side that a third of a turn is not exact in an `f32`. The number is our own choice.
+  - The point `centre` has no angle. It gets the colour at `u` = 0.
+  - A Conic does not reflect, and is not the paint of a FillTiles: a backend refuses that.
 - **`spread`** is 1 pad, 2 reflect or 3 repeat. With pad the colour of the first stop goes on before it, and that of the last stop after it. Repeat takes `t - floor(t)`. Reflect goes back and forth: with `k = t - 2 floor(t / 2)` it takes `k`, or `2 - k` if `k` is above 1.
 - **`stops`.** There are 2 to 1,024. Offsets are from 0 to 1 and never decrease. At an offset that several stops share, the last one of them counts.
 - **`mix`** says what `x`, `y` and `z` of the stops are, and how the two stops around `t` are mixed:
@@ -173,7 +178,7 @@ An old form is a name, `#f00`, `rgb()`, `hsl()` or `hwb()`. A newer one is `oklc
 
 **How exact.** Before the rounding, each channel has to be within 1/100 step of 255 of these formulas. So a backend can be one step off only where the exact value is that close to the middle between two steps. `pkg/draw` calculates in `f64`, only with `+ - * /` and square roots in a fixed order, without a mathematics library and without fused steps. So it has the same bytes on every machine. `srgb_encoded` in `pkg/contract` is that curve. For a channel from 0 to 1 its error is below 1.1e-13. That is measured, with a bound for the parts of the two series that are left out, and it is not a full proof of the rounding. `oklab_light` has the matrices. Writers that convert colours use them too.
 
-The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a negative radius, `start` equal to `end`, two equal circles, two circles with a radius of 0, and a `matrix` whose determinant is 0 in `f64`. The writer resolves these cases.
+The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a negative radius, `start` equal to `end` (for a conic one also `start` above `end`, and `spread` 2), two equal circles, two circles with a radius of 0, and a `matrix` whose determinant is 0 in `f64`. The writer resolves these cases.
 
 **Gradients of SVG.** `paint_of` in `pkg/svg` does it for a gradient whose attributes are found, so that no writer needs its own rules:
 
@@ -192,8 +197,9 @@ The reader refuses an alpha outside 0 to 1, with `mix` 1 also such a colour, a n
 - **Places outside of 0 to 1.** Without repeating, `start` and `end` of a linear gradient move out to the first and the last stop. A radial one has no colour before 0. If its first stops lie there, it begins at 0 with the mixed colour of that place. Two things about that colour were measured with 80 gradients of each form on Linux arm64, all within 1.3 steps of 255. If the CSS names no space, it is mixed in sRGB, multiplied by alpha, also where the rest of the gradient is mixed in Oklab. With `in oklab` it is mixed in Oklab. And without a named space, all colours count for the space of the rest, except the last one below 0.
 - **Repeating** is `spread` 3. Then `start` and `end`, or the two radii, are the places of the first and the last stop. If that is before 0 for a circle, both move out by the same number of whole lengths.
 - **`radial-gradient`** has `focus` equal to `centre`. An ellipse is a circle with a `matrix`.
-- **Without a length,** as Chromium shows them: a `linear-gradient` whose stops are all at one place has a hard change there. The last colour alone is seen for a `repeating-linear-gradient` like that, and for a `radial-gradient` with a size of 0 in one or both directions. A `repeating-radial-gradient` with a size of 0 has the mean colour.
-- **Reported, not sent:** `conic-gradient`, another space than sRGB and Oklab, a refused stop, as above, a tile that [cannot be drawn yet](#repeated-gradients), and a place alone between two colours, as in `red, 25%, blue`. There Chromium's colours are not those of the formula in the specification.
+- **`conic-gradient`** has the angles of its first and last stop as `start` and `end`, also outside of 0 to 1.
+- **Without a length,** as Chromium shows them: a `linear-gradient` or `conic-gradient` whose stops are all at one place has a hard change there. The last colour alone is seen for a repeating one like that, and for a `radial-gradient` with a size of 0 in one or both directions. A `repeating-radial-gradient` with a size of 0 has the mean colour.
+- **Reported, not sent:** a `conic-gradient` that repeats as tiles or within less than half a degree, another space than sRGB and Oklab, a refused stop, as above, a tile that [cannot be drawn yet](#repeated-gradients), and a place alone between two colours, as in `red, 25%, blue`. There Chromium's colours are not those of the formula in the specification.
 
 ### Repeated gradients
 

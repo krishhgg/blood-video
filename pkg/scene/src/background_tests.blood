@@ -491,6 +491,15 @@ test "several gradients on one element look as in Chromium" {
     }
 }
 
+/// The first 20 of each kind: see `capture_conic_gradients.mjs`. Each that is named with its largest difference
+/// has a pixel exactly on a hard edge or in the middle, or, from the 81st on, at the border of a box that is moved.
+test "conic gradients look as in Chromium" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let (cells, refused, missed) = judged("conic_gradients", 3, 3)?
+        assert "$cells $refused ${std.text.join(missed, ", ")}" == "100 0 4: 216, 8: 40, 19: 29, 27: 199, 33: 40, 36: 132, 61: 181, 81: 6, 83: 5, 89: 9, 96: 8, 99: 6"
+    }
+}
+
 /// Two radial, two repeating and other gradients in each kind: see `capture_gradient_forms.mjs`.
 test "gradients of every form look as in Chromium in every kind of background" {
     provide { std.sys.Host, std.tasks.PoolTasks } {

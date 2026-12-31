@@ -73,6 +73,8 @@ priv fn is_same_colour(a: bvideo.contract.PlainStop, b: bvideo.contract.PlainSto
 priv fn slope_at(way: Way, x: f64, y: f64, t: f64) -> (f64, f64) {
     match way {
         .Straight { x: across, y: down, .. } => (across.abs(), down.abs()),
+        // Refused before this.
+        .Around { .. } => (0.0, 0.0),
         .Rings { back: m, first, step, more, .. } => {
             // From `|q| = first + t more` with `q = p - t step`: a small move `d` of `p` changes `t` by `q d / (|q| more + q step)`.
             let q = Spot { x: m.a * x + m.c * y + m.e - t * step.x, y: m.b * x + m.d * y + m.f - t * step.y }
@@ -137,6 +139,7 @@ priv struct TilePlan { columns: u64, rows: u64, paint: Paint, on_edge: Vec<OnEdg
 /// Plans the picture of the copy at `tile`, or says why it cannot be drawn. This looks at places only and not at colours, so
 /// that a check without drawing is fast.
 priv fn plan_tile(paint: bvideo.contract.Paint, tile: bvideo.contract.Rect, columns: u64, rows: u64) -> TilePlan fails { Refused } {
+    if paint is .Conic { .. } { fail Refused { why: "a repeated conic gradient" } }
     let (x, y, wide, high) = (tile.x.to_f64(), tile.y.to_f64(), columns.to_f64() / tile.width.to_f64(), rows.to_f64() / tile.height.to_f64())
     // From the page to the picture.
     let own = match paint_of(paint, Matrix { a: wide, b: 0.0, c: 0.0, d: high, e: -x * wide, f: -y * high }, 1.0) {

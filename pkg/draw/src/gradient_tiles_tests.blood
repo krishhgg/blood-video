@@ -155,6 +155,7 @@ test "repeated gradients that cannot be drawn are refused" {
         assert problem(under(1.5, 0.0, 0.0, 0.7, tile, paint)) == .None
         // A flat box is nothing, and so is one that cannot be seen, however large its tiles are.
         for (a, d) in [(0.0f32, 1.0f32), (1.0, 0.0)] { assert problem(under(a, 0.0, 0.0, d, tile, paint)) == .None }
+        assert problem(under(1.0, 0.0, 0.0, 1.0, tile, colours_of("conic:0,0,0,0,1:pad:0,0,0,0,1/1,200,0,0,1"))) == .Some(Error.Unsupported { command: 1, why: "a repeated conic gradient" })
         let huge = box(0.0, 0.0, 40000.0, 40000.0)
         assert problem(under(1.0, 0.0, 0.0, 1.0, huge, paint)) == .Some(Error.TooManyCopies { command: 1 })
         assert problem(small(60, 60, [.FillTiles { rect: box(0.0, 70.0, 60.0, 60.0), tile: huge, repeat_x: true, repeat_y: true, paint: paint.clone() }])) == .None

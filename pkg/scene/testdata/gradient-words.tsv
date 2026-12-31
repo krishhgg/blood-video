@@ -333,3 +333,128 @@ repeating-radial-gradient(oklch(0.7 0.1 none), red)	1
 linear-gradient(currentcolor, red)	1
 radial-gradient(currentcolor, red)	1
 repeating-radial-gradient(currentcolor, red)	1
+repeating-conic-gradient(from 0, red 10deg 20deg 30deg, blue 0.5turn)	0
+conic-gradient(at -10% calc(50% - 5px), red, blue)	1
+conic-gradient(45deg, red, blue)	0
+conic-gradient(at 45deg, red, blue)	0
+conic-gradient(in oklab at left left, red, blue)	0
+conic-gradient(at 20px top, red, blue)	1
+conic-gradient(at 1px 2px 3px, red, blue)	0
+repeating-conic-gradient(at center, red, blue)	1
+repeating-conic-gradient(red 0.5turn, blue 0 90deg)	1
+repeating-conic-gradient(in srgb in srgb at 20px top, red, blue)	0
+conic-gradient(at top right, red, blue)	1
+conic-gradient(red, blue)	1
+repeating-conic-gradient(from 0, red, blue)	1
+conic-gradient(from 1turn, red, blue)	1
+conic-gradient(from, red calc(10deg * 2), blue 10px)	0
+repeating-conic-gradient(in srgb in srgb at left, red calc(5), blue 10% 90deg)	0
+repeating-conic-gradient(at right top from 45deg in, red 10% 90deg, blue 0px)	0
+repeating-conic-gradient(from 0, red 5, blue calc(10deg * 2))	0
+conic-gradient(at 20px top from 45deg from 45deg, red, blue)	0
+conic-gradient(at center, red 0.5turn, blue 0.5turn)	1
+conic-gradient(in srgb, red, blue)	1
+repeating-conic-gradient(red calc(5), blue 20%)	0
+repeating-conic-gradient(from 10% at left left, red, blue)	0
+conic-gradient(at 20px 30% from 1turn, red, blue)	0
+conic-gradient(from 45deg from 45deg, red, blue)	0
+conic-gradient(from 0, red, blue)	1
+conic-gradient(red 0, blue calc(10% * 2))	1
+repeating-conic-gradient(from 10% at top right, red, blue)	0
+conic-gradient(at top 20px, red, blue)	0
+repeating-conic-gradient(at 1px 2px 3px, red, blue)	0
+repeating-conic-gradient(in srgb in srgb, red, blue)	0
+conic-gradient(at 45deg from 45, red, blue)	0
+conic-gradient(from, red, blue)	0
+conic-gradient(from, red 10% 90deg, blue 5)	0
+repeating-conic-gradient(from 45deg from 45deg at top 20px, red, blue)	0
+repeating-conic-gradient(at 45deg, red, blue)	0
+conic-gradient(from 45deg from 45deg at center, red, blue)	0
+repeating-conic-gradient(from 0 at right top in srgb, red, blue)	1
+conic-gradient(in, red, blue)	0
+conic-gradient(from 10%, red calc(10% * 2), blue 10% 90deg)	0
+conic-gradient(from 1turn in oklab, red 0 90deg, blue 20%)	1
+conic-gradient(from 10% at top right, red 10px, blue 0px)	0
+repeating-conic-gradient(from 45 at left, red, blue)	0
+conic-gradient(from, red 0.5turn, blue -10deg)	0
+conic-gradient(from calc(45deg * 2), red, blue)	1
+conic-gradient(from 10% in, red, blue)	0
+conic-gradient(red 10px, blue 10deg 20deg 30deg)	0
+conic-gradient(from 45deg from 45deg at -10% calc(50% - 5px), red, blue)	0
+repeating-conic-gradient(in srgb, red, blue)	1
+conic-gradient(from 10%, red 10deg 20deg 30deg, blue 0)	0
+repeating-conic-gradient(in oklab, red, blue)	1
+repeating-conic-gradient(from 45deg at right top in srgb in srgb, red 10px, blue 0)	0
+conic-gradient(red calc(10deg * 2), blue calc(5))	0
+conic-gradient(in red, red -10deg, blue 5)	0
+conic-gradient(at from, red, blue)	0
+conic-gradient(at -10% calc(50% - 5px) in red, red, blue)	0
+conic-gradient(from 45 at -10% calc(50% - 5px), red, blue)	0
+conic-gradient(red 0, blue 20%)	1
+repeating-conic-gradient(red 0.5turn, blue 0)	1
+conic-gradient(from 45deg from 45deg at 1px 2px 3px, red, blue)	0
+repeating-conic-gradient(in srgb at -10% calc(50% - 5px), red calc(5), blue 10deg 20deg 30deg)	0
+conic-gradient(red 10deg 20deg 30deg, blue 10% 90deg)	0
+conic-gradient(from 0 at right top in oklab, red, blue)	1
+conic-gradient(from 0 in, red, blue)	0
+repeating-conic-gradient(from 45deg from 45deg at, red, blue)	0
+conic-gradient(from 10% at 20px top in oklab, red, blue)	0
+conic-gradient(from 45deg from 45deg at, red, blue)	0
+conic-gradient(from calc(45deg * 2) at 20px 30%, red, blue)	1
+conic-gradient(at from 45, red, blue)	0
+repeating-conic-gradient(from 45deg from 45deg at center, red calc(5), blue 10px)	0
+conic-gradient(red 10% 90deg, blue calc(5))	0
+repeating-conic-gradient(45deg in oklab, red, blue)	0
+conic-gradient(at 0 0, red, blue)	1
+conic-gradient(from 45deg in srgb in srgb, red, blue)	0
+conic-gradient(at center in srgb in srgb, red 0, blue 10% 90deg)	0
+conic-gradient(in srgb in srgb, red 20%, blue 0.5turn)	0
+conic-gradient(from 1turn at top 20px, red, blue)	0
+conic-gradient(at left, red, blue)	1
+conic-gradient(at left, red 10px, blue calc(10% * 2))	0
+conic-gradient(red calc(10% * 2), blue 10px)	0
+repeating-conic-gradient(at 20px top 45deg in red, red, blue)	0
+conic-gradient(from 10%, red, blue)	0
+conic-gradient(in srgb in srgb, red, blue)	0
+repeating-conic-gradient(from 1turn at top 20px in srgb in srgb, red, blue)	0
+conic-gradient(from 45deg in oklab, red, blue)	1
+conic-gradient(red 45deg, blue 45deg)	1
+repeating-conic-gradient(red 10deg 20deg 30deg, blue 0px)	0
+conic-gradient(at, red, blue)	0
+conic-gradient(from 45deg, red, blue)	1
+repeating-conic-gradient(in srgb in srgb at left left, red, blue)	0
+repeating-conic-gradient(red 45deg, blue 10deg 20deg 30deg)	0
+conic-gradient(from 45deg, red 45deg, blue 5)	0
+conic-gradient(from 1turn at left left, red, blue)	0
+conic-gradient(from 45deg from 45deg at left, red 0.5turn, blue -10deg)	0
+repeating-conic-gradient(from calc(45deg * 2), red, blue)	1
+repeating-conic-gradient(red, blue)	1
+repeating-conic-gradient(from 45deg, red, blue)	1
+conic-gradient(red 0px, blue calc(10deg * 2))	0
+conic-gradient(in red, red, blue)	0
+conic-gradient(from 45deg at, red, blue)	0
+repeating-conic-gradient(at left left, red, blue)	0
+repeating-conic-gradient(from 10%, red 0 90deg, blue calc(10% * 2))	0
+repeating-conic-gradient(at center in oklab, red, blue)	1
+conic-gradient(in at center, red 5, blue calc(10deg * 2))	0
+conic-gradient(from 45 at left left, red, blue)	0
+conic-gradient(red calc(5), blue 0.5turn)	0
+repeating-conic-gradient(at 20px top, red, blue)	1
+repeating-conic-gradient(red 10deg 20deg 30deg, blue calc(10deg * 2))	0
+conic-gradient(at top 20px, red 45deg, blue 10% 90deg)	0
+repeating-conic-gradient(at left, red, blue)	1
+conic-gradient(at right top, red 0, blue 10deg 20deg 30deg)	0
+conic-gradient(at 20px 30%, red, blue)	1
+conic-gradient(at, red 10px, blue calc(5))	0
+conic-gradient(from 45deg at 20px 30%, red 20%, blue 0 90deg)	1
+conic-gradient(red calc(5), blue -10deg)	0
+conic-gradient(at 0 0 from 10%, red, blue)	0
+conic-gradient(in from 45deg from 45deg, red, blue)	0
+conic-gradient(at left, red calc(10% * 2), blue 45deg)	1
+repeating-conic-gradient(at 20px top from 45deg from 45deg, red 20%, blue 20%)	0
+conic-gradient(at top 20px from, red, blue)	0
+conic-gradient(45deg at top right, red, blue)	0
+repeating-conic-gradient(red 0, blue 45deg)	1
+conic-gradient(from calc(45deg * 2) in red, red, blue)	0
+conic-gradient(at center, red, blue)	1
+repeating-conic-gradient(at from, red 10deg 20deg 30deg, blue calc(10deg * 2))	0

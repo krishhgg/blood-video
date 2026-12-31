@@ -6,7 +6,8 @@ priv fn rgba_of(field: str) -> bvideo.contract.Color {
     bvideo.contract.Color.from_srgb8(v[0].to_u8(), v[1].to_u8(), v[2].to_u8(), v[3].to_f32())
 }
 
-/// One colour, or `linear:x1,y1,x2,y2:spread:stops`, or `radial:fx,fy,fr,cx,cy,r:matrix:spread:stops`. Each stop has
+/// One colour, or `linear:x1,y1,x2,y2:spread:stops`, or `radial:fx,fy,fr,cx,cy,r:matrix:spread:stops`, or
+/// `conic:cx,cy,from,start,end:spread:stops`. Each stop has
 /// its offset, three channels up to 255 and alpha, with a `/` between two stops. If `srgb`, `oklab` or `plainoklab` stands
 /// before the spread, the three numbers are those of that mix.
 priv fn colours_of(field: str) -> bvideo.contract.Paint {
@@ -21,6 +22,7 @@ priv fn colours_of(field: str) -> bvideo.contract.Paint {
         stops.push(bvideo.contract.PlainStop { offset: s[0].to_f32(), x: (s[1] / scale).to_f32(), y: (s[2] / scale).to_f32(), z: (s[3] / scale).to_f32(), a: s[4].to_f32() })
     }
     if word[0] == "linear" { return .Linear { start: at(v[0], v[1]), end: at(v[2], v[3]), spread, mix, stops } }
+    if word[0] == "conic" { return .Conic { centre: at(v[0], v[1]), from: v[2], start: v[3], end: v[4], spread, mix, stops } }
     let m = [n.to_f32() for n in numbers(word[2])]
     let matrix = bvideo.contract.Transform { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }
     .Radial { focus: at(v[0], v[1]), focus_radius: v[2], centre: at(v[3], v[4]), radius: v[5], matrix, spread, mix, stops }
