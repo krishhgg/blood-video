@@ -329,8 +329,8 @@ test "a channel above alpha is cut where it is drawn, and at the edge of a layer
         assert one_pixel([bright.clone()])? == [255u8, 0, 26, 128]
         assert one_pixel([black.clone(), bright.clone()])? == [255u8, 0, 26, 255]
         assert one_pixel([white.clone(), bright.clone()])? == [255u8, 127, 153, 255]
-        // The opacity of a layer with one drawing counts before the cut.
-        for (opacity, red) in [(0.5f32, 153u8), (0.2, 61), (0.9, 255)] {
+        // The opacity of a layer with one drawing counts before the cut: 1.2 / 0.5 times the alpha, which is a byte first: 64, 26 and 115.
+        for (opacity, red) in [(0.5f32, 154u8), (0.2, 62), (0.9, 255)] {
             assert one_pixel([black.clone(), .PushLayer { opacity }, bright.clone(), .PopLayer])?[0] == red
         }
         // Two drawings are put together first, and that picture has no channel above 255.

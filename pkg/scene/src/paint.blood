@@ -299,6 +299,7 @@ fn Painter.element(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     while p.open.len() > p.base { p.close_clip() }
     p.commands.push(.PopLayer)
     p.layers -= 1
+    p.warn_of_bright(p.boxes[at].source.clone())
     p.base = before
 }
 
@@ -379,6 +380,7 @@ fn Painter.leave(mut p: Painter, at: u64, before: u64) {
     if s.opacity < 1.0 {
         p.commands.push(.PopLayer)
         p.layers -= 1
+        p.warn_of_bright(p.boxes[at].source.clone())
     }
     if !s.transform.is_empty() {
         p.commands.push(.PopTransform)

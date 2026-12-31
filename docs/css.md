@@ -91,6 +91,18 @@ Where the standard leaves something open, or Chromium 161 does something else, w
 | Without commas it is limited too if a script sets the colour as the whole value of one property, as React does with an inline style, and it is written plainly: `hsl` in small letters, two percentages, no `+`, exponent, sum or comment, and an alpha without `%` and without white space after it. Not in a style sheet, a shorthand, a gradient or behind `var()` | the same colours, each in both ways, and 39 properties in `hsl-properties.tsv` | the same colour for `hsl(90 150% 40%)` in a style sheet and in an inline style |
 | An alpha that is missing on both sides stays missing if the percentages are less than 100% together | one mix of mixes | an alpha of 0 |
 
+### Colours outside of sRGB
+
+Many colours of Tailwind 4 lie outside of sRGB: `violet-500` has more blue than a screen in sRGB can show. Without an alpha the channel is cut. With an alpha it is multiplied first, and cut after that, so `bg-violet-500/20` is a little brighter than its alpha allows. The largest difference in that palette is 6.7 of 255, for `violet-500` at 95%.
+
+1. Each channel is multiplied by alpha, and also by the `opacity` of an element that shows nothing but this background or border.
+2. The result is cut to 0 to 1, what is left of the ground is added, and the sum is cut at 1 again.
+3. Letters and shadows in an element with `opacity`, and elements with more in them, get a layer. There the first cut comes before the opacity.
+
+`record_bright_colors.mjs` recorded 2,000 cells on Linux x86-64: backgrounds, letters, borders and shadows, half of them in an element with `opacity: 0.5`, on white, black, grey and coloured grounds. A tenth is opaque and a twelfth fully clear. The rule and the limit of 2 of 255 were written down before. All cells are within it but for 13, and those 13 are a fault of Chromium: with such a layer on a light ground it adds without a limit, and a channel starts again at 0, so that white becomes yellow. We draw the colour that it should be, with the warning BV5013.
+
+Read from recordings: all three steps. Nothing was recalled.
+
 **Errors that can be seen.** For the spaces above we take the error that Chromium's own numbers can have, make the colour with both ends of it, and report it if one of the results differs from ours by more than 1 of 255. The size of the error is the largest one seen, not a proven bound. `record_hues.mjs` recorded what Chromium itself finds in `oklch`, `lch`, `srgb` and `a98-rgb` for 13,000 colours. All of it fits if X, Y and Z are off by up to 0.0001 of the largest of them, or 0.00025 for a colour from `a98-rgb`, with small amounts more for the curves. Checked afterwards with 9,800 other colours: all were within these limits. `hues.tsv` has 1,226 colours.
 
 `record_colors.mjs` records the pixels that Chromium paints on white and on black, for random colours and for the cases in the table. `colors.tsv` has 1,500 random ones and 50 that were chosen. The rules were made with 13 other sets. After that, 80,000 new ones from Linux x86-64: 76,438 are within 1 of 255, none differs by more, and 3,562 are reported. Of these, 3,028 are too bright for their alpha, 364 are greys, and 170 are reported because of the errors. Ours would have been right for 158 of the 170 and wrong for 12.
@@ -284,6 +296,7 @@ Drawn with the warning BV5013:
 
 | What | How far it can be off |
 |---|---|
+| Letters, a shadow or more than one drawing in an element with `opacity`, if one of them has a translucent colour outside of sRGB, such as `text-violet-500/50` | On a light ground Chromium can show single channels as 0. Here the colour is right. In 13 of 500 letters and shadows it did: [Colours outside of sRGB](#colours-outside-of-srgb) |
 | An inline element that is a block tag, such as a `<div>` with `display: inline`, or has a `dir`, if there is something beside it in the text or a line feed. Chromium sets its text apart: it does not kern across its start and end. The HTML standard gives these elements `unicode-bidi: isolate` (15.3.3). | In 800 random layouts 428 had the warning. 66 of them differed, 35 by less than 2 px. In the others the difference adds up, or a line breaks at another place or has another height. All 372 without the warning were exact. |
 | An inline element over several lines with a shadow, or with a gradient and a border, with an edge between two pixels. Chromium shows a part of the shadow or gradient at the edges of its pieces. | 255, in one row or column of pixels |
 | An inline element over several lines with a shadow that is moved both sideways and down, or that has a spread and is moved, if one of these lengths is not a whole number of pixels after all transforms. The corner between the box and the shadow is off. | 103, in a few pixels |

@@ -40,3 +40,28 @@ priv fn warn_of_clips(list: bvideo.contract.DisplayList, cut_by: Vec<CutBy>, mut
         }
     }
 }
+
+/// Warns after a layer that is in no other one, if it has a colour with a channel above its alpha. Chromium adds the ground to such a
+/// layer without a limit at 255, so on a light ground a channel starts again at 0. We draw the colour that it should be. With a
+/// single fill in it Chromium makes no layer, see "Opacity" in docs/drawing.md.
+fn Painter.warn_of_bright(mut p: Painter, source: Option<bvideo.contract.SourcePos>) {
+    if p.layers > 0 { return }
+    let (at, drawings, is_bright, is_flat) = (p.commands.len() - 1, 0u64, false, true)
+    // Back to where it began.
+    let open = 1u64
+    while open > 0 && at > 0 {
+        at -= 1
+        let own = match p.commands[at] {
+            .PopLayer => { open += 1; continue },
+            .PushLayer { .. } | .PushGroup => { open -= 1; continue },
+            .FillRect { color, .. } | .FillRoundedRect { color, .. } | .FillRing { color, .. } | .FillPaint { paint: .Solid { color }, .. } | .FillPath { paint: .Solid { color }, .. } | .StrokePath { paint: .Solid { color }, .. } => color,
+            .BoxShadow { color, .. } | .DrawGlyphs { color, .. } => { is_flat = false; color },
+            .PushTransform { .. } | .PopTransform | .PushClip { .. } | .PopClip => continue,
+            _ => CLEAR,
+        }
+        drawings += 1
+        if std.f32.max(own.r, std.f32.max(own.g, own.b)) > own.a + 0.5 / 255.0 { is_bright = true }
+    }
+    if !is_bright || (drawings == 1 && is_flat) { return }
+    p.found.warning("BV5013", "opacity", "a translucent colour in this element is brighter than sRGB can show, so on a light background the picture may differ. A browser can show single channels as 0 there, for example yellow instead of white. Here the colour is right", source, "Use a colour inside of sRGB, or give the element an opaque background.")
+}
