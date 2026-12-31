@@ -59,11 +59,11 @@ npm ci
 node observe.mjs development ../../observed-development.json
 ```
 
-It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000` and `margin100000`.
+It downloads a browser into its own `node_modules`. For a call that failed it records only that, not the message. The other sets are `heldout`, `confirm`, `confirm2`, `confirm3`, `springs`, `springs60`, `springs50`, `limits`, `steady`, `edges`, `edges2`, `far1000`, `far10000`, `far100000`, `margin0`, `margin1000`, `margin100000`, `still`, `freeze`, `series`, `loop`, `track`, `mixed` and `mixed2`.
 
 Each constant and formula in the source says where it comes from: a page of the documentation, a recorded value, general maths, or, for `elastic`, `back` and `bounce`, memory of React Native's public Easing (MIT).
 
-The `development` cases were chosen by hand while the code was written. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
+The `development` cases were chosen by hand while the code was written, and `still`, `freeze`, `series`, `loop` and `track` before it was. The others are drawn from a fixed seed. Each was recorded only after the code had been finished, and the first result is the one that counts:
 
 | Set | Values that differ at first | Pages that differ at first | Cause |
 | --- | --- | --- | --- |
@@ -74,8 +74,10 @@ The `development` cases were chosen by hand while the code was written. The othe
 | `edges` | – | 12 of 12,000 | The same. In this set every `Sequence` has fractional times that begin and end exactly on a frame. |
 | `edges2` | – | 0 of 12,000 | |
 | `far1000`, `far10000`, `far100000` | – | 0 of 27,000 | Like `edges`, for the 60 frames from frame 1,000, 10,000 and 100,000 |
+| `mixed` | – | Not counted, of 18,000 | `Sequence`, `Series`, `Loop`, `Freeze` and `Track` inside each other. `Freeze` counted from the composition and not from the nearest parent. Rounding kept a frame in the round of a loop before. Last digits, see below. |
+| `mixed2` | – | 9 of 12,000 | The same with more fractions. Only the last digit: `Series` added up the starts of its scenes in another order. |
 
-A page is one tree of `Sequence` elements at one frame. All causes are fixed.
+A page is one tree of `Sequence` elements at one frame. All causes are fixed, but for the last digit of a frame number in one tree of `mixed` (6 pages) and one of `mixed2` (1 page). There a `Loop` whose length is a fraction gives 7e-15 or -2e-15 where Remotion gives 0, so `useCurrentFrame() === 0` is false. The test names these pages. **A component in a loop that hands out a frame closer than 1e-9 to a whole one, but not whole, gives a warning (BV3003).** All 7 pages have it, and so do 236 others in which the frame is the same as in Remotion. Outside of loops such frames exist too. There they are the same on all recorded pages, so nothing is said.
 
 The last cause was rounding: `-5.13 + 10.13` is 5.000000000000001 in JavaScript, but Remotion ends that `Sequence` at frame 5. We count a begin or an end as being on a frame when only rounding keeps it off, with a margin of up to and including `4 * Number.EPSILON` of the largest number involved. The `margin0`, `margin1000` and `margin100000` sets were written by hand to find that border: they move a begin or an end by one step at a time, near frames 10, 15, 17, 1,010 and 100,010, and inside a `Sequence` that began long before. All 19 borders in them agree with it. They were recorded before the margin was set, so they are not a held-out test. The sets in the table do not reach the border.
 
@@ -94,8 +96,13 @@ The codes are listed in [the contract](../../docs/contracts/diagnostics.md#codes
 | Name | Supported |
 | --- | --- |
 | `registerRoot`, `Composition` | `id`, `component`, `width`, `height`, `fps`, `durationInFrames`, `defaultProps`. Not `calculateMetadata` or `lazyComponent`. `schema` is not applied, with a warning. |
+| `Still`, `Folder` | Like `Composition`, always with one frame at 1 fps. A folder only checks its name. |
 | `useCurrentFrame`, `useVideoConfig` | Everything |
-| `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `layout`, `style`, `className`, `width`, `height`. Not `loop`, `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
+| `Sequence`, `AbsoluteFill`, `Img` | `from`, `durationInFrames`, `trimBefore`, `freeze`, `hidden`, `loop`, `layout`, `style`, `className`, `width`, `height`. Not `playbackRate`, `crop…` or `effects`. `onError` of an `Img` never runs, because a picture that cannot be read is an error for the renderer. |
+| `Series`, `Series.Sequence` | `durationInFrames`, `offset` and what `Sequence` has, but not `loop` on a scene |
+| `Loop`, `Loop.useLoop` | `durationInFrames`, `times` and what `Sequence` has. Not `from`, which is not in the documentation: put the `Loop` into a `Sequence`. |
+| `Freeze` | Everything |
+| `Track` | The timing of a `Sequence`. It draws nothing itself. |
 | `delayRender`, `continueRender`, `cancelRender` | Everything except time limits and retries, which have no effect |
 | `Audio` | Always refused, at the place where it is written |
 

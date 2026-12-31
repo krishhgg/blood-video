@@ -10,7 +10,7 @@ import { staticFile } from "../src/static-file.ts";
 import { observe, type Observed, real } from "./fixtures/observe/src/evaluate.ts";
 
 const LIMIT = 1e-6;
-const api = { Easing, interpolate, measureSpring, spring, staticFile };
+const api = { Easing, interpolate, interpolateColors: () => assert.fail("not there yet"), measureSpring, spring, staticFile };
 
 const failed = (value: unknown) => typeof value === "object" && value !== null && "error" in value;
 

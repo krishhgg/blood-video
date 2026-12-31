@@ -6,8 +6,10 @@ import { connect } from "./host.ts";
 
 export { AbsoluteFill, Audio, Img, Sequence } from "./components.ts";
 export type { AbsoluteFillProps, ImgProps, SequenceProps } from "./components.ts";
-export { Composition, registerRoot } from "./composition.ts";
+export { Composition, Folder, registerRoot, Still } from "./composition.ts";
 export type { CompositionProps } from "./composition.ts";
+export { Freeze, Loop, Series, Track } from "./scenes.ts";
+export type { FreezeProps, LoopProps, SeriesProps, SeriesSequenceProps, TrackProps } from "./scenes.ts";
 export { cancelRender, continueRender, delayRender } from "./delay.ts";
 export { Easing } from "./easing.ts";
 export type { EasingFunction } from "./easing.ts";
