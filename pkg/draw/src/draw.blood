@@ -274,6 +274,10 @@ priv fn prepare(mut d: Drawer, list: bvideo.contract.DisplayList, ink_limit: u64
                 }
                 steps.push(Step.Glyphs { text })
             },
+            .StrokeGlyphs { font: resource, size, width, color, glyphs } => {
+                let number = d.find_font(list.resources, resource.to_u64())?
+                steps.push(Step.Glyphs { text: stamp_lines(d.fonts[number].font, mut ink, mut edges, size, width, color, glyphs, matrix, w, h, i)? })
+            },
         }
         let bounds: Option<Bounds> = if fences.len() + groups.len() > 0 && steps.len() > before { bounds_of_drawing(list.commands[i], steps[steps.len() - 1], matrix) } else { .None }
         if fences.len() > 0 && !(groups.len() > 0 && groups[groups.len() - 1].faint) {

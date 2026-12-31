@@ -39,7 +39,7 @@ pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: 
 priv fn fits_a_message(commands: Vec<bvideo.contract.Command>, resources: u64) -> bool {
     let bytes = 100 + resources * 40
     for command in commands {
-        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
+        let many = match command { .DrawGlyphs { glyphs, .. } => glyphs.len(), .StrokeGlyphs { glyphs, .. } => glyphs.len(), .FillLinearGradient { stops, .. } => stops.len(), _ => 0 }
         if many > bvideo.contract.MAX_RECORDS { return false }
         // A ring takes 114, a glyph 12 and a stop 20.
         bytes += 120 + many * 20

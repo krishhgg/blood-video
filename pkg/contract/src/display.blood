@@ -94,6 +94,8 @@ pub enum Command {
     /// Fills `to` with copies of the whole image. `tile` is the place and size of one of them.
     TileImage { image: u32, tile: Rect, to: Rect, repeat_x: bool, repeat_y: bool },
     DrawGlyphs { font: u32, size: f32, color: Color, glyphs: Vec<Glyph> },
+    /// Draws a line along the outlines of glyphs, half of it inside of them. `width` is measured before the transforms.
+    StrokeGlyphs { font: u32, size: f32, width: f32, color: Color, glyphs: Vec<Glyph> },
 }
 
 /// Deepest nesting of pushes.
@@ -235,6 +237,12 @@ priv fn Rules.check(mut s: Rules, command: Command, resources: Vec<Resource>, at
         },
         .DrawGlyphs { font, size, color, .. } => {
             if !(size >= 0.0) { fail invalid(at, "font size is negative") }
+            check_color(color, at)?
+            s.use_resource(font, .Font, resources, at)?
+        },
+        .StrokeGlyphs { font, size, width, color, .. } => {
+            if !(size >= 0.0) { fail invalid(at, "font size is negative") }
+            if !(width > 0.0) { fail invalid(at, "width of a stroke is not above 0") }
             check_color(color, at)?
             s.use_resource(font, .Font, resources, at)?
         },
@@ -560,14 +568,37 @@ priv fn put_command(mut out: std.bytes.Bytes, command: Command) -> () fails { Er
             out.push_u32_le(font)
             put_f32(mut out, size)?
             put_color(mut out, color)?
-            put_count(mut out, glyphs.len())?
-            for g in glyphs {
-                out.push_u32_le(g.id)
-                put_f32(mut out, g.x)?
-                put_f32(mut out, g.y)?
-            }
+            put_glyphs(mut out, glyphs)?
+        },
+        .StrokeGlyphs { font, size, width, color, glyphs } => {
+            out.push_u16_le(98)
+            out.push_u32_le(font)
+            put_f32(mut out, size)?
+            put_f32(mut out, width)?
+            put_color(mut out, color)?
+            put_glyphs(mut out, glyphs)?
         },
     }
+}
+
+priv fn put_glyphs(mut out: std.bytes.Bytes, glyphs: Vec<Glyph>) -> () fails { Error } {
+    put_count(mut out, glyphs.len())?
+    for g in glyphs {
+        out.push_u32_le(g.id)
+        put_f32(mut out, g.x)?
+        put_f32(mut out, g.y)?
+    }
+}
+
+priv fn get_glyphs(mut r: std.bytes.Reader) -> Vec<Glyph> fails { Error } {
+    let glyphs: Vec<Glyph> = []
+    for _ in 0..get_count(mut r, 12)? {
+        let id = get_u32(mut r)?
+        let x = get_f32(mut r)?
+        let y = get_f32(mut r)?
+        glyphs.push(Glyph { id, x, y })
+    }
+    glyphs
 }
 
 priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
@@ -662,14 +693,16 @@ priv fn get_command(mut r: std.bytes.Reader) -> Command fails { Error } {
             let font = get_u32(mut r)?
             let size = get_f32(mut r)?
             let color = get_color(mut r)?
-            let glyphs: Vec<Glyph> = []
-            for _ in 0..get_count(mut r, 12)? {
-                let id = get_u32(mut r)?
-                let x = get_f32(mut r)?
-                let y = get_f32(mut r)?
-                glyphs.push(Glyph { id, x, y })
-            }
+            let glyphs = get_glyphs(mut r)?
             Command.DrawGlyphs { font, size, color, glyphs }
+        },
+        98 => {
+            let font = get_u32(mut r)?
+            let size = get_f32(mut r)?
+            let width = get_f32(mut r)?
+            let color = get_color(mut r)?
+            let glyphs = get_glyphs(mut r)?
+            Command.StrokeGlyphs { font, size, width, color, glyphs }
         },
         _ => fail invalid(at, "unknown command number"),
     }
