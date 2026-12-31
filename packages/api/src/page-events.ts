@@ -62,9 +62,19 @@ function call({ run, target, event }: Listener): void {
   if (typeof run === "function") Reflect.apply(run, target, [event()]);
   else (run as { handleEvent?: (event: object) => void }).handleEvent?.(event());
 }
-/** Whether one of those that will hear an event has not heard any yet. */
-export const hasNewListeners = (): boolean => listeners.some(({ isCertain, wasCalled }) => isCertain && !wasCalled);
-export const hasPageListeners = (onlyCertain: boolean): boolean => listeners.some(({ isCertain }) => isCertain || !onlyCertain);
+/** Whether the last event was the first one for a listener, and so nothing was checked. */
+let wasFirst = false;
+/**
+ * For a video in order, once in each frame before the event. The first event of a listener may change something, so there is nothing to check,
+ * and the next one is the check. Never twice in a row: a listener that is added again in each render would always be a new one.
+ */
+export function isFirstEvent(): boolean {
+  return (wasFirst = !wasFirst && listeners.every(({ isCertain }) => isCertain) && listeners.some(({ wasCalled }) => !wasCalled));
+}
+/** Those whose event comes in every frame, those for which nobody has recorded whether it comes, or both. */
+export type Which = "certain" | "uncertain" | "all";
+const isOneOf = (which: Which) => ({ isCertain }: Listener): boolean => which === "all" || isCertain === (which === "certain");
+export const hasPageListeners = (which: Which): boolean => listeners.some(isOneOf(which));
 
 /** False if it is gone. */
 export function callPageListener(one: Heard): boolean {
@@ -74,10 +84,10 @@ export function callPageListener(one: Heard): boolean {
 }
 
 /** Calls them once, and returns the names of the events that somebody heard. The next frame starts from a fresh tree, because it would be called there again. */
-export function callPageListeners(onlyCertain: boolean, around: (one: Heard, run: () => void) => void = (_, run) => run()): string[] {
+export function callPageListeners(which: Which, around: (one: Heard, run: () => void) => void = (_, run) => run()): string[] {
   startNextFrameFresh();
   const heard = new Set<string>();
-  for (const one of listeners.filter(({ isCertain }) => isCertain || !onlyCertain)) {
+  for (const one of listeners.filter(isOneOf(which))) {
     if (!listeners.includes(one)) continue; // Taken away by one before it.
     if (one.once) change(listeners.filter((other) => other !== one));
     heard.add(one.type);

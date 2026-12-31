@@ -318,7 +318,7 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     const useTicks = () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 10); return () => clearInterval(id); }, []); return n; };
     const scenes = {
       Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ")); },
-      /** Twice for each frame. That it is in the picture is an error. */
+      /** Once for each frame, as in a browser. That it is in the picture is an error. */
       Heard: () => { useResize(() => heard++); return h("p", null, useCurrentFrame() === 6 ? "heard " + heard : ""); },
       Counts: () => { const [n, set] = useState(0); useResize(() => set((n) => n + 1)); return h("p", null, useCurrentFrame() + " " + n); },
     };`);
@@ -334,7 +334,7 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     assert.deepEqual(errors(last!.diagnostics), scene === "Same" ? [] : ["BV3008"]);
   }
   const heard = await viewer(await open(script))("Heard", 6);
-  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
+  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 7", ["BV3008"]]);
 });
 
 test("a listener for resize may put off its work with a timer, and then has to do the same each time too", async (t) => {
@@ -449,7 +449,7 @@ test("a listener for resize may put off its work with a timer, and then has to d
       AllInClosure: own((set) => { let k = 0, id; const show = () => set(k); return () => { clearTimeout(id); k++; id = setTimeout(show, 10); }; }),
       CountsBeforeItWaits: own((set) => { let k = 0, waits = false; return () => { k++; if (waits) return; waits = true; requestAnimationFrame(() => { waits = false; set(k); }); }; }),
     };`);
-  const same = { SizeTimer: "6 6x4", SizeTimerNotStopped: "6 6x4", SizeFrame: "6 6x4", SizeFrameNotStopped: "6 6x4", SizeNeverAtRest: "6 0x0", Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", WritesWidth: "6 6", OnlyIfNew: "6 6", TwoListeners: "6 6,6" };
+  const same = { SizeTimer: "6 6x4", SizeTimerNotStopped: "6 6x4", SizeFrame: "6 6x4", SizeFrameNotStopped: "6 6x4", SizeNeverAtRest: "6 0x0", Long: "6 0", Width: "6 6", WidthInFrame: "6 6", WidthOfOwn: "6 6", WidthNotStopped: "6 6", WidthOnce: "6 6", WritesWidth: "6 6", OnlyIfNew: "6 6", TwoListeners: "6 6,6", TakesItselfAway: "6 1" };
   for (const [scene, wanted] of Object.entries(same)) {
     // A new realm for each: the time does not go back.
     for (const [engine, realm] of await engines(t)) {
@@ -457,8 +457,44 @@ test("a listener for resize may put off its work with a timer, and then has to d
       assert.deepEqual([text, errors(diagnostics)], [wanted, []], `${scene}, ${engine}`);
     }
   }
-  for (const scene of ["Two", "TwoFrames", "Ticks", "Chain", "LooksAtTheTime", "WorkLooksAtTheTime", "StopsAnother", "AddedAgain", "Hides", "AddedInEachRender", "TakesItselfAway", "Writes", "WritesModule", "OtherInClosure", "Short", "Frame", "Stacks", "Longer", "Counts", "Other", "InClosure", "InModule", "InClosureFrame", "Toggles", "AllInClosure", "CountsBeforeItWaits"]) {
-    for (const [engine, realm] of await engines(t)) assert.deepEqual(errors((await viewer(await load(realm, FOLLOWS + script))(scene, 6)).diagnostics), scene === "Longer" || scene === "Other" ? ["BV3008", "BV3008"] : ["BV3008"], `${scene}, ${engine}`); // Those two do two things wrong.
+  // The first frame with the error, and the pictures before it, which are those of a browser: one call for each event.
+  const refused: Record<string, string[]> = {
+    Two: [],
+    TwoFrames: [],
+    Ticks: [],
+    Chain: ["0 0"],
+    LooksAtTheTime: [],
+    WorkLooksAtTheTime: ["0 0"],
+    StopsAnother: [],
+    AddedAgain: ["0 0", "1 1"],
+    Hides: ["0 false", "1 false"],
+    AddedInEachRender: ["0 0"],
+    Writes: ["0", "1"],
+    WritesModule: ["0 0", "1 1"],
+    OtherInClosure: ["0 0"],
+    Short: ["0 0", "1 1"],
+    Frame: ["0 1"],
+    Stacks: ["0 0", "1 0", "2 0", "3 0", "4 0", "5 0", "6 1"],
+    Longer: ["0 0"],
+    Counts: ["0 0"],
+    Other: ["0 0"],
+    InClosure: ["0 0", "1 1"],
+    InModule: ["0 0", "1 1"],
+    InClosureFrame: ["0 1"],
+    Toggles: ["0 0", "1 1"],
+    AllInClosure: ["0 0", "1 1"],
+    CountsBeforeItWaits: ["0 1"],
+  };
+  for (const [scene, texts] of Object.entries(refused)) {
+    for (const [engine, realm] of await engines(t)) {
+      const show = viewer(await load(realm, FOLLOWS + script));
+      for (let frame = 0; frame <= 8; frame++) {
+        const { text, diagnostics } = await show(scene, frame);
+        const isRight = frame < texts.length;
+        assert.deepEqual(errors(diagnostics), isRight ? [] : scene === "Longer" || scene === "Other" ? ["BV3008", "BV3008"] : ["BV3008"], `${scene}, frame ${frame}, ${engine}`); // Those two do two things wrong.
+        if (isRight) assert.equal(text, texts[frame], `${scene}, frame ${frame}, ${engine}`);
+      }
+    }
   }
 });
 
@@ -529,12 +565,12 @@ test("a component that shows something else when it is rendered again is an erro
       LastOfTheSame: () => { listens(() => {}); useCurrentFrame(); return h("p", null, String(useLast("same"))); },
       CountsEffects: () => { const n = useRef(0); listens(() => {}); useEffect(() => { n.current++; }); return h("p", null, useCurrentFrame() + " " + n.current); },
       LastFromLater: () => { const frame = useCurrentFrame(); listens(() => {}); return h("p", null, frame < 3 ? "-" : h(Last)); },
-      // A listener that writes the same each time is fine, also where the first picture had another value.
+      // A listener that writes the same each time is fine. As in a browser, the picture of its first event still has the value before.
       Module: () => { listens(() => { size = window.innerWidth; }); return h("p", null, useCurrentFrame() + " " + size); },
       ModuleLater: () => { const frame = useCurrentFrame(); const Late = scenes.Module; return frame < 2 ? h("p", null, "-") : h(Late); },
     };`);
   // The first frame with the error, or null.
-  const wanted: Record<string, number | null> = { Last: null, LastBesideListener: 0, LastOfTheSame: 0, CountsEffects: 0, LastFromLater: 3, Module: null, ModuleLater: null };
+  const wanted: Record<string, number | null> = { Last: null, LastBesideListener: 1, LastOfTheSame: null, CountsEffects: 1, LastFromLater: 3, Module: null, ModuleLater: null };
   for (const [scene, first] of Object.entries(wanted)) {
     for (const [engine, realm] of await engines(t)) {
       const show = viewer(await load(realm, FOLLOWS + script));
@@ -544,14 +580,16 @@ test("a component that shows something else when it is rendered again is an erro
         texts.push(text);
         assert.deepEqual(errors(diagnostics), first !== null && frame >= first ? ["BV3008"] : [], `${scene}, frame ${frame}, ${engine}`);
       }
-      if (scene === "Last") assert.deepEqual(texts, ["null", "0", "1", "2", "3"], engine);
+      const right: Record<string, string[]> = { Last: ["null", "0", "1", "2", "3"], LastOfTheSame: ["null", "same", "same", "same", "same"], Module: ["0 0", "1 6", "2 6", "3 6", "4 6"], ModuleLater: ["-", "-", "2 0", "3 6", "4 6"] };
+      if (right[scene] !== undefined) assert.deepEqual(texts, right[scene], `${scene}, ${engine}`);
     }
   }
 });
 
 test("a component in memo() keeps what it read from a variable of a module, as in a browser, whichever frames were asked for", async (t) => {
   const script = await scriptOf(`
-    let width = 0, now = 0, size = { width: 0 }, count = 0, last = 0, seen = 0;
+    let width = 0, now = 0, size = { width: 0 }, count = 0, last = 0, seen = 0, page = 0, scale = 0, gap = 0, read = 0;
+    const Scale = memo(() => h("i", null, scale)), Gap = memo(() => h("i", null, gap)), Read = memo(() => h("i", null, read));
     const listens = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
     const later = (work) => { let id; return () => { clearTimeout(id); id = setTimeout(work, 10); }; };
     const Width = memo(() => h("i", null, width)), Now = memo(() => h("i", null, now)), Size = memo(() => h("i", null, size.width));
@@ -567,25 +605,72 @@ test("a component in memo() keeps what it read from a variable of a module, as i
       SizeFromOne: from(1, Size, () => { size = { width: window.innerWidth }; }),
       CountFromLater: from(3, Count, later(() => { count++; })),
       LastFromOne: from(1, Last, () => { last = seen; seen = window.innerWidth; }),
+      ...Object.fromEntries([1, 2].flatMap((first) => [["", (run) => run], ["Later", later]].flatMap(([name, put]) => {
+        const one = put(() => { scale = page / 2; }), two = put(() => { page = window.innerWidth; });
+        const on = (run, deps = []) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, deps);
+        const Hook = () => { on(one); return null; };
+        return [
+          ["Chain" + first + name, () => { const frame = useCurrentFrame(); on(two); return h("p", null, frame, h(Hook), frame < first ? "-" : h(Scale)); }],
+          ["OwnState" + first + name, () => { const frame = useCurrentFrame(); const [w, setW] = useState(0); on(put(() => { setW(window.innerWidth); gap = w > 0 ? 24 : 8; }), [w]); return h("p", null, frame, frame < first ? "-" : h(Gap)); }],
+          ["Reads" + first + name, () => { const frame = useCurrentFrame(); const [w, setW] = useState(0); const ref = useRef(null); on(put(() => { read = ref.current.textContent.length; setW(window.innerWidth * 100); })); return h("p", null, frame, h("b", { ref, style: { width: 1 } }, w), frame < first ? "-" : h(Read)); }],
+        ];
+      }))),
     };`);
   // React does not render such a component again, because nothing that it knows of has changed. One that is new reads the variable.
   const observed = JSON.parse(readFileSync(join(import.meta.dirname, "observed-memo.json"), "utf8")) as Record<string, string[]>;
   const [start, late] = [observed["InParent from 0"]!, observed["FromLater from 0"]!];
   const wanted: Record<string, string[]> = { Alone: observed["Alone from 0"]!, InParent: start, FromLater: late, AtOnce: start, AtOnceFromLater: late, SizeFromOne: observed["SizeFromOne from 0"]! };
-  // A known limit, see README.md: we call the listener twice for each frame, and here only a component in memo() shows that. Both are wrong.
-  wanted["CountFromLater"] = ["0-", "1-", "2-", "36", "46", "56", "66"];
-  wanted["LastFromOne"] = ["0-", "16", "26", "36", "46", "56", "66"];
-  assert.deepEqual([observed["CountFromLater from 0"]![3], observed["LastFromOne from 0"]![1]], ["33", "10"]);
+  // What only counts the calls is right too, because each event is one call.
+  for (const scene of ["CountFromLater", "LastFromOne"]) wanted[scene] = observed[`${scene} from 0`]!;
+  // One listener reads what another one, or its own component, wrote after the last event. At once and put off, with the component from frame 1 or 2.
+  for (const scene of ["Chain", "OwnState", "Reads"]) for (const from of [1, 2]) for (const [how, put] of [["at once", ""], ["put off", "Later"]]) {
+    // The recorded text leaves out the <b> whose length is read.
+    wanted[scene + from + put] = observed[`${scene} ${how}, child from ${from}`]!.map((text, frame) => (scene === "Reads" ? text[0] + (put !== "" && frame === 0 ? "0" : "600") + text.slice(1) : text));
+  }
   for (const [scene, texts] of Object.entries(wanted)) {
     // As one worker, as four and as eight, and frame 6 alone.
     for (const [first, step] of [[0, 1], [0, 4], [1, 4], [2, 4], [3, 4], [3, 8], [6, 1]] as const) {
-      for (const [engine, realm] of await engines(t)) {
+      // One frame after another in both engines, and the rest in one.
+      for (const [engine, realm] of step === 1 && first === 0 ? await engines(t) : [["V8", bareRealm()] as const]) {
         const show = viewer(await load(realm, FOLLOWS + script));
-        for (let frame = first; frame <= 6; frame += step) {
+        for (let frame = first; frame < texts.length; frame += step) {
           const { text, diagnostics } = await show(scene, frame);
           assert.deepEqual([text, errors(diagnostics)], [texts[frame], []], `${scene}, frame ${frame} from ${first} in steps of ${step}, ${engine}`);
         }
       }
     }
+  }
+});
+
+test("a listener for resize gives the same numbers or the same error for frames in order, alone and backwards, and never only once", async () => {
+  const script = await scriptOf(`
+    let count = 0, size = 0;
+    const listens = (run) => useEffect(() => { window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+    const useCount = () => { const [n, set] = useState(0); return [n, () => set((n) => n + 1)]; };
+    const later = (work) => { let id; return () => { clearTimeout(id); id = setTimeout(work, 10); }; };
+    const scenes = {
+      Counts: () => { const [n, add] = useCount(); listens(add); return h("p", null, useCurrentFrame() + " " + n); },
+      CountsLater: () => { const [n, add] = useCount(); const [run] = useState(() => later(add)); listens(run); return h("p", null, useCurrentFrame() + " " + n); },
+      CountsModule: () => { listens(() => { count++; }); return h("p", null, useCurrentFrame() + " " + count); },
+      Size: () => { listens(() => { size = window.innerWidth; }); return h("p", null, useCurrentFrame() + " " + size); },
+      State: () => { const [w, setW] = useState(0); listens(() => setW(window.innerWidth)); return h("p", null, useCurrentFrame() + " " + w); },
+      // Something else in each frame, and the same in each call.
+      OfTheFrame: () => { const [w, setW] = useState(0); const now = useRef(0); now.current = useCurrentFrame(); listens(() => setW(now.current * window.innerWidth)); return h("p", null, now.current + " " + w); },
+    };`);
+  // The pictures before the first error. A video that ends there is right.
+  const wanted: Record<string, string[]> = { Counts: ["0 1"], CountsLater: ["0 0", "1 1"], CountsModule: ["0 0"], Size: ["0 0", "1 6", "2 6", "3 6", "4 6"], State: ["0 6", "1 6", "2 6", "3 6", "4 6"], OfTheFrame: ["0 0", "1 6", "2 12", "3 18", "4 24"] };
+  for (const [scene, texts] of Object.entries(wanted)) {
+    const each = viewer(await open(script));
+    const inOrder = [];
+    for (let frame = 0; frame <= 4; frame++) inOrder.push(await each(scene, frame));
+    for (const [frame, { text, diagnostics }] of inOrder.entries()) {
+      // Every frame after the first error has it too, so such a video never ends without a word.
+      assert.deepEqual(errors(diagnostics), frame < texts.length ? [] : ["BV3008"], `${scene}, frame ${frame}`);
+      if (frame < texts.length) assert.equal(text, texts[frame], `${scene}, frame ${frame}`);
+    }
+    // The time does not go back, so each step backwards is a new runtime, like a worker that starts in the middle.
+    for (let frame = 4; frame >= 0; frame--) assert.deepEqual(await viewer(await open(script))(scene, frame), inOrder[frame], `${scene}, frame ${frame} alone`);
+    const second = viewer(await open(script));
+    for (const frame of [1, 3]) assert.deepEqual(await second(scene, frame), inOrder[frame], `${scene}, frame ${frame} of the second of two workers`);
   }
 });

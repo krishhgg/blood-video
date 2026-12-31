@@ -58,5 +58,77 @@
   "46",
   "56",
   "66"
+ ],
+ "Chain at once, child from 1": [
+  "0-",
+  "10",
+  "20",
+  "30"
+ ],
+ "OwnState at once, child from 1": [
+  "0-",
+  "18",
+  "28",
+  "38"
+ ],
+ "Reads at once, child from 1": [
+  "0-",
+  "11",
+  "21",
+  "31"
+ ],
+ "Chain at once, child from 2": [
+  "0-",
+  "1-",
+  "23",
+  "33"
+ ],
+ "OwnState at once, child from 2": [
+  "0-",
+  "1-",
+  "224",
+  "324"
+ ],
+ "Reads at once, child from 2": [
+  "0-",
+  "1-",
+  "23",
+  "33"
+ ],
+ "Chain put off, child from 1": [
+  "0-",
+  "10",
+  "20",
+  "30"
+ ],
+ "OwnState put off, child from 1": [
+  "0-",
+  "18",
+  "28",
+  "38"
+ ],
+ "Reads put off, child from 1": [
+  "0-",
+  "11",
+  "21",
+  "31"
+ ],
+ "Chain put off, child from 2": [
+  "0-",
+  "1-",
+  "23",
+  "33"
+ ],
+ "OwnState put off, child from 2": [
+  "0-",
+  "1-",
+  "224",
+  "324"
+ ],
+ "Reads put off, child from 2": [
+  "0-",
+  "1-",
+  "23",
+  "33"
  ]
 }

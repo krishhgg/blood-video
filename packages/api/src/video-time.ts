@@ -21,6 +21,8 @@ export interface Call {
   stopped: PutOff[];
   wrong: string | null;
   never: number | null;
+  /** It waits for another time than after the last call. */
+  isOther: boolean;
 }
 interface Timer {
   due: number;
@@ -77,6 +79,8 @@ export class VideoTime {
   #lost: { one: PutOff; at: number }[] = [];
   /** Numbers in this frame, and those that have taken their place. */
   #restarted = new Map<unknown, number>();
+  /** What each listener has put off last. */
+  #lastOf = new WeakMap<object, PutOff>();
   #depth = 0;
   #calls = 0;
   /** Of the frame that is being reached: its time, the one before, and the animation frames in between. */
@@ -135,7 +139,7 @@ export class VideoTime {
     if (this.#call !== null) this.#call.wrong ??= what;
   }
   #calling(by: object, run: () => void): Call {
-    const call = (this.#call = { by, started: [], stopped: [], wrong: null, never: null } as Call & { by: object });
+    const call = (this.#call = { by, started: [], stopped: [], wrong: null, never: null, isOther: false } as Call & { by: object });
     try {
       run();
     } finally {
@@ -156,6 +160,10 @@ export class VideoTime {
     const [next, more] = call.started;
     if (next === undefined) return call;
     if (more !== undefined) call.wrong ??= "starts more than one timer or animation frame";
+    const last = this.#lastOf.get(by);
+    this.#lastOf.set(by, next);
+    if (last !== undefined && last.wait === next.wait) this.#restarted.set(last.id, next.id);
+    else call.isOther = last !== undefined;
     for (const one of [...call.stopped, ...this.#lost.filter(({ at }) => at === this.now).map(({ one }) => one)]) {
       if (one.wait === next.wait) next.since = Math.min(next.since, one.since);
       else if (one.by === by && one.at === this.now) call.wrong ??= "waits for another time in each call";
@@ -164,6 +172,12 @@ export class VideoTime {
     if (next.wait !== null && this.now > next.since && this.now - next.since >= next.wait) call.never = next.wait;
     next.wrong = call.wrong;
     return call;
+  }
+  /** Of what listeners have put off, all that the next step runs: before() if `isBetween`, or else at(). */
+  putOffNext(isBetween: boolean): PutOff[] {
+    const next = isBetween ? this.#nextBefore() : this.#nextAt();
+    const ids = next === null ? [] : next === "frame" ? [...this.#waiting.keys()] : [next[0]];
+    return ids.flatMap((id) => this.#putOff.get(id) ?? []);
   }
   /** Of what listeners have put off, the next one that has run. */
   takeRun = (): PutOff | undefined => this.#ran.shift();
@@ -218,6 +232,20 @@ export class VideoTime {
    */
   before(): boolean {
     if (this.#runNext()) return true;
+    const next = this.#nextBefore();
+    if (next === null) {
+      this.now = this.#to;
+      this.#tick = this.#ticks;
+      return false;
+    }
+    if (next !== "frame") return this.#fire(next);
+    this.now = this.#timeOf(this.#tick);
+    this.#tick++;
+    this.#animate();
+    return true;
+  }
+  /** A timer, or the next animation frame. */
+  #nextBefore(): [number, Timer] | "frame" | null {
     let tickAt = Infinity;
     if (this.#waiting.size > 0) {
       // Those that nobody waited for are left out at once. At a very low rate there are billions of them.
@@ -226,26 +254,23 @@ export class VideoTime {
       if (this.#tick < this.#ticks) tickAt = this.#timeOf(this.#tick);
     }
     const first = this.#first();
-    if (first !== null && first[1].due < this.#to && first[1].due <= tickAt) return this.#fire(first);
-    if (tickAt === Infinity) {
-      this.now = this.#to;
-      this.#tick = this.#ticks;
-      return false;
-    }
-    this.now = tickAt;
-    this.#tick++;
-    this.#animate();
-    return true;
+    if (first !== null && first[1].due < this.#to && first[1].due <= tickAt) return first;
+    return tickAt === Infinity ? null : "frame";
   }
   /** The same for what is due at the time of the frame, after it was rendered. The last animation frame is exactly here. */
   at(): boolean {
     if (this.#runNext()) return true;
-    const first = this.#first();
-    if (first !== null && first[1].due <= this.now) return this.#fire(first);
-    if (this.#tick > this.#ticks) return false;
+    const next = this.#nextAt();
+    if (next === null) return false;
+    if (next !== "frame") return this.#fire(next);
     this.#tick++;
     this.#animate();
     return true;
+  }
+  #nextAt(): [number, Timer] | "frame" | null {
+    const first = this.#first();
+    if (first !== null && first[1].due <= this.now) return first;
+    return this.#tick > this.#ticks ? null : "frame";
   }
   #timeOf = (tick: number): number => this.#from + ((this.#to - this.#from) * tick) / this.#ticks;
   /** For a frame that waits: runs the next timer early. It and the promise jobs after it see the clock of the wait. */
