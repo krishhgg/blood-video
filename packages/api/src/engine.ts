@@ -41,7 +41,7 @@ function check(): void {
 }
 let selected: { id: string; props: Record<string, unknown> } | null = null;
 let rootElement: ReactElement | null = null;
-let thrown: { error: unknown } | null = null;
+let thrown: { error: unknown; name?: string | null } | null = null;
 const { parse } = JSON;
 let diagnostics: Diagnostic[] = [];
 let finished = true;
@@ -195,7 +195,7 @@ function begin(next: Request): void {
   if (!mounted) {
     resetHolds();
     setPageSize(null);
-    mounted = { key: keyOf(next), mount: new Mount((error) => (thrown ??= { error })), commits: commitCount() };
+    mounted = { key: keyOf(next), mount: new Mount((error, name) => (thrown ??= { error, name })), commits: commitCount() };
     selected = next.kind === "list" ? null : { id: next.composition, props: parse(next.props) as Record<string, unknown> };
     rootElement = createElement(Root);
   }
@@ -261,9 +261,9 @@ function poll(): Result {
   collect();
   if (!settles) return fail(problem("neverSettles", "component", "it changes its own state without end", "Check the effects that set state."));
   if (thrown) {
-    const { error } = thrown;
+    const { error, name } = thrown;
     if (refusalOf(error) !== null || wasCancelled()) return fail();
-    return fail(missingBrowserPart(error) ?? problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, ""));
+    return fail(missingBrowserPart(error) ?? problem("componentFailed", "component", `it threw an error: ${errorText(error)}`, name ? `It happened in a component named ${name}.` : ""));
   }
   if (wasCancelled()) return fail();
 
@@ -289,6 +289,7 @@ function poll(): Result {
   if (request.kind === "list") {
     const compositions = tops.map((top) => top.props["info"] as CompositionInfo);
     finished = true;
+    for (const found of mounted.mount.removedProblems()) addNew(diagnostics, found);
     diagnostics.push(...dropTimers());
     reportCaughtNames(diagnostics);
     leaveIfChanged(mounted.mount);
@@ -322,7 +323,7 @@ function poll(): Result {
     const what = failedIn !== null ? `this font could not be read in ${failedIn}, and no component asked for it again in this frame` : `a component ${added ? "added" : "asked for"} this font in ${by} but not in this frame`;
     diagnostics.push(problem("fontForgotten", `font ${font.family}`, `${what}, which could use it, so the text could depend on the frames before`, `${failedIn !== null ? "Check that the file is in public/ and is a TrueType font. " : ""}Load the font at the top of a module, outside the components.`));
   }
-  for (const found of mounted.mount.motionProblems()) addNew(diagnostics, found);
+  for (const found of [...mounted.mount.motionProblems(), ...mounted.mount.removedProblems()]) addNew(diagnostics, found);
   diagnostics.push(...dropTimers());
   reportCaughtNames(diagnostics);
   if (heard.size > 0) return renderAgain({ status: "frame", bytes, fonts: fontsToUse, diagnostics: [...diagnostics, ...problems] }, stage);
