@@ -984,7 +984,7 @@ priv fn write_pieces(p: Paragraph, images: Images, faces: Vec<Face>, s: Shaped, 
             last += 1
         }
         let glyphs = [font.Glyph { at: s.from + g.at - from, ..g } for g in s.glyphs[first..last]]
-        out.pieces.push(Piece { node, look, text: p.text[from..to].clone(), color: k.style.text.color, face, size: font.drawn_size(k.size), x: row.width, baseline: 0, line: 0, top: top_of(p, images, look), width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
+        out.pieces.push(Piece { node, look, text: p.text[from..to].clone(), color: k.style.text.color, face, size: k.size, x: row.width, baseline: 0, line: 0, top: top_of(p, images, look), width: if to == s.to { s.width } else { round_up(pen) }, glyphs: move glyphs, ascent: k.ascent, descent: k.descent })
         if face != k.face && k.style.text.line_height == .Normal { reach_file(faces[face], k, mut row) }
         from = to
         first = last
