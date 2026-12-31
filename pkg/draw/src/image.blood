@@ -74,7 +74,14 @@ priv fn bytes_of(a: Album) -> u64 {
     bytes
 }
 
-/// Starts a frame with these resources, and returns how many bytes their pictures have.
+/// `bytes` and those of a picture of this size, or the largest number if they are more. The sides come from `u32`, so their
+/// product fits.
+priv fn with_picture(bytes: u64, width: u64, height: u64) -> u64 {
+    let pixels = width * height
+    if pixels > (std.u64.MAX - bytes) / 4 { std.u64.MAX } else { bytes + pixels * 4 }
+}
+
+/// Starts a frame with these resources, and returns how many bytes their pictures have, as [[with_picture]] counts.
 priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
     a.frame += 1
     a.in_use = 0
@@ -85,7 +92,7 @@ priv fn start(mut a: Album, resources: Vec<bvideo.contract.Resource>) -> u64 {
         // The same picture can be there twice.
         if a.pictures[i].used == a.frame { continue }
         a.pictures[i].used = a.frame
-        bytes += a.pictures[i].raster.width * a.pictures[i].raster.height * 4
+        bytes = with_picture(bytes, a.pictures[i].raster.width, a.pictures[i].raster.height)
     }
     trim(mut a)
     bytes
