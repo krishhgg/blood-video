@@ -16,7 +16,7 @@ priv fn are_near(a: str, b: str) -> bool {
 /// `getComputedStyle` gives `auto` as 0 where it makes no difference.
 priv fn least(size: Size) -> Size { if size == .Auto { ZERO_SIZE } else { size } }
 
-/// Everything about a style but the way in which it was written.
+/// Everything about a style but the way in which it was written. `shows_overflow` counts only for images, see the test below.
 priv fn seen(s: Style) -> str {
     let line_height = match s.text.line_height {
         .Normal => "normal",
@@ -24,7 +24,7 @@ priv fn seen(s: Style) -> str {
         .Px(n) => "$n",
     }
     let text = TextStyle { has_size: false, size: s.text.letter_size(), families: [], line_height: .Normal, ..s.text.clone() }
-    "$line_height ${Style { text, sides: NO_SIDES, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
+    "$line_height ${Style { text, sides: NO_SIDES, shows_overflow: false, min_width: least(s.min_width), min_height: least(s.min_height), ..s.clone() }}"
 }
 
 /// Compares recorded declarations, and returns those that are refused though the browser takes them.
@@ -77,6 +77,10 @@ test "what is inherited keeps its meaning" {
     assert child_of("font-family: A, B", "font-family: C; font-family: inherit", mut found).text.families == ["A", "B"]
     assert child_of("font-family: A, B", "font-family: initial", mut found).text.families == []
     assert child_of("font-size: 5px", "font-size: inherit", mut found).text.letter_size() == 5.0
+    for (radius, px) in [("calc(infinity * 1px)", std.f64.INFINITY), ("10000000px", 10_000_000.0)] {
+        let c = child_of("border-radius: $radius 1px", "border-radius: inherit; border-top-right-radius: 0", mut found).corners
+        assert c.a.x == .Px(px) && c.c.y == .Px(px) && c.b.x == .Px(0.0)
+    }
     assert child_of("font-size: 5px", "font-size: initial; width: 1em", mut found).width == px(16.0)
     assert !child_of("font-size: 5px", "font-size: initial", mut found).text.has_size
     // The size after `font` counts.
@@ -93,6 +97,71 @@ test "what is inherited keeps its meaning" {
         let _ = child_of("color: red; background-color: red; box-shadow: 1px 1px red; background-image: linear-gradient(red, blue); border: 1px solid red", "$name: inherit", mut found)
         assert found.list.len() == 1
     }
+}
+
+test "every property that is read can be inherited and set back" {
+    // `apply_keyword` does nothing for a name that it does not find, because no element has another value of what is not read. So whoever
+    // begins to read a property adds it to `EVERY`, or `inherit` on it is ignored and nobody hears of it.
+    assert bvideo.css.property_name(741) == "zoom"
+    let missing: Vec<str> = []
+    for i in 0u64..742 {
+        let name = bvideo.css.property_name(i)
+        if holds(EVERY, name) || pair_of(name) is .Some(_) || is_supported_shorthand(name) || physical(name) != name { continue }
+        let c = cascade_from(Style {}, Units {})
+        // A value that no property has.
+        let v = Values.read("no-value-has-this-name")?
+        let is_unknown = try {
+            declare_one(mut c, name, mut v)?
+            false
+        } catch {
+            UnknownProperty { .. } => true,
+            BadValue { .. } => false,
+        }
+        if !is_unknown { missing.push(name) }
+    }
+    assert std.text.join(missing, " ") == ""
+}
+
+test "single transforms are inherited one by one" {
+    let found = Findings { list: [] }
+    let parent = "translate: 1px; rotate: 2deg; scale: 3; transform: skewX(4deg)"
+    assert child_of(parent, "", mut found).transform == []
+    assert child_of(parent, "scale: 5; rotate: inherit; transform: inherit", mut found).transform == [Transform.Rotate(2.0), .Scale { x: 5.0, y: 5.0 }, .Skew { x: 4.0, y: 0.0 }]
+    assert child_of(parent, "scale: inherit; translate: inherit; translate: initial", mut found).transform == [Transform.Scale { x: 3.0, y: 3.0 }]
+    assert child_of(parent, "translate: inherit", mut found).transform == [Transform.Translate { x: .Px(1.0), y: .Px(0.0) }]
+    assert found.list == []
+}
+
+test "a colour made from currentcolor is not inherited as another one" {
+    let mix = "color-mix(in oklab, currentcolor 50%, transparent)"
+    let parent = "color: red; background-color: $mix; box-shadow: 1px 1px $mix; border: 1px solid $mix"
+    for name in ["background-color", "background", "box-shadow", "border-color", "border", "border-top-color"] {
+        let found = Findings { list: [] }
+        let _ = child_of(parent, "color: lime; $name: inherit", mut found)
+        assert "$name ${found.list.len()}" == "$name 1"
+        let _ = child_of(parent, "$name: inherit", mut found)
+        assert found.list.len() == 1
+    }
+    let found = Findings { list: [] }
+    // `color` itself is the colour of the parent, so it does not change. Neither does the shape of a border.
+    assert child_of("color: $mix", "background-color: inherit; color: lime", mut found).background == CLEAR
+    let _ = child_of(parent, "color: lime; border-radius: inherit; width: inherit", mut found)
+    assert found.list == []
+    // Two spellings of one colour are not the same inside of another colour.
+    let _ = child_of("color: hsl(0 100% 50%); background: $mix", "color: red; background: inherit", mut found)
+    assert found.list.len() == 1
+    // The child has it too, and gives it to its own children.
+    let middle = child_of(parent, "background-color: inherit", mut found)
+    assert middle.mixes_current && !child_of(parent, "width: inherit", mut found).mixes_current
+}
+
+test "an image is cut off without overflow and with revert, but not with the value of the standard" {
+    let found = Findings { list: [] }
+    for (value, shows) in [("inherit", true), ("initial", true), ("unset", true), ("visible", true), ("hidden", false), ("revert", false)] {
+        assert "$value ${child_of("", "overflow: hidden; overflow: $value", mut found).shows_overflow}" == "$value $shows"
+    }
+    assert !child_of("overflow: hidden", "overflow: inherit", mut found).shows_overflow
+    assert found.list == []
 }
 
 test "another direction is refused" {
@@ -130,4 +199,63 @@ test "what stands beside a video that is not shown is reported" {
         assert sheet_reports("$borders $hides")? == "BV2013 body > div { border: 10px solid red } (1.css:1)"
         assert sheet_reports(hides)? == ""
     }
+}
+
+/// The computed style of the element at `place`, from its box or from the line that it is in.
+priv fn style_at(b: Builder, place: u64) -> Option<Style> {
+    for one in b.boxes {
+        if !one.is_anonymous && one.place == place { return .Some(if one.computed.is_empty() { one.style.clone() } else { one.computed[0].clone() }) }
+        for look in one.paragraph.looks { if look.place == place { return .Some(look.style.clone()) } }
+    }
+    .None
+}
+
+test "every property is inherited as it was written, also from what layout makes something else of" {
+    provide { std.sys.Host } {
+        let styles: Vec<str> = []
+        let (bad, names): (Vec<str>, Vec<str>) = ([], [])
+        // The recording has no rows for these: the tag, the style of the parent and the own one.
+        let rows: Vec<(str, str, str)> = []
+        for alone in [
+            "font-family: Page", "font-style: italic", "list-style-type: none", "list-style-image: none", "border-top-style: solid", "border-right-width: 3px", "border-right-color: red"
+            "border-bottom-width: 3px", "border-bottom-style: solid", "border-left-style: solid", "border-left-color: red", "justify-items: center", "justify-self: center", "translate: 1px", "rotate: 2deg", "scale: 3"
+        ] {
+            let name = alone[..alone.find(":") ?? 0].clone()
+            rows.push(("div", alone.clone(), "$name: inherit"))
+            names.push(name)
+        }
+        for line in std.sys.Fs.read_text("pkg/scene/testdata/keywords.tsv")?.lines() {
+            let p = line.split("\t")
+            if p[0] == "style" { styles.push(p[1].clone()) }
+            if p[0] == "style" || !p[3].lower().ends_with("inherit") || p[4] == "-" { continue }
+            let (outside, own) = (styles[std.num.parse_u64(p[1])?].clone(), "${styles[std.num.parse_u64(p[2])?]}; ${p[3]}")
+            let name = p[3][..p[3].find(":") ?? 0].clone()
+            if !names.contains(name) { names.push(name) }
+            rows.push((p[0].clone(), outside, own))
+        }
+        for (tag, outside, own) in rows {
+            // An inline block, and an inline element that holds a block.
+            for display in ["inline-block", "inline-flex", "inline"] {
+                let t = Tree.new()
+                t.apply(operations("<div><span><$tag></$tag><section></section></span></div>"))?
+                t.nodes[2].style = declarations("$outside; display: $display")
+                t.nodes[3].style = declarations(own)
+                let ignored = Findings { list: [] }
+                let m = match_all(t, bvideo.css.Styles.new(640, 360), 640, 360, mut ignored)
+                let block = style_of(t.nodes[1], 1, m, m.page, true, mut ignored)
+                let parent = style_of(t.nodes[2], 2, m, block, true, mut ignored)
+                let wanted = style_of(t.nodes[3], 3, m, parent, true, mut ignored)
+                if display == "inline-flex" { wanted.display = wanted.display.out_of_line() }
+                let b = build(t, [], [], true, move m, Findings { list: [] })
+                if style_at(b, 3) != .Some(wanted) { bad.push("$display $own") }
+            }
+        }
+        assert std.text.join(bad, ", ") == ""
+        assert rows.len() == 292 && EVERY.all({ name => names.contains(name) })
+    }
+}
+
+test "the first text of an inline element with a block in it is found with what it inherits" {
+    let codes: fn(str) -> str = { display => std.text.join((page("<div>a<span><b style=\"display: $display\">b</b><div></div></span></div>", 640, 360) catch { BadScene { .. } => return "bad" }).1, " ") }
+    assert codes("inherit").contains("BV5001") && codes("inherit") == codes("inline")
 }

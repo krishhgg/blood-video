@@ -89,7 +89,9 @@ priv fn read_page(styles: bvideo.css.Styles, page: bvideo.css.Page, o: Outside, 
     let empty = style_beside(nodes[2], beside, around[1], mut m, mut usual)
     let returns = comes_back(style_beside(away_node, away, around[1], mut m, mut usual))
     let last = PAGE.len() - 1
-    let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, ..around[last].clone() } == page_style()
+    // The last four change only an image.
+    let plain = Style { text: TextStyle {}, sides: NO_SIDES, is_placed_in_line: false, vertical_align: .Baseline, shows_overflow: false, fit: .Fill, fit_x: HALF, fit_y: HALF, ..around[last].clone() }
+    let is_usual = around[0..last].all({ s => !is_seen(s) }) && !shows(empty) && !returns && plain == page_style()
     if is_usual {
         for d in usual.list { found.list.push(d.clone()) }
         m.page = around[last].clone()

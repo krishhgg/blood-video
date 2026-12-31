@@ -64,7 +64,7 @@ priv fn compare_cascade(file: str) -> (str, Vec<(str, u64)>) needs { std.sys.Fs 
             let up = one.nodes[i].parent
             let style = style_of(t.nodes[i + 1], i + 1, m, (if up is .Some(p) { got[p] } else { m.page }), true, mut found)
             let list = declarations(one.values[i])
-            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex" } } }
+            for d in mut list { if d.value == "?" { d.value = match style.display { .None => "none", .Block => "block", .Inline => "inline", .Flex => "flex", .InlineBlock => "inline-block", .InlineFlex => "inline-flex" } } }
             unknown[i] = !found.list.is_empty() || (up is .Some(p) && unknown[p])
             if unknown[i] {
                 let code = if found.list.is_empty() { "below" } else { found.list[0].code }
@@ -99,7 +99,7 @@ test "whole pages with custom properties have the computed styles of Chromium" {
     provide { std.sys.Host } {
         let (bad, refused) = compare_cascade("pkg/scene/testdata/variables.jsonl")?
         assert bad == ""
-        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 14, below 7, page 3, elements 409"
+        assert std.text.join(["${name} $n" for (name, n) in refused], ", ") == "BV2002 11, below 6, page 3, elements 409"
     }
 }
 
@@ -120,15 +120,43 @@ test "whole pages with layers and conditions have the computed styles of Chromiu
 }
 
 /// What the style sheet gives for `<div class="a"><p>` in a video, all codes and what they are about.
-priv fn sheet_reports(css: str) -> str fails { BadScene } {
+priv fn sheet_reports(css: str) -> str fails { BadScene } { sheet_style(css)?.1 }
+
+/// The style of the `<p>`, and the reports.
+priv fn sheet_style(css: str) -> (Style, str) fails { BadScene } {
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .Some("a"), id: .None, style: .None }, PageNode { parent: .Some(0), tag: "p", class: .None, id: .None, style: .None }])?
     let found = Findings { list: [] }
     let styles = styles_of([css.clone()], 640, 360)
     report_notes(styles, mut found)
     let m = match_all(t, styles, 640, 360, mut found)
     let above = style_of(t.nodes[1], 1, m, m.page, true, mut found)
-    let _ = style_of(t.nodes[2], 2, m, above, true, mut found)
-    std.text.join(["${f.code} ${f.feature}" for f in found.list], "; ")
+    let own = style_of(t.nodes[2], 2, m, above, true, mut found)
+    (own, std.text.join(["${f.code} ${f.feature}" for f in found.list], "; "))
+}
+
+test "a sheet and var() do not limit an hsl(), and a script does" {
+    let v = "hsl(90 150% 40%)"
+    let (short, long) = (bvideo.contract.Color.from_srgb8(102, 204, 0, 1.0), bvideo.contract.Color.from_srgb8(102, 255, 0, 1.0))
+    let (own, reports) = sheet_style("p { color: $v; background-color: $v }")?
+    assert own.text.color == long && own.background == long && reports == ""
+    let found = Findings { list: [] }
+    assert style_in(declarations("background-color: $v"), mut found).background == short
+    assert style_in(declarations("--c: $v; background-color: var(--c)"), mut found).background == long
+    assert style_in(declarations("--c: 90 150% 40%; background-color: hsl(var(--c))"), mut found).background == long
+    assert found.list == []
+}
+
+test "a new colour in a sheet keeps its numbers for what stands in the element" {
+    // The mix is of the exact colour of the text, in a sheet as in a style.
+    let (own, reports) = sheet_style(".a { color: rgb(100.4 20.2 0) } p { background-color: color(from currentcolor srgb calc(r * 2.5) g b) }")?
+    let found = Findings { list: [] }
+    assert reports == "" && own.background == child_of("color: rgb(100.4 20.2 0)", "background-color: color(from currentcolor srgb calc(r * 2.5) g b)", mut found).background
+    assert found.list == []
+    // It would be another colour in the child.
+    let mix = "color-mix(in srgb, currentcolor, red)"
+    assert sheet_style(".a { background-color: $mix } p { background-color: inherit }")?.1 == ""
+    let changed = sheet_style(".a { background-color: $mix } p { color: lime; background-color: inherit }")?.1
+    assert changed.starts_with("BV2002 p { background-color: inherit }")
 }
 
 test "the style sheets of most projects have no report" {
@@ -155,6 +183,19 @@ test "rem on the root counts from its own size, but not in font-size" {
     assert m.units.rem == 32.0 && m.page.width == .Set(.Px(96.0))
 }
 
+test "a selector finds an attribute that React writes with capitals" {
+    let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }, PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
+    t.apply([.SetAttribute { id: 1, name: "videoWidth", value: "640" }])?
+    let sheet = "[videowidth] { top: 1px } [videoWidth] { left: 2px } [videowidth=\"640\"] { right: 3px } [videowidth=\"641\"] { bottom: 4px }"
+    let found = Findings { list: [] }
+    let m = match_all(t, styles_of([sheet], 640, 360), 640, 360, mut found)
+    assert found.list.is_empty()
+    // Whether the attribute itself is reported is not asked here.
+    let (one, other) = (style_of(t.nodes[1], 1, m, m.page, true, mut found).inset, style_of(t.nodes[2], 2, m, m.page, true, mut found).inset)
+    assert one.a == .Set(.Px(1.0)) && one.d == .Set(.Px(2.0)) && one.b == .Set(.Px(3.0)) && one.c == .Auto
+    assert other.a == .Auto && other.b == .Auto && other.c == .Auto && other.d == .Auto
+}
+
 test "the margin that the browser gives the page comes back with revert" {
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }])?
     for (css, wanted) in [("", 0.0f64), ("body { margin: revert }", 8.0), ("* { margin: revert-rule }", 0.0), ("@layer a { body { margin: 3px } }", 0.0)] {
@@ -169,18 +210,23 @@ test "vertical-align is reported only in a line of text" {
     for css in [
         "div, p { vertical-align: middle }", ".a { display: flex } p { display: inline; vertical-align: middle }", "p { display: inline; position: absolute; vertical-align: top }"
         "p { display: none; vertical-align: top }", ".a { vertical-align: top } p { vertical-align: inherit }", "p { display: inline; vertical-align: inherit }", "p { display: inline; vertical-align: baseline }"
-        "p { display: inline; all: inherit }",
+        "p { display: inline; all: inherit }", ".a { display: flex } p { display: inline; vertical-align: calc(1px * infinity) }"
+        ".a { display: inline-flex } p { display: inline; vertical-align: calc(1px * infinity) }",
     ] { assert sheet_reports(css)? == "" }
-    let rule = "p { vertical-align: middle } (1.css:1)"
-    assert sheet_reports("p { vertical-align: middle; display: inline }")? == "BV2001 $rule"
-    assert sheet_reports(".a { vertical-align: middle } p { display: inline; vertical-align: inherit }")? == "BV2001 p { vertical-align: inherit } (1.css:1)"
-    assert sheet_reports(".a { vertical-align: middle } p { all: inherit; display: inline }")? == "BV2002 p { all: inherit } (1.css:1)"
+    // The layout reports `middle` where it is on a text. An image and an inline block have it.
+    assert sheet_reports("p { vertical-align: middle; display: inline }")? == ""
+    // A value that is not read is reported for these too.
+    for display in ["inline", "inline-block"] {
+        assert sheet_reports("p { vertical-align: calc(1px * infinity); display: $display }")? == "BV2002 p { vertical-align: calc(1px * infinity) } (1.css:1)"
+        assert sheet_reports(".a { vertical-align: calc(1px * infinity) } p { display: $display; vertical-align: inherit }")? == "BV2001 p { vertical-align: inherit } (1.css:1)"
+        assert sheet_reports(".a { vertical-align: calc(1px * infinity) } p { all: inherit; display: $display }")? == "BV2002 p { all: inherit } (1.css:1)"
+    }
     let t = tree_of([PageNode { parent: .None, tag: "div", class: .None, id: .None, style: .None }, PageNode { parent: .Some(0), tag: "br", class: .None, id: .None, style: .Some("display: block; vertical-align: top") }])?
-    // A `<br>` breaks the line whatever else it has, and in a flex box it is text.
+    // On a `<br>` it changes nothing, as recorded in `testdata/inline.txt`. In a flex box it is text, and Chromium does the same there.
     for display in [Display.Block, .Flex] {
         let found = Findings { list: [] }
         let _ = plain_style(t.nodes[2], Style { display }, true, mut found)
-        assert found.list.len() == 1
+        assert found.list.is_empty()
     }
 }
 
@@ -215,13 +261,16 @@ test "every rule that could change something is reported" {
     assert sheet_reports("html { background: red }")? == "BV2013 html { background: red } (1.css:1)"
     assert sheet_reports("body > div { position: relative }")? == ""
     assert sheet_reports("script { display: none }")? == ""
+    // On anything but an image these change nothing.
+    assert sheet_reports("div { overflow: visible; object-fit: cover; object-position: 0 0 }")? == ""
     assert sheet_reports("* { display: flex }")? == "BV2013 * { display: flex } (1.css:1)"
     assert sheet_reports("#remotion-canvas { display: inline !important }")? == ""
     assert sheet_reports("#remotion-canvas { display: inline !important; opacity: 0.5 }")? == "BV2013 #remotion-canvas { display: inline } (1.css:1)"
     // The page has a `div` with `position: fixed` and `top: -999999px`.
     assert sheet_reports("div:empty { background: red; padding: 1px; margin: 0 }")? == ""
     assert sheet_reports("div:empty { background: red; padding: 1px; bottom: 0 }")? == "BV2013 div:empty { background: red } (1.css:1); BV2013 div:empty { padding: 1px } (1.css:1); BV2013 div:empty { bottom: 0 } (1.css:1)"
-    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == "BV2002 #remotion-canvas > div { width: fit-content } (1.css:1)"
+    assert sheet_reports("#remotion-canvas > div { width: fit-content !important }")? == ""
+    assert sheet_reports("#remotion-canvas > div { width: 1zed !important }")? == "BV2002 #remotion-canvas > div { width: 1zed } (1.css:1)"
     assert sheet_reports("body > div + div { color: red }")? == "BV2011 body > div + div { color: red } (1.css:1)"
     assert sheet_reports("body > :first-child { height: 0 }")? == ""
     // What the outer elements would take over from one with an unknown value.
