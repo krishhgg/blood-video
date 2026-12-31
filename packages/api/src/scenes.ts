@@ -66,25 +66,26 @@ SeriesSequence.displayName = "Series.Sequence";
 
 type SceneElement = ReactElement<SeriesSequenceProps>;
 
-/** Recorded: fragments and lists are looked into, but no component is. Our own choice: the keys stay the same when a scene before is left out, so a scene keeps its state. */
-function scenesIn(children: ReactNode, prefix = ""): [key: string, scene: SceneElement][] {
+export const textOf = ({ type }: ReactElement): string => `<${typeof type === "string" ? type : ((type as { displayName?: string; name?: string }).displayName ?? (type as { name?: string }).name ?? "component")}>`;
+
+/** Recorded: fragments and lists are looked into, but no component is. Our own choice: the keys stay the same when a part before is left out, so a scene keeps its state. */
+export function partsIn(children: ReactNode, owner: string, allowed: readonly unknown[], prefix = ""): [key: string, part: ReactElement][] {
   return Children.toArray(children).flatMap((child) => {
     if (typeof child === "string" && child.trim() === "") return [];
     if (isValidElement<{ children?: ReactNode }>(child)) {
       const key = `${prefix}${child.key}`;
-      if (child.type === Fragment) return scenesIn(child.props.children, `${key}/`);
-      if (child.type === SeriesSequence) return [[key, child as SceneElement]];
+      if (child.type === Fragment) return partsIn(child.props.children, owner, allowed, `${key}/`);
+      if (allowed.includes(child.type)) return [[key, child]];
     }
-    const { type } = isValidElement(child) ? child : { type: null };
-    const what = type === null ? "text" : `<${typeof type === "string" ? type : ((type as { displayName?: string; name?: string }).displayName ?? (type as { name?: string }).name ?? "component")}>`;
-    throw new Error(`A <Series> may only contain <Series.Sequence>, but has ${what}`);
+    const names = allowed.map((type) => `<${(type as { displayName: string }).displayName}>`).join(", ");
+    throw new Error(`A <${owner}> may only contain ${names}, but has ${isValidElement(child) ? textOf(child) : "text"}`);
   });
 }
 
 const Placed = ({ scene, from }: { scene: SeriesSequenceProps; from: number }): ReactNode => container("Series.Sequence", scene, { from });
 
 export function Series(props: SeriesProps): ReactNode {
-  const scenes = scenesIn(props.children);
+  const scenes = partsIn(props.children, "Series", [SeriesSequence]) as [string, SceneElement][];
   let next = 0;
   const placed = scenes.map(([key, { props: scene }], index) => {
     const { durationInFrames, offset } = scene;

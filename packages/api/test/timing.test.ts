@@ -6,23 +6,28 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { createContext, createElement as h, Fragment, type ReactNode, useContext } from "react";
+import type { TransitionPresentationComponentProps } from "../src/transitions.ts";
 import type { ReplayedNode } from "./engine-host.ts";
 import type { Diagnostic } from "../src/problem.ts";
-import { build, plain, type Tree } from "./fixtures/observe/src/evaluate.ts";
+import { type Api, build, plain, timingOf, type Tree } from "./fixtures/observe/src/evaluate.ts";
 
 const { ask, Replayer } = await import("./engine-host.ts");
 const api = await import("../src/index.ts");
 const { engine } = await import("../src/engine.ts");
+const { linearTiming, springTiming, TransitionSeries, useTransitionProgress } = await import("../src/transitions.ts");
+const { fade } = await import("../src/transitions-fade.ts");
+const { none } = await import("../src/transitions-none.ts");
 const { classes: classNames, trees: developmentTrees } = await import("./fixtures/observe/src/development.ts");
 const { confirm, confirm2, confirm3 } = await import("./fixtures/observe/src/confirm.ts");
 const { edges, edges2 } = await import("./fixtures/observe/src/edges.ts");
 const { far } = await import("./fixtures/observe/src/far.ts");
 const { margin } = await import("./fixtures/observe/src/margin.ts");
 const { mixed, mixed2, small } = await import("./fixtures/observe/src/small.ts");
+const { transitions } = await import("./fixtures/observe/src/transitions.ts");
 const { trees: heldoutTrees } = await import("./fixtures/observe/src/heldout.ts");
 
 const { AbsoluteFill, Composition, Folder, Freeze, Img, Loop, registerRoot, Sequence, Series, Track, useCurrentFrame, useVideoConfig } = api;
-const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin, ...small, mixed, mixed2 }).map(([set, { trees }]) => [set, trees])) };
+const sets: Record<string, Tree[]> = { development: developmentTrees, heldout: heldoutTrees, confirm: confirm.trees, confirm2: confirm2.trees, confirm3: confirm3.trees, edges: edges.trees, edges2: edges2.trees, ...Object.fromEntries(Object.entries({ ...far, ...margin, ...small, mixed, mixed2, ...transitions }).map(([set, { trees }]) => [set, trees])) };
 
 const Probe = ({ id }: { id: string }) => {
   const { durationInFrames, width, height } = useVideoConfig();
@@ -35,7 +40,22 @@ const LoopProbe = ({ id }: { id: string }) => h("i", { id }, JSON.stringify(plai
 const FreezeBelow = ({ below, ...props }: { below: number; frame: number }) => h(Freeze, { ...props, active: (frame) => frame < below });
 const FreezeWhen = ({ value, ...props }: { value: unknown; frame: number }) => h(Freeze, { ...props, active: () => value as boolean });
 const Wrapped = (props: { durationInFrames: number }) => h(Series.Sequence, props);
-const parts = { AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
+const ProgressProbe = ({ id }: { id: string }) => {
+  const { durationInFrames, width, height } = useVideoConfig();
+  const { entering, exiting, isInTransitionSeries } = useTransitionProgress();
+  return h("i", { id }, JSON.stringify(plain([useCurrentFrame(), durationInFrames, width, height, entering, exiting, isInTransitionSeries])));
+};
+const Shown = ({ children, presentationDirection, presentationProgress, presentationDurationInFrames, passedProps }: TransitionPresentationComponentProps) =>
+  h("u", null, h("s", null, JSON.stringify(plain([presentationDirection, presentationProgress, presentationDurationInFrames, passedProps, useCurrentFrame(), useVideoConfig().durationInFrames]))), children);
+const presentations: Record<string, (options: never) => unknown> = { fade, none, shown: (props) => ({ component: Shown, props }) };
+const prepare = ({ timing, presentation, ...props }: { timing?: [string]; presentation?: [string, never] }) => ({
+  ...props,
+  ...(timing ? { timing: timingOf({ Easing: api.Easing, linearTiming, springTiming } as unknown as Api, timing) } : {}),
+  ...(presentation ? { presentation: presentations[presentation[0]]!(presentation[1]) } : {}),
+});
+const WrappedScene = (props: { durationInFrames: number }) => h(TransitionSeries.Sequence, props);
+const inTransitions = { ProgressProbe, TransitionSeries, "TransitionSeries.Overlay": TransitionSeries.Overlay, "TransitionSeries.Sequence": TransitionSeries.Sequence, "TransitionSeries.Transition": TransitionSeries.Transition, "#TransitionSeries.Transition": prepare, WrappedScene };
+const parts = { ...inTransitions, AbsoluteFill, Config, Context, Folder, Fragment, Freeze, FreezeBelow, FreezeWhen, Img, Loop, LoopProbe, Probe, Sequence, Series, "Series.Sequence": Series.Sequence, Track, Wrapped };
 
 const Trees = ({ set, index }: { set: string; index: number }) => build(h as never, parts, sets[set]![index]!) as ReactNode;
 /** Outside of the loop the frame is already beside a whole one. */
@@ -57,10 +77,13 @@ type Seen = { error: true } | { text: string | [string, string][]; elements?: { 
 type Run = [first: number, last: number, seen: Seen];
 const read = (set: string) => JSON.parse(readFileSync(join(import.meta.dirname, `observed-${set}.json`), "utf8")) as { trees: Run[][]; classes: [string, string][] };
 
+/** A spring may differ in the last digits, see values.test.ts, so in the sets with transitions a progress counts with 12 digits. */
+const digits = (text: string) => text.replace(/-?\d+\.\d+(e-?\d+)?/g, (number) => String(Number(Number(number).toPrecision(12))));
+
 const flat = (nodes: ReplayedNode[]): ReplayedNode[] => nodes.flatMap((node) => (node.tag ? [node, ...flat(node.children!)] : []));
 const textOf = (nodes: ReplayedNode[]): string => nodes.map((node) => node.text ?? textOf(node.children!)).join("");
 
-/** The browser reports the four sides as one `inset`, and 0 as 0px. */
+/** The browser reports the four sides as one `inset`, 0 as 0px, and an opacity with six digits. */
 function browserText(style: [string, string][]): string {
   const sides = ["top", "right", "bottom", "left"].map((side) => style.find(([name]) => name === side)?.[1].replace(/^0$/, "0px"));
   const whole = sides.every((side) => side !== undefined);
@@ -68,6 +91,7 @@ function browserText(style: [string, string][]): string {
   let given = false;
   return style
     .flatMap(([name, value]) => {
+      if (name === "opacity") return [`opacity: ${Number(Number(value).toPrecision(6))};`];
       if (!/^(top|right|bottom|left)$/.test(name)) return [`${name}: ${value};`];
       if (!whole) return [`${name}: ${value.replace(/^0$/, "0px")};`];
       if (given) return [];
@@ -106,6 +130,7 @@ for (const [set, trees] of Object.entries(sets)) {
       const name = JSON.stringify(tree);
       if (/"Handles"|^\["div"/.test(name)) continue; // See elements.test.ts.
       if (/^\["Loop",\{[^}]*"from"/.test(name)) continue; // Not in the documentation, and refused with BV3004. See scenes.test.ts.
+      if (name.includes('"motionBlur"')) continue; // Refused with BV3004. See transitions.test.ts.
       const nan = name.includes('"durationInFrames":"#NaN"'); // On purpose: we refuse this mistake, and Remotion shows nothing.
       for (const [first, last, seen] of observed[index]!) {
         for (let frame = first; frame <= last; frame++) {
@@ -123,12 +148,16 @@ for (const [set, trees] of Object.entries(sets)) {
             assert.equal(uncertain.length, 1, `${name} at ${frame} has a warning`);
           }
           else if (Array.isArray(seen.text)) assert.deepEqual(probes, seen.text, `${name} at ${frame}`);
+          if (set in transitions) assert.equal(digits(textOf(ours)), digits(seen.text as string), `${name} at ${frame}`);
           if (!seen.elements) continue;
-          if (name !== '["Config"]') assert.equal(textOf(ours), seen.text, `${name} at ${frame}`);
-          else assert.equal(textOf(ours), Object.keys(JSON.parse(seen.text as string) as object).join());
+          if (name === '["Config"]') assert.equal(textOf(ours), Object.keys(JSON.parse(seen.text as string) as object).join());
+          else if (!(set in transitions)) assert.equal(textOf(ours), seen.text, `${name} at ${frame}`);
           const mine = flat(ours).map((node) => ({ tag: node.tag, style: browserText(node.style!), attributes: { ...Object.fromEntries(node.attributes!), ...(node.className ? { class: node.className } : {}) } }));
           // The browser's way of decoding a picture means nothing here.
-          const theirs = seen.elements.map(({ attributes: { decoding: _, ...attributes }, ...rest }) => ({ ...rest, attributes }));
+          // Recorded, overlays and halves: one such element in a tree with an overlay. It draws nothing, and we leave it out. See the README.
+          const isWrapper = ({ tag, style, attributes }: (typeof seen.elements)[0]) => tag === "div" && style === "display: contents;" && Object.keys(attributes).length === 0;
+          const wrapper = name.includes('"TransitionSeries.Overlay"') ? seen.elements.findIndex(isWrapper) : -1;
+          const theirs = seen.elements.filter((_, at) => at !== wrapper).map(({ attributes: { decoding: _, ...attributes }, tag, style }) => ({ tag, style, attributes }));
           assert.deepEqual(mine, theirs, `${name} at ${frame}`);
         }
       }

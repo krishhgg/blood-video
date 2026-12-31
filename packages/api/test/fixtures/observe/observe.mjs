@@ -11,7 +11,7 @@ import { ensureBrowser, openBrowser, renderFrames, selectComposition } from "@re
 // Sets far from the start. The number is the first of their 60 frames.
 const FAR = ["far1000", "far10000", "far100000", "margin0", "margin1000", "margin100000"];
 const [set, output] = process.argv.slice(2);
-const NEAR = ["development", "heldout", "confirm", "confirm2", "confirm3", "springs", "springs60", "springs50", "limits", "steady", "edges", "edges2", "still", "freeze", "series", "loop", "track", "colors", "mixed", "mixed2", "colors2"];
+const NEAR = ["development", "heldout", "confirm", "confirm2", "confirm3", "springs", "springs60", "springs50", "limits", "steady", "edges", "edges2", "still", "freeze", "series", "loop", "track", "colors", "mixed", "mixed2", "colors2", "looks", "order", "scenes", "whole", "overlays", "timings", "halves", "drawn", "drawn2"];
 if (![...NEAR, ...FAR].includes(set) || !output) throw new Error("Usage: node observe.mjs SET OUTPUT.json");
 const first = FAR.includes(set) ? Number(/\d+$/.exec(set)[0]) : 0;
 const here = import.meta.dirname;
