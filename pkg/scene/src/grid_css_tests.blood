@@ -70,8 +70,9 @@ test "aspect-ratio and container-type are reported where nothing is recorded" {
         assert named_reports("<div style=\"display: grid\"><div style=\"$css\"></div></div>")? == on_grid
         assert named_reports("<div style=\"width: fit-content; $css\"></div>")? == "BV5001 $name"
         assert named_reports("<div style=\"height: min-content; $css\"></div>")? == "BV5001 $name"
-        // The line around it needs a font.
-        assert named_reports("<div><span style=\"display: inline-block; $css\"></span></div>")? == "BV5001 $name BV4004 font-family"
+        // The line around it needs a font. `line-ratios.txt` has a ratio there, but not together with a container.
+        assert named_reports("<div><span style=\"display: inline-block; $css\"></span></div>")? == if name == "aspect-ratio" { "BV4004 font-family" } else { "BV5001 $name BV4004 font-family" }
+        assert named_reports("<div><span style=\"display: inline-block; aspect-ratio: 2; container-type: inline-size\"></span></div>")? == "BV5001 aspect-ratio BV4004 font-family"
         assert named_reports("<div style=\"width: 50px; $css\"></div>")? == ""
         assert named_reports("<div style=\"display: grid; position: relative\"><div style=\"position: absolute; left: 0; top: 0; width: 5px; $css\"></div></div>")? == ""
     }

@@ -8,6 +8,14 @@ test "layouts with aspect-ratio are as in Chromium" {
     }
 }
 
+test "a ratio on what is in a line of text is as in Chromium" {
+    provide { std.sys.Host } {
+        // The first one is a picture of a browser window. The refused ones have contents that are higher than the ratio allows.
+        let (refused, inexact) = compare("line-ratios.txt", faces()?)?
+        assert "$refused refused, $inexact not exact" == "17 refused, 1 not exact"
+    }
+}
+
 priv fn ratio_of(style: str) -> Option<(f64, f64)> { styled(style).ratio }
 
 test "ratios" {
@@ -29,6 +37,8 @@ priv fn first_box(html: str) -> str fails { BadScene } {
 
 test "what the ratio of a box does not decide in every case is refused" {
     assert first_box("<div style=\"width: 160px; aspect-ratio: 16/9\"></div>")? == "0,0,160,90"
+    // CSS Box Sizing 4, section 5: it does not apply to an inline box, also with a block in it.
+    assert first_box("<div style=\"width: 160px\"><span style=\"aspect-ratio: 16/9\"><div style=\"height: 10px\"></div></span></div>")? == "0,0,160,10"
     assert first_box("<div style=\"width: 160px; aspect-ratio: 16/9\"><div style=\"height: 200px\"></div></div>")? == "0,0,160,200"
     let pulled = "position: absolute; top: 0; bottom: 0; aspect-ratio: 1"
     assert first_box("<div style=\"$pulled\"></div>")? == "0,0,360,360"
