@@ -23,6 +23,12 @@ const GLIBC = "2.34";
  * is "abm" there, and "lzcnt" is taken too. XSAVE is left out, because AVX does not work without it.
  */
 const X64_V3 = ["avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "lzcnt", "movbe"];
+/**
+ * On Linux arm64 Blood builds for Armv8.2 with dot product and LSE atomics, by the same page. The kernel calls these two
+ * HWCAP_ASIMDDP and HWCAP_ATOMICS: https://docs.kernel.org/arch/arm64/elf_hwcaps.html. /proc/cpuinfo has these names in
+ * small letters, without HWCAP_. Blood's README names a Raspberry Pi 5 as new enough.
+ */
+const ARM = ["asimddp", "atomics"];
 
 const older = (version: string, than: string): boolean => {
   const [a, b] = [version, than].map((text) => text.split(".").map(Number)) as [number[], number[]];
@@ -39,7 +45,9 @@ export function refusal(name: string, node: string, machine: Machine): string | 
   if (platform !== "linux") return undefined;
   if (glibc === undefined) return `${name} needs a Linux with glibc, and this one has another C library, as Alpine does. Use a system or an image with glibc, for example Debian 12 or Ubuntu 22.04.`;
   if (older(glibc, GLIBC)) return `${name} needs glibc ${GLIBC} or newer, and this system has ${glibc}. Use a newer system, for example Debian 12 or Ubuntu 22.04.`;
-  const missing = arch === "x64" && flags !== undefined ? X64_V3.filter((flag) => !flags.includes(flag) && !(flag === "lzcnt" && flags.includes("abm"))) : [];
-  if (missing.length > 0) return `${name} needs a processor with AVX2 and the rest of x86-64-v3, and this one does not show: ${missing.join(", ")}. Use another computer. A virtual machine can hide what its processor can do, and its settings can change that.`;
+  if (flags === undefined) return undefined;
+  const missing = (arch === "x64" ? X64_V3 : ARM).filter((flag) => !flags.includes(flag) && !(flag === "lzcnt" && flags.includes("abm")));
+  const needs = arch === "x64" ? "AVX2 and the rest of x86-64-v3" : "Armv8.2 and dot product";
+  if (missing.length > 0) return `${name} needs a processor with ${needs}, and this one does not show: ${missing.join(", ")}. Use another computer${arch === "x64" ? "" : ", for example a Raspberry Pi 5 in place of a 4"}. A virtual machine can hide what its processor can do, and its settings can change that.`;
   return undefined;
 }
