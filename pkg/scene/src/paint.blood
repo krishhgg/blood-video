@@ -32,7 +32,9 @@ priv struct Site {
 /// Paints a page in a frame of this size, in pixels. `images` and `faces` are those of `lay_out`.
 pub fn paint(move laid: Laid, images: Vec<ImageFacts>, faces: Vec<Face>, width: u32, height: u32) -> Painted {
     let Laid { boxes, placed, lines, found } = move laid
-    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites: sites_of(boxes, placed), boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
+    let (sites, parts) = (sites_of(boxes, placed), Vec.filled(boxes.len(), false))
+    mark_parts(boxes, placed, sites, mut parts)
+    let p = Painter { page: Extent { left: 0.0, top: 0.0, right: width.to_f64(), bottom: height.to_f64() }, sites, parts, boxes, placed, lines, commands: [], resources: [], shown: [], cut_by: [], found: move found, open: [], cuts: [], maps: [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]], base: 0 }
     p.context(images, faces, 0)
     if !fits_a_message(p.commands, p.resources.len()) { p.refuse(0, "page", "there is too much on it for one frame", "Draw fewer elements or less text at the same time.") }
     let Painter { commands, resources, shown, cut_by, found, work, .. } = move p
@@ -58,6 +60,8 @@ priv struct Painter {
     placed: Vec<Placed>
     lines: Vec<Lines>
     sites: Vec<Site>
+    /// Whether a box, or one in it, starts or ends between two pixels.
+    parts: Vec<bool>
     page: Extent
     commands: Vec<bvideo.contract.Command>
     resources: Vec<bvideo.contract.Resource>
@@ -129,7 +133,10 @@ priv const NEXT_TO_NOTHING: i64 = 4
 priv fn part_of(l: Length, size: f64) -> f64 { match l { .Px(v) => v, .Percent(v) => size * v / 100.0 } }
 
 /// Whether absolute boxes inside refer to this box.
-priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() }
+priv fn holds_absolutes(s: Style) -> bool { s.position != .Static || !s.transform.is_empty() || s.will_change.holds }
+
+/// Whether `isolation` or `will-change` makes an inline element a stacking context. A box also is one in other cases.
+priv fn is_isolated(s: Style) -> bool { s.isolates || s.will_change.isolates }
 
 /// Whether a box and all that is in it are painted as one group.
 priv fn is_group(s: Style) -> bool { s.opacity < 1.0 || !s.transform.is_empty() }
@@ -165,8 +172,66 @@ priv fn sites_of(boxes: Vec<LayoutBox>, placed: Vec<Placed>) -> Vec<Site> {
     out
 }
 
+/// Children come after their parents.
+priv fn mark_parts(boxes: Vec<LayoutBox>, placed: Vec<Placed>, sites: Vec<Site>, mut parts: Vec<bool>) {
+    for i in 0..boxes.len() {
+        let at = boxes.len() - 1 - i
+        let shows_size = boxes[at].is_decorated || boxes[at].style.clips || boxes[at].content is .Image { .. }
+        if sites[at].x % PX != 0 || sites[at].y % PX != 0 || (shows_size && (placed[at].width % PX != 0 || placed[at].height % PX != 0)) { parts[at] = true }
+        for child in boxes[at].children { if parts[child] { parts[at] = true } }
+    }
+}
+
+/// For a box and the inline elements in its lines. Of those only boxes were recorded, so all that count get the warning.
+/// `will-change-layers.tsv` has which properties are drawn like which.
+fn Painter.look_at_will_change(mut p: Painter, at: u64) {
+    let fix = "Remove `will-change`. Nothing else depends on it, unless an absolute box or a `z-index` in this element does."
+    let will = p.boxes[at].style.will_change
+    if will.draws || will.draws_parts { p.warn_of_layer(at, "will-change", will.draws_parts && p.parts[at], "Chromium then draws it in another way than without `will-change`", p.boxes[at].source.clone(), fix) }
+    for i in 1..p.boxes[at].paragraph.looks.len() {
+        if p.boxes[at].paragraph.looks[i].style.will_change.draws { p.warn_of_layer(at, "will-change", false, "Chromium then draws it in another way than without `will-change`", p.boxes[at].paragraph.looks[i].source.clone(), fix) }
+    }
+}
+
+/// The one place that knows how an element on a layer of its own differs in Chromium: it is drawn like others, as long as it is
+/// moved by whole pixels at most. With some properties, everything in it also has to be on whole pixels: `has_parts` if
+/// it matters and is not so. Recorded in `testdata/will-change-pictures.tsv`.
+fn Painter.warn_of_layer(mut p: Painter, at: u64, feature: str, has_parts: bool, why: str, source: Option<bvideo.contract.SourcePos>, fix: str) {
+    if p.is_on_pixels(has_parts) || !p.is_part_on_page(at) { return }
+    p.found.warning("BV5013", feature, "this element is turned, scaled or between two pixels, and $why, so the picture may differ. Look at its edges and its text: they can be up to a pixel elsewhere, and lighter or darker", source, fix)
+}
+
+/// Whether what is painted now is neither turned, scaled nor between two pixels, and has no such parts.
+fn Painter.is_on_pixels(p: Painter, has_parts: bool) -> bool {
+    let m = p.map()
+    m[0..4] == [1.0, 0.0, 0.0, 1.0] && m[4].floor() == m[4] && m[5].floor() == m[5] && !has_parts
+}
+
+/// After so many boxes the search for one on the page ends.
+priv const MOST_SEARCHED: u64 = 1000
+
+/// Whether a box or anything in it can be on the page. A box around others can be empty, or lie outside. What is not certain
+/// counts: a box with a transform, an inline element with shadows, and ink around letters.
+fn Painter.is_part_on_page(p: Painter, at: u64) -> bool {
+    let open: Vec<u64> = [at]
+    let count = 0u64
+    while (try open.pop()).ok() is .Some(box) {
+        count += 1
+        if count > MOST_SEARCHED || (box != at && !p.boxes[box].style.transform.is_empty()) || p.is_on_page(p.reach(box)) { return true }
+        if p.boxes[box].paragraph.looks.any({ look => !look.style.shadows.is_empty() }) { return true }
+        let (x, y) = (p.sites[box].x, p.sites[box].y)
+        for piece in p.lines[box].pieces {
+            let ink = piece.size.to_f64() / 65536.0 * 2.0
+            let (left, base) = ((x + piece.x).to_f64() / 64.0, (y + piece.baseline).to_f64() / 64.0)
+            if p.is_on_page(Extent { left: left - ink, top: base - ink, right: left + piece.width.to_f64() / 64.0 + ink, bottom: base + ink }) { return true }
+        }
+        for child in p.boxes[box].children { open.push(child) }
+    }
+    false
+}
+
 /// CSS 2.2, appendix E.
-fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || is_group(p.boxes[at].style) || p.layer(at).is_some() }
+fn Painter.is_context(p: Painter, at: u64) -> bool { at == 0 || is_group(p.boxes[at].style) || is_isolated(p.boxes[at].style) || p.boxes[at].style.will_change.isolates_box || p.layer(at).is_some() }
 
 /// `z-index`, if it has an effect on this box.
 fn Painter.layer(p: Painter, at: u64) -> Option<i64> {
@@ -218,7 +283,7 @@ fn Painter.raised_in(p: Painter, at: u64, from: u64, to: u64, mut out: Vec<(i64,
 fn Painter.is_lifted(p: Painter, at: u64, part: u64) -> bool {
     let .Open { look, .. } = p.boxes[at].paragraph.parts[part] else { return false }
     let k = p.boxes[at].paragraph.looks[look]
-    k.is_moved || k.style.opacity < 1.0
+    k.is_moved || k.style.opacity < 1.0 || is_isolated(k.style)
 }
 
 /// The style of the inline element that starts at this part.
@@ -228,7 +293,7 @@ fn Painter.style_at(p: Painter, at: u64, part: u64) -> Style {
 }
 
 /// Whether what is raised in an element that `is_lifted` belongs to it, and not to the context around it.
-priv fn is_inline_context(s: Style) -> bool { s.opacity < 1.0 || s.layer.is_some() }
+priv fn is_inline_context(s: Style) -> bool { s.opacity < 1.0 || is_isolated(s) || s.layer.is_some() }
 
 /// The part after the end of the inline element that starts at `part`.
 fn Painter.end_of_element(p: Painter, at: u64, part: u64) -> u64 { p.boxes[at].paragraph.after[part] }
@@ -254,6 +319,7 @@ fn Painter.context(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at
     // Nothing of it can be seen.
     if p.boxes[at].style.opacity == 0.0 { return }
     let outer = p.enter(at)
+    p.look_at_will_change(at)
     p.decorate(images, at)
     let raised: Vec<(i64, Raised)> = []
     p.raised(at, mut raised)
@@ -307,6 +373,7 @@ fn Painter.clips_of_lines(p: Painter, at: u64) -> Vec<u64> {
 
 /// A box that is painted in one go. What is raised in it belongs to the context around it.
 fn Painter.atom(mut p: Painter, images: Vec<ImageFacts>, faces: Vec<Face>, at: u64) {
+    p.look_at_will_change(at)
     p.decorate(images, at)
     p.blocks(images, at)
     p.contents(images, faces, at)
@@ -318,6 +385,7 @@ fn Painter.blocks(mut p: Painter, images: Vec<ImageFacts>, at: u64) {
     if p.boxes[at].content == .Flex || p.boxes[at].content == .Lines { return }
     for child in p.boxes[at].children.clone() {
         if p.is_raised(child) { continue }
+        p.look_at_will_change(child)
         p.decorate(images, child)
         p.blocks(images, child)
     }

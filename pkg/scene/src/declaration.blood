@@ -20,9 +20,9 @@ priv struct Side { solid: bool, width: f64, color: Option<bvideo.contract.Color>
 priv struct Cascade { style: Style, sides: Four<Side>, size: f64, has_size: bool, color: bvideo.contract.Color, weight: u32 }
 
 /// Properties that do nothing with this value, because it is what every element has anyway.
-priv const WITHOUT_EFFECT: [(str, str); 25] = [
+priv const WITHOUT_EFFECT: [(str, str); 24] = [
     ("animation", "none"), ("backdrop-filter", "none"), ("clip-path", "none"), ("direction", "ltr"), ("filter", "none"), ("float", "none"),
-    ("hyphens", "manual"), ("isolation", "auto"), ("mask", "none"), ("mix-blend-mode", "normal"),
+    ("hyphens", "manual"), ("mask", "none"), ("mix-blend-mode", "normal"),
     ("object-fit", "fill"), ("outline", "none"), ("overflow-wrap", "normal"), ("perspective", "none"), ("rotate", "none"),
     ("scale", "none"), ("text-decoration", "none"), ("text-decoration-line", "none"), ("text-shadow", "none"), ("transition", "none"),
     ("translate", "none"), ("visibility", "visible"), ("word-break", "normal"), ("word-spacing", "normal"), ("writing-mode", "horizontal-tb"),
@@ -153,6 +153,8 @@ fn Cascade.declare(mut c: Cascade, name: str, mut v: Values) -> () fails { BadVa
         },
 
         "overflow" => c.style.clips = pick(mut v, [("visible", false), ("hidden", true)])?,
+        "isolation" => c.style.isolates = pick(mut v, [("auto", false), ("isolate", true)])?,
+        "will-change" => c.style.will_change = read_will_change(mut v)?,
         "opacity" => c.style.opacity = std.f64.clamp(match v.next()? {
             .Number { value: n, .. } => n,
             .Percent(p) => p / 100.0,
@@ -221,6 +223,50 @@ priv fn read_list_style(name: str, mut v: Values, mut s: TextStyle) -> () fails 
     if !fits { fail BadValue {} }
     if name != "list-style-image" { s.has_marker = types == 1 || nones == 0 }
     if name != "list-style-type" { s.has_marker_image = images == 1 }
+}
+
+/// The properties that make a box a stacking context and hold its absolute boxes, if `will-change` names them. All lists
+/// were recorded with every property of Chromium in `testdata/will-change.tsv`. Other properties do nothing.
+priv const WILL_HOLD: [str; 12] = [
+    "transform", "translate", "rotate", "scale", "perspective", "transform-style", "offset", "offset-path", "offset-position", "contain"
+    "-webkit-transform", "-webkit-perspective"
+]
+/// Those that only make a box a stacking context.
+priv const WILL_ISOLATE: [str; 11] = [
+    "clip-path", "mask", "mask-image", "isolation", "mix-blend-mode", "view-transition-name", "-webkit-box-reflect", "-webkit-clip-path"
+    "-webkit-mask", "-webkit-mask-box-image", "-webkit-mask-box-image-source"
+]
+/// Those that also change what an inline element holds, which is not supported.
+priv const WILL_CHANGE_MORE: [str; 4] = ["filter", "backdrop-filter", "-webkit-filter", "position"]
+/// Those with which Chromium draws an element in another way, as with `opacity` and as with `transform`. Recorded in
+/// `testdata/will-change-layers.tsv`.
+priv const WILL_DRAW: [str; 12] = [
+    "opacity", "-webkit-opacity", "translate", "top", "right", "bottom", "left", "inset", "mix-blend-mode", "offset", "offset-path", "offset-position"
+]
+priv const WILL_DRAW_PARTS: [str; 8] = [
+    "transform", "rotate", "scale", "perspective", "transform-style", "-webkit-transform", "-webkit-perspective", "-webkit-transform-style"
+]
+/// Words that cannot stand for a property here.
+priv const NOT_A_PROPERTY: [str; 9] = ["will-change", "none", "all", "inherit", "initial", "unset", "revert", "revert-layer", "default"]
+
+priv fn read_will_change(mut v: Values) -> WillChange fails { BadValue } {
+    let will = WillChange {}
+    if v.take_word("auto") { return will }
+    while true {
+        let .Word { name, .. } = v.next()? else { fail BadValue {} }
+        if name == "auto" || holds(NOT_A_PROPERTY, name) || holds(WILL_CHANGE_MORE, name) { fail BadValue {} }
+        if name == "opacity" || name == "-webkit-opacity" { will.isolates = true }
+        if holds(WILL_HOLD, name) {
+            will.holds = true
+            will.isolates_box = true
+        }
+        if holds(WILL_ISOLATE, name) { will.isolates_box = true }
+        if holds(WILL_DRAW, name) { will.draws = true }
+        if holds(WILL_DRAW_PARTS, name) { will.draws_parts = true }
+        if v.is_empty() { return will }
+        v.expect(.Comma)?
+    }
+    will
 }
 
 priv fn read_font_size(mut v: Values, mut c: Cascade) fails { BadValue } {

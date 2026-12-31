@@ -127,6 +127,21 @@ pub struct TextStyle {
     pub language: Option<str> = .Some("en")
 }
 
+/// What `will-change` does to an element now, before anything changes.
+@derive(Copy, Eq, Show)
+pub struct WillChange {
+    /// It is a stacking context.
+    pub isolates: bool = false
+    /// The same if it is a box, and not an inline element.
+    pub isolates_box: bool = false
+    /// It is a box that absolute boxes inside refer to, as with a transform.
+    pub holds: bool = false
+    /// Chromium draws it in another way if it is turned, scaled or moved by a part of a pixel, as with `opacity`.
+    pub draws: bool = false
+    /// Also if only something in it is between two pixels, as with `transform`.
+    pub draws_parts: bool = false
+}
+
 pub struct Style {
     pub text: TextStyle = TextStyle {}
 
@@ -179,6 +194,9 @@ pub struct Style {
     /// The first one is on top.
     pub shadows: Vec<Shadow> = []
     pub opacity: f64 = 1.0
+    /// `isolation: isolate`, which makes a stacking context, as an opacity below 1 does.
+    pub isolates: bool = false
+    pub will_change: WillChange = WillChange {}
     /// Empty for `none`.
     pub transform: Vec<Transform> = []
     pub origin_x: Length = HALF
