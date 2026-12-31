@@ -82,7 +82,7 @@ const reconciler = createReconciler({
   appendInitialChild: (parent: Container, child: HostNode) => append(parent, child),
   finalizeInitialChildren: () => false,
   // Text that is an only child belongs to its element, which saves React a whole component for it.
-  shouldSetTextContent: (_type: string, props: Props) => onlyText(props) !== null,
+  shouldSetTextContent: (type: string, props: Props) => onlyText(type, props) !== null,
   resetTextContent: (node: HostElement) => node.clear(),
   appendChild: (parent: Container, child: HostNode) => place(parent, child, null),
   appendChildToContainer: (parent: Container, child: HostNode) => place(parent, child, null),

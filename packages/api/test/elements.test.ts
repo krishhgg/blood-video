@@ -164,7 +164,7 @@ const cases: Record<string, { show: ComponentType; status?: "frame"; text?: stri
   Copied: { show: () => at(Passes as never, { onLoad: () => {} }, 18), status: "frame", expected: [["BV3005", "error", "onLoad", 19]] },
   // What a component of the project throws has a stack, and never had a line of its own.
   WrongItself: { show: () => at(Wrong as never, {}, 20), expected: [["BV3001", "error", "component"]] },
-  Html: { show: () => at("div", { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }, 8), status: "frame", expected: [["BV3012", "error", "dangerouslySetInnerHTML", 8]] },
+  Html: { show: () => at("div", { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }, 8), status: "frame", text: "", expected: [["BV3012", "error", "dangerouslySetInnerHTML", 8]] },
   Outputs: { show: using(() => api.interpolate(0.5, [0, 1], ["0px", "10px"] as never)), expected: [["BV3003", "error", "interpolate() to a string"]] },
 };
 const [keptText, keptAudio] = [at("p", { onLoad: () => {} }, 21), at(Sound as never, {}, 22)];

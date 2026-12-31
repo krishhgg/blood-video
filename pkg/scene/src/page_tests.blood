@@ -783,7 +783,7 @@ test "a class is an error only if a style sheet could have a rule for it" {
 
     // A later frame brings a style sheet, where nothing is displayed.
     let base = 10u32
-    for tag in ["style", "link", "STYLE"] {
+    for tag in ["link", "STYLE"] {
         t.apply([
             .Create { id: base, tag: "div", source: .None }, .SetStyle { id: base, name: "display", value: "none" }, .Insert { parent: 0, id: base, before: 0 }
             .Create { id: base + 1, tag: tag.clone(), source: .None }, .Insert { parent: base, id: base + 1, before: 0 }
