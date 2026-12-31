@@ -1,6 +1,6 @@
 // A project whose host lets the time follow the video. The clock alone is in video-time.test.ts.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -73,7 +73,7 @@ const SCENES = await scriptOf(`
 `);
 
 const errors = (found: readonly Diagnostic[]) => found.filter(({ severity }) => severity === "error").map(({ code }) => code);
-const FOLLOWS = `globalThis.bloodVideo = { time: "video" };\n`;
+const FOLLOWS = `globalThis.bloodVideo = { time: "video", styles: "" };\n`;
 async function engines(t: TestContext) {
   const quickjs = await quickJsRealm();
   t.after(() => quickjs.dispose());
@@ -266,6 +266,19 @@ test("a composition without a frame rate, or with a very low one, does not run f
   assert.deepEqual([lowest.status, lowest.diagnostics.at(-1)!.code], ["failed", "BV3009"]); // Ten thousand calls of the timer in one frame.
 });
 
+test("a package that gives each style rule only once in a run leaves its error in all later frames", async () => {
+  const script = await scriptOf(`
+    const given = new Set();
+    const styled = (rule) => () => { const isNew = !given.has(rule); given.add(rule); const frame = useCurrentFrame(); return h("div", null, isNew && h("style", { dangerouslySetInnerHTML: { __html: rule } }), h("p", { className: "a" }, frame)); };
+    const scenes = { Once: styled(".a { color: red }"), Never: () => h("p", { className: "a" }, useCurrentFrame()) };
+  `);
+  const show = await viewer(await open(script));
+  for (const frame of [0, 1, 2]) assert.deepEqual(errors((await show("Once", frame)).diagnostics), ["BV3012"], `frame ${frame}`);
+  // Also if nobody has asked for the frame that had the rule.
+  assert.deepEqual(errors((await viewer(await open(script))("Once", 3)).diagnostics), ["BV3012"]);
+  assert.deepEqual(errors((await viewer(await open(script))("Never", 3)).diagnostics), []);
+});
+
 test("a component that the frame does not render again keeps its time, and one that asks for the frame is right", async () => {
   const script = await scriptOf(`const Now = () => h("i", null, new Date().toISOString().slice(17, 19)); const scenes = { Alone: () => h(Now), Asks: () => { useCurrentFrame(); return h(Now); } };`);
   const alone = await viewer(await open(script))("Alone", 60);
@@ -274,47 +287,37 @@ test("a component that the frame does not render again keeps its time, and one t
   assert.equal((await viewer(await open(script))("Asks", 60)).text, "02");
 });
 
-test("motion draws nothing wrong without an error", async () => {
-  const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
-  for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.ok(errors((await viewer(await open(packages))(scene, 20)).diagnostics).includes("BV3008"), scene);
-  const debounced = await viewer(await open(packages))("Debounce", 0);
-  assert.equal(debounced.text, String(1_767_225_600_050));
-
-  // Each way of writing is as without the switch, or an error.
-  const motion = await bundled(join(import.meta.dirname, "fixtures/motion/src/index.tsx"));
-  const listed = await ask(await load(bareRealm(), motion), { kind: "list" });
-  assert.equal(listed.status, "compositions");
-  const right: string[] = [];
-  // These stand still and would be right. With a window, motion starts its clock for them too, and reading the time in motion is an error.
-  const STANDING = [
-    "late opacity", "late, but shown only then", "late, with equal values", "late, and read anew", "late, and read anew in svg",
-    "late, and read anew in path", "late handlers", "rendered again without a wait", "late, without a prototype", "layoutId",
-  ];
-  const stopped: string[] = [];
-  const fast = await load(bareRealm(), motion); // Its frames do not depend on each other.
-  const before: string[] = [];
-  const replayer = new Replayer();
-  const one = async (name: string) => {
-    const result = await ask(fast, { kind: "frame", composition: listed.compositions.find(({ defaultProps }) => (defaultProps as { name: string }).name === name)!.id, props: JSON.stringify({ name }), frame: 20 });
-    return { tree: result.status === "frame" ? replayer.apply(result.bytes).tree() : null, diagnostics: result.diagnostics };
-  };
-  for (const { id, defaultProps } of listed.compositions) {
-    const { name } = defaultProps as { name: string };
-    const props = JSON.stringify({ name });
-    const [without, withIt] = [await one(name), await viewer(await open(motion), props)(id, 20)];
-    if (errors(without.diagnostics).length === 0) before.push(name);
-    if (STANDING.includes(name) && errors(withIt.diagnostics).join() === "BV3008") stopped.push(name);
-    if (errors(withIt.diagnostics).length > 0) continue;
-    right.push(name);
-    assert.deepEqual([withIt.tree, errors(without.diagnostics)], [without.tree, []], name);
+test("the parts of motion that cannot work yet are told by name, once and at their place", async () => {
+  const folder = join(import.meta.dirname, "fixtures/motion-parts/src/index.tsx");
+  const script = await bundled(folder);
+  const lines = readFileSync(folder, "utf8").split("\n");
+  const told = (diagnostics: readonly Diagnostic[]) => diagnostics.filter(({ code }) => code === "BV3016");
+  // Something that leaves is told in the frame in which it leaves. Most components with an `exit` never do.
+  for (const [scene, name, from] of [["Exit", "exit", 2], ["ExitWait", "exit", 2], ["ExitPop", "exit", 2], ["ExitOfParent", "exit", 2], ["Layout", "layout", 0], ["LayoutId", "layoutId", 0]] as const) {
+    if (from > 0) assert.deepEqual((await viewer(await open(script))(scene, from - 1)).diagnostics.filter(({ severity }) => severity === "error"), [], scene);
+    const found = told((await viewer(await open(script))(scene, from)).diagnostics);
+    assert.deepEqual(found.map(({ severity, feature }) => [severity, feature]), [["error", `${name} on a motion component`]], scene);
+    // For popLayout the package makes a copy of the element, and that does not know its place.
+    if (scene === "ExitPop") assert.equal(found[0]!.source, null);
+    else assert.match(lines[(found[0]!.source?.line ?? 0) - 1] ?? "no place", new RegExp(`^  ${scene}:`), scene);
   }
-  // The other 24 change with the frame. A component that stays may miss that, so they are errors.
-  assert.deepEqual([before.length, stopped, right], [36, STANDING, ["late in isStatic", "animate in isStatic"]]);
+  assert.deepEqual((await viewer(await open(script))("ExitNever", 8)).diagnostics.filter(({ severity }) => severity === "error"), []);
+  // No error of its own: it stops where the package asks for something of the page. If that is there one day, this has to be looked at again.
+  assert.ok(errors((await viewer(await open(script))("Auto", 3)).diagnostics).length > 0, "a height that nobody measured");
+  // The package itself asks for the observer, and that is the only thing that stops it.
+  const inView = (await viewer(await open(script))("InView", 0)).diagnostics.filter(({ severity }) => severity === "error");
+  assert.deepEqual([inView.length, inView.every(({ feature }) => feature.includes("IntersectionObserver"))], [1, true], JSON.stringify(inView));
+  for (const scene of ["ExitAlone", "Static"]) assert.deepEqual(told((await viewer(await open(script))(scene, 0)).diagnostics), [], scene);
+});
 
-  const keyed = await viewer(await open(packages))("MotionKeyed", 20);
-  assert.deepEqual(errors(keyed.diagnostics), ["BV3008"]); // For the same reason as STANDING. It would be right too.
-  const plain = await viewer(await open(packages))("MotionStyle", 20);
-  assert.deepEqual(errors(plain.diagnostics), ["BV3008"]); // This one would be wrong without an error.
+test("the hooks of motion and what frames change draw without an error", async () => {
+  const packages = await bundled(join(import.meta.dirname, "fixtures/packages/src/index.tsx"));
+  for (const scene of ["UseSpring", "UseTime", "SetValue", "Animate"]) assert.deepEqual(errors((await viewer(await open(packages))(scene, 20)).diagnostics), [], scene);
+  assert.equal((await viewer(await open(packages))("Debounce", 0)).text, String(1_767_225_600_050));
+  for (const scene of ["MotionKeyed", "MotionStyle"]) {
+    const { tree, diagnostics } = await viewer(await open(packages))(scene, 20);
+    assert.deepEqual([JSON.stringify(tree).includes("translateX(20px)"), errors(diagnostics)], [true, []], scene);
+  }
 });
 
 test("without the host's word, a timer that throws in a waiting frame ends it before any promise job runs", async () => {
@@ -337,6 +340,34 @@ test("promise jobs run after each animation frame callback, and React's work aft
   assert.equal((await viewer(await open(script))("One", 0)).text, "2 2 a a' b b'");
 });
 
+test("a listener for resize that waits for an animation frame or a timer is called again before that comes", async () => {
+  const script = await scriptOf(`
+    const later = (change) => () => {
+      const [n, set] = useState(0);
+      const kept = useRef({ busy: false });
+      useEffect(() => { const run = () => change(kept.current, () => set((n) => n + 1)); window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []);
+      return h("p", null, useCurrentFrame() + " " + n);
+    };
+    const waits = (start) => later((kept, run) => { if (kept.busy) return; kept.busy = true; start(() => { kept.busy = false; run(); }); });
+    let calls = 0;
+    const scenes = {
+      Frame: waits(requestAnimationFrame),
+      Zero: waits((run) => setTimeout(run, 0)),
+      Long: waits((run) => setTimeout(run, 100)),
+      Twice: later((kept, run) => requestAnimationFrame(run)),
+      Module: () => { useEffect(() => { const run = () => { calls++; requestAnimationFrame(() => {}); }; window.addEventListener("resize", run); return () => window.removeEventListener("resize", run); }, []); return h("p", null, useCurrentFrame() + " " + (useCurrentFrame() === 6 ? calls : "")); },
+    };`);
+  const said: Record<string, unknown> = {};
+  for (const scene of ["Frame", "Zero", "Long", "Twice", "Module"]) {
+    const { text, diagnostics } = await viewer(await open(script))(scene, 6);
+    said[scene] = [text, errors(diagnostics)];
+  }
+  // One run for each frame, with this one. The long one starts in frame 0 and comes in frame 3, but after the
+  // event there. So the next one starts in frame 4 and comes in frame 7. A listener that neither stops nor waits starts its work
+  // once for each call, as it always did here, and what it counts in a module is an error.
+  assert.deepEqual(said, { Frame: ["6 7", []], Zero: ["6 7", []], Long: ["6 1", []], Twice: ["6 14", []], Module: ["6 14", ["BV3008"]] });
+});
+
 test("every frame hears resize, whichever frames were asked for, and what timers do is no fault of the listener", async (t) => {
   const script = await scriptOf(`
     let heard = 0;
@@ -344,7 +375,7 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     const useTicks = () => { const [n, set] = useState(0); useEffect(() => { const id = setInterval(() => set((n) => n + 1), 10); return () => clearInterval(id); }, []); return n; };
     const scenes = {
       Same: () => { const [width, setWidth] = useState(0); useResize(() => { heard++; setWidth(window.innerWidth); }); return h("p", null, [useCurrentFrame(), width, useTicks()].join(" ")); },
-      /** Twice for each frame. That it is in the picture is an error. */
+      /** Twice for each frame before this one. That it is in the picture is an error. */
       Heard: () => { useResize(() => heard++); return h("p", null, useCurrentFrame() === 6 ? "heard " + heard : ""); },
       Counts: () => { const [n, set] = useState(0); useResize(() => set((n) => n + 1)); return h("p", null, useCurrentFrame() + " " + n); },
     };`);
@@ -360,7 +391,7 @@ test("every frame hears resize, whichever frames were asked for, and what timers
     assert.deepEqual(errors(last!.diagnostics), scene === "Same" ? [] : ["BV3008"]);
   }
   const heard = await viewer(await open(script))("Heard", 6);
-  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 14", ["BV3008"]]);
+  assert.deepEqual([heard.text, errors(heard.diagnostics)], ["heard 12", ["BV3008"]]);
 });
 
 test("a listener for resize may put off its work with a timer", async () => {

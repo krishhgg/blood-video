@@ -1,6 +1,7 @@
 // getComputedStyle(), for `transform` and `opacity` where it is certain that nothing gives them a value, and for `background-color`, which the
 // renderer is asked for, because it has the cascade and this does not. Everything else is an error with its name. Only if the time follows the video.
 // https://drafts.csswg.org/cssom/#dom-window-getcomputedstyle. What Chrome says is in test/fixtures/computed/cases.ts.
+import { showAnimations } from "./animation.ts";
 import { elementOf, readBack } from "./element.ts";
 import { isPagePart, only } from "./environment.ts";
 import { sheetText } from "./host.ts";
@@ -36,9 +37,9 @@ function valueOf(node: HostElement, name: string): string {
   if (node.mayComeFromValue && isGiven(TRANSITIONS)) return stop("a transition may change it");
   if (style.names.includes("all") || (name === "transform" && style.names.includes("-webkit-transform"))) return stop("another property in its style sets it too");
 
+  showAnimations();
   const at = style.names.indexOf(name);
-  if (at === -1) return FIRST[name]!;
-  const text = style.values[at]!;
+  const text = node.animated?.get(name) ?? (at === -1 ? FIRST[name]! : style.values[at]!);
   if (name === "transform") return text === "none" ? text : stop("a browser writes it as a matrix");
   const number = Number(text);
   if (text === "" || Number.isNaN(number)) return stop("it is not known here how a browser writes this value");

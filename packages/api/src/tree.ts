@@ -7,7 +7,7 @@ import { type Diagnostic, note, problem, type SourcePosition } from "./problem.t
 import { sourceOf } from "./sources.ts";
 import { type Content, contentOf, hasId, hiddenContent, ID_PREFIX, type Texts } from "./style.ts";
 import { SceneWriter } from "./wire.ts";
-import { shownAgain, withChanges, writtenNames } from "./written.ts";
+import { shownAgain, withChanges, withStyle, writtenNames } from "./written.ts";
 
 export type Props = Record<string, unknown>;
 
@@ -76,6 +76,8 @@ export class HostElement {
   isInBody = false;
   /** Whether a script has put it into <head>. See head.ts. */
   isInHead = false;
+  /** What an animation shows in place of the styles. Null if there is none. */
+  animated: ReadonlyMap<string, string> | null = null;
   /** Whether it may have had another transform or opacity before, from which a transition would come. */
   mayComeFromValue = false;
   /** What a ref gets, once one has asked. */
@@ -146,13 +148,15 @@ export class HostElement {
   #show() {
     const content = this.written?.shown ?? contentOf(this.tag, this.props, this.source, this.content);
     const before = this.content;
-    this.content = this.hidden ? hiddenContent(content) : content;
+    let next = content;
+    for (const [name, value] of this.animated ?? []) next = withStyle(next, name, value);
+    this.content = this.hidden ? hiddenContent(next) : next;
     this.mayComeFromValue ||= before.className !== content.className || MOVED.some((name) => before.style.names.includes(name));
   }
 
   /** What a write through a ref changes and reads. Without the `display` that React hides the element with. */
   get writable(): Content {
-    return this.written?.shown ?? (this.hidden ? contentOf(this.tag, this.props, this.source) : this.content);
+    return this.written?.shown ?? (this.hidden || this.animated !== null ? contentOf(this.tag, this.props, this.source) : this.content);
   }
   /** Somebody has written this attribute, also if its text is the same as before. */
   tell(attribute: string) {
@@ -162,6 +166,11 @@ export class HostElement {
   write(shown: Content) {
     writes++;
     this.#beWritten().shown = shown;
+    this.#show();
+  }
+  /** What an animation gives stays apart from the styles, which are there again after it. */
+  animate(values: ReadonlyMap<string, string> | null) {
+    this.animated = values;
     this.#show();
   }
   /** Puts a text in place of the children. */
