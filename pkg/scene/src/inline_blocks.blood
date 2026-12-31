@@ -56,12 +56,13 @@ priv enum Edge {
     Line,
     Block,
     /// A block, and before or after it an empty piece of an inline element with another font, size or line height than
-    /// `around`. It makes a line that is there anyway higher.
+    /// `around`, or moved up or down by a `vertical-align`. It makes a line that is there anyway higher.
     Strut,
 }
 
-/// What there is at the start of an inline element with blocks in it, or with `is_last` at its end. `around` is the
-/// text of the block around it, which is the same for all such elements in it. Each element is looked at once.
+/// What there is at the start of an inline element with blocks in it, or with `is_last` at its end. `own` is its style.
+/// `around` is the text of the block around it, which is the same for all such elements in it. Each element is looked
+/// at once.
 priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextStyle, spaces: KeptSpaces, is_last: bool) -> Edge {
     if h.edges.is_empty() { h.edges = Vec.filled(t.nodes.len(), (Option<Edge>.None, Option<Edge>.None)) }
     let ignored = Findings { list: [] }
@@ -75,7 +76,7 @@ priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextSty
             end = edge
             break
         }
-        way.push((at, !is_same_height(outer.text, around)))
+        way.push((at, moves_strut(outer.vertical_align) || !is_same_height(outer.text, around)))
         let children = t.children(at)
         if is_last { children.reverse() }
         let next: Option<u64> = .None
@@ -107,6 +108,10 @@ priv fn edge_of(mut h: Holders, t: Tree, place: u64, own: Style, around: TextSty
     }
     end
 }
+
+/// Whether an empty piece as high as the line around it goes beyond the line with this. With `top` and `bottom` it does
+/// not, from CSS 2.2 section 10.8.1.
+priv fn moves_strut(a: Alignment) -> bool { a != .Baseline && a != .Top && a != .Bottom }
 
 /// Whether both make a line equally high, with the baseline at the same place.
 priv fn is_same_height(a: TextStyle, b: TextStyle) -> bool {
@@ -173,6 +178,61 @@ priv fn as_block(move s: Style, around: TextStyle, has_line: bool, source: Optio
 const IN_ELEMENT: str = "a block in an inline element"
 const BLOCK_FIX: str = "Set `display: block` on the inline element, or put the text into an element of its own."
 
+/// Reports absolute boxes whose place depends on text on the other side of the start or end of such an element. We put
+/// them at the start of a line of their own: `testdata/boxes-by-blocks.txt`. This goes once through the box `at`, which
+/// has such elements in it, and through all of them.
+priv fn check_boxes_beside(t: Tree, at: u64, mut b: Builder) {
+    let place = b.boxes[at].place
+    let own = if b.boxes[at].computed.is_empty() { b.boxes[at].style.clone() } else { b.boxes[at].computed[0].clone() }
+    let is_left = own.text.align == .Left
+    let ignored = Findings { list: [] }
+    // Whether there is something on the line so far, and the boxes at its start.
+    let has_line = false
+    let first: Vec<(u64, Style)> = []
+    // The box and the elements on the way down, each with the children that are left and its style.
+    let open: Vec<(Vec<u64>, Style)> = [(last_first(t, place), move own)]
+    while !open.is_empty() {
+        let last = open.len() - 1
+        let Some(child) = (try open[last].0.pop()).ok() else {
+            open.truncate(last)
+            continue
+        }
+        let n = t.node(child)
+        let is_line = if n.kind == .Text {
+            if !has_effect(n.text, open[last].1.text.spaces, false) { continue }
+            true
+        } else {
+            let s = style_of(n, open[last].1, last > 0 || place != ROOT, true, mut ignored)
+            ignored.list.clear()
+            if s.display == .None { continue }
+            if s.position == .Absolute {
+                // After text, a block goes below the line, as here.
+                if !has_line { first.push((child, move s)) } else if s.display.is_in_line() { refuse_in_text(s, n.source, mut b.found) }
+                continue
+            }
+            if is_inline_element(n, s) && holds_block(mut b.holders, t, child, s) {
+                open.push((last_first(t, child), move s))
+                continue
+            }
+            s.display.is_in_line()
+        }
+        if is_line {
+            for (box, s) in first {
+                // Text at the left starts where this box is. But a block goes below the line of the text.
+                if !is_left || !s.display.is_in_line() { refuse_in_text(s, t.node(box).source, mut b.found) }
+            }
+        }
+        first.clear()
+        has_line = is_line
+    }
+}
+
+priv fn last_first(t: Tree, place: u64) -> Vec<u64> {
+    let out = t.children(place)
+    out.reverse()
+    out
+}
+
 /// Reports text beside such an element that would share a line with its first or its last text, or with an empty
 /// piece of it that makes the line higher.
 priv fn check_holders(t: Tree, children: Vec<Made>, holders: Vec<u64>, at: u64, mut b: Builder) {
@@ -196,7 +256,7 @@ priv fn check_holders(t: Tree, children: Vec<Made>, holders: Vec<u64>, at: u64, 
         }
         let start = if is_holder { edge_of(mut b.holders, t, place, made.computed[0], around, spaces, false) } else { Edge.Line }
         if (is_open && is_holder && start != .Block) || (is_closed && start == .Line) {
-            b.found.error("BV5001", IN_ELEMENT, "it is not supported if its first or last text, or an empty start or end with another font, size or line height, shares a line with something outside of it", if n.source.is_some() { n.source.clone() } else { t.node(n.parent).source.clone() }, BLOCK_FIX)
+            b.found.error("BV5001", IN_ELEMENT, "it is not supported if its first or last text, or an empty start or end with another font, size or line height or a `vertical-align`, shares a line with something outside of it", if n.source.is_some() { n.source.clone() } else { t.node(n.parent).source.clone() }, BLOCK_FIX)
         }
         let end = if is_holder { edge_of(mut b.holders, t, place, made.computed[0], around, spaces, true) } else { Edge.Line }
         is_open = end == .Line
